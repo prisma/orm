@@ -65,6 +65,17 @@ describe('templates', () => {
     });
   });
 
+  it('says how to get a database, how long it lasts, and where the connection string goes', () => {
+    const step = contribution.noDatabaseStep;
+
+    expect(step).toMatch(/^No database yet\? /);
+    expect(step).toContain('`npx create-db@latest` creates a Prisma Postgres database');
+    expect(step).toContain('with no account');
+    expect(step).toContain('deleted after 72 hours unless claimed');
+    expect(step).toContain('Set DATABASE_URL in .env to the connection string it prints');
+    expect(step).toContain('replacing the placeholder if there is one');
+  });
+
   it('imports defineConfig from its own config entrypoint', () => {
     expect(contribution.configModule).toBe('@internal/postgres/config');
   });

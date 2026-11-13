@@ -340,6 +340,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             emitCommand: EMIT_COMMAND,
             schemaPath: inputs.schemaPath,
             prisma7: prisma7Steps,
+            noDatabaseStep: inputs.contribution.noDatabaseStep,
           }),
           warnings,
         };
@@ -371,6 +372,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
                   contractEmitted,
                   schemaPath: inputs.schemaPath,
                   prisma7: prisma7Steps,
+                  noDatabaseStep: inputs.contribution.noDatabaseStep,
                 }),
               ],
             }),

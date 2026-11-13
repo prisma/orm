@@ -57,6 +57,7 @@ const InitContributionSchema = type({
   quickReference: 'Function',
   'readme?': 'Function',
   'serverRequirement?': { minVersion: 'string', checkCommand: 'string' },
+  'noDatabaseStep?': 'string',
   'probe?': 'Function',
   'prisma7QuickReference?': 'Function',
   'contractEntry?': 'Function',

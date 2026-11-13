@@ -117,6 +117,12 @@ export function buildNextSteps(options: {
     readonly packagesMoved: readonly string[];
     readonly clientMoved: boolean;
   } | null;
+  /**
+   * The target package's sentence on how to get a database, for a project
+   * that has none yet. It follows the `DATABASE_URL` step. The Prisma 7 path
+   * adopts the database the project already has, so it leaves this out.
+   */
+  readonly noDatabaseStep?: string | undefined;
 }): string[] {
   const steps: string[] = [];
   let stepNumber = 1;
@@ -137,6 +143,9 @@ export function buildNextSteps(options: {
     push('Install the project dependencies with your package manager (this run skipped them).');
   }
   push('Set DATABASE_URL in your environment (export it or add it to .env).');
+  if (options.noDatabaseStep !== undefined) {
+    push(options.noDatabaseStep);
+  }
   if (!options.contractEmitted) {
     push(`Emit the contract: \`${options.emitCommand}\``);
     push(`Edit your schema at ${options.schemaPath}, then re-run the emit command.`);

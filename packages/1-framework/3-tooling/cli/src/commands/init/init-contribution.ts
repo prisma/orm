@@ -103,6 +103,13 @@ export interface InitContribution {
   readonly readme?: (input: ReadmeInput) => string;
   readonly serverRequirement?: ServerRequirement;
   /**
+   * One sentence for a new project that has no database yet: how to get one, and where its
+   * connection string goes. `init` prints it as the next step after "Set DATABASE_URL", and gives
+   * it to agents as a choice, never as a command to run. A project that keeps its Prisma 7 schema
+   * already has a database, so `init` leaves the sentence out there.
+   */
+  readonly noDatabaseStep?: string;
+  /**
    * Connects to the `DATABASE_URL` of the shell environment that ran `init` (not `.env`) and
    * reads the server's version; rejects when it cannot connect. `init` waits 60 seconds for it,
    * then aborts `signal` and reports the probe as not finished. A probe should close its client when

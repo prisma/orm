@@ -52,6 +52,10 @@ describe('templates', () => {
     expect(contribution.prisma7QuickReference).toBeUndefined();
   });
 
+  it('adds no step on how to get a database', () => {
+    expect(contribution.noDatabaseStep).toBeUndefined();
+  });
+
   describe('starterContract', () => {
     it('uses ObjectId ids for PSL', () => {
       const schema = contribution.starterContract('psl');

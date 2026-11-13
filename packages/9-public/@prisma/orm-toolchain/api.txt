@@ -755,6 +755,7 @@
 ./cli/init-contribution: interface ContractEntryNode, required method contractValue(configModule: ConfigModuleExports): unknown
 ./cli/init-contribution: interface InitContribution
 ./cli/init-contribution: interface InitContribution, readonly optional property contractEntry?: (input: ContractEntryInput) => ContractEntryNode
+./cli/init-contribution: interface InitContribution, readonly optional property noDatabaseStep?: string
 ./cli/init-contribution: interface InitContribution, readonly optional property prisma7QuickReference?: (input: Prisma7QuickReferenceInput) => string
 ./cli/init-contribution: interface InitContribution, readonly optional property probe?: (databaseUrl: string, signal: AbortSignal) => Promise<InitProbeResult>
 ./cli/init-contribution: interface InitContribution, readonly optional property readme?: (input: ReadmeInput) => string

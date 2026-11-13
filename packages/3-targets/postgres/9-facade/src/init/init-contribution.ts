@@ -92,6 +92,15 @@ function readme(input: ReadmeInput): string {
   });
 }
 
+/**
+ * The `DATABASE_URL` that `envExample` writes is a placeholder with no database behind it. This
+ * names one command that gives a working connection string with no account, and says to set it
+ * in `.env`. `init` writes `.env` only when asked, so the sentence says to replace the placeholder
+ * only if there is one; either way the project ends up with one `DATABASE_URL`.
+ */
+const NO_DATABASE_STEP =
+  'No database yet? `npx create-db@latest` creates a Prisma Postgres database with no account (deleted after 72 hours unless claimed). Set DATABASE_URL in .env to the connection string it prints, replacing the placeholder if there is one.';
+
 const contribution: InitContribution = {
   label: 'PostgreSQL',
   configModule,
@@ -104,6 +113,7 @@ const contribution: InitContribution = {
   quickReference,
   readme,
   serverRequirement: { minVersion: POSTGRES_MIN_SERVER_VERSION, checkCommand: 'SELECT version()' },
+  noDatabaseStep: NO_DATABASE_STEP,
   probe: (databaseUrl, signal) => probePostgres(databaseUrl, signal),
   prisma7QuickReference,
   contractEntry,

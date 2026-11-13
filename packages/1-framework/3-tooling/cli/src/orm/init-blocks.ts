@@ -66,6 +66,8 @@ export function buildInitNextActions(inputs: {
   readonly contractEmitted: boolean;
   readonly schemaPath: string;
   readonly prisma7: { readonly clientMoved: boolean } | null;
+  /** The target package's sentence on how to get a database; see `buildNextSteps`. */
+  readonly noDatabaseStep?: string | undefined;
 }): readonly NextAction[] {
   const actions: NextAction[] = [
     chooseAction('Set DATABASE_URL in your environment (export it or add it to .env)'),
@@ -90,6 +92,10 @@ export function buildInitNextActions(inputs: {
       runCommandAction('Set up the Prisma agent skills for your coding agent', 'prisma init'),
     );
     return actions;
+  }
+  if (inputs.noDatabaseStep !== undefined) {
+    // A choice, not a command to run: a project that already has a database skips it.
+    actions.splice(1, 0, chooseAction(inputs.noDatabaseStep));
   }
   actions.push({
     kind: 'edit-file',

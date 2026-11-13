@@ -88,6 +88,7 @@ export default {
 | `quickReference(input)` | Writes the getting-started document |
 | `readme(input)` | Optional. Writes a README in a project that already has `src/index.ts` |
 | `serverRequirement` | Optional. States the minimum server version in the quick reference |
+| `noDatabaseStep` | Optional. One sentence on how to get a database, printed as the next step after "Set DATABASE_URL" for a new project |
 | `probe(databaseUrl, signal)` | Optional. Runs for `--probe-db` |
 | `prisma7QuickReference(input)` | Optional. Required when your `configModule` exports `prisma7Schema` |
 
