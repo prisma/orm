@@ -19,9 +19,11 @@ import {
   type ResolvedRelation,
   resolveModelTableName,
   resolvePolymorphismInfo,
+  resolvePrimaryKeyColumns,
   resolveRelationTargetColumns,
   resolveRowIdentityColumns,
 } from '../collection-contract';
+import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
 import {
   type CollectionTables,
   createCollectionTables,
@@ -60,7 +62,6 @@ import {
   addDeleteFirst,
   addUpdateAll,
   addUpdateFirst,
-  createAllVariantGraph,
   requireOnlyCollidingKey,
   sameRowColumnsOf,
   whereOf,
@@ -93,10 +94,13 @@ import { Requires } from './requires';
 import { Rows } from './rows';
 import {
   createRowOf,
+  type MtiCreateContext,
   modelOf,
   mtiCreateContextOf,
   updateDefaultsOf,
   updateValuesOf,
+  type VariantCreateRow,
+  variantCreateRowsOf,
   withCreateDefaults,
 } from './storage-rows';
 
@@ -265,6 +269,72 @@ function addLinkedCreates(
   });
 }
 
+export interface VariantCreate {
+  readonly collection: DescribeCollectionRowsOptions;
+  readonly mti: MtiCreateContext;
+  readonly operation: string;
+}
+
+export interface VariantInserts {
+  readonly base: NodeId;
+  readonly variant: NodeId;
+}
+
+export function addVariantCreates(
+  b: Builder,
+  parent: ParentRow,
+  { collection, mti, operation }: VariantCreate,
+  rows: readonly ParsedMutationInput[],
+  keysFromParent: readonly KeyFilter[],
+  added: (inserts: VariantInserts) => void,
+): void {
+  const { contract } = b.context;
+  assertReturningCapability(contract, `${operation}()`);
+  for (const { relationMutations } of rows) {
+    for (const relationMutation of relationMutations) {
+      rejectUpdateOnly(relationMutation);
+    }
+  }
+  const model = modelOf(collection);
+  const { root } = model.tables;
+  const variantTable = requireVariantTable(model.tables, mti.variant.value);
+  const keyColumns = resolvePrimaryKeyColumns(
+    contract,
+    root.storage.namespaceId,
+    root.storage.tableName,
+  );
+  const baseKey = columnMappings(contract, root, keyColumns, variantTable, keyColumns);
+  const values = variantCreateRowsOf(
+    collection,
+    mti,
+    variantTable,
+    rows.map((row) => row.scalarData),
+  );
+  rows.forEach(({ relationMutations }, index) => {
+    const row = blindCast<
+      VariantCreateRow,
+      'variantCreateRowsOf returns one pair of rows for each row it is given'
+    >(values[index]);
+    const before = addBeforeWrite(b, model, parent, relationMutations);
+    const base = addInsert(b, root, [row.base], {
+      conflict: undefined,
+      keys: [...keysFromParent, ...before.keys],
+      junction: undefined,
+      requires: keysFromParent.length === 0 ? parentRowRequired(parent) : [],
+      owner: { operation, modelName: model.modelName },
+    });
+    const variant = addInsert(b, variantTable, [row.variant], {
+      conflict: undefined,
+      keys: [{ from: base, columns: baseKey }],
+      junction: undefined,
+      requires: [],
+      owner: { operation, modelName: mti.variant.modelName },
+    });
+    added({ base, variant });
+    addAfterWrite(b, model, { ...parent, node: base }, relationMutations);
+  });
+}
+
 function addVariantInOwnTable(
   b: Builder,
   parent: ParentRow,
@@ -286,16 +356,9 @@ function addVariantInOwnTable(
   if (mti === undefined) {
     return false;
   }
-  for (const row of data) {
-    parseCreateInput(b, modelOf(collection), row, relatedCollection);
-  }
-  assertReturningCapability(b.context.contract, 'create()');
-  createAllVariantGraph(
-    collection,
-    requireVariantTable(collection.state.tables, mti.variant.value),
-    mti,
-    data,
-    { graph: b.graph, keys, requires: keys.length === 0 ? parentRowRequired(parent) : [], added },
+  const rows = data.map((row) => parseCreateInput(b, modelOf(collection), row, relatedCollection));
+  addVariantCreates(b, parent, { collection, mti, operation: 'create' }, rows, keys, ({ base }) =>
+    added(base),
   );
   return true;
 }
