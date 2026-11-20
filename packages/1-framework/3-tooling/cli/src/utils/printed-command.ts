@@ -152,8 +152,19 @@ export function cliCommand(
   command: string,
   args: readonly string[] = [],
 ): string {
+  return `{bin} ${cliSubcommand(invocation, command, args)}`;
+}
+
+/**
+ * {@link cliCommand} without `{bin}`, for text the engine does not fill in, such as the hints of
+ * the `--json` document.
+ */
+export function cliSubcommand(
+  invocation: CliInvocation | undefined,
+  command: string,
+  args: readonly string[] = [],
+): string {
   return [
-    '{bin}',
     command,
     ...args,
     ...configWords(invocation?.configPath),

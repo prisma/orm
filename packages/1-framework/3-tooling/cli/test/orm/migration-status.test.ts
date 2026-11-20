@@ -153,11 +153,14 @@ describe('migration status', () => {
       { cwd: project.dir, isTty: { stdout: true } },
     );
 
-    expect(run.presented?.data).toMatchObject({
-      summary: expect.stringContaining(
-        'record it with `{bin} db sign --db <url>`, then plan from there',
-      ),
-    });
+    expect(run.presented?.presentation.next).toEqual([
+      expect.objectContaining({
+        kind: 'user-choice',
+        label: expect.stringContaining(
+          'record it with `prisma-test db sign --db <url>`, then plan from there',
+        ),
+      }),
+    ]);
   });
 
   it('offers no db sign to adopt a database with no signature whose change policy permits only migrations', async () => {
@@ -484,11 +487,11 @@ describe('migration status', () => {
     expect(run.presented?.presentation.human.at(-1)).toEqual({
       kind: 'summary',
       status: 'warn',
-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+      text: '1 pending',
     });
   });
 
-  it('repeats a given --db in the db migrate the run summary line names', async () => {
+  it('repeats a given --db in the db migrate the run advises', async () => {
     const project = await projectWithOneMigration();
 
     const run = await harness(driverConfig(project)).run(
@@ -496,11 +499,13 @@ describe('migration status', () => {
       { cwd: project.dir, isTty: { stdout: true } },
     );
 
-    expect(run.presented?.presentation.human.at(-1)).toEqual({
-      kind: 'summary',
-      status: 'warn',
-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
-    });
+    expect(run.presented?.presentation.next).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Apply the pending migrations',
+        command: `prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>`,
+      },
+    ]);
   });
 
   it('never opens a connection when --from asks for an offline preview', async () => {
