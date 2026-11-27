@@ -41,6 +41,7 @@ import type {
 import { buildCodecDescriptorRegistry } from '@internal/sql-relational-core/codec-descriptor-registry';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import { sqlFamilyQueryOperations } from '@internal/sql-relational-core/functions';
 import type {
   CodecDescriptorRegistry,
   ExecutionContext,
@@ -538,8 +539,11 @@ export function createExecutionContext<
     collectCodecDescriptors(contributors);
 
   const queryOperationRegistry = createSqlOperationRegistry();
-  for (const contributor of contributors) {
-    const ops = contributor.queryOperations?.() ?? {};
+  const operationSets: SqlOperationDescriptors[] = [
+    sqlFamilyQueryOperations(),
+    ...contributors.map((contributor) => contributor.queryOperations?.() ?? {}),
+  ];
+  for (const ops of operationSets) {
     for (const [name, op] of Object.entries(ops)) {
       queryOperationRegistry.register(name, op);
     }
