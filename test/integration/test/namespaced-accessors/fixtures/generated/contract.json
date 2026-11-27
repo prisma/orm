@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "18654d8be351e94d940c57892ee3d3b92824fc145d7dd67c5f57168eea52c619",
+  "profileHash": "33f2ca043d1cb90fc7b22448bc0db1ec781b436d82e5a692ee090d9b8ecb97b7",
   "roots": {
     "auth.notes": {
       "model": "Note",
@@ -369,21 +369,21 @@
     },
     "storageHash": "c0a6ee02605208a600342a3e61d7be2f208ad2b6af4ff4211c079c662dc63018"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
     },
-    "sql": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
+      "distinctOn": true,
+      "forKeyShare": true,
+      "forNoKeyUpdate": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,
       "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "lateral": true,

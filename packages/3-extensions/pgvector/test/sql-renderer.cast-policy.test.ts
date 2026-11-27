@@ -26,7 +26,7 @@ describe('pgvector cast policy', () => {
       targetFamily: 'sql',
       profileHash: 'vector-cast-policy',
       roots: {},
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
       storage: {

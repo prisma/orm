@@ -92,7 +92,7 @@ function itemContract(tags: typeof intList | typeof textList, seed: string): Con
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -134,7 +134,7 @@ function pairContract(column: typeof int4 | typeof text, seed: string): Contract
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

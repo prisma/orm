@@ -38,7 +38,7 @@ export function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

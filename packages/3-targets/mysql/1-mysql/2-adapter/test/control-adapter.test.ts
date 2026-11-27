@@ -53,7 +53,7 @@ function catalogDriver(tables: readonly string[], rows: readonly Record<string, 
 describe('MysqlControlAdapter', () => {
   it('reports the capabilities of MySQL 8.4', () => {
     expect(mysqlAdapterCapabilities).toEqual({
-      sql: {
+      db: {
         orderBy: true,
         limit: true,
         foreignKeys: true,
@@ -62,6 +62,8 @@ describe('MysqlControlAdapter', () => {
         jsonAgg: true,
         outerReferencesInDerivedTables: true,
         jsonAggWithoutTruncation: true,
+      },
+      conn: {
         interactiveTransactions: true,
       },
     });

@@ -51,8 +51,8 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "requiredCapabilities": {},
+  "profileHash": "cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48",
   "meta": {},
   "storage": {
     "storageHash": "dd403ec448ad92436d81dbffd47b2b0fb4b3589a81407df4bbbbd5fd20e52d6a",

@@ -79,7 +79,7 @@ describe('block spec context', () => {
       createNamespace: createTestSqlNamespace,
       codecLookup: fixtureTypeLookups.codecLookup,
       dataTypes,
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
       authoringContributions: recordingContributions(seen),
     });
 

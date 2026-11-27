@@ -535,7 +535,7 @@ export function createPostgresTestContext(
     generatorFunctions: fixtureGeneratorFunctions,
     ...fixtureInterpreterTypes,
     resolvedInputs: [],
-    capabilities: { sql: { scalarList: true } },
+    capabilities: { db: { scalarList: true } },
     ...overrides,
   };
 }

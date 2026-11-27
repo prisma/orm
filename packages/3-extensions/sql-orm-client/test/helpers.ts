@@ -322,8 +322,8 @@ export function buildTestContextFromContract<TContract extends FrameworkContract
 
 /** The capabilities without which the database cannot run the one-query include, so includes load with one query per relation. */
 export const oneQueryIncludeKeys = [
-  'sql.outerReferencesInDerivedTables',
-  'sql.jsonAggWithoutTruncation',
+  'db.outerReferencesInDerivedTables',
+  'db.jsonAggWithoutTruncation',
 ] as const;
 
 function without<Key extends CapabilityKey, Removed extends Key>(
@@ -337,9 +337,9 @@ function without<Key extends CapabilityKey, Removed extends Key>(
 const postgres18 = capabilityKeysOf(postgresCapabilitiesByVersion[18]);
 export const statedCapabilities = {
   perRelation: capabilitiesFromKeys(without(postgres18, oneQueryIncludeKeys)),
-  withoutReturning: capabilitiesFromKeys(without(postgres18, ['sql.returning'])),
+  withoutReturning: capabilitiesFromKeys(without(postgres18, ['db.returning'])),
   perRelationWithoutReturning: capabilitiesFromKeys(
-    without(postgres18, [...oneQueryIncludeKeys, 'sql.returning']),
+    without(postgres18, [...oneQueryIncludeKeys, 'db.returning']),
   ),
 };
 

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "18654d8be351e94d940c57892ee3d3b92824fc145d7dd67c5f57168eea52c619",
+  "profileHash": "33f2ca043d1cb90fc7b22448bc0db1ec781b436d82e5a692ee090d9b8ecb97b7",
   "roots": {
     "tickets": {
       "model": "Ticket",
@@ -185,21 +185,21 @@
     },
     "storageHash": "47e69be31f25e80a3b2f87a957852e3bb00e488de5147c1008a18200b85f6765"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
     },
-    "sql": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
+      "distinctOn": true,
+      "forKeyShare": true,
+      "forNoKeyUpdate": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,
       "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "lateral": true,

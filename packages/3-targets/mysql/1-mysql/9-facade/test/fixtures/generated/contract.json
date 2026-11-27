@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "ee8405be69c28f45e79c40c3c7d60135a2860ef72b192ab25d0cbac6cc2d3ca6",
+  "profileHash": "e8a0c7a096ef907a198ffd173965ca08808d17af0827e0ee6df69088c5454e5b",
   "roots": {
     "Post": {
       "model": "Post",
@@ -299,12 +299,14 @@
     },
     "storageHash": "73a74ebec7b2307f44dddf78f7d8932c27656351f9769f15254ecbfd91112607"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
       "defaultInInsert": true,
       "enums": true,
       "foreignKeys": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "limit": true,

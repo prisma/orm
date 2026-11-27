@@ -21,7 +21,7 @@ export type StorageHash =
   StorageHashBase<'2a7a34f768a2927916ed375c674c303ec47e96aded86f3156f87c61f02202d22'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'857b9d95a67dd695faa174e9588450248adadf9b8d8655e431726471fc74cb70'>;
+  ProfileHashBase<'72a7e2bfacd3df058664418de1993de4dec3b94596b8fbf8d750c60dc015dc60'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -432,15 +432,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
+  readonly requiredCapabilities: {
+    readonly db: {
+      readonly checkConstraint: true;
+      readonly defaultInInsert: true;
       readonly distinctOn: true;
       readonly forKeyShare: true;
       readonly forNoKeyUpdate: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
       readonly forShare: true;
       readonly forUpdate: true;
       readonly insertOnConflictSkip: true;

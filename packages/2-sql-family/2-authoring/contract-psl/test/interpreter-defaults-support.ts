@@ -46,7 +46,7 @@ export const interpretPostgresSchema = (
     scalarColumnDescriptors,
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
-    capabilities: { sql: { scalarList: true } },
+    capabilities: { db: { scalarList: true } },
     generatorFunctions: fixtureGeneratorFunctions,
     ...interpreterInput,
     // Literal defaults resolve through the column's codec descriptor, as they do in a real stack.

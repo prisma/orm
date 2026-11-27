@@ -89,7 +89,7 @@ function buildContract(input: EnumTableCase): Contract<SqlStorage> {
     }),
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

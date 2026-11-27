@@ -72,7 +72,7 @@ function buildContract(
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: 'profile',
     meta: {},

@@ -24,9 +24,9 @@ const observingContract: Contract<SqlStorageType> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {
+  requiredCapabilities: {
     ...postgresCapabilitiesByVersion[15],
-    sql: { ...postgresCapabilitiesByVersion[15].sql, interactiveTransactions: true },
+    conn: { interactiveTransactions: true },
   },
   extensions: {},
   meta: {},
@@ -62,9 +62,9 @@ describe('PostgreSQL verification checks the database provides what the contract
   it('passes a contract that requires a capability no row of the table names, which the client reports', () => {
     const withUnknownCapability = {
       ...observingContract,
-      capabilities: {
-        ...observingContract.capabilities,
-        sql: { ...observingContract.capabilities['sql'], someNewThing: true },
+      requiredCapabilities: {
+        ...observingContract.requiredCapabilities,
+        db: { ...observingContract.requiredCapabilities['db'], someNewThing: true },
       },
     };
 

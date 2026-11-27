@@ -40,8 +40,11 @@ describe('selectIncludeStrategy', () => {
 
   it("chooses 'query' when a capability is reported only in another group", () => {
     const contract = contractWithCapabilities({
-      sql: { outerReferencesInDerivedTables: true, jsonAggWithoutTruncation: true },
-      postgres: { jsonAgg: true },
+      db: {
+        outerReferencesInDerivedTables: true,
+        jsonAggWithoutTruncation: true,
+        jsonAgg: true,
+      },
     });
     expect(selectIncludeStrategy(contract)).toBe('query');
   });

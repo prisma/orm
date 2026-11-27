@@ -20,7 +20,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'raw-expr-test',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   storage: {

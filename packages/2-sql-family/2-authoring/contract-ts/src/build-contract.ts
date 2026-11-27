@@ -535,7 +535,7 @@ export function buildSqlContractFromDefinition(
     }
   }
 
-  const capabilities = enabledCapabilities(
+  const requiredCapabilities = enabledCapabilities(
     mergeCapabilityMatrices({}, [
       definition.target,
       ...(definition.capabilities ? [{ capabilities: definition.capabilities }] : []),
@@ -545,7 +545,7 @@ export function buildSqlContractFromDefinition(
   const profileHash = computeProfileHash({
     target,
     targetFamily,
-    capabilities,
+    requiredCapabilities,
   });
 
   const executionWithHash = buildExecutionSection({
@@ -585,7 +585,7 @@ export function buildSqlContractFromDefinition(
     storage,
     ...(executionWithHash ? { execution: executionWithHash } : {}),
     extensions,
-    capabilities,
+    requiredCapabilities,
     profileHash,
     meta: {},
   };

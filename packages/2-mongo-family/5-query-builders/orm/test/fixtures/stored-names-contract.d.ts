@@ -99,7 +99,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {  };
+  readonly requiredCapabilities: {  };
   readonly extensions: {  };
   readonly execution: { readonly executionHash: ExecutionHash; readonly mutations: { readonly defaults: readonly [{ readonly onCreate: { readonly id: "timestampNow"; readonly kind: "generator" }; readonly ref: { readonly entry: "users"; readonly field: "created_at"; readonly namespace: "__unbound__" } }] } };
   readonly meta: {  };

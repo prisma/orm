@@ -46,7 +46,7 @@ const Owner = OwnerBase.relations({
 
 const generatedContract: Contract<SqlStorage> = {
   ...defineContract({ models: { Counter, Note, Owner, Folder, Page } }),
-  capabilities: { sql: { defaultInInsert: true } },
+  capabilities: { db: { defaultInInsert: true } },
 };
 
 export const generatedContext = {

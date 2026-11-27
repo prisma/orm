@@ -61,7 +61,7 @@ function packContract(declared: Declared): Contract<SqlStorage> {
     targetFamily: 'sql',
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     profileHash: profileHash('pack-entity-declarations'),

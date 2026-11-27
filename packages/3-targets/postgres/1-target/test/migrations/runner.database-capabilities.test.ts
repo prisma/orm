@@ -15,14 +15,14 @@ import { PostgresSchema } from '../../src/core/postgres-schema';
 
 // Every row of the shipped table is the same, so no supported server passes one contract and fails another. This table has a flag only from 17.
 const table = {
-  15: { sql: { returning: true } },
-  16: { sql: { returning: true } },
-  17: { sql: { returning: true, mergeReturning: true } },
+  15: { db: { returning: true } },
+  16: { db: { returning: true } },
+  17: { db: { returning: true, mergeReturning: true } },
 } as const;
 
 function contractRequiring(
   name: string,
-  capabilities: Contract['capabilities'],
+  capabilities: Contract['requiredCapabilities'],
 ): Contract<SqlStorage> {
   return {
     target: 'postgres',
@@ -39,7 +39,7 @@ function contractRequiring(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities,
+    requiredCapabilities: capabilities,
     extensions: {},
     meta: {},
   };
@@ -114,10 +114,10 @@ describe('the PostgreSQL runner and the database capabilities', () => {
     const result = await runner.execute({
       driver,
       perSpaceOptions: [
-        spaceCreatingTable('ext', contractRequiring('ext', { sql: { returning: true } }), driver),
+        spaceCreatingTable('ext', contractRequiring('ext', { db: { returning: true } }), driver),
         spaceCreatingTable(
           'app',
-          contractRequiring('app', { sql: { returning: true, mergeReturning: true } }),
+          contractRequiring('app', { db: { returning: true, mergeReturning: true } }),
           driver,
         ),
       ],
@@ -133,7 +133,7 @@ describe('the PostgreSQL runner and the database capabilities', () => {
     }).toEqual({
       code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
       message:
-        "Your contract requires database capabilities first available in PostgreSQL 17 (sql.mergeReturning), but this database runs PostgreSQL 16.4. Either upgrade the database, or remove them from your contract's required capabilities.",
+        "Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 16.4. Either upgrade the database, or remove them from your contract's required capabilities.",
       failingSpace: 'app',
       databaseCapabilitiesNotProvided: {
         database: 'PostgreSQL',
@@ -141,7 +141,7 @@ describe('the PostgreSQL runner and the database capabilities', () => {
           {
             kind: 'missing-capabilities',
             databaseVersion: '16.4',
-            capabilities: [{ capability: 'sql.mergeReturning', firstVersion: 17 }],
+            capabilities: [{ capability: 'db.mergeReturning', firstVersion: 17 }],
           },
         ],
       },

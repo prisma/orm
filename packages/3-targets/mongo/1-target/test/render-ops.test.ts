@@ -56,7 +56,7 @@ function makeContract(collections: Record<string, MongoCollectionData>): MongoCo
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     roots: {},

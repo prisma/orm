@@ -1,8 +1,8 @@
 import type postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
+import type postgresDriverDescriptor from '@internal/driver-postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { StackProvides } from '@internal/sql-runtime';
-import type postgresTarget from '@internal/target-postgres/runtime';
 import { expectTypeOf, test } from 'vitest';
 import { defineContract, postgres18, postgresDriver } from '../src/exports/contract-builder';
 import postgres from '../src/exports/runtime';
@@ -22,31 +22,42 @@ test('a contract that requires the driver’s capabilities can run transaction()
 
 test('for a contract whose list lacks interactive transactions, transaction() is a type error that names the capability', async () => {
   const db = postgres({ contract: withoutInteractiveTransactions, url });
-  // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+  // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
   db.transaction(async () => 1);
   const connection = await postgresServerless({
     contract: withoutInteractiveTransactions,
   }).connect({ url });
-  // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+  // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
   connection.transaction(async () => 1);
   expectTypeOf<Parameters<typeof db.transaction<number>>[0]>().toExtend<{
-    readonly '`transaction()` is unavailable: your contract declares no dependency on `sql.interactiveTransactions`': never;
+    readonly '`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`': never;
   }>();
 });
 
 test('creating a client from a known contract is a type error when its adapter and driver lack a capability the contract requires', () => {
   const contract = defineContract({
-    requiredCapabilities: [...postgres18, ...postgresDriver, 'http.batch'],
+    requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
   });
-  // @ts-expect-error http.batch is required by the contract but not provided by this client's connection
+  // @ts-expect-error conn.pipelining is required by the contract but not provided by this client's connection
   postgres({ contract, url });
-  // @ts-expect-error http.batch is required by the contract but not provided by this client's connection
+  // @ts-expect-error conn.pipelining is required by the contract but not provided by this client's connection
   postgresServerless({ contract });
+});
+
+test('a database capability this release does not know is no type error: the client checks only the connection', () => {
+  const contract = defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver, 'db.mergeReturning'],
+  });
+  expectTypeOf<
+    StackProvides<
+      typeof contract,
+      { readonly adapter: typeof postgresAdapter; readonly driver: typeof postgresDriverDescriptor }
+    >
+  >().toEqualTypeOf<unknown>();
 });
 
 // The facade's own driver provides interactive transactions, so this stack stands for one whose driver does not, such as a driver over HTTP.
 interface StackOverHttp {
-  readonly target: typeof postgresTarget;
   readonly adapter: typeof postgresAdapter;
   readonly driver: { readonly capabilities: Record<never, never> };
 }
@@ -57,7 +68,7 @@ const notProvidedByTheStack =
 test('with a driver that lacks interactive transactions, a contract that requires them is a type error that names them', () => {
   expectTypeOf<
     keyof StackProvides<typeof withTheDriver, StackOverHttp>
-  >().toEqualTypeOf<`sql.interactiveTransactions${typeof notProvidedByTheStack}`>();
+  >().toEqualTypeOf<`conn.interactiveTransactions${typeof notProvidedByTheStack}`>();
   expectTypeOf<
     StackProvides<typeof withoutInteractiveTransactions, StackOverHttp>
   >().toEqualTypeOf<unknown>();
@@ -65,7 +76,6 @@ test('with a driver that lacks interactive transactions, a contract that require
 
 test("the database's capabilities are left to signing, so no adapter or driver need provide them", () => {
   interface DatabaseOnly {
-    readonly target: typeof postgresTarget;
     readonly adapter: { readonly capabilities: Record<never, never> };
     readonly driver: { readonly capabilities: Record<never, never> };
   }
@@ -99,25 +109,4 @@ test('a function generic over contracts runs transaction() with its own contract
   expectTypeOf(inTransaction(withTheDriver)).toEqualTypeOf<
     Promise<ReturnType<typeof postgres<typeof withTheDriver>>['orm']>
   >();
-});
-
-// The capabilities a release candidate wrote into every contract: the adapter's fixed list, with flags nothing reads any more and no connection capabilities.
-type FromReleaseCandidate = Contract<SqlStorage> & {
-  readonly capabilities: {
-    readonly postgres: {
-      readonly distinctOn: true;
-      readonly orderBy: true;
-      readonly limit: true;
-      readonly 'pgvector.cosine': true;
-    };
-    readonly sql: { readonly returning: true; readonly enums: true };
-  };
-};
-
-test('a contract a release candidate emitted creates a client and runs transaction(): its retired flags are required of no one', async () => {
-  const contract = {} as FromReleaseCandidate;
-  const db = postgres({ contract, url });
-  expectTypeOf(db.transaction(async () => 1)).toEqualTypeOf<Promise<number>>();
-  const connection = await postgresServerless({ contract }).connect({ url });
-  expectTypeOf(connection.transaction(async () => 1)).toEqualTypeOf<Promise<number>>();
 });

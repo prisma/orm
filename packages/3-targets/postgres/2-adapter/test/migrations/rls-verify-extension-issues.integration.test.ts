@@ -84,7 +84,7 @@ function buildContractWithPolicy(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -188,7 +188,7 @@ describe('RLS verify extension issues', { concurrent: false }, () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };
@@ -241,7 +241,7 @@ describe('RLS verify extension issues', { concurrent: false }, () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };

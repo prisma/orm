@@ -67,7 +67,7 @@ function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -744,7 +744,7 @@ describe('planIssues', () => {
         }),
         roots: {},
         domain: applicationDomainOf({ models: {} }),
-        capabilities: {},
+        requiredCapabilities: {},
         extensions: {},
         meta: {},
       };
@@ -858,7 +858,7 @@ describe('planIssues', () => {
         }),
         roots: {},
         domain: applicationDomainOf({ models: {} }),
-        capabilities: {},
+        requiredCapabilities: {},
         extensions: {},
         meta: {},
       };

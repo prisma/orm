@@ -4,11 +4,9 @@ import {
   type CapabilityKey,
   capabilitiesFromKeys,
   capabilityKeysOf,
+  isCapabilityKey,
 } from '@internal/sql-contract-ts/contract-builder';
-import {
-  postgresCapabilitiesByVersion,
-  postgresRetiredCapabilities,
-} from '@internal/target-postgres/server-version';
+import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { postgresError } from '../errors';
 import { defaultRequiredCapabilityLists } from './default-required-capability-lists';
 
@@ -66,26 +64,13 @@ export function hasDefaultRequiredCapabilities(contract: unknown): boolean {
 }
 
 /**
- * Everything a contract requires of its database and its connection, each capability as its key, such as `sql.returning`. Spread the lists of what the database version and the driver provide, and filter out or leave out what the application does not use: `[...postgres18, ...postgresDriver]`. The list must not be empty.
+ * Everything a contract requires of its database and its connection, each capability as its key, such as `db.returning`. Spread the lists of what the database version and the driver provide, and filter out or leave out what the application does not use: `[...postgres18, ...postgresDriver]`. The list must not be empty.
  */
 export type RequiredCapabilities = readonly CapabilityKey[];
 
 /** The capabilities a contract with `Required` records. */
 export type PostgresContractCapabilities<Required extends RequiredCapabilities> =
   CapabilitiesFromKeys<Required[number]>;
-
-function isCapabilityKey(key: unknown): key is CapabilityKey {
-  if (typeof key !== 'string') return false;
-  const dot = key.indexOf('.');
-  return dot > 0 && dot < key.length - 1;
-}
-
-/** Prisma 8.0 removes it, with the refusal of a retired key. */
-function isRetired(key: CapabilityKey): boolean {
-  const dot = key.indexOf('.');
-  const flags: unknown = Reflect.get(postgresRetiredCapabilities, key.slice(0, dot));
-  return typeof flags === 'object' && flags !== null && Object.hasOwn(flags, key.slice(dot + 1));
-}
 
 function describeEntry(entry: unknown): string {
   switch (typeof entry) {
@@ -115,7 +100,7 @@ function refuseList(message: string): never {
 }
 
 /**
- * The capabilities a contract records for `required`, refusing a list that is missing, empty, not a list, or holds an entry that is not a capability key or is a retired one. `where` names where the author writes the list, for the refusal.
+ * The capabilities a contract records for `required`, refusing a list that is missing, empty, not a list, or holds an entry that is not a capability key. `where` names where the author writes the list, for the refusal.
  */
 export function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(
   required: Required | undefined,
@@ -139,13 +124,7 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
   const notAKey = required.findIndex((key) => !isCapabilityKey(key));
   if (notAKey >= 0) {
     refuseList(
-      `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A key is a namespace and a flag joined by a dot, as error messages print it.`,
-    );
-  }
-  const retired = required.find(isRetired);
-  if (retired !== undefined) {
-    refuseList(
-      `requiredCapabilities ${where} lists ${JSON.stringify(retired)}, which is a retired capability: nothing reads it any more. Remove it from the list.`,
+      `requiredCapabilities ${where} lists ${describeEntry(required[notAKey])}, which is not a capability key. A key is \`db.\` for a capability of the database or \`conn.\` for one of the connection, followed by its flag, such as \`db.returning\`.`,
     );
   }
   return capabilitiesFromKeys<Required[number]>(required);

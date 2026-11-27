@@ -78,8 +78,8 @@ export class Update extends StatementNode<Inputs> {
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${action}\` on model "${this.owner.modelName}"`,
-        ['sql.returning'],
-        `It cannot read back the rows it updates: it sets key column "${column}" by an expression, and without \`sql.returning\` the database does not report the value it wrote.`,
+        ['db.returning'],
+        `It cannot read back the rows it updates: it sets key column "${column}" by an expression, and without \`db.returning\` the database does not report the value it wrote.`,
       ),
       { meta: { capability: 'returning', action } },
     );

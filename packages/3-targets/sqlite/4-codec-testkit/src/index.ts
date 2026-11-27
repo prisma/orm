@@ -185,9 +185,9 @@ function buildConformanceContract(): SqliteContract {
     roots: {},
     domain: { namespaces: { [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: {} } } },
     storage,
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
-    profileHash: computeProfileHash({ target, targetFamily, capabilities: {} }),
+    profileHash: computeProfileHash({ target, targetFamily, requiredCapabilities: {} }),
     meta: {},
   };
 }

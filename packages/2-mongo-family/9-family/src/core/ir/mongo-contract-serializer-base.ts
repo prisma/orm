@@ -59,6 +59,21 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
   return { ...contract, domain };
 }
 
+const WRITTEN_BY_EARLIER_RELEASE =
+  'This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.';
+
+/** Whether `json` stores its required capabilities as an earlier release did: under `capabilities`, or in a namespace that names no provider. */
+function hasEarlierReleaseCapabilities(json: unknown): boolean {
+  if (typeof json !== 'object' || json === null) return false;
+  if (Object.hasOwn(json, 'capabilities')) return true;
+  const required: unknown = Reflect.get(json, 'requiredCapabilities');
+  return (
+    typeof required === 'object' &&
+    required !== null &&
+    Object.keys(required).some((namespace) => namespace !== 'db' && namespace !== 'conn')
+  );
+}
+
 /**
  * Mongo family `ContractSerializer` abstract base. Owns the family-shared
  * deserialization pipeline:
@@ -158,7 +173,7 @@ export abstract class MongoContractSerializerBase<TContract>
    * `storage.namespaces[namespaceId].entries.collection[collectionName]` (each value is a
    * `MongoCollection`, with nested `MongoIndex` / `MongoValidator` /
    * `MongoCollectionOptions` constructed by the `MongoCollection` constructor).
-   * The rest of the contract envelope (models, capabilities, …)
+   * The rest of the contract envelope (models, required capabilities, …)
    * remains in plain-JSON form; those IR layers are handled by sibling
    * subsystems and don't sit behind this SPI.
    */
@@ -169,6 +184,9 @@ export abstract class MongoContractSerializerBase<TContract>
         'CONTRACT.VALIDATION_FAILED',
         `Contract structural validation failed: ${removedKeys.join('; ')}`,
       );
+    }
+    if (hasEarlierReleaseCapabilities(json)) {
+      throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
     }
     const schema = this.contractSchema ?? MongoContractSchema;
     const parsed = schema(json);

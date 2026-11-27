@@ -32,7 +32,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'raw-query-test',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   storage: {

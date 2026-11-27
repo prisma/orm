@@ -579,7 +579,7 @@ export function requireOnlyCollidingKey(
     'ORM.CAPABILITY_MISSING',
     capabilityUnavailableMessage(
       `\`${action}\` on model "${modelName}"`,
-      ['sql.insertOnConflictTarget'],
+      ['db.insertOnConflictTarget'],
       `Without it the conflict clause applies to every unique key, and the create values can also collide on (${colliding.join(', ')}), which would update a row other than the one conflictOn names.`,
     ),
     { meta: { capability: 'insertOnConflictTarget', action } },

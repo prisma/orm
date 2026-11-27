@@ -42,7 +42,7 @@ export type ListsContract = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: Record<string, never>;
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: { readonly lists: CrossReference & { readonly model: 'Lists' } };

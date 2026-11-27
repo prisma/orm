@@ -67,8 +67,7 @@ describe('integration/include, one-query include', () => {
         // The `lateral` capability flag is inert for include codegen:
         // every include lowers to a correlated subquery regardless.
         const users = createUsersCollectionWithCapabilities(runtime, {
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-          postgres: { jsonAgg: true, lateral: true },
+          db: { ...ONE_QUERY_INCLUDE_CAPABILITIES, lateral: true },
         });
 
         await seedUsers(runtime, [
@@ -144,8 +143,7 @@ describe('integration/include, one-query include', () => {
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createUsersCollectionWithCapabilities(runtime, {
-          sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-          postgres: { jsonAgg: true, lateral: true },
+          db: { ...ONE_QUERY_INCLUDE_CAPABILITIES, lateral: true },
         });
 
         await seedUsers(runtime, [

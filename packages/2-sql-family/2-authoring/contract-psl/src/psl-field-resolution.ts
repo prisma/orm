@@ -331,12 +331,12 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
         );
       }
     } else if (isListField) {
-      if (capabilities['sql']?.['scalarList'] !== true) {
+      if (capabilities['db']?.['scalarList'] !== true) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(
             `The scalar list field "${model.name}.${field.name}"`,
-            ['sql.scalarList'],
+            ['db.scalarList'],
           ),
           ...source.at(field.span),
         });

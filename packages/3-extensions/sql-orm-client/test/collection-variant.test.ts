@@ -624,14 +624,14 @@ describe('MTI variant mutation guards', () => {
     await expect(features.create({ title: 'X', priority: 1 } as never)).rejects.toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
       message:
-        "`create()` is unavailable: your contract declares no dependency on `sql.returning`. To enable it, add `sql.returning` to your contract's required capabilities.",
+        "`create()` is unavailable: your contract declares no dependency on `db.returning`. To enable it, add `db.returning` to your contract's required capabilities.",
       meta: { capability: 'returning', action: 'create()' },
     });
     expect(() => features.createAll([{ title: 'X', priority: 1 } as never])).toThrow(
       expect.objectContaining({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          "`createAll()` is unavailable: your contract declares no dependency on `sql.returning`. To enable it, add `sql.returning` to your contract's required capabilities.",
+          "`createAll()` is unavailable: your contract declares no dependency on `db.returning`. To enable it, add `db.returning` to your contract's required capabilities.",
         meta: { capability: 'returning', action: 'createAll()' },
       }),
     );

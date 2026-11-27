@@ -71,7 +71,7 @@ function contractWith(collections: Record<string, MongoCollection>): MongoContra
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     roots: {},

@@ -234,8 +234,10 @@ type GeneratedLikeContractBase = Omit<Contract<GeneratedLikeStorage>, 'domain' |
   };
   // Only the one capability this file's inference assertions exercise —
   // deliberately minimal, not a stand-in for a real contract's full set.
-  readonly capabilities: {
-    readonly postgres: { readonly distinctOn: true };
+  readonly requiredCapabilities: {
+    readonly db: {
+      readonly distinctOn: true;
+    };
   };
 };
 
@@ -634,7 +636,7 @@ type VOContractBase = Omit<
       };
     };
   };
-  readonly capabilities: Record<string, never>;
+  readonly requiredCapabilities: Record<string, never>;
   readonly extensions: Record<string, never>;
   readonly profileHash: string;
 };

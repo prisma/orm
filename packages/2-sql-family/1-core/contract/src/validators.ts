@@ -570,7 +570,7 @@ export function createSqlContractSchema(
     targetFamily: "'sql'",
     'coreHash?': 'string',
     profileHash: 'string',
-    'capabilities?': 'Record<string, Record<string, boolean>>',
+    'requiredCapabilities?': 'Record<string, Record<string, boolean>>',
     'extensions?': 'Record<string, unknown>',
     'meta?': ContractMetaSchema,
     'defaultControlPolicy?': ControlPolicySchema,
@@ -636,6 +636,19 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
+const CAPABILITY_PROVIDERS: ReadonlySet<string> = new Set(['db', 'conn']);
+
+const WRITTEN_BY_EARLIER_RELEASE =
+  'This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.';
+
+/** Whether `value` stores its required capabilities as an earlier release did: under `capabilities`, or in a namespace that names no provider. */
+function hasEarlierReleaseCapabilities(value: object): boolean {
+  if (Object.hasOwn(value, 'capabilities')) return true;
+  return entriesOf(fieldOf(value, 'requiredCapabilities')).some(
+    ([namespace]) => !CAPABILITY_PROVIDERS.has(namespace),
+  );
+}
+
 /**
  * Structural arktype validation of an SQL contract envelope. Internal
  * helper for {@link validateSqlContractFully} — exposed only inside
@@ -667,6 +680,10 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
       `Contract structural validation failed: ${preStructuralProblems.join('; ')}`,
       'structural',
     );
+  }
+
+  if (hasEarlierReleaseCapabilities(value)) {
+    throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
   }
 
   const contractResult = contractSchema(value);

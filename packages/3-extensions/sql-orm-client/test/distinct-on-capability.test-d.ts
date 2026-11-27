@@ -7,14 +7,14 @@ import { createMockRuntime, getTestContext, withCapabilities } from './helpers';
 // Pins whether the house `as never` idiom (`test/aggregate-pagination.test.ts`
 // and throughout the aggregate tests, e.g. `const numericField = 'views' as
 // never`) can be used at the argument position to satisfy `distinctOn`'s
-// `never`-typed parameter on a contract lacking `postgres.distinctOn`. The
+// `never`-typed parameter on a contract lacking `db.distinctOn`. The
 // gate narrows the *parameter* to `never`, not the whole method — an
 // argument-level cast is a different defeat surface than the whole-method
 // `never` sql-builder's `GatedMethod` produces. If this directive reports as
 // unused, the cast is accepted and the type gate is castable; kept here so a
 // future TypeScript upgrade can't silently flip the answer unnoticed.
 test('distinctOn capability gates unsupported contracts', () => {
-  const contract = withCapabilities(baseContract, { sql: { defaultInInsert: true } });
+  const contract = withCapabilities(baseContract, { db: { defaultInInsert: true } });
   const context = { ...getTestContext(), contract };
   const runtime = createMockRuntime();
   const collection = new Collection({ runtime, context }, 'Post', {

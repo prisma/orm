@@ -45,7 +45,7 @@ function readBackByKeys(columns: readonly string[]): FindByKeys {
 
 const cascadeWithReturning: Contract<SqlStorage> = {
   ...cascadeContract,
-  capabilities: { sql: { returning: true } },
+  capabilities: { db: { returning: true } },
 };
 const memberId = ProjectionItem.of('id', ColumnRef.of('Member', 'id'));
 

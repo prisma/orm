@@ -6,7 +6,7 @@ import { createChainingOrm, PostCollection } from './collection-chaining-fixture
 import { baseContract, createCollectionFor } from './collection-fixtures';
 import { createMockRuntime, getTestContext, withCapabilities } from './helpers';
 
-const allFlags = baseContract.capabilities;
+const allFlags = baseContract.requiredCapabilities;
 
 function postsWith<Caps extends Record<string, Record<string, boolean>>>(capabilities: Caps) {
   const contract = withCapabilities(baseContract, capabilities);
@@ -96,43 +96,43 @@ describe('row-locking methods', () => {
     it.each([
       {
         method: 'forUpdate',
-        capability: 'sql.forUpdate',
+        capability: 'db.forUpdate',
         call: () => {
           const posts = postsWith({ ...allFlags, sql: { ...allFlags.sql, forUpdate: false } });
-          // @ts-expect-error forUpdate needs sql.forUpdate
+          // @ts-expect-error forUpdate needs db.forUpdate
           return posts.forUpdate();
         },
       },
       {
         method: 'forShare',
-        capability: 'sql.forShare',
+        capability: 'db.forShare',
         call: () => {
           const posts = postsWith({ ...allFlags, sql: { ...allFlags.sql, forShare: false } });
-          // @ts-expect-error forShare needs sql.forShare
+          // @ts-expect-error forShare needs db.forShare
           return posts.forShare();
         },
       },
       {
         method: 'forNoKeyUpdate',
-        capability: 'postgres.forNoKeyUpdate',
+        capability: 'db.forNoKeyUpdate',
         call: () => {
           const posts = postsWith({
             ...allFlags,
             postgres: { ...allFlags.postgres, forNoKeyUpdate: false },
           });
-          // @ts-expect-error forNoKeyUpdate needs postgres.forNoKeyUpdate
+          // @ts-expect-error forNoKeyUpdate needs db.forNoKeyUpdate
           return posts.forNoKeyUpdate();
         },
       },
       {
         method: 'forKeyShare',
-        capability: 'postgres.forKeyShare',
+        capability: 'db.forKeyShare',
         call: () => {
           const posts = postsWith({
             ...allFlags,
             postgres: { ...allFlags.postgres, forKeyShare: false },
           });
-          // @ts-expect-error forKeyShare needs postgres.forKeyShare
+          // @ts-expect-error forKeyShare needs db.forKeyShare
           return posts.forKeyShare();
         },
       },
@@ -141,12 +141,12 @@ describe('row-locking methods', () => {
     });
 
     it.each(['forUpdate', 'forNoKeyUpdate', 'forShare', 'forKeyShare'] as const)(
-      '%s throws without sql.lockOf, because the ORM always renders OF',
+      '%s throws without db.lockOf, because the ORM always renders OF',
       (method) => {
         const posts = postsWith({ ...allFlags, sql: { ...allFlags.sql, lockOf: false } });
 
-        // @ts-expect-error every locking method needs sql.lockOf
-        expect(() => posts[method]()).toThrow(capabilityMissing(method, 'sql.lockOf'));
+        // @ts-expect-error every locking method needs db.lockOf
+        expect(() => posts[method]()).toThrow(capabilityMissing(method, 'db.lockOf'));
       },
     );
 
@@ -157,23 +157,23 @@ describe('row-locking methods', () => {
         postgres: { ...allFlags.postgres, forUpdate: true },
       });
 
-      // @ts-expect-error forUpdate is gated out without sql.forUpdate
-      expect(() => collection.forUpdate()).toThrow(capabilityMissing('forUpdate', 'sql.forUpdate'));
+      // @ts-expect-error forUpdate is gated out without db.forUpdate
+      expect(() => collection.forUpdate()).toThrow(capabilityMissing('forUpdate', 'db.forUpdate'));
     });
 
-    it('nowait throws without sql.lockNowait', () => {
+    it('nowait throws without db.lockNowait', () => {
       const collection = postsWith({ ...allFlags, sql: { ...allFlags.sql, lockNowait: false } });
 
       expect(collection.forUpdate().state.locking).toEqual([
         LockingClause.of('forUpdate', { of: ['posts'] }),
       ]);
-      // @ts-expect-error nowait needs sql.lockNowait
+      // @ts-expect-error nowait needs db.lockNowait
       expect(() => collection.forUpdate({ nowait: true })).toThrow(
-        capabilityMissing('forUpdate', 'sql.lockNowait'),
+        capabilityMissing('forUpdate', 'db.lockNowait'),
       );
     });
 
-    it('skipLocked throws without sql.lockSkipLocked', () => {
+    it('skipLocked throws without db.lockSkipLocked', () => {
       const collection = postsWith({
         ...allFlags,
         sql: { ...allFlags.sql, lockSkipLocked: false },
@@ -182,9 +182,9 @@ describe('row-locking methods', () => {
       expect(collection.forUpdate().state.locking).toEqual([
         LockingClause.of('forUpdate', { of: ['posts'] }),
       ]);
-      // @ts-expect-error skipLocked needs sql.lockSkipLocked
+      // @ts-expect-error skipLocked needs db.lockSkipLocked
       expect(() => collection.forUpdate({ skipLocked: true })).toThrow(
-        capabilityMissing('forUpdate', 'sql.lockSkipLocked'),
+        capabilityMissing('forUpdate', 'db.lockSkipLocked'),
       );
     });
   });

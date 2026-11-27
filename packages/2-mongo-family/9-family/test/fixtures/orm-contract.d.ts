@@ -117,7 +117,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {  };
+  readonly requiredCapabilities: {  };
   readonly extensions: {  };
   readonly meta: {  };
   readonly profileHash: ProfileHash;

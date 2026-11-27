@@ -48,7 +48,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test-profile',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   storage: {
@@ -94,11 +94,11 @@ describe('SQLite adapter', () => {
   const adapter = createSqliteAdapter();
 
   it('lists interactive transactions, which the driver provides on a held connection, so a contract emitted for SQLite requires them', () => {
-    expect(sqliteAdapterDescriptorMeta.capabilities.sql.interactiveTransactions).toBe(true);
+    expect(sqliteAdapterDescriptorMeta.capabilities.conn.interactiveTransactions).toBe(true);
   });
 
-  it('SQLite adapter does not report sql.scalarList capability', () => {
-    expect(adapter.profile.capabilities['sql']).not.toMatchObject({ scalarList: true });
+  it('SQLite adapter does not report db.scalarList capability', () => {
+    expect(adapter.profile.capabilities['db']).not.toMatchObject({ scalarList: true });
   });
 
   it('reports what the one-query include needs, in both of its capability lists', () => {
@@ -108,15 +108,15 @@ describe('SQLite adapter', () => {
       jsonAggWithoutTruncation: true,
     };
     expect({
-      profile: adapter.profile.capabilities['sql'],
-      contract: sqliteAdapterDescriptorMeta.capabilities.sql,
+      profile: adapter.profile.capabilities['db'],
+      contract: sqliteAdapterDescriptorMeta.capabilities.db,
     }).toMatchObject({ profile: includeCapabilities, contract: includeCapabilities });
   });
 
   it('reports that an insert conflict clause applies only to the columns it names', () => {
     expect({
-      profile: adapter.profile.capabilities['sql'],
-      contract: sqliteAdapterDescriptorMeta.capabilities.sql,
+      profile: adapter.profile.capabilities['db'],
+      contract: sqliteAdapterDescriptorMeta.capabilities.db,
     }).toMatchObject({
       profile: { insertOnConflictTarget: true },
       contract: { insertOnConflictTarget: true },

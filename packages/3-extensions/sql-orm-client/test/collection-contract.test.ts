@@ -42,12 +42,12 @@ describe('collection-contract capability detection', () => {
     );
   });
 
-  it('assertDistinctOnCapability accepts postgres.distinctOn', () => {
+  it('assertDistinctOnCapability accepts db.distinctOn', () => {
     const contract = getTestContract();
     const withDistinctOn = {
       ...contract,
       capabilities: {
-        postgres: {
+        db: {
           distinctOn: true,
         },
       },
@@ -59,7 +59,7 @@ describe('collection-contract capability detection', () => {
   it('assertDistinctOnCapability throws ORM.CAPABILITY_MISSING when distinctOn is unavailable', () => {
     const contract = { ...getTestContract(), capabilities: {} };
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
       expect.objectContaining({ code: 'ORM.CAPABILITY_MISSING' }),
@@ -211,9 +211,7 @@ describe('collection-contract capability detection', () => {
       ...contract,
       capabilities: {
         postgres: {
-          returning: {
-            enabled: true,
-          },
+          db: { returning: true },
         },
         sqlite: 'unsupported',
       },

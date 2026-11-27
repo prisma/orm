@@ -62,7 +62,7 @@ export const testContractSpaceContract: Contract<SqlStorage> = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-test-contract-space-profile-v1'),

@@ -1009,11 +1009,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (input.capabilities['sql']?.['checkConstraint'] !== true) {
+      if (input.capabilities['db']?.['checkConstraint'] !== true) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
-            'sql.checkConstraint',
+            'db.checkConstraint',
           ]),
           ...source.at(modelAttribute.span),
         });

@@ -5,7 +5,7 @@
     "regenerate": "To regenerate, run: prisma contract emit",
     "warning": "⚠️  GENERATED FILE - DO NOT EDIT"
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "domain": {
     "namespaces": {
       "__unbound__": {
@@ -843,7 +843,7 @@
   },
   "extensions": {},
   "meta": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67",
   "roots": {
     "carts": {
       "model": "Cart",

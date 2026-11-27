@@ -70,7 +70,7 @@ const testContract: MongoContract = {
     },
     storageHash: coreHash(SIGNED_STORAGE_HASH),
   },
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   profileHash: profileHash('mongo-sign-test'),
   meta: {},

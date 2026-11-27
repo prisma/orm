@@ -125,7 +125,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };
@@ -211,7 +211,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };
@@ -273,7 +273,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };
@@ -363,7 +363,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };
@@ -436,7 +436,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };
@@ -509,7 +509,7 @@ describe('PostgresMigrationPlanner - storage types', () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };

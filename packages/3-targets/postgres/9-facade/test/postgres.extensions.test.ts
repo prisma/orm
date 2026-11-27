@@ -39,7 +39,7 @@ describe('postgres extensions', () => {
       extensions: [pack],
     });
 
-    expect(db.context.contract.capabilities).toEqual(contract.capabilities);
+    expect(db.context.contract.requiredCapabilities).toEqual(contract.requiredCapabilities);
   });
 
   it('throws when the contract requires an extension pack that is not provided', () => {

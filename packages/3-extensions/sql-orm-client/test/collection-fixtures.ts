@@ -58,20 +58,20 @@ export function createCollection() {
 export function withReturningCapability(contract: TestContract = baseContract): TestContract {
   return {
     ...contract,
-    capabilities: {
-      ...contract.capabilities,
-      returning: {
-        enabled: true,
-      },
+    requiredCapabilities: {
+      ...contract.requiredCapabilities,
+      db: { ...contract.requiredCapabilities['db'], returning: true },
     },
   } as TestContract;
 }
 
 export function withoutDefaultInInsert(contract: TestContract = baseContract): TestContract {
   const raw = storedTestContract(contract);
-  const capabilities = raw['capabilities'] as Record<string, Record<string, unknown>> | undefined;
-  if (capabilities?.['sql']) {
-    delete capabilities['sql']['defaultInInsert'];
+  const capabilities = raw['requiredCapabilities'] as
+    | Record<string, Record<string, unknown>>
+    | undefined;
+  if (capabilities?.['db']) {
+    delete capabilities['db']['defaultInInsert'];
   }
   return deserializeTestContract(raw);
 }
@@ -81,7 +81,9 @@ export function withoutCapabilityKeys(
   keys: readonly string[],
 ): TestContract {
   const raw = storedTestContract(contract);
-  const capabilities = raw['capabilities'] as Record<string, Record<string, unknown>> | undefined;
+  const capabilities = raw['requiredCapabilities'] as
+    | Record<string, Record<string, unknown>>
+    | undefined;
   for (const group of Object.values(capabilities ?? {})) {
     for (const key of keys) delete group[key];
   }

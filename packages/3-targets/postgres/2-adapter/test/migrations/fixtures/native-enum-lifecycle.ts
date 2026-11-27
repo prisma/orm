@@ -222,7 +222,7 @@ export function buildContractFromPsl(psl: string, control: ControlPolicy): Contr
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
     },
   });
   const result = withSeedDiagnostics(

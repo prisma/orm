@@ -211,7 +211,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         expect.objectContaining({
           code: 'ORM.CAPABILITY_MISSING',
           message:
-            '`createAll()` on model "User" is unavailable: your contract declares no dependency on `sql.returning`. It cannot return the rows it inserts: their key column "id" is generated, and without `sql.returning` the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row. To enable it, add `sql.returning` to your contract\'s required capabilities.',
+            '`createAll()` on model "User" is unavailable: your contract declares no dependency on `db.returning`. It cannot return the rows it inserts: their key column "id" is generated, and without `db.returning` the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row. To enable it, add `db.returning` to your contract\'s required capabilities.',
         }),
       );
       expect(statements).toEqual([]);
@@ -228,7 +228,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       await expect(db.Token.create({ label: 'x' })).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          '`create()` on model "Token" is unavailable: your contract declares no dependency on `sql.returning`. It cannot find the row it inserts: key column "id" gets no value from the client and is not an auto-increment column, and without `sql.returning` the database does not report the value it chose. Supply the key, or give the column a client-side default. To enable it, add `sql.returning` to your contract\'s required capabilities.',
+          '`create()` on model "Token" is unavailable: your contract declares no dependency on `db.returning`. It cannot find the row it inserts: key column "id" gets no value from the client and is not an auto-increment column, and without `db.returning` the database does not report the value it chose. Supply the key, or give the column a client-side default. To enable it, add `db.returning` to your contract\'s required capabilities.',
       });
       expect({ statements, tokens: rowsOf(database, 'tokens') }).toEqual({
         statements: [],
@@ -433,7 +433,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          '`upsert()` on model "Account" is unavailable: your contract declares no dependency on `sql.insertOnConflictTarget`. Without it the conflict clause applies to every unique key, and the create values can also collide on (handle), which would update a row other than the one conflictOn names. To enable it, add `sql.insertOnConflictTarget` to your contract\'s required capabilities.',
+          '`upsert()` on model "Account" is unavailable: your contract declares no dependency on `db.insertOnConflictTarget`. Without it the conflict clause applies to every unique key, and the create values can also collide on (handle), which would update a row other than the one conflictOn names. To enable it, add `db.insertOnConflictTarget` to your contract\'s required capabilities.',
       });
       expect(statements).toEqual([]);
     });
@@ -450,7 +450,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
       ).rejects.toMatchObject({
         code: 'ORM.CAPABILITY_MISSING',
         message:
-          '`upsert()` on model "User" is unavailable: your contract declares no dependency on `sql.returning`. It updates conflict column "email", and without `sql.returning` the row is read back by the create\'s values for the conflict columns. To enable it, add `sql.returning` to your contract\'s required capabilities.',
+          '`upsert()` on model "User" is unavailable: your contract declares no dependency on `db.returning`. It updates conflict column "email", and without `db.returning` the row is read back by the create\'s values for the conflict columns. To enable it, add `db.returning` to your contract\'s required capabilities.',
       });
       await expect(
         db.User.upsert({ create: ada, update: { name: 'x' }, conflictOn: { id: 1 } }),
@@ -465,7 +465,7 @@ describe('integration/ORM writes without RETURNING on sqlite', () => {
         expect.objectContaining({
           code: 'ORM.CAPABILITY_MISSING',
           message:
-            "`createAll()` is unavailable: your contract declares no dependency on `sql.insertOnConflictTarget`. To enable it, add `sql.insertOnConflictTarget` to your contract's required capabilities.",
+            "`createAll()` is unavailable: your contract declares no dependency on `db.insertOnConflictTarget`. To enable it, add `db.insertOnConflictTarget` to your contract's required capabilities.",
         }),
       );
       await expect(db.User.createAll([ada], { onConflict: 'skip' })).rejects.toThrow(

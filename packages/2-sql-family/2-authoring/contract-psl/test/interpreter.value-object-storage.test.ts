@@ -42,7 +42,7 @@ function interpretPostgres(
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true } },
+    capabilities: { db: { scalarList: true } },
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   });
 }
@@ -98,7 +98,7 @@ describe('interpretPslDocumentToSqlContract value-object storage', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: {} },
+        capabilities: { db: {} },
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
       });
 

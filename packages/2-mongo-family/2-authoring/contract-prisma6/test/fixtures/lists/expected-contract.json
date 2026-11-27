@@ -125,9 +125,9 @@
       }
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
-  "profileHash": "8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69",
+  "profileHash": "b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67",
   "meta": {},
   "storage": {
     "storageHash": "8076cce9a83024488a13b17e55d1b7bf06e067ea7ebc0bc13773e718cd77ffa0",

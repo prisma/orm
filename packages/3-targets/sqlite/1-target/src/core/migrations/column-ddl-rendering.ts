@@ -113,7 +113,7 @@ export function ddlColumnFromNode(column: SqlColumnIR, inline: boolean): DdlColu
  * contract-based `tableToDdlParts`'s constraint half.
  *
  * A check constraint on the table node throws rather than being dropped.
- * `@@check` is refused earlier, by the `sql.checkConstraint` capability gate in
+ * `@@check` is refused earlier, by the `db.checkConstraint` capability gate in
  * PSL interpretation. The TS `check()` builder is not gated there — capabilities
  * are adapter-reported and reach the contract only after it is built — so a
  * `check()` declared against SQLite arrives here, and this is where it is

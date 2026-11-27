@@ -6,7 +6,7 @@ import postgresRuntimeDriver from '../src/exports/runtime';
 describe('the driver capabilities', () => {
   it('declares, on the runtime driver, what the connection provides: interactive transactions', () => {
     expect(postgresRuntimeDriver.capabilities).toBe(postgresDriverCapabilities);
-    expect(postgresDriverCapabilities).toEqual({ sql: { interactiveTransactions: true } });
+    expect(postgresDriverCapabilities).toEqual({ conn: { interactiveTransactions: true } });
   });
 
   it('declares nothing on the control driver, which migrates and does not run the application', () => {

@@ -13,8 +13,8 @@ import {
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
 
-const postgresCapabilities = { sql: { scalarList: true } } as const;
-const sqliteCapabilities = { sql: {} } as const;
+const postgresCapabilities = { db: { scalarList: true } } as const;
+const sqliteCapabilities = { db: {} } as const;
 
 const listSchema = `model User {
   id Int @id
@@ -40,7 +40,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
         expect.objectContaining({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message:
-            'The scalar list field "User.tags" is unavailable: your contract declares no dependency on `sql.scalarList`. To enable it, add `sql.scalarList` to your contract\'s required capabilities.',
+            'The scalar list field "User.tags" is unavailable: your contract declares no dependency on `db.scalarList`. To enable it, add `db.scalarList` to your contract\'s required capabilities.',
         }),
       ]),
     );

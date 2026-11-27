@@ -945,7 +945,7 @@ export function assertReturningCapability(contract: Contract<SqlStorage>, action
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, ['sql.returning']),
+    capabilityUnavailableMessage(`\`${action}\``, ['db.returning']),
     {
       meta: { capability: 'returning', action },
     },
@@ -974,7 +974,7 @@ function requireCapability(
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, [`sql.${capability}`]),
+    capabilityUnavailableMessage(`\`${action}\``, [`db.${capability}`]),
     { meta: { capability, action } },
   );
 }
@@ -995,16 +995,14 @@ export function assertDistinctOnCapability(
   contract: Contract<SqlStorage>,
   methodName: string,
 ): void {
-  // Checked against `postgres` specifically, not the generic hasContractCapability
-  // scan: a contract declaring distinctOn under any other group can't render it.
-  if (contract.capabilities['postgres']?.['distinctOn'] === true) {
+  if (contract.requiredCapabilities['db']?.['distinctOn'] === true) {
     return;
   }
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${methodName}()\``, ['postgres.distinctOn']),
-    { meta: { capability: 'postgres.distinctOn', method: methodName } },
+    capabilityUnavailableMessage(`\`${methodName}()\``, ['db.distinctOn']),
+    { meta: { capability: 'db.distinctOn', method: methodName } },
   );
 }
 
@@ -1013,7 +1011,7 @@ export function assertLockCapability(
   requirement: CapabilityRequirement,
   methodName: string,
 ): void {
-  const capability = missingCapability(contract.capabilities, requirement);
+  const capability = missingCapability(contract.requiredCapabilities, requirement);
   if (capability === undefined) {
     return;
   }
@@ -1028,11 +1026,11 @@ export function assertLockCapability(
 }
 
 export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean {
-  return contract.capabilities['sql']?.['defaultInInsert'] === true;
+  return contract.requiredCapabilities['db']?.['defaultInInsert'] === true;
 }
 
 export function hasContractCapability(contract: Contract<SqlStorage>, capability: string): boolean {
-  const capabilities = contract.capabilities;
+  const capabilities = contract.requiredCapabilities;
   const value = capabilities[capability];
 
   if (capabilityEnabled(value)) {

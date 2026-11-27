@@ -58,7 +58,7 @@ function twoNamespaceContract(): Contract<SqlStorage> {
       },
     }),
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
   };
 }

@@ -57,14 +57,14 @@ async function emitted(
 }> {
   const result = await executeContractEmit({ config, cwd: outputPath, outputPath });
   const contract = JSON.parse(await readFile(join(outputPath, 'contract.json'), 'utf-8'));
-  return { capabilities: contract.capabilities, warnings: result.sourceWarnings ?? [] };
+  return { capabilities: contract.requiredCapabilities, warnings: result.sourceWarnings ?? [] };
 }
 
 async function emittedCapabilities(
   config: PrismaConfig<'sql', 'postgres'>,
   outputPath: string,
 ): Promise<Record<string, Record<string, boolean>>> {
-  return (await emitted(config, outputPath)).capabilities;
+  return (await emitted(config, outputPath)).requiredCapabilities;
 }
 
 function expectNoRemovedFlags(capabilities: Record<string, Record<string, boolean>>) {
@@ -100,7 +100,7 @@ describe('the contract entry of the config', () => {
       defineConfig({
         contract: {
           path: './prisma/contract.prisma',
-          requiredCapabilities: { sql: { returning: true } } as unknown as ['sql.returning'],
+          requiredCapabilities: { db: { returning: true } } as unknown as ['db.returning'],
         },
       }),
     ).toThrow(
@@ -213,7 +213,7 @@ describe('contract emit for a contract that lists no required capabilities', () 
 
     const result = await emitted(defineConfig({ contract: contractPath }), dir);
 
-    expect(result.capabilities).toEqual(withTheDriver);
+    expect(result.requiredCapabilities).toEqual(withTheDriver);
     expect(result.warnings).toEqual([
       expect.objectContaining({
         code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
@@ -297,7 +297,7 @@ describe('contract emit for a ready contract source given no required capabiliti
 
   it.each([
     ['an empty matrix', {}],
-    ['only false flags', { sql: { returning: false } }],
+    ['only false flags', { db: { returning: false } }],
   ])('leaves %s given to prismaContract as written, and warns nothing', async (_, capabilities) => {
     const { dir, schemaPath } = await schemaDir();
 
@@ -400,7 +400,7 @@ describe('the control client', () => {
         },
       });
       if (!emitted.ok) throw new Error(emitted.failure.summary);
-      expect(JSON.parse(emitted.value.contractJson).capabilities).toEqual(withTheDriver);
+      expect(JSON.parse(emitted.value.contractJson).requiredCapabilities).toEqual(withTheDriver);
     } finally {
       await client.close();
     }

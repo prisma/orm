@@ -32,8 +32,11 @@ const bareTargetPack = {
 const targetWithCapabilities = {
   ...bareTargetPack,
   capabilities: {
-    sql: { returning: true, defaultInInsert: true },
-    postgres: { lateral: true },
+    db: {
+      returning: true,
+      defaultInInsert: true,
+      lateral: true,
+    },
   },
 } as const;
 
@@ -70,7 +73,7 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({});
+    expect(contract.requiredCapabilities).toEqual({});
   });
 
   it('flows target-contributed capabilities through to the contract', () => {
@@ -81,9 +84,12 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true, defaultInInsert: true },
-      postgres: { lateral: true },
+    expect(contract.requiredCapabilities).toEqual({
+      db: {
+        returning: true,
+        defaultInInsert: true,
+        lateral: true,
+      },
     });
   });
 
@@ -96,7 +102,7 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
+    expect(contract.requiredCapabilities).toEqual({
       sql: { returning: true, defaultInInsert: true },
       postgres: { lateral: true, 'pgvector.cosine': true },
     });
@@ -119,7 +125,7 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
+    expect(contract.requiredCapabilities).toEqual({
       sql: { returning: true },
       postgres: { 'pgvector.cosine': true },
     });
@@ -136,7 +142,7 @@ describe('capability contribution at authoring time', () => {
       target: bareTargetPack,
       createNamespace: createTestSqlNamespace,
       // @ts-expect-error — `capabilities` was removed from the `defineContract` input.
-      capabilities: { postgres: { lateral: true } },
+      capabilities: { db: { lateral: true } },
     });
   });
 

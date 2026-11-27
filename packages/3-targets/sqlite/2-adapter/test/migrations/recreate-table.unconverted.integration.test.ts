@@ -80,7 +80,7 @@ function userContract(age: AgeType): Contract<SqlStorage> {
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

@@ -87,7 +87,7 @@ function describedContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -147,7 +147,7 @@ function describedContractWithModel(options: {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -530,7 +530,7 @@ function buildExtensionWithPublicTable(
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),

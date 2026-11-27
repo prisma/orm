@@ -186,11 +186,10 @@ export type SupabaseOptions<
     readonly collections?: TCollections;
   };
 
-/** The check `supabase()` makes against the target, adapter and driver it runs with. A function generic over contracts is checked only when the client is created. */
+/** The check `supabase()` makes against the adapter and driver it runs with. A function generic over contracts is checked only when the client is created. */
 type SupabaseStackProvides<TContract extends Contract<SqlStorage>> = StackProvides<
   TContract,
   {
-    readonly target: typeof postgresTarget;
     readonly adapter: typeof postgresAdapter;
     readonly driver: typeof postgresDriver;
   }
@@ -520,7 +519,7 @@ export default async function supabase<
         fn: (tx: SupabaseTransactionContext<TContract, TCollections>) => PromiseLike<R>,
         localOptions?: PostgresTransactionOptions,
       ): Promise<R> {
-        assertInteractiveTransactionsListed(context.contract, postgresTarget.retiredCapabilities);
+        assertInteractiveTransactionsListed(context.contract);
         const local = validateTransactionOptions(localOptions);
         const isolationLevel =
           local?.isolationLevel !== undefined

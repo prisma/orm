@@ -11,7 +11,7 @@ import type { ExpressionBuilder, WithFields } from '../expression';
 import type { ResolveRow } from '../resolve';
 import type { EmptyRow, GatedMethod, QueryContext, Scope, ScopeField } from '../scope';
 
-export type ReturningCapability = { sql: { returning: true } };
+export type ReturningCapability = { db: { returning: true } };
 
 export type ReturnedRow<RowType extends Record<string, ScopeField>> = [keyof RowType] extends [
   never,

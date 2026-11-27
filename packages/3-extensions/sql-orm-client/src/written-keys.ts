@@ -35,7 +35,7 @@ export function generatedKeyColumn(options: InsertedRows): string | undefined {
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${method}\` on model "${modelName}"`,
-        ['sql.returning'],
+        ['db.returning'],
         reason,
       ),
       {
@@ -47,12 +47,12 @@ export function generatedKeyColumn(options: InsertedRows): string | undefined {
     !isAutoIncrementColumn(context.contract, namespaceId, tableName, column)
   ) {
     throw refused(
-      `It cannot find the row it inserts: key column "${[column, ...others].join('", "')}" gets no value from the client and is not an auto-increment column, and without \`sql.returning\` the database does not report the value it chose. Supply the key, or give the column a client-side default.`,
+      `It cannot find the row it inserts: key column "${[column, ...others].join('", "')}" gets no value from the client and is not an auto-increment column, and without \`db.returning\` the database does not report the value it chose. Supply the key, or give the column a client-side default.`,
     );
   }
   if (rows.length > 1) {
     throw refused(
-      `It cannot return the rows it inserts: their key column "${column}" is generated, and without \`sql.returning\` the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row.`,
+      `It cannot return the rows it inserts: their key column "${column}" is generated, and without \`db.returning\` the database reports a generated value only for a one-row insert. Use createAndCount(), or create() for each row.`,
     );
   }
   return column;

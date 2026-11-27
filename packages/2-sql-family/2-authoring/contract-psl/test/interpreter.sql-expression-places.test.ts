@@ -19,7 +19,7 @@ function interpret(schema: string) {
     createNamespace: createTestSqlNamespace,
     codecLookup: fixtureTypeLookups.codecLookup,
     dataTypes: fixtureDataTypeSupport,
-    capabilities: { sql: { scalarList: true, checkConstraint: true } },
+    capabilities: { db: { scalarList: true, checkConstraint: true } },
   });
 }
 

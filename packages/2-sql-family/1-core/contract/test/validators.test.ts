@@ -1321,8 +1321,8 @@ describe('SQL contract validators', () => {
       });
       const c = createContract<SqlStorage>({
         storage: unboundTables({ user: userTable }),
-        capabilities: {
-          postgres: {
+        requiredCapabilities: {
+          db: {
             returning: true,
           },
         },
@@ -2546,7 +2546,7 @@ describe('validateSqlContractFully — pre-name-identity index shape', () => {
       },
       domain: { namespaces: { __unbound__: { models: {} } } },
       roots: {},
-      capabilities: {},
+      requiredCapabilities: {},
       extensions: {},
       meta: {},
     };

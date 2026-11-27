@@ -61,7 +61,7 @@ function makeMinimalContract(overrides: MongoContractTestOverrides = {}): MongoC
     roots: { items: crossRef('Item') },
     storage: storageWithItemsCollections({ items: new MongoCollection() }),
     domain: domain ?? applicationDomainOf({ models: models ?? defaultModels }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: profileHash('test'),
     meta: {},

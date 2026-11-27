@@ -70,7 +70,7 @@
       }
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
   "profileHash": "8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69",
   "meta": {},

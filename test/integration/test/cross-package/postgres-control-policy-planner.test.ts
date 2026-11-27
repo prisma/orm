@@ -49,7 +49,7 @@ function makeContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     ...(defaultControlPolicy !== undefined ? { defaultControlPolicy } : {}),

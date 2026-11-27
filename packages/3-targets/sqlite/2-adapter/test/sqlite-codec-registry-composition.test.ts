@@ -215,7 +215,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'sha256:sqlite-codec-registry-composition',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   storage: {

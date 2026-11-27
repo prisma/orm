@@ -18,7 +18,7 @@ it('accepts a contract path and a ContractConfig', () => {
 });
 
 it('reads prisma7Schema from the schema path and the required capabilities, which a call written before the list existed leaves out; the output directory is set on defineConfig', () => {
-  prisma7Schema('x.prisma', { requiredCapabilities: ['sql.returning'] });
+  prisma7Schema('x.prisma', { requiredCapabilities: ['db.returning'] });
   prisma7Schema('x.prisma');
   prisma7Schema('x.prisma', {});
   // @ts-expect-error a capability is a key with a namespace

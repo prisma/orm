@@ -62,7 +62,7 @@ const written = (storage: Record<string, unknown>): unknown => {
     domain: { namespaces: {} },
     storage,
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
   });
   return canonicalizeContractToObject(contract, {

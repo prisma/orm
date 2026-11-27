@@ -60,11 +60,11 @@ describe('transaction() on a role-bound client', () => {
     });
     const db = await supabase({ contract, jwtSecret, url: 'postgres://localhost/db' });
     await expect(
-      // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+      // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
       db.asAnon().transaction(async () => 1),
     ).rejects.toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
-      meta: { capability: 'sql.interactiveTransactions', method: 'transaction' },
+      meta: { capability: 'conn.interactiveTransactions', method: 'transaction' },
     });
     await db.close();
   });

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "857b9d95a67dd695faa174e9588450248adadf9b8d8655e431726471fc74cb70",
+  "profileHash": "72a7e2bfacd3df058664418de1993de4dec3b94596b8fbf8d750c60dc015dc60",
   "roots": {
     "users": {
       "model": "User",
@@ -134,15 +134,13 @@
     },
     "storageHash": "2a7a34f768a2927916ed375c674c303ec47e96aded86f3156f87c61f02202d22"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
-    },
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
+      "distinctOn": true,
+      "forKeyShare": true,
+      "forNoKeyUpdate": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,

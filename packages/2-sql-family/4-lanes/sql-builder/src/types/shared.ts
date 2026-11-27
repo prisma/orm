@@ -79,7 +79,7 @@ export interface WithJoin<QC extends QueryContext, AvailableScope extends Scope,
 
   lateralJoin: GatedMethod<
     Capabilities,
-    { sql: { lateral: true } },
+    { db: { lateral: true } },
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
       builder: (lateral: LateralBuilder<QC, AvailableScope>) => Subquery<LateralRow>,
@@ -91,7 +91,7 @@ export interface WithJoin<QC extends QueryContext, AvailableScope extends Scope,
 
   outerLateralJoin: GatedMethod<
     Capabilities,
-    { sql: { lateral: true } },
+    { db: { lateral: true } },
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
       builder: (lateral: LateralBuilder<QC, AvailableScope>) => Subquery<LateralRow>,

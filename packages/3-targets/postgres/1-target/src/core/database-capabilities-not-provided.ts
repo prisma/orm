@@ -96,7 +96,7 @@ function versionFinding(
 }
 
 /**
- * What a PostgreSQL server at `serverVersionNumber` does not provide of the capabilities a contract requires, by `table`, or `undefined` when it provides them all. Only the capabilities some row of `table` turns on are checked: the others are the connection's, or unknown to this release, and the client reports those its adapter and driver do not declare. Every flag the table names is on in some row, which a test pins, so this agrees with the client's rule that a flag the table names is the database's. "First available in" holds because each row of the table holds every flag of the row before it.
+ * What a PostgreSQL server at `serverVersionNumber` does not provide of the capabilities a contract requires, by `table`, or `undefined` when it provides them all. Only the capabilities some row of `table` turns on are checked: the others are the connection's (`conn.`), which the client checks against its adapter and driver, or database capabilities (`db.`) this release does not know, which nothing checks. "First available in" holds because each row of the table holds every flag of the row before it.
  */
 export function postgresDatabaseCapabilitiesNotProvided(input: {
   readonly capabilities: CapabilityMatrix;

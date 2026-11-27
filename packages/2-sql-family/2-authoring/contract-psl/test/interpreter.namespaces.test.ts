@@ -50,7 +50,7 @@ function makeSupabaseExtensionContract(): Contract {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: profileHash(`${'b'.repeat(64)}`),
     meta: {},
@@ -92,7 +92,7 @@ function makeSupabaseExtensionContractUnbound(): Contract {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: profileHash(`${'d'.repeat(64)}`),
     meta: {},
@@ -107,7 +107,7 @@ const baseInput = {
   generatorFunctions: fixtureGeneratorFunctions,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  capabilities: { db: { scalarList: true } },
 } as const;
 
 describe('un-namespaced PG model defaults to public namespace (TML-2916)', () => {

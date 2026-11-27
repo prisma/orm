@@ -61,7 +61,7 @@ describe('interpretPslDocumentToSqlContract', () => {
       authoringContributions: { entityTypes: testEnumEntityContributions, type: {} },
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
       ...fixtureInterpreterTypes,
       ...input,
     });
@@ -82,7 +82,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         controlMutationDefaults: builtinControlMutationDefaults,
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        capabilities: { db: { scalarList: true } },
       },
     );
 
@@ -121,25 +121,32 @@ describe('interpretPslDocumentToSqlContract', () => {
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
         capabilities: {
-          sql: { scalarList: true, lateral: false },
-          postgres: { distinctOn: true },
-          disabled: { everything: false },
+          db: {
+            scalarList: true,
+            lateral: false,
+            distinctOn: true,
+          },
+          disabled: {
+            everything: false,
+          },
         },
       },
     );
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.capabilities).toEqual({
-      postgres: { distinctOn: true },
-      sql: { scalarList: true },
+    expect(result.value.requiredCapabilities).toEqual({
+      db: {
+        distinctOn: true,
+        scalarList: true,
+      },
     });
   });
 
   it('flows capabilities declared on the target pack through to the contract', () => {
     const targetWithCapabilities = {
       ...postgresTarget,
-      capabilities: { sql: { returning: true }, postgres: { lateral: true } },
+      capabilities: { db: { returning: true, lateral: true } },
     } as const;
 
     const result = interpretSqlContract(
@@ -154,15 +161,18 @@ describe('interpretPslDocumentToSqlContract', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        capabilities: { db: { scalarList: true } },
       },
     );
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.capabilities).toEqual({
-      sql: { returning: true, scalarList: true },
-      postgres: { lateral: true },
+    expect(result.value.requiredCapabilities).toEqual({
+      db: {
+        returning: true,
+        scalarList: true,
+        lateral: true,
+      },
     });
   });
 
@@ -176,7 +186,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         target: postgresTarget,
         scalarColumnDescriptors: postgresScalarTypeDescriptors,
         composedExtensionContracts: new Map(),
-        capabilities: { sql: { scalarList: true } },
+        capabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
         generatorFunctions: assembleGeneratorFunctions([
           {

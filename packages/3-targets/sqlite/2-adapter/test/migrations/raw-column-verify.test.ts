@@ -57,7 +57,7 @@ function contractOf(columns: Record<string, StorageColumn>): Contract<SqlStorage
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

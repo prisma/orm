@@ -330,5 +330,5 @@
       }
     }
   },
-  "capabilities": {}
+  "requiredCapabilities": {}
 }

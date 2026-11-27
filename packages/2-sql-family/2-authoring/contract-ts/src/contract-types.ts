@@ -1584,7 +1584,7 @@ export type SqlContractResult<Definition> = ContractWithTypeMaps<
       } & BuiltDomain<Definition>;
     } & {
       readonly extensions: DefinitionExtensions<Definition>;
-      readonly capabilities: DerivedCapabilities<Definition>;
+      readonly requiredCapabilities: DerivedCapabilities<Definition>;
     },
   // The shape of `TypeMaps`, written out so the aggregate types are not checked against `AggregateTypesBase` for every contract: their settled shape satisfies it, and the parity test compares them with the emitted ones.
   {

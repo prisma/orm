@@ -6,7 +6,7 @@ import { createChainingOrm, type PostCollection } from './collection-chaining-fi
 import { baseContract, createCollectionFor } from './collection-fixtures';
 import { createMockRuntime, getTestContext, withCapabilities } from './helpers';
 
-const flags = baseContract.capabilities;
+const flags = baseContract.requiredCapabilities;
 
 function postsWith<Caps extends Record<string, Record<string, boolean>>>(capabilities: Caps) {
   const contract = withCapabilities(baseContract, capabilities);
@@ -40,28 +40,28 @@ test('each method is unusable without its flag', () => {
     postgres: { ...flags.postgres, forKeyShare: false },
   });
 
-  // @ts-expect-error forUpdate needs sql.forUpdate
+  // @ts-expect-error forUpdate needs db.forUpdate
   noForUpdate.forUpdate();
-  // @ts-expect-error forShare needs sql.forShare
+  // @ts-expect-error forShare needs db.forShare
   noForShare.forShare();
-  // @ts-expect-error forNoKeyUpdate needs postgres.forNoKeyUpdate
+  // @ts-expect-error forNoKeyUpdate needs db.forNoKeyUpdate
   noForNoKeyUpdate.forNoKeyUpdate();
-  // @ts-expect-error forKeyShare needs postgres.forKeyShare
+  // @ts-expect-error forKeyShare needs db.forKeyShare
   noForKeyShare.forKeyShare();
 
   noForUpdate.forShare();
 });
 
-test('every method is unusable without sql.lockOf', () => {
+test('every method is unusable without db.lockOf', () => {
   const noLockOf = postsWith({ ...flags, sql: { ...flags.sql, lockOf: false } });
 
-  // @ts-expect-error forUpdate needs sql.lockOf
+  // @ts-expect-error forUpdate needs db.lockOf
   noLockOf.forUpdate();
-  // @ts-expect-error forNoKeyUpdate needs sql.lockOf
+  // @ts-expect-error forNoKeyUpdate needs db.lockOf
   noLockOf.forNoKeyUpdate();
-  // @ts-expect-error forShare needs sql.lockOf
+  // @ts-expect-error forShare needs db.lockOf
   noLockOf.forShare();
-  // @ts-expect-error forKeyShare needs sql.lockOf
+  // @ts-expect-error forKeyShare needs db.lockOf
   noLockOf.forKeyShare();
 
   noLockOf.where({ id: 1 });
@@ -71,10 +71,10 @@ test('each option is absent without its flag', () => {
   const noNowait = postsWith({ ...flags, sql: { ...flags.sql, lockNowait: false } });
   const noSkipLocked = postsWith({ ...flags, sql: { ...flags.sql, lockSkipLocked: false } });
 
-  // @ts-expect-error nowait needs sql.lockNowait
+  // @ts-expect-error nowait needs db.lockNowait
   noNowait.forUpdate({ nowait: true });
   noNowait.forUpdate({ skipLocked: true });
-  // @ts-expect-error skipLocked needs sql.lockSkipLocked
+  // @ts-expect-error skipLocked needs db.lockSkipLocked
   noSkipLocked.forUpdate({ skipLocked: true });
   noSkipLocked.forUpdate({ nowait: true });
 });

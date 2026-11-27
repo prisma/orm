@@ -3,8 +3,10 @@ export {
   type CapabilitiesFromKeys,
   type CapabilityKey,
   type CapabilityKeysOf,
+  type CapabilityProvider,
   capabilitiesFromKeys,
   capabilityKeysOf,
+  isCapabilityKey,
 } from '../capabilities';
 export { createComposedAuthoringHelpers } from '../composed-authoring-helpers';
 export { composedExtensionPackRefs } from '../composed-extension-pack-refs';

@@ -25,17 +25,17 @@ export type CapabilityRequirement = {
 
 /** The capability each lock strength needs. */
 export const lockStrengthCapabilities = {
-  forUpdate: { sql: { forUpdate: true } },
-  forNoKeyUpdate: { postgres: { forNoKeyUpdate: true } },
-  forShare: { sql: { forShare: true } },
-  forKeyShare: { postgres: { forKeyShare: true } },
+  forUpdate: { db: { forUpdate: true } },
+  forNoKeyUpdate: { db: { forNoKeyUpdate: true } },
+  forShare: { db: { forShare: true } },
+  forKeyShare: { db: { forKeyShare: true } },
 } as const satisfies Record<LockStrength, CapabilityRequirement>;
 
 /** The capability each locking option needs; the wait-policy keys equal the `LockWaitPolicy` values. */
 export const lockOptionCapabilities = {
-  of: { sql: { lockOf: true } },
-  nowait: { sql: { lockNowait: true } },
-  skipLocked: { sql: { lockSkipLocked: true } },
+  of: { db: { lockOf: true } },
+  nowait: { db: { lockNowait: true } },
+  skipLocked: { db: { lockSkipLocked: true } },
 } as const satisfies Record<'of' | LockWaitPolicy, CapabilityRequirement>;
 
 export type LockStrengthCapabilities = typeof lockStrengthCapabilities;

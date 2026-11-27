@@ -16,7 +16,7 @@ const User = model('User', {
 
 const withLocking = defineContract({ requiredCapabilities: postgres18, models: { User } });
 const withoutLocking = defineContract({
-  requiredCapabilities: postgres18.filter((capability) => capability !== 'sql.forUpdate'),
+  requiredCapabilities: postgres18.filter((capability) => capability !== 'db.forUpdate'),
   models: { User },
 });
 
@@ -49,9 +49,9 @@ const capabilityMissing = expect.objectContaining({ code: 'ORM.CAPABILITY_MISSIN
 
 describe("a client goes by the contract's capabilities, not its stack's", () => {
   it('keeps the contract’s list as it is', () => {
-    expect(clientFor(withoutLocking).context.contract.capabilities['sql']).not.toHaveProperty(
-      'forUpdate',
-    );
+    expect(
+      clientFor(withoutLocking).context.contract.requiredCapabilities['db'],
+    ).not.toHaveProperty('forUpdate');
   });
 
   it('offers locking to a contract that lists it', () => {
@@ -63,11 +63,11 @@ describe("a client goes by the contract's capabilities, not its stack's", () => 
   it('refuses it to a contract that does not, though the adapter declares it', () => {
     const client = clientFor(withoutLocking);
     expect(() =>
-      // @ts-expect-error the contract declares no dependency on sql.forUpdate
+      // @ts-expect-error the contract declares no dependency on db.forUpdate
       client.sql.public.users.select('id').forUpdate().build(),
     ).toThrow(capabilityMissing);
     expect(() =>
-      // @ts-expect-error the contract declares no dependency on sql.forUpdate
+      // @ts-expect-error the contract declares no dependency on db.forUpdate
       client.orm.public.User.forUpdate(),
     ).toThrow(capabilityMissing);
   });

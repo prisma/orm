@@ -37,7 +37,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    capabilities: { sql: {}, postgres: {} },
+    capabilities: { db: {} },
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<
@@ -190,8 +190,8 @@ describe('sql() builder structured error codes', () => {
     expect(error).toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
       message:
-        "`lateralJoin()` is unavailable: your contract declares no dependency on `sql.lateral`. To enable it, add `sql.lateral` to your contract's required capabilities.",
-      meta: { method: 'lateralJoin', capability: 'sql.lateral' },
+        "`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`. To enable it, add `db.lateral` to your contract's required capabilities.",
+      meta: { method: 'lateralJoin', capability: 'db.lateral' },
     });
   });
 

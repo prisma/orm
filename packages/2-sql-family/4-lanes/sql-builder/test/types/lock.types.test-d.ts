@@ -6,7 +6,7 @@ type WithCapabilities<Capabilities> = Omit<Contract, 'capabilities'> & {
   readonly capabilities: Capabilities;
 };
 
-type PostgresCapabilities = Contract['capabilities'];
+type PostgresCapabilities = Contract['requiredCapabilities'];
 
 type Without<Group extends 'sql' | 'postgres', Flag extends string> = WithCapabilities<
   Omit<PostgresCapabilities, Group> & {
@@ -15,7 +15,7 @@ type Without<Group extends 'sql' | 'postgres', Flag extends string> = WithCapabi
 >;
 
 type SqliteLike = WithCapabilities<{
-  readonly sql: {
+  readonly db: {
     readonly orderBy: true;
     readonly limit: true;
     readonly lateral: false;
@@ -90,14 +90,14 @@ test('nowait and skipLocked together is a type error', () => {
 
 test('each option key is absent without its flag', () => {
   noLockOf.public.users.select('id').forUpdate({ nowait: true });
-  // @ts-expect-error of needs sql.lockOf
+  // @ts-expect-error of needs db.lockOf
   noLockOf.public.users.select('id').forUpdate({ of: ['users'] });
 
   noNowait.public.users.select('id').forUpdate({ skipLocked: true });
-  // @ts-expect-error nowait needs sql.lockNowait
+  // @ts-expect-error nowait needs db.lockNowait
   noNowait.public.users.select('id').forUpdate({ nowait: true });
 
   noSkipLocked.public.users.select('id').forUpdate({ nowait: true });
-  // @ts-expect-error skipLocked needs sql.lockSkipLocked
+  // @ts-expect-error skipLocked needs db.lockSkipLocked
   noSkipLocked.public.users.select('id').forUpdate({ skipLocked: true });
 });

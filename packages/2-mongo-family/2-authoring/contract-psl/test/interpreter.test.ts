@@ -1284,7 +1284,7 @@ model Item {
       `);
 
       expect(ir.extensions).toEqual({});
-      expect(ir.capabilities).toEqual({});
+      expect(ir.requiredCapabilities).toEqual({});
       expect(ir.meta).toEqual({});
     });
   });
@@ -1641,7 +1641,7 @@ model Item {
           },
         }),
         extensions: {},
-        capabilities: {},
+        requiredCapabilities: {},
         meta: {},
       });
     });

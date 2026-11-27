@@ -79,7 +79,7 @@ function buildContract(names: Names): Contract<SqlStorage> {
     storage: new SqlStorage({ storageHash: coreHash(hash), namespaces: { public: schema } }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

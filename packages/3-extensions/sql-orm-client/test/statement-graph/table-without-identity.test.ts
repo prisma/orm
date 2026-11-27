@@ -18,7 +18,7 @@ function refusal(method: string) {
 
 const withReturning: Contract<SqlStorage> = {
   ...contract,
-  capabilities: { sql: { returning: true } },
+  capabilities: { db: { returning: true } },
 };
 const withoutReturning: Contract<SqlStorage> = { ...contract, capabilities: {} };
 

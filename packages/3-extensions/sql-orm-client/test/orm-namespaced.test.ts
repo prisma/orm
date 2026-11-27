@@ -29,7 +29,7 @@ function storageTable() {
 const twoNamespaceContract = {
   target: 'postgres',
   targetFamily: 'sql',
-  capabilities: {},
+  requiredCapabilities: {},
   domain: {
     namespaces: {
       public: { models: { User: model('users'), Post: model('posts') } },

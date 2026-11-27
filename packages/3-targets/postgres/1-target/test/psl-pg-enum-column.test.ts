@@ -215,7 +215,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { sql: { scalarList: true } });
+    const result = interpret(source, { db: { scalarList: true } });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -252,7 +252,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { sql: { scalarList: true } });
+    const result = interpret(source, { db: { scalarList: true } });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -288,7 +288,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { sql: { scalarList: true } });
+    const result = interpret(source, { db: { scalarList: true } });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -315,7 +315,7 @@ namespace auth {
   }
 }
 `;
-    const result = interpret(source, { sql: { scalarList: true } });
+    const result = interpret(source, { db: { scalarList: true } });
 
     expect(result.ok).toBe(false);
     if (result.ok) return;

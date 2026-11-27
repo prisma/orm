@@ -42,7 +42,7 @@ export function validSqlContractJson(overrides: Record<string, unknown> = {}) {
     target: 'postgres',
     targetFamily: 'sql',
     profileHash: 'test',
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     roots: {},

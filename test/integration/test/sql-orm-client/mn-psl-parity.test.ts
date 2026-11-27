@@ -58,7 +58,7 @@ function mnPslContext(strategy: IncludeStrategy): ExecutionContext<MnPslContract
   });
 }
 
-// The emitted PSL contract carries `sql.returning` / `postgres.returning`,
+// The emitted PSL contract carries `db.returning` / `postgres.returning`,
 // so mutation readback works without any capability patching.
 function createUsersCollection(runtime: PgIntegrationRuntime, strategy: IncludeStrategy) {
   return new Collection({ runtime, context: mnPslContext(strategy) }, 'User', {

@@ -19,7 +19,7 @@ function interpret(schema: string) {
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true, checkConstraint: true } },
+    capabilities: { db: { scalarList: true, checkConstraint: true } },
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     generatorFunctions: fixtureGeneratorFunctions,
   });

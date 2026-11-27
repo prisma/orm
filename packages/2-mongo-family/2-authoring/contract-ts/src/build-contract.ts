@@ -144,7 +144,7 @@ export function buildMongoContractFromDefinition(
     valueObjects: builtValueObjects,
   });
   // Contracts carry no capabilities when built; emit adds the stack's and writes the profile hash of the list it writes.
-  const capabilities: Record<string, Record<string, boolean>> = {};
+  const requiredCapabilities: Record<string, Record<string, boolean>> = {};
   const execution = buildExecutionSection({
     target: definition.target.targetId,
     targetFamily: definition.target.familyId,
@@ -166,12 +166,12 @@ export function buildMongoContractFromDefinition(
         },
       },
       storage,
-      capabilities,
+      requiredCapabilities,
       extensions: definition.extensions ?? {},
       profileHash: computeProfileHash({
         target: definition.target.targetId,
         targetFamily: definition.target.familyId,
-        capabilities,
+        requiredCapabilities,
       }),
       meta: {},
       ...ifDefined('execution', execution),

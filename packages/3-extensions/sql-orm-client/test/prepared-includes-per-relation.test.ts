@@ -9,9 +9,9 @@ const perRelationContract = withoutCapabilityKeys(baseContract, [
 function refusal(method: string) {
   return expect.objectContaining({
     code: 'ORM.CAPABILITY_MISSING',
-    message: `\`prepared.${method}()\` with includes is unavailable: your contract declares no dependency on \`sql.outerReferencesInDerivedTables\` and \`sql.jsonAggWithoutTruncation\`. Without them, includes load with one query per relation, and a prepared read is one statement. To enable it, add \`sql.outerReferencesInDerivedTables\` and \`sql.jsonAggWithoutTruncation\` to your contract's required capabilities.`,
+    message: `\`prepared.${method}()\` with includes is unavailable: your contract declares no dependency on \`db.outerReferencesInDerivedTables\` and \`db.jsonAggWithoutTruncation\`. Without them, includes load with one query per relation, and a prepared read is one statement. To enable it, add \`db.outerReferencesInDerivedTables\` and \`db.jsonAggWithoutTruncation\` to your contract's required capabilities.`,
     meta: {
-      capabilities: ['sql.outerReferencesInDerivedTables', 'sql.jsonAggWithoutTruncation'],
+      capabilities: ['db.outerReferencesInDerivedTables', 'db.jsonAggWithoutTruncation'],
       method: `prepared.${method}`,
     },
   });
@@ -32,8 +32,8 @@ describe('a prepared read with includes when includes load with one query per re
     expect(() => collection.include('posts').prepared.all()).toThrow(
       expect.objectContaining({
         message:
-          "`prepared.all()` with includes is unavailable: your contract declares no dependency on `sql.jsonAggWithoutTruncation`. Without it, includes load with one query per relation, and a prepared read is one statement. To enable it, add `sql.jsonAggWithoutTruncation` to your contract's required capabilities.",
-        meta: { capabilities: ['sql.jsonAggWithoutTruncation'], method: 'prepared.all' },
+          "`prepared.all()` with includes is unavailable: your contract declares no dependency on `db.jsonAggWithoutTruncation`. Without it, includes load with one query per relation, and a prepared read is one statement. To enable it, add `db.jsonAggWithoutTruncation` to your contract's required capabilities.",
+        meta: { capabilities: ['db.jsonAggWithoutTruncation'], method: 'prepared.all' },
       }),
     );
   });

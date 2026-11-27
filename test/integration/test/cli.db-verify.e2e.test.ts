@@ -91,7 +91,7 @@ function createTestContract(
       },
     },
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
     profileHash: 'test',
   };

@@ -147,7 +147,7 @@ function contract(seed: string, tables: Readonly<Record<string, TableSpec>>): Co
         ]),
       ),
     }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

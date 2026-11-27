@@ -36,7 +36,7 @@ describe('prisma7Schema', () => {
     });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect(contract.capabilities).toEqual({
+    expect(contract.requiredCapabilities).toEqual({
       ...postgresCapabilitiesByVersion[18],
       sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },
     });
@@ -71,13 +71,15 @@ describe('prisma7Schema', () => {
     await executeContractEmit({ config, cwd: dir, outputPath: dir });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect({ target: config.target.capabilities, contract: contract.capabilities }).toEqual({
-      target: {},
-      contract: {
-        ...postgresCapabilitiesByVersion[17],
-        sql: { ...postgresCapabilitiesByVersion[17].sql, interactiveTransactions: true },
+    expect({ target: config.target.capabilities, contract: contract.requiredCapabilities }).toEqual(
+      {
+        target: {},
+        contract: {
+          ...postgresCapabilitiesByVersion[17],
+          sql: { ...postgresCapabilitiesByVersion[17].sql, interactiveTransactions: true },
+        },
       },
-    });
+    );
   });
 });
 
@@ -101,7 +103,10 @@ describe('prisma7Contract given to defineConfig with no capabilities, as a relea
     });
     const contract = JSON.parse(await readFile(join(dir, 'contract.json'), 'utf-8'));
 
-    expect({ capabilities: contract.capabilities, warnings: result.sourceWarnings }).toEqual({
+    expect({
+      capabilities: contract.requiredCapabilities,
+      warnings: result.sourceWarnings,
+    }).toEqual({
       capabilities: {
         ...postgresCapabilitiesByVersion[18],
         sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },

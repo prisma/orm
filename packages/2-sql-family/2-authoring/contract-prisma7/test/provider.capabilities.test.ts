@@ -34,7 +34,7 @@ async function capabilitiesWith(capabilities?: Record<string, Record<string, boo
     ...(capabilities === undefined ? {} : { capabilities }),
   }).source.load(postgresSourceContext([schemaPath]));
   if (!result.ok) throw new Error(result.failure.summary);
-  return result.value.capabilities;
+  return result.value.requiredCapabilities;
 }
 
 describe('prisma7Contract capabilities', () => {
@@ -42,13 +42,13 @@ describe('prisma7Contract capabilities', () => {
     const without = await capabilitiesWith();
     expect(
       await capabilitiesWith({
-        sql: { interactiveTransactions: true, pipelining: false },
-        http: { batch: true },
+        conn: { interactiveTransactions: true, pipelining: false },
+        db: { mergeReturning: true },
       }),
     ).toEqual({
       ...without,
-      sql: { ...without['sql'], interactiveTransactions: true },
-      http: { batch: true },
+      conn: { ...without['conn'], interactiveTransactions: true },
+      db: { ...without['db'], mergeReturning: true },
     });
   });
 });

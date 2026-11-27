@@ -71,7 +71,7 @@ function buildContract(typeText: string, numberDefault: ColumnDefault | undefine
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

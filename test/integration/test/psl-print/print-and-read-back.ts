@@ -138,7 +138,7 @@ export function printAndReadBack(
 export function serializedWithoutCapabilities(contract: Contract<SqlStorage>): unknown {
   const serializer = new PostgresContractSerializer();
   const {
-    capabilities: _capabilities,
+    requiredCapabilities: _capabilities,
     profileHash: _profileHash,
     ...authored
   } = JSON.parse(

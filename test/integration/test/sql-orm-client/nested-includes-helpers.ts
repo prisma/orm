@@ -46,9 +46,8 @@ export const ONE_QUERY_INCLUDE_CAPABILITIES = {
   jsonAggWithoutTruncation: true,
 } as const;
 export const LATERAL_CAPABILITIES = {
-  sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-  postgres: { lateral: true, jsonAgg: true },
+  db: { ...ONE_QUERY_INCLUDE_CAPABILITIES, lateral: true },
 } as const;
 export const CORRELATED_CAPABILITIES = {
-  sql: ONE_QUERY_INCLUDE_CAPABILITIES,
+  db: ONE_QUERY_INCLUDE_CAPABILITIES,
 } as const;

@@ -51,7 +51,7 @@ describe('interpretPslDocumentToSqlContract value objects and list fields', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
       ...input,
     });
 

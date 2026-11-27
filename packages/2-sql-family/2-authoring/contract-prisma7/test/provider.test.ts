@@ -112,14 +112,17 @@ describe('prisma7Contract', () => {
 
     expect(
       result.ok
-        ? { capabilities: result.value.capabilities, profileHash: result.value.profileHash }
+        ? {
+            requiredCapabilities: result.value.requiredCapabilities,
+            profileHash: result.value.profileHash,
+          }
         : result.failure,
     ).toEqual({
-      capabilities: context.capabilities,
+      requiredCapabilities: context.capabilities,
       profileHash: computeProfileHash({
         target: 'postgres',
         targetFamily: 'sql',
-        capabilities: context.capabilities,
+        requiredCapabilities: context.capabilities,
       }),
     });
   });

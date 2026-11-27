@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "95a3f5c000c86c3418fba8d271cde288880a1b84d927dd2246b8e97920adda8c",
+  "profileHash": "2f7f887af352a9e46fe62f212b3dcd99a1e2e34c626f7a4a7eeece358d28e4c5",
   "roots": {
     "comments": {
       "model": "Comment",
@@ -579,8 +579,8 @@
     },
     "storageHash": "8675eda8d735eb74c4415da2b62fa9506ca9c7850d34835b888efbcdd1a2131e"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "foreignKeys": true,
       "insertOnConflictSkip": true,
       "insertOnConflictWithoutTarget": true,

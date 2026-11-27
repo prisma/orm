@@ -12,10 +12,7 @@ import {
 } from '@better-auth/core/db/adapter';
 import { BetterAuthError } from '@better-auth/core/error';
 import { capabilityUnavailableMessage } from '@prisma/orm-family-sql/contract/capability-messages';
-import {
-  interactiveTransactionsAvailable,
-  type SqlRuntimeTargetDescriptor,
-} from '@prisma/orm-family-sql/runtime';
+import { interactiveTransactionsAvailable } from '@prisma/orm-family-sql/runtime';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 import { createModelCollections, type ModelCollections } from './collections';
 import { compareContract } from './contract/compare';
@@ -38,10 +35,6 @@ import { callMethod, hasMethod, type OrmCollection, type Row } from './orm';
 export interface PrismaClientLike {
   readonly contract: SqlContract;
   readonly orm: object;
-  /** The client's stack, whose target names the capabilities it retired. Prisma 8.0 removes this field. */
-  readonly stack?: {
-    readonly target: Pick<SqlRuntimeTargetDescriptor, 'retiredCapabilities'>;
-  };
 }
 
 /** A client that runs interactive transactions, which the `transaction` option needs. */
@@ -83,11 +76,11 @@ function assertClient(db: PrismaClientLike, adapterOptions: PrismaAdapterOptions
       "The transaction option runs Better Auth transactions through the client's transaction(), which this object does not have. Pass the Prisma client, or turn the option off.",
     );
   }
-  if (!interactiveTransactionsAvailable(contract, db.stack?.target.retiredCapabilities)) {
+  if (!interactiveTransactionsAvailable(contract)) {
     throw new BetterAuthError(
       capabilityUnavailableMessage(
         'The transaction option',
-        ['sql.interactiveTransactions'],
+        ['conn.interactiveTransactions'],
         "The option runs Better Auth transactions through the client's `transaction()`, which needs it.",
       ),
     );

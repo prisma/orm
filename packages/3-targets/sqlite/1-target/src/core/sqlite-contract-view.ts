@@ -19,7 +19,7 @@ import { SqliteContractSerializer } from './sqlite-contract-serializer';
  * view.storage          // the full contract is still present
  * ```
  *
- * SQLite has `sql.enums: false`, so it has no native enum types, but an
+ * SQLite has `db.enums: false`, so it has no native enum types, but an
  * `enum` block still emits a `valueSet` entry listing the values its columns
  * may store, and the `valueSet` slot holds those.
  */

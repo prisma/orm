@@ -373,14 +373,14 @@ describe('transaction() for a contract that does not list interactive transactio
   const withoutInteractiveTransactions = defineContract({ requiredCapabilities: postgres18 });
   const refusal = {
     code: 'ORM.CAPABILITY_MISSING',
-    meta: { capability: 'sql.interactiveTransactions', method: 'transaction' },
+    meta: { capability: 'conn.interactiveTransactions', method: 'transaction' },
   };
 
   it('is refused on the client, before it begins one', async () => {
     const db = postgres({ contract: withoutInteractiveTransactions, url, verifyMarker: false });
     recorded.statements.length = 0;
 
-    // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
     await expect(db.transaction(async () => 1)).rejects.toMatchObject(refusal);
     expect(recorded.statements).toEqual([]);
     await db.close();
@@ -394,7 +394,7 @@ describe('transaction() for a contract that does not list interactive transactio
     await using db = await serverless.connect({ url });
     recorded.statements.length = 0;
 
-    // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+    // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
     await expect(db.transaction(async () => 1)).rejects.toMatchObject(refusal);
     expect(recorded.statements).toEqual([]);
   });

@@ -193,7 +193,7 @@ export function emitTypedCrossModelFallbackWarnings(collection: RuntimeCollectio
         continue;
       }
 
-      const warningKey = `${spec.modelName}.sql.foreignKeys.${foreignKeyIndex}`;
+      const warningKey = `${spec.modelName}.db.foreignKeys.${foreignKeyIndex}`;
       if (warnedKeys.has(warningKey)) {
         continue;
       }

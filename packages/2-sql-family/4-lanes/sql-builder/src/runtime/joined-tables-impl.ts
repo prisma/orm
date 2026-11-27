@@ -54,7 +54,7 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
   }
 
   lateralJoin = this._gate(
-    { sql: { lateral: true } },
+    { db: { lateral: true } },
     'lateralJoin',
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,
@@ -73,7 +73,7 @@ export class JoinedTablesImpl<QC extends QueryContext, AvailableScope extends Sc
   ) as JoinedTables<QC, AvailableScope>['lateralJoin'];
 
   outerLateralJoin = this._gate(
-    { sql: { lateral: true } },
+    { db: { lateral: true } },
     'outerLateralJoin',
     <Alias extends string, LateralRow extends Record<string, ScopeField>>(
       alias: Alias,

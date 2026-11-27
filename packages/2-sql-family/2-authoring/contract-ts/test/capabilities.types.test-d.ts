@@ -37,7 +37,7 @@ type Capabilities = SqlContractResult<{
   readonly target: typeof target;
   readonly adapter: typeof adapter;
   readonly extensions: { readonly first: typeof first; readonly second: typeof second };
-}>['capabilities'];
+}>['requiredCapabilities'];
 
 test('the adapter replaces the flags of the target it sets, and the extensions replace both', () => {
   expectTypeOf<Capabilities['sql']>().toEqualTypeOf<{

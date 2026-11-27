@@ -84,8 +84,8 @@
     },
     "storageHash": "ef001a917572669b81f16c13aac6f54c3c173afc38511f1fb9a57315c5ee075e"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "foreignKeys": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,

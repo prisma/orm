@@ -60,8 +60,10 @@ function buildContract(overrides?: Partial<Contract>): Contract {
         },
       },
     },
-    capabilities: {
-      sql: { returning: true },
+    requiredCapabilities: {
+      db: {
+        returning: true,
+      },
     },
     extensions: {
       pgvector: {},

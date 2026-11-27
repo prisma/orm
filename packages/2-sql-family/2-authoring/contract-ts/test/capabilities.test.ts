@@ -3,58 +3,71 @@ import { type CapabilityKey, capabilitiesFromKeys, capabilityKeysOf } from '../s
 
 describe('capabilitiesFromKeys', () => {
   it('stores each key as its namespace and flag, as a contract records them', () => {
-    const capabilities = capabilitiesFromKeys([
-      'sql.returning',
-      'sql.lateral',
-      'postgres.distinctOn',
-    ]);
+    const capabilities = capabilitiesFromKeys(['db.returning', 'db.lateral', 'db.distinctOn']);
 
     expect(capabilities).toEqual({
-      sql: { returning: true, lateral: true },
-      postgres: { distinctOn: true },
+      db: {
+        returning: true,
+        lateral: true,
+        distinctOn: true,
+      },
     });
     expectTypeOf(capabilities).toEqualTypeOf<{
-      readonly sql: { readonly returning: true; readonly lateral: true };
-      readonly postgres: { readonly distinctOn: true };
+      readonly db: {
+        readonly returning: true;
+        readonly lateral: true;
+        readonly distinctOn: true;
+      };
     }>();
   });
 
   it('keeps each key literally in the type when the list is spread from lists typed as arrays', () => {
-    const database: readonly ('sql.returning' | 'sql.lateral')[] = ['sql.returning', 'sql.lateral'];
-    const connection: readonly 'sql.interactiveTransactions'[] = ['sql.interactiveTransactions'];
+    const database: readonly ('db.returning' | 'db.lateral')[] = ['db.returning', 'db.lateral'];
+    const connection: readonly 'conn.interactiveTransactions'[] = ['conn.interactiveTransactions'];
     const capabilities = capabilitiesFromKeys([...database, ...connection]);
 
     expect(capabilities).toEqual({
-      sql: { returning: true, lateral: true, interactiveTransactions: true },
+      db: {
+        returning: true,
+        lateral: true,
+      },
+      conn: {
+        interactiveTransactions: true,
+      },
     });
     expectTypeOf(capabilities).toEqualTypeOf<{
-      readonly sql: {
+      readonly db: {
         readonly returning: true;
         readonly lateral: true;
+      };
+      readonly conn: {
         readonly interactiveTransactions: true;
       };
     }>();
   });
 
   it('splits a key at its first dot, so the flag may contain dots', () => {
-    expect(capabilitiesFromKeys(['ext.search.fuzzy'])).toEqual({ ext: { 'search.fuzzy': true } });
+    expect(capabilitiesFromKeys(['db.search.fuzzy'])).toEqual({ db: { 'search.fuzzy': true } });
   });
 });
 
 describe('capabilityKeysOf', () => {
   it('lists the flags that are on as keys, and leaves out the ones that are off', () => {
     const keys = capabilityKeysOf({
-      sql: { returning: true, lateral: false },
-      postgres: { distinctOn: true },
+      db: {
+        returning: true,
+        lateral: false,
+        distinctOn: true,
+      },
     } as const);
 
-    expect(keys).toEqual(['sql.returning', 'postgres.distinctOn']);
-    expectTypeOf(keys).toEqualTypeOf<readonly ('sql.returning' | 'postgres.distinctOn')[]>();
+    expect(keys).toEqual(['db.returning', 'db.distinctOn']);
+    expectTypeOf(keys).toEqualTypeOf<readonly ('db.returning' | 'db.distinctOn')[]>();
     expect(Object.isFrozen(keys)).toBe(true);
   });
 
   it('gives back the capabilities it was given, through capabilitiesFromKeys', () => {
-    const matrix = { sql: { returning: true }, postgres: { distinctOn: true } } as const;
+    const matrix = { db: { returning: true, distinctOn: true } } as const;
     expect(capabilitiesFromKeys(capabilityKeysOf(matrix))).toEqual(matrix);
   });
 
@@ -67,7 +80,7 @@ describe('capabilityKeysOf', () => {
 
 describe('CapabilityKey', () => {
   it('is a namespace and a flag joined by a dot', () => {
-    expectTypeOf<'sql.returning'>().toExtend<CapabilityKey>();
+    expectTypeOf<'db.returning'>().toExtend<CapabilityKey>();
     expectTypeOf<'returning'>().not.toExtend<CapabilityKey>();
   });
 });

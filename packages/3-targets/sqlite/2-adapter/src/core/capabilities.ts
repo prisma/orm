@@ -1,5 +1,5 @@
 export const sqliteAdapterCapabilities = Object.freeze({
-  sql: {
+  db: {
     orderBy: true,
     limit: true,
     lateral: false,
@@ -12,6 +12,8 @@ export const sqliteAdapterCapabilities = Object.freeze({
     insertOnConflictSkip: true,
     insertOnConflictWithoutTarget: true,
     insertOnConflictTarget: true,
+  },
+  conn: {
     interactiveTransactions: true,
   },
 } as const);

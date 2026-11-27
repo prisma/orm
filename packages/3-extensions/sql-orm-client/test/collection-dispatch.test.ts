@@ -35,15 +35,15 @@ function stateWithInclude(
 
 function withSingleQueryCapabilities(contract: TestContract) {
   return withCapabilities(contract, {
-    ...contract.capabilities,
+    ...contract.requiredCapabilities,
     [contract.targetFamily]: {
-      ...(contract.capabilities[contract.targetFamily] ?? {}),
+      ...(contract.requiredCapabilities[contract.targetFamily] ?? {}),
       jsonAgg: true,
       outerReferencesInDerivedTables: true,
       jsonAggWithoutTruncation: true,
     },
     [contract.target]: {
-      ...(contract.capabilities[contract.target] ?? {}),
+      ...(contract.requiredCapabilities[contract.target] ?? {}),
       jsonAgg: true,
       lateral: true,
     },
@@ -59,8 +59,11 @@ function withSingleQueryCapabilities(contract: TestContract) {
  */
 function withEmittedSqlCapabilities(contract: TestContract) {
   return withCapabilities(contract, {
-    sql: { jsonAgg: true, returning: true },
-    postgres: { jsonAgg: true, lateral: true, returning: true },
+    db: {
+      jsonAgg: true,
+      returning: true,
+      lateral: true,
+    },
   });
 }
 

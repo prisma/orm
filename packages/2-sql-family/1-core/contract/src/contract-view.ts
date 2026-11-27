@@ -23,7 +23,7 @@ type SqlEntries<TContract extends Contract<SqlStorage>> = DefaultNamespaceEntrie
 /**
  * The single-namespace SQL accessors: `table`/`valueSet` top-level, pack kinds
  * under `entries`. A target that never emits a built-in kind (SQLite has
- * `sql.enums: false`, so it emits no `valueSet`) resolves that slot to an empty
+ * `db.enums: false`, so it emits no `valueSet`) resolves that slot to an empty
  * map.
  */
 export type SqlSingleNamespaceAccessors<TContract extends Contract<SqlStorage>> =

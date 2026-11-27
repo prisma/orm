@@ -114,7 +114,7 @@ function buildContractFromPsl(psl: string, control: ControlPolicy): Contract<Sql
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
     },
   });
   const result = withSeedDiagnostics(

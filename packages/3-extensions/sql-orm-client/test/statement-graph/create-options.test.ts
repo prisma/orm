@@ -467,7 +467,7 @@ describe('onConflict in a row with a callback on a relation whose foreign key is
       },
     }),
     capabilities: {
-      sql: {
+      db: {
         defaultInInsert: true,
         returning: true,
         insertOnConflictSkip: true,

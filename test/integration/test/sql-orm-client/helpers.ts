@@ -137,9 +137,9 @@ export function withIncludeStrategy<TContract extends FrameworkContract<SqlStora
   const {
     outerReferencesInDerivedTables: _outer,
     jsonAggWithoutTruncation: _whole,
-    ...sql
-  } = contract.capabilities['sql'] ?? {};
-  return { ...contract, capabilities: { ...contract.capabilities, sql } };
+    ...db
+  } = contract.requiredCapabilities['db'] ?? {};
+  return { ...contract, requiredCapabilities: { ...contract.requiredCapabilities, db } };
 }
 
 const testContexts: Record<IncludeStrategy, ExecutionContext<TestContract>> = {

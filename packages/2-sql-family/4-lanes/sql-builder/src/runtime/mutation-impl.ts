@@ -221,7 +221,7 @@ export class InsertQueryImpl<
   }
 
   returning = this._gate<ReturningCapability, string[], InsertQuery<QC, AvailableScope, never>>(
-    { sql: { returning: true } },
+    { db: { returning: true } },
     'returning',
     (...columns: string[]) => {
       const newRowFields: Record<string, ScopeField> = {};
@@ -366,7 +366,7 @@ export class UpdateQueryImpl<
   }
 
   returning = this._gate<ReturningCapability, string[], UpdateQuery<QC, AvailableScope, never>>(
-    { sql: { returning: true } },
+    { db: { returning: true } },
     'returning',
     (...columns: string[]) => {
       const newRowFields: Record<string, ScopeField> = {};
@@ -484,7 +484,7 @@ export class DeleteQueryImpl<
   }
 
   returning = this._gate<ReturningCapability, string[], DeleteQuery<QC, AvailableScope, never>>(
-    { sql: { returning: true } },
+    { db: { returning: true } },
     'returning',
     (...columns: string[]) => {
       const newRowFields: Record<string, ScopeField> = {};

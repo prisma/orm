@@ -99,7 +99,7 @@ const baseContract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'sha256:cast-policy-test',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   storage: {

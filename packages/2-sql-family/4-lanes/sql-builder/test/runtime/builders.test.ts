@@ -80,7 +80,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    capabilities: { sql: {}, postgres: {} },
+    capabilities: { db: {} },
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<
@@ -550,7 +550,7 @@ describe('distinct', () => {
       distinctOn(s: string): void;
     };
     expect(() => query.distinctOn('id')).toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
   });
 });
@@ -602,7 +602,7 @@ describe('lateral joins', () => {
           lateral.from(d.public.posts).select('id'),
       ),
     ).toThrow(
-      '`lateralJoin()` is unavailable: your contract declares no dependency on `sql.lateral`',
+      '`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`',
     );
   });
 });

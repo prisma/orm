@@ -88,7 +88,7 @@ function interpret(schema: string, authoringContributions?: AuthoringContributio
     composedExtensionContracts: new Map(),
     controlMutationDefaults: builtinControlMutationDefaults,
     createNamespace: createTestSqlNamespace,
-    capabilities: { sql: { scalarList: true } },
+    capabilities: { db: { scalarList: true } },
     ...fixtureInterpreterTypes,
     ...(authoringContributions !== undefined ? { authoringContributions } : {}),
   });

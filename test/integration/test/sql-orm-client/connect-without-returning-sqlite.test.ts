@@ -33,8 +33,11 @@ const schema = `
     (2, 'Crash', 'bug', null, 'high', null);
 `;
 
-const { returning: _returning, ...sqlCapabilities } = sqliteAdapterCapabilities.sql;
-const adapterWithoutReturning = { ...sqliteAdapter, capabilities: { sql: sqlCapabilities } };
+const { returning: _returning, ...databaseCapabilities } = sqliteAdapterCapabilities.db;
+const adapterWithoutReturning = {
+  ...sqliteAdapter,
+  capabilities: { ...sqliteAdapterCapabilities, db: databaseCapabilities },
+};
 
 type Db = ReturnType<typeof orm<Contract>>[typeof UNBOUND_NAMESPACE_ID];
 

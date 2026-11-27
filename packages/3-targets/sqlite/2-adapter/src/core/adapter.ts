@@ -76,7 +76,7 @@ function unreachableKind(value: never): string {
 }
 
 const defaultCapabilities = Object.freeze({
-  sql: {
+  db: {
     orderBy: true,
     limit: true,
     lateral: false,

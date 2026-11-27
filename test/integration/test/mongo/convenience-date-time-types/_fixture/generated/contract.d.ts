@@ -21,7 +21,7 @@ export type StorageHash =
 export type ExecutionHash =
   ExecutionHashBase<'7f145f0b9719e81301454feebae00d2aefffaa1cbc0c0e83dbb4425fb8705e10'>;
 export type ProfileHash =
-  ProfileHashBase<'8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69'>;
+  ProfileHashBase<'b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -277,7 +277,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: {};
   readonly extensions: {};
   readonly execution: {
     readonly executionHash: ExecutionHash;

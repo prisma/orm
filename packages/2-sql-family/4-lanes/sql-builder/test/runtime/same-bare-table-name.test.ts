@@ -46,7 +46,7 @@ function table(columns: Record<string, ReturnType<typeof column>>) {
 // differing columns/codecs, so column/codec resolution must discriminate by
 // the namespace coordinate the proxy carries.
 const twoNamespaceContract = {
-  capabilities: {},
+  requiredCapabilities: {},
   target: 'postgres',
   storage: {
     storageHash: 'stub',

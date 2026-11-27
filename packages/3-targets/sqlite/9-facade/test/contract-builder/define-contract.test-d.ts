@@ -6,7 +6,7 @@ type SoleNamespaceModels<
 > = T['domain']['namespaces'][keyof T['domain']['namespaces']]['models'];
 
 // @ts-expect-error — capabilities are contributed by components, not authoring input
-defineContract({ capabilities: { sql: { lateral: true } } });
+defineContract({ capabilities: { db: { lateral: true } } });
 
 // @ts-expect-error — SQLite has no namespaces
 defineContract({ namespaces: ['aux'] });

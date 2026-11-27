@@ -13,10 +13,10 @@ const oneQueryIncludeCapabilities = [
 ] as const;
 
 function oneQueryIncludeCapabilitiesMissing(contract: Contract<SqlStorage>): readonly string[] {
-  const sql = contract.capabilities['sql'];
+  const database = contract.requiredCapabilities['db'];
   return oneQueryIncludeCapabilities
-    .filter((capability) => sql?.[capability] !== true)
-    .map((capability) => `sql.${capability}`);
+    .filter((capability) => database?.[capability] !== true)
+    .map((capability) => `db.${capability}`);
 }
 
 export function selectIncludeStrategy(contract: Contract<SqlStorage>): IncludeStrategy {

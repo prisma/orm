@@ -94,7 +94,7 @@ function contractOf(tables: Tables, defaultControlPolicy?: ControlPolicy): Contr
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     ...(defaultControlPolicy === undefined ? {} : { defaultControlPolicy }),

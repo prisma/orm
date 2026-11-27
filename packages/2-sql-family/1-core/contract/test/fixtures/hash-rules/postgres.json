@@ -68,8 +68,8 @@
     }
   },
   "extensions": {},
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "scalarList": true,
       "returning": true,
       "outerReferencesInDerivedTables": true,
@@ -84,19 +84,14 @@
       "insertOnConflictSkip": true,
       "forUpdate": true,
       "forShare": true,
-      "enums": true,
       "defaultInInsert": true,
-      "checkConstraint": true
-    },
-    "postgres": {
-      "returning": true,
-      "orderBy": true,
-      "limit": true,
-      "lateral": true,
-      "jsonAgg": true,
+      "checkConstraint": true,
       "forNoKeyUpdate": true,
       "forKeyShare": true,
       "distinctOn": true
+    },
+    "conn": {
+      "interactiveTransactions": true
     }
   },
   "profileHash": "833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174",

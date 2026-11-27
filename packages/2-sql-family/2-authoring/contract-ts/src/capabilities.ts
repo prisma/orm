@@ -25,8 +25,25 @@ export type OverrideCapabilities<Earlier, Later> = {
       : never;
 };
 
-/** A capability as a contract's list of required capabilities names it: its namespace and its flag, such as `sql.returning`. */
-export type CapabilityKey = `${string}.${string}`;
+/** Who is expected to provide a capability: the database (`db`), which signing checks, or the connection (`conn`), which the client checks against its adapter and driver. */
+export type CapabilityProvider = 'db' | 'conn';
+
+/** A capability as a contract's list of required capabilities names it: its provider and its flag, such as `db.returning`. */
+export type CapabilityKey = `${CapabilityProvider}.${string}`;
+
+/** The namespaces a contract's required capabilities may use. */
+export const capabilityProviders: readonly CapabilityProvider[] = Object.freeze(['db', 'conn']);
+
+/** Whether `key` is a capability key: `db.` or `conn.` followed by a flag that is not empty. */
+export function isCapabilityKey(key: unknown): key is CapabilityKey {
+  if (typeof key !== 'string') return false;
+  const dot = key.indexOf('.');
+  return (
+    dot > 0 &&
+    dot < key.length - 1 &&
+    capabilityProviders.some((provider) => provider === key.slice(0, dot))
+  );
+}
 
 type NamespaceOf<Key> = Key extends `${infer Namespace}.${string}` ? Namespace : never;
 type FlagOf<Key, Namespace extends string> = Key extends `${Namespace}.${infer Flag}`
