@@ -29,6 +29,7 @@ const REMOVED_HASH_NEW_VALUE = 'ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de4
 const BACKFILL_HASH = '5b423686089e2ada5ece2b224849ac73ce6b998fb062e88217d2f30a1a567748';
 const BACKFILL_HASH_NEW_VALUE = '248955e3f438997c7f6b35efe2fa7e91462dc40845aa0f75451616f0af4b702b';
 const MONGO_CONTRACT = 'mongo-app/src/contract.json';
+const POSTGRES_CONTRACT = 'src/prisma/contract.json';
 const MONGO_STORAGE_HASH = '1c73a5a88943362a9b01f6476e85fddc574031accb9ada12be61e9da24fe0fd8';
 const MONGO_EARLIER_SNAPSHOT_HASH =
   'fb3df4c4899adcd423e9b75164870cef1be789fe6871a24b7fda64e707f324ad';
@@ -65,13 +66,12 @@ describe('an application and an extension with hashes under the old rules', () =
     );
     expect(run.stdout).toContain(
       'Profile hashes (old -> new):\n' +
-        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> 8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 05fee026a2eb255ad9dc9df83725541c32dedb96fec1dea5ea51715c03c45ff2\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 21234604124379cdee70a9b006a21486652efd31ec8b2c663587040a15560146\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 3f81ceb53f2b89ed6df558a576771fb51a26b9946d33791105aa145152db5fcd\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> b2e32ae1b00ceab2d871e7322fe8ec98c7e62edca4aef951a827b094cc78dad2\n',
+        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 5c3c1d134e95315b0a3cec25a8e23b4444f03568a1dd2e713996b5ee0dc0c0b2\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 8911cb4150a908351bde989a12b2e81e3f33edbe98c468c1fc6980b862a2bf37\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> ec56a46bc4de112e9655e4fa4d04f8b026ae7b3c33d529f9a456f8391efc7f6d\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> ef4a7f29971e977a8a5c9e16e420c98e87312626ee5fc285f10baa8a6827a4dd\n',
     );
   });
 
@@ -95,6 +95,74 @@ describe('an application and an extension with hashes under the old rules', () =
   });
 });
 
+describe('the capabilities of a contract stored before this release', () => {
+  const root = copyFixture('before', 'postgres-app');
+  const run = runScript(root);
+  const after = readTree(root);
+
+  it('become requiredCapabilities, each key prefixed by who provides it, without the keys nothing reads', () => {
+    const contract = JSON.parse(after[POSTGRES_CONTRACT] ?? '{}');
+    expect({
+      status: run.status,
+      capabilities: 'capabilities' in contract,
+      required: contract.requiredCapabilities,
+    }).toEqual({
+      status: 0,
+      capabilities: false,
+      required: {
+        db: {
+          checkConstraint: true,
+          defaultInInsert: true,
+          distinctOn: true,
+          forKeyShare: true,
+          forNoKeyUpdate: true,
+          forShare: true,
+          forUpdate: true,
+          insertOnConflictSkip: true,
+          insertOnConflictTarget: true,
+          insertOnConflictWithoutTarget: true,
+          jsonAgg: true,
+          jsonAggWithoutTruncation: true,
+          lateral: true,
+          lockNowait: true,
+          lockOf: true,
+          lockSkipLocked: true,
+          outerReferencesInDerivedTables: true,
+          returning: true,
+          scalarList: true,
+        },
+      },
+    });
+  });
+
+  it('are renamed in the contract.d.ts beside the contract, too', () => {
+    const dts = after[POSTGRES_CONTRACT.replace('.json', '.d.ts')] ?? '';
+    expect({
+      capabilities: dts.includes('readonly capabilities:'),
+      required: dts.includes('readonly requiredCapabilities: {\n    readonly db: {'),
+    }).toEqual({ capabilities: false, required: true });
+  });
+
+  it('are listed in the report', () => {
+    expect(run.stdout).toContain(
+      `Contracts whose "capabilities" became "requiredCapabilities", each key prefixed by who provides it: \`db.\` for the database, \`conn.\` for the connection. A contract no longer lists the capabilities nothing reads:\n`,
+    );
+    expect(run.stdout).toContain(`  ${POSTGRES_CONTRACT}\n`);
+  });
+
+  it('leave out a key in a namespace other than sql and postgres, such as one an extension declared', () => {
+    const withExtensionKey = copyFixture('before', 'postgres-app');
+    editFile(withExtensionKey, POSTGRES_CONTRACT, (text) =>
+      text.replace(
+        '  "capabilities": {',
+        '  "capabilities": {\n    "pgvector": { "cosine": true },',
+      ),
+    );
+    expect(runScript(withExtensionKey).status).toBe(0);
+    expect(readTree(withExtensionKey)[POSTGRES_CONTRACT]).toBe(after[POSTGRES_CONTRACT]);
+  });
+});
+
 describe('the extension copy of the script', () => {
   it('is the same file as the application copy', () => {
     expect(readFileSync(join(repoRoot, SCRIPT_PATHS.extension), 'utf8')).toBe(
@@ -110,6 +178,23 @@ describe('the extension copy of the script', () => {
 });
 
 describe('a project the script refuses, changing no file', () => {
+  it('names a contract that stores its capabilities under both names', () => {
+    const root = copyFixture('before', 'postgres-app');
+    editFile(root, POSTGRES_CONTRACT, (text) =>
+      text.replace('  "capabilities": {', '  "requiredCapabilities": {},\n  "capabilities": {'),
+    );
+    const edited = readTree(root);
+    const run = runScript(root);
+    expect({ status: run.status, stdout: run.stdout, tree: readTree(root) }).toEqual({
+      status: 1,
+      stdout: '',
+      tree: edited,
+    });
+    expect(run.stderr).toBe(
+      `Changed no file, because:\n  ${POSTGRES_CONTRACT}: it has both "capabilities" and "requiredCapabilities"\n`,
+    );
+  });
+
   it('names the emitted contract when its content does not give the storage hash its snapshot is named by', () => {
     const root = copyFixture('before');
     editFile(root, MONGO_CONTRACT, (text) => text.replace('"timestamp_1"', '"timestamp_edited"'));
@@ -407,9 +492,9 @@ describe("an application's copy of an extension's migrations, which has no snaps
 describe("an application whose snapshot store already holds the extension's contract at its new hash, written by `prisma contract emit`", () => {
   const OLD = 'e4ab7d4329212a72d8e440fd7bf95a03e5c861e1d304dce1025b0fcaa1910d15';
   const NEW = 'd2c19e6a88b5b89e23e8ce4863844d40813bcf7712509e631d7cd29d405af27b';
-  const PROFILE = '833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174';
+  const PROFILE = 'ef4a7f29971e977a8a5c9e16e420c98e87312626ee5fc285f10baa8a6827a4dd';
   const PROFILE_WITHOUT_NEWER_CAPABILITIES =
-    '21234604124379cdee70a9b006a21486652efd31ec8b2c663587040a15560146';
+    'ec56a46bc4de112e9655e4fa4d04f8b026ae7b3c33d529f9a456f8391efc7f6d';
   const withoutNewerCapabilities = (text: string) =>
     text
       .replace('"insertOnConflictTarget":true,', '')

@@ -69,11 +69,36 @@ function snapshotHashes(side: Side, migrationsDir: string): string[] {
   );
 }
 
-describe.each(Object.entries(projects))('the %s project after the script', (_name, project) => {
-  it('has a contract this release deserializes', () => {
-    expect(() =>
-      new PostgresContractSerializer().deserializeContract(readJson('after', project.contract)),
-    ).not.toThrow();
+function refusalOf(read: () => unknown): string | undefined {
+  try {
+    read();
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+describe.each(Object.entries(projects))('the %s project after the script', (name, project) => {
+  it('has a contract this release refuses until the contract hash script renames its capabilities, and deserializes after it', () => {
+    const deserialize = (json: unknown) =>
+      new PostgresContractSerializer().deserializeContract(json);
+    const root = copyFixture('after');
+    const before = refusalOf(() => deserialize(readJson('after', project.contract)));
+    const hashInputs = runContractHashInputsScript(
+      join(root, name),
+      name === 'app' ? 'app' : 'extension',
+    );
+    expect({
+      before,
+      status: hashInputs.status,
+      after: refusalOf(() =>
+        deserialize(JSON.parse(readFileSync(join(root, project.contract), 'utf8'))),
+      ),
+    }).toEqual({
+      before: expect.stringContaining('Run the `contract-hash-inputs` upgrade script'),
+      status: 0,
+      after: undefined,
+    });
   });
 
   it('has migration packages this release reads, each with its unchanged migrationHash verified', async () => {
@@ -177,12 +202,14 @@ describe.each(Object.entries(projects))(
     it('has a contract each reader converts to the document the script writes', () => {
       const before = readJson('before', project.contract);
       const after = readJson('after', project.contract);
+      const deserialize = (json: unknown) =>
+        refusalOf(() => new PostgresContractSerializer().deserializeContract(json));
       expect({
         document: convertContractDocument(before),
-        deserialized: new PostgresContractSerializer().deserializeContract(before),
+        refusal: deserialize(before),
       }).toEqual({
         document: after,
-        deserialized: new PostgresContractSerializer().deserializeContract(after),
+        refusal: deserialize(after),
       });
     });
 

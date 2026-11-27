@@ -2,6 +2,8 @@
 /**
  * Gives every stored contract hash in a project the value this release computes. A contract's storage, profile and execution hashes used to cover a stand-in contract: the section, plus `schemaVersion: "1"` and blank `profileHash`, `roots`, `domain`, `extensions`, `meta` and `capabilities`. They now cover only the target, the family and their own section. The canonicalization also used to leave out every `false`, empty list and empty object outside a list of kept paths; it now leaves out no value except the defaults each family names in its storage, so a value such as a restrictive policy's `permissive: false`, which the file kept and the hash left out, is now in the hash. Each family also orders the storage lists whose order has no meaning, by name and then by content: a SQL table's checks, foreign keys, indexes and uniques, and a MongoDB collection's indexes. So two contracts that list them in another order now have one storage hash.
  *
+ * It also gives every contract the name and the keys this release reads for the capabilities it requires. A contract stored them as `capabilities`, each key in the namespace of its vocabulary: `sql.` for a key the SQL targets share and `postgres.` for PostgreSQL's own. It now stores them as `requiredCapabilities`, each key in the namespace of who provides it: `conn.interactiveTransactions` for the connection, and `db.` for every other key, which the database provides. A PostgreSQL contract also loses the nine keys the release candidates wrote that nothing reads: `postgres.jsonAgg`, `postgres.lateral`, `postgres.limit`, `postgres.orderBy`, `postgres.returning`, `postgres.paradedb/bm25`, `postgres.pgvector.cosine`, `postgres.postgis.geometry` and `sql.enums`; and any contract loses the keys in a namespace other than `sql` and `postgres`, such as one an extension declared, which nothing reads either. The profile hash then covers the renamed list. In `contract.d.ts` the script renames the type of the list too, when it finds it just before `extensions`. A snapshot cannot be emitted again, so this script is the only thing that rewrites one; this release refuses a contract that still has `capabilities`.
+ *
  * Usage: node contract-hash-inputs.ts [project-root]
  *
  * The project root defaults to the working directory. The script reads and writes files only; it needs no database. It walks the root, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and finds stored files the way the `stored-files-format-version` script does: a contract by its content (`targetFamily` and `storage`) in any `*.json` file, a `migration.json` by the `ops.json` next to it, and a ref file by where Prisma writes refs or by its content.
@@ -254,7 +256,12 @@ interface ContractSections {
   readonly family: Family;
   readonly target: string;
   readonly storage: JsonRecord;
-  readonly capabilities: JsonRecord;
+  /** The capabilities as the file stores them, under `capabilities` or `requiredCapabilities`. */
+  readonly storedCapabilities: JsonRecord;
+  /** The capabilities as this release stores them, under `requiredCapabilities`. */
+  readonly requiredCapabilities: JsonRecord;
+  /** Whether the file stores them under `capabilities`, so the script renames the field. */
+  readonly renamesCapabilities: boolean;
   readonly execution: JsonRecord | undefined;
 }
 
@@ -277,7 +284,7 @@ function withoutNamespaceKinds(storage: JsonRecord): JsonRecord {
 
 /** The capabilities the old rule's profile hash covered: none for SQL, the contract's own for MongoDB. */
 function oldProfileCapabilities(contract: ContractSections): JsonRecord {
-  return contract.family === 'sql' ? {} : contract.capabilities;
+  return contract.family === 'sql' ? {} : contract.storedCapabilities;
 }
 
 const OLD_TOP_LEVEL_ORDER = [
@@ -549,7 +556,7 @@ const NEW_NORMAL_STORAGE: Record<Family, Normalize> = {
   mongo: normalStorageWith(mongoEntries),
 };
 
-/** The hash rule from this release: the target, the family and the section, with no value left out but the defaults the family names in its storage. The profile hash covers the contract's own capabilities in every family. */
+/** The hash rule from this release: the target, the family and the section, with no value left out but the defaults the family names in its storage. The profile hash covers the contract's own required capabilities in every family. */
 function newHash(contract: ContractSections, section: JsonRecord): string {
   const storage = section['storage'];
   const normal = isRecord(storage)
@@ -562,14 +569,14 @@ function newHash(contract: ContractSections, section: JsonRecord): string {
 function contractHashes(
   contract: ContractSections,
   rule: (contract: ContractSections, section: JsonRecord, hooks: Hooks) => string,
-  profileCapabilities: JsonRecord,
+  profileSection: JsonRecord,
 ): HashSet {
   const storage = rule(
     contract,
     { storage: withoutNamespaceKinds(contract.storage) },
     storageHooks(contract.family),
   );
-  const profile = rule(contract, { capabilities: profileCapabilities }, {});
+  const profile = rule(contract, profileSection, {});
   if (contract.execution === undefined) return { storage, profile };
   return { storage, profile, execution: rule(contract, { execution: contract.execution }, {}) };
 }
@@ -578,6 +585,226 @@ function computeMigrationHash(metadata: JsonRecord, ops: Json): string {
   const { migrationHash: _migrationHash, formatVersion: _formatVersion, ...rest } = metadata;
   const parts = [canonicalizeJson(rest), canonicalizeJson(ops)].map(sha256);
   return sha256(canonicalizeJson(parts));
+}
+
+// ---------------------------------------------------------------------------
+// The required capabilities. Up to this release a contract stored them as `capabilities`, each key in the namespace of its vocabulary: `sql.` for a key the SQL targets share, `postgres.` for PostgreSQL's own. Now it stores them as `requiredCapabilities`, each key in the namespace of who provides it: `db.` for the database and `conn.` for the connection.
+
+const CONNECTION_FLAGS: ReadonlySet<string> = new Set(['interactiveTransactions']);
+const VOCABULARY_NAMESPACES: ReadonlySet<string> = new Set(['sql', 'postgres']);
+
+/** The flags the release candidates wrote into every PostgreSQL contract that nothing reads, which no PostgreSQL contract keeps. */
+const RETIRED_POSTGRES_CAPABILITIES: Readonly<Record<string, ReadonlySet<string>>> = {
+  postgres: new Set([
+    'jsonAgg',
+    'lateral',
+    'limit',
+    'orderBy',
+    'returning',
+    'paradedb/bm25',
+    'pgvector.cosine',
+    'postgis.geometry',
+  ]),
+  sql: new Set(['enums']),
+};
+
+function isRetired(target: string, namespace: string, flag: string): boolean {
+  return target === 'postgres' && RETIRED_POSTGRES_CAPABILITIES[namespace]?.has(flag) === true;
+}
+
+/** `capabilities` with each key in the namespace of its provider, or why it cannot be. It leaves out what nothing reads: PostgreSQL's retired keys, and every key in another namespace, such as one an extension declared in an earlier release. */
+function requiredCapabilitiesFrom(capabilities: JsonRecord, target: string): JsonRecord | string {
+  const required: JsonRecord = {};
+  for (const [namespace, flags] of Object.entries(capabilities)) {
+    if (!VOCABULARY_NAMESPACES.has(namespace)) continue;
+    if (!isRecord(flags)) return `its "capabilities.${namespace}" is not an object`;
+    for (const [flag, value] of Object.entries(flags)) {
+      if (isRetired(target, namespace, flag)) continue;
+      const provider = namespace === 'sql' && CONNECTION_FLAGS.has(flag) ? 'conn' : 'db';
+      const provided = required[provider];
+      const flagsOfProvider: JsonRecord = isRecord(provided) ? provided : {};
+      const earlier = flagsOfProvider[flag];
+      if (earlier !== undefined && earlier !== value)
+        return `its "capabilities" give the flag ${JSON.stringify(flag)} two values, which become one key, ${provider}.${flag}`;
+      defineOwn(flagsOfProvider, flag, value);
+      defineOwn(required, provider, flagsOfProvider);
+    }
+  }
+  return required;
+}
+
+/** The capabilities `value` stores, as it stores them and as this release stores them, or why they cannot be read. */
+function capabilitiesOf(
+  value: JsonRecord,
+  target: string,
+):
+  | Pick<ContractSections, 'storedCapabilities' | 'requiredCapabilities' | 'renamesCapabilities'>
+  | string {
+  const stored = value['capabilities'];
+  const required = value['requiredCapabilities'];
+  if (stored !== undefined && required !== undefined)
+    return 'it has both "capabilities" and "requiredCapabilities"';
+  if (required !== undefined) {
+    if (!isRecord(required)) return 'its "requiredCapabilities" is not an object';
+    return {
+      storedCapabilities: required,
+      requiredCapabilities: required,
+      renamesCapabilities: false,
+    };
+  }
+  const storedCapabilities = isRecord(stored) ? stored : {};
+  const converted = requiredCapabilitiesFrom(storedCapabilities, target);
+  if (typeof converted === 'string') return converted;
+  return {
+    storedCapabilities,
+    requiredCapabilities: converted,
+    renamesCapabilities: stored !== undefined,
+  };
+}
+
+function withRequiredCapabilities(value: JsonRecord, sections: ContractSections): JsonRecord {
+  if (!sections.renamesCapabilities) return value;
+  const { capabilities: _capabilities, ...rest } = value;
+  return { ...rest, requiredCapabilities: sections.requiredCapabilities };
+}
+
+/** The index just past the JSON string that starts at `start`. */
+function stringEnd(text: string, start: number): number {
+  let i = start + 1;
+  while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+  return i + 1;
+}
+
+/** The index just past the JSON value that starts at `start`. */
+function valueEnd(text: string, start: number): number {
+  let depth = 0;
+  let i = start;
+  while (i < text.length) {
+    const char = text[i];
+    if (char === '"') {
+      i = stringEnd(text, i);
+      if (depth === 0) return i;
+      continue;
+    }
+    if (char === '{' || char === '[') depth++;
+    else if (char === '}' || char === ']') {
+      if (depth === 0) return i;
+      depth--;
+      if (depth === 0) return i + 1;
+    } else if (char === ',' && depth === 0) return i;
+    i++;
+  }
+  return i;
+}
+
+/** Where the member `key` of the top-level JSON object in `text` starts, and where its value starts and ends. */
+function topLevelMember(
+  text: string,
+  key: string,
+): { readonly start: number; readonly valueStart: number; readonly end: number } | undefined {
+  let depth = 0;
+  let i = 0;
+  while (i < text.length) {
+    const char = text[i];
+    if (char === '"') {
+      const end = stringEnd(text, i);
+      if (depth === 1) {
+        let colon = end;
+        while (/\s/.test(text[colon] ?? '')) colon++;
+        if (text[colon] === ':' && JSON.parse(text.slice(i, end)) === key) {
+          let valueStart = colon + 1;
+          while (/\s/.test(text[valueStart] ?? '')) valueStart++;
+          return { start: i, valueStart, end: valueEnd(text, valueStart) };
+        }
+      }
+      i = end;
+      continue;
+    }
+    if (char === '{' || char === '[') depth++;
+    else if (char === '}' || char === ']') depth--;
+    i++;
+  }
+  return undefined;
+}
+
+/** The indentation of the line `index` is on. */
+function indentationAt(text: string, index: number): string {
+  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
+  return /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
+}
+
+/** The contract's text with its `capabilities` member renamed `requiredCapabilities` and given `required`, written as the old value was: on one line or indented. Every other byte stays. */
+function withRenamedCapabilities(text: string, required: JsonRecord): string | undefined {
+  const member = topLevelMember(text, 'capabilities');
+  if (member === undefined) return undefined;
+  const oldValue = text.slice(member.valueStart, member.end);
+  const sorted = sortKeys(required);
+  const newValue = oldValue.includes('\n')
+    ? JSON.stringify(sorted, null, 2)
+        .split('\n')
+        .join(`\n${indentationAt(text, member.start)}`)
+    : JSON.stringify(sorted);
+  const keyAndColon = text
+    .slice(member.start, member.valueStart)
+    .replace('"capabilities"', '"requiredCapabilities"');
+  return text.slice(0, member.start) + keyAndColon + newValue + text.slice(member.end);
+}
+
+/** The index just past the brace that closes the one at `open`. */
+function closingBrace(text: string, open: number): number | undefined {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const char = text[i];
+    if (char === "'" || char === '"') {
+      const close = text.indexOf(char, i + 1);
+      if (close < 0) return undefined;
+      i = close;
+    } else if (char === '{') depth++;
+    else if (char === '}') {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return undefined;
+}
+
+function typeKey(key: string): string {
+  return /^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key.replaceAll("'", "\\'")}'`;
+}
+
+/** `value` as `contract.d.ts` writes a type of literal flags: indented by `indentation` when `multiline`, otherwise on one line. */
+function literalType(value: Json, multiline: boolean, indentation: string): string {
+  if (!isRecord(value)) return JSON.stringify(value);
+  const entries = Object.entries(value);
+  if (entries.length === 0) return '{}';
+  const inner = `${indentation}  `;
+  const members = entries.map(
+    ([key, member]) => `readonly ${typeKey(key)}: ${literalType(member, multiline, inner)};`,
+  );
+  return multiline
+    ? `{\n${members.map((member) => `${inner}${member}`).join('\n')}\n${indentation}}`
+    : `{ ${members.join(' ')} }`;
+}
+
+/** The `contract.d.ts` text with the contract's `capabilities` type, the one just before its `extensions` (or, in an older file, `extensionPacks`), renamed `requiredCapabilities` and given `required`. A file where that type is not found, such as one already renamed, is returned as it is: its contract type stays valid, and `prisma contract emit` writes it again. */
+function withRenamedCapabilitiesType(text: string, required: JsonRecord): string {
+  const matches = [...text.matchAll(/\breadonly capabilities:\s*\{/g)].flatMap((match) => {
+    const open = match.index + match[0].length - 1;
+    const close = closingBrace(text, open);
+    if (close === undefined) return [];
+    return /^;\s*readonly (extensions|extensionPacks):/.test(text.slice(close))
+      ? [{ start: match.index, open, close }]
+      : [];
+  });
+  const [only] = matches;
+  if (only === undefined || matches.length > 1) return text;
+  const oldType = text.slice(only.open, only.close);
+  const newType = literalType(
+    sortKeys(required),
+    oldType.includes('\n'),
+    indentationAt(text, only.start),
+  );
+  return `${text.slice(0, only.start)}readonly requiredCapabilities: ${newType}${text.slice(only.close)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -857,18 +1084,20 @@ function sectionsOf(value: JsonRecord): ContractSections | string {
   if (typeof target !== 'string') return 'it has no "target" string';
   const storage = isRecord(value['storage']) ? value['storage'] : {};
   const { storageHash: _storageHash, ...storageSection } = storage;
-  const capabilities = isRecord(value['capabilities']) ? value['capabilities'] : {};
+  const capabilities = capabilitiesOf(value, target);
+  if (typeof capabilities === 'string') return capabilities;
   const executionValue = value['execution'];
   let execution: JsonRecord | undefined;
   if (isRecord(executionValue)) {
     const { executionHash: _executionHash, ...rest } = executionValue;
     execution = rest;
   }
-  return { family, target, storage: storageSection, capabilities, execution };
+  return { family, target, storage: storageSection, ...capabilities, execution };
 }
 
 interface ContractPlan {
   readonly file: StoredText;
+  readonly sections: ContractSections;
   readonly oldHashes: HashSet;
   readonly newHashes: HashSet;
   readonly snapshotHash: string | undefined;
@@ -959,8 +1188,12 @@ function planContract(
     checks.stops.push(`${shown}: ${sections}`);
     return undefined;
   }
-  const oldHashes = contractHashes(sections, oldHash, oldProfileCapabilities(sections));
-  const newHashes = contractHashes(sections, newHash, sections.capabilities);
+  const oldHashes = contractHashes(sections, oldHash, {
+    capabilities: oldProfileCapabilities(sections),
+  });
+  const newHashes = contractHashes(sections, newHash, {
+    requiredCapabilities: sections.requiredCapabilities,
+  });
   const stored = storedHashes(file.value);
   const snapshotHash = snapshotDirectoryHash(file.path);
   const kept = keptStorageHash(
@@ -1007,7 +1240,7 @@ function planContract(
     return undefined;
   }
   if (stale.length > 0) checks.notes.push(`${shown} (${stale.join(' and ')})`);
-  return { file, oldHashes, newHashes, snapshotHash, keptStorageHash: kept };
+  return { file, sections, oldHashes, newHashes, snapshotHash, keptStorageHash: kept };
 }
 
 /** Every storage hash a migration's `from` or `to`, a ref, or a snapshot's directory name or stored hash names. */
@@ -1111,15 +1344,18 @@ function storedReplacements(plan: ContractPlan): Map<string, string> {
   return replacements;
 }
 
-/** The contract file's text with its stored hashes replaced by the new ones, or undefined when that edit would change anything else. */
+/** The contract file's text with its capabilities renamed and its stored hashes replaced by the new ones, or undefined when that edit would change anything else. */
 function rewrittenContract(plan: ContractPlan): string | undefined {
   const { value, text } = plan.file;
   const replacements = storedReplacements(plan);
-  if (replacements.size === 0) return text;
-  const next = replaceQuoted(text, replacements);
-  return canonicalizeJson(JSON.parse(next)) === canonicalizeJson(withHashes(value, plan.newHashes))
-    ? next
-    : undefined;
+  if (replacements.size === 0 && !plan.sections.renamesCapabilities) return text;
+  const renamed = plan.sections.renamesCapabilities
+    ? withRenamedCapabilities(text, plan.sections.requiredCapabilities)
+    : text;
+  if (renamed === undefined) return undefined;
+  const next = replaceQuoted(renamed, replacements);
+  const expected = withHashes(withRequiredCapabilities(value, plan.sections), plan.newHashes);
+  return canonicalizeJson(JSON.parse(next)) === canonicalizeJson(expected) ? next : undefined;
 }
 
 function dtsPathOf(contractPath: string): string {
@@ -1135,7 +1371,8 @@ const DTS_KIND: Record<string, HashKind> = {
 
 /** The `contract.d.ts` text with the contract's old hashes replaced, or a reason it cannot be. */
 function rewrittenDts(text: string, plan: ContractPlan): string | { readonly problem: string } {
-  const next = replaceTokens(text, storedReplacements(plan));
+  const renamed = withRenamedCapabilitiesType(text, plan.sections.requiredCapabilities);
+  const next = replaceTokens(renamed, storedReplacements(plan));
   const stale = [...next.matchAll(DTS_HASH)]
     .filter((match) => {
       const kind = DTS_KIND[match[1] ?? ''];
@@ -1157,6 +1394,8 @@ interface Plan {
   readonly merged: string[];
   /** Old snapshot directories removed because `prisma contract emit` already wrote their contract under its new storage hash. */
   readonly superseded: string[];
+  /** Contracts whose `capabilities` the script renames `requiredCapabilities`. */
+  readonly renamedCapabilities: string[];
   readonly problems: string[];
 }
 
@@ -1210,6 +1449,7 @@ function main(args: readonly string[]): number {
     kept,
     merged: [],
     superseded: [],
+    renamedCapabilities: [],
     problems: checks.left,
   };
   const alreadyNew = unknownHashesAlreadyNew(files.migrations, hashes);
@@ -1380,11 +1620,12 @@ function planContracts(
     const text = rewrittenContract(contract);
     if (text === undefined) {
       plan.problems.push(
-        `${shown(path)}: could not be rewritten without changing other content; set its storage, profile and execution hashes by hand to ${[contract.newHashes.storage, contract.newHashes.profile, contract.newHashes.execution].filter((hash) => hash !== undefined).join(', ')}`,
+        `${shown(path)}: could not be rewritten without changing other content; ${contract.sections.renamesCapabilities ? `replace its "capabilities" by "requiredCapabilities": ${JSON.stringify(sortKeys(contract.sections.requiredCapabilities))}, and ` : ''}set its storage, profile and execution hashes by hand to ${[contract.newHashes.storage, contract.newHashes.profile, contract.newHashes.execution].filter((hash) => hash !== undefined).join(', ')}`,
       );
       continue;
     }
     plan.writes.set(path, text);
+    if (contract.sections.renamesCapabilities) plan.renamedCapabilities.push(path);
     const dtsPath = dtsPathOf(path);
     let dtsText: string | undefined;
     if (existsSync(dtsPath)) {
@@ -1505,6 +1746,15 @@ function report(
     lines.push(
       'Snapshot directories that held the same contract as another one, and were removed:',
       ...plan.merged.map((note) => `  ${note}`),
+    );
+  const renamed = plan.renamedCapabilities
+    .filter((path) => plan.writes.has(path))
+    .map((path) => shown(renamedPath(path, plan.renames)))
+    .sort(compareCodeUnits);
+  if (renamed.length > 0)
+    lines.push(
+      'Contracts whose "capabilities" became "requiredCapabilities", each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A contract no longer lists the capabilities nothing reads:',
+      ...renamed.map((path) => `  ${path}`),
     );
   if (plan.superseded.length > 0)
     lines.push(
