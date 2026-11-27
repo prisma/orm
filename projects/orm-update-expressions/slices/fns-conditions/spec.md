@@ -1,0 +1,163 @@
+# Slice: fns-conditions
+
+Parent project `projects/orm-update-expressions/`, slice 1 of its plan. This slice implements decisions 15 and 16 of the project spec for the conditions that `fns` produces, in the SQL query builder and in the ORM's callbacks.
+
+## At a glance
+
+```ts
+// SQLite contract: `active` is sqlite/boolean@1, not null; `admin` is nullable.
+db.account.select('id').where((f) => f.active);                               // compiles after this slice
+db.account.select('id').where((f, fns) => fns.and(f.active, fns.gt(f.id, 1))); // compiles after this slice
+
+const a = fns.gt(f.id, 1);        // Expression<{ codecId: 'sqlite/boolean@1'; nullable: false }>
+const b = fns.eq(f.admin, true);  // Expression<{ codecId: 'sqlite/boolean@1'; nullable: true }>
+const c = fns.eq(f.admin, null);  // IS NULL: nullable: false
+const d = fns.and(a, b);          // nullable: true
+```
+
+Today every condition is typed and built as `pg/bool@1` on every target. On a MySQL or SQLite contract a boolean column therefore is not a condition, and a condition's nullability is `boolean` whatever its operands are.
+
+## Chosen design
+
+### The condition type
+
+`relational-core/src/functions.ts` exports the type of a condition's field with two parameters:
+
+```ts
+export type BooleanCodecId<CT> = /* the codec ids in CT whose traits include 'boolean' */;
+export type BooleanCodecType<CT, N extends boolean = boolean> = {
+  codecId: BooleanCodecId<CT>;
+  nullable: N;
+};
+```
+
+- A condition is `Expression<BooleanCodecType<CT, N>>`. `CT` is the contract's codec types, as `BuiltinFunctions<CT>` already receives them.
+- `BooleanCodecId` reuses `CodecIdsWithTrait` from `expression.ts`, which `TraitExpression` already uses.
+- `BooleanCodecType` keeps its name and its two export paths (`relational-core/functions` and the query builder's `types`). It changes from a fixed object type to a generic one. This is the type later slices import.
+
+### Nullability of each function's result
+
+| Function | Result is nullable when |
+|---|---|
+| `eq`, `ne` with a literal `null` operand | never (`IS NULL`, `IS NOT NULL`) |
+| `eq`, `ne` otherwise | an operand is an expression typed nullable |
+| `gt`, `gte`, `lt`, `lte` | an operand is an expression typed nullable, or `null` |
+| `in`, `notIn` with a list | the tested expression is typed nullable, or a list element is an expression typed nullable or `null` |
+| `in`, `notIn` with a subquery | the tested expression or the subquery's column is typed nullable |
+| `exists`, `notExists` | never |
+| `and`, `or` | an operand is an expression typed nullable, or `null`; with no operand, never |
+
+- An expression whose nullability is the wide `boolean` counts as nullable.
+- A raw operand of `eq` or `ne` typed `T | null` does not make the result nullable: at run time it is either `IS NULL` or a comparison with a non-null value.
+- Every call that compiles today still compiles. `fns.and(x, null)` and `fns.in(f.id, [1, null])` keep compiling and are typed nullable.
+- The run-time `returnType.nullable` of a condition is computed from the operands by the same table, so the value agrees with its type.
+
+### Operands of `and` and `or`
+
+`and` and `or` take `CodecExpression<BooleanCodecId<CT>, boolean, CT>`: a condition, a column of the contract's boolean codec, a JavaScript boolean, or `null`.
+
+### The SQL query builder's callbacks
+
+`ExpressionBuilder` (the type of `where` on select, update and delete, of join `on`, and of `WhereFilter`) and `having` return `Expression<BooleanCodecType<QC['codecTypes']>>`. They accept a nullable condition, as today.
+
+### Run time
+
+- `createFunctions(operations, rawCodecInferer, booleanCodecId)` gains a third parameter, `booleanCodecId: string | undefined`: the id of the stack's codec with the `boolean` trait. `createAggregateFunctions` gains the same parameter after its registry.
+- Every built-in condition is built with `returnType.codecId` set to it. With `undefined`, building a condition throws a structured error that says the stack registers no codec with the `boolean` trait. Functions that do not build a condition (`raw`, registered operations) are not affected.
+- One function in `relational-core` finds the id in a `CodecDescriptorRegistry` (`values()`, first descriptor whose `traits` include `boolean`). `sql()` calls it once and stores the result on `BuilderContext`; the ORM's `createOrmFunctions` calls it with `context.codecDescriptors`.
+- The id cannot come from `RawCodecInferer.inferCodec(true)`: the SQLite adapter returns `sqlite/integer@1` for a boolean.
+
+### A projected condition on MySQL and SQLite
+
+The query builder stamps a codec on a projected expression when the stack registers the expression's codec id. `pg/bool@1` is not registered on MySQL or SQLite, so a projected `fns.eq(...)` is returned there as the driver's raw `1` or `0` today. `test/integration/test/sql-builder/sqlite-comparison-projections.test.ts` asserts this. After this slice the projection carries the target's boolean codec and is decoded to `true` or `false`, which is also what its row type says. That test changes to expect booleans.
+
+On Postgres the decoded value does not change. The row type of a projected condition narrows from `boolean | null` to `boolean` when its operands are not nullable.
+
+### The ORM's `fns`
+
+- `OrmFunctionsOf` takes the comparison functions from `BuiltinFunctions<CT>` unchanged, so they return the contract's condition type.
+- `OrmLogicalFunction<CT>` (`fns.and`, `fns.or`) takes `AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>`. Its result is nullable by the table above, and also when an operand is a syntax-tree node, whose nullability is not known.
+- At run time a node operand is wrapped as an expression of the stack's boolean codec with `nullable: true`, in place of the fixed `pg/bool@1`.
+- `FunctionCondition<CT, N extends boolean = boolean>` is `Expression<BooleanCodecType<CT, N>>`.
+- `WhereCallbackResult<CT>` is `WhereArg | FunctionCondition<CT>`. The `where` of a collection, of a declared-fields fragment and of a relation mutation filter pass the contract's codec types. `where((p) => p.title)` stays a compile error; `where((p) => p.active)` compiles on every target.
+- `Condition`, the operand type of the exported `and`, `or` and `not` and the return type of a relation predicate, has no contract to read. Its `fns` half becomes an expression of any codec (`Expression<{ codecId: string; nullable: boolean; many?: never }>`), so a condition from `fns` of any target is accepted. Accepted consequence: `and(p.title)` compiles and fails in the database. Slice 2 retypes these three functions.
+- Field comparisons, operations on fields and relation conditions keep returning nodes.
+
+## Published API changes
+
+All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API changes` section. The type changes that the compatibility check reports as breaks are recorded in `api-breaks.json`; the two functions are not recorded (see Open questions).
+
+| Export | Change |
+|---|---|
+| `BooleanCodecType` (`./builder/types`, `./relational-core/functions`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
+| `createFunctions` (`./builder/runtime`, `./relational-core/functions`) | new required third parameter |
+| `createAggregateFunctions` (`./builder/runtime`) | new required fourth parameter |
+| `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
+| `SelectQuery.where`, `UpdateQuery.where`, `DeleteQuery.where`, `GroupedQuery.having`, the join methods, `WhereFilter` | the callback's return type names the contract's boolean codec |
+| `FunctionCondition`, `WhereCallbackResult` (`./orm-client`) | gain a codec-types parameter |
+| `Condition` (`./orm-client`) | its `fns` half accepts an expression of any codec |
+
+## Coherence rationale
+
+One statement, applied where `fns` is typed and where it is built: a condition is an expression of the contract's boolean codec, with the nullability of its operands. The reviewer reads one type, one table of nullability rules, one run-time parameter passed to the same function at each call site, and the acceptance types that must follow so that code compiling today on MySQL and SQLite keeps compiling.
+
+## Scope
+
+**In:**
+
+- `relational-core`: the condition type, the signatures of the built-in functions, the run-time `returnType`, the function that finds the boolean codec id.
+- `sql-builder`: `ExpressionBuilder`, `having`, `BuilderContext`, the call sites of `createFunctions` and `createAggregateFunctions`.
+- `sql-orm-client`: `FunctionCondition`, `WhereCallbackResult`, `Condition`, `OrmLogicalFunction`, `callback-tools.ts`.
+- Tests: unit tests of `returnType`; type tests against a Postgres, a MySQL and a SQLite contract in the query builder and the ORM; a SQLite integration test of `where` on a boolean column and of `fns.and` with one; the changed SQLite projection test.
+- The README sentences of `sql-builder` and `sql-orm-client` that describe a condition.
+- Upgrade instructions (`app` and `extension`), regenerated `api.txt`, records in `api-breaks.json`.
+
+**Out:**
+
+- Field comparisons and the exported `and`, `or`, `not` returning typed conditions: slice 2.
+- Results of operations called on a field, including predicate operations declared as `pg/bool@1` by the Postgres target and extensions: slice 3.
+- Relation conditions: slice 8.
+- A condition as an update value: slices 4 and 8.
+- `fns.not`. The spec rejects it (decision 17).
+- The ADR for typed conditions: project close-out.
+
+## Pre-investigated edge cases
+
+| Edge case | Disposition | Notes |
+|---|---|---|
+| A signature in the nullability table cannot be typed so that every call compiling today still compiles | Stop and ask the operator | Do not drop `null` from an operand type or change the rule to make the types work. |
+| Hand-written codec type maps in tests that declare `pg/bool@1` without the `boolean` trait (`relational-core/test/scalar-list-ops.test-d.ts`, `sql-builder/test/types/scalar-list-ops.types.test-d.ts`) | Add the trait | With no codec carrying the trait, the condition's codec id is `never`. |
+| Unit-test contexts whose descriptor registry has no boolean codec | Give the test a boolean codec | Do not add a fallback id in source. |
+| The MySQL boolean codec decoding a projected comparison | Check what the driver returns for `SELECT a = b` and that `mysql/boolean@1` decodes it | The live suites need a MySQL server; if one cannot run here, say so in the report. |
+| `@prisma/orm-better-auth` types its own `Condition` as `Parameters<typeof and>[number]` and its own collection interface | Run its typecheck | It must compile without a change to its source; if it does not, report before editing it. |
+| Generic code over `TContract` that returns a `fns` condition | Run the typecheck of every dependent of the three packages | The condition's codec id is a deferred conditional type there. |
+| Exactly one codec has the `boolean` trait | Assumed, as the project spec states | With two, the condition type names both. Not handled. |
+
+## Slice-specific done conditions
+
+- [ ] Type tests reject, on each of the three contracts, a non-boolean column returned from `where`, and show the nullability of each row of the table above; removing the nullability computation fails them.
+- [ ] The project-DoD item "On a MySQL and a SQLite contract, the SQL query builder's `where` accepts a boolean column and `fns.and` accepts one as an operand" is met.
+- [ ] `pnpm api:check` passes, and `pnpm api:compat --only @prisma/orm-family-sql` reports no unrecorded break.
+- [ ] `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` the head of `worktree/orm-update-expressions` until pull request 31237 merges.
+- [ ] The diff against the base is under 1,000 hand-written changed lines.
+
+## Size
+
+The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count.
+
+## Open questions
+
+None. Four choices in this spec are not stated in the project spec. The operator approved them on 2026-11-27:
+
+- `createFunctions` and `createAggregateFunctions` gain the required `booleanCodecId` parameter. The operator does not count these two functions as public API and wants no break record for them. If `pnpm api:compat` reports them as breaks anyway, report that to the operator; do not add a record without asking.
+- A projected condition on MySQL and SQLite is decoded to a boolean, and the existing SQLite test that expects `1` and `0` changes.
+- The exported `and`, `or` and `not` of the ORM client accept an expression of any codec until slice 2.
+- `BooleanCodecType`, `FunctionCondition` and `WhereCallbackResult` keep their names and gain type parameters, which is a recorded break of three published types.
+
+## References
+
+- Project spec: [`../../spec.md`](../../spec.md), decisions 15 and 16; decision 17 for what later slices change.
+- Project plan: [`../../plan.md`](../../plan.md), slice 1.
+- [ADR 270](../../../../docs/architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md), the source of the ORM's `fns`.
+- [`docs/Public API Compatibility.md`](../../../../docs/Public%20API%20Compatibility.md) and [`upgrade-instructions/README.md`](../../../../upgrade-instructions/README.md).
+- Linear: none, by the operator's choice.
