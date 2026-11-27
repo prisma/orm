@@ -12,7 +12,10 @@ import {
 } from '@internal/sql-relational-core/expression';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { IndexReference } from '@internal/sql-relational-core/index-reference';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import {
+  booleanCodecIdOf,
+  type ExecutionContext,
+} from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { codecTraits } from './column-codec';
 import { checkedOrderByItem } from './order-by-guards';
@@ -73,11 +76,11 @@ function orderableRaw(
   };
 }
 
-const CONDITION_FIELD = Object.freeze({ codecId: 'pg/bool@1', nullable: false });
-
 /** An ORM condition as an argument of `fns.and` or `fns.or`, which read an expression. */
-function asFunctionArgument(argument: unknown): unknown {
-  return isOrmCondition(argument) ? new ExpressionImpl(argument, CONDITION_FIELD) : argument;
+function asFunctionArgument(argument: unknown, booleanCodecId: string | undefined): unknown {
+  return booleanCodecId !== undefined && isOrmCondition(argument)
+    ? new ExpressionImpl(argument, { codecId: booleanCodecId, nullable: true })
+    : argument;
 }
 
 function isOrmCondition(value: unknown): value is AnyExpression {
@@ -90,15 +93,21 @@ function isOrmCondition(value: unknown): value is AnyExpression {
   );
 }
 
-function logical(fn: (...conditions: unknown[]) => unknown) {
-  return (...conditions: unknown[]) => fn(...conditions.map(asFunctionArgument));
+function logical(fn: (...conditions: unknown[]) => unknown, booleanCodecId: string | undefined) {
+  return (...conditions: unknown[]) =>
+    fn(...conditions.map((condition) => asFunctionArgument(condition, booleanCodecId)));
 }
 
 function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   context: ExecutionContext<TContract>,
 ): OrmFunctions<TContract> {
   const operations = context.queryOperations.entries();
-  const fns = createFunctions(operations, context.rawCodecInferer ?? rawCodecInfererUnavailable);
+  const booleanCodecId = booleanCodecIdOf(context.codecDescriptors);
+  const fns = createFunctions(
+    operations,
+    context.rawCodecInferer ?? rawCodecInfererUnavailable,
+    booleanCodecId,
+  );
   const raw = orderableRaw(fns.raw);
   return new Proxy(
     blindCast<OrmFunctions<TContract>, 'the handler answers every function name'>({}),
@@ -106,7 +115,7 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
       get(_target, prop) {
         if (typeof prop !== 'string') return undefined;
         if (prop === 'raw') return raw;
-        if (prop === 'and' || prop === 'or') return logical(Reflect.get(fns, prop));
+        if (prop === 'and' || prop === 'or') return logical(Reflect.get(fns, prop), booleanCodecId);
         const fn: unknown = Reflect.get(fns, prop);
         if (typeof fn !== 'function' || !Object.hasOwn(operations, prop)) return fn;
         return (...args: unknown[]) => orderableValue(context, Reflect.apply(fn, undefined, args));

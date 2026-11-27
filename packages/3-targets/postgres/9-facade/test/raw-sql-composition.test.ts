@@ -70,7 +70,7 @@ function makeStubContext(): ExecutionContext<Contract> {
     },
     queryOperations: { entries: () => ({}) },
     aggregateDescriptors: countOnlyAggregates,
-    codecDescriptors: { descriptorFor: () => undefined },
+    codecDescriptors: { descriptorFor: () => undefined, values: () => [].values() },
     applyMutationDefaults: () => [],
   } as unknown as ExecutionContext<Contract>;
 }
@@ -109,7 +109,7 @@ describe('rawSql composition with the typed builder', () => {
     const tag = createRawSql(adapter);
 
     // Use createAggregateFunctions directly — same dispatch path as the aliased-select branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
     const rawSql = rawSqlOf(fns, tag);
 
     // Field proxy top-level access produces IdentifierRef (not ColumnRef); simulate that here.
@@ -136,7 +136,7 @@ describe('rawSql composition with the typed builder', () => {
     const tag = createRawSql(adapter);
 
     // Use createAggregateFunctions directly — same dispatch path as the bulk-object-select branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
     const rawSql = rawSqlOf(fns, tag);
 
     const idExpr = {
@@ -174,7 +174,7 @@ describe('rawSql composition with the typed builder', () => {
     const tag = createRawSql(adapter);
 
     // Use createAggregateFunctions directly — same dispatch path as the .where branch.
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
     const rawSql = rawSqlOf(fns, tag);
 
     // Top-level field proxy produces IdentifierRef for createdAt.
@@ -207,7 +207,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
     const rawSql = rawSqlOf(fns, tag);
 
     // Top-level field proxy produces IdentifierRef for score.
@@ -239,7 +239,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
     const rawSql = rawSqlOf(fns, tag);
 
     const scoreExpr = {
@@ -273,7 +273,7 @@ describe('rawSql composition with the typed builder', () => {
     const adapter = postgresRawCodecInferer;
     const tag = createRawSql(adapter);
 
-    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates);
+    const fns = createAggregateFunctions({}, adapter, countOnlyAggregates, 'pg/bool@1');
     const rawSql = rawSqlOf(fns, tag);
 
     const scoreExpr = {

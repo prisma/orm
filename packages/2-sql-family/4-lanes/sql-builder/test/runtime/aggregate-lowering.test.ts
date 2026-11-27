@@ -23,6 +23,7 @@ import { sql } from '../../src/runtime/sql';
 import type { QueryContext } from '../../src/scope';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /**
  * A registry in the SQLite shape: count and integer sum resolve to a wide
@@ -78,6 +79,7 @@ function db() {
     context: {
       operations: {},
       codecs: {},
+      codecDescriptors: booleanCodecDescriptors,
       queryOperations: { entries: () => ({}) },
       aggregateDescriptors: loweringAggregateRegistry(),
       types: {},
@@ -101,7 +103,12 @@ type LoweringQC = Omit<QueryContext, 'aggregateTypes'> & {
 
 describe('aggregate() with a lowering descriptor', () => {
   it('builds the plain aggregate and carries the lowered form for projection', () => {
-    const fns = createAggregateFunctions<LoweringQC>({}, stubInferer, loweringAggregateRegistry());
+    const fns = createAggregateFunctions<LoweringQC>(
+      {},
+      stubInferer,
+      loweringAggregateRegistry(),
+      undefined,
+    );
     const result = fns.count() as ExpressionImpl;
 
     expect(result.buildAst()).toEqual(AggregateExpr.count());
