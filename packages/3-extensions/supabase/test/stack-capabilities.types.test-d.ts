@@ -4,9 +4,9 @@ import supabase from '../src/runtime/supabase';
 
 test('creating the client is a type error when its adapter and driver lack a capability the contract requires', () => {
   const contract = defineContract({
-    requiredCapabilities: [...postgres18, ...postgresDriver, 'http.batch'],
+    requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
   });
-  // @ts-expect-error http.batch is required by the contract but not provided by this client's connection
+  // @ts-expect-error conn.pipelining is required by the contract but not provided by this client's connection
   void supabase({ contract, jwtSecret: 'secret' });
   void supabase({
     contract: defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }),

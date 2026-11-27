@@ -4,5 +4,5 @@ import { postgres16 } from '../../../src/contract/contract-capabilities';
 export const requiredList = [
   ...postgres16.filter((capability) => capability !== 'db.returning'),
   'conn.interactiveTransactions',
-  'http.batch',
+  'conn.pipelining',
 ] as const;

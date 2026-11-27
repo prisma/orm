@@ -29,15 +29,15 @@ test('the four methods take options on a contract with every flag', () => {
 });
 
 test('each method is unusable without its flag', () => {
-  const noForUpdate = postsWith({ ...flags, sql: { ...flags.sql, forUpdate: false } });
-  const noForShare = postsWith({ ...flags, sql: { ...flags.sql, forShare: false } });
+  const noForUpdate = postsWith({ ...flags, db: { ...flags.db, forUpdate: false } });
+  const noForShare = postsWith({ ...flags, db: { ...flags.db, forShare: false } });
   const noForNoKeyUpdate = postsWith({
     ...flags,
-    postgres: { ...flags.postgres, forNoKeyUpdate: false },
+    db: { ...flags.db, forNoKeyUpdate: false },
   });
   const noForKeyShare = postsWith({
     ...flags,
-    postgres: { ...flags.postgres, forKeyShare: false },
+    db: { ...flags.db, forKeyShare: false },
   });
 
   // @ts-expect-error forUpdate needs db.forUpdate
@@ -53,7 +53,7 @@ test('each method is unusable without its flag', () => {
 });
 
 test('every method is unusable without db.lockOf', () => {
-  const noLockOf = postsWith({ ...flags, sql: { ...flags.sql, lockOf: false } });
+  const noLockOf = postsWith({ ...flags, db: { ...flags.db, lockOf: false } });
 
   // @ts-expect-error forUpdate needs db.lockOf
   noLockOf.forUpdate();
@@ -68,8 +68,8 @@ test('every method is unusable without db.lockOf', () => {
 });
 
 test('each option is absent without its flag', () => {
-  const noNowait = postsWith({ ...flags, sql: { ...flags.sql, lockNowait: false } });
-  const noSkipLocked = postsWith({ ...flags, sql: { ...flags.sql, lockSkipLocked: false } });
+  const noNowait = postsWith({ ...flags, db: { ...flags.db, lockNowait: false } });
+  const noSkipLocked = postsWith({ ...flags, db: { ...flags.db, lockSkipLocked: false } });
 
   // @ts-expect-error nowait needs db.lockNowait
   noNowait.forUpdate({ nowait: true });

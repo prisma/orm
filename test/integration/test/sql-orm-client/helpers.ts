@@ -78,8 +78,8 @@ export function withCapabilities<
 >(
   contract: TContract,
   capabilities: TCaps,
-): Omit<TContract, 'capabilities'> & { readonly capabilities: TCaps } {
-  return { ...contract, capabilities };
+): Omit<TContract, 'requiredCapabilities'> & { readonly requiredCapabilities: TCaps } {
+  return { ...contract, requiredCapabilities: capabilities };
 }
 
 export function withPatchedDomainModels<T extends FrameworkContract<SqlStorage>>(

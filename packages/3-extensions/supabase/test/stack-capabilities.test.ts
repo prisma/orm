@@ -39,14 +39,14 @@ describe('supabase() checks its stack against the contract', () => {
     const log = spyLog();
     // Typed as any contract, so the compile-time check, tested in stack-capabilities.types.test-d.ts, leaves the run-time one to be seen.
     const contract: Contract<SqlStorage> = defineContract({
-      requiredCapabilities: [...postgres18, ...postgresDriver, 'http.batch'],
+      requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
     });
     await supabase({ contract, jwtSecret, log });
     expect(log.warn.mock.calls).toEqual([
       [
         expect.objectContaining({
           code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
-          missing: ['http.batch'],
+          missing: ['conn.pipelining'],
         }),
       ],
     ]);

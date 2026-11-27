@@ -466,7 +466,7 @@ describe('onConflict in a row with a callback on a relation whose foreign key is
         Category,
       },
     }),
-    capabilities: {
+    requiredCapabilities: {
       db: {
         defaultInInsert: true,
         returning: true,

@@ -38,7 +38,7 @@ describe('prisma7Schema', () => {
 
     expect(contract.requiredCapabilities).toEqual({
       ...postgresCapabilitiesByVersion[18],
-      sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },
+      conn: { interactiveTransactions: true },
     });
     const line = `contract: prisma7Schema(\n  ${JSON.stringify(schemaPath)},\n  { requiredCapabilities: [...postgres18, ...postgresDriver] },\n)`;
     const imports = "import { postgres18, postgresDriver } from '@internal/postgres/config';";
@@ -76,7 +76,7 @@ describe('prisma7Schema', () => {
         target: {},
         contract: {
           ...postgresCapabilitiesByVersion[17],
-          sql: { ...postgresCapabilitiesByVersion[17].sql, interactiveTransactions: true },
+          conn: { interactiveTransactions: true },
         },
       },
     );
@@ -109,7 +109,7 @@ describe('prisma7Contract given to defineConfig with no capabilities, as a relea
     }).toEqual({
       capabilities: {
         ...postgresCapabilitiesByVersion[18],
-        sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },
+        conn: { interactiveTransactions: true },
       },
       warnings: [
         expect.objectContaining({

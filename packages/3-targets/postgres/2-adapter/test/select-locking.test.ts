@@ -89,7 +89,7 @@ describe('Postgres adapter row locking', () => {
   });
 
   it("refuses a clause the contract's capabilities do not list", () => {
-    const withoutLocking = { ...contract, capabilities: {} };
+    const withoutLocking = { ...contract, requiredCapabilities: {} };
     expect(() =>
       adapter.lower(base.withLocking([LockingClause.of('forUpdate')]), {
         contract: withoutLocking,

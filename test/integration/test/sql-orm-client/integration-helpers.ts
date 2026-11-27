@@ -81,14 +81,17 @@ export function createReturningUsersCollectionWithout(
 ) {
   const base = withReturningCapability(getTestContract());
   const capabilities: Record<string, Record<string, unknown>> = {};
-  for (const [group, entries] of Object.entries(base.capabilities)) {
+  for (const [group, entries] of Object.entries(base.requiredCapabilities)) {
     capabilities[group] = Object.fromEntries(
       Object.entries(entries as Record<string, unknown>).filter(
         ([key]) => !capabilityKeys.includes(key),
       ),
     );
   }
-  const context = contextFor({ ...base, capabilities } as TestContract, strategy);
+  const context = contextFor(
+    { ...base, requiredCapabilities: capabilities } as TestContract,
+    strategy,
+  );
   return new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
 }
 

@@ -35,7 +35,7 @@ describe('locking vocabulary', () => {
       { capabilities: {} },
       { capabilities: { db: {} } },
       { capabilities: { db: { forUpdate: false } } },
-      { capabilities: { db: { forUpdate: true } } },
+      { capabilities: { conn: { forUpdate: true } } },
     ])('names the flag when capabilities are $capabilities', ({ capabilities }) => {
       expect(missingCapability(capabilities, { db: { forUpdate: true } })).toBe('db.forUpdate');
     });

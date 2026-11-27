@@ -98,7 +98,7 @@ describe('row-locking methods', () => {
         method: 'forUpdate',
         capability: 'db.forUpdate',
         call: () => {
-          const posts = postsWith({ ...allFlags, sql: { ...allFlags.sql, forUpdate: false } });
+          const posts = postsWith({ ...allFlags, db: { ...allFlags.db, forUpdate: false } });
           // @ts-expect-error forUpdate needs db.forUpdate
           return posts.forUpdate();
         },
@@ -107,7 +107,7 @@ describe('row-locking methods', () => {
         method: 'forShare',
         capability: 'db.forShare',
         call: () => {
-          const posts = postsWith({ ...allFlags, sql: { ...allFlags.sql, forShare: false } });
+          const posts = postsWith({ ...allFlags, db: { ...allFlags.db, forShare: false } });
           // @ts-expect-error forShare needs db.forShare
           return posts.forShare();
         },
@@ -118,7 +118,7 @@ describe('row-locking methods', () => {
         call: () => {
           const posts = postsWith({
             ...allFlags,
-            postgres: { ...allFlags.postgres, forNoKeyUpdate: false },
+            db: { ...allFlags.db, forNoKeyUpdate: false },
           });
           // @ts-expect-error forNoKeyUpdate needs db.forNoKeyUpdate
           return posts.forNoKeyUpdate();
@@ -130,7 +130,7 @@ describe('row-locking methods', () => {
         call: () => {
           const posts = postsWith({
             ...allFlags,
-            postgres: { ...allFlags.postgres, forKeyShare: false },
+            db: { ...allFlags.db, forKeyShare: false },
           });
           // @ts-expect-error forKeyShare needs db.forKeyShare
           return posts.forKeyShare();
@@ -143,7 +143,7 @@ describe('row-locking methods', () => {
     it.each(['forUpdate', 'forNoKeyUpdate', 'forShare', 'forKeyShare'] as const)(
       '%s throws without db.lockOf, because the ORM always renders OF',
       (method) => {
-        const posts = postsWith({ ...allFlags, sql: { ...allFlags.sql, lockOf: false } });
+        const posts = postsWith({ ...allFlags, db: { ...allFlags.db, lockOf: false } });
 
         // @ts-expect-error every locking method needs db.lockOf
         expect(() => posts[method]()).toThrow(capabilityMissing(method, 'db.lockOf'));
@@ -153,8 +153,8 @@ describe('row-locking methods', () => {
     it('checks the flag in its own group', () => {
       const collection = postsWith({
         ...allFlags,
-        sql: { ...allFlags.sql, forUpdate: false },
-        postgres: { ...allFlags.postgres, forUpdate: true },
+        db: { ...allFlags.db, forUpdate: false },
+        conn: { forUpdate: true },
       });
 
       // @ts-expect-error forUpdate is gated out without db.forUpdate
@@ -162,7 +162,7 @@ describe('row-locking methods', () => {
     });
 
     it('nowait throws without db.lockNowait', () => {
-      const collection = postsWith({ ...allFlags, sql: { ...allFlags.sql, lockNowait: false } });
+      const collection = postsWith({ ...allFlags, db: { ...allFlags.db, lockNowait: false } });
 
       expect(collection.forUpdate().state.locking).toEqual([
         LockingClause.of('forUpdate', { of: ['posts'] }),
@@ -176,7 +176,7 @@ describe('row-locking methods', () => {
     it('skipLocked throws without db.lockSkipLocked', () => {
       const collection = postsWith({
         ...allFlags,
-        sql: { ...allFlags.sql, lockSkipLocked: false },
+        db: { ...allFlags.db, lockSkipLocked: false },
       });
 
       expect(collection.forUpdate().state.locking).toEqual([

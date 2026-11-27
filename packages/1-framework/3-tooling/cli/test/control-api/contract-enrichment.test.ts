@@ -99,7 +99,7 @@ describe('enrichContract', () => {
 
   it('merges framework capabilities with IR baseline capabilities', () => {
     const ir = makeIR({
-      capabilities: { sql: { select: true } },
+      requiredCapabilities: { sql: { select: true } },
     });
     const adapter = makeAdapter({
       capabilities: { postgres: { returning: true } },
@@ -114,7 +114,7 @@ describe('enrichContract', () => {
   });
 
   it('writes the profile hash of the capabilities it writes, not the one its source computed over fewer', () => {
-    const ir = makeIR({ capabilities: { sql: { select: true } } });
+    const ir = makeIR({ requiredCapabilities: { sql: { select: true } } });
     const adapter = makeAdapter({
       capabilities: { postgres: { lateral: true, returning: true } },
     });

@@ -29,16 +29,16 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withTopLevelCapability = {
       ...contract,
-      capabilities: { returning: true },
+      requiredCapabilities: { returning: true },
     } as unknown as typeof contract;
 
     expect(hasContractCapability(withTopLevelCapability, 'returning')).toBe(true);
   });
 
   it('assertReturningCapability throws when returning is unavailable', () => {
-    const contract = { ...getTestContract(), capabilities: {} };
+    const contract = { ...getTestContract(), requiredCapabilities: {} };
     expect(() => assertReturningCapability(contract, 'create()')).toThrow(
-      /declares no dependency on `sql\.returning`/,
+      /declares no dependency on `db\.returning`/,
     );
   });
 
@@ -46,7 +46,7 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withDistinctOn = {
       ...contract,
-      capabilities: {
+      requiredCapabilities: {
         db: {
           distinctOn: true,
         },
@@ -57,7 +57,7 @@ describe('collection-contract capability detection', () => {
   });
 
   it('assertDistinctOnCapability throws ORM.CAPABILITY_MISSING when distinctOn is unavailable', () => {
-    const contract = { ...getTestContract(), capabilities: {} };
+    const contract = { ...getTestContract(), requiredCapabilities: {} };
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
       '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
@@ -209,11 +209,13 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withNestedCapability = {
       ...contract,
-      capabilities: {
-        postgres: {
-          db: { returning: true },
+      requiredCapabilities: {
+        db: {
+          returning: {
+            enabled: true,
+          },
         },
-        sqlite: 'unsupported',
+        conn: 'unsupported',
       },
     } as unknown as typeof contract;
 
@@ -225,7 +227,7 @@ describe('collection-contract capability detection', () => {
     const contract = getTestContract();
     const withEmptyCapabilities = {
       ...contract,
-      capabilities: {},
+      requiredCapabilities: {},
     } as typeof contract;
 
     expect(hasContractCapability(withEmptyCapabilities, 'returning')).toBe(false);

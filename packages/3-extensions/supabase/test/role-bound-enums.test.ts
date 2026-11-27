@@ -61,7 +61,7 @@ const enumContract = {
 } as const;
 
 type EnumContract = Contract<SqlStorage> & {
-  readonly requiredCapabilities: (typeof enumContract)['capabilities'];
+  readonly requiredCapabilities: (typeof enumContract)['requiredCapabilities'];
   readonly domain: (typeof enumContract)['domain'];
   readonly storage: (typeof enumContract)['storage'];
 };

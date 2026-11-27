@@ -14,7 +14,7 @@ import {
 } from '../src/exports/serverless';
 
 type TransactionalContract = Contract<SqlStorage> & {
-  readonly capabilities: InteractiveTransactionsCapability;
+  readonly requiredCapabilities: InteractiveTransactionsCapability;
 };
 
 test('exports shared isolation constants for pooled and serverless transactions', () => {

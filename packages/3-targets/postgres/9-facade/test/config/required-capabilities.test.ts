@@ -26,8 +26,7 @@ import { scratchDir } from '../support/scratch';
 import { contract as unlisted } from './fixtures/unlisted-contract';
 
 const removedFlags = {
-  postgres: ['orderBy', 'limit', 'lateral', 'jsonAgg', 'returning'],
-  sql: ['enums'],
+  db: ['orderBy', 'limit', 'enums'],
 };
 
 const tempDirs: string[] = [];
@@ -52,12 +51,15 @@ async function emitted(
   config: PrismaConfig<'sql', 'postgres'>,
   outputPath: string,
 ): Promise<{
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
   readonly warnings: readonly unknown[];
 }> {
   const result = await executeContractEmit({ config, cwd: outputPath, outputPath });
   const contract = JSON.parse(await readFile(join(outputPath, 'contract.json'), 'utf-8'));
-  return { capabilities: contract.requiredCapabilities, warnings: result.sourceWarnings ?? [] };
+  return {
+    requiredCapabilities: contract.requiredCapabilities,
+    warnings: result.sourceWarnings ?? [],
+  };
 }
 
 async function emittedCapabilities(
@@ -77,7 +79,7 @@ function expectNoRemovedFlags(capabilities: Record<string, Record<string, boolea
 
 const withTheDriver = {
   ...postgresCapabilitiesByVersion[18],
-  sql: { ...postgresCapabilitiesByVersion[18].sql, interactiveTransactions: true },
+  conn: { interactiveTransactions: true },
 };
 
 describe('the contract entry of the config', () => {
@@ -144,13 +146,16 @@ describe('contract emit', () => {
       defineConfig({
         contract: {
           path: schemaPath,
-          requiredCapabilities: [...postgres18, ...postgresDriver, 'http.batch'],
+          requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
         },
       }),
       dir,
     );
 
-    expect(capabilities).toEqual({ ...withTheDriver, http: { batch: true } });
+    expect(capabilities).toEqual({
+      ...withTheDriver,
+      conn: { interactiveTransactions: true, pipelining: true },
+    });
     expectNoRemovedFlags(capabilities);
   });
 
@@ -165,11 +170,11 @@ describe('contract emit', () => {
       dir,
     );
 
-    const { returning: _returning, ...sql } = postgresCapabilitiesByVersion[16].sql;
+    const { returning: _returning, ...db } = postgresCapabilitiesByVersion[16].db;
     expect(capabilities).toEqual({
       ...postgresCapabilitiesByVersion[16],
-      sql: { ...sql, interactiveTransactions: true },
-      http: { batch: true },
+      db,
+      conn: { interactiveTransactions: true, pipelining: true },
     });
     expectNoRemovedFlags(capabilities);
   });
@@ -192,7 +197,7 @@ describe('contract emit for a contract that lists no required capabilities', () 
 
       const line = `contract: {\n  path: ${JSON.stringify(schemaPath)},\n  requiredCapabilities: [...postgres18, ...postgresDriver],\n}`;
       expect(result).toEqual({
-        capabilities: withTheDriver,
+        requiredCapabilities: withTheDriver,
         warnings: [
           {
             code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
@@ -257,7 +262,7 @@ describe('contract emit for a ready contract source given no required capabiliti
     const imports =
       "import { postgres18, postgresContractCapabilities, postgresDriver } from '@internal/postgres/config';";
     expect(result).toEqual({
-      capabilities: withTheDriver,
+      requiredCapabilities: withTheDriver,
       warnings: [
         {
           code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
@@ -284,7 +289,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       const result = await emitted(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir);
 
       expect(result).toEqual({
-        capabilities: withTheDriver,
+        requiredCapabilities: withTheDriver,
         warnings: [
           expect.objectContaining({
             code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
@@ -306,7 +311,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       dir,
     );
 
-    expect(result).toEqual({ capabilities: {}, warnings: [] });
+    expect(result).toEqual({ requiredCapabilities: {}, warnings: [] });
   });
 
   it('gives the editor’s interpretation of prismaContract the default capabilities', () => {
@@ -341,9 +346,9 @@ describe('contract emit for a ready contract source given no required capabiliti
     );
 
     expect(result).toEqual({
-      capabilities: {
+      requiredCapabilities: {
         ...postgresCapabilitiesByVersion[17],
-        sql: { ...postgresCapabilitiesByVersion[17].sql, interactiveTransactions: true },
+        conn: { interactiveTransactions: true },
       },
       warnings: [],
     });
@@ -356,7 +361,7 @@ describe('contract emit for a ready contract source given no required capabiliti
     const result = await emitted(defineConfig({ contract: typescriptContract(unlisted) }), dir);
 
     expect(result).toEqual({
-      capabilities: withTheDriver,
+      requiredCapabilities: withTheDriver,
       warnings: [
         expect.objectContaining({
           code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
@@ -378,7 +383,10 @@ describe('contract emit for a ready contract source given no required capabiliti
       dir,
     );
 
-    expect(result).toEqual({ capabilities: postgresCapabilitiesByVersion[17], warnings: [] });
+    expect(result).toEqual({
+      requiredCapabilities: postgresCapabilitiesByVersion[17],
+      warnings: [],
+    });
   });
 });
 

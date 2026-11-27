@@ -28,7 +28,10 @@ export function collectionWithCapabilities<
   capabilities: Record<string, Record<string, boolean>>,
   strategy: IncludeStrategy = 'join',
 ): Collection<TestContract, ModelName & string> {
-  const context = contextFor({ ...getTestContract(), capabilities } as TestContract, strategy);
+  const context = contextFor(
+    { ...getTestContract(), requiredCapabilities: capabilities } as TestContract,
+    strategy,
+  );
   return new Collection({ runtime, context }, modelName as ModelName & string, {
     namespaceId: 'public',
   });

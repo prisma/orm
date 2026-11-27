@@ -142,7 +142,7 @@ export function openSqliteClient(json: unknown, path: string) {
 
 // The tests emit their contracts requiring the driver's capabilities, which include interactive transactions.
 type PostgresTestContract = SqlContract & {
-  readonly capabilities: InteractiveTransactionsCapability;
+  readonly requiredCapabilities: InteractiveTransactionsCapability;
 };
 
 export function openPostgresClient(json: unknown, url: string) {

@@ -59,7 +59,7 @@ const contextWithoutReturning = {
   ...context,
   contract: {
     ...polyContract,
-    capabilities: Object.fromEntries(
+    requiredCapabilities: Object.fromEntries(
       Object.entries(polyContract.requiredCapabilities).map(([target, flags]) => [
         target,
         Object.fromEntries(Object.entries(flags).filter(([flag]) => flag !== 'returning')),

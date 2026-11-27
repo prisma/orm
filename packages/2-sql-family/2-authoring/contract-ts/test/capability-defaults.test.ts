@@ -47,7 +47,7 @@ const extensionWithCapabilities = {
   targetId: 'postgres',
   version: '0.0.1',
   capabilities: {
-    postgres: { 'pgvector.cosine': true },
+    db: { 'pgvector.cosine': true },
   },
 } as const satisfies ExtensionPackRef<'sql', 'postgres'>;
 
@@ -103,8 +103,7 @@ describe('capability contribution at authoring time', () => {
     });
 
     expect(contract.requiredCapabilities).toEqual({
-      sql: { returning: true, defaultInInsert: true },
-      postgres: { lateral: true, 'pgvector.cosine': true },
+      db: { returning: true, defaultInInsert: true, lateral: true, 'pgvector.cosine': true },
     });
   });
 
@@ -161,8 +160,8 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
     expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({
-      bare: 'ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632',
-      decorated: 'a870dfb9bc1ac84ac0743a232c8e74ab698b9f7906b49f446450667caecfc91e',
+      bare: 'cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48',
+      decorated: '47e978e9aaeabd397566118a8f4bca49d41a7de89d5b1a7afda3146d5a039c15',
     });
   });
 });

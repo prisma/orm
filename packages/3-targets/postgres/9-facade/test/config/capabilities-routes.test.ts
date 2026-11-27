@@ -29,11 +29,11 @@ async function emitted(
 
 describe('the same list of required capabilities, through every authoring route', () => {
   it('emits the same capabilities, each key in its namespace and nothing left out added back', async () => {
-    const { returning: _returning, ...sql } = postgresCapabilitiesByVersion[16].sql;
+    const { returning: _returning, ...db } = postgresCapabilitiesByVersion[16].db;
     const expected = {
       ...postgresCapabilitiesByVersion[16],
-      sql: { ...sql, interactiveTransactions: true },
-      http: { batch: true },
+      db,
+      conn: { interactiveTransactions: true, pipelining: true },
     };
 
     const routes = {

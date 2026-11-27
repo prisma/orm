@@ -154,8 +154,8 @@ describe('an entry that is not a capability key', () => {
     ['a key without a namespace', 'returning'],
     ['a key with an empty namespace', '.returning'],
     ['a key with an empty flag', 'db.'],
-    ['a key in the namespace of its vocabulary, as release candidates wrote it', 'db.returning'],
-    ['a key in the namespace of its target, as release candidates wrote it', 'db.distinctOn'],
+    ['a key in the namespace of its vocabulary, as release candidates wrote it', 'sql.returning'],
+    ['a key in the namespace of its target, as release candidates wrote it', 'postgres.distinctOn'],
     ['a key in an extension’s namespace', 'pgvector.cosine'],
     ['a capability set inside the list', { db: { returning: true } }],
   ])('is refused: %s', (_case, entry) => {

@@ -2,15 +2,15 @@ import { expectTypeOf, test } from 'vitest';
 import type { Db } from '../../src/exports/types';
 import type { Contract } from '../fixtures/generated/contract';
 
-type WithCapabilities<Capabilities> = Omit<Contract, 'capabilities'> & {
-  readonly capabilities: Capabilities;
+type WithCapabilities<Capabilities> = Omit<Contract, 'requiredCapabilities'> & {
+  readonly requiredCapabilities: Capabilities;
 };
 
 type PostgresCapabilities = Contract['requiredCapabilities'];
 
-type Without<Group extends 'sql' | 'postgres', Flag extends string> = WithCapabilities<
-  Omit<PostgresCapabilities, Group> & {
-    readonly [G in Group]: Omit<PostgresCapabilities[G], Flag>;
+type Without<Flag extends string> = WithCapabilities<
+  Omit<PostgresCapabilities, 'db'> & {
+    readonly db: Omit<PostgresCapabilities['db'], Flag>;
   }
 >;
 
@@ -26,9 +26,9 @@ type SqliteLike = WithCapabilities<{
 
 declare const db: Db<Contract>;
 declare const sqliteDb: Db<SqliteLike>;
-declare const noLockOf: Db<Without<'sql', 'lockOf'>>;
-declare const noNowait: Db<Without<'sql', 'lockNowait'>>;
-declare const noSkipLocked: Db<Without<'sql', 'lockSkipLocked'>>;
+declare const noLockOf: Db<Without<'lockOf'>>;
+declare const noNowait: Db<Without<'lockNowait'>>;
+declare const noSkipLocked: Db<Without<'lockSkipLocked'>>;
 
 test('the four methods exist on a Postgres SelectQuery', () => {
   const query = db.public.users.select('id');

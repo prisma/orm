@@ -10,37 +10,37 @@ const oneQueryIncludeCapabilities = {
 
 function contractWithCapabilities(capabilities: Record<string, Record<string, unknown>>) {
   const contract = getTestContract();
-  return { ...contract, capabilities } as unknown as typeof contract;
+  return { ...contract, requiredCapabilities: capabilities } as unknown as typeof contract;
 }
 
 describe('selectIncludeStrategy', () => {
-  it("chooses 'join' when the sql group reports all three capabilities", () => {
+  it("chooses 'join' when the database's group reports all three capabilities", () => {
     expect(
-      selectIncludeStrategy(contractWithCapabilities({ sql: oneQueryIncludeCapabilities })),
+      selectIncludeStrategy(contractWithCapabilities({ db: oneQueryIncludeCapabilities })),
     ).toBe('join');
   });
 
   it.each(Object.keys(oneQueryIncludeCapabilities))(
     "chooses 'query' when %s is missing",
     (missing) => {
-      const sql = Object.fromEntries(
+      const db = Object.fromEntries(
         Object.entries(oneQueryIncludeCapabilities).filter(([key]) => key !== missing),
       );
-      expect(selectIncludeStrategy(contractWithCapabilities({ sql }))).toBe('query');
+      expect(selectIncludeStrategy(contractWithCapabilities({ db }))).toBe('query');
     },
   );
 
   it.each(Object.keys(oneQueryIncludeCapabilities))(
     "chooses 'query' when %s is false",
     (disabled) => {
-      const sql = { ...oneQueryIncludeCapabilities, [disabled]: false };
-      expect(selectIncludeStrategy(contractWithCapabilities({ sql }))).toBe('query');
+      const db = { ...oneQueryIncludeCapabilities, [disabled]: false };
+      expect(selectIncludeStrategy(contractWithCapabilities({ db }))).toBe('query');
     },
   );
 
   it("chooses 'query' when a capability is reported only in another group", () => {
     const contract = contractWithCapabilities({
-      db: {
+      conn: {
         outerReferencesInDerivedTables: true,
         jsonAggWithoutTruncation: true,
         jsonAgg: true,
@@ -49,7 +49,7 @@ describe('selectIncludeStrategy', () => {
     expect(selectIncludeStrategy(contract)).toBe('query');
   });
 
-  it("chooses 'query' when the contract has no sql group", () => {
+  it("chooses 'query' when the contract has no database group", () => {
     expect(selectIncludeStrategy(contractWithCapabilities({}))).toBe('query');
   });
 });

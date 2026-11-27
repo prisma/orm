@@ -49,9 +49,12 @@ interface Harness {
 const {
   returning: _returning,
   insertOnConflictTarget: _target,
-  ...sqlCapabilities
-} = sqliteAdapterCapabilities.sql;
-const adapterWithoutReturning = { ...sqliteAdapter, capabilities: { sql: sqlCapabilities } };
+  ...databaseCapabilities
+} = sqliteAdapterCapabilities.db;
+const adapterWithoutReturning = {
+  ...sqliteAdapter,
+  capabilities: { ...sqliteAdapterCapabilities, db: databaseCapabilities },
+};
 
 async function withDatabase(
   run: (harness: Harness) => Promise<void>,

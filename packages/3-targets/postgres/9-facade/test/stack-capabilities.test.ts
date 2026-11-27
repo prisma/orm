@@ -12,7 +12,7 @@ const providedByTheStack = defineContract({
 });
 // A contract whose list names what a driver over HTTP provides, which the facade's own driver is not.
 const requiringBatches = defineContract({
-  requiredCapabilities: [...postgres18, ...postgresDriver, 'http.batch'],
+  requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
 });
 
 function spyLog() {
@@ -22,9 +22,9 @@ function spyLog() {
 const notProvided = {
   code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
   scope: 'stack-verification',
-  missing: ['http.batch'],
+  missing: ['conn.pipelining'],
   message:
-    "Your contract requires `http.batch`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.",
+    "Your contract requires `conn.pipelining`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.",
 };
 
 // Typed as any contract, so the compile-time check, tested in stack-capabilities.types.test-d.ts, leaves the run-time one to be seen.
