@@ -26,6 +26,9 @@ describe('a SQLite Boolean field', () => {
 
   test('is a condition in where and in fns.and, which is nullable with a filter operand', () => {
     accounts.where((account, { fns }) => {
+      expectTypeOf(fns.and(account.active, fns.gt(account.id, 1))).toEqualTypeOf<
+        Expression<{ codecId: 'sqlite/boolean@1'; nullable: false }>
+      >();
       const condition = fns.and(account.active, account.id.eq(1));
       expectTypeOf(condition).toEqualTypeOf<
         Expression<{ codecId: 'sqlite/boolean@1'; nullable: true }>

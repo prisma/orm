@@ -8,6 +8,7 @@ declare const maybeId: number | null;
 declare const db: Db<PostgresContract>;
 declare const client: SqliteClient<SqliteContract>;
 declare const noteIds: Subquery<{ id: { codecId: 'pg/int4@1'; nullable: false } }>;
+declare const wideId: Expression<{ codecId: 'pg/int4@1'; nullable: boolean }>;
 declare const pins: Subquery<{ pinned: { codecId: 'pg/bool@1'; nullable: true } }>;
 
 describe('a condition in the query builder on Postgres', () => {
@@ -27,6 +28,7 @@ describe('a condition in the query builder on Postgres', () => {
       expectTypeOf(fns.eq(f.id, maybeId)).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.ne(f.pinned, true)).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.gt(f.id, 1)).toEqualTypeOf<Condition<false>>();
+      expectTypeOf(fns.gt(f.id, wideId)).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.lte(f.pinned, null)).toEqualTypeOf<Condition<true>>();
       expectTypeOf(fns.in(f.id, [1, 2])).toEqualTypeOf<Condition<false>>();
       expectTypeOf(fns.in(f.id, [1, null])).toEqualTypeOf<Condition<true>>();
