@@ -1,6 +1,6 @@
 # Slice: the stored field is `requiredCapabilities`, and each key names its provider
 
-Decided with the operator on 2026-11-27; old contracts settled on 2026-11-28. Needed before `8.0`, because it changes what `contract.json` contains. This brief is our best effort: the purpose is fixed, the mechanism is open. Check it against the code and the docs as you go. If the code shows a simpler or more correct way, do that and say why; if you believe part of it is wrong, stop and report with your evidence rather than build it.
+Agreed in discussion with the operator on 2026-11-27, and the handling of old contracts on 2026-11-28; both are our current best judgment, open to challenge with evidence. Needed before `8.0`, because it changes what `contract.json` contains. This brief is our best effort: the purpose is fixed, the mechanism is open. Check it against the code and the docs as you go. If the code shows a simpler or more correct way, do that and say why; if you believe part of it is wrong, stop and report with your evidence rather than build it.
 
 ## Purpose
 
@@ -53,7 +53,7 @@ What follows:
 
 ## Docs and records
 
-Updated in place, by the orchestrator unless the brief to an implementer says otherwise: ADR 335 (the stored field, the prefixes, signing of unknown `db.` keys, and its Consequences bullet that announced this), ADR 004 if it names the field, `docs/reference/capabilities.md` (every key, the namespace section, "A capability key is immutable once published" gets the note that the prefixes changed before `8.0`), the glossary entry "Capability", the Data Contract and Adapters & Targets subsystem docs, the error reference, the upgrade instructions and upgrade skill, and [psl-syntax-design.md](psl-syntax-design.md).
+Updated in place, by the orchestrator unless the brief to an implementer says otherwise: ADR 335 (the stored field, the prefixes, signing of unknown `db.` keys, and its Consequences bullet that announced this), ADR 004 if it names the field, `docs/reference/capabilities.md` (every key, the namespace section, "A capability key is immutable once published" gets the note that the prefixes changed before `8.0`), the glossary entry "Capability", the Data Contract and Adapters & Targets subsystem docs, the error reference, the upgrade instructions and upgrade skill, and [psl-syntax-design.md](psl-syntax-design.md). ADR 332 (on #31203) no longer says when capability lists may change; it points to ADR 335 for that rule. #31203 also changes the profile-hash link in ADR 335's Consequences bullet "A supported version's list does not change within a major version" from ADR 004 to ADR 332, so edit that bullet on top of #31203's version.
 
 ## Rules for the work
 
