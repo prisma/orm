@@ -61,7 +61,7 @@ export type OperationImpl<Declaration extends OperationMethod, SelfCodecId exten
   ): Overloads<Declaration, CodecId, Nullable>[1][1];
 };
 
-type CodecValueTypes<CT extends CodecTypesBase> = {
+export type CodecValueTypes<CT extends CodecTypesBase> = {
   readonly [CodecId in keyof CT]: Pick<CT[CodecId], 'input' | 'output'>;
 };
 
