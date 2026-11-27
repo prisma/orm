@@ -27,7 +27,7 @@ Calibration entries every brief carries: F5 (no destructive git operation withou
 - **Outcome:** Type tests show the SQL query builder's `fns.add` and its siblings with the types of decisions 13 and 14 on a Postgres, a MySQL and a SQLite contract. One integration test per database runs the four operations through the SQL query builder in a `select`, a `where` and an `update`, with a nested call and with a column of a parameterized numeric codec where the fixture has one.
 - **Builds on:** Dispatch 2's contract types.
 - **Hands to:** The slice's behaviour verified on each database; the name of the CI job that runs the MySQL test; what `divide` returns on each database for an inexact integer quotient, for the README.
-- **Focus:** Tests only, in the packages that already hold SQL query builder tests for each database. If `divide` on MySQL fails to decode or returns a value the integer codec mangles, the dispatch stops and reports (spec, open question 1). A source defect found here is fixed in the package dispatch 1 changed, with a unit test beside it.
+- **Focus:** Tests only, in the packages that already hold SQL query builder tests for each database. Each integration test also asserts the static type of the rows it reads, because the run-time entries are typed apart from the declared types and nothing else compares the two (review of dispatch 1). If `divide` on MySQL fails to decode or returns a value the integer codec mangles, the dispatch stops and reports (spec, open question 1). A source defect found here is fixed in the package dispatch 1 changed, with a unit test beside it.
 
 ### Dispatch 4: documentation and upgrade instructions
 
