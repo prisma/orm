@@ -69,7 +69,7 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 
 ### A projected condition on MySQL and SQLite
 
-The query builder stamps a codec on a projected expression when the stack registers the expression's codec id. `pg/bool@1` is not registered on MySQL or SQLite, so a projected `fns.eq(...)` is returned there as the driver's raw `1` or `0` today. `test/integration/test/sql-builder/sqlite-comparison-projections.test.ts` asserts this. After this slice the projection carries the target's boolean codec and is decoded to `true` or `false`, which is also what its row type says. That test changes to expect booleans.
+The query builder stamps a codec on a projected expression when the stack registers the expression's codec id. `pg/bool@1` is not registered on MySQL or SQLite, so a projected `fns.eq(...)` is returned there as the driver's raw value today: the number `1` or `0` on SQLite, and the text `'1'` or `'0'` on MySQL and MariaDB, whose driver reads integers as text. `test/integration/test/sql-builder/sqlite-comparison-projections.test.ts` asserts this. After this slice the projection carries the target's boolean codec and is decoded to `true` or `false`, which is also what its row type says. That test changes to expect booleans.
 
 On Postgres the decoded value does not change. The row type of a projected condition narrows from `boolean | null` to `boolean` when its operands are not nullable.
 
