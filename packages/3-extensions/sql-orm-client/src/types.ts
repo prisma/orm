@@ -592,7 +592,7 @@ export type RelationPredicate<
 > = (
   model: ModelAccessor<TContract, ModelName, NsId>,
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => Condition;
+) => AnyExpression | FunctionCondition<ExtractCodecTypes<TContract>>;
 
 export type RelationPredicateInput<
   TContract extends Contract<SqlStorage>,
