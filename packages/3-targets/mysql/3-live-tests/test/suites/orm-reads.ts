@@ -226,6 +226,24 @@ export function describeOrmReads(server: LiveServer): void {
       });
     });
 
+    it('reads a projected fns.eq as a boolean', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
+        await using db = server.client({ url, verifyMarker: false });
+        const rows = await db.query(
+          db.sql.User.select('id')
+            .select('isAdmin', (f, fns) => fns.eq(f.role, 'ADMIN'))
+            .orderBy('id')
+            .build(),
+        );
+        expect(rows).toEqual([
+          { id: 1, isAdmin: true },
+          { id: 2, isAdmin: true },
+          { id: 3, isAdmin: false },
+          { id: 4, isAdmin: true },
+        ]);
+      });
+    });
+
     it('binds a join condition param and a WHERE param to their own placeholders', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
         await using db = server.client({ url, verifyContractSignature: false });
