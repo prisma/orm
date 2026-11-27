@@ -4,6 +4,7 @@ import {
   sqlExpressionRegistration,
 } from '@internal/sql-contract/sql-expression';
 import { sqlAttributeSpecs } from '@internal/sql-contract-psl/attribute-specs';
+import type { SqlFamilyQueryOperationTypesForCodecs } from '@internal/sql-relational-core/functions';
 import { sqlFamilyEntityTypes, sqlFamilyPslBlockDescriptors } from '../core/authoring-entity-types';
 import { sqlFamilyAuthoringTypes } from '../core/authoring-types';
 import {
@@ -38,6 +39,7 @@ const sqlFamilyPackBase = {
 } as const satisfies FamilyPackRef<'sql'>;
 
 const sqlFamilyPack: typeof sqlFamilyPackBase & {
+  readonly __queryOperationTypes?: SqlFamilyQueryOperationTypesForCodecs;
   readonly __dataTypeArguments?: {
     readonly 'sql/expression': { readonly argument: SqlExpression; readonly parameter: string };
   };

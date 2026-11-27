@@ -55,6 +55,7 @@ describe('the modules SQL contract types import from', () => {
       { symbol: 'ColumnTypesFromStorage', moduleSpecifier: TYPES_MODULE, typeOnly: true },
       { symbol: 'ContractWithTypeMaps', moduleSpecifier: TYPES_MODULE, typeOnly: true },
       { symbol: 'RelationKeys', moduleSpecifier: TYPES_MODULE, typeOnly: true },
+      { symbol: 'SqlFamilyQueryOperationTypes', moduleSpecifier: TYPES_MODULE, typeOnly: true },
       { symbol: 'TypeMaps', alias: 'TypeMapsType', moduleSpecifier: TYPES_MODULE, typeOnly: true },
     ]);
   });
@@ -62,9 +63,45 @@ describe('the modules SQL contract types import from', () => {
   it('imports each codec module and the framework and family types once, in specifier order', () => {
     expect(importStatements(emit())).toEqual([
       "import type { CodecTypes as PgCodecTypes } from '@acme/orm-db/codec-types';",
-      `import type { ColumnTypesFromStorage, Contract as ContractType, ContractWithTypeMaps, ExecutionHashBase, FieldTypesFromDomain, NamespaceId, ProfileHashBase, RelationKeys, StorageHashBase, TypeMaps as TypeMapsType } from '${TYPES_MODULE}';`,
+      `import type { ColumnTypesFromStorage, Contract as ContractType, ContractWithTypeMaps, ExecutionHashBase, FieldTypesFromDomain, NamespaceId, ProfileHashBase, RelationKeys, SqlFamilyQueryOperationTypes, StorageHashBase, TypeMaps as TypeMapsType } from '${TYPES_MODULE}';`,
       "import type { CodecTypes as PgVectorCodecTypes } from '@acme/orm-vector/codec-types';",
     ]);
+  });
+});
+
+function queryOperationTypesAlias(
+  queryOperationTypeImports: ReadonlyArray<TypesImportSpec> = [],
+): string | undefined {
+  return sqlEmission
+    .getFamilyTypeAliases({ queryOperationTypeImports })
+    .split('\n')
+    .find((line) => line.startsWith('export type QueryOperationTypes'));
+}
+
+describe('the emitted query operation types', () => {
+  it('are the family operation types alone when no pack contributes any', () => {
+    expect(queryOperationTypesAlias()).toBe(
+      'export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes>;',
+    );
+  });
+
+  it('put the family operation types before those of the target and the extensions', () => {
+    expect(
+      queryOperationTypesAlias([
+        {
+          package: '@acme/orm-db/operation-types',
+          named: 'QueryOperationTypes',
+          alias: 'PgTargetQueryOps',
+        },
+        {
+          package: '@acme/orm-vector/operation-types',
+          named: 'QueryOperationTypes',
+          alias: 'PgVectorQueryOperationTypes',
+        },
+      ]),
+    ).toBe(
+      'export type QueryOperationTypes = SqlFamilyQueryOperationTypes<CodecTypes> & PgTargetQueryOps<CodecTypes> & PgVectorQueryOperationTypes<CodecTypes>;',
+    );
   });
 });
 

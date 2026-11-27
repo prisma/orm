@@ -35,6 +35,7 @@
     "@internal/target-mysql": "workspace:8.0.0-rc.28",
     "@internal/target-package-config": "workspace:8.0.0-rc.28",
     "@internal/utils": "workspace:8.0.0-rc.28",
+    "@internal/sql-relational-core": "workspace:8.0.0-rc.25",
     "pathe": "^2.0.3"
   },
   "devDependencies": {

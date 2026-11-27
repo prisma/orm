@@ -230,19 +230,21 @@ export const sqlEmission = {
       { symbol: 'ColumnTypesFromStorage' },
       { symbol: 'ContractWithTypeMaps' },
       { symbol: 'RelationKeys' },
+      { symbol: 'SqlFamilyQueryOperationTypes' },
       { symbol: 'TypeMaps', alias: 'TypeMapsType' },
     ].map((name) => ({ ...name, moduleSpecifier: typesModule, typeOnly: true }));
   },
 
   getFamilyTypeAliases(options?: GenerateContractTypesOptions): string {
     const queryOperationTypeImports = options?.queryOperationTypeImports ?? [];
-    const queryOperationAliases = queryOperationTypeImports
-      .filter((imp) => imp.named === 'QueryOperationTypes')
-      .map((imp) => `${imp.alias}<CodecTypes>`);
-    const queryOperationTypes =
-      queryOperationAliases.length > 0
-        ? queryOperationAliases.join(' & ')
-        : 'Record<string, never>';
+    const queryOperationTypes = [
+      'SqlFamilyQueryOperationTypes',
+      ...queryOperationTypeImports
+        .filter((imp) => imp.named === 'QueryOperationTypes')
+        .map((imp) => imp.alias),
+    ]
+      .map((alias) => `${alias}<CodecTypes>`)
+      .join(' & ');
 
     return [
       'export type LaneCodecTypes = CodecTypes;',

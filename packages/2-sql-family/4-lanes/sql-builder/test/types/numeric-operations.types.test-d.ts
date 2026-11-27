@@ -7,6 +7,8 @@ import type {
 } from '@internal/sql-relational-core/functions';
 import type { CodecTypes } from '@internal/target-postgres/codec-types';
 import { expectTypeOf, test } from 'vitest';
+import type { WhereFilter } from '../../src/exports/types';
+import type { Contract } from '../fixtures/generated/contract';
 
 type Column<CodecId extends string, Nullable extends boolean> = Expression<{
   codecId: CodecId;
@@ -77,4 +79,14 @@ test('the declaration applied to a codec id and a nullability is the field metho
   method(null);
   // @ts-expect-error a value of another type
   method('one');
+});
+
+test('an emitted contract types the operations through its own query operation types', () => {
+  const filter: WhereFilter<Contract, 'public', 'users'> = (fields, fns) => {
+    expectTypeOf(fns.add(fields.id, 1)).toEqualTypeOf<Column<'pg/int4@1', false>>();
+    // @ts-expect-error a value of another type
+    fns.add(fields.id, 'one');
+    return fns.gt(fns.add(fields.id, 1), 10);
+  };
+  expectTypeOf(filter).toBeFunction();
 });
