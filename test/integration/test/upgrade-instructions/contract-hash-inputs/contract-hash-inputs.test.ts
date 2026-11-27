@@ -138,7 +138,7 @@ describe('the capabilities of a contract stored before this release', () => {
   it('are renamed in the contract.d.ts beside the contract, too', () => {
     const dts = after[POSTGRES_CONTRACT.replace('.json', '.d.ts')] ?? '';
     expect({
-      capabilities: dts.includes('readonly capabilities:'),
+      capabilities: dts.includes('\n  readonly capabilities:'),
       required: dts.includes('readonly requiredCapabilities: {\n    readonly db: {'),
     }).toEqual({ capabilities: false, required: true });
   });

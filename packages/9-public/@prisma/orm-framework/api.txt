@@ -3942,7 +3942,7 @@
 ./contract/hashing: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract/hashing: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
 ./contract/hashing: function computeExecutionHash(args: { target: string; targetFamily: string; execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract/hashing: function computeProfileHash(args: { target: string; targetFamily: string; capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract/hashing: function computeProfileHash(args: { target: string; targetFamily: string; requiredCapabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
 ./contract/hashing: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract/hashing: interface AssertContractHashesOptions
 ./contract/hashing: interface AssertContractHashesOptions, readonly required property contracts: readonly ExpectedContractHashes[]
@@ -3958,7 +3958,7 @@
 ./contract/hashing: interface ExpectedContractHashes, readonly required property storageHash: string
 ./contract/hashing: interface HashedContractSections
 ./contract/hashing: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
-./contract/hashing: interface HashedContractSections, readonly required property capabilities: Record<string, Record<string, boolean>>
+./contract/hashing: interface HashedContractSections, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract/hashing: interface HashedContractSections, readonly required property storage: Record<string, unknown>
 ./contract/hashing: interface HashedContractSections, readonly required property target: string
 ./contract/hashing: interface HashedContractSections, readonly required property targetFamily: string
@@ -4024,11 +4024,11 @@
 ./contract/types: interface ApplicationDomainNamespace, readonly required property models: Record<string, ContractModelBase>
 ./contract/types: interface Contract, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract/types: interface Contract, readonly optional property execution?: ContractExecutionSection
-./contract/types: interface Contract, readonly required property capabilities: Record<string, Record<string, boolean>>
 ./contract/types: interface Contract, readonly required property domain: ApplicationDomain
 ./contract/types: interface Contract, readonly required property extensions: Record<string, unknown>
 ./contract/types: interface Contract, readonly required property meta: Record<string, unknown>
 ./contract/types: interface Contract, readonly required property profileHash: ProfileHashBase<string>
+./contract/types: interface Contract, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract/types: interface Contract, readonly required property roots: Record<string, CrossReference>
 ./contract/types: interface Contract, readonly required property storage: TStorage
 ./contract/types: interface Contract, readonly required property target: string
@@ -4201,7 +4201,7 @@
 ./contract: function compareByNameProperty(a: unknown, b: unknown): number
 ./contract: function compareCodeUnits(a: string, b: string): number
 ./contract: function computeExecutionHash(args: { target: string; targetFamily: string; execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract: function computeProfileHash(args: { target: string; targetFamily: string; capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract: function computeProfileHash(args: { target: string; targetFamily: string; requiredCapabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
 ./contract: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
 ./contract: function coreHash<const T extends string>(value: T): StorageHashBase<T>
@@ -4239,11 +4239,11 @@
 ./contract: interface CanonicalizeContractOptions, readonly required property serializeContract: SerializeContract
 ./contract: interface Contract, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract: interface Contract, readonly optional property execution?: ContractExecutionSection
-./contract: interface Contract, readonly required property capabilities: Record<string, Record<string, boolean>>
 ./contract: interface Contract, readonly required property domain: ApplicationDomain
 ./contract: interface Contract, readonly required property extensions: Record<string, unknown>
 ./contract: interface Contract, readonly required property meta: Record<string, unknown>
 ./contract: interface Contract, readonly required property profileHash: ProfileHashBase<string>
+./contract: interface Contract, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract: interface Contract, readonly required property roots: Record<string, CrossReference>
 ./contract: interface Contract, readonly required property storage: TStorage
 ./contract: interface Contract, readonly required property target: string
@@ -4326,7 +4326,7 @@
 ./contract: interface FieldType, readonly required property type: string
 ./contract: interface HashedContractSections
 ./contract: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
-./contract: interface HashedContractSections, readonly required property capabilities: Record<string, Record<string, boolean>>
+./contract: interface HashedContractSections, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract: interface HashedContractSections, readonly required property storage: Record<string, unknown>
 ./contract: interface HashedContractSections, readonly required property target: string
 ./contract: interface HashedContractSections, readonly required property targetFamily: string
