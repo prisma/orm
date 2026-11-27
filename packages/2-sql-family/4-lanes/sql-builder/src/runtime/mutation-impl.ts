@@ -352,7 +352,7 @@ export class UpdateQueryImpl<
   where(expr: ExpressionBuilder<AvailableScope, QC>): UpdateQuery<QC, AvailableScope, RowType> {
     const fieldProxy = createFieldProxy(this.#scope);
     const fns = createFunctions(this.ctx.queryOperationTypes, this.ctx.rawCodecInferer);
-    const result = (expr as ExpressionBuilder<Scope, QueryContext>)(fieldProxy, fns as never);
+    const result = (expr as ExpressionBuilder<Scope, QC>)(fieldProxy, fns as never);
     return new UpdateQueryImpl(
       this.#tableSource,
       this.#scope,

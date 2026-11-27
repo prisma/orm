@@ -18,6 +18,7 @@ import {
 } from './ast/types';
 import {
   type CodecExpression,
+  type CodecIdsWithTrait,
   type CodecTypesBase,
   type ComparisonOperand,
   codecOf,
@@ -31,7 +32,30 @@ import {
 } from './expression';
 import { ExpressionImpl } from './expression-impl';
 
-export type BooleanCodecType = { codecId: 'pg/bool@1'; nullable: boolean };
+type CodecTypesWithInput = Record<string, { readonly input: unknown }>;
+
+export type BooleanCodecId<CT extends CodecTypesWithInput> = string extends keyof CT
+  ? string
+  : CodecIdsWithTrait<CT, ['boolean']>;
+
+export type BooleanCodecType<CT extends CodecTypesWithInput, N extends boolean = boolean> = {
+  codecId: BooleanCodecId<CT>;
+  nullable: N;
+};
+
+type AnyTrue<N extends boolean> = true extends N ? true : false;
+
+type OperandNullable<T> = T extends null
+  ? true
+  : T extends { readonly returnType: { readonly nullable: infer N extends boolean } }
+    ? AnyTrue<N>
+    : false;
+
+export type OperandsNullable<T> = AnyTrue<OperandNullable<T>>;
+
+type Condition<CT extends CodecTypesWithInput, N extends boolean> = Expression<
+  BooleanCodecType<CT, N>
+>;
 
 export declare const SubqueryMarker: unique symbol;
 
@@ -57,77 +81,64 @@ type CodecInput<
   CT extends Record<string, { readonly input: unknown }>,
 > = CodecId extends keyof CT ? CT[CodecId]['input'] : never;
 
-type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
+type Comparison<CT extends CodecTypesWithInput> = <
   CodecId extends string,
-  N extends boolean,
+  N extends boolean = false,
   Input = CodecInput<CodecId, CT>,
 >(
   a: ComparisonOperand<CodecId, N, Input>,
   b: ComparisonOperand<CodecId, N, Input>,
-) => Expression<BooleanCodecType>;
+) => Condition<CT, AnyTrue<N>>;
 
-type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
-  <CodecId extends string>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
-    subquery: Subquery<Record<string, { codecId: CodecId; nullable: boolean }>>,
-  ): Expression<BooleanCodecType>;
+type Equality<CT extends CodecTypesWithInput> = {
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never; input?: Input }>,
-    values: Array<
-      | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many?: never }>
-      | NoInfer<Input>
-      | null
-    >,
-  ): Expression<BooleanCodecType>;
-  <CodecId extends string>(
-    expr: Expression<{ codecId: CodecId; nullable: boolean; many?: never }>,
-    list: Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>,
-  ): Expression<BooleanCodecType>;
+    a: ComparisonOperand<CodecId, boolean, Input>,
+    b: null,
+  ): Condition<CT, false>;
+  <CodecId extends string, Input = CodecInput<CodecId, CT>>(
+    a: null,
+    b: ComparisonOperand<CodecId, boolean, Input>,
+  ): Condition<CT, false>;
+  <CodecId extends string, N extends boolean = false, Input = CodecInput<CodecId, CT>>(
+    a: ComparisonOperand<CodecId, N, Input> | null,
+    b: ComparisonOperand<CodecId, N, Input> | null,
+  ): Condition<CT, AnyTrue<N>>;
 };
 
-/** Equality of two lists of one element codec: a list expression compared with another, or with an array of the element's input type. */
-type ListEquality<CT extends Record<string, { readonly input: unknown }>> = <
-  CodecId extends string,
-  Input = ReadonlyArray<CodecInput<CodecId, CT> | null>,
->(
-  a: Expression<{ codecId: CodecId; nullable: boolean; many: true; input?: Input }>,
-  b:
-    | Expression<{ codecId: NoInfer<CodecId>; nullable: boolean; many: true }>
-    | NoInfer<Input>
-    | null,
-) => Expression<BooleanCodecType>;
+type MembershipTest<CT extends CodecTypesWithInput> = {
+  <CodecId extends string, N extends boolean, M extends boolean>(
+    expr: Expression<{ codecId: CodecId; nullable: N }>,
+    subquery: Subquery<Record<string, { codecId: CodecId; nullable: M }>>,
+  ): Condition<CT, AnyTrue<N | M>>;
+  <
+    CodecId extends string,
+    N extends boolean,
+    V extends Expression<{ codecId: CodecId; nullable: boolean; many?: never }> | Input | null,
+    Input = CodecInput<CodecId, CT>,
+  >(
+    expr: Expression<{ codecId: CodecId; nullable: N; input?: Input }>,
+    values: V[],
+  ): Condition<CT, AnyTrue<N | OperandsNullable<V>>>;
+};
 
-type Equality<CT extends Record<string, { readonly input: unknown }>> = (<
-  CodecId extends string,
-  Input = CodecInput<CodecId, CT>,
+type Logical<CT extends CodecTypesWithInput> = <
+  T extends CodecExpression<BooleanCodecId<CT>, boolean, CT>[],
 >(
-  a: ComparisonOperand<CodecId, boolean, Input> | null,
-  b: ComparisonOperand<CodecId, boolean, Input> | null,
-) => Expression<BooleanCodecType>) &
-  ListEquality<CT>;
+  ...operands: T
+) => Condition<CT, OperandsNullable<T[number]>>;
 
-type Inequality<CT extends Record<string, { readonly input: unknown }>> = (<
-  CodecId extends string,
-  N extends boolean,
-  Input = CodecInput<CodecId, CT>,
->(
-  a: ComparisonOperand<CodecId, N, Input> | null,
-  b: ComparisonOperand<CodecId, N, Input> | null,
-) => Expression<BooleanCodecType>) &
-  ListEquality<CT>;
-
-export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
+export type BuiltinFunctions<CT extends CodecTypesWithInput> = {
   eq: Equality<CT>;
-  ne: Inequality<CT>;
+  ne: Equality<CT>;
   gt: Comparison<CT>;
   gte: Comparison<CT>;
   lt: Comparison<CT>;
   lte: Comparison<CT>;
-  and: (...ands: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>;
-  or: (...ors: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>;
+  and: Logical<CT>;
+  or: Logical<CT>;
 
-  exists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>;
-  notExists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>;
+  exists: (subquery: Subquery<Record<string, ScopeField>>) => Condition<CT, false>;
+  notExists: (subquery: Subquery<Record<string, ScopeField>>) => Condition<CT, false>;
 
   in: MembershipTest<CT>;
   notIn: MembershipTest<CT>;
@@ -147,7 +158,9 @@ type ExprOrVal<CodecId extends string = string, N extends boolean = boolean> = C
   CodecTypes
 >;
 
-const BOOL_FIELD: BooleanCodecType = { codecId: 'pg/bool@1', nullable: false };
+type BooleanField = { codecId: 'pg/bool@1'; nullable: boolean };
+
+const BOOL_FIELD: BooleanField = { codecId: 'pg/bool@1', nullable: false };
 
 /**
  * Resolve a binary-comparison operand into an AST expression, threading the column-bound side's {@link CodecRef} to the raw-value side.
@@ -171,7 +184,7 @@ function toLiteralExpr(value: unknown): AstExpression {
   return new LiteralExpr(value);
 }
 
-function boolExpr(astNode: AstExpression): ExpressionImpl<BooleanCodecType> {
+function boolExpr(astNode: AstExpression): ExpressionImpl<BooleanField> {
   return new ExpressionImpl(astNode, BOOL_FIELD);
 }
 
@@ -187,19 +200,19 @@ function binaryWithSharedCodec(
   return build(left, right);
 }
 
-function eq(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanCodecType> {
+function eq(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanField> {
   if (b === null) return boolExpr(NullCheckExpr.isNull(toExpr(a)));
   if (a === null) return boolExpr(NullCheckExpr.isNull(toExpr(b)));
   return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('eq', l, r)));
 }
 
-function ne(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanCodecType> {
+function ne(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanField> {
   if (b === null) return boolExpr(NullCheckExpr.isNotNull(toExpr(a)));
   if (a === null) return boolExpr(NullCheckExpr.isNotNull(toExpr(b)));
   return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('neq', l, r)));
 }
 
-function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): ExpressionImpl<BooleanCodecType> {
+function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): ExpressionImpl<BooleanField> {
   return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r)));
 }
 
@@ -212,7 +225,7 @@ function inOrNotIn(
   expr: Expression<ScopeField>,
   operand: MembershipOperand,
   op: 'in' | 'notIn',
-): ExpressionImpl<BooleanCodecType> {
+): ExpressionImpl<BooleanField> {
   const left = expr.buildAst();
   const binaryFn = op === 'in' ? BinaryExpr.in : BinaryExpr.notIn;
 
@@ -257,7 +270,7 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
     notIn: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
       inOrNotIn(expr, operand, 'notIn'),
     raw: createRawSql(rawCodecInferer),
-  } satisfies BuiltinFunctions<CodecTypes>;
+  } satisfies Record<keyof BuiltinFunctions<CodecTypes>, unknown>;
 }
 
 /**
