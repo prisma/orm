@@ -1,5 +1,5 @@
 /**
- * A project exactly as the last release candidate left it type-checks, emits and runs against a new database: its config, its contract source and its emitted `contract.json` and `contract.d.ts` type-check against this release (the e2e package's typecheck covers the fixtures and this file), emit succeeds with a warning that says what to add, and a client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
+ * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. Its contract source still emits, with a warning that says what to add, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with a message that names the upgrade script, and the script, run on a copy, rewrites it and a snapshot of it into files this release reads. The emitted `contract.d.ts` is not checked: the user emits it again.
  *
  * The fixtures under `fixtures/release-candidate/` are copied unchanged from the tag `v8.0.0-rc.25` with `git show v8.0.0-rc.25:<path>`, and must never be emitted again in place:
  *
@@ -7,12 +7,12 @@
  * - `typescript/` is `test/e2e/framework/test/fixtures/` (`prisma.config.ts`, `contract.ts`, `generated/contract.json`, `generated/contract.d.ts`).
  * - `ready-source/` builds its contract source itself, as `examples/supabase/README.md` and the PostgreSQL facade's README at the tag taught: its `prisma.config.ts` is that README form, with the imports the facade's README names, and `src/contract.prisma` is the `feature-flags` one.
  *
- * Emit runs on a copy, so the committed files stay as the release candidate wrote them, and the test pins each file's SHA-256 so that a regenerated fixture fails it.
+ * Emit and the upgrade script run on a copy, so the committed files stay as the release candidate wrote them, and the test pins each file's SHA-256 so that a regenerated fixture fails it.
  */
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -23,7 +23,6 @@ import {
   postgresContractCapabilities,
   postgresDriver,
 } from '@prisma/orm-postgres/config';
-import { createPostgresControlClient } from '@prisma/orm-postgres/control';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
@@ -32,9 +31,18 @@ import type { Contract as PrismaSchemaContract } from './fixtures/release-candid
 import type { Contract as TypeScriptContract } from './fixtures/release-candidate/typescript/generated/contract.d';
 import { runDbInit } from './utils';
 
+/** A contract type the release candidate emitted, with the capabilities the contract emitted again requires: its `contract.d.ts` still names `capabilities`, which this release does not read. */
+type EmittedAgain<TContract> = TContract & {
+  readonly requiredCapabilities: typeof defaultCapabilities;
+};
+
 const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_BIN = resolve(__dirname, '../../../../packages/1-framework/3-tooling/cli/dist/bin.mjs');
+const UPGRADE_SCRIPT = resolve(
+  __dirname,
+  '../../../../upgrade-instructions/pending/contract-hash-inputs/app/scripts/contract-hash-inputs/contract-hash-inputs.ts',
+);
 const FIXTURES = resolve(__dirname, 'fixtures/release-candidate');
 // Inside the fixtures package, so the copy resolves its packages and reads its manifest.
 const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
@@ -107,11 +115,18 @@ async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, 'utf-8'));
 }
 
-async function emitCopyOf(project: (typeof projects)[keyof typeof projects]) {
+type Project = (typeof projects)[keyof typeof projects];
+
+async function copyOf(project: Project): Promise<string> {
   await mkdir(SCRATCH_PARENT, { recursive: true });
   const scratch = await mkdtemp(join(SCRATCH_PARENT, 'release-candidate-'));
   scratchDirs.push(scratch);
   await cp(project.dir, scratch, { recursive: true });
+  return scratch;
+}
+
+async function emitCopyOf(project: Project) {
+  const scratch = await copyOf(project);
   const { stdout, stderr } = await execFileAsync(
     'node',
     [CLI_BIN, 'contract', 'emit', '--config', 'prisma.config.ts'],
@@ -147,14 +162,61 @@ describe('a project as the last release candidate left it', {
   });
 
   it.each(Object.entries(projects))(
-    '%s: emit succeeds with the newest version’s list and the driver’s, and warns what to write',
+    '%s: emit succeeds with the newest version’s list and the driver’s, each key prefixed by its provider, and warns what to write',
     async (_, project) => {
       const emitted = await emitCopyOf(project);
 
       expect(emitted.output).toContain(
         `[CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED] ${project.warning}`,
       );
-      expect(emitted.contract).toHaveProperty('capabilities', defaultCapabilities);
+      expect(emitted.contract).toHaveProperty('requiredCapabilities', defaultCapabilities);
+      expect(emitted.contract).not.toHaveProperty('capabilities');
+      expect(Object.keys(defaultCapabilities).sort()).toEqual(['conn', 'db']);
+    },
+  );
+
+  it.each(Object.entries(projects).filter(([name]) => name !== 'readySource'))(
+    '%s: the contract.json the release candidate emitted is refused, naming the upgrade script',
+    async (_, project) => {
+      const contractJson = await readJson(join(project.dir, project.contractJson));
+
+      expect(() => contractFromJson(contractJson)).toThrowError(
+        expect.objectContaining({
+          code: 'CONTRACT.VALIDATION_FAILED',
+          message: expect.stringContaining('Run the `contract-hash-inputs` upgrade script'),
+        }) as unknown as Error,
+      );
+    },
+  );
+
+  it.each(Object.entries(projects).filter(([name]) => name !== 'readySource'))(
+    '%s: the upgrade script rewrites the contract.json and a snapshot of it into files this release reads',
+    async (_, project) => {
+      const scratch = await copyOf(project);
+      const contractJsonPath = join(scratch, project.contractJson);
+      const original = await readFile(contractJsonPath, 'utf-8');
+      const storageHash = (JSON.parse(original) as { storage: { storageHash: string } }).storage
+        .storageHash;
+      const snapshotDir = join(scratch, 'migrations/snapshots', storageHash);
+      await mkdir(snapshotDir, { recursive: true });
+      await writeFile(join(snapshotDir, 'contract.json'), original);
+
+      const { stdout } = await execFileAsync('node', [UPGRADE_SCRIPT, scratch]);
+
+      const rewritten = await readJson(contractJsonPath);
+      const snapshots = await Promise.all(
+        (await readdir(join(scratch, 'migrations/snapshots'))).map((hash) =>
+          readJson(join(scratch, 'migrations/snapshots', hash, 'contract.json')),
+        ),
+      );
+      expect(stdout).toContain('"capabilities" became "requiredCapabilities"');
+      expect(snapshots).toHaveLength(1);
+      for (const contract of [rewritten, ...snapshots]) {
+        expect(contract).not.toHaveProperty('capabilities');
+        expect(contractFromJson(contract).requiredCapabilities).toEqual({
+          db: postgresContractCapabilities(postgres18).db,
+        });
+      }
     },
   );
 
@@ -166,7 +228,7 @@ describe('a project as the last release candidate left it', {
 
       const log = spyLog();
       const db = postgres({
-        contract: contractFromJson<PrismaSchemaContract>(emitted.contract),
+        contract: contractFromJson<EmittedAgain<PrismaSchemaContract>>(emitted.contract),
         url: connectionString,
         log,
       });
@@ -185,30 +247,15 @@ describe('a project as the last release candidate left it', {
     });
   });
 
-  it('prisma schema: the emitted contract creates a client with no warning, which runs a query and transaction()', async () => {
-    const contractJsonPath = join(projects.prismaSchema.dir, projects.prismaSchema.contractJson);
-    const contractJson = await readJson(contractJsonPath);
+  it('prisma schema: the contract it emits again creates a client with no warning, which runs a query and transaction()', async () => {
+    const emitted = await emitCopyOf(projects.prismaSchema);
 
     await withDevDatabase(async ({ connectionString }) => {
-      await mkdir(SCRATCH_PARENT, { recursive: true });
-      const migrationsDir = await mkdtemp(join(SCRATCH_PARENT, 'migrations-'));
-      scratchDirs.push(migrationsDir);
-      const control = createPostgresControlClient({ connection: connectionString });
-      try {
-        const initialized = await control.dbInit({
-          invocation: { cwd: process.cwd(), configPath: undefined, dbGiven: false },
-          contract: contractJson,
-          mode: 'apply',
-          migrationsDir,
-        });
-        if (!initialized.ok) throw new Error(initialized.failure.message);
-      } finally {
-        await control.close();
-      }
+      await runDbInit({ connectionString, contractJsonPath: emitted.contractJsonPath });
 
       const log = spyLog();
       const db = postgres({
-        contract: contractFromJson<PrismaSchemaContract>(contractJson),
+        contract: contractFromJson<EmittedAgain<PrismaSchemaContract>>(emitted.contract),
         url: connectionString,
         log,
       });
@@ -233,16 +280,15 @@ describe('a project as the last release candidate left it', {
     });
   });
 
-  it('typescript: the emitted contract creates a client with no warning, which runs a query and transaction()', async () => {
-    const contractJsonPath = join(projects.typescript.dir, projects.typescript.contractJson);
-    const contractJson = await readJson(contractJsonPath);
+  it('typescript: the contract it emits again creates a client with no warning, which runs a query and transaction()', async () => {
+    const emitted = await emitCopyOf(projects.typescript);
 
     await withDevDatabase(async ({ connectionString }) => {
-      await runDbInit({ connectionString, contractJsonPath });
+      await runDbInit({ connectionString, contractJsonPath: emitted.contractJsonPath });
 
       const log = spyLog();
       const db = postgres({
-        contract: contractFromJson<TypeScriptContract>(contractJson),
+        contract: contractFromJson<EmittedAgain<TypeScriptContract>>(emitted.contract),
         url: connectionString,
         extensions: [pgvector, arktypeJson],
         log,
