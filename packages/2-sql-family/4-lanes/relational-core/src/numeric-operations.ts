@@ -61,9 +61,13 @@ export type OperationImpl<Declaration extends OperationMethod, SelfCodecId exten
   ): Overloads<Declaration, CodecId, Nullable>[1][1];
 };
 
+type CodecValueTypes<CT extends CodecTypesBase> = {
+  readonly [CodecId in keyof CT]: Pick<CT[CodecId], 'input' | 'output'>;
+};
+
 export type NumericOperationEntry<CT extends CodecTypesBase> = {
-  readonly impl: OperationImpl<NumericOperation<CT>, NumericCodecId<CT>>;
-  readonly fieldMethod?: NumericOperation<CT>;
+  readonly impl: OperationImpl<NumericOperation<CodecValueTypes<CT>>, NumericCodecId<CT>>;
+  readonly fieldMethod?: NumericOperation<CodecValueTypes<CT>>;
 };
 
 export type SqlFamilyQueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTypes<
