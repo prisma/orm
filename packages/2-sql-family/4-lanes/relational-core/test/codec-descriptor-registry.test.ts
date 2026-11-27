@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import type { AnyCodecDescriptor } from '../src/ast/codec-types';
 import { buildCodecDescriptorRegistry } from '../src/codec-descriptor-registry';
+import { booleanCodecIdOf } from '../src/query-lane-context';
 
 const DATA_TYPE_OF_CODEC: Readonly<Record<string, string>> = {
   'lib/a@1': 'lib/a',
@@ -212,5 +213,15 @@ describe('buildCodecDescriptorRegistry — codecRefForColumn namespace coordinat
     // the resolution honours the coordinate rather than first-matching by name.
     expect(registry.codecRefForColumn('public', 'users', 'token')).toBeUndefined();
     expect(registry.codecRefForColumn('auth', 'users', 'email')).toBeUndefined();
+  });
+});
+
+describe('booleanCodecIdOf', () => {
+  it('names the first registered codec with the boolean trait, or none', () => {
+    const bool = { ...stub('lib/bool@1'), traits: ['equality', 'boolean'] } as AnyCodecDescriptor;
+    expect({
+      found: booleanCodecIdOf(buildCodecDescriptorRegistry([stub('lib/a@1'), bool])),
+      none: booleanCodecIdOf(buildCodecDescriptorRegistry([stub('lib/a@1')])),
+    }).toEqual({ found: 'lib/bool@1', none: undefined });
   });
 });

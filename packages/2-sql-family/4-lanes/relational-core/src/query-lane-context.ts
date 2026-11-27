@@ -36,6 +36,13 @@ export interface CodecDescriptorRegistry {
   values(): IterableIterator<CodecDescriptor<unknown>>;
 }
 
+export function booleanCodecIdOf(registry: CodecDescriptorRegistry): string | undefined {
+  for (const descriptor of registry.values()) {
+    if (descriptor.traits.includes('boolean')) return descriptor.codecId;
+  }
+  return undefined;
+}
+
 /**
  * What one aggregate resolves to: the codec its result carries, how that result reads where no row carries it, and the optional hook that builds the expression.
  *

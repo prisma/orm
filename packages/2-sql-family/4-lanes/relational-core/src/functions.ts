@@ -1,3 +1,4 @@
+import { runtimeError } from '@internal/framework-components/runtime';
 import type { QueryOperationTypesBase } from '@internal/sql-contract/types';
 import type { SqlOperationEntry } from '@internal/sql-operations';
 import { blindCast } from '@internal/utils/casts';
@@ -151,10 +152,6 @@ type ExprOrVal<CodecId extends string = string, N extends boolean = boolean> = C
   CodecTypes
 >;
 
-type BooleanField = { codecId: 'pg/bool@1'; nullable: boolean };
-
-const BOOL_FIELD: BooleanField = { codecId: 'pg/bool@1', nullable: false };
-
 /**
  * Resolve a binary-comparison operand into an AST expression, threading the column-bound side's {@link CodecRef} to the raw-value side.
  *
@@ -177,8 +174,21 @@ function toLiteralExpr(value: unknown): AstExpression {
   return new LiteralExpr(value);
 }
 
-function boolExpr(astNode: AstExpression): ExpressionImpl<BooleanField> {
-  return new ExpressionImpl(astNode, BOOL_FIELD);
+function isNullableOperand(operand: unknown): boolean {
+  return operand === null || (isExpression(operand) && operand.returnType.nullable);
+}
+
+function anyNullable(operands: readonly unknown[]): boolean {
+  return operands.some(isNullableOperand);
+}
+
+function membershipNullable(
+  expr: Expression<ScopeField>,
+  valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
+): boolean {
+  if (isNullableOperand(expr)) return true;
+  if (Array.isArray(valuesOrSubquery)) return anyNullable(valuesOrSubquery);
+  return Object.values(valuesOrSubquery.getRowFields()).some((field) => field.nullable);
 }
 
 function binaryWithSharedCodec(
@@ -193,20 +203,20 @@ function binaryWithSharedCodec(
   return build(left, right);
 }
 
-function eq(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanField> {
-  if (b === null) return boolExpr(NullCheckExpr.isNull(toExpr(a)));
-  if (a === null) return boolExpr(NullCheckExpr.isNull(toExpr(b)));
-  return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('eq', l, r)));
+function eq(a: ExprOrVal, b: ExprOrVal): AstExpression {
+  if (b === null) return NullCheckExpr.isNull(toExpr(a));
+  if (a === null) return NullCheckExpr.isNull(toExpr(b));
+  return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('eq', l, r));
 }
 
-function ne(a: ExprOrVal, b: ExprOrVal): ExpressionImpl<BooleanField> {
-  if (b === null) return boolExpr(NullCheckExpr.isNotNull(toExpr(a)));
-  if (a === null) return boolExpr(NullCheckExpr.isNotNull(toExpr(b)));
-  return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('neq', l, r)));
+function ne(a: ExprOrVal, b: ExprOrVal): AstExpression {
+  if (b === null) return NullCheckExpr.isNotNull(toExpr(a));
+  if (a === null) return NullCheckExpr.isNotNull(toExpr(b));
+  return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr('neq', l, r));
 }
 
-function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): ExpressionImpl<BooleanField> {
-  return boolExpr(binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r)));
+function comparison(a: ExprOrVal, b: ExprOrVal, op: BinaryOp): AstExpression {
+  return binaryWithSharedCodec(a, b, (l, r) => new BinaryExpr(op, l, r));
 }
 
 type MembershipOperand =
@@ -218,14 +228,14 @@ function inOrNotIn(
   expr: Expression<ScopeField>,
   operand: MembershipOperand,
   op: 'in' | 'notIn',
-): ExpressionImpl<BooleanField> {
+): AstExpression {
   const left = expr.buildAst();
   const binaryFn = op === 'in' ? BinaryExpr.in : BinaryExpr.notIn;
 
   if (Array.isArray(operand)) {
     const leftCodec = codecOf(expr);
     const refs = operand.map((v) => resolveOperand(v, leftCodec));
-    return boolExpr(binaryFn(left, ListExpression.of(refs)));
+    return binaryFn(left, ListExpression.of(refs));
   }
   const right = operand.buildAst();
   if (right.kind === 'select') return boolExpr(binaryFn(left, SubqueryExpr.of(right)));
@@ -239,29 +249,56 @@ function inOrNotIn(
       },
     );
   }
-  return boolExpr(binaryFn(left, right));
+  return binaryFn(left, right);
 }
 
-function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
+function createBuiltinFunctions(
+  rawCodecInferer: RawCodecInferer,
+  booleanCodecId: string | undefined,
+) {
+  const condition = (nullable: boolean, build: () => AstExpression) => {
+    if (booleanCodecId === undefined) {
+      throw runtimeError(
+        'RUNTIME.BOOLEAN_CODEC_MISSING',
+        "A condition cannot be built: neither the target nor an extension of this stack registers a codec with the 'boolean' trait.",
+      );
+    }
+    return new ExpressionImpl(build(), { codecId: booleanCodecId, nullable });
+  };
+  const equality = (a: ExprOrVal, b: ExprOrVal) => a !== null && b !== null && anyNullable([a, b]);
   return {
-    eq: (a: ExprOrVal, b: ExprOrVal) => eq(a, b),
-    ne: (a: ExprOrVal, b: ExprOrVal) => ne(a, b),
-    gt: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'gt'),
-    gte: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'gte'),
-    lt: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'lt'),
-    lte: (a: ExprOrVal, b: ExprOrVal) => comparison(a, b, 'lte'),
-    and: (...exprs: ExprOrVal<'pg/bool@1', boolean>[]) =>
-      boolExpr(AndExpr.of(exprs.map(toLiteralExpr))),
-    or: (...exprs: ExprOrVal<'pg/bool@1', boolean>[]) =>
-      boolExpr(OrExpr.of(exprs.map(toLiteralExpr))),
+    eq: (a: ExprOrVal, b: ExprOrVal) => condition(equality(a, b), () => eq(a, b)),
+    ne: (a: ExprOrVal, b: ExprOrVal) => condition(equality(a, b), () => ne(a, b)),
+    gt: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'gt')),
+    gte: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'gte')),
+    lt: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'lt')),
+    lte: (a: ExprOrVal, b: ExprOrVal) =>
+      condition(anyNullable([a, b]), () => comparison(a, b, 'lte')),
+    and: (...exprs: ExprOrVal[]) =>
+      condition(anyNullable(exprs), () => AndExpr.of(exprs.map(toLiteralExpr))),
+    or: (...exprs: ExprOrVal[]) =>
+      condition(anyNullable(exprs), () => OrExpr.of(exprs.map(toLiteralExpr))),
     exists: (subquery: Subquery<Record<string, ScopeField>>) =>
-      boolExpr(ExistsExpr.exists(subquery.buildAst())),
+      condition(false, () => ExistsExpr.exists(subquery.buildAst())),
     notExists: (subquery: Subquery<Record<string, ScopeField>>) =>
-      boolExpr(ExistsExpr.notExists(subquery.buildAst())),
-    in: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
-      inOrNotIn(expr, operand, 'in'),
-    notIn: (expr: Expression<ScopeField>, operand: MembershipOperand) =>
-      inOrNotIn(expr, operand, 'notIn'),
+      condition(false, () => ExistsExpr.notExists(subquery.buildAst())),
+    in: (
+      expr: Expression<ScopeField>,
+      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
+    ) =>
+      condition(membershipNullable(expr, valuesOrSubquery), () =>
+        inOrNotIn(expr, valuesOrSubquery, 'in'),
+      ),
+    notIn: (
+      expr: Expression<ScopeField>,
+      valuesOrSubquery: Subquery<Record<string, ScopeField>> | ExprOrVal[],
+    ) =>
+      condition(membershipNullable(expr, valuesOrSubquery), () =>
+        inOrNotIn(expr, valuesOrSubquery, 'notIn'),
+      ),
     raw: createRawSql(rawCodecInferer),
   } satisfies Record<keyof BuiltinFunctions<CodecTypes>, unknown>;
 }
@@ -272,8 +309,9 @@ function createBuiltinFunctions(rawCodecInferer: RawCodecInferer) {
 export function createFunctions<QC extends FunctionsContext>(
   operations: Readonly<Record<string, SqlOperationEntry>>,
   rawCodecInferer: RawCodecInferer,
+  booleanCodecId: string | undefined,
 ): Functions<QC> {
-  const builtins = createBuiltinFunctions(rawCodecInferer);
+  const builtins = createBuiltinFunctions(rawCodecInferer, booleanCodecId);
 
   return new Proxy(
     blindCast<Functions<QC>, 'proxy exposes built-in and registered SQL functions dynamically'>({}),

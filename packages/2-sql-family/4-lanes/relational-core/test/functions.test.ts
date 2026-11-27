@@ -52,21 +52,22 @@ const jf = () => ({
   },
 });
 
-function makeSubquery(): { buildAst(): SelectAst } {
+function makeSubquery(idNullable = false) {
   const ast = SelectAst.from(TableSource.named('posts')).addProjection(
     'id',
     ColumnRef.of('posts', 'id'),
   );
-  return { buildAst: () => ast };
+  return { buildAst: () => ast, getRowFields: () => ({ id: { ...int4, nullable: idNullable } }) };
 }
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
+const booleanCodecId = 'pg/bool@1';
 
 describe('createFunctions', () => {
   let fns: ReturnType<typeof createFunctions>;
 
   beforeEach(() => {
-    fns = createFunctions({}, stubInferer);
+    fns = createFunctions({}, stubInferer, booleanCodecId);
   });
 
   describe('comparison operators', () => {
@@ -344,7 +345,9 @@ describe('createFunctions', () => {
 
 describe('a name that is neither a built-in function nor a registered operation', () => {
   it('reads as undefined', () => {
-    expect(Reflect.get(createFunctions({}, stubInferer), 'unknownFunction')).toBeUndefined();
+    expect(
+      Reflect.get(createFunctions({}, stubInferer, booleanCodecId), 'unknownFunction'),
+    ).toBeUndefined();
   });
 });
 
@@ -379,7 +382,7 @@ describe('extension functions', () => {
       },
     };
 
-    const fns = createFunctions(operations, stubInferer);
+    const fns = createFunctions(operations, stubInferer, booleanCodecId);
 
     const expr1 = new ExpressionImpl(ColumnRef.of('posts', 'embedding'), vectorField);
     const expr2 = new ExpressionImpl(ColumnRef.of('other', 'embedding'), vectorField);
@@ -411,7 +414,7 @@ describe('extension functions', () => {
 
 describe('parameter embedding', () => {
   it('inline literal values are embedded as ParamRef nodes', () => {
-    const fns = createFunctions({}, stubInferer);
+    const fns = createFunctions({}, stubInferer, booleanCodecId);
     const fields = f();
 
     const r1 = fns.eq(fields.id, 42);
@@ -424,12 +427,68 @@ describe('parameter embedding', () => {
   });
 
   it('expression-to-expression comparisons do not create ParamRefs', () => {
-    const fns = createFunctions({}, stubInferer);
+    const fns = createFunctions({}, stubInferer, booleanCodecId);
     const fields = jf();
 
     const result = fns.eq(fields.users.id, fields.posts.user_id);
     const ast = result.buildAst() as BinaryExpr;
     expect(ast.left).toBeInstanceOf(ColumnRef);
     expect(ast.right).toBeInstanceOf(ColumnRef);
+  });
+});
+
+describe('the returnType of a condition', () => {
+  const fns = createFunctions({}, stubInferer, booleanCodecId);
+  const id = topLevel('id', int4);
+  const maybeId = topLevel('maybe_id', { ...int4, nullable: true });
+  const ids = makeSubquery(false) as never;
+  const maybeIds = makeSubquery(true) as never;
+
+  it.each([
+    ['eq(id, null)', () => fns.eq(id, null), false],
+    ['eq(maybeId, null)', () => fns.eq(maybeId, null), false],
+    ['ne(null, maybeId)', () => fns.ne(null, maybeId), false],
+    ['eq(id, 1)', () => fns.eq(id, 1), false],
+    ['eq(maybeId, 1)', () => fns.eq(maybeId, 1), true],
+    ['ne(id, maybeId)', () => fns.ne(id, maybeId), true],
+    ['gt(id, 1)', () => fns.gt(id, 1), false],
+    ['lte(maybeId, 1)', () => fns.lte(maybeId, 1), true],
+    ['gte(id, null)', () => fns.gte(id, null), true],
+    ['in(id, [1, 2])', () => fns.in(id, [1, 2]), false],
+    ['in(maybeId, [1])', () => fns.in(maybeId, [1]), true],
+    ['in(id, [1, null])', () => fns.in(id, [1, null]), true],
+    ['notIn(id, [maybeId])', () => fns.notIn(id, [maybeId]), true],
+    ['in(id, ids)', () => fns.in(id, ids), false],
+    ['in(maybeId, ids)', () => fns.in(maybeId, ids), true],
+    ['notIn(id, maybeIds)', () => fns.notIn(id, maybeIds), true],
+    ['exists(maybeIds)', () => fns.exists(maybeIds), false],
+    ['notExists(maybeIds)', () => fns.notExists(maybeIds), false],
+    ['and(gt(id, 1), true)', () => fns.and(fns.gt(id, 1), true), false],
+    ['or(gt(id, 1), eq(maybeId, 1))', () => fns.or(fns.gt(id, 1), fns.eq(maybeId, 1)), true],
+    ['and(gt(id, 1), null)', () => fns.and(fns.gt(id, 1), null), true],
+    ['or()', () => fns.or(), false],
+  ])('%s has the boolean codec and nullable %s', (_call, build, nullable) => {
+    expect(build().returnType).toEqual({ codecId: booleanCodecId, nullable });
+  });
+});
+
+describe('a stack without a codec with the boolean trait', () => {
+  const operations = {
+    identity: { self: { codecId: 'pg/int4@1' } as const, impl: (a: ExpressionImpl) => a },
+  };
+  const fns = createFunctions(operations, stubInferer, undefined);
+
+  it('cannot build a condition', () => {
+    expect(() => fns.eq(f().id, 1)).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.BOOLEAN_CODEC_MISSING' }),
+    );
+  });
+
+  it('still builds raw SQL and a registered operation', () => {
+    const id = f().id;
+    expect({
+      raw: fns.raw`1`.returns('pg/int4@1').returnType,
+      operation: (fns as unknown as { identity: typeof operations.identity.impl }).identity(id),
+    }).toEqual({ raw: { codecId: 'pg/int4@1', nullable: false }, operation: id });
   });
 });
