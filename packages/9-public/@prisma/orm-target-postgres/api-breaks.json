@@ -376,5 +376,230 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5dbf14c81618daa1",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+  },
+  {
+    "path": "./adapter",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter",
+    "export": "SqlRuntimeAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b5a9852fd03d998f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter",
+    "export": "createPostgresAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c939c108eb548af",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter",
+    "export": "renderLoweredSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb9f52e523c2da8f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "createPostgresAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c939c108eb548af",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "SqlRuntimeAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b5a9852fd03d998f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "18a471cef8f92dcb",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter/sql-renderer",
+    "export": "renderLoweredSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb9f52e523c2da8f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./adapter/types",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "dataTransform",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "526245c6e6882cc6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "resolveIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d21c7b510b365c09",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/data-transform",
+    "export": "dataTransform",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "526245c6e6882cc6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "FillStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "FillStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "FillStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/planner-identity-values",
+    "export": "resolveIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d21c7b510b365c09",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
   }
 ]

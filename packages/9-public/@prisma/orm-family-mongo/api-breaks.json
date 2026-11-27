@@ -349,5 +349,437 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "dca2823440f60bb2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "850f3da532fe6d5a",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "870dbe8fca838792",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract",
+    "export": "validateMongoStorage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0d4d45f46ef79b86",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-prisma6/provider",
+    "export": "prisma6Contract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0f17984b58a8d010",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "interpretPslDocumentToMongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6a1fb552ca5ef548",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "mongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "579521544f89843a",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuiltContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8ec3819159a960fe",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "MongoContractResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bf79c620692fa81e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildBoundContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "389234f4ae4d06fb",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b80e34d6af4bd40",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "25e564413c9743d6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e05fcd759b601c65",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "25e564413c9743d6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e05fcd759b601c65",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuiltContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8ec3819159a960fe",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "MongoContractResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bf79c620692fa81e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildBoundContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "389234f4ae4d06fb",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b80e34d6af4bd40",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./emitter",
+    "export": "mongoEmission",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f3976664b264980b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractSerializerBase",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "876ba42b3c806714",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "870dbe8fca838792",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "be4ac030fe0d1685",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family",
+    "export": "VerifyMongoSchemaOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "93806fc0729d598f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family",
+    "export": "contractToMongoSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4637e69cefeef747",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "be4ac030fe0d1685",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family/control",
+    "export": "contractToMongoSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4637e69cefeef747",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractSerializerBase",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "876ba42b3c806714",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "870dbe8fca838792",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family/schema-verify",
+    "export": "VerifyMongoSchemaOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "93806fc0729d598f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./orm",
+    "export": "mongoRaw",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "747f42129b773814",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-ast",
+    "export": "MongoExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "01c49aca6ef52af3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-ast/execution",
+    "export": "MongoExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "01c49aca6ef52af3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "CollectionHandle",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8cd95db529cb9f2f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "FilteredCollection",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "252f0b7fac7d7e59",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "PipelineChain",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "953eed001d8468f6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "01c49aca6ef52af3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b8f3ea53546ce9a8",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoExecutionContext",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7bf9e8ed3be4cc4b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoRuntime",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2265489e6404cc2a",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./contract",
+    "export": "buildMongoContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a2832d5a039d131e",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family",
+    "export": "MongoContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "870dbe8fca838792",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "870dbe8fca838792",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./orm",
+    "export": "createMongoCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "832e1064516da412",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./orm",
+    "export": "mongoOrm",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ef1ffdf564af95d9",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "CollectionHandle",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8cd95db529cb9f2f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "FilteredCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "252f0b7fac7d7e59",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "PipelineChain",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "953eed001d8468f6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
+  },
+  {
+    "path": "./query-builder",
+    "export": "mongoQuery",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f898b42b3b93f13b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it (`db.` or `conn.`), and the client checks only the connection's; the retired-capability stopgap is removed."
   }
 ]
