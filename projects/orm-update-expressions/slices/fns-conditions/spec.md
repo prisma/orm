@@ -80,7 +80,8 @@ On Postgres the decoded value does not change. The row type of a projected condi
 - At run time a node operand is wrapped as an expression of the stack's boolean codec with `nullable: true`, in place of the fixed `pg/bool@1`.
 - `FunctionCondition<CT, N extends boolean = boolean>` is `Expression<BooleanCodecType<CT, N>>`.
 - `WhereCallbackResult<CT>` is `WhereArg | FunctionCondition<CT>`. The `where` of a collection, of a declared-fields fragment and of a relation mutation filter pass the contract's codec types. `where((p) => p.title)` stays a compile error; `where((p) => p.active)` compiles on every target.
-- `Condition`, the operand type of the exported `and`, `or` and `not` and the return type of a relation predicate, has no contract to read. Its `fns` half becomes an expression of any codec (`Expression<{ codecId: string; nullable: boolean; many?: never }>`), so a condition from `fns` of any target is accepted. Accepted consequence: `and(p.title)` compiles and fails in the database. Slice 2 retypes these three functions.
+- `Condition`, the operand type of the exported `and`, `or` and `not`, has no contract to read. Its `fns` half becomes an expression of any codec (`Expression<{ codecId: string; nullable: boolean; many?: never }>`), so a condition from `fns` of any target is accepted. Accepted consequence: `and(p.title)` compiles and fails in the database. Slice 2 retypes these three functions.
+- `RelationPredicate` has the contract, so it returns `AnyExpression | FunctionCondition<CT>` with the contract's codec types, not `Condition`. A function typed as a `RelationPredicate` is passed to `where` in existing code, and `where` takes the contract's condition type. (Corrected on 2026-11-27 after dispatch 1: the first version of this spec gave a relation predicate the contract-free `Condition`, which stopped `where(predicate)` compiling.)
 - Field comparisons, operations on fields and relation conditions keep returning nodes.
 
 ## Published API changes
@@ -96,6 +97,7 @@ All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API cha
 | `SelectQuery.where`, `UpdateQuery.where`, `DeleteQuery.where`, `GroupedQuery.having`, the join methods, `WhereFilter` | the callback's return type names the contract's boolean codec |
 | `FunctionCondition`, `WhereCallbackResult` (`./orm-client`) | gain a codec-types parameter |
 | `Condition` (`./orm-client`) | its `fns` half accepts an expression of any codec |
+| `RelationPredicate` (not exported by name; the type of a relation filter's callback) | returns a node or a condition of the contract's boolean codec |
 
 ## Coherence rationale
 
@@ -135,7 +137,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 ## Slice-specific done conditions
 
-- [ ] Type tests reject, on each of the three contracts, a non-boolean column returned from `where`, and show the nullability of each row of the table above; removing the nullability computation fails them.
+- [ ] Type tests show the nullability of each row of the table above once, on one contract in the query builder, and fail when the nullability computation is removed. On each of the three contracts, in the query builder and in the ORM, type tests show the codec id of a condition, that `where` accepts a boolean column and rejects a non-boolean one, and that `fns.and` accepts a boolean column. The nullability types do not depend on the contract, so the table is not repeated per contract.
 - [ ] The project-DoD item "On a MySQL and a SQLite contract, the SQL query builder's `where` accepts a boolean column and `fns.and` accepts one as an operand" is met.
 - [ ] `pnpm api:check` passes, and `pnpm api:compat --only @prisma/orm-family-sql` reports no unrecorded break.
 - [ ] `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` the head of `worktree/orm-update-expressions` until pull request 31237 merges.
@@ -143,7 +145,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 
 ## Size
 
-The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count.
+The plan estimates 450 changed lines. This spec's estimate is about 600: source 230, tests 300, README, upgrade instructions and records 70. The difference is the third parameter of `createFunctions` (14 call sites in source, 26 in tests) and the ORM acceptance types, which the plan entry did not count. After dispatch 1 (442 changed lines outside `projects/`) the estimate for the slice is about 700.
 
 ## Open questions
 
