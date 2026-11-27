@@ -61,7 +61,7 @@ function makeSubquery(idNullable = false) {
 }
 
 const stubInferer = { inferCodec: () => 'pg/text@1' };
-const booleanCodecId = 'pg/bool@1';
+const booleanCodecId = 'test/boolean@1';
 
 describe('createFunctions', () => {
   let fns: ReturnType<typeof createFunctions>;
