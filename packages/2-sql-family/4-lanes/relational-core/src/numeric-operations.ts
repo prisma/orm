@@ -7,15 +7,20 @@ import type {
 import { ifDefined } from '@internal/utils/defined';
 import {
   buildOperation,
-  type CodecIdsWithTrait,
   type CodecTypesBase,
   type CodecValue,
   codecOf,
   type Expression,
   isExpression,
   type ScopeField,
+  type TraitExpression,
   toExpr,
 } from './expression';
+
+type NumericCodecId<CT extends CodecTypesBase> = Extract<
+  TraitExpression<readonly ['numeric'], false, CT>,
+  Expression<ScopeField>
+>['returnType']['codecId'];
 
 type NumericMethod<CodecId extends string, Nullable extends boolean, CT extends CodecTypesBase> = {
   (
@@ -57,7 +62,7 @@ export type OperationImpl<Declaration extends OperationMethod, SelfCodecId exten
 };
 
 export type NumericOperationEntry<CT extends CodecTypesBase> = {
-  readonly impl: OperationImpl<NumericOperation<CT>, CodecIdsWithTrait<CT, readonly ['numeric']>>;
+  readonly impl: OperationImpl<NumericOperation<CT>, NumericCodecId<CT>>;
   readonly fieldMethod?: NumericOperation<CT>;
 };
 

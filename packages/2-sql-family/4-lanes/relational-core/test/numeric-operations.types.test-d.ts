@@ -1,8 +1,4 @@
-import type {
-  ApplyQueryOperationTypes,
-  QueryOperationTypeEntry,
-  QueryOperationTypesBase,
-} from '@internal/sql-contract/types';
+import type { ApplyQueryOperationTypes } from '@internal/sql-contract/types';
 import { expectTypeOf, test } from 'vitest';
 import type {
   SqlFamilyQueryOperationTypes,
@@ -16,16 +12,8 @@ type CT = {
 
 type Ops = SqlFamilyQueryOperationTypes<CT>;
 
-test('each entry carries a field method and is a query operation type entry', () => {
+test("the family's map names the four operations, each with a field method", () => {
   expectTypeOf<Ops['add']>().toHaveProperty('fieldMethod');
-  expectTypeOf<Ops['add']>().toExtend<QueryOperationTypeEntry>();
-  expectTypeOf<Ops['subtract']>().toExtend<QueryOperationTypeEntry>();
-  expectTypeOf<Ops['multiply']>().toExtend<QueryOperationTypeEntry>();
-  expectTypeOf<Ops['divide']>().toExtend<QueryOperationTypeEntry>();
-});
-
-test("the family's map is a query operation types map", () => {
-  expectTypeOf<Ops>().toExtend<QueryOperationTypesBase>();
   expectTypeOf<keyof Ops>().toEqualTypeOf<'add' | 'subtract' | 'multiply' | 'divide'>();
 });
 

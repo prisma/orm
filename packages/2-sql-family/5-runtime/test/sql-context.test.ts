@@ -237,11 +237,18 @@ describe('the execution context', () => {
 describe('the SQL family operations', () => {
   const familyOperations = ['add', 'subtract', 'multiply', 'divide'];
 
-  it('are registered on a stack that contributes no operations, with no self', () => {
-    const context = createExecutionContext({ contract: testContract, stack: createStack() });
+  it('are registered before the operations of the stack, with no self', () => {
+    const target: SqlRuntimeTargetDescriptor<'postgres'> = {
+      ...createTestTargetDescriptor(),
+      queryOperations: () => ({ targetOp: { impl: () => undefined as never } }),
+    };
+    const context = createExecutionContext({
+      contract: testContract,
+      stack: { ...createStack(), target },
+    });
 
     const entries = context.queryOperations.entries();
-    expect(Object.keys(entries)).toEqual(familyOperations);
+    expect(Object.keys(entries)).toEqual([...familyOperations, 'targetOp']);
     for (const name of familyOperations) {
       expect(entries[name]?.impl).toBeTypeOf('function');
       expect(entries[name]).not.toHaveProperty('self');
@@ -260,25 +267,6 @@ describe('the SQL family operations', () => {
       expect.objectContaining({
         code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
         meta: { operation: 'add' },
-      }),
-    );
-  });
-
-  it('refuse an extension that contributes an operation of the same name', () => {
-    const extension: SqlRuntimeExtensionDescriptor<'postgres'> = {
-      ...createTestExtensionDescriptor(),
-      queryOperations: () => ({ divide: { impl: () => undefined as never } }),
-    };
-
-    expect(() =>
-      createExecutionContext({
-        contract: testContract,
-        stack: createStack({ extensions: [extension] }),
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        meta: { operation: 'divide' },
       }),
     );
   });

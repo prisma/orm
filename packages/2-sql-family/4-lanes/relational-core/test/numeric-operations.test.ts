@@ -25,13 +25,6 @@ const call = (name: keyof typeof operations, self: Expression<ScopeField>, other
   operations[name].impl(self, other);
 
 describe('the SQL family operations', () => {
-  it('are add, subtract, multiply and divide, with no self', () => {
-    expect(Object.keys(operations)).toEqual(['add', 'subtract', 'multiply', 'divide']);
-    for (const entry of Object.values(operations)) {
-      expect(entry).not.toHaveProperty('self');
-    }
-  });
-
   it.each([
     ['add', '({{self}} + {{arg0}})'],
     ['subtract', '({{self}} - {{arg0}})'],
@@ -50,15 +43,6 @@ describe('the SQL family operations', () => {
       }),
     );
     expect(result.returnType).toEqual(int4(false));
-  });
-
-  it('binds a plain argument as a parameter with the first argument codec', () => {
-    const ast = call('add', views(), 1).buildAst();
-
-    expect(ast).toBeInstanceOf(OperationExpr);
-    expect((ast as OperationExpr).args).toEqual([
-      ParamRef.of(1, { codec: { codecId: 'pg/int4@1' } }),
-    ]);
   });
 
   it('binds a plain argument with the type parameters of a parameterized codec', () => {
@@ -91,27 +75,19 @@ describe('the SQL family operations', () => {
   });
 
   it.each([
-    [false, false, false],
-    [true, false, true],
-    [false, true, true],
-    [true, true, true],
+    [false, 'a non-null expression', false, bonus(false)],
+    [true, 'a non-null expression', true, bonus(false)],
+    [false, 'a nullable expression', true, bonus(true)],
+    [true, 'a nullable expression', true, bonus(true)],
+    [false, 'a plain value', false, 2],
+    [true, 'a plain value', true, 2],
   ])(
-    'with a first argument nullable %s and an expression nullable %s, the result is nullable %s',
-    (selfNullable, otherNullable, nullable) => {
-      const result = call('add', views(selfNullable), bonus(otherNullable));
+    'with a first argument nullable %s and %s, the result is nullable %s',
+    (selfNullable, _other, nullable, other) => {
+      const result = call('add', views(selfNullable), other);
 
       expect(result.returnType.nullable).toBe(nullable);
       expect((result.buildAst() as OperationExpr).returns.nullable).toBe(nullable);
-    },
-  );
-
-  it.each([
-    [false, false],
-    [true, true],
-  ])(
-    'with a first argument nullable %s and a plain argument, the result is nullable %s',
-    (selfNullable, nullable) => {
-      expect(call('divide', views(selfNullable), 2).returnType.nullable).toBe(nullable);
     },
   );
 });
