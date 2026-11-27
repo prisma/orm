@@ -54,6 +54,8 @@ const counts = await db.posts
 
 In a join, a column name that only one joined table has can be written by itself, as `'title'` or `f.title`. A name that two or more joined tables or aliases have must be written with its table, as `f.invitee.name`; written by itself it is a type error, and `select('name')` throws `ORM.COLUMN_AMBIGUOUS`.
 
+A condition built by `fns`, such as `fns.eq` or `fns.and`, is an expression of the contract's boolean codec: `pg/bool@1` on Postgres, `mysql/boolean@1` on MySQL and MariaDB, `sqlite/boolean@1` on SQLite. It is nullable only when one of its operands is: `fns.gt(f.id, 1)` on a non-null column is typed `nullable: false`, and a comparison with a literal `null`, which renders as `IS NULL` or `IS NOT NULL`, is never nullable. `where`, the condition of a join and `having` take a condition or a boolean column, such as `.where((f) => f.active)`, on every target. A condition selected as a column reads as `true` or `false` on every target.
+
 ### Row locking
 
 `forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()` render the matching locking clause after `LIMIT`/`OFFSET`. Each exists only when the adapter reports its capability, and so does each option. The lock lasts until the enclosing transaction ends, so use it inside a transaction.
