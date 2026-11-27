@@ -17,8 +17,8 @@ import {
   SubqueryExpr,
 } from './ast/types';
 import {
+  type BooleanCodecId,
   type CodecExpression,
-  type CodecIdsWithTrait,
   type CodecTypesBase,
   type ComparisonOperand,
   codecOf,
@@ -32,13 +32,9 @@ import {
 } from './expression';
 import { ExpressionImpl } from './expression-impl';
 
-type CodecTypesWithInput = Record<string, { readonly input: unknown }>;
+type CodecTypes = Record<string, { readonly input: unknown }>;
 
-export type BooleanCodecId<CT extends CodecTypesWithInput> = string extends keyof CT
-  ? string
-  : CodecIdsWithTrait<CT, ['boolean']>;
-
-export type BooleanCodecType<CT extends CodecTypesWithInput, N extends boolean = boolean> = {
+export type BooleanCodecType<CT extends CodecTypes, N extends boolean = boolean> = {
   codecId: BooleanCodecId<CT>;
   nullable: N;
 };
@@ -51,11 +47,9 @@ type OperandNullable<T> = T extends null
     ? AnyTrue<N>
     : false;
 
-export type OperandsNullable<T> = AnyTrue<OperandNullable<T>>;
+type OperandsNullable<T> = AnyTrue<OperandNullable<T>>;
 
-type Condition<CT extends CodecTypesWithInput, N extends boolean> = Expression<
-  BooleanCodecType<CT, N>
->;
+type Condition<CT extends CodecTypes, N extends boolean> = Expression<BooleanCodecType<CT, N>>;
 
 export declare const SubqueryMarker: unique symbol;
 
@@ -81,7 +75,7 @@ type CodecInput<
   CT extends Record<string, { readonly input: unknown }>,
 > = CodecId extends keyof CT ? CT[CodecId]['input'] : never;
 
-type Comparison<CT extends CodecTypesWithInput> = <
+type Comparison<CT extends Record<string, { readonly input: unknown }>> = <
   CodecId extends string,
   N extends boolean = false,
   Input = CodecInput<CodecId, CT>,
@@ -90,7 +84,7 @@ type Comparison<CT extends CodecTypesWithInput> = <
   b: ComparisonOperand<CodecId, N, Input>,
 ) => Condition<CT, AnyTrue<N>>;
 
-type Equality<CT extends CodecTypesWithInput> = {
+type Equality<CT extends CodecTypes> = {
   <CodecId extends string, Input = CodecInput<CodecId, CT>>(
     a: ComparisonOperand<CodecId, boolean, Input>,
     b: null,
@@ -105,7 +99,7 @@ type Equality<CT extends CodecTypesWithInput> = {
   ): Condition<CT, AnyTrue<N>>;
 };
 
-type MembershipTest<CT extends CodecTypesWithInput> = {
+type MembershipTest<CT extends Record<string, { readonly input: unknown }>> = {
   <CodecId extends string, N extends boolean, M extends boolean>(
     expr: Expression<{ codecId: CodecId; nullable: N }>,
     subquery: Subquery<Record<string, { codecId: CodecId; nullable: M }>>,
@@ -121,13 +115,13 @@ type MembershipTest<CT extends CodecTypesWithInput> = {
   ): Condition<CT, AnyTrue<N | OperandsNullable<V>>>;
 };
 
-type Logical<CT extends CodecTypesWithInput> = <
+type Logical<CT extends CodecTypes> = <
   T extends CodecExpression<BooleanCodecId<CT>, boolean, CT>[],
 >(
   ...operands: T
 ) => Condition<CT, OperandsNullable<T[number]>>;
 
-export type BuiltinFunctions<CT extends CodecTypesWithInput> = {
+export type BuiltinFunctions<CT extends Record<string, { readonly input: unknown }>> = {
   eq: Equality<CT>;
   ne: Equality<CT>;
   gt: Comparison<CT>;
@@ -150,7 +144,6 @@ export type BuiltinFunctions<CT extends CodecTypesWithInput> = {
 export type Functions<QC extends FunctionsContext> = BuiltinFunctions<QC['codecTypes']> &
   DeriveExtFunctions<QC['queryOperationTypes']>;
 
-type CodecTypes = Record<string, { readonly input: unknown }>;
 // Runtime-level ExprOrVal — accepts any codec, any nullability. Concrete codec typing lives on the public BuiltinFunctions surface.
 type ExprOrVal<CodecId extends string = string, N extends boolean = boolean> = CodecExpression<
   CodecId,

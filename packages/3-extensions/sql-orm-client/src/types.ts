@@ -28,17 +28,13 @@ import {
   type WhereArg,
 } from '@internal/sql-relational-core/ast';
 import {
+  type BooleanCodecId,
   type CodecExpression,
   type Expression,
   isExpression,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
-import type {
-  BooleanCodecId,
-  BooleanCodecType,
-  BuiltinFunctions,
-  OperandsNullable,
-} from '@internal/sql-relational-core/functions';
+import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
 import type {
   IndexReference,
   TableIndexReferences,
@@ -829,15 +825,20 @@ export type OrmRawSqlTag = (
   ...values: RawSqlInterpolation[]
 ) => OrmRawSqlBuilder;
 
+type OrmLogicalOperandNullable<T> = T extends AnyExpression | null
+  ? true
+  : T extends { readonly returnType: { readonly nullable: infer N } }
+    ? true extends N
+      ? true
+      : false
+    : false;
+
 /** `fns.and` and `fns.or` in the ORM: they also take ORM conditions, such as `p.title.ilike(...)`. */
 export type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown }>> = <
   T extends (AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>)[],
 >(
   ...conditions: T
-) => FunctionCondition<
-  CT,
-  [Extract<T[number], AnyExpression>] extends [never] ? OperandsNullable<T[number]> : true
->;
+) => FunctionCondition<CT, true extends OrmLogicalOperandNullable<T[number]> ? true : false>;
 
 /** The SQL query builder's functions over the given codec types and query operations, as the ORM's callbacks receive them. */
 export type OrmFunctionsOf<
