@@ -21,7 +21,7 @@ Today every condition is typed and built as `pg/bool@1` on every target. On a My
 
 ### The condition type
 
-`relational-core/src/functions.ts` exports the type of a condition's field with two parameters:
+`relational-core` exports the type of a condition's field with two parameters. `BooleanCodecType` stays in `functions.ts`; `BooleanCodecId` is in `expression.ts`, beside the private `CodecIdsWithTrait` it is built from, and is public through that module only:
 
 ```ts
 export type BooleanCodecId<CT> = /* the codec ids in CT whose traits include 'boolean' */;
@@ -32,7 +32,7 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 ```
 
 - A condition is `Expression<BooleanCodecType<CT, N>>`. `CT` is the contract's codec types, as `BuiltinFunctions<CT>` already receives them.
-- `BooleanCodecId` reuses `CodecIdsWithTrait` from `expression.ts`, which `TraitExpression` already uses.
+- `BooleanCodecId` reuses `CodecIdsWithTrait` from `expression.ts`, which `TraitExpression` already uses. For codec types with a string index signature, such as the default map of an untyped context, it is `string`, so that code typed without a contract keeps compiling.
 - `BooleanCodecType` keeps its name and its two export paths (`relational-core/functions` and the query builder's `types`). It changes from a fixed object type to a generic one. This is the type later slices import.
 
 ### Nullability of each function's result
@@ -91,6 +91,7 @@ All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API cha
 | Export | Change |
 |---|---|
 | `BooleanCodecType` (`./builder/types`, `./relational-core/functions`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
+| `BooleanCodecId` (`./relational-core/expression`) | new: the id of the codec with the `boolean` trait in the given codec types |
 | `createFunctions` (`./builder/runtime`, `./relational-core/functions`) | new required third parameter |
 | `createAggregateFunctions` (`./builder/runtime`) | new required fourth parameter |
 | `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
