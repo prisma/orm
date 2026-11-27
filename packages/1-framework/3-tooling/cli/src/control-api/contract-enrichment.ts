@@ -99,8 +99,8 @@ export function enrichContract(
   ir: Contract,
   components: ReadonlyArray<TargetBoundComponentDescriptor<string, string>>,
 ): Contract {
-  const capabilities = sortDeepTyped(
-    enabledCapabilities(mergeCapabilityMatrices(ir.capabilities, components)),
+  const requiredCapabilities = sortDeepTyped(
+    enabledCapabilities(mergeCapabilityMatrices(ir.requiredCapabilities, components)),
   );
 
   const extensionsMeta: Record<string, unknown> = {};
@@ -117,11 +117,11 @@ export function enrichContract(
 
   return {
     ...ir,
-    capabilities,
+    requiredCapabilities,
     profileHash: computeProfileHash({
       target: ir.target,
       targetFamily: ir.targetFamily,
-      capabilities,
+      requiredCapabilities,
     }),
     extensions: sortDeepTyped(extensions),
   };

@@ -69,7 +69,7 @@ function minimal(overrides?: Record<string, unknown>): Contract {
         : applicationDomainOf({ models: models as Record<string, ContractModelBase> }),
     storage: { storageHash: coreHash('stub'), namespaces: storageNamespaces },
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
     profileHash: profileHash('stub'),
     ...rest,
@@ -118,7 +118,7 @@ describe('canonicalizeContractToObject', () => {
       'roots',
       'domain',
       'storage',
-      'capabilities',
+      'requiredCapabilities',
       'extensions',
       'meta',
     ]);
@@ -244,7 +244,7 @@ describe('values the canonicalizer keeps', () => {
             defaults: [{ onCreate: { kind: 'generator', id: 'nanoid', params: { upper: false } } }],
           },
         },
-        capabilities: { sql: { returning: false }, mongo: {} },
+        requiredCapabilities: { sql: { returning: false }, mongo: {} },
         extensions: { paradedb: { capabilities: {} } },
         meta: { flag: false, list: [], map: {} },
       }),
@@ -264,7 +264,7 @@ describe('values the canonicalizer keeps', () => {
     });
     expect({
       execution: result['execution'],
-      capabilities: result['capabilities'],
+      requiredCapabilities: result['requiredCapabilities'],
       extensions: result['extensions'],
       meta: result['meta'],
     }).toEqual({
@@ -274,7 +274,7 @@ describe('values the canonicalizer keeps', () => {
           defaults: [{ onCreate: { kind: 'generator', id: 'nanoid', params: { upper: false } } }],
         },
       },
-      capabilities: { sql: { returning: false }, mongo: {} },
+      requiredCapabilities: { sql: { returning: false }, mongo: {} },
       extensions: { paradedb: { capabilities: {} } },
       meta: { flag: false, list: [], map: {} },
     });

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174",
+  "profileHash": "ef4a7f29971e977a8a5c9e16e420c98e87312626ee5fc285f10baa8a6827a4dd",
   "roots": {},
   "domain": {
     "namespaces": {
@@ -43,21 +43,13 @@
       }
     }
   },
-  "capabilities": {
-    "postgres": {
+  "requiredCapabilities": {
+    "db": {
+      "checkConstraint": true,
+      "defaultInInsert": true,
       "distinctOn": true,
       "forKeyShare": true,
       "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,

@@ -49,7 +49,7 @@ describe('unified contract types', () => {
           },
         }),
         storage: { storageHash: hash, namespaces: {} },
-        capabilities: {},
+        requiredCapabilities: {},
         extensions: {},
         meta: {},
         profileHash: profHash,

@@ -39,7 +39,7 @@ export function emittableContract(normalizeStorage: NormalizeStorage = storageAs
     domain: { namespaces: { app: { models: {} } } },
     storage: { ...storage, storageHash },
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
     profileHash: 'test-profile-hash',
     models: {},

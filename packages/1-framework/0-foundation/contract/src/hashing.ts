@@ -84,14 +84,14 @@ export function computeExecutionHash(args: {
 export function computeProfileHash(args: {
   target: string;
   targetFamily: string;
-  capabilities: Record<string, Record<string, boolean>>;
+  requiredCapabilities: Record<string, Record<string, boolean>>;
 }): ProfileHashBase<string> {
   return blindCast<ProfileHashBase<string>, 'sha256 digest of canonicalized profile'>(
     hashSection(
       {
         targetFamily: args.targetFamily,
         target: args.target,
-        capabilities: args.capabilities,
+        requiredCapabilities: args.requiredCapabilities,
       },
       storageAsGiven,
     ),
@@ -105,7 +105,7 @@ export interface HashedContractSections {
   readonly target: string;
   readonly targetFamily: string;
   readonly storage: Record<string, unknown>;
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: Record<string, Record<string, boolean>>;
   readonly execution?: Record<string, unknown>;
 }
 
@@ -173,7 +173,7 @@ function contractHashDifferences(
     computeProfileHash({
       target: contract.target,
       targetFamily: contract.targetFamily,
-      capabilities: contract.capabilities,
+      requiredCapabilities: contract.requiredCapabilities,
     }),
     expected.profileHash,
   );

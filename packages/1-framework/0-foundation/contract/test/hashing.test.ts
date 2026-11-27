@@ -157,17 +157,17 @@ describe('computeProfileHash', () => {
     const hash = computeProfileHash({
       target: 'postgres',
       targetFamily: 'sql',
-      capabilities: { postgres: { jsonAgg: true } },
+      requiredCapabilities: { postgres: { jsonAgg: true } },
     });
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('produces different hashes for different capabilities', () => {
     const base = { target: 'postgres', targetFamily: 'sql' };
-    const hash1 = computeProfileHash({ ...base, capabilities: {} });
+    const hash1 = computeProfileHash({ ...base, requiredCapabilities: {} });
     const hash2 = computeProfileHash({
       ...base,
-      capabilities: { postgres: { jsonAgg: true } },
+      requiredCapabilities: { postgres: { jsonAgg: true } },
     });
     expect(hash1).not.toBe(hash2);
   });
@@ -282,11 +282,11 @@ describe('the hash input', () => {
       computeProfileHash({
         target: 'postgres',
         targetFamily: 'sql',
-        capabilities: { postgres: { lateral: false, jsonAgg: true }, sql: {} },
+        requiredCapabilities: { postgres: { lateral: false, jsonAgg: true }, sql: {} },
       }),
     ).toBe(
       sha256OfJsonText({
-        capabilities: { postgres: { jsonAgg: true, lateral: false }, sql: {} },
+        requiredCapabilities: { postgres: { jsonAgg: true, lateral: false }, sql: {} },
         target: 'postgres',
         targetFamily: 'sql',
       }),
@@ -333,7 +333,7 @@ describe('assertContractHashes', () => {
     target: 'postgres',
     targetFamily: 'sql',
     storage: { storageHash: 'stale', ...emptyNamespacedStorage() },
-    capabilities: { postgres: { jsonAgg: true } },
+    requiredCapabilities: { postgres: { jsonAgg: true } },
     execution: {
       executionHash: 'stale',
       mutations: {
@@ -348,7 +348,7 @@ describe('assertContractHashes', () => {
   };
   const hashes = {
     storageHash: 'edb2eedf15ba501832cdba6905d1adb959b4ca1939a76c34193a2f968669c4d4',
-    profileHash: 'cd6efaeff6fcb46dd626aa8a6cf5178ed1492a7c699a0afa209df503f5b190f6',
+    profileHash: '214829d4c6dd57c8f9e0516c36de658145b821edcf736a849280794b21d0bea2',
     executionHash: '3bf322885c8caba8949f645910600987a17c24874df8ddd48e6a9d9e61ced8d1',
   };
 

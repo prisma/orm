@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { enrichContract } from '../../src/control-api/contract-enrichment';
 
 function makeIR(overrides?: Partial<Contract>): Contract {
-  const capabilities = overrides?.capabilities ?? {};
+  const capabilities = overrides?.requiredCapabilities ?? {};
   return {
     targetFamily: 'sql',
     target: 'postgres',
@@ -14,8 +14,12 @@ function makeIR(overrides?: Partial<Contract>): Contract {
     domain: applicationDomainOf({ models: {} }),
     storage: { storageHash: coreHash('test'), namespaces: {} },
     extensions: {},
-    capabilities,
-    profileHash: computeProfileHash({ target: 'postgres', targetFamily: 'sql', capabilities }),
+    requiredCapabilities: capabilities,
+    profileHash: computeProfileHash({
+      target: 'postgres',
+      targetFamily: 'sql',
+      requiredCapabilities: capabilities,
+    }),
     meta: {},
     ...overrides,
   };
@@ -64,7 +68,7 @@ describe('enrichContract', () => {
 
     const result = enrichContract(ir, [adapter]);
 
-    expect(result.capabilities).toEqual({
+    expect(result.requiredCapabilities).toEqual({
       postgres: { lateral: true, returning: true },
     });
   });
@@ -84,7 +88,7 @@ describe('enrichContract', () => {
 
     const result = enrichContract(ir, [adapter, extension]);
 
-    expect(result.capabilities).toEqual({
+    expect(result.requiredCapabilities).toEqual({
       postgres: {
         lateral: true,
         returning: true,
@@ -103,7 +107,7 @@ describe('enrichContract', () => {
 
     const result = enrichContract(ir, [adapter]);
 
-    expect(result.capabilities).toEqual({
+    expect(result.requiredCapabilities).toEqual({
       sql: { select: true },
       postgres: { returning: true },
     });
@@ -122,7 +126,7 @@ describe('enrichContract', () => {
       computeProfileHash({
         target: 'postgres',
         targetFamily: 'sql',
-        capabilities: {
+        requiredCapabilities: {
           postgres: { lateral: true, returning: true },
           sql: { select: true },
         },
@@ -141,12 +145,12 @@ describe('enrichContract', () => {
 
     const result = enrichContract(ir, [adapter, extension]);
 
-    expect(result.capabilities).toEqual({ postgres: { lateral: true } });
+    expect(result.requiredCapabilities).toEqual({ postgres: { lateral: true } });
     expect(result.profileHash).toBe(
       computeProfileHash({
         target: 'postgres',
         targetFamily: 'sql',
-        capabilities: { postgres: { lateral: true } },
+        requiredCapabilities: { postgres: { lateral: true } },
       }),
     );
   });

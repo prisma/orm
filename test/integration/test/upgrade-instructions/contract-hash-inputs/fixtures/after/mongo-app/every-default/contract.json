@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "target": "mongo",
   "targetFamily": "mongo",
-  "profileHash": "8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69",
+  "profileHash": "b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67",
   "storage": {
     "storageHash": "5a00b01ab9c54acd0ee8dfa14dcaee9ef6e410cd199ae6ae6aecaab98c9c987c",
     "namespaces": {
@@ -252,5 +252,5 @@
       }
     }
   },
-  "capabilities": {}
+  "requiredCapabilities": {}
 }

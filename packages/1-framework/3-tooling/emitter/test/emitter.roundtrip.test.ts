@@ -63,8 +63,8 @@ describe('emitter round-trip', () => {
         models: modelsFromCanonicalContract(contractJson1),
         storage: contractJson1['storage'] as Record<string, unknown>,
         extensions: contractJson1['extensions'] as Record<string, unknown>,
-        capabilities:
-          (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+        requiredCapabilities:
+          (contractJson1['requiredCapabilities'] as Record<string, Record<string, boolean>>) || {},
         meta: (contractJson1['meta'] as Record<string, unknown>) || {},
       });
 
@@ -182,8 +182,8 @@ describe('emitter round-trip', () => {
         models: modelsFromCanonicalContract(contractJson1),
         storage: contractJson1['storage'] as Record<string, unknown>,
         extensions: contractJson1['extensions'] as Record<string, unknown>,
-        capabilities:
-          (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+        requiredCapabilities:
+          (contractJson1['requiredCapabilities'] as Record<string, Record<string, boolean>>) || {},
         meta: (contractJson1['meta'] as Record<string, unknown>) || {},
       });
 
@@ -235,8 +235,8 @@ describe('emitter round-trip', () => {
         models: modelsFromCanonicalContract(contractJson1),
         storage: contractJson1['storage'] as Record<string, unknown>,
         extensions: contractJson1['extensions'] as Record<string, unknown>,
-        capabilities:
-          (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+        requiredCapabilities:
+          (contractJson1['requiredCapabilities'] as Record<string, Record<string, boolean>>) || {},
         meta: (contractJson1['meta'] as Record<string, unknown>) || {},
       });
 
@@ -277,7 +277,7 @@ describe('emitter round-trip', () => {
         postgres: { version: '0.0.1' },
         pg: {},
       },
-      capabilities: {
+      requiredCapabilities: {
         postgres: {
           jsonAgg: true,
           lateral: true,
@@ -302,8 +302,8 @@ describe('emitter round-trip', () => {
       models: modelsFromCanonicalContract(contractJson1),
       storage: contractJson1['storage'] as Record<string, unknown>,
       extensions: contractJson1['extensions'] as Record<string, unknown>,
-      capabilities:
-        (contractJson1['capabilities'] as Record<string, Record<string, boolean>>) || {},
+      requiredCapabilities:
+        (contractJson1['requiredCapabilities'] as Record<string, Record<string, boolean>>) || {},
       meta: (contractJson1['meta'] as Record<string, unknown>) || {},
     });
 

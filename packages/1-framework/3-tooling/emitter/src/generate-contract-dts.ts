@@ -204,7 +204,7 @@ type ContractBase = Omit<
 ${domainNamespacesType};
     };
   };
-  readonly capabilities: ${serializeValue(contract.capabilities)};
+  readonly requiredCapabilities: ${serializeValue(contract.requiredCapabilities)};
   readonly extensions: ${serializeValue(contract.extensions)};${executionClause}
   readonly meta: ${serializeValue(contract.meta)};
   readonly profileHash: ProfileHash;

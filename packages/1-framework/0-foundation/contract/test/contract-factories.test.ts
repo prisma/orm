@@ -14,7 +14,7 @@ describe('createContract', () => {
     expect(contract.targetFamily).toBe('sql');
     expect(contract.roots).toEqual({});
     expect(contract.domain.namespaces['__unbound__']?.models).toEqual({});
-    expect(contract.capabilities).toEqual({});
+    expect(contract.requiredCapabilities).toEqual({});
     expect(contract.extensions).toEqual({});
     expect(contract.meta).toEqual({});
     expect(contract.storage.storageHash).toMatch(/^[a-f0-9]{64}$/);
@@ -25,11 +25,11 @@ describe('createContract', () => {
     const contract = createContract({
       target: 'mysql',
       targetFamily: 'sql',
-      capabilities: { mysql: { json: true } },
+      requiredCapabilities: { mysql: { json: true } },
       roots: { users: crossRef('User') },
     });
     expect(contract.target).toBe('mysql');
-    expect(contract.capabilities).toEqual({ mysql: { json: true } });
+    expect(contract.requiredCapabilities).toEqual({ mysql: { json: true } });
     expect(contract.roots).toEqual({ users: crossRef('User') });
   });
 

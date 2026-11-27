@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48",
   "storage": {
     "storageHash": "103bfcd5ba155e67f0ddeda73386902ed2d02739e50a86f46ce85f94ebafbb7b",
     "namespaces": {
@@ -370,5 +370,5 @@
       }
     }
   },
-  "capabilities": {}
+  "requiredCapabilities": {}
 }
