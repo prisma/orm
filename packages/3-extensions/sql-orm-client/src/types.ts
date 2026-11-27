@@ -33,7 +33,12 @@ import {
   isExpression,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
-import type { BooleanCodecType, BuiltinFunctions } from '@internal/sql-relational-core/functions';
+import type {
+  BooleanCodecId,
+  BooleanCodecType,
+  BuiltinFunctions,
+  OperandsNullable,
+} from '@internal/sql-relational-core/functions';
 import type {
   IndexReference,
   TableIndexReferences,
@@ -754,13 +759,20 @@ export type VariantAwareModelAccessor<
   : ModelAccessor<TContract, ModelName, NsId>;
 
 /** A condition from `fns`. */
-export type FunctionCondition = Expression<BooleanCodecType>;
+export type FunctionCondition<
+  CT extends Record<string, { readonly input: unknown }>,
+  N extends boolean = boolean,
+> = Expression<BooleanCodecType<CT, N>>;
 
 /** A condition: an ORM filter expression, or a condition from `fns`. */
-export type Condition = AnyExpression | FunctionCondition;
+export type Condition =
+  | AnyExpression
+  | Expression<{ codecId: string; nullable: boolean; many?: never }>;
 
 /** What a `where` callback may return: a filter, or a condition from `fns`. */
-export type WhereCallbackResult = WhereArg | FunctionCondition;
+export type WhereCallbackResult<CT extends Record<string, { readonly input: unknown }>> =
+  | WhereArg
+  | FunctionCondition<CT>;
 
 type IsBooleanCodec<
   CodecId,
@@ -818,9 +830,14 @@ export type OrmRawSqlTag = (
 ) => OrmRawSqlBuilder;
 
 /** `fns.and` and `fns.or` in the ORM: they also take ORM conditions, such as `p.title.ilike(...)`. */
-export type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown }>> = (
-  ...conditions: (AnyExpression | CodecExpression<'pg/bool@1', boolean, CT>)[]
-) => FunctionCondition;
+export type OrmLogicalFunction<CT extends Record<string, { readonly input: unknown }>> = <
+  T extends (AnyExpression | CodecExpression<BooleanCodecId<CT>, boolean, CT>)[],
+>(
+  ...conditions: T
+) => FunctionCondition<
+  CT,
+  [Extract<T[number], AnyExpression>] extends [never] ? OperandsNullable<T[number]> : true
+>;
 
 /** The SQL query builder's functions over the given codec types and query operations, as the ORM's callbacks receive them. */
 export type OrmFunctionsOf<
@@ -2102,7 +2119,7 @@ export type RelationMutationFilter<
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
       tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult)
+    ) => WhereCallbackResult<ExtractCodecTypes<TContract>>)
   | ShorthandWhereFilter<TContract, NsId & DomainNamespaceId<TContract>, ModelName>;
 
 export type RelationMutationUpdateAllData<
