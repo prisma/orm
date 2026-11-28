@@ -3,7 +3,7 @@
 // without running the full publish-time version-stamp pipeline.
 
 import {
-  givesEveryPackageTheRootVersion,
+  ignoresLevels,
   releaseOfRootVersion,
 } from '../packages/0-shared/publish-surface/src/release-plan.ts';
 
@@ -54,7 +54,7 @@ export function rewriteWorkspaceDepsByPlan(
   packageJson: MutablePackageJson,
   rule: PlanSpecifierRule,
 ): void {
-  const exact = givesEveryPackageTheRootVersion(releaseOfRootVersion(rule.rootVersion));
+  const exact = ignoresLevels(releaseOfRootVersion(rule.rootVersion));
   for (const field of DEP_FIELDS) {
     const deps = packageJson[field];
     if (!deps) continue;

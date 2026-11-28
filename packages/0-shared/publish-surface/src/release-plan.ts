@@ -132,7 +132,7 @@ export function levelViolations(
 export function planRelease(input: ReleasePlanInput): ReleasePlan {
   const names = Object.keys(input.current);
   checkInput(input, names);
-  if (givesEveryPackageTheRootVersion(input)) return rootVersionPlan(input, names);
+  if (ignoresLevels(input)) return rootVersionPlan(input, names);
   const versions = levelVersions(input, names);
   const plan: Record<string, PlannedPackage> = {};
   for (const name of names) {
@@ -145,13 +145,13 @@ export function planRelease(input: ReleasePlanInput): ReleasePlan {
   return plan;
 }
 
-/** Whether every package of the release is at the root version: on the release candidates and in a development build. */
-export function givesEveryPackageTheRootVersion(root: ReleaseLine): boolean {
+/** Whether the release gives every package the root version and exact ranges, whatever its level: on the release candidates and in a development build. */
+export function ignoresLevels(root: ReleaseLine): boolean {
   return root.line === 'release-candidates' || root.dev !== undefined;
 }
 
 function rootVersionPlan(input: ReleasePlanInput, names: readonly string[]): ReleasePlan {
-  const version = rootVersionOf(input);
+  const version = formatRootVersion(input);
   const tag = input.line === 'release-candidates' ? 'latest' : 'dev';
   return Object.fromEntries(
     names.map((name) => [
@@ -165,7 +165,7 @@ function rootVersionPlan(input: ReleasePlanInput, names: readonly string[]): Rel
   );
 }
 
-function rootVersionOf(root: RootRelease): string {
+function formatRootVersion(root: RootRelease): string {
   if (root.line === 'release-candidates') {
     return `${root.release.major}.${root.release.minor}.0-rc.${root.rcCounter}`;
   }

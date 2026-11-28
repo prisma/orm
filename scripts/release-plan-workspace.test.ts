@@ -243,7 +243,7 @@ describe('a dry run of set-version and the publish planning on a copy of the man
       );
       assert.ok(
         belowGa,
-        `no package is below GA at ${later}, so no published package sorts first with a version that is not a root version`,
+        `no package is below GA at ${later}, so no published package can sort first with a version that is not a root version. That case can no longer happen, so delete this test`,
       );
       renameSync(join(dir, belowGa[0]), join(dir, PUBLISHED_DIR, 'aaa-below-ga'));
       assert.deepEqual(planWorkspaceThrough(dir, target), planWorkspaceThrough(rootDir, target));

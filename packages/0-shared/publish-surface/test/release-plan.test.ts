@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   firstVersionOfMinor,
   formatVersion,
-  givesEveryPackageTheRootVersion,
+  ignoresLevels,
   type Level,
   type PackageKind,
   parseVersion,
@@ -745,7 +745,7 @@ describe('releaseOfRootVersion', () => {
   );
 });
 
-describe('givesEveryPackageTheRootVersion', () => {
+describe('ignoresLevels', () => {
   it.each([
     ['8.0.0-rc.26', true],
     ['8.0.1-dev.2', true],
@@ -753,7 +753,7 @@ describe('givesEveryPackageTheRootVersion', () => {
     ['8.0.1', false],
     ['8.1.0', false],
   ])('for %s is %s', (version, expected) => {
-    expect(givesEveryPackageTheRootVersion(releaseOfRootVersion(version))).toBe(expected);
+    expect(ignoresLevels(releaseOfRootVersion(version))).toBe(expected);
   });
 });
 
