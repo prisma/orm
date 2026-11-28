@@ -139,7 +139,7 @@ export type ShellName =
  * `projects/reduce-exported-apis/audit.md` gives the reason for each.
  */
 const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
-  { package: '@internal/contract', entry: 'contract', subpaths: ['enum-accessor', 'types'] },
+  { package: '@internal/contract', entry: 'contract', subpaths: ['types'] },
   { package: '@internal/framework-components', entry: 'components', subpaths: ['runtime'] },
   {
     package: '@internal/vite-plugin-contract-emit',
