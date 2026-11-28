@@ -1,0 +1,1476 @@
+[
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "scripts/seed.ts",
+    "line": 35,
+    "code": "TS2339",
+    "message": "Property 'toISOString' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/db.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/utils/defined' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/utils/defined; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 17,
+    "code": "TS2339",
+    "message": "Property 'authorId' does not exist on type 'FieldAccessor<ModelToDocShape<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, string>, ModelNestedShape<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 19,
+    "code": "TS2339",
+    "message": "Property 'createdAt' does not exist on type 'FieldAccessor<ModelToDocShape<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, string>, ModelNestedShape<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/queries.ts",
+    "line": 26,
+    "code": "TS2339",
+    "message": "Property '_id' does not exist on type 'FieldAccessor<ModelToDocShape<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, string>, ModelNestedShape<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 4,
+    "code": "TS18048",
+    "message": "'orm.users' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 4,
+    "code": "TS4111",
+    "message": "Property 'users' comes from an index signature, so it must be accessed with ['users'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 27,
+    "code": "TS18048",
+    "message": "'orm.posts' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 27,
+    "code": "TS4111",
+    "message": "Property 'posts' comes from an index signature, so it must be accessed with ['posts'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 27,
+    "code": "TS2345",
+    "message": "Argument of type '\"article\"' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 28,
+    "code": "TS18048",
+    "message": "'orm.posts' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 28,
+    "code": "TS4111",
+    "message": "Property 'posts' comes from an index signature, so it must be accessed with ['posts'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 28,
+    "code": "TS2345",
+    "message": "Argument of type '\"tutorial\"' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 35,
+    "code": "TS4111",
+    "message": "Property 'id' comes from an index signature, so it must be accessed with ['id'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 43,
+    "code": "TS4111",
+    "message": "Property 'id' comes from an index signature, so it must be accessed with ['id'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 50,
+    "code": "TS4111",
+    "message": "Property 'id' comes from an index signature, so it must be accessed with ['id'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 61,
+    "code": "TS4111",
+    "message": "Property 'id' comes from an index signature, so it must be accessed with ['id'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 69,
+    "code": "TS4111",
+    "message": "Property 'id' comes from an index signature, so it must be accessed with ['id'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "src/seed.ts",
+    "line": 77,
+    "code": "TS4111",
+    "message": "Property 'id' comes from an index signature, so it must be accessed with ['id'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "test/leaderboard.test.ts",
+    "line": 52,
+    "code": "TS2339",
+    "message": "Property 'name' does not exist on type 'StoredModelRow<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, string>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-blog-leaderboard",
+    "file": "test/leaderboard.test.ts",
+    "line": 53,
+    "code": "TS2339",
+    "message": "Property 'toISOString' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/app/PostList.tsx",
+    "line": 42,
+    "code": "TS7030",
+    "message": "Not all code paths return a value.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/app/PostList.tsx",
+    "line": 52,
+    "code": "TS7006",
+    "message": "Parameter 'p' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/app/PostList.tsx",
+    "line": 53,
+    "code": "TS7006",
+    "message": "Parameter 'p' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/app/PostList.tsx",
+    "line": 61,
+    "code": "TS7006",
+    "message": "Parameter 'post' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/app/UserList.tsx",
+    "line": 25,
+    "code": "TS7006",
+    "message": "Parameter 'user' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "src/server.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/utils/simplify-deep' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/utils/simplify-deep; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/cache-middleware.test.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/adapter/runtime' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/adapter/runtime; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/cache-middleware.test.ts",
+    "line": 4,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/driver/runtime' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/driver/runtime; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/enum-value-set.types.test-d.ts",
+    "line": 11,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/contract/enum-accessor' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/contract/enum-accessor; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/manual-migration.test.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/adapter/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/adapter/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/manual-migration.test.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/driver/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/driver/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "mongo-demo",
+    "file": "test/manual-migration.test.ts",
+    "line": 5,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/target/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/target/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "multi-extension-monorepo",
+    "file": "packages/audit/src/control.ts",
+    "line": 26,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/components/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/components/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "multi-extension-monorepo",
+    "file": "packages/feature-flags/src/control.ts",
+    "line": 15,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/components/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/components/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "multi-extension-monorepo",
+    "file": "test/e2e.integration.test.ts",
+    "line": 60,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/components/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/components/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/app/ContractView.test.tsx",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/components/ir' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/components/ir; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/app/ContractView.test.tsx",
+    "line": 4,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/extensions/engagement-stats.ts",
+    "line": 23,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/relational-core/aggregate-descriptor-registry' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/aggregate-descriptor-registry; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/extensions/engagement-stats.ts",
+    "line": 24,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/extensions/engagement-stats.ts",
+    "line": 52,
+    "code": "TS7031",
+    "message": "Binding element 'expr' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/connect-post-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/create-post-connect-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/create-post-with-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/disconnect-post-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/find-similar-posts.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/get-post-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/get-tag-posts.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/get-user-profile.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/contract-view-data-type.test.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/components/ir' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/components/ir; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/contract-view-data-type.test.ts",
+    "line": 4,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/demo-dx.types.test.ts",
+    "line": 11,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/contract/enum-accessor' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/contract/enum-accessor; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 148,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'Inverted<ExpectAny<any>>' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 149,
+    "code": "TS2344",
+    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: id, Actual: number\" | \"Expected: literal string: id, Actual: ...\" | \"Expected: literal string: title, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: id, Actual: number\" | \"Expected: literal string: id, Actual: ...\" | \"Expected: literal string: title, Actual: string\" | ... 31 more ... | \"Expected: literal string: viewCount, Actual: ...\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 151,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 175,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | \"Expected: literal string: body, Actual: string\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 178,
+    "code": "TS2344",
+    "message": "Type '\"user\" | PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: user, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'. Type '\"user\"' is not assignable to type '\"Expected: literal string: id, Actual: string\" | \"Expected: literal string: title, Actual: string\" | \"Expected: literal string: user, Actual: string\" | \"Expected: literal string: createdAt, Actual: string\" | ... 7 more ... | \"Expected: literal string: viewCount, Actual: string\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 199,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 201,
+    "code": "TS2344",
+    "message": "Type 'Ordered<Filtered<PostLibrary>>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. Types of property 'after' are incompatible. Type '(id: string) => PostLibrary & HasWhere & HasOrderBy' is not assignable to type '\"Expected: function, Actual: function\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 202,
+    "code": "TS2344",
+    "message": "Type 'Ordered<Filtered<PostLibrary>>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. Types of property 'after' are incompatible. Type '(id: string) => PostLibrary & HasWhere & HasOrderBy' is not assignable to type '\"Expected: function, Actual: function\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 203,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 209,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 209,
+    "code": "TS2769",
+    "message": "No overload matches this call. Overload 1 of 2, '(this: HasOrderBy, cursorValues: Partial<Record<string, unknown>>): HasOrderBy', gave the following error. The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'HasOrderBy'. Type 'undefined' is not assignable to type 'HasTypeState<{ readonly hasOrderBy: true; }>'. Overload 2 of 2, '(this: HasOrderBy & HasNoUniqueFilter, cursorValues: Partial<Record<string, unknown>>): HasOrderBy', gave the following error. The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'HasOrderBy & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasOrderBy & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasOrderBy'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 210,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 210,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'HasWhere & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasWhere & HasNoUniqueFilter'. Type 'undefined' is not assignable to type 'HasWhere'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 211,
+    "code": "TS2344",
+    "message": "Type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' does not satisfy the constraint 'HasRow<unknown>'. Type 'undefined' is not assignable to type 'HasRow<unknown>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 211,
+    "code": "TS2344",
+    "message": "Type 'PostKey' does not satisfy the constraint '\"Expected: literal string: id, Actual: never\" | \"Expected: literal string: title, Actual: never\" | \"Expected: literal string: createdAt, Actual: never\" | \"Expected: literal string: body, Actual: never\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: never\"'. Type '\"id\"' is not assignable to type '\"Expected: literal string: id, Actual: never\" | \"Expected: literal string: title, Actual: never\" | \"Expected: literal string: createdAt, Actual: never\" | \"Expected: literal string: body, Actual: never\" | ... 6 more ... | \"Expected: literal string: viewCount, Actual: never\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 212,
+    "code": "TS2344",
+    "message": "Type 'unknown' does not satisfy the constraint 'HasRow<unknown>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 212,
+    "code": "TS2344",
+    "message": "Type '{ id: string; title: string; user: { kind: \"admin\" | \"user\"; email: string; id: string; displayName: string; createdAt: { readonly epochMilliseconds: number; readonly epochNanoseconds: bigint; ... 11 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; address: { ...; } | null; }; }' does not satisfy the constraint '\"Expected: ..., Actual: boolean\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 236,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 13,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/relational-core/query-lane-context' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/query-lane-context; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 32,
+    "code": "TS18048",
+    "message": "'client.public' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 32,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 32,
+    "code": "TS18048",
+    "message": "'client.public.Post' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 32,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 32,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 33,
+    "code": "TS2345",
+    "message": "Argument of type '\"user\"' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS2722",
+    "message": "Cannot invoke an object which is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS18048",
+    "message": "'client.fragment' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'OrmNamespace<Contract<SqlStorage<string>>, NoCollectionClasses, string>' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS4111",
+    "message": "Property 'fragment' comes from an index signature, so it must be accessed with ['fragment'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 40,
+    "code": "TS18048",
+    "message": "'client.public' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 40,
+    "code": "TS18048",
+    "message": "'client.public.Post' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 40,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 40,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 43,
+    "code": "TS2722",
+    "message": "Cannot invoke an object which is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 43,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'OrmNamespace<Contract<SqlStorage<string>>, NoCollectionClasses, string>' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 43,
+    "code": "TS4111",
+    "message": "Property 'fragment' comes from an index signature, so it must be accessed with ['fragment'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 43,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 44,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 48,
+    "code": "TS2722",
+    "message": "Cannot invoke an object which is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 48,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'OrmNamespace<Contract<SqlStorage<string>>, NoCollectionClasses, string>' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 48,
+    "code": "TS4111",
+    "message": "Property 'fragment' comes from an index signature, so it must be accessed with ['fragment'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 48,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 49,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 62,
+    "code": "TS18048",
+    "message": "'client.public' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 62,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>> | undefined' is not assignable to method's 'this' of type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource & HasTypeState<{ readonly nsId: string; }>'. Type 'undefined' is not assignable to type 'FragmentSource'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 62,
+    "code": "TS18048",
+    "message": "'client.public.Post' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 62,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 62,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS2722",
+    "message": "Cannot invoke an object which is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS4111",
+    "message": "Property 'fullTextMatches' comes from an index signature, so it must be accessed with ['fullTextMatches'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 64,
+    "code": "TS4111",
+    "message": "Property 'post_search' comes from an index signature, so it must be accessed with ['post_search'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 65,
+    "code": "TS2722",
+    "message": "Cannot invoke an object which is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 65,
+    "code": "TS4111",
+    "message": "Property 'fullTextRank' comes from an index signature, so it must be accessed with ['fullTextRank'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 65,
+    "code": "TS4111",
+    "message": "Property 'post_search' comes from an index signature, so it must be accessed with ['post_search'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 298,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 298,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 298,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 299,
+    "code": "TS18048",
+    "message": "'posts' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 299,
+    "code": "TS2339",
+    "message": "Property 'filtered' does not exist on type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 300,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 300,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 300,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 301,
+    "code": "TS18048",
+    "message": "'posts' is possibly 'undefined'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 301,
+    "code": "TS2339",
+    "message": "Property 'byId' does not exist on type 'Collection<Contract<SqlStorage<string>>, string, DefaultModelRow<Contract<SqlStorage<string>>, string, string>, WithNsId<...>>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 302,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 302,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 302,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 303,
+    "code": "TS2532",
+    "message": "Object is possibly 'undefined'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 304,
+    "code": "TS4111",
+    "message": "Property 'public' comes from an index signature, so it must be accessed with ['public'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 304,
+    "code": "TS4111",
+    "message": "Property 'Post' comes from an index signature, so it must be accessed with ['Post'].",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 306,
+    "code": "TS2345",
+    "message": "Argument of type '\"user\"' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/repositories.integration.test.ts",
+    "line": 4,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/runtime.offline.integration.test.ts",
+    "line": 6,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
+    "file": "test/database.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mariadb/driver/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mariadb/driver/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "test/database.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mysql/driver/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mysql/driver/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/connect-post-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/create-post-connect-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/create-post-with-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/disconnect-post-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/get-post-tags.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/get-tag-posts.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/orm-client/get-user-posts.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-sqlite/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-sqlite/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "app/checkout/checkout-form.tsx",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/contract/enum-accessor' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/contract/enum-accessor; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "app/checkout/checkout-form.tsx",
+    "line": 4,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/utils/casts' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/utils/casts; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/manual-migration.test.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/adapter/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/adapter/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/manual-migration.test.ts",
+    "line": 3,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/driver/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/driver/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/manual-migration.test.ts",
+    "line": 5,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/target/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/target/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/migration-chain.test.ts",
+    "line": 6,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/adapter/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/adapter/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/migration-chain.test.ts",
+    "line": 7,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/driver/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/driver/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/migration-chain.test.ts",
+    "line": 8,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/family/schema-verify' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/family/schema-verify; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/migration-chain.test.ts",
+    "line": 10,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/target/control' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/target/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/migration.test.ts",
+    "line": 1,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mongo/family/ir' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-mongo/family/ir; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "supabase",
+    "file": "test/real-supabase.acceptance.test.ts",
+    "line": 23,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-postgres/utils/structured-error' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards @prisma/orm-postgres/utils/structured-error; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "supabase",
+    "file": "test/real-supabase.acceptance.test.ts",
+    "line": 293,
+    "code": "TS18046",
+    "message": "'e' is of type 'unknown'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  }
+]
