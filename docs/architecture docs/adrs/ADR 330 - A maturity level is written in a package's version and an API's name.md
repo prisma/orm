@@ -204,7 +204,7 @@ The version carries no level, so that it sorts before every level word:
 8.3.0  <  8.4.0-dev.3  <  8.4.0-ea.0  <  8.4.0-rc.0  <  8.4.0
 ```
 
-So no range written on a version of a release accepts a development build. A range on a plain version accepts no pre-release (fact 2). A range on `8.4.0-ea.0` accepts nothing below `8.4.0-ea.0`, and `8.4.0-dev.3` sorts below it.
+So no range written on a version of a release accepts a development build numbered this way. Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception: they sort above later release candidates, and a range such as `^8.0.0-rc.25` still accepts them. A range on a plain version accepts no pre-release (fact 2). A range on `8.4.0-ea.0` accepts nothing below `8.4.0-ea.0`, and `8.4.0-dev.3` sorts below it.
 
 To try a development build, a user installs every one of our packages in the application with the tag `dev`. That normally gives one build, but not always. The build counter is read from one package's `dev` tag, and the publish script counts a version already on the registry as published. So after a development publish fails part-way, the next build can reuse its number, and packages at the same version can hold code from different commits. A development build is for trying a change, not a guaranteed set.
 

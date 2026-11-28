@@ -59,7 +59,7 @@ A level change edits these files in one pull request:
 | `packages/0-shared/publish-surface/test/levels.test.ts` | The level it pins for the package. |
 | `packages/0-shared/publish-surface/test/release-plan-packages.test.ts` | The expected versions and ranges `AT_8_0_1` and `AT_8_1_0`, which it computes from the real levels. |
 
-A GA package may depend only on packages of ours that are GA. So raising the MySQL facade, `@prisma/orm-mysql`, to GA means raising `@prisma/orm-target-mysql` to GA in the same pull request. In the same way, lowering a package below GA means lowering every package that depends on it, which is possible only before release 8.0, because a GA package never goes down within Prisma 8. The plan refuses a change that breaks this rule, and names both packages.
+A GA package may depend only on packages of ours that are GA. So raising the MySQL facade, `@prisma/orm-mysql`, to GA means raising `@prisma/orm-target-mysql` to GA in the same pull request. In the same way, lowering a package means lowering every package that depends on it and is above its new level. If one of those is GA, that is possible only before release 8.0, because a GA package never goes down within Prisma 8. The plan refuses a change that breaks this rule, and names both packages.
 
 ### Until release 8.0
 
