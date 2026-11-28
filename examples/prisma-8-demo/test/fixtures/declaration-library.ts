@@ -1,3 +1,4 @@
+import type { ExecutionContext } from '@prisma/orm-family-sql/relational-core/query-lane-context';
 import { field, type } from '@prisma/orm-postgres/contract-builder';
 import type { Runtime } from '@prisma/orm-postgres/family-runtime';
 import {
@@ -10,7 +11,6 @@ import {
   orderByField,
   orm,
 } from '@prisma/orm-postgres/orm-client';
-import type { ExecutionContext } from '@prisma/orm-postgres/relational-core/query-lane-context';
 import { websearchToTsquery } from '@prisma/orm-postgres/target/full-text';
 import type { Contract } from '../../src/prisma/contract.d';
 

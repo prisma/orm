@@ -1,7 +1,7 @@
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
+import type { SqlDriver } from '@prisma/orm-family-sql/relational-core/ast';
 import { sql } from '@prisma/orm-postgres/builder/runtime';
 import type { Runtime, SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
-import type { SqlDriver } from '@prisma/orm-postgres/relational-core/ast';
 import postgres from '@prisma/orm-postgres/runtime';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';

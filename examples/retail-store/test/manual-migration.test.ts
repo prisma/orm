@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { MongoControlAdapterImpl } from '@prisma/orm-mongo/adapter/control';
-import mongoControlDriver from '@prisma/orm-mongo/driver/control';
 import type { MongoContract } from '@prisma/orm-mongo/family-contract';
-import { deserializeMongoOps, MongoMigrationRunner } from '@prisma/orm-mongo/target/control';
+import { MongoControlAdapterImpl } from '@prisma/orm-target-mongo/adapter/control';
+import mongoControlDriver from '@prisma/orm-target-mongo/driver/control';
+import { deserializeMongoOps, MongoMigrationRunner } from '@prisma/orm-target-mongo/target/control';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';

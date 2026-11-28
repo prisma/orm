@@ -1,4 +1,4 @@
-import { MongoContractView } from '@prisma/orm-mongo/family/ir';
+import { MongoContractView } from '@prisma/orm-family-mongo/family/ir';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '../src/contract';
 import contractJson from '../src/contract.json' with { type: 'json' };

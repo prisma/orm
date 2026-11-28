@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import mysqlControlDriver from '@prisma/orm-mysql/driver/control';
+import mysqlControlDriver from '@prisma/orm-target-mysql/driver/control';
 
 export interface TestDatabase {
   readonly url: string;

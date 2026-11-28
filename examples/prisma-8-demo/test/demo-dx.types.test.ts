@@ -8,7 +8,6 @@
  */
 
 import type { ResultType } from '@prisma/orm-postgres/components/runtime';
-import type { EnumMemberNames, EnumValues } from '@prisma/orm-postgres/contract/enum-accessor';
 import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types';
 import { expectTypeOf, test } from 'vitest';
 import { ormClientGetUserProfile, type UserProfile } from '../src/orm-client/get-user-profile';
@@ -59,14 +58,14 @@ test('emitted contract: db.enums.public.Priority yields literal types through th
   expectTypeOf<Values[2]>().toEqualTypeOf<2>();
 });
 
-test('emitted contract: EnumValues<Priority> resolves to the literal value union via emitted contract', () => {
+test('emitted contract: an enum accessor’s values resolve to the literal value union', () => {
   type Priority = typeof db.enums.public.Priority;
-  expectTypeOf<EnumValues<Priority>>().toEqualTypeOf<0 | 1 | 2>();
+  expectTypeOf<Priority['values'][number]>().toEqualTypeOf<0 | 1 | 2>();
 });
 
-test('emitted contract: EnumMemberNames<Priority> resolves to the literal name union via emitted contract', () => {
+test('emitted contract: an enum accessor’s names resolve to the literal name union', () => {
   type Priority = typeof db.enums.public.Priority;
-  expectTypeOf<EnumMemberNames<Priority>>().toEqualTypeOf<'Low' | 'High' | 'Urgent'>();
+  expectTypeOf<Priority['names'][number]>().toEqualTypeOf<'Low' | 'High' | 'Urgent'>();
 });
 
 test('emitted models constant and Models namespace name the same type, and an ORM include equals Shape', () => {
