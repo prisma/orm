@@ -15,7 +15,7 @@ Seven slices, one pull request each, in this order. PostgreSQL comes first becau
 | 3. Commands read the policies from the database's configuration | Not started. Design with the operator first |
 | 4. Rename the concept from "marker" to "signature" | Not started |
 | 5. SQLite, MySQL, MariaDB and MongoDB | Not started |
-| 6. Prisma Studio reads the new names | [prisma/studio#1606](https://github.com/prisma/studio/pull/1606) merged on 2026-11-27 and released in Studio 0.36.0, which reads `_prisma`; a second Studio release reads `prisma`, and Console then needs that one (`prisma/pdp-control-plane`) then needs that Studio release |
+| 6. Prisma Studio reads the new names | [prisma/studio#1606](https://github.com/prisma/studio/pull/1606) (released in Studio 0.36.0) read `_prisma`; [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`. Its release must come before the ORM release, and Console (`prisma/pdp-control-plane`) then moves to it |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename

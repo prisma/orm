@@ -1,6 +1,6 @@
 # Design: bring Prisma's own database tables up to date in each release
 
-The design for Prisma's own database tables, as agreed on 2026-11-25. It is project 7 of the Prisma 8 compatibility plan and implements that policy's rule for database records (the plan and the policy are in `projects/ga-compatibility/` on the branch `ga-compatibility`). What building it has changed is in [amendments.md](amendments.md), which wins where the two differ.
+The design for Prisma's own database tables, as agreed on 2026-11-25. It is project 7 of the Prisma 8 compatibility plan and implements that policy's rule for database records (the plan and the policy are in `projects/ga-compatibility/` on the branch `ga-compatibility`). What building it has changed is in [amendments.md](amendments.md), which wins where the two differ. In particular, the names in sections 6 and 8 lost their leading underscore (amendments section 13): the schema is `prisma` and the other targets' tables are `prisma_signatures`, `prisma_config` and `prisma_ledger`.
 
 Prisma keeps tables for itself in a user's database: the marker, which records the contract the database matches; the ledger, which lists the migrations applied; and the contract table.
 
