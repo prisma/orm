@@ -95,10 +95,11 @@
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
 ./migration: everything from @prisma/orm-target-sqlite/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
-./relational-core/expression: everything from @prisma/orm-family-sql/relational-core/expression
 ./runtime: class SqliteRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: export IsolationLevel = sqliteIsolationLevels from @prisma/orm-target-sqlite/target/runtime
 ./runtime: export default = function sqlite<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: SqliteOptions<TContract, TCollections>): SqliteClient<TContract, TCollections>
+./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
+./runtime: export param from @prisma/orm-family-sql/relational-core/expression
 ./runtime: interface SqliteClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface SqliteClient, required method close(): Promise<void>
 ./runtime: interface SqliteClient, required method connect(bindingInput?: { readonly path: string; }): Promise<Runtime>

@@ -68,7 +68,6 @@
     "./migration-tools/io": "./dist/migration-tools__io.mjs",
     "./migration-tools/spaces": "./dist/migration-tools__spaces.mjs",
     "./orm-client": "./dist/orm-client.mjs",
-    "./relational-core/expression": "./dist/relational-core__expression.mjs",
     "./runtime": "./dist/runtime.mjs",
     "./static": "./dist/static.mjs",
     "./target/codec-ids": "./dist/target__codec-ids.mjs",

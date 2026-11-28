@@ -197,16 +197,14 @@ function facadeReexports(options: {
 }
 
 /**
- * The SQL family's query surfaces, republished by every SQL facade.
- *
- * `relational-core/expression` carries `param`, which an application uses to
- * give a raw SQL value its codec, such as a `Date` written to a MySQL
- * `datetime` column.
+ * The SQL family's query surfaces, republished by every SQL facade. `param`,
+ * which gives a raw SQL value its codec, is re-exported by each facade's own
+ * `runtime` rather than forwarding `relational-core/expression`, which holds
+ * 54 names to give an application one.
  */
 const SQL_QUERY_REEXPORTS: readonly ShellReexportMapping[] = [
   { package: '@internal/sql-orm-client', entry: 'orm-client', subpaths: ['.'] },
   { package: '@internal/sql-builder', entry: 'builder', subpaths: ['runtime', 'types'] },
-  { package: '@internal/sql-relational-core', entry: 'relational-core', subpaths: ['expression'] },
 ];
 
 /**

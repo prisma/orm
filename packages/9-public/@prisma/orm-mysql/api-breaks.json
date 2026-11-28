@@ -1069,5 +1069,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/types`."
+  },
+  {
+    "path": "./relational-core/expression",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `param` from `./runtime`, which re-exports it, and any other name from `@prisma/orm-family-sql/relational-core/expression`."
   }
 ]

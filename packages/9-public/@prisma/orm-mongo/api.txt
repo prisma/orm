@@ -82,6 +82,7 @@
 ./query-ast/execution: everything from @prisma/orm-family-mongo/query-ast/execution
 ./query-builder: everything from @prisma/orm-family-mongo/query-builder
 ./runtime: export default = function mongo<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(options: MongoOptions<TContract>): MongoClient<TContract>
+./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
 ./runtime: export type MongoBinding from @prisma/orm-target-mongo/driver/runtime
 ./runtime: interface MongoClient, readonly required property context: MongoExecutionContext<TContract>
 ./runtime: interface MongoClient, readonly required property contract: TContract

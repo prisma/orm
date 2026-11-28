@@ -226,13 +226,14 @@
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
 ./migration: everything from @prisma/orm-target-postgres/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
-./relational-core/expression: everything from @prisma/orm-family-sql/relational-core/expression
 ./runtime: class Ea_PostgresRuntimeImpl, protected required method getListDecoder(): PostgresListDecoder_2
 ./runtime: class Ea_PostgresRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const isPgClient: (pg: Client | Pool) => pg is Client
 ./runtime: const isPgPool: (pg: Client | Pool) => pg is Pool
 ./runtime: export IsolationLevel = postgresIsolationLevels from @prisma/orm-target-postgres/target/runtime
 ./runtime: export default = function postgres<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: PostgresOptions<TContract, TCollections> & PostgresStackProvides<TContract>): PostgresClient<TContract, TCollections>
+./runtime: export isStructuredError from @prisma/orm-framework/utils/structured-error
+./runtime: export param from @prisma/orm-family-sql/relational-core/expression
 ./runtime: export type InteractiveTransactionsCapability from @prisma/orm-family-sql/runtime
 ./runtime: export type PostgresFullTextMethods from @prisma/orm-target-postgres/target/full-text
 ./runtime: function buildNamespacedNativeEnums(storage: SqlStorage, domain: Contract['domain']): Record<string, Record<string, EnumAccessor>>

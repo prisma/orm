@@ -49,9 +49,10 @@
 ./migration: everything from @prisma/orm-target-mysql/target/migration
 ./migration: export Migration from @prisma/orm-target-mariadb/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
-./relational-core/expression: everything from @prisma/orm-family-sql/relational-core/expression
 ./runtime: export IsolationLevel from @prisma/orm-mysql/runtime
 ./runtime: export default = const mariadb: MysqlClientFactory<MariadbTargetId>
+./runtime: export isStructuredError from @prisma/orm-mysql/runtime
+./runtime: export param from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbBindingInput = MysqlBindingInput from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbPoolOptions = MysqlPoolOptions from @prisma/orm-mysql/runtime
 ./runtime: export type MariadbRuntime = MysqlRuntime from @prisma/orm-mysql/runtime
