@@ -1,0 +1,61 @@
+---
+changes:
+  - id: extension-code-reads-required-capabilities
+    summary: |
+      A contract of every database, MongoDB included, stores what it requires as `requiredCapabilities` in place of `capabilities`, with each key prefixed by who provides it: `conn.interactiveTransactions` for the connection, and `db.` for every other key. Extension code that reads `contract.capabilities` reads `contract.requiredCapabilities`: `contract.capabilities.sql.returning` becomes `contract.requiredCapabilities.db.returning`, and `contract.capabilities.postgres.distinctOn` becomes `contract.requiredCapabilities.db.distinctOn`. A contract built by hand, such as one in a test, renames its field and keys the same way. `computeProfileHash` from `@prisma/orm-framework/contract/hashing` takes `requiredCapabilities` in place of `capabilities`. `mysqlAdapterCapabilities`, `mariadbAdapterCapabilities`, `sqliteAdapterCapabilities`, `lockOptionCapabilities` and `lockStrengthCapabilities` group their flags under `db` and `conn` too.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\bcontract\s*(?:\?\.|\.)\s*capabilities\b'
+        - '\.capabilities\s*(?:\?\.|\.)\s*(?:sql|postgres)\b|\.capabilities\s*(?:\?\.)?\[\s*[''"](?:sql|postgres)\b'
+        - '\bcapabilities[''"]?\s*:\s*\{\s*[''"]?(?:sql|postgres)[''"]?\s*:'
+        - '\bcomputeProfileHash\s*\('
+        - '\b(?:(?:mysql|mariadb|sqlite)AdapterCapabilities|lockOptionCapabilities|lockStrengthCapabilities)\b'
+  - id: extension-stored-contract-needs-the-upgrade-script
+    summary: |
+      This release refuses to read a `contract.json` or migration snapshot that a release candidate wrote, for every database, with `CONTRACT.VALIDATION_FAILED`, because it stores `capabilities`. Run the `contract-hash-inputs` script of this release on the extension package and then `prisma contract emit`, as the `contract-hash-inputs` instructions say, and publish the rewritten files. For PostgreSQL, see also the `capabilities-by-database-version` instructions.
+    detection:
+      glob: "**/contract.json"
+      matches:
+        - '(?<![\s\S])(?![\s\S]*"requiredCapabilities")(?![\s\S]*"target"\s*:\s*"postgres")(?=[\s\S]*"targetFamily")[\s\S]*"capabilities"\s*:'
+---
+
+# A contract stores what it requires as `requiredCapabilities`
+
+These changes apply to an extension for any database. The `capabilities-by-database-version` instructions of this release cover what else changes for PostgreSQL.
+
+## `extension-code-reads-required-capabilities`
+
+A contract used to store the capabilities it requires as `capabilities`, each key in the namespace of its vocabulary: `sql.` for a key the SQL databases share and `postgres.` for PostgreSQL's own. It now stores them as `requiredCapabilities`, each key in the namespace of who provides it: `conn.` for the connection, whose only key is `conn.interactiveTransactions`, and `db.` for every other key, which the database provides. A MongoDB contract's list stays empty, under its new name.
+
+Change code that reads the list:
+
+| Before | After |
+| --- | --- |
+| `contract.capabilities` | `contract.requiredCapabilities` |
+| `contract.capabilities.sql.returning` | `contract.requiredCapabilities.db.returning` |
+| `contract.capabilities.postgres.distinctOn` | `contract.requiredCapabilities.db.distinctOn` |
+| `contract.capabilities.sql.interactiveTransactions` | `contract.requiredCapabilities.conn.interactiveTransactions` |
+| `computeProfileHash({ target, targetFamily, capabilities })` | `computeProfileHash({ target, targetFamily, requiredCapabilities })` |
+
+A contract built by hand, not emitted, such as a JSON object in a test, renames its field and its keys the same way:
+
+```json
+"requiredCapabilities": {
+  "db": { "returning": true, "jsonAgg": true },
+  "conn": { "interactiveTransactions": true }
+}
+```
+
+A namespace other than `db` and `conn` is refused when the contract is read, with `CONTRACT.VALIDATION_FAILED`.
+
+These capability sets group their flags the same way, so code that reads them changes its namespace, for example `lockOptionCapabilities.nowait.sql.lockNowait` becomes `lockOptionCapabilities.nowait.db.lockNowait`:
+
+- `mysqlAdapterCapabilities` from `@prisma/orm-target-mysql/adapter`, `mariadbAdapterCapabilities` from `@prisma/orm-target-mariadb/adapter` and `sqliteAdapterCapabilities` from `@prisma/orm-target-sqlite/adapter`, which now also list `conn.interactiveTransactions`.
+- `lockOptionCapabilities` and `lockStrengthCapabilities` from `@prisma/orm-family-sql/relational-core`.
+
+## `extension-stored-contract-needs-the-upgrade-script`
+
+The extension's emitted `contract.json` and each migration snapshot under `migrations/snapshots/<hash>/` that a release candidate wrote store `capabilities`. This release refuses to read such a file, for every database, with `CONTRACT.VALIDATION_FAILED`, naming the `contract-hash-inputs` upgrade script. Applications cannot load an extension whose bundled contract still stores `capabilities`.
+
+Follow the `contract-hash-inputs` instructions of this release on the extension package: their script renames the field and the keys in every contract and snapshot, and in the type of the list in the `contract.d.ts` beside each, and they then have you run `prisma contract emit`. Publish the rewritten files.
