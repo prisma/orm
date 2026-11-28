@@ -73,7 +73,7 @@ Built in [slice-rc-users-keep-working.md](slice-rc-users-keep-working.md) so tha
 - **Not stopgap, although nearby:** `contract-entry-nodes.ts`, `default-required-capability-lists.ts`, `RequiredCapabilitiesList` and `configModule`, which `init` uses.
 - **Tests and fixtures.** `test/e2e/framework/test/release-candidate-project.test.ts` with `fixtures/release-candidate/`.
 - **Docs.** The section "Projects on a release candidate keep working" in the capabilities decision record, the matching parts of `docs/reference/capabilities.md`, the facade README and the error reference entry `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`.
-- **An upgrade instruction for `8.0`** that says the list is now required and a contract emitted by a release candidate must be emitted again.
+- **An upgrade instruction for `8.0`** that says the list is now required. A contract source that leaves it out must add it, with the line the warning already printed. A stored contract needs nothing more by then: the one-time upgrade script already rewrote it.
 
 ## Must not be lost
 
