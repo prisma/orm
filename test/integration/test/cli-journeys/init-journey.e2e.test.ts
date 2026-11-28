@@ -13,7 +13,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { importDefinePrismaConfigFromEngine } from '../utils/engine-config-import';
 import { type DatabaseHandle, spinUpDatabaseForCell } from './init-journey/database-handles';
 import {
   ALL_CELLS,
@@ -257,7 +256,6 @@ async function runFullJourney(cell: CellId): Promise<JourneyContext> {
       migrationApply: null,
     };
   }
-  importDefinePrismaConfigFromEngine(project.dir);
 
   // After this point we own a database handle and a temp project
   // directory. If any awaited setup step throws before we return the
