@@ -7,6 +7,7 @@ import { assertDescriptorSelfConsistency } from '@internal/migration-tools/space
 import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
+import { PRISMA_TABLES_SCHEMA } from '../src/core/prisma-tables';
 import postgresTargetDescriptor from '../src/exports/control';
 
 /** Within a major version, a migration after the first may only add, and provides no invariant: an earlier release of the same major version keeps using a database a later one brought further, and an invariant on the row is how a later major version tells an earlier one to stop. */
@@ -28,9 +29,9 @@ function prismaTablesSpace() {
 }
 
 describe("the Postgres target's contract space for Prisma's own tables", () => {
-  it('describes the tables signatures, config, ledger and contract in schema _prisma', () => {
+  it('describes the tables signatures, config, ledger and contract in schema prisma', () => {
     const { storage } = prismaTablesSpace().contractJson as Contract<SqlStorage>;
-    const prismaNamespace = storage.namespaces[PRISMA_SPACE_ID] as {
+    const prismaNamespace = storage.namespaces[PRISMA_TABLES_SCHEMA] as {
       readonly entries: { readonly table: Record<string, unknown> };
     };
     expect(Object.keys(prismaNamespace.entries.table).sort()).toEqual([

@@ -18,9 +18,9 @@ async function dropDatabase() {
     await client.query('CREATE SCHEMA public');
     console.log('✔ Dropped and recreated public schema');
 
-    await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+    await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
     await client.query('DROP SCHEMA IF EXISTS prisma_contract CASCADE');
-    console.log('✔ Dropped the _prisma and prisma_contract schemas');
+    console.log('✔ Dropped the prisma and prisma_contract schemas');
 
     console.log('\nDatabase reset complete');
   } catch (error) {

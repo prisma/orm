@@ -52,7 +52,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
   beforeEach(async () => {
     await driver.query('drop schema if exists prisma_contract cascade');
-    await driver.query('drop schema if exists _prisma cascade');
+    await driver.query('drop schema if exists prisma cascade');
   }, testTimeout);
 
   function apply() {
@@ -68,7 +68,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
   async function schemas(): Promise<readonly string[]> {
     const result = await driver.query<{ name: string }>(
-      `select nspname as name from pg_namespace where nspname in ('_prisma', 'prisma_contract') order by 1`,
+      `select nspname as name from pg_namespace where nspname in ('prisma', 'prisma_contract') order by 1`,
     );
     return result.rows.map((row) => row.name);
   }
@@ -83,19 +83,19 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
   async function signatures() {
     const result = await driver.query<{ space: string; core_hash: string; invariants: string }>(
-      'select space, core_hash, invariants::text as invariants from _prisma.signatures order by space',
+      'select space, core_hash, invariants::text as invariants from prisma.signatures order by space',
     );
     return result.rows;
   }
 
   async function recordedPolicies(): Promise<readonly unknown[]> {
-    const result = await driver.query<{ policies: unknown }>('select policies from _prisma.config');
+    const result = await driver.query<{ policies: unknown }>('select policies from prisma.config');
     return result.rows.map((row) => row.policies);
   }
 
   async function ledger() {
     const result = await driver.query<{ space: string; migration_name: string }>(
-      'select space, migration_name from _prisma.ledger order by id',
+      'select space, migration_name from prisma.ledger order by id',
     );
     return result.rows;
   }
@@ -106,7 +106,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     }
   }
 
-  it('creates schema _prisma with its tables and its own rows on a fresh database', {
+  it('creates schema prisma with its tables and its own rows on a fresh database', {
     timeout: testTimeout,
   }, async () => {
     const result = await apply();
@@ -114,11 +114,11 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(result.ok && result.value.outcome).toBe('applied');
     expect({
       schemas: await schemas(),
-      tables: await tablesIn('_prisma'),
+      tables: await tablesIn('prisma'),
       signatures: await signatures(),
       ledger: await ledger(),
     }).toEqual({
-      schemas: ['_prisma'],
+      schemas: ['prisma'],
       tables: ['config', 'contract', 'ledger', 'signatures'],
       signatures: [{ space: '_prisma', core_hash: headHash, invariants: '{}' }],
       ledger: [{ space: '_prisma', migration_name: firstMigration?.dirName }],
@@ -135,11 +135,11 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(result.ok && result.value.outcome).toBe('applied');
     expect({
       schemas: await schemas(),
-      tables: await tablesIn('_prisma'),
+      tables: await tablesIn('prisma'),
       signatures: await signatures(),
       ledger: await ledger(),
     }).toEqual({
-      schemas: ['_prisma'],
+      schemas: ['prisma'],
       tables: ['config', 'contract', 'ledger', 'signatures'],
       signatures: [
         { space: '_prisma', core_hash: headHash, invariants: '{}' },
@@ -169,11 +169,11 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
     const signed = await driver.query<{ space: string; profile_hash: string; signed_at: string }>(
       `select space, profile_hash, to_char(signed_at at time zone 'UTC', 'YYYY-MM-DD') as signed_at
-       from _prisma.signatures where space <> '_prisma' order by space`,
+       from prisma.signatures where space <> '_prisma' order by space`,
     );
     expect(result.ok && result.value.outcome).toBe('applied');
     expect({
-      tables: await tablesIn('_prisma'),
+      tables: await tablesIn('prisma'),
       signatures: await signatures(),
       signed: signed.rows,
       policies: await recordedPolicies(),
@@ -199,7 +199,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
     await apply();
 
-    expect({ tables: await tablesIn('_prisma'), policies: await recordedPolicies() }).toEqual({
+    expect({ tables: await tablesIn('prisma'), policies: await recordedPolicies() }).toEqual({
       tables: ['config', 'contract', 'ledger', 'signatures'],
       policies: [],
     });
@@ -308,7 +308,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
         summary:
           'Table "prisma_contract"."marker" cannot be dropped while function public.count_markers(prisma_contract.marker[]), function public.latest_marker() and view public.marker_report depend on it.',
         why: expect.stringContaining(
-          'then create them again over "_prisma"."signatures" once the command has run.',
+          'then create them again over "prisma"."signatures" once the command has run.',
         ),
         dependents: [
           { kind: 'function', name: 'public.count_markers(prisma_contract.marker[])' },
@@ -358,29 +358,29 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
-    await driver.query('create schema _prisma');
-    await driver.query('create table _prisma.kept (id int)');
+    await driver.query('create schema prisma');
+    await driver.query('create table prisma.kept (id int)');
 
     expect(await failureMessage()).toContain(
-      'Schema "_prisma" must be empty while schema "prisma_contract" exists.',
+      'Schema "prisma" must be empty while schema "prisma_contract" exists.',
     );
-    expect({ schemas: await schemas(), tables: await tablesIn('_prisma') }).toEqual({
-      schemas: ['_prisma', 'prisma_contract'],
+    expect({ schemas: await schemas(), tables: await tablesIn('prisma') }).toEqual({
+      schemas: ['prisma', 'prisma_contract'],
       tables: ['kept'],
     });
   });
 
-  it('drops an empty _prisma beside the schema of a release candidate, then renames', {
+  it('drops an empty prisma beside the schema of a release candidate, then renames', {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
-    await driver.query('create schema _prisma');
+    await driver.query('create schema prisma');
 
     const result = await apply();
 
     expect(result.ok && result.value.outcome).toBe('applied');
     expect({ schemas: await schemas(), signatures: await signatures() }).toEqual({
-      schemas: ['_prisma'],
+      schemas: ['prisma'],
       signatures: [
         { space: '_prisma', core_hash: headHash, invariants: '{}' },
         { space: 'app', core_hash: 'app-hash', invariants: '{app:invariant}' },
@@ -388,21 +388,21 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
-  it('stops at the check that _prisma is empty, and changes nothing, when _prisma holds only a function', {
+  it('stops at the check that prisma is empty, and changes nothing, when prisma holds only a function', {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
-    await driver.query('create schema _prisma');
-    await driver.query("create function _prisma.kept() returns int language sql as 'select 1'");
+    await driver.query('create schema prisma');
+    await driver.query("create function prisma.kept() returns int language sql as 'select 1'");
 
     expect(await failureMessage()).toContain(
-      'Schema "_prisma" must be empty while schema "prisma_contract" exists.',
+      'Schema "prisma" must be empty while schema "prisma_contract" exists.',
     );
     const functions = await driver.query<{ name: string }>(
-      "select proname as name from pg_proc where pronamespace = '_prisma'::regnamespace",
+      "select proname as name from pg_proc where pronamespace = 'prisma'::regnamespace",
     );
     expect({ schemas: await schemas(), functions: functions.rows }).toEqual({
-      schemas: ['_prisma', 'prisma_contract'],
+      schemas: ['prisma', 'prisma_contract'],
       functions: [{ name: 'kept' }],
     });
   });
@@ -423,20 +423,20 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     }
   }
 
-  it('stops, saying what it needs, when an empty _prisma beside the schema of a release candidate is owned by another role', {
+  it('stops, saying what it needs, when an empty prisma beside the schema of a release candidate is owned by another role', {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
     await giveReleaseCandidateTablesTo('prisma_migrator');
-    await driver.query('create schema _prisma authorization prisma_rc_owner');
+    await driver.query('create schema prisma authorization prisma_rc_owner');
 
     const message = await failureMessageAs('prisma_migrator');
 
     expect(message).toContain(
-      'The role that runs this command must have the privileges of the role that owns schema "_prisma"',
+      'The role that runs this command must have the privileges of the role that owns schema "prisma"',
     );
-    expect(message).toContain('ALTER SCHEMA "_prisma" OWNER TO <migrating role>');
-    expect(await schemas()).toEqual(['_prisma', 'prisma_contract']);
+    expect(message).toContain('ALTER SCHEMA "prisma" OWNER TO <migrating role>');
+    expect(await schemas()).toEqual(['prisma', 'prisma_contract']);
   });
 
   /** The development server records every DDL statement in its own schema, so a role that is not a superuser needs access to it to change the schema at all. */
@@ -450,12 +450,12 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     );
   }
 
-  it('drops an empty _prisma the role owns beside the schema of a release candidate, then renames, when the role owns the old schema and its tables', {
+  it('drops an empty prisma the role owns beside the schema of a release candidate, then renames, when the role owns the old schema and its tables', {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
     await giveReleaseCandidateTablesTo('prisma_migrator');
-    await driver.query('create schema _prisma authorization prisma_migrator');
+    await driver.query('create schema prisma authorization prisma_migrator');
     const { rows } = await driver.query<{ name: string }>('select current_database() as name');
     const database = `"${rows[0]?.name}"`;
     await driver.query(`grant create on database ${database} to prisma_migrator`);
@@ -472,8 +472,8 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     }
 
     expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
-    expect({ schemas: await schemas(), tables: await tablesIn('_prisma') }).toEqual({
-      schemas: ['_prisma'],
+    expect({ schemas: await schemas(), tables: await tablesIn('prisma') }).toEqual({
+      schemas: ['prisma'],
       tables: ['config', 'contract', 'ledger', 'signatures'],
     });
   });
@@ -526,7 +526,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
     const keptRows = (await schemas()).includes('prisma_contract')
       ? 'select space from prisma_contract.marker'
-      : "select space from _prisma.signatures where space <> '_prisma'";
+      : "select space from prisma.signatures where space <> '_prisma'";
     expect({
       code: result.ok ? result.value.outcome : result.failure.code,
       message: result.ok ? undefined : result.failure.message,
@@ -535,7 +535,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     }).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: expect.stringContaining(
-        'Row-level security must not hide any row of table "prisma_contract"."marker" from the role that runs this command, because this migration copies its rows into "_prisma"."signatures" and "_prisma"."config" and then drops it, so a row it cannot read would be lost. The role owns the table, as the checks before this one require, so it can turn off forced row-level security on it with ALTER TABLE "prisma_contract"."marker" NO FORCE ROW LEVEL SECURITY. Or run the command once as a role that bypasses row-level security and also owns the schema and its tables.',
+        'Row-level security must not hide any row of table "prisma_contract"."marker" from the role that runs this command, because this migration copies its rows into "prisma"."signatures" and "prisma"."config" and then drops it, so a row it cannot read would be lost. The role owns the table, as the checks before this one require, so it can turn off forced row-level security on it with ALTER TABLE "prisma_contract"."marker" NO FORCE ROW LEVEL SECURITY. Or run the command once as a role that bypasses row-level security and also owns the schema and its tables.',
       ),
       schemas: ['prisma_contract'],
       markers: [{ space: 'app' }],
@@ -557,7 +557,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
       signatures: await appSignatures(),
     }).toEqual({
       outcome: 'applied',
-      schemas: ['_prisma'],
+      schemas: ['prisma'],
       signatures: [{ space: 'app', core_hash: 'app-hash', invariants: '{app:invariant}' }],
     });
   });
@@ -584,30 +584,30 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
       signatures: await appSignatures(),
     }).toEqual({
       outcome: 'applied',
-      schemas: ['_prisma'],
+      schemas: ['prisma'],
       signatures: [{ space: 'app', core_hash: 'app-hash', invariants: '{app:invariant}' }],
     });
   });
 
-  it('stops before moving, saying what a non-owner can do, when row-level security hides rows of a marker table already in _prisma', {
+  it('stops before moving, saying what a non-owner can do, when row-level security hides rows of a marker table already in prisma', {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
-    await driver.query('alter schema prisma_contract rename to _prisma');
-    await driver.query('alter schema _prisma owner to prisma_migrator');
-    await driver.query('alter table _prisma.marker enable row level security');
-    await driver.query('grant select on _prisma.marker to prisma_migrator');
+    await driver.query('alter schema prisma_contract rename to prisma');
+    await driver.query('alter schema prisma owner to prisma_migrator');
+    await driver.query('alter table prisma.marker enable row level security');
+    await driver.query('grant select on prisma.marker to prisma_migrator');
 
     const result = await applyAsMigrator();
 
     expect({
       code: result.ok ? result.value.outcome : result.failure.code,
       message: result.ok ? undefined : result.failure.message,
-      markers: (await driver.query('select space from _prisma.marker')).rows,
+      markers: (await driver.query('select space from prisma.marker')).rows,
     }).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: expect.stringContaining(
-        'Row-level security must not hide any row of table "_prisma"."marker" from the role that runs this command, because this migration copies its rows into "_prisma"."signatures" and "_prisma"."config" and then drops it, so a row it cannot read would be lost. A role that owns the table can turn off forced row-level security on it with ALTER TABLE "_prisma"."marker" NO FORCE ROW LEVEL SECURITY, then run the command. A role that does not own the table can do neither that nor the drop, so run the command as the table\'s owner, or as a role that bypasses row-level security and also owns the table.',
+        'Row-level security must not hide any row of table "prisma"."marker" from the role that runs this command, because this migration copies its rows into "prisma"."signatures" and "prisma"."config" and then drops it, so a row it cannot read would be lost. A role that owns the table can turn off forced row-level security on it with ALTER TABLE "prisma"."marker" NO FORCE ROW LEVEL SECURITY, then run the command. A role that does not own the table can do neither that nor the drop, so run the command as the table\'s owner, or as a role that bypasses row-level security and also owns the table.',
       ),
       markers: [{ space: 'app' }],
     });
@@ -625,17 +625,17 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
   }, async () => {
     await createReleaseCandidateTables();
     await giveReleaseCandidateTablesTo('prisma_migrator');
-    await driver.query('alter schema prisma_contract rename to _prisma');
+    await driver.query('alter schema prisma_contract rename to prisma');
     for (const sql of [
       ...executeOf('_prisma.create-table.signatures'),
       ...executeOf('_prisma.create-table.config'),
     ]) {
       await driver.query(sql);
     }
-    await driver.query('alter table _prisma.signatures owner to prisma_migrator');
-    await driver.query('alter table _prisma.config owner to prisma_migrator');
-    await driver.query('alter table _prisma.marker enable row level security');
-    await driver.query('alter table _prisma.marker force row level security');
+    await driver.query('alter table prisma.signatures owner to prisma_migrator');
+    await driver.query('alter table prisma.config owner to prisma_migrator');
+    await driver.query('alter table prisma.marker enable row level security');
+    await driver.query('alter table prisma.marker force row level security');
 
     await allowDevelopmentServerLog('grant', 'to');
     await driver.query('begin');
@@ -654,10 +654,10 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
 
     expect({
       failure: failure instanceof Error ? failure.message : failure,
-      markers: (await driver.query('select space from _prisma.marker')).rows,
+      markers: (await driver.query('select space from prisma.marker')).rows,
     }).toEqual({
       failure: expect.stringContaining(
-        'Row-level security must not hide any row of table "_prisma"."marker" from the role that runs this command',
+        'Row-level security must not hide any row of table "prisma"."marker" from the role that runs this command',
       ),
       markers: [{ space: 'app' }],
     });
@@ -710,7 +710,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     const result = await apply();
 
     expect(result.ok && result.value.outcome).toBe('applied');
-    expect({ tables: await tablesIn('_prisma'), signatures: await signatures() }).toEqual({
+    expect({ tables: await tablesIn('prisma'), signatures: await signatures() }).toEqual({
       tables: ['config', 'contract', 'ledger', 'signatures'],
       signatures: [
         { space: '_prisma', core_hash: headHash, invariants: '{}' },
@@ -728,7 +728,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     await apply();
 
     const stored = await driver.query<{ core_hash: string; contract_json: unknown }>(
-      'select core_hash, contract_json from _prisma.contract',
+      'select core_hash, contract_json from prisma.contract',
     );
     expect(stored.rows).toEqual([{ core_hash: 'app-hash', contract_json: { kept: true } }]);
   });
@@ -753,32 +753,32 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(await schemas()).toEqual(['prisma_contract']);
   });
 
-  it('names the table in _prisma, and no release, when a table there has another form', {
+  it('names the table in the schema prisma, and no release, when a table there has another form', {
     timeout: testTimeout,
   }, async () => {
-    await driver.query('create schema _prisma');
-    await driver.query('create table _prisma.ledger (id int)');
+    await driver.query('create schema prisma');
+    await driver.query('create table prisma.ledger (id int)');
 
     const message = await failureMessage();
 
     expect(message).toContain(
-      'Table "_prisma"."ledger" must have column "id" of type bigint, NOT NULL.',
+      'Table "prisma"."ledger" must have column "id" of type bigint, NOT NULL.',
     );
     expect(message).not.toContain('release candidates');
   });
 
-  it('stops at the column checks, naming the table, when _prisma holds a marker table Prisma did not create', {
+  it('stops at the column checks, naming the table, when prisma holds a marker table Prisma did not create', {
     timeout: testTimeout,
   }, async () => {
-    await driver.query('create schema _prisma');
-    await driver.query('create table _prisma.marker (space text primary key, note text)');
+    await driver.query('create schema prisma');
+    await driver.query('create table prisma.marker (space text primary key, note text)');
 
     const message = await failureMessage();
 
     expect(message).toContain(
-      'Table "_prisma"."marker" must have column "core_hash" of type text, NOT NULL.',
+      'Table "prisma"."marker" must have column "core_hash" of type text, NOT NULL.',
     );
-    expect(await tablesIn('_prisma')).toEqual(['marker']);
+    expect(await tablesIn('prisma')).toEqual(['marker']);
   });
 
   it("stops, saying what it needs, when the role does not own the release candidate's schema", {
@@ -838,10 +838,10 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
   }, async () => {
     await apply();
     await driver.query(
-      "update _prisma.signatures set core_hash = 'later-release' where space = '_prisma'",
+      "update prisma.signatures set core_hash = 'later-release' where space = '_prisma'",
     );
     await driver.query(
-      `insert into _prisma.ledger (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations)
+      `insert into prisma.ledger (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations)
        values ('_prisma', '20270101T0000_later', 'later-hash', $1, 'later-release', '[]'::jsonb)`,
       [headHash],
     );

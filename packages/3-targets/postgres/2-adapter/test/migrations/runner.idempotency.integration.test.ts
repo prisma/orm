@@ -120,13 +120,13 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
       }
 
       const markerCount = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from _prisma.signatures where space = $1',
+        'select count(*)::text as count from prisma.signatures where space = $1',
         ['app'],
       );
       expect(markerCount.rows[0]?.count).toBe('1');
 
       const ledgerRow = await driver!.query<{ operations: unknown }>(
-        'select operations from _prisma.ledger order by id desc limit 1',
+        'select operations from prisma.ledger order by id desc limit 1',
       );
       expect(ledgerRow.rows[0]?.operations).toMatchObject([{ id: 'table.user', execute: [] }]);
     });
@@ -216,7 +216,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Query ledger and verify stored operations JSON did not change
       const ledgerRow = await driver!.query<{ operations: unknown }>(
-        'select operations from _prisma.ledger order by id desc limit 1',
+        'select operations from prisma.ledger order by id desc limit 1',
       );
       const storedOperations = ledgerRow.rows[0]?.operations as Array<{
         id: string;
@@ -285,10 +285,10 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Snapshot ledger count after the init apply.
       const initialLedgerCount = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from _prisma.ledger',
+        'select count(*)::text as count from prisma.ledger',
       );
       const initialSignedAt = await driver!.query<{ signed_at: Date }>(
-        `select signed_at from _prisma.signatures where space = 'app'`,
+        `select signed_at from prisma.signatures where space = 'app'`,
       );
 
       // Self-edge plan with no operations and no new invariants. This is a
@@ -326,13 +326,13 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Ledger count unchanged: no spurious entry for the no-op self-edge.
       const ledgerCountAfter = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from _prisma.ledger',
+        'select count(*)::text as count from prisma.ledger',
       );
       expect(ledgerCountAfter.rows[0]?.count).toBe(initialLedgerCount.rows[0]?.count);
 
       // Signature signed_at unchanged: no churn from the no-op.
       const signedAtAfter = await driver!.query<{ signed_at: Date }>(
-        `select signed_at from _prisma.signatures where space = 'app'`,
+        `select signed_at from prisma.signatures where space = 'app'`,
       );
       expect(signedAtAfter.rows[0]?.signed_at?.toISOString()).toBe(
         initialSignedAt.rows[0]?.signed_at?.toISOString(),

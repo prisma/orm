@@ -2,8 +2,8 @@
  * Prisma's own tables on PostgreSQL, through the commands.
  *
  * A database a release candidate of Prisma 8 set up keeps Prisma's tables in the schema
- * `prisma_contract`. Every command that changes a database renames it to `_prisma`, moves the
- * release candidate's marker rows into `_prisma.signatures` and its policies into `_prisma.config`,
+ * `prisma_contract`. Every command that changes a database renames it to `prisma`, moves the
+ * release candidate's marker rows into `prisma.signatures` and its policies into `prisma.config`,
  * and writes the `_prisma` space's rows before it reads anything; a command that only reads, and a dry run, say an
  * earlier release wrote the tables and change nothing. The release candidate's tables are built
  * from the statements it ran, copied as text, and its rows as it would have written them after
@@ -118,7 +118,7 @@ async function buildReleaseCandidateDatabase(
 async function schemas(connectionString: string): Promise<readonly unknown[]> {
   const result = await sql(
     connectionString,
-    `SELECT nspname AS name FROM pg_namespace WHERE nspname IN ('_prisma', 'prisma_contract') ORDER BY 1`,
+    `SELECT nspname AS name FROM pg_namespace WHERE nspname in ('prisma', 'prisma_contract') ORDER BY 1`,
   );
   return result.rows.map((row) => row['name']);
 }
@@ -126,7 +126,7 @@ async function schemas(connectionString: string): Promise<readonly unknown[]> {
 async function signatures(connectionString: string) {
   const result = await sql(
     connectionString,
-    'SELECT space, core_hash FROM _prisma.signatures ORDER BY space',
+    'SELECT space, core_hash FROM prisma.signatures ORDER BY space',
   );
   return result.rows;
 }
@@ -134,13 +134,13 @@ async function signatures(connectionString: string) {
 async function prismaTables(connectionString: string): Promise<readonly unknown[]> {
   const result = await sql(
     connectionString,
-    `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = '_prisma' ORDER BY 1`,
+    `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'prisma' ORDER BY 1`,
   );
   return result.rows.map((row) => row['name']);
 }
 
 async function recordedPolicies(connectionString: string): Promise<readonly unknown[]> {
-  const result = await sql(connectionString, 'SELECT policies FROM _prisma.config');
+  const result = await sql(connectionString, 'SELECT policies FROM prisma.config');
   return result.rows.map((row) => row['policies']);
 }
 
@@ -166,7 +166,7 @@ async function recordReleaseCandidatePolicies(
 async function ledger(connectionString: string) {
   const result = await sql(
     connectionString,
-    'SELECT space, migration_name, origin_core_hash, destination_core_hash FROM _prisma.ledger ORDER BY id',
+    'SELECT space, migration_name, origin_core_hash, destination_core_hash FROM prisma.ledger ORDER BY id',
   );
   return result.rows;
 }
@@ -237,7 +237,7 @@ withTempDir(({ createTempDir }) => {
           },
         ];
         const expectedState = {
-          schemas: ['_prisma'],
+          schemas: ['prisma'],
           tables: ['config', 'contract', 'ledger', 'signatures'],
           policies: [MIGRATE_ONLY],
           signatures: [
@@ -339,7 +339,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'renames the schema, moves the policy into _prisma.config, and is refused by it',
+      'renames the schema, moves the policy into prisma.config, and is refused by it',
       async () => {
         const { ctx } = await releaseCandidateProject(db.connectionString, createTempDir);
         await recordReleaseCandidatePolicies(db.connectionString, MIGRATE_ONLY);
@@ -355,7 +355,7 @@ withTempDir(({ createTempDir }) => {
           policies: await recordedPolicies(db.connectionString),
           userColumns: await userColumns(db.connectionString),
         }).toEqual({
-          schemas: ['_prisma'],
+          schemas: ['prisma'],
           policies: [MIGRATE_ONLY],
           userColumns: ['email', 'id'],
         });
@@ -383,7 +383,7 @@ withTempDir(({ createTempDir }) => {
           firstLedgerRow: (await ledger(db.connectionString))[0],
           userColumns: await userColumns(db.connectionString),
         }).toEqual({
-          schemas: ['_prisma'],
+          schemas: ['prisma'],
           spaces: [PRISMA_SPACE_ID, 'app'],
           firstLedgerRow: {
             space: 'app',
@@ -413,7 +413,7 @@ withTempDir(({ createTempDir }) => {
           schemas: await schemas(db.connectionString),
           signatures: await signatures(db.connectionString),
         }).toEqual({
-          schemas: ['_prisma'],
+          schemas: ['prisma'],
           signatures: [
             { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: first.to },
@@ -428,7 +428,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      "creates Prisma's tables in _prisma, and later commands find nothing wrong with their row",
+      "creates Prisma's tables in prisma, and later commands find nothing wrong with their row",
       async () => {
         const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
         expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
@@ -442,7 +442,7 @@ withTempDir(({ createTempDir }) => {
             (row) => row['space'] === PRISMA_SPACE_ID,
           ),
         }).toEqual({
-          schemas: ['_prisma'],
+          schemas: ['prisma'],
           spaces: [PRISMA_SPACE_ID, 'app'],
           prismaLedger: [
             {
@@ -482,7 +482,7 @@ withTempDir(({ createTempDir }) => {
           signatures: await signatures(db.connectionString),
         }).toEqual({
           broughtUpToDate: true,
-          schemas: ['_prisma'],
+          schemas: ['prisma'],
           signatures: [
             { space: PRISMA_SPACE_ID, core_hash: PRISMA_TABLES_HEAD },
             { space: 'app', core_hash: first.to },

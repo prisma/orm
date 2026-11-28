@@ -2,7 +2,7 @@
  * A ref's policies declared with `migration ref policy set`, then applied to a PostgreSQL database
  * by a deploy given consent: the command changes only the ref file, so the database takes on the
  * policies only when `db migrate --to <ref> --permit-policy-change` applies them. They are recorded
- * in `_prisma.config`, read back from there, and obeyed by a later `db update`.
+ * in `prisma.config`, read back from there, and obeyed by a later `db update`.
  */
 
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
@@ -98,7 +98,7 @@ withTempDir(({ createTempDir }) => {
             },
           };
           const config = await withClient(connectionString, (client) =>
-            client.query<{ policies: unknown }>('select policies from _prisma.config'),
+            client.query<{ policies: unknown }>('select policies from prisma.config'),
           );
           expect({
             config: config.rows.map((row) => row.policies),

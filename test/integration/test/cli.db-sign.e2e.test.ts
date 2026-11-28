@@ -57,7 +57,7 @@ withTempDir(({ createTempDir }) => {
           // Verify marker was created in database
           await withClient(connectionString, async (client) => {
             const result = await client.query(
-              'select core_hash, profile_hash from _prisma.signatures where space = $1',
+              'select core_hash, profile_hash from prisma.signatures where space = $1',
               ['app'],
             );
             expect(result.rows.length).toBe(1);
@@ -96,10 +96,10 @@ withTempDir(({ createTempDir }) => {
           await withClient(connectionString, async (client) => {
             // Ensure marker table exists (might have been created by sign attempt)
             await client.query(`
-                CREATE SCHEMA IF NOT EXISTS _prisma
+                CREATE SCHEMA IF NOT EXISTS prisma
               `);
             await client.query(`
-                CREATE TABLE IF NOT EXISTS _prisma.signatures (
+                CREATE TABLE IF NOT EXISTS prisma.signatures (
                   space text not null primary key,
                   core_hash text not null,
                   profile_hash text not null,
@@ -108,7 +108,7 @@ withTempDir(({ createTempDir }) => {
                 )
               `);
             const result = await client.query(
-              'select count(*) as count from _prisma.signatures where space = $1',
+              'select count(*) as count from prisma.signatures where space = $1',
               ['app'],
             );
             // Marker should not exist (sign should have failed before writing)

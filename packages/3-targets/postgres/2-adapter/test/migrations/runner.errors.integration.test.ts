@@ -174,7 +174,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       expect(failure.message).toMatch(/does not match plan origin/i);
 
       const markerRow = await driver!.query<{ core_hash: string; profile_hash: string }>(
-        'select core_hash, profile_hash from _prisma.signatures where space = $1',
+        'select core_hash, profile_hash from prisma.signatures where space = $1',
         ['app'],
       );
       expect(markerRow.rows[0]).toMatchObject({
@@ -183,7 +183,7 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       });
 
       const ledgerCount = await driver!.query<{ count: string }>(
-        "select count(*)::text as count from _prisma.ledger where space <> '_prisma'",
+        "select count(*)::text as count from prisma.ledger where space <> '_prisma'",
       );
       expect(ledgerCount.rows[0]?.count).toBe('0');
 

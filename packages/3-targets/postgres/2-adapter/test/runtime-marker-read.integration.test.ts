@@ -30,14 +30,14 @@ describe('runtime readMarker through the Postgres runtime driver', () => {
       await controlDriver.close();
     }
     await driver.execute({
-      sql: `insert into _prisma.signatures (space, core_hash, profile_hash, invariants, signed_at)
+      sql: `insert into prisma.signatures (space, core_hash, profile_hash, invariants, signed_at)
        values ('app', 'core', 'profile', '{inv-1}'::text[], '2026-11-01T00:00:00Z')`,
     });
     return driver;
   }
 
   it(
-    "reads the application space's row of _prisma.signatures",
+    "reads the application space's row of prisma.signatures",
     async () => {
       const driver = await connectWithSignature();
 
@@ -61,7 +61,7 @@ describe('runtime readMarker through the Postgres runtime driver', () => {
   );
 
   it(
-    'reads the signature as a role that may read _prisma.signatures and nothing else of Prisma',
+    'reads the signature as a role that may read prisma.signatures and nothing else of Prisma',
     async () => {
       const database = await createDevDatabase();
       const driver = await createDriver(database.connectionString);
@@ -71,12 +71,12 @@ describe('runtime readMarker through the Postgres runtime driver', () => {
       });
       await createPrismaTables(driver);
       await driver.query(
-        `insert into _prisma.signatures (space, core_hash, profile_hash, invariants)
+        `insert into prisma.signatures (space, core_hash, profile_hash, invariants)
          values ('app', 'core', 'profile', '{}'::text[])`,
       );
       await driver.query('create role signatures_reader nologin');
-      await driver.query('grant usage on schema _prisma to signatures_reader');
-      await driver.query('grant select on _prisma.signatures to signatures_reader');
+      await driver.query('grant usage on schema prisma to signatures_reader');
+      await driver.query('grant select on prisma.signatures to signatures_reader');
       await driver.query('set role signatures_reader');
       const queryable: SqlQueryable = {
         execute: async () => ({ affectedRows: 0 }),

@@ -29,7 +29,7 @@ withTempDir(({ createTempDir }) => {
           await withClient(connectionString, async (client) => {
             await bootstrapPostgresSignMarkerTables(client);
             await client.query(`
-              INSERT INTO _prisma.signatures (space, core_hash, profile_hash)
+              INSERT INTO prisma.signatures (space, core_hash, profile_hash)
               VALUES ('retired-extension', 'retired', 'retired-profile')
               ON CONFLICT (space) DO NOTHING
             `);

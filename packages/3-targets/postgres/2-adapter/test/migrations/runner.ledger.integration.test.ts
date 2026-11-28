@@ -62,9 +62,9 @@ async function readLedgerRows(driver: PostgresControlDriver): Promise<LedgerRow[
     `select l.space, l.migration_name, l.migration_hash, l.origin_core_hash,
       l.destination_core_hash, l.operations,
       ca.contract_json, cb.contract_json as origin_contract_json
-     from _prisma.ledger l
-     left join _prisma.contract ca on ca.core_hash = l.destination_core_hash
-     left join _prisma.contract cb on cb.core_hash = l.origin_core_hash
+     from prisma.ledger l
+     left join prisma.contract ca on ca.core_hash = l.destination_core_hash
+     left join prisma.contract cb on cb.core_hash = l.origin_core_hash
      where l.space <> '_prisma'
      order by l.id`,
   );
@@ -73,11 +73,11 @@ async function readLedgerRows(driver: PostgresControlDriver): Promise<LedgerRow[
 
 async function readContractRowHashes(driver: PostgresControlDriver): Promise<string[]> {
   const result = await driver.query<{ core_hash: string }>(
-    `select core_hash from _prisma.contract
+    `select core_hash from prisma.contract
      where core_hash not in (
-       select destination_core_hash from _prisma.ledger where space = '_prisma'
+       select destination_core_hash from prisma.ledger where space = '_prisma'
        union
-       select origin_core_hash from _prisma.ledger
+       select origin_core_hash from prisma.ledger
        where space = '_prisma' and origin_core_hash is not null
      )`,
   );

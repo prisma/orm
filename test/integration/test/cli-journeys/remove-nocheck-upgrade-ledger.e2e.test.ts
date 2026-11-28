@@ -100,20 +100,20 @@ withTempDir(({ createTempDir }) => {
           'contract.prisma': BEFORE_SOURCE,
         });
         await withClient(db.connectionString, async (client) => {
-          await client.query(`DELETE FROM "_prisma"."ledger" WHERE space = 'app'`);
-          await client.query(`DELETE FROM "_prisma"."contract"`);
+          await client.query(`DELETE FROM "prisma"."ledger" WHERE space = 'app'`);
+          await client.query(`DELETE FROM "prisma"."contract"`);
           for (const migration of migrations) {
             await client.query(
-              `INSERT INTO "_prisma"."ledger" (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES ('app', $1, $2, $3, $4, '[]'::jsonb)`,
+              `INSERT INTO "prisma"."ledger" (space, migration_name, migration_hash, origin_core_hash, destination_core_hash, operations) VALUES ('app', $1, $2, $3, $4, '[]'::jsonb)`,
               [migration.name, migration.migrationHash, migration.from ?? 'empty', migration.to],
             );
             await client.query(
-              `INSERT INTO "_prisma"."contract" (core_hash, contract_json) VALUES ($1, $2::jsonb)`,
+              `INSERT INTO "prisma"."contract" (core_hash, contract_json) VALUES ($1, $2::jsonb)`,
               [migration.to, before[`migrations/snapshots/${migration.to}/contract.json`]],
             );
           }
           await client.query(
-            `UPDATE "_prisma"."signatures" SET core_hash = $1 WHERE space = 'app'`,
+            `UPDATE "prisma"."signatures" SET core_hash = $1 WHERE space = 'app'`,
             [head.to],
           );
         });

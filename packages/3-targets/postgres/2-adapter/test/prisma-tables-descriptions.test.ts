@@ -122,6 +122,6 @@ describe("the descriptions of Prisma's own tables", () => {
     expect({
       current: PRISMA_TABLES_SCHEMA,
       releaseCandidate: RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
-    }).toEqual({ current: '_prisma', releaseCandidate: 'prisma_contract' });
+    }).toEqual({ current: 'prisma', releaseCandidate: 'prisma_contract' });
   });
 });

@@ -74,7 +74,7 @@ describe('family instance signSpaces', () => {
 
       await withClient(connectionString, async (client) => {
         // Clean up any existing marker
-        await client.query('drop schema if exists _prisma cascade');
+        await client.query('drop schema if exists prisma cascade');
         // Create schema and table
         await bootstrapPostgresSignMarkerTables(client);
         // Create table matching contract
@@ -147,7 +147,7 @@ describe('family instance signSpaces', () => {
         throw new Error('Connection string not set');
       }
       await withClient(connectionString, async (client) => {
-        await client.query('drop schema if exists _prisma cascade');
+        await client.query('drop schema if exists prisma cascade');
       });
     }, timeouts.spinUpPpgDev);
 
@@ -180,7 +180,7 @@ describe('family instance signSpaces', () => {
           ).rejects.toMatchObject({
             code: 'MIGRATION.PRISMA_TABLES_MISSING',
             message:
-              "Prisma's own tables are missing from this database: _prisma.signatures does not exist.",
+              "Prisma's own tables are missing from this database: prisma.signatures does not exist.",
           });
         } finally {
           await driver.close();
@@ -198,7 +198,7 @@ describe('family instance signSpaces', () => {
 
       await withClient(connectionString, async (client) => {
         // Clean up any existing marker
-        await client.query('drop schema if exists _prisma cascade');
+        await client.query('drop schema if exists prisma cascade');
         // Create schema and table
         await bootstrapPostgresSignMarkerTables(client);
         // Create table matching contract
@@ -286,7 +286,7 @@ describe('family instance signSpaces', () => {
 
         await withClient(connectionString, async (client) => {
           await client.query(
-            `update _prisma.signatures set invariants = $1::text[] where space = 'app'`,
+            `update prisma.signatures set invariants = $1::text[] where space = 'app'`,
             [['email-verified', 'phone-backfill']],
           );
         });
@@ -350,7 +350,7 @@ describe('family instance signSpaces', () => {
           `);
           await client.query(`
             create trigger refuse_extension_marker
-            before insert or update on _prisma.signatures
+            before insert or update on prisma.signatures
             for each row execute function refuse_extension_marker()
           `);
         });
@@ -408,7 +408,7 @@ describe('family instance signSpaces', () => {
 
       await withClient(connectionString, async (client) => {
         // Clean up any existing marker
-        await client.query('drop schema if exists _prisma cascade');
+        await client.query('drop schema if exists prisma cascade');
         // Create schema and table
         await bootstrapPostgresSignMarkerTables(client);
         // Create table matching contract

@@ -41,7 +41,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
   );
 
   it('insertMarker lowers to a plain insert into signatures with DB-side signed_at', async () => {
-    const driver = createCapturingDriver([{ table_schema: '_prisma' }]);
+    const driver = createCapturingDriver([{ table_schema: 'prisma' }]);
     await adapter.insertMarker(driver, 'app', {
       storageHash: 'core',
       profileHash: 'prof',
@@ -49,7 +49,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
 
     const { sql, params } = driver.calls.find((call) => call.sql.startsWith('INSERT'))!;
     expect(sql).toBe(
-      'INSERT INTO "_prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
+      'INSERT INTO "prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
         'VALUES ($1, $2, $3, $4::text[], now())',
     );
     expect(params[0]).toBe('app');
@@ -68,7 +68,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     expect(driver.calls).toHaveLength(1);
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
-      'INSERT INTO "_prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
+      'INSERT INTO "prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at") ' +
         'VALUES ($1, $2, $3, $4::text[], now()) ' +
         'ON CONFLICT ("space") DO UPDATE SET "core_hash" = excluded."core_hash", ' +
         '"profile_hash" = excluded."profile_hash", "signed_at" = now(), "invariants" = excluded."invariants"',
@@ -85,12 +85,12 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     });
 
     expect(driver.calls.map((call) => call.sql.split(' ', 3).join(' '))).toEqual([
-      'INSERT INTO "_prisma"."signatures"',
-      'INSERT INTO "_prisma"."config"',
+      'INSERT INTO "prisma"."signatures"',
+      'INSERT INTO "prisma"."config"',
     ]);
     expect(driver.calls[1]).toEqual({
       sql:
-        'INSERT INTO "_prisma"."config" ("policies") VALUES ($1::jsonb)\n' +
+        'INSERT INTO "prisma"."config" ("policies") VALUES ($1::jsonb)\n' +
         'ON CONFLICT ("id") DO UPDATE SET "policies" = EXCLUDED."policies"',
       params: [JSON.stringify(storedDatabasePolicies(migrateOnly))],
     });
@@ -110,7 +110,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
 
     const update = driver.calls.at(-1)!;
     expect(update.sql).toBe(
-      'UPDATE "_prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
+      'UPDATE "prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
         '"signed_at" = now(), "invariants" = $3::text[] ' +
         'WHERE ("signatures"."space" = $4 AND "signatures"."core_hash" = $5) RETURNING "signatures"."space"',
     );
@@ -128,7 +128,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
 
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
-      'UPDATE "_prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
+      'UPDATE "prisma"."signatures" SET "core_hash" = $1, "profile_hash" = $2, ' +
         '"signed_at" = now() ' +
         'WHERE ("signatures"."space" = $3 AND "signatures"."core_hash" = $4) RETURNING "signatures"."space"',
     );
@@ -150,8 +150,8 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     }).toEqual({
       moved: true,
       unmoved: false,
-      movedWrites: ['UPDATE "_prisma"."signatures" SET', 'INSERT INTO "_prisma"."config"'],
-      unmovedWrites: ['UPDATE "_prisma"."signatures" SET'],
+      movedWrites: ['UPDATE "prisma"."signatures" SET', 'INSERT INTO "prisma"."config"'],
+      unmovedWrites: ['UPDATE "prisma"."signatures" SET'],
     });
   });
 
@@ -169,7 +169,7 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     expect(driver.calls).toHaveLength(1);
     const { sql, params } = driver.calls[0]!;
     expect(sql).toBe(
-      'INSERT INTO "_prisma"."ledger" ("space", "migration_name", "migration_hash", ' +
+      'INSERT INTO "prisma"."ledger" ("space", "migration_name", "migration_hash", ' +
         '"origin_core_hash", "destination_core_hash", "operations") ' +
         'VALUES ($1, $2, $3, $4, $5, $6::jsonb)',
     );
@@ -193,14 +193,14 @@ describe('PostgresControlAdapter signature, policies and ledger write lowering',
     // a rollback cycle revisiting the same contract a no-op.
     const contractUpsert = driver.calls[0]!;
     expect(contractUpsert.sql).toBe(
-      'INSERT INTO "_prisma"."contract" ("core_hash", "contract_json") ' +
+      'INSERT INTO "prisma"."contract" ("core_hash", "contract_json") ' +
         'VALUES ($1, $2::jsonb) ON CONFLICT ("core_hash") DO NOTHING',
     );
     expect(contractUpsert.params[0]).toBe('to');
     expect(contractUpsert.params[1]).toBe(JSON.stringify({ models: ['user', 'post'] }));
 
     const ledgerInsert = driver.calls[1]!;
-    expect(ledgerInsert.sql).toContain('INSERT INTO "_prisma"."ledger"');
+    expect(ledgerInsert.sql).toContain('INSERT INTO "prisma"."ledger"');
     expect(ledgerInsert.sql).not.toContain('RETURNING');
   });
 });

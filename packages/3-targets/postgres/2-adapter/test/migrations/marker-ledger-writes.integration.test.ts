@@ -152,13 +152,11 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
   });
 
   async function recordedPolicies(): Promise<readonly unknown[]> {
-    const result = await driver!.query<{ policies: unknown }>(
-      'select policies from _prisma.config',
-    );
+    const result = await driver!.query<{ policies: unknown }>('select policies from prisma.config');
     return result.rows.map((row) => row.policies);
   }
 
-  it('initMarker records databasePolicies as the one row of _prisma.config, which the application space reads back as meta.policies', {
+  it('initMarker records databasePolicies as the one row of prisma.config, which the application space reads back as meta.policies', {
     timeout: testTimeout,
   }, async () => {
     await adapter.initMarker(driver!, 'app', {
@@ -226,7 +224,7 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     expect({ matched, config: await recordedPolicies() }).toEqual({ matched: false, config: [] });
   });
 
-  it('_prisma.config refuses a second row', { timeout: testTimeout }, async () => {
+  it('prisma.config refuses a second row', { timeout: testTimeout }, async () => {
     await adapter.initMarker(driver!, 'app', {
       storageHash: 'core',
       profileHash: 'prof',
@@ -234,7 +232,7 @@ describe('PostgresControlAdapter signature, policies and ledger writes (end-to-e
     });
 
     await expect(
-      driver!.query(`insert into _prisma.config (id, policies) values (false, '{}'::jsonb)`),
+      driver!.query(`insert into prisma.config (id, policies) values (false, '{}'::jsonb)`),
     ).rejects.toThrow(/config_single_row/);
     expect(await recordedPolicies()).toEqual([MIGRATE_ONLY]);
   });

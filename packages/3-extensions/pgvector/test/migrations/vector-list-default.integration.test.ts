@@ -128,7 +128,7 @@ describe('a vector(3)[] literal default', { concurrent: false }, () => {
     driver = await postgresDriverDescriptor.create(database.connectionString);
     await driver.query('drop schema if exists public cascade');
     await driver.query('drop schema if exists prisma_contract cascade');
-    await driver.query('drop schema if exists _prisma cascade');
+    await driver.query('drop schema if exists prisma cascade');
     await driver.query('create schema public');
     await driver.query('CREATE EXTENSION IF NOT EXISTS vector');
     const prismaTables = await applyInstalledContractSpace({

@@ -71,7 +71,7 @@ describe('executeDbInit', () => {
         familyInstance: {
           ...createMockFamilyInstance(),
           readAllMarkers: async () => new Map([[space, marker]]),
-          markerLocation: '_prisma.marker',
+          markerLocation: 'prisma.marker',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,
         mode: 'apply',

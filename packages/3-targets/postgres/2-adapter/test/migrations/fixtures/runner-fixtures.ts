@@ -98,7 +98,7 @@ export type PostgresControlDriver = Awaited<ReturnType<typeof postgresDriverDesc
 export async function resetDatabase(driver: PostgresControlDriver): Promise<void> {
   await driver.query('drop schema if exists public cascade');
   await driver.query('drop schema if exists prisma_contract cascade');
-  await driver.query('drop schema if exists _prisma cascade');
+  await driver.query('drop schema if exists prisma cascade');
   await driver.query('create schema public');
   await createPrismaTables(driver);
 }

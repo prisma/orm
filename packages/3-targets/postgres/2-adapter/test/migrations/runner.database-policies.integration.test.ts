@@ -139,13 +139,13 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
   }
 
   async function recordedPolicies(): Promise<unknown> {
-    const result = await driver.query<{ policies: unknown }>('select policies from _prisma.config');
+    const result = await driver.query<{ policies: unknown }>('select policies from prisma.config');
     return result.rows[0]?.policies;
   }
 
   async function signedAt(): Promise<string | undefined> {
     const result = await driver.query<{ signed_at: string }>(
-      'select signed_at::text as signed_at from _prisma.signatures where space = $1',
+      'select signed_at::text as signed_at from prisma.signatures where space = $1',
       [APP_SPACE_ID],
     );
     return result.rows[0]?.signed_at;
@@ -155,7 +155,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     return (await familyInstance.readLedger({ driver, space: APP_SPACE_ID })).length;
   }
 
-  it('records the policies in _prisma.config on a first run', {
+  it('records the policies in prisma.config on a first run', {
     timeout: testTimeout,
   }, async () => {
     await applyContract(MIGRATE_ONLY);
@@ -310,7 +310,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     }).toEqual({ started: [], invariants: [], policies: MIGRATE_ONLY });
   });
 
-  it('signs nothing when the policies in _prisma.config moved after the caller checked them, and goes ahead once they hold', {
+  it('signs nothing when the policies in prisma.config moved after the caller checked them, and goes ahead once they hold', {
     timeout: testTimeout,
   }, async () => {
     await applyContract(MIGRATE_ONLY);
@@ -354,11 +354,11 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     });
   });
 
-  it('reports policies in _prisma.config it cannot read under the lock as corrupt, keeping them', {
+  it('reports policies in prisma.config it cannot read under the lock as corrupt, keeping them', {
     timeout: testTimeout,
   }, async () => {
     await applyContract(MIGRATE_ONLY);
-    await driver.query(`UPDATE _prisma.config SET policies = '"strict"'::jsonb`);
+    await driver.query(`UPDATE prisma.config SET policies = '"strict"'::jsonb`);
 
     await expect(
       run([{ plan: selfEdgePlan(), migrationEdges: [] }], {

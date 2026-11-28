@@ -188,7 +188,7 @@ export async function setupTestDatabase<TClient extends TestSqlClient>(
   bootstrapMarkerTables: (client: TClient) => Promise<void>,
 ): Promise<void> {
   await client.query('drop schema if exists prisma_contract cascade');
-  await client.query('drop schema if exists _prisma cascade');
+  await client.query('drop schema if exists prisma cascade');
   await client.query('create schema if not exists public');
 
   await setupFn(client);
@@ -213,7 +213,7 @@ export interface SeedMarkerInput {
  */
 export async function seedTestMarker(client: TestSqlClient, input: SeedMarkerInput): Promise<void> {
   await client.query(
-    `insert into _prisma.signatures (space, core_hash, profile_hash, invariants)
+    `insert into prisma.signatures (space, core_hash, profile_hash, invariants)
      values ($1, $2, $3, $4::text[])`,
     [input.space ?? APP_SPACE_ID, input.storageHash, input.profileHash, input.invariants ?? []],
   );

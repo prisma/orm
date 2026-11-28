@@ -707,7 +707,7 @@ describe('Postgres adapter', () => {
     expect(typeof adapter.profile.readMarker).toBe('function');
   });
 
-  it('readMarker returns no-table when neither _prisma.signatures nor the release-candidate marker table exists', async () => {
+  it('readMarker returns no-table when neither prisma.signatures nor the release-candidate marker table exists', async () => {
     const calls: Array<{ sql: string; params: readonly unknown[] | undefined }> = [];
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -722,7 +722,7 @@ describe('Postgres adapter', () => {
     expect(result).toEqual({ kind: 'no-table' });
     expect(calls).toHaveLength(2);
     expect(calls[0]?.sql).toContain('"information_schema"."tables"');
-    expect(calls[0]?.params).toEqual(['_prisma', 'signatures']);
+    expect(calls[0]?.params).toEqual(['prisma', 'signatures']);
     expect(calls[1]?.sql).toContain('"information_schema"."tables"');
     expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
   });

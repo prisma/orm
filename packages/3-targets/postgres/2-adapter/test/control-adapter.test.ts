@@ -63,7 +63,7 @@ describe('PostgresControlAdapter', () => {
       createPostgresBuiltinCodecLookup(),
       createPostgresBuiltinDataTypeLookup(),
     );
-    expect(adapter.markerLocation).toBe('_prisma.signatures');
+    expect(adapter.markerLocation).toBe('prisma.signatures');
   });
 
   describe('introspect', () => {
@@ -2007,9 +2007,9 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         {
           match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: '_prisma' }],
+          rows: [{ table_schema: 'prisma' }],
         },
-        { match: includes('"_prisma"."signatures"'), rows: [] },
+        { match: includes('"prisma"."signatures"'), rows: [] },
       ]);
       await expect(adapter.readMarker(driver, 'app')).resolves.toBeNull();
     });
@@ -2022,10 +2022,10 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         {
           match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: '_prisma' }],
+          rows: [{ table_schema: 'prisma' }],
         },
         {
-          match: includes('"_prisma"."signatures"'),
+          match: includes('"prisma"."signatures"'),
           rows: [{ ...validSignatureRow, invariants: ['inv-1', 'inv-2'] }],
         },
       ]);
@@ -2053,10 +2053,10 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         {
           match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: '_prisma' }],
+          rows: [{ table_schema: 'prisma' }],
         },
         {
-          match: includes('"_prisma"."signatures"'),
+          match: includes('"prisma"."signatures"'),
           rows: [{ ...validSignatureRow, invariants: '{inv-a}' }],
         },
       ]);
@@ -2081,10 +2081,10 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         {
           match: includes('"information_schema"."tables"'),
-          rows: [{ table_schema: '_prisma' }],
+          rows: [{ table_schema: 'prisma' }],
         },
         {
-          match: includes('"_prisma"."signatures"'),
+          match: includes('"prisma"."signatures"'),
           rows: [{ ...validSignatureRow, invariants: null }],
         },
       ]);
@@ -2099,7 +2099,7 @@ describe('PostgresControlAdapter', () => {
           meta: { space: 'app' },
         });
         expect(envelope.why).toContain('expected raw text for a Postgres array, got object');
-        expect(JSON.stringify(envelope)).toContain('_prisma.signatures');
+        expect(JSON.stringify(envelope)).toContain('prisma.signatures');
         expect(structured.cause).toBeInstanceOf(TypeError);
         expect((structured.cause as Error).message).toContain(
           'expected raw text for a Postgres array, got object',
@@ -2118,7 +2118,7 @@ describe('PostgresControlAdapter', () => {
         targetId: 'postgres',
         query: async <Row = Record<string, unknown>>(sql: string) => {
           if (sql.includes('"information_schema"."tables"')) {
-            return { rows: [{ table_schema: '_prisma' }] as unknown as Row[] };
+            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
           throw new Error('permission denied for table marker');
         },
@@ -2143,7 +2143,7 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         { match: includes('"information_schema"."tables"'), rows: [{ '?column?': 1 }] },
         {
-          match: includes('"_prisma"."signatures"'),
+          match: includes('"prisma"."signatures"'),
           rows: [
             {
               space: 'app',
@@ -2168,7 +2168,7 @@ describe('PostgresControlAdapter', () => {
       const driver = createMockDriver([
         { match: includes('"information_schema"."tables"'), rows: [{ '?column?': 1 }] },
         {
-          match: includes('"_prisma"."signatures"'),
+          match: includes('"prisma"."signatures"'),
           rows: [
             {
               space: 'app',
@@ -2191,7 +2191,7 @@ describe('PostgresControlAdapter', () => {
     });
   });
 
-  describe('the policies in _prisma.config', () => {
+  describe('the policies in prisma.config', () => {
     const policies = { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } };
 
     function signatureRow(space: string, rowPolicies: unknown) {
@@ -2222,9 +2222,9 @@ describe('PostgresControlAdapter', () => {
             };
           }
           if (sql.includes('"information_schema"')) {
-            return { rows: [{ table_schema: '_prisma' }] as unknown as Row[] };
+            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
-          if (sql.includes('"_prisma"."signatures"')) {
+          if (sql.includes('"prisma"."signatures"')) {
             signatureReads.push(sql);
             return { rows: rows as unknown as Row[] };
           }
@@ -2247,7 +2247,7 @@ describe('PostgresControlAdapter', () => {
 
       expect({ meta: record?.meta, joinsConfig: signatureReads[0] }).toEqual({
         meta: { policies },
-        joinsConfig: expect.stringContaining('LEFT JOIN "_prisma"."config"'),
+        joinsConfig: expect.stringContaining('LEFT JOIN "prisma"."config"'),
       });
     });
 
@@ -2307,7 +2307,7 @@ describe('PostgresControlAdapter', () => {
       }).toEqual({
         app: { policies },
         extension: {},
-        joinsConfig: expect.stringContaining('LEFT JOIN "_prisma"."config"'),
+        joinsConfig: expect.stringContaining('LEFT JOIN "prisma"."config"'),
       });
     });
 
@@ -2341,7 +2341,7 @@ describe('PostgresControlAdapter', () => {
             return { rows: [{ readable: true, filtered: false }] as unknown as Row[] };
           }
           if (sql.includes('"information_schema"')) {
-            return { rows: [{ table_schema: '_prisma' }] as unknown as Row[] };
+            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
           return {
             rows: [
@@ -2369,7 +2369,7 @@ describe('PostgresControlAdapter', () => {
           expect.stringContaining('"information_schema"."tables"'),
           expect.stringContaining('pg_catalog.pg_attribute'),
           expect.stringContaining('pg_catalog.row_security_active'),
-          'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants", "config"."policies" AS "policies", "config"."policies" IS NOT NULL AS "config_row" FROM "_prisma"."signatures" LEFT JOIN "_prisma"."config" ON true',
+          'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants", "config"."policies" AS "policies", "config"."policies" IS NOT NULL AS "config_row" FROM "prisma"."signatures" LEFT JOIN "prisma"."config" ON true',
         ],
       });
     });
@@ -2389,7 +2389,7 @@ describe('PostgresControlAdapter', () => {
             };
           }
           if (sql.includes('"information_schema"')) {
-            return { rows: [{ table_schema: '_prisma' }] as unknown as Row[] };
+            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
           return {
             rows: [
@@ -2420,12 +2420,12 @@ describe('PostgresControlAdapter', () => {
         ownStatements: [
           expect.stringContaining('"information_schema"."tables"'),
           expect.stringContaining('pg_catalog.pg_attribute'),
-          'SELECT "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "_prisma"."signatures" WHERE "signatures"."space" = $1',
+          'SELECT "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures" WHERE "signatures"."space" = $1',
         ],
         allStatements: [
           expect.stringContaining('"information_schema"."tables"'),
           expect.stringContaining('pg_catalog.pg_attribute'),
-          'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "_prisma"."signatures"',
+          'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures"',
         ],
       });
     });

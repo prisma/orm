@@ -37,7 +37,7 @@ describe("PostgresMigrationRunner on a database without Prisma's own tables", {
 
   beforeEach(async () => {
     await driver.query('drop schema if exists prisma_contract cascade');
-    await driver.query('drop schema if exists _prisma cascade');
+    await driver.query('drop schema if exists prisma cascade');
     await driver.query('drop table if exists public.ran');
   }, testTimeout);
 
@@ -101,7 +101,7 @@ describe("PostgresMigrationRunner on a database without Prisma's own tables", {
     }).toEqual({
       code: 'MIGRATION.PRISMA_TABLES_MISSING',
       message:
-        "Prisma's own tables are missing from this database: _prisma.signatures, _prisma.config, _prisma.ledger and _prisma.contract do not exist.",
+        "Prisma's own tables are missing from this database: prisma.signatures, prisma.config, prisma.ledger and prisma.contract do not exist.",
       why: expect.stringContaining(
         'call bringPrismaSpaceUpToDate on the control client, or, without the control client, applyInstalledContractSpace from @prisma/orm-toolchain/migration-tools/spaces',
       ),
@@ -112,12 +112,12 @@ describe("PostgresMigrationRunner on a database without Prisma's own tables", {
 
   it('names only the tables that are missing', { timeout: testTimeout }, async () => {
     await createPrismaTables(driver);
-    await driver.query('drop table _prisma.config');
+    await driver.query('drop table prisma.config');
 
     const result = await runAppPlan();
 
     expect({ message: result.assertNotOk().message, ran: await ranTableExists() }).toEqual({
-      message: "Prisma's own tables are missing from this database: _prisma.config does not exist.",
+      message: "Prisma's own tables are missing from this database: prisma.config does not exist.",
       ran: false,
     });
   });

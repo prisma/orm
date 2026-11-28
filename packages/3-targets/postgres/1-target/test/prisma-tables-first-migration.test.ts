@@ -4,7 +4,7 @@ import metadata from '../migrations/20261126T1200_create_prisma_tables/migration
   type: 'json',
 };
 import ops from '../migrations/20261126T1200_create_prisma_tables/ops.json' with { type: 'json' };
-import endContract from '../migrations/snapshots/3e3fe1bcd6f092d5ff575bf3bfe9b2fe5020a50a9c25071879df08299c689ce7/contract.json' with {
+import endContract from '../migrations/snapshots/ffe352b12b9e36e3acb15e011720fa8789fbab43f10f618cbe23881ad9e672d3/contract.json' with {
   type: 'json',
 };
 
@@ -38,7 +38,7 @@ const endTables = (
       };
     }
   >
-)['_prisma']?.entries.table;
+)['prisma']?.entries.table;
 
 const formatTypeOf: Record<string, string> = {
   'pg/text': 'text',
@@ -79,18 +79,18 @@ describe("the first migration of the Postgres target's _prisma space", () => {
       'Check the columns of table "prisma_contract"."marker"',
       'Check the columns of table "prisma_contract"."ledger"',
       'Check the columns of table "prisma_contract"."contract"',
-      'Rename schema "prisma_contract" to "_prisma"',
-      'Create schema "_prisma"',
-      'Create table "_prisma"."signatures"',
-      'Create table "_prisma"."config"',
-      'Create table "_prisma"."ledger"',
-      'Create table "_prisma"."contract"',
-      'Check the columns of table "_prisma"."marker"',
-      'Check the columns of table "_prisma"."signatures"',
-      'Check the columns of table "_prisma"."config"',
-      'Check the columns of table "_prisma"."ledger"',
-      'Check the columns of table "_prisma"."contract"',
-      'Move table "_prisma"."marker" into "_prisma"."signatures" and "_prisma"."config"',
+      'Rename schema "prisma_contract" to "prisma"',
+      'Create schema "prisma"',
+      'Create table "prisma"."signatures"',
+      'Create table "prisma"."config"',
+      'Create table "prisma"."ledger"',
+      'Create table "prisma"."contract"',
+      'Check the columns of table "prisma"."marker"',
+      'Check the columns of table "prisma"."signatures"',
+      'Check the columns of table "prisma"."config"',
+      'Check the columns of table "prisma"."ledger"',
+      'Check the columns of table "prisma"."contract"',
+      'Move table "prisma"."marker" into "prisma"."signatures" and "prisma"."config"',
     ]);
   });
 
@@ -137,7 +137,7 @@ describe("the first migration of the Postgres target's _prisma space", () => {
       ),
     }).toEqual({
       marker: [
-        'The role that runs this command must have the privileges of the role that owns table "prisma_contract"."marker", because this migration drops it once its rows are moved into "_prisma"."signatures" and "_prisma"."config", and dropping a table needs those privileges.',
+        'The role that runs this command must have the privileges of the role that owns table "prisma_contract"."marker", because this migration drops it once its rows are moved into "prisma"."signatures" and "prisma"."config", and dropping a table needs those privileges.',
       ],
       ledger: [later('ledger')],
       contract: [later('contract')],
@@ -153,15 +153,15 @@ describe("the first migration of the Postgres target's _prisma space", () => {
       statements,
       recheckRaises: recheck.includes('RAISE EXCEPTION'),
       recheckNamesTheTable: recheck.includes(
-        "WHERE n.nspname = '_prisma' AND c.relname = 'marker' AND c.relrowsecurity",
+        "WHERE n.nspname = 'prisma' AND c.relname = 'marker' AND c.relrowsecurity",
       ),
     }).toEqual({
       statements: [
-        'LOCK TABLE "_prisma"."marker" IN SHARE MODE',
+        'LOCK TABLE "prisma"."marker" IN SHARE MODE',
         'DO $$',
-        'INSERT INTO "_prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at")',
-        'INSERT INTO "_prisma"."config" ("policies")',
-        'DROP TABLE "_prisma"."marker"',
+        'INSERT INTO "prisma"."signatures" ("space", "core_hash", "profile_hash", "invariants", "signed_at")',
+        'INSERT INTO "prisma"."config" ("policies")',
+        'DROP TABLE "prisma"."marker"',
       ],
       recheckRaises: true,
       recheckNamesTheTable: true,
