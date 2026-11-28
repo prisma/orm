@@ -6,6 +6,7 @@ import type {
   ParameterizedOutputTypesFunction,
 } from '@internal/contract/types';
 import arktypeJsonPack from '@internal/extension-arktype-json/pack';
+import paradedbPack from '@internal/extension-paradedb/pack';
 import type { ParameterizedOutputTypesForTypeParams as PgvectorOutputTypes } from '@internal/extension-pgvector/codec-types';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import postgisPack from '@internal/extension-postgis/pack';
@@ -90,7 +91,7 @@ function parameterizedCodecs(descriptors: Iterable<Descriptor>): readonly Descri
   return Array.from(descriptors).filter((descriptor) => descriptor.isParameterized);
 }
 
-const postgresExtensions = [pgvectorPack, postgisPack, arktypeJsonPack];
+const postgresExtensions = [pgvectorPack, postgisPack, paradedbPack, arktypeJsonPack];
 const postgresRegistry = assemblePostgresCodecRegistryWithBuiltins(
   postgresExtensions,
   assembleDataTypes([postgresPack, ...postgresExtensions]).lookup,

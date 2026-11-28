@@ -1,6 +1,7 @@
 import postgresAdapter from '@internal/adapter-postgres/control';
 import sqliteAdapter from '@internal/adapter-sqlite/control';
 import arktypeJsonControl from '@internal/extension-arktype-json/control';
+import paradedbControl from '@internal/extension-paradedb/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import postgisControl from '@internal/extension-postgis/control';
 import supabasePack from '@internal/extension-supabase/pack';
@@ -28,9 +29,15 @@ describe.each([
         family: sql,
         target: postgres,
         adapter: postgresAdapter,
-        extensions: [arktypeJsonControl, pgvectorControl, postgisControl, supabasePack],
+        extensions: [
+          arktypeJsonControl,
+          paradedbControl,
+          pgvectorControl,
+          postgisControl,
+          supabasePack,
+        ],
       }),
-    ['arktype-json', 'pgvector', 'postgis', 'supabase'],
+    ['arktype-json', 'paradedb', 'pgvector', 'postgis', 'supabase'],
   ],
   ['SQLite', () => createControlStack({ family: sql, target: sqlite, adapter: sqliteAdapter }), []],
 ])('the assembled %s stack', (_name, assemble, extensionIds) => {
