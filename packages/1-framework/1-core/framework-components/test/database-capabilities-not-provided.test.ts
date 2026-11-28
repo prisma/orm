@@ -60,6 +60,37 @@ describe('the text for a database that does not provide what a contract requires
     );
   });
 
+  it('names the capabilities no version of the database provides', () => {
+    expect(textOf([{ kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] }])).toBe(
+      "Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
+    );
+  });
+
+  it('lists several unrecognized capabilities in the same sentence', () => {
+    expect(
+      textOf([
+        { kind: 'unrecognized-capabilities', capabilities: ['db.retuning', 'db.notAThing'] },
+      ]),
+    ).toBe(
+      "Your contract requires unrecognized database capabilities (db.retuning, db.notAThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
+    );
+  });
+
+  it('says each finding in turn, the missing capabilities before the unrecognized ones', () => {
+    expect(
+      textOf([
+        {
+          kind: 'missing-capabilities',
+          databaseVersion: '15.4',
+          capabilities: [{ capability: 'db.mergeReturning', firstVersion: 17 }],
+        },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
+      ]),
+    ).toBe(
+      "Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities. Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
+    );
+  });
+
   it('says the oldest supported version for a database older than it', () => {
     expect(
       textOf([{ kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 }]),

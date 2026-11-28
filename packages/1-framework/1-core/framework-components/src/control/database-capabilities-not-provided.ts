@@ -12,6 +12,7 @@ export interface CapabilityFirstAvailable {
 /**
  * One way a database does not provide what a contract requires:
  * - `missing-capabilities`: the database's version lacks capabilities a later version provides.
+ * - `unrecognized-capabilities`: no version of the database the target knows provides these capabilities.
  * - `older-than-supported`: the database is older than the oldest version the target supports.
  * - `version-not-read`: the database's version could not be read; `versionQuery` is the statement that reports it.
  */
@@ -21,6 +22,7 @@ export type DatabaseCapabilitiesNotProvidedFinding =
       readonly databaseVersion: DatabaseVersion;
       readonly capabilities: readonly CapabilityFirstAvailable[];
     }
+  | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[] }
   | {
       readonly kind: 'older-than-supported';
       readonly databaseVersion: DatabaseVersion;
@@ -63,6 +65,8 @@ function findingText(database: string, finding: DatabaseCapabilitiesNotProvidedF
       );
       return `Your contract requires database capabilities first available in ${versions}, but this database runs ${database} ${finding.databaseVersion}. Either upgrade the database, or remove them from your contract's required capabilities.`;
     }
+    case 'unrecognized-capabilities':
+      return `Your contract requires unrecognized database capabilities (${finding.capabilities.join(', ')}). They are not provided by any known ${database} version. Remove them from your contract's required capabilities.`;
     case 'older-than-supported':
       return `This release of Prisma requires ${database} ${finding.oldestSupported} or later. This database runs ${database} ${finding.databaseVersion}. Upgrade the database to ${database} ${finding.oldestSupported} or later.`;
     case 'version-not-read':

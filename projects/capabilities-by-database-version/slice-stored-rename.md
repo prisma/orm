@@ -30,7 +30,7 @@ After this slice, each key is prefixed by its expected provider: `db.` for the d
 
 ### Signing and the client
 
-- Signing checks every `db.` key. A `db.` key the target's table does not name is refused, with a message that says the contract requires a database capability this release does not know. Wording follows the two message forms in [ADR 335](../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) and the terms in [terminology-review.md](terminology-review.md): a contract *requires*, a database version or connection *provides*. Decide where it is rendered by following how `databaseCapabilitiesNotProvided` returns findings as data; if a new kind of finding needs framework vocabulary, stop and report.
+- Signing checks every `db.` key. A `db.` key the target's table does not name is refused, as "unrecognized database capabilities" that no known version provides. Wording follows the two message forms in [ADR 335](../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) and the terms in [terminology-review.md](terminology-review.md): a contract *requires*, a database version or connection *provides*. Decide where it is rendered by following how `databaseCapabilitiesNotProvided` returns findings as data; if a new kind of finding needs framework vocabulary, stop and report.
 - The client checks only `conn.` keys against what its driver and adapter provide, at type level and when it is created. A key in neither namespace is refused where the contract is written (the existing check that each entry is a capability key gets stricter: `db.<flag>` or `conn.<flag>`).
 - `databaseCapabilities` on the SQL runtime target descriptor existed only so the client could tell the database's keys from the rest. If the prefix makes it unnecessary, remove it; if something else still needs it, keep it and say what.
 
@@ -45,6 +45,10 @@ What follows:
 - **The stopgap for an old `contract.json` goes now.** Retired keys and `transaction()` for a contract that lists one existed so that a release candidate's `contract.json` kept working. Such a file is now refused before the client sees it, so they protect nothing. Remove `retiredCapabilities`, everything that reads it, and the refusal of a retired key in a written list. Keep the script's list of retired keys, because the script needs it. Remove each removed piece from the plan's list for `8.0`.
 - **`test/e2e/framework/test/release-candidate-project.test.ts` changes its promise.** The fixtures stay byte for byte as the tag wrote them. The test proves the following. The project's source still emits, with the default-list warning and the new keys. The emitted contract creates a client that runs a query and `transaction()`. The old `contract.json` is refused with the message above. The upgrade script, run on the fixtures' copy, rewrites the old `contract.json` and a snapshot into files the reader accepts. The old `contract.d.ts` no longer needs to type-check, because the user emits it again.
 - **The source-side stopgap stays until `8.0`.** A contract source that does not list `requiredCapabilities` gets the default list and the warning, now with the new keys.
+
+## As built
+
+The first build refused an unknown `db.` key when the contract was read, and left signing to skip it. That split one rule into two mechanisms and used wording the operator had rejected, so it was removed: signing refuses it, as this brief says, with a finding of its own in the framework's list of findings.
 
 ## Order with other work
 
