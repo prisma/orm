@@ -59,6 +59,8 @@ For each `(from, to)` step in the chain:
      - Under `peerDependencies`, write the ranges that [the last section](#from-release-80-number-your-package-and-declare-ranges) gives. They say which releases your package accepts, and a caret there need not change at every step.
      - Under `devDependencies`, write each package's first version in the `<to>` release, so that your build and tests run against `<to>`: `8.2.0` for a GA package at the step to release 8.2, whatever the peer range says. Put a tilde in front of every one, such as `~8.2.0` or `~8.2.0-ea.0`. A tilde stays within `<to>` and still takes its fixes. A caret would let the install take a later release, whose instructions have not been applied, and would let a GA package move ahead of a package below GA that the tests use.
 
+   **A package with no version in `<to>`.** The ParadeDB extension pack, `@prisma/orm-extension-paradedb`, is no longer published after its last `8.0.0-rc.N`; `pnpm view <name> versions --json` shows which releases have a version of a package. Do not write a `<to>` version for such a package, under either section, because no install could satisfy it. Remove the entry. If only the tests use it, remove those tests too, and say so in the step's report. If the extension's shipped code imports it, the extension cannot move to `<to>`: halt before this step's install and tell the user.
+
    Where each entry goes is the same on every release:
    - A package that the extension's shipped code imports belongs under `peerDependencies`, and again under `devDependencies`.
    - A package that only the extension's tests use, such as a database package the tests run against, belongs under `devDependencies` alone.
