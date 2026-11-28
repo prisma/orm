@@ -5,7 +5,7 @@
  * model's namespace coordinate (auth vs public), not only the default namespace.
  */
 
-import { instantiateExecutionStack } from '@prisma/orm-postgres/components/execution';
+import { instantiateExecutionStack } from '@prisma/orm-framework/components/execution';
 import {
   asNamespaceId,
   type Contract,
@@ -15,7 +15,7 @@ import {
 import { SqlStorage, StorageTable } from '@prisma/orm-postgres/family-contract/types';
 import postgres from '@prisma/orm-postgres/runtime';
 import { PostgresContractSerializer } from '@prisma/orm-postgres/target/runtime';
-import { PostgresSchema } from '@prisma/orm-postgres/target/types';
+import { PostgresSchema } from '@prisma/orm-target-postgres/target/types';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';

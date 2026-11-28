@@ -48,7 +48,6 @@ describe('an application that lists the Postgres facade and its platform shells'
 
   it('resolves and imports every facade entrypoint', () => {
     const subpaths = importSubpaths(installedDir);
-    expect(subpaths.length).toBeGreaterThan(60);
     // The surfaces an application reaches for by hand, as opposed to the ones
     // only generated files name. An application imports these from the
     // facade, so a missing name here is one it has to reach into a platform
@@ -56,12 +55,10 @@ describe('an application that lists the Postgres facade and its platform shells'
     expect(subpaths).toEqual(
       expect.arrayContaining([
         './orm-client',
-        './builder',
-        './relational-core',
+        './builder/runtime',
         './family-runtime',
         './family/control',
         './contract-types',
-        './utils/casts',
         './vite-plugin-contract-emit',
       ]),
     );
@@ -157,21 +154,17 @@ describe('the Postgres facade alongside its platform shells', () => {
   it('shares one module instance across every facade to shell boundary', () => {
     const script = `
       import { strict as assert } from 'node:assert';
-      const facadeContract = await import('${facade}/contract/is-plain-record');
-      const frameworkContract = await import('@prisma/orm-framework/contract/is-plain-record');
-      assert.equal(facadeContract.isPlainRecord, frameworkContract.isPlainRecord);
+      const facadeComponents = await import('${facade}/components/runtime');
+      const frameworkComponents = await import('@prisma/orm-framework/components/runtime');
+      assert.equal(facadeComponents.AsyncIterableResult, frameworkComponents.AsyncIterableResult);
 
-      const facadeComponents = await import('${facade}/components/execution');
-      const frameworkComponents = await import('@prisma/orm-framework/components/execution');
-      assert.equal(facadeComponents.instantiateExecutionStack, frameworkComponents.instantiateExecutionStack);
+      const facadeRuntime = await import('${facade}/family-runtime');
+      const familyShell = await import('@prisma/orm-family-sql/runtime');
+      assert.equal(facadeRuntime.delegatingRuntime, familyShell.delegatingRuntime);
 
-      const facadeFamily = await import('${facade}/family-contract/entity-kinds');
-      const familyShell = await import('@prisma/orm-family-sql/contract/entity-kinds');
-      assert.equal(facadeFamily.tableEntityKind, familyShell.tableEntityKind);
-
-      const facadeAdapter = await import('${facade}/adapter/runtime');
-      const targetAdapter = await import('@prisma/orm-target-postgres/adapter/runtime');
-      assert.equal(facadeAdapter.default, targetAdapter.default);
+      const facadeAdapter = await import('${facade}/adapter/column-types');
+      const targetAdapter = await import('@prisma/orm-target-postgres/adapter/column-types');
+      assert.equal(facadeAdapter.textColumn, targetAdapter.textColumn);
 
       const facadeTarget = await import('${facade}/target');
       const targetPack = await import('@prisma/orm-target-postgres/target/pack');

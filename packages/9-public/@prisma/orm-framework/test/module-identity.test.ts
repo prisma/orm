@@ -28,7 +28,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
 /**
  * The module the assertions are made about: `@internal/contract`, which
  * every family and every target depends on, published inside
- * `@prisma/orm-framework` and republished by every facade.
+ * `@prisma/orm-framework`.
  *
  * `ContractValidationError` is the witness. An error class is checked with
  * `instanceof`, so a second copy of the module does not throw or fail to
@@ -37,12 +37,20 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..',
 const witness = {
   workspaceDist: 'packages/1-framework/0-foundation/contract/dist/contract-validation-error.mjs',
   platform: '@prisma/orm-framework/contract/contract-validation-error',
+} as const;
+
+/**
+ * The module every facade republishes from the framework shell, and a class
+ * an application checks with `instanceof`.
+ */
+const republished = {
+  platform: '@prisma/orm-framework/components/runtime',
   perFacade: [
-    '@prisma/orm-postgres/contract/contract-validation-error',
-    '@prisma/orm-sqlite/contract/contract-validation-error',
-    '@prisma/orm-mysql/contract/contract-validation-error',
-    '@prisma/orm-mariadb/contract/contract-validation-error',
-    '@prisma/orm-mongo/contract/contract-validation-error',
+    '@prisma/orm-postgres/components/runtime',
+    '@prisma/orm-sqlite/components/runtime',
+    '@prisma/orm-mysql/components/runtime',
+    '@prisma/orm-mariadb/components/runtime',
+    '@prisma/orm-mongo/components/runtime',
   ],
 } as const;
 
@@ -83,18 +91,18 @@ describe('module identity across import roots', () => {
   });
 
   // The published surface is one graph. Postgres, SQLite and Mongo each reach
-  // the framework's error class, and it is the same class every time, so an
+  // the framework's result class, and it is the same class every time, so an
   // application can combine them and `instanceof` still holds.
   it('gives every facade the framework shell’s own class', () => {
     const script = [
       "import { strict as assert } from 'node:assert';",
-      `const platform = await import('${witness.platform}');`,
-      'assert.equal(typeof platform.ContractValidationError, "function");',
-      `for (const specifier of ${JSON.stringify(witness.perFacade)}) {`,
+      `const platform = await import('${republished.platform}');`,
+      'assert.equal(typeof platform.AsyncIterableResult, "function");',
+      `for (const specifier of ${JSON.stringify(republished.perFacade)}) {`,
       '  const viaFacade = await import(specifier);',
       '  assert.equal(',
-      '    viaFacade.ContractValidationError,',
-      '    platform.ContractValidationError,',
+      '    viaFacade.AsyncIterableResult,',
+      '    platform.AsyncIterableResult,',
       '    specifier + " is a second copy",',
       '  );',
       '}',

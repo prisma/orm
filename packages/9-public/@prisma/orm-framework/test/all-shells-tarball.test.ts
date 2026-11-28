@@ -79,8 +79,8 @@ const adrExampleNames = [
   '@prisma/orm-target-postgres/driver/runtime',
   '@prisma/orm-toolchain/cli',
   '@prisma/orm-postgres/runtime',
-  '@prisma/orm-postgres/contract',
-  '@prisma/orm-postgres/components',
+  '@prisma/orm-postgres/family-runtime',
+  '@prisma/orm-postgres/components/runtime',
   '@prisma/orm-sqlite/runtime',
   '@prisma/orm-mongo/runtime',
 ];

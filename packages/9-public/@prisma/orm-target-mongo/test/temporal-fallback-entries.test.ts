@@ -26,7 +26,6 @@ describeTemporalFallbackEntries({
     '@prisma/orm-target-mongo ./target/control',
     '@prisma/orm-mongo ./config',
     '@prisma/orm-mongo ./control',
-    '@prisma/orm-mongo ./target/control',
   ],
   decode: {
     exportName: 'mongoDescriptorById',

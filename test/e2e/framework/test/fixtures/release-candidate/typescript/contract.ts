@@ -2,6 +2,8 @@ import { arktypeJson } from '@prisma/orm-extension-arktype-json/column-types';
 import arktypeJsonPack from '@prisma/orm-extension-arktype-json/pack';
 import { vector } from '@prisma/orm-extension-pgvector/column-types';
 import pgvectorPack from '@prisma/orm-extension-pgvector/pack';
+import { createDataTypeLookup } from '@prisma/orm-framework/components/codec';
+import { extractCodecLookup } from '@prisma/orm-framework/components/control';
 import {
   bitColumn,
   boolColumn,
@@ -21,11 +23,9 @@ import {
   varbitColumn,
   varcharColumn,
 } from '@prisma/orm-postgres/adapter/column-types';
-import postgresAdapter from '@prisma/orm-postgres/adapter/control';
-import { createDataTypeLookup } from '@prisma/orm-postgres/components/codec';
-import { extractCodecLookup } from '@prisma/orm-postgres/components/control';
 import { autoincrement, defineContract, now } from '@prisma/orm-postgres/contract-builder';
-import postgresTargetPack from '@prisma/orm-postgres/target/pack';
+import postgresAdapter from '@prisma/orm-target-postgres/adapter/control';
+import postgresTargetPack from '@prisma/orm-target-postgres/target/pack';
 import { type } from 'arktype';
 
 const postgresCodecLookup = extractCodecLookup([postgresAdapter, pgvectorPack, arktypeJsonPack]);

@@ -152,7 +152,7 @@ function findMigrationDirBySlug(ctx: JourneyContext, slugFragment: string): stri
 
 const SINGLE_LINE_DECLARATIONS_SCRIPT = `
 import { readFileSync } from 'node:fs';
-import { singleLineDeclarations } from '@prisma/orm-mongo/migration-tools/contract-snapshot-store';
+import { singleLineDeclarations } from '@prisma/orm-toolchain/migration-tools/contract-snapshot-store';
 process.stdout.write(singleLineDeclarations(readFileSync(0, 'utf-8')));
 `;
 

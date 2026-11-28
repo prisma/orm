@@ -3,12 +3,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import sqliteAdapter from '@prisma/orm-sqlite/adapter/runtime';
+import { instantiateExecutionStack } from '@prisma/orm-framework/components/execution';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
 import { sql as sqlBuilder } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
-import { instantiateExecutionStack } from '@prisma/orm-sqlite/components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-sqlite/components/ir';
-import sqliteDriver from '@prisma/orm-sqlite/driver/runtime';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -17,6 +15,8 @@ import {
 } from '@prisma/orm-sqlite/family-runtime';
 import { SqliteRuntimeImpl } from '@prisma/orm-sqlite/runtime';
 import sqliteTarget, { SqliteContractSerializer } from '@prisma/orm-sqlite/target/runtime';
+import sqliteAdapter from '@prisma/orm-target-sqlite/adapter/runtime';
+import sqliteDriver from '@prisma/orm-target-sqlite/driver/runtime';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Contract } from './fixtures/generated/contract.d';
