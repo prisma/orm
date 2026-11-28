@@ -1167,7 +1167,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f7480af7121f795c",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components",
@@ -1176,7 +1176,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "69ec92343c2c1881",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components",
@@ -1185,7 +1185,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f7480af7121f795c",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components",
@@ -1194,7 +1194,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5d27a8dede941a60",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components",
@@ -1203,7 +1203,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1d238559f9b545e2",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components",
@@ -1212,7 +1212,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c4d7e163df7b0505",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components",
@@ -1221,7 +1221,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f9d49b245fdd2a49",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1230,7 +1230,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f7480af7121f795c",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1239,7 +1239,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "69ec92343c2c1881",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1248,7 +1248,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f7480af7121f795c",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1257,7 +1257,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5d27a8dede941a60",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1266,7 +1266,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1d238559f9b545e2",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1275,7 +1275,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c4d7e163df7b0505",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   },
   {
     "path": "./components/execution",
@@ -1284,6 +1284,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f9d49b245fdd2a49",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
   }
 ]

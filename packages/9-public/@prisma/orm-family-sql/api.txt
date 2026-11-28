@@ -5094,6 +5094,7 @@
 ./relational-core/ast: interface SqlConnection, required method beginTransaction(start?: SqlTransactionOptions): Promise<SqlTransaction>
 ./relational-core/ast: interface SqlConnection, required method destroy(reason?: unknown): Promise<void>
 ./relational-core/ast: interface SqlConnection, required method release(): Promise<void>
+./relational-core/ast: interface SqlDriver, readonly optional property capabilities?: Readonly<Record<string, unknown>>
 ./relational-core/ast: interface SqlDriver, readonly optional property state?: SqlDriverState
 ./relational-core/ast: interface SqlDriver, required method acquireConnection(): Promise<SqlConnection>
 ./relational-core/ast: interface SqlDriver, required method close(): Promise<void>
@@ -5399,7 +5400,6 @@
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method descriptorFor(codecId: string): CodecDescriptor<unknown> | undefined
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method values(): IterableIterator<CodecDescriptor<unknown>>
 ./relational-core/query-lane-context: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
-./relational-core/query-lane-context: interface ExecutionContext, readonly optional property connectionCapabilitiesNotProvided?: readonly string[]
 ./relational-core/query-lane-context: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./relational-core/query-lane-context: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./relational-core/query-lane-context: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
@@ -6083,7 +6083,6 @@
 ./relational-core: interface ContractCodecRegistry, required method forCodecRef(ref: CodecRef): Codec
 ./relational-core: interface ContractCodecRegistry, required method forColumn(namespaceId: string, table: string, column: string): Codec | undefined
 ./relational-core: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
-./relational-core: interface ExecutionContext, readonly optional property connectionCapabilitiesNotProvided?: readonly string[]
 ./relational-core: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./relational-core: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./relational-core: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
@@ -6234,6 +6233,7 @@
 ./relational-core: interface SqlConnection, required method beginTransaction(start?: SqlTransactionOptions): Promise<SqlTransaction>
 ./relational-core: interface SqlConnection, required method destroy(reason?: unknown): Promise<void>
 ./relational-core: interface SqlConnection, required method release(): Promise<void>
+./relational-core: interface SqlDriver, readonly optional property capabilities?: Readonly<Record<string, unknown>>
 ./relational-core: interface SqlDriver, readonly optional property state?: SqlDriverState
 ./relational-core: interface SqlDriver, required method acquireConnection(): Promise<SqlConnection>
 ./relational-core: interface SqlDriver, required method close(): Promise<void>
@@ -6450,7 +6450,7 @@
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
 ./runtime: function budgets(options?: BudgetsOptions): SqlMiddleware
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry
-./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId> | SqlExecutionStackWithDriver<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
+./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId> & { readonly driver: SqlExecutionStackWithDriver<TTargetId>['driver']; }): SqlExecutionStackWithDriver<TTargetId>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId>): SqlExecutionStack<TTargetId>
 ./runtime: function createToSql<TTargetId extends string>(stack: SqlExecutionStack<TTargetId>, contract: Contract<SqlStorage>): ToSqlMember['toSql']
@@ -6505,7 +6505,6 @@
 ./runtime: interface ConnectionProvider
 ./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'> & Partial<TransactionStartTarget>>
 ./runtime: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
-./runtime: interface ExecutionContext, readonly optional property connectionCapabilitiesNotProvided?: readonly string[]
 ./runtime: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./runtime: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./runtime: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
