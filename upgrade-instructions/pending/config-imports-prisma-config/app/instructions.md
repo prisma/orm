@@ -18,7 +18,7 @@ changes:
 Do this in each project whose `package.json` lists the `prisma` package, the one that provides the `prisma` command. `prisma` exports `prisma/config` from `8.0.0-rc.9` on; update `prisma` first if the project has an earlier version.
 
 1. In each `prisma.config.*` file of that project that imports `definePrismaConfig` from `@prisma/cli-engine`, change that module name to `prisma/config`. If the file imports anything else from `@prisma/cli-engine`, leave the file as it is.
-2. Do this step also in a project whose config already imports `prisma/config` but whose `package.json` still lists `@prisma/cli-engine`. Search the project's own source files, outside `node_modules`, for any other import from `@prisma/cli-engine` or one of its subpaths. If there is none, remove `@prisma/cli-engine` from `devDependencies` (or `dependencies`) in that `package.json`, then install. If there is one, keep the line.
+2. Do this step also in a project whose config already imports `prisma/config` but whose `package.json` still lists `@prisma/cli-engine`. Search the project's own source files, outside `node_modules`, for any other import from `@prisma/cli-engine` or one of its subpaths. If there is none, remove `@prisma/cli-engine` from `devDependencies` (or `dependencies`) in that `package.json`, then install. If there is one, keep the line. Also keep it in a Yarn project whose `.yarnrc.yml` sets `nmHoistingLimits: dependencies`: Yarn then keeps the engine inside `node_modules/prisma`, where the toolchain cannot find it.
 
 ```ts
 // before
