@@ -52,6 +52,17 @@ Each slice is one pull request.
 - For each GA platform package, decide for each exported name whether it stays, gets a level prefix or stops being exported. One pull request per package.
 - Status: proposed. Not started until the operator agrees the scope.
 
+### 6. Only a facade re-exports another package's names
+
+- Every re-export is another import path we must keep until Prisma 9, and it hides which package owns the name. So only a facade may re-export names from another package. There is one facade per database, and an application installs one. Every other package, platform package or extension, exports only its own code; it must not act as a barrel file or a proxy for another package.
+- Extensions re-export one name today: the Supabase extension's `runtime` re-exports `IsolationLevel` from the PostgreSQL facade. An application that uses Supabase already depends on the facade and imports it from there.
+- Today the GA packages publish 93 names from a package that does not own them, and a facade forwards some of those paths, so a name such as `assembleAuthoringContributions` (framework, then the SQL family's `family/control`, then each SQL facade) is promised at four paths.
+- A re-export stays when files we generated earlier import the name from it, such as stored migration files importing `MigrationCLI` from `target/migration`. Each one is listed with its reason.
+- A lint check fails on a re-export from another `@internal/*` package in any package's `exports/` folder, extensions included, unless the package is a facade or the line is listed.
+- To decide while building: the facades also re-export about 20 names into their own wiring paths, such as `runtime`, that a forwarded path like `family-runtime` already carries. Check what the `prisma orm init` template imports before removing them.
+- Comes after slices 2 and 3, which remove many of these paths. Must land before 8.0.
+- Status: proposed.
+
 ## Other work nearby
 
 - The capabilities session is renaming `capabilities` to `requiredCapabilities` in `contract.json`, and the own-tables session is renaming the marker to signatures across exported names. Each slice checks with them before it changes an export they change.
