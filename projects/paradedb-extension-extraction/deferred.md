@@ -9,3 +9,11 @@ ADR 329 already records that the tool carries its own copy, and the maturity pro
 ## The deep entrypoints an outside extension relies on
 
 The export-reduction work (reducing what the packages export, and renaming paths that contain "internal", before GA) should know what the ParadeDB package imports, because it is the first extension outside this repository. The list is in the new repository's `DEVELOPING.md` after slice 2; it includes `@prisma/orm-framework/utils/internal-error`, `@prisma/orm-framework/utils/structured-error`, `@prisma/orm-family-sql/family/control`, `@prisma/orm-family-sql/relational-core/ast`, `@prisma/orm-family-sql/relational-core/expression` and `@prisma/orm-toolchain/migration-tools/spaces`. Give the list to that work when slice 2 merges.
+
+## Entity-kind schemas from an extension still depend on sharing one copy of arktype
+
+Found 2026-11-29 in the review of the arktype fix (branch `bot/arktype-second-copy`). The SQL family's `validators.ts` checks an entity-kind entry schema's result with `instanceof`, and Mongo builds contributed fragments into this copy's `type({...})`, which Standard Schema cannot replace. No production code passes an extension's entity kinds today, but `PostgresContractSerializer`'s public constructor accepts them. It matters once an extension outside this repository contributes entity kinds. Record it beside ADR 225 when that work starts.
+
+## arktype-json should take arktype as a peer dependency
+
+Found in the same review. arktype-json only works when the application itself uses arktype, which is the case ADR 329 and ADR 219 make a peer dependency for (the database driver). Its contract-loaded path also rebuilds a column's schema from the stored `schema.json`, arktype's internal form, with arktype-json's own copy. A separate pull request in this repository.

@@ -25,7 +25,7 @@ prisma/orm-extension-paradedb
   examples/paradedb-demo/            demo app, tested against a real ParadeDB database in CI
 
 prisma/orm
-  test/…/fixture-index-type-pack     test-only pack that keeps the index-type registry covered
+  test/…/pack-fixture               test-only pack that keeps the index-type registry covered
   (no ParadeDB source, shell, demo or release-plan entry)
 ```
 
