@@ -198,24 +198,6 @@
     "reason": "The internal static-context entry is removed; an extension imports ea_buildPostgresStaticContext and PostgresStaticContext from ./static."
   },
   {
-    "path": "./internal/static-context",
-    "export": "buildPostgresStaticContext",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./internal/static-context",
-    "export": "PostgresStaticContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
-  },
-  {
     "path": "./internal/transaction-members",
     "export": "*",
     "test": "path",
@@ -223,15 +205,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal transaction-members entry is removed; an extension imports ea_buildPostgresQueryMembers from ./runtime."
-  },
-  {
-    "path": "./internal/transaction-members",
-    "export": "buildPostgresQueryMembers",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./internal/validate-contract",
