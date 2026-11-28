@@ -1944,6 +1944,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.22.0
+      prisma:
+        specifier: workspace:@repo/prisma-bin@8.0.0-rc.25
+        version: link:../../../../../../test/prisma-bin
 
   packages/1-framework/3-tooling/config-loader:
     dependencies:
@@ -7608,6 +7611,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.22.0
+      prisma:
+        specifier: workspace:@repo/prisma-bin@8.0.0-rc.25
+        version: link:../../../../../prisma-bin
 
   test/integration/test/fixtures/cli/cli-test-app:
     dependencies:
@@ -7659,6 +7665,9 @@ importers:
 
   test/prisma-bin:
     dependencies:
+      '@prisma/cli-engine':
+        specifier: 0.10.4
+        version: 0.10.4(@prisma/management-api-sdk@1.76.0)(magicast@0.5.4)
       '@prisma/orm-framework':
         specifier: workspace:8.0.0-rc.25
         version: link:../../packages/9-public/@prisma/orm-framework
