@@ -23,7 +23,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { isInternalError } from '@internal/utils/internal-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
-import { CliStructuredError } from '../../utils/cli-errors';
+import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
 import { migrationTsKeepsItsHash } from '../../utils/next-actions';
@@ -305,6 +305,19 @@ export function refuseDeclaredExtensionTargetMismatch<
 }
 
 /**
+ * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's marker; this check is what stops a command from signing or migrating the database with it.
+ */
+export function refuseAppContractTargetMismatch<TFamilyId extends string, TTargetId extends string>(
+  inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
+): CliStructuredError | null {
+  const actual = inputs.appContract.target;
+  if (actual === inputs.targetId) return null;
+  return errorTargetMismatch(inputs.targetId, actual, {
+    why: `The contract was emitted for target "${actual}", but the config's target is "${inputs.targetId}". Run \`{bin} contract emit\` to write the contract for the configured target.`,
+  });
+}
+
+/**
  * Load the tolerant {@link ContractSpaceAggregate} once at the CLI
  * surface. Construction never throws on disk content; callers query
  * {@link ContractSpaceAggregate.app} / extension facets instead of
@@ -316,7 +329,8 @@ export async function loadContractSpaceAggregateForCli<
 >(
   inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
 ): Promise<Result<ContractSpaceAggregate, CliStructuredError>> {
-  const targetFailure = refuseDeclaredExtensionTargetMismatch(inputs);
+  const targetFailure =
+    refuseAppContractTargetMismatch(inputs) ?? refuseDeclaredExtensionTargetMismatch(inputs);
   if (targetFailure) {
     return notOk(targetFailure);
   }
