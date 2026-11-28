@@ -7,15 +7,15 @@
  * `../../audit/src/control.ts` for the canonical wiring.
  */
 
+import type { SqlStorage } from '@prisma/orm-family-sql/contract/types';
+import type { SqlControlExtensionDescriptor } from '@prisma/orm-family-sql/family/control';
 import type {
   ContractSpace,
   MigrationMetadata,
   MigrationPackage,
   MigrationPlanOperation,
-} from '@prisma/orm-postgres/components/control';
-import type { Contract } from '@prisma/orm-postgres/contract/types';
-import type { SqlControlExtensionDescriptor } from '@prisma/orm-postgres/family/control';
-import type { SqlStorage } from '@prisma/orm-postgres/family-contract/types';
+} from '@prisma/orm-framework/components/control';
+import type { Contract } from '@prisma/orm-framework/contract/types';
 import baselineMetadata from '../migrations/20260601T0000_create_feature_flag/migration.json' with {
   type: 'json',
 };

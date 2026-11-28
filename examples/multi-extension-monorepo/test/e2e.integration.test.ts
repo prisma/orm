@@ -57,7 +57,7 @@
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MigrationPackage } from '@prisma/orm-postgres/components/control';
+import type { MigrationPackage } from '@prisma/orm-framework/components/control';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
 import { materialiseMigrationPackage } from '@prisma/orm-postgres/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';

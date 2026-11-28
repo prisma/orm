@@ -18,10 +18,10 @@
  * @see docs/reference/aggregate-descriptor-guide.md
  */
 
-import type { SqlControlExtensionDescriptor } from '@prisma/orm-postgres/family/control';
-import type { SqlRuntimeExtensionDescriptor } from '@prisma/orm-postgres/family-runtime';
-import type { SqlAggregateDescriptor } from '@prisma/orm-postgres/relational-core/aggregate-descriptor-registry';
-import { CastExpr, FunctionCallExpr } from '@prisma/orm-postgres/relational-core/ast';
+import type { SqlControlExtensionDescriptor } from '@prisma/orm-family-sql/family/control';
+import type { SqlAggregateDescriptor } from '@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry';
+import { CastExpr, FunctionCallExpr } from '@prisma/orm-family-sql/relational-core/ast';
+import type { SqlRuntimeExtensionDescriptor } from '@prisma/orm-family-sql/runtime';
 
 const EXTENSION_ID = 'demo/engagement-stats';
 const EXTENSION_VERSION = '0.0.1';
