@@ -1,5 +1,4 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import type { AuthoringTypeConstructorDescriptor } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
@@ -17,6 +16,7 @@ import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
+import { fixtureIndexTypePack } from '../fixture-index-type-pack/pack';
 
 const scalarColumnDescriptors = new Map<string, { codecId: string }>([
   ['Int', { codecId: 'pg/int4@1' }],
@@ -37,7 +37,7 @@ function interpret(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'index-type-options.prisma',
     context: {
-      composedExtensions: [paradedbPack.id],
+      composedExtensions: [fixtureIndexTypePack.id],
       defaultNamespaceId: 'public',
       composedExtensionContracts: new Map(),
       authoringContributions: {
@@ -65,19 +65,19 @@ function interpret(schema: string) {
       binder: bound.binder,
       ...sqlContextInput(bound.context),
       target: postgresPack,
-      composedExtensionPackRefs: [paradedbPack],
+      composedExtensionPackRefs: [fixtureIndexTypePack],
       createNamespace: postgresCreateNamespace,
     }),
     bound.seedDiagnostics,
   );
 }
 
-describe('PSL @@index type and options — integration with real paradedb pack', () => {
+describe("PSL @@index type and options — integration with an extension pack's index type", () => {
   it('lowers the documented example to a Contract IR index node carrying type, options, and name', () => {
     const result = interpret(`model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id" }, map: "doc_body_bm25_idx")
+  @@index([body], type: "fixture_am", options: { key_column: "id" }, map: "doc_body_fixture_idx")
 }`);
 
     expect(result.ok).toBe(true);
@@ -91,9 +91,9 @@ describe('PSL @@index type and options — integration with real paradedb pack',
                 indexes: [
                   {
                     columns: ['body'],
-                    name: 'doc_body_bm25_idx',
-                    type: 'bm25',
-                    options: { key_field: 'id' },
+                    name: 'doc_body_fixture_idx',
+                    type: 'fixture_am',
+                    options: { key_column: 'id' },
                   },
                 ],
               },
@@ -104,21 +104,21 @@ describe('PSL @@index type and options — integration with real paradedb pack',
     });
   });
 
-  it('the interpreter rejects a PSL-authored bm25 index whose options miss key_field', () => {
+  it('the interpreter rejects a PSL-authored index whose options miss a required key', () => {
     let thrown: unknown;
     try {
       interpret(`model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { wrong_field: "x" })
+  @@index([body], type: "fixture_am", options: { wrong_field: "x" })
 }`);
     } catch (e) {
       thrown = e;
     }
     expect(thrown).toBeInstanceOf(ContractValidationError);
     const message = (thrown as ContractValidationError).message;
-    expect(message).toContain('bm25');
-    expect(message).toContain('key_field');
+    expect(message).toContain('fixture_am');
+    expect(message).toContain('key_column');
   });
 
   it('the interpreter rejects a PSL-authored index whose type is not registered', () => {
@@ -131,13 +131,13 @@ describe('PSL @@index type and options — integration with real paradedb pack',
     ).toThrow(/unregistered index type "made-up"/);
   });
 
-  it('the interpreter rejects an empty options literal for bm25 (missing key_field)', () => {
+  it('the interpreter rejects an empty options literal when a key is required', () => {
     expect(() =>
       interpret(`model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: {})
+  @@index([body], type: "fixture_am", options: {})
 }`),
-    ).toThrow(/key_field/);
+    ).toThrow(/key_column/);
   });
 });
