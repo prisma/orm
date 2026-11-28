@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import semver from 'semver';
 import {
   assertCanonicalBase,
   composeDevVersion,
@@ -74,59 +75,53 @@ describe('composeDevVersion', () => {
     });
   });
 
-  it('composes dev builds on an rc base', () => {
-    assert.deepEqual(composeDevVersion('8.0.0-rc.1', undefined), {
-      version: '8.0.0-rc.1-dev.1',
-      tag: 'dev',
-    });
-    assert.deepEqual(composeDevVersion('8.0.0-rc.1', '8.0.0-rc.1-dev.7'), {
-      version: '8.0.0-rc.1-dev.8',
-      tag: 'dev',
-    });
-  });
-
-  it('resets the counter when the rc counter moved on', () => {
-    assert.deepEqual(composeDevVersion('8.0.0-rc.2', '8.0.0-rc.1-dev.7'), {
-      version: '8.0.0-rc.2-dev.1',
-      tag: 'dev',
-    });
-  });
-
-  it('continues the counter within a release on the levels line, whichever version the anchor package has', () => {
-    assert.deepEqual(composeDevVersion('8.1.0', '8.1.1-dev.4'), {
-      version: '8.1.0-dev.5',
-      tag: 'dev',
-    });
-    assert.deepEqual(composeDevVersion('8.1.0', '8.1.0-preview.0-dev.3'), {
-      version: '8.1.0-dev.4',
-      tag: 'dev',
-    });
-  });
-
-  it('continues the counter across a fix to the anchor package, so no other package repeats a build', () => {
-    assert.deepEqual(composeDevVersion('8.1.0', '8.1.0-dev.9'), {
-      version: '8.1.0-dev.10',
-      tag: 'dev',
-    });
-  });
-
-  it('continues the counter across a fix to another package', () => {
-    assert.deepEqual(composeDevVersion('8.1.0', '8.1.1-dev.9'), {
-      version: '8.1.0-dev.10',
-      tag: 'dev',
-    });
-  });
-
-  it('continues the counter at a new release on the levels line, since a package with its own version keeps it across releases', () => {
-    assert.deepEqual(composeDevVersion('8.2.0', '8.1.1-dev.9'), {
-      version: '8.2.0-dev.10',
-      tag: 'dev',
-    });
-  });
-
-  it('resets the counter when the root leaves the release candidates', () => {
-    assert.deepEqual(composeDevVersion('8.0.1', '8.0.0-rc.35-dev.4'), {
+  it('numbers a development build on the release candidates as release 8.0, 8.0.1-dev.N, starting at 1', () => {
+    assert.deepEqual(composeDevVersion('8.0.0-rc.25', undefined), {
       version: '8.0.1-dev.1',
+      tag: 'dev',
+    });
+    assert.deepEqual(composeDevVersion('8.0.0-rc.25', '8.0.0-rc.25-dev.25'), {
+      version: '8.0.1-dev.1',
+      tag: 'dev',
+    });
+  });
+
+  it('continues the counter within the release candidates, across a new release candidate', () => {
+    assert.deepEqual(composeDevVersion('8.0.0-rc.25', '8.0.1-dev.3'), {
+      version: '8.0.1-dev.4',
+      tag: 'dev',
+    });
+    assert.deepEqual(composeDevVersion('8.0.0-rc.26', '8.0.1-dev.4'), {
+      version: '8.0.1-dev.5',
+      tag: 'dev',
+    });
+  });
+
+  it('numbers a development build after release 8.0 as release 8.1, starting at 1', () => {
+    assert.deepEqual(composeDevVersion('8.0.1', '8.0.1-dev.40'), {
+      version: '8.1.0-dev.1',
+      tag: 'dev',
+    });
+    assert.deepEqual(composeDevVersion('8.0.1', '8.1.0-dev.2'), {
+      version: '8.1.0-dev.3',
+      tag: 'dev',
+    });
+  });
+
+  it('numbers a development build after release 8.1 as release 8.2, starting at 1', () => {
+    assert.deepEqual(composeDevVersion('8.1.0', '8.1.0-dev.7'), {
+      version: '8.2.0-dev.1',
+      tag: 'dev',
+    });
+    assert.deepEqual(composeDevVersion('8.1.0', '8.2.0-dev.7'), {
+      version: '8.2.0-dev.8',
+      tag: 'dev',
+    });
+  });
+
+  it('starts at 1 when the dev tag holds a development build of a package version, not of a release', () => {
+    assert.deepEqual(composeDevVersion('8.0.1', '8.1.0-ea.0-dev.4'), {
+      version: '8.1.0-dev.1',
       tag: 'dev',
     });
   });
@@ -140,52 +135,88 @@ describe('composeDevVersion', () => {
 
   it('resets the counter across the stable-to-rc transition', () => {
     assert.deepEqual(composeDevVersion('8.0.0-rc.1', '0.17.0-dev.12'), {
-      version: '8.0.0-rc.1-dev.1',
+      version: '8.0.1-dev.1',
       tag: 'dev',
     });
+  });
+});
+
+describe('a development build and the ranges users write', () => {
+  const RELEASES = ['8.0.1', '8.1.0', '8.2.0'];
+  const rangesOn = (root: string): string[] => [
+    `^${root}`,
+    `~${root}`,
+    ...['ea', 'preview', 'rc'].flatMap((level) => [`~${root}-${level}.0`, `^${root}-${level}.0`]),
+  ];
+  const RANGES = ['^8.0.0-rc.25', '~8.0.0-rc.25', '^8.0.0-rc.1', ...RELEASES.flatMap(rangesOn)];
+  const BASES = ['8.0.0-rc.1', '8.0.0-rc.25', '8.0.0-rc.26', '8.0.1', '8.1.0'];
+  const devBuilds = BASES.flatMap((base) =>
+    [undefined, '8.0.1-dev.98', '8.1.0-dev.98', '8.2.0-dev.98'].map(
+      (latest) => composeDevVersion(base, latest).version,
+    ),
+  );
+
+  it('a range on a published development build of today accepts it, so the check below can fail', () => {
+    assert.equal(semver.satisfies('8.0.0-rc.9-dev.13', '^8.0.0-rc.25'), true);
+    assert.equal(semver.satisfies('8.1.0-ea.0-dev.4', '~8.1.0-ea.0'), true);
+  });
+
+  for (const range of RANGES) {
+    it(`${range} accepts no development build`, () => {
+      assert.deepEqual(
+        devBuilds.filter((version) => semver.satisfies(version, range)),
+        [],
+      );
+    });
+  }
+
+  it('sorts every development build above the root version it is built from', () => {
+    for (const base of BASES) {
+      assert.equal(semver.gt(composeDevVersion(base, undefined).version, base), true, base);
+    }
   });
 });
 
 describe('planPushPublish', () => {
   it('plans a dev-only publish when the root version is unchanged', () => {
     assert.deepEqual(
-      planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.7' }, '8.0.0-rc.7-dev.3'),
-      { version: '8.0.0-rc.7-dev.4', tag: 'dev' },
+      planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.7' }, '8.0.1-dev.3'),
+      { version: '8.0.1-dev.4', tag: 'dev' },
     );
   });
 
   it('plans a release plus a dev follow-up when the root version changed', () => {
     assert.deepEqual(
       planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.0-rc.6-dev.1'),
-      { version: '8.0.0-rc.7', tag: 'latest', devVersion: '8.0.0-rc.7-dev.1' },
+      { version: '8.0.0-rc.7', tag: 'latest', devVersion: '8.0.1-dev.1' },
     );
   });
 
-  it('continues the dev counter in the follow-up when dev is already on the new base', () => {
+  it('continues the dev counter in the follow-up across a new release candidate', () => {
     assert.deepEqual(
-      planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.0-rc.7-dev.2'),
-      { version: '8.0.0-rc.7', tag: 'latest', devVersion: '8.0.0-rc.7-dev.3' },
+      planPushPublish('8.0.0-rc.7', { available: true, version: '8.0.0-rc.6' }, '8.0.1-dev.2'),
+      { version: '8.0.0-rc.7', tag: 'latest', devVersion: '8.0.1-dev.3' },
     );
   });
 
   it('falls back to the dev path when the previous version is unreadable', () => {
     assert.deepEqual(planPushPublish('8.0.0-rc.7', { available: false }, undefined), {
-      version: '8.0.0-rc.7-dev.1',
+      version: '8.0.1-dev.1',
       tag: 'dev',
     });
   });
 
-  it('plans a stable release with its dev follow-up', () => {
+  it('plans a stable release with its dev follow-up, numbered as the release after it', () => {
     assert.deepEqual(
-      planPushPublish('8.1.0', { available: true, version: '8.0.1' }, '8.0.1-dev.5'),
-      { version: '8.1.0', tag: 'latest', devVersion: '8.1.0-dev.6' },
+      planPushPublish('8.1.0', { available: true, version: '8.0.1' }, '8.1.0-dev.5'),
+      { version: '8.1.0', tag: 'latest', devVersion: '8.2.0-dev.1' },
     );
   });
 
-  it('plans release 8.0 as 8.0.1 after the release candidates, its dev counter starting again', () => {
+  it('plans release 8.0 as 8.0.1 after the release candidates, its dev follow-up numbered as release 8.1', () => {
     assert.deepEqual(
-      planPushPublish('8.0.1', { available: true, version: '8.0.0-rc.35' }, '8.0.0-rc.35-dev.4'),
-      { version: '8.0.1', tag: 'latest', devVersion: '8.0.1-dev.1' },
+      planPushPublish('8.0.1', { available: true, version: '8.0.0-rc.35' }, '8.0.1-dev.4'),
+      { version: '8.0.1', tag: 'latest', devVersion: '8.1.0-dev.1' },
     );
   });
 });
@@ -195,15 +226,15 @@ describe('planDispatchPublish', () => {
     assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'latest', false, '8.0.0-rc.6-dev.1'), {
       version: '8.0.0-rc.7',
       tag: 'latest',
-      devVersion: '8.0.0-rc.7-dev.1',
+      devVersion: '8.0.1-dev.1',
     });
   });
 
-  it('continues the dev counter when dev is already on the base', () => {
-    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'latest', false, '8.0.0-rc.7-dev.2'), {
+  it('continues the dev counter when dev is already on the upcoming release', () => {
+    assert.deepEqual(planDispatchPublish('8.0.0-rc.7', 'latest', false, '8.0.1-dev.2'), {
       version: '8.0.0-rc.7',
       tag: 'latest',
-      devVersion: '8.0.0-rc.7-dev.3',
+      devVersion: '8.0.1-dev.3',
     });
   });
 

@@ -96,6 +96,7 @@
     "lint-staged": "^17.6.0",
     "pathe": "^2.0.3",
     "pkg-pr-new": "0.0.93",
+    "semver": "7.8.6",
     "skills": "^1.7.6",
     "tslib": "^2.9.1",
     "tsx": "catalog:",

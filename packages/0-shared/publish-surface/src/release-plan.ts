@@ -140,26 +140,54 @@ export function levelViolations(
   return violations;
 }
 
+/**
+ * Every package's version, tag and ranges for one release. A development build publishes every
+ * package at the release's root version followed by `-dev.N`, naming each other at exactly that
+ * version, whatever their levels.
+ */
 export function planRelease(input: ReleasePlanInput): ReleasePlan {
   const names = Object.keys(input.current);
   checkInput(input, names);
+  if (input.dev !== undefined) {
+    return developmentBuild(
+      input,
+      names,
+      `${rootVersionOfRelease(input.release)}-dev.${input.dev}`,
+    );
+  }
   const versions =
     input.line === 'release-candidates'
       ? candidateVersions(input.release, input.rcCounter, names)
       : levelVersions(input, names);
   const plan: Record<string, PlannedPackage> = {};
   for (const name of names) {
-    const version = withDev(versions[name] ?? '', input.dev);
     const ranges: Record<string, string> = {};
     for (const named of input.uses[name] ?? []) {
       ranges[named] =
-        input.line === 'release-candidates' || input.dev !== undefined
-          ? withDev(versions[named] ?? '', input.dev)
+        input.line === 'release-candidates'
+          ? (versions[named] ?? '')
           : levelRange(input, name, named);
     }
-    plan[name] = { version, tag: tagOf(input, name), ranges };
+    plan[name] = { version: versions[name] ?? '', tag: tagOf(input, name), ranges };
   }
   return plan;
+}
+
+function developmentBuild(
+  input: ReleasePlanInput,
+  names: readonly string[],
+  version: string,
+): ReleasePlan {
+  return Object.fromEntries(
+    names.map((name) => [
+      name,
+      {
+        version,
+        tag: 'dev',
+        ranges: Object.fromEntries((input.uses[name] ?? []).map((named) => [named, version])),
+      },
+    ]),
+  );
 }
 
 function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
@@ -204,6 +232,9 @@ function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
     );
   }
   if (input.line === 'release-candidates') {
+    if (input.dev !== undefined) {
+      throw new ReleasePlanError(developmentCandidateMessage(`dev ${input.dev}`, input.dev));
+    }
     if (!Number.isInteger(input.rcCounter)) {
       throw new ReleasePlanError(`rcCounter ${input.rcCounter} is not a release-candidate counter`);
     }
@@ -399,7 +430,6 @@ function levelRange(input: ReleasePlanInput, user: string, named: string): strin
 }
 
 function tagOf(input: ReleasePlanInput, name: string): string {
-  if (input.dev !== undefined) return 'dev';
   const level = input.numbering.get(name);
   if (input.line === 'release-candidates' || level === 'ga' || hasOwnVersion(level)) {
     return 'latest';
@@ -423,12 +453,12 @@ function parseVersionOf(name: string, text: string): string {
   return text;
 }
 
-function withDev(version: string, dev: number | undefined): string {
-  return dev === undefined ? version : `${version}-dev.${dev}`;
-}
-
 function isCount(value: number): boolean {
   return Number.isInteger(value) && value >= 0;
+}
+
+function developmentCandidateMessage(subject: string, dev: number): string {
+  return `${subject} is a development build of a release candidate; a development build on the release candidates is numbered as release 8.0, ${rootVersionOfRelease({ major: 8, minor: 0 })}-dev.${dev}`;
 }
 
 /**
@@ -441,12 +471,12 @@ export function releaseOfRootVersion(version: string): RootRelease {
   const release = { major: parsed.major, minor: parsed.minor };
   if (parsed.patch === 0 && parsed.level?.name === 'rc') {
     checkReleaseCandidate(`root version "${version}"`, release, parsed.level.counter);
-    return {
-      release,
-      line: 'release-candidates',
-      rcCounter: parsed.level.counter,
-      dev: parsed.dev,
-    };
+    if (parsed.dev !== undefined) {
+      throw new ReleasePlanError(
+        developmentCandidateMessage(`root version "${version}"`, parsed.dev),
+      );
+    }
+    return { release, line: 'release-candidates', rcCounter: parsed.level.counter, dev: undefined };
   }
   if (parsed.level === undefined) {
     const root = rootVersionOfRelease(release);

@@ -114,11 +114,10 @@ function scratchWorkspace(): string {
 /** What `set-version <version>` writes into each published manifest of `dir`. */
 function setVersion(dir: string, version: string): void {
   const plan = planWorkspace(dir, version);
-  const { line } = releaseOfRootVersion(version);
   for (const rel of readPublishedManifests(dir).keys()) {
     const path = join(dir, rel, 'package.json');
     const manifest = JSON.parse(readFileSync(path, 'utf-8'));
-    rewriteManifestByPlan(manifest, { version, line, plan });
+    rewriteManifestByPlan(manifest, { version, plan });
     writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
   }
 }
@@ -156,6 +155,36 @@ describe('a dry run of set-version and the publish planning on a copy of the man
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  for (const [releases, devVersion] of [
+    [[], '8.0.1-dev.3'],
+    [['8.0.1'], '8.1.0-dev.3'],
+    [['8.0.1', '8.1.0'], '8.2.0-dev.3'],
+  ] as const) {
+    it(`writes every package at ${devVersion}, naming each other at it, and tags it dev${releases.length === 0 ? '' : `, after ${releases.join(' and ')}`}`, () => {
+      const dir = scratchWorkspace();
+      try {
+        for (const release of releases) setVersion(dir, release);
+        setVersion(dir, devVersion);
+        const written = packed(dir);
+        for (const [name, { version, ranges }] of Object.entries(written)) {
+          assert.equal(version, devVersion, name);
+          for (const [named, range] of Object.entries(ranges)) {
+            assert.equal(range, devVersion, `${name} names ${named}`);
+          }
+        }
+        const tags = releaseTagsFor({
+          rootDir: dir,
+          rootVersion: devVersion,
+          names: Object.keys(written),
+          publishedVersions: () => [],
+        });
+        assert.deepEqual(new Set(tags.values()), new Set(['dev']));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
 
   it('plans 8.0.1 and 8.1.0 from trees stamped at 8.0.1 and 8.1.0 as it does from the release candidates, and marks what is not republished only for a later release', () => {
     const dir = scratchWorkspace();

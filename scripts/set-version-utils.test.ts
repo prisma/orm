@@ -215,7 +215,7 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     const shellManifest = shell();
     rewriteWorkspaceDepsByPlan(shellManifest, {
       rootVersion: '8.0.0-rc.26',
-      line: 'release-candidates',
+      oneVersion: true,
       published: names,
       ranges: { '@prisma/orm-framework': '8.0.0-rc.26' },
     });
@@ -231,7 +231,7 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     const exampleManifest = example();
     rewriteWorkspaceDepsByPlan(exampleManifest, {
       rootVersion: '8.0.0-rc.26',
-      line: 'release-candidates',
+      oneVersion: true,
       published: names,
       ranges: undefined,
     });
@@ -246,7 +246,7 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     const manifest = shell();
     rewriteWorkspaceDepsByPlan(manifest, {
       rootVersion: '8.1.0',
-      line: 'levels',
+      oneVersion: false,
       published: names,
       ranges: { '@prisma/orm-framework': '~8.1.0' },
     });
@@ -260,11 +260,11 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     });
   });
 
-  it('writes workspace:* on a published package from a private one on the levels line, and the root version on private ones', () => {
+  it('writes workspace:* on a published package from a private one when the published packages have several versions, and the root version on private ones', () => {
     const manifest = example();
     rewriteWorkspaceDepsByPlan(manifest, {
       rootVersion: '8.1.0',
-      line: 'levels',
+      oneVersion: false,
       published: names,
       ranges: undefined,
     });
@@ -280,7 +280,7 @@ describe('rewriteWorkspaceDepsByPlan', () => {
       () =>
         rewriteWorkspaceDepsByPlan(
           { name: 'example', dependencies: { db: 'workspace:@prisma/orm-postgres@8.0.0-rc.25' } },
-          { rootVersion: '8.1.0', line: 'levels', published: names, ranges: undefined },
+          { rootVersion: '8.1.0', oneVersion: false, published: names, ranges: undefined },
         ),
       /example names @prisma\/orm-postgres through the alias db/,
     );

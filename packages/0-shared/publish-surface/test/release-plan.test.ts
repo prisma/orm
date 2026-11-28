@@ -221,47 +221,54 @@ describe('planRelease', () => {
   });
 
   describe('a development build', () => {
+    const everyLine = (plan: ReturnType<typeof planRelease>) =>
+      Object.fromEntries(Object.keys(plan).map((name) => [name, line(plan, name)]));
+    const uniform = (version: string) =>
+      Object.fromEntries(
+        Object.entries(graph).map(([name, entry]) => [
+          name,
+          [version, 'dev', ...entry.uses.map((named) => `${named} ${version}`)].join(' '),
+        ]),
+      );
+
     it.each([
       [
-        'on the release candidates',
+        'of release 8.0, built on the release candidates',
         {
           release: { major: 8, minor: 0 },
-          line: 'release-candidates' as const,
-          rcCounter: 26,
           current: Object.fromEntries(Object.keys(graph).map((name) => [name, '8.0.0-rc.26'])),
           everGa: new Set<string>(),
         },
-        {
-          mariadb: '8.0.0-rc.26-dev.4 dev mysql 8.0.0-rc.26-dev.4 target-mysql 8.0.0-rc.26-dev.4',
-          paradedb: '8.0.0-rc.26-dev.4 dev framework 8.0.0-rc.26-dev.4',
-        },
+        '8.0.1-dev.4',
       ],
+      ['of release 8.1', {}, '8.1.0-dev.4'],
+      ['of release 8.1, with a fix to one package', { bump: ['framework'] }, '8.1.0-dev.4'],
       [
-        'at 8.1',
-        {},
-        {
-          mariadb: '8.1.0-ea.0-dev.4 dev mysql 8.1.0-ea.0-dev.4 target-mysql 8.1.0-ea.0-dev.4',
-          paradedb: '0.18.0-dev.4 dev framework 8.1.0-dev.4',
-        },
-      ],
-      [
-        'of a fix to one GA package',
-        { bump: ['framework'] },
-        {
-          mariadb: '8.1.0-ea.0-dev.4 dev mysql 8.1.0-ea.0-dev.4 target-mysql 8.1.0-ea.0-dev.4',
-          paradedb: '0.18.0-dev.4 dev framework 8.1.1-dev.4',
-        },
+        'of release 8.1, from a tree stamped for an earlier development build',
+        { current: Object.fromEntries(Object.keys(graph).map((name) => [name, '8.1.0'])) },
+        '8.1.0-dev.4',
       ],
     ])(
-      '%s appends -dev.N, names each package at that exact version, and tags dev',
-      (_case, overrides, expected) => {
-        const plan = planRelease(input({ ...overrides, dev: 4 }));
-
-        expect({ mariadb: line(plan, 'mariadb'), paradedb: line(plan, 'paradedb') }).toEqual(
-          expected,
-        );
+      '%s gives every package the release root version with -dev.N, names each at it, and tags dev',
+      (_case, overrides, version) => {
+        expect(everyLine(planRelease(input({ ...overrides, dev: 4 })))).toEqual(uniform(version));
       },
     );
+
+    it('refuses one on the release-candidate line, naming the version it is numbered as', () => {
+      expect(() =>
+        planRelease(
+          input({
+            release: { major: 8, minor: 0 },
+            line: 'release-candidates',
+            rcCounter: 26,
+            current: Object.fromEntries(Object.keys(graph).map((name) => [name, '8.0.0-rc.26'])),
+            everGa: new Set(),
+            dev: 4,
+          }),
+        ),
+      ).toThrow(/8\.0\.1-dev\.4/);
+    });
   });
 
   describe('refuses', () => {
@@ -755,10 +762,6 @@ describe('releaseOfRootVersion', () => {
         dev: undefined,
       },
     ],
-    [
-      '8.0.0-rc.26-dev.3',
-      { release: { major: 8, minor: 0 }, line: 'release-candidates', rcCounter: 26, dev: 3 },
-    ],
     ['8.0.1', { release: { major: 8, minor: 0 }, line: 'levels', dev: undefined }],
     ['8.0.1-dev.2', { release: { major: 8, minor: 0 }, line: 'levels', dev: 2 }],
     ['8.1.0', { release: { major: 8, minor: 1 }, line: 'levels', dev: undefined }],
@@ -767,12 +770,15 @@ describe('releaseOfRootVersion', () => {
     expect(releaseOfRootVersion(version)).toEqual(expected);
   });
 
-  it.each(['8.0.0-rc.0', '8.0.0-rc.0-dev.2'])(
-    'refuses %s, saying the release-candidate counter starts at 1',
-    (version) => {
-      expect(() => releaseOfRootVersion(version)).toThrow(/"8\.0\.0-rc\.0.*starts at 1/);
-    },
-  );
+  it('refuses 8.0.0-rc.0, saying the release-candidate counter starts at 1', () => {
+    expect(() => releaseOfRootVersion('8.0.0-rc.0')).toThrow(/"8\.0\.0-rc\.0".*starts at 1/);
+  });
+
+  it('refuses a development build of a release candidate, naming the version it is numbered as', () => {
+    expect(() => releaseOfRootVersion('8.0.0-rc.26-dev.3')).toThrow(
+      /"8\.0\.0-rc\.26-dev\.3".*8\.0\.1-dev\.3/,
+    );
+  });
 
   it('refuses a release-candidate line of another release, saying only 8.0.0 has one', () => {
     expect(() => releaseOfRootVersion('9.0.0-rc.1')).toThrow(

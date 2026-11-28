@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { planWorkspace, releaseOfRootVersion } from './release-plan-workspace.ts';
+import { planWorkspace } from './release-plan-workspace.ts';
 import {
   type MutablePackageJson,
   manifestFollowingRootVersion,
@@ -48,11 +48,10 @@ const members = new Set(
   ).map((pkg) => join(pkg.path, 'package.json')),
 );
 
-describe('set-version on the 8.0.0 release candidates writes what one version for all wrote', () => {
-  for (const version of ['8.0.0-rc.26', '8.0.0-rc.26-dev.3']) {
+describe('set-version on the 8.0.0 release candidates and for a development build writes what one version for all wrote', () => {
+  for (const version of ['8.0.0-rc.26', '8.0.1-dev.3']) {
     it(`for ${version}, over every tracked manifest`, () => {
       const plan = planWorkspace(rootDir, version);
-      const { line } = releaseOfRootVersion(version);
       let compared = 0;
       for (const path of tracked) {
         const text = readFileSync(path, 'utf-8');
@@ -62,12 +61,12 @@ describe('set-version on the 8.0.0 release candidates writes what one version fo
         oneVersionForAll(expected, version);
         const written: MutablePackageJson = JSON.parse(text);
         if (isMember) {
-          rewriteManifestByPlan(written, { version, line, plan });
+          rewriteManifestByPlan(written, { version, plan });
         } else {
           written.version = version;
           rewriteWorkspaceDepsByPlan(written, {
             rootVersion: version,
-            line,
+            oneVersion: true,
             published: new Set(Object.keys(plan)),
             ranges: undefined,
           });
