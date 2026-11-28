@@ -39,10 +39,10 @@ These are listed once here and asked for at the slice that needs them.
 
 **As built (2026-11-29):** 159 replayed commits, trees identical to this repository's. Decisions made while building:
 
-- The ORM packages are pinned to the development build `8.0.0-rc.25-dev.25`, because `main` (which the source matches) is ahead of `rc.25`. The repository keeps following development builds until release 8.0 (see the spec on versions).
+- The ORM packages are pinned to the development build `8.0.0-rc.25-dev.25`, because `main` (which the source matches) is ahead of `rc.25`. It moves to each release candidate through the upgrade flow once one contains what the source needs (slice 3), and publishes nothing before release 8.0 (see the spec on versions).
 - The published `prisma` CLI depends on its own exact `@prisma/orm-toolchain` and `@prisma/orm-framework`, and with a different ORM version it silently writes the old file format. ADR 329 already records that the tool carries its own copy, and the maturity project proposes the tool's version rules as their own project. Until a `prisma` release matches, `pnpm-workspace.yaml` overrides those two dependencies to the peer version.
 - The contract's types module is the published `@prisma/orm-postgres/contract-types`; the `#contract-types` shim is gone.
-- The replayed subjects' `(#N)` become `(prisma/orm#N)` before the first push, so they do not link to this repository's own numbers.
+- Before the first push, every `#N` in the replayed messages names its repository, so it does not link to the new repository's own numbers. Numbers up to 1053 are `prisma/prisma-next` pull requests (where Prisma 8 started), numbers from 29812 are `prisma/orm`, and a number that a message ties to another repository keeps it. Only link text inside Dependabot's release notes is left bare.
 
 ## Slice 2: tests and CI
 
