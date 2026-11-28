@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6097a3c1ec2b15cc",
+    "fingerprint": "b06eb8d8814c93d2",
     "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "854dc3e701b057d7",
+    "fingerprint": "ecf21a42e0e51ead",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -518,7 +518,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c456f6d737f55cb",
+    "fingerprint": "1f01a038180af13e",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -527,7 +527,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c456f6d737f55cb",
+    "fingerprint": "1f01a038180af13e",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -536,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c456f6d737f55cb",
+    "fingerprint": "1f01a038180af13e",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -545,7 +545,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb1b8b070760d762",
+    "fingerprint": "4dce9078c4859494",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -703,11 +703,20 @@
   },
   {
     "path": "./components",
+    "export": "StatementEnded",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "52bef6572cf61dbe",
+    "reason": "The outcome of a statement or client activity (StatementEnded.outcome, ClientActivityEnded.outcome) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./components",
     "export": "StatementOptions",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "75a0d6fc88eeb0ef",
+    "fingerprint": "3c1d825b9799af20",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -725,7 +734,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43a4e89a34e15c1c",
+    "fingerprint": "6f939e016a315a9f",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -797,7 +806,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2b455d55fb0d0458",
+    "fingerprint": "5556094c50c9956b",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -869,7 +878,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "860a3f89e7575b6f",
+    "fingerprint": "f5971075475049e5",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1058,7 +1067,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ede6cef1adf9f7e",
+    "fingerprint": "3e90507386743072",
     "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1067,7 +1076,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b7bba9ebb2673914",
+    "fingerprint": "b8b1315921b893e5",
     "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1076,7 +1085,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3fd7a44f3c6f4e55",
+    "fingerprint": "f0e0632a865db02b",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1985,7 +1994,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6097a3c1ec2b15cc",
+    "fingerprint": "b06eb8d8814c93d2",
     "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2021,7 +2030,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "854dc3e701b057d7",
+    "fingerprint": "ecf21a42e0e51ead",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2048,7 +2057,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c456f6d737f55cb",
+    "fingerprint": "1f01a038180af13e",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2057,7 +2066,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c456f6d737f55cb",
+    "fingerprint": "1f01a038180af13e",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2066,7 +2075,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7c456f6d737f55cb",
+    "fingerprint": "1f01a038180af13e",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2075,7 +2084,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb1b8b070760d762",
+    "fingerprint": "4dce9078c4859494",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2107,11 +2116,20 @@
   },
   {
     "path": "./components/runtime",
+    "export": "StatementEnded",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "52bef6572cf61dbe",
+    "reason": "The outcome of a statement or client activity (StatementEnded.outcome, ClientActivityEnded.outcome) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./components/runtime",
     "export": "StatementOptions",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "75a0d6fc88eeb0ef",
+    "fingerprint": "3c1d825b9799af20",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2120,7 +2138,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43a4e89a34e15c1c",
+    "fingerprint": "6f939e016a315a9f",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2147,7 +2165,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2b455d55fb0d0458",
+    "fingerprint": "5556094c50c9956b",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2165,7 +2183,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "860a3f89e7575b6f",
+    "fingerprint": "f5971075475049e5",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2201,7 +2219,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ede6cef1adf9f7e",
+    "fingerprint": "3e90507386743072",
     "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2210,7 +2228,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b7bba9ebb2673914",
+    "fingerprint": "b8b1315921b893e5",
     "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2219,7 +2237,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3fd7a44f3c6f4e55",
+    "fingerprint": "f0e0632a865db02b",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {

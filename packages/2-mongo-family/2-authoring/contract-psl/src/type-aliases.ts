@@ -19,6 +19,7 @@ import type { GeneratorFunctionRegistry } from '@internal/framework-components/c
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
 import {
   type Binder,
+  type BlockSymbol,
   type ContributedTypeAlias,
   contributedTypeAliasOf,
   type DiagnosticSource,
@@ -32,6 +33,7 @@ import {
   resolveTypeAliases,
   type SymbolTable,
   type TypeAlias,
+  type TypeAliasBase,
   type TypeAttributeSpecContext,
   typeAliasSpecContext,
   typeAttributeSubjectLabel,
@@ -203,6 +205,15 @@ export function lowerGeneratorAttribute(input: {
   return undefined;
 }
 
+/** The block a type alias's base names, once its other kinds are handled; a base of a kind its own release cannot produce is a bug. */
+export function blockOfAliasBase(
+  aliasName: string,
+  base: Extract<TypeAliasBase, { readonly kind: 'block' | '%future added value' }>,
+): BlockSymbol {
+  if (base.kind === 'block') return base.symbol;
+  throw new InternalError(`Type alias "${aliasName}" has a base of kind "${base.kind}".`);
+}
+
 function aliasType(
   alias: TypeAlias,
   input: ResolveMongoTypeAliasesInput,
@@ -234,11 +245,8 @@ function aliasType(
     });
     return type === undefined ? undefined : { type, valueSet: undefined };
   }
-  if (base.kind !== 'block') {
-    const later: '%future added value' = base.kind;
-    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
-  }
-  if (base.symbol.keyword !== 'enum') {
+  const block = blockOfAliasBase(symbol.name, base);
+  if (block.keyword !== 'enum') {
     input.diagnostics.push({
       code: 'PSL_UNSUPPORTED_NAMED_TYPE_BASE',
       message: `Type alias "${symbol.name}" references unsupported base type "${alias.baseName}"`,
@@ -246,7 +254,7 @@ function aliasType(
     });
     return undefined;
   }
-  const codecId = input.codecIdByEnumName.get(base.symbol.name);
+  const codecId = input.codecIdByEnumName.get(block.name);
   if (codecId === undefined || alias.baseResolution.kind !== 'block') return undefined;
   return {
     type: { kind: 'scalar', codecId },
@@ -254,7 +262,7 @@ function aliasType(
       plane: 'domain',
       entityKind: 'enum',
       namespaceId: alias.baseResolution.namespace.id,
-      entityName: base.symbol.name,
+      entityName: block.name,
     },
   };
 }

@@ -52,15 +52,29 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 /** A verb a plan question accepts. */
 export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb | (string & {});
 
-const PLANNED_ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, 'rename' | 'convert'> = new Map([
-  ['rename', 'rename'],
-  ['convert', 'convert'],
+const ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, AnswerVerb> = new Map<
+  PlanQuestionVerb,
+  AnswerVerb
+>([
+  ['rename', { plans: 'rename' }],
+  ['convert', { plans: 'convert' }],
+  ['delete', { consents: 'delete' }],
+  ['allow', { consents: 'allow' }],
 ]);
 
-const CONSENT_ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, ConsentVerb> = new Map([
-  ['delete', 'delete'],
-  ['allow', 'allow'],
-]);
+/** What an answer's verb does: plan again with a statement, or consent to the plan. */
+export type AnswerVerb =
+  | { readonly plans: 'rename' | 'convert' }
+  | { readonly consents: ConsentVerb };
+
+/** What an answer's verb does. Answers are checked against their questions first, so a verb this release does not ask with is a bug. */
+export function answerVerbOf(verb: PlanQuestionVerb): AnswerVerb {
+  const known = ANSWER_VERBS.get(verb);
+  if (known === undefined) {
+    throw new InternalError(`answerQuestions answered with the verb "${verb}".`);
+  }
+  return known;
+}
 
 /**
  * What a command asks about one operation of a plan: the question, its subject written as the
@@ -1361,19 +1375,14 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       const entry = [...losses, ...accessChanges][index];
       const question = questions[index];
       if (answer === undefined || entry === undefined || question === undefined) return;
-      const typedVerb = PLANNED_ANSWER_VERBS.get(answer.verb);
-      const consentVerb = CONSENT_ANSWER_VERBS.get(answer.verb);
-      if (typedVerb !== undefined) {
+      const verb = answerVerbOf(answer.verb);
+      if ('plans' in verb) {
         typed.push({
-          statement: { verb: typedVerb, text: answer.text },
+          statement: { verb: verb.plans, text: answer.text },
           loss: entry,
           ofNamespace: question.namespaceAnswer?.(answer.verb, answer.text) === 'rename',
         });
-      } else if (consentVerb !== undefined) {
-        consent(consentVerb, entry, question.subject);
-      } else {
-        throw new InternalError(`answerQuestions answered with the verb "${answer.verb}".`);
-      }
+      } else consent(verb.consents, entry, question.subject);
     });
     if (typed.length === 0) {
       if (losses.length + accessChanges.length === 0) break;

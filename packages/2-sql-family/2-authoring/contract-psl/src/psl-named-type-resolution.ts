@@ -19,6 +19,7 @@ import type {
   ResolvedAttribute,
   SymbolTable,
   TypeAlias,
+  TypeAliasBase,
 } from '@internal/psl-parser';
 import {
   contributedTypeAliasOf,
@@ -91,6 +92,15 @@ function describeUnsupportedSqlAliasAttribute(
     : undefined;
 }
 
+/** The block a type alias's base names, once its other kinds are handled; a base of a kind its own release cannot produce is a bug. */
+export function blockOfAliasBase(
+  aliasName: string,
+  base: Extract<TypeAliasBase, { readonly kind: 'block' | '%future added value' }>,
+): BlockSymbol {
+  if (base.kind === 'block') return base.symbol;
+  throw new InternalError(`Type alias "${aliasName}" has a base of kind "${base.kind}".`);
+}
+
 function aliasDescriptor(
   alias: TypeAlias,
   input: ResolveNamedTypeDeclarationsInput,
@@ -122,11 +132,8 @@ function aliasDescriptor(
       dataTypes: input.dataTypes,
     });
   }
-  if (base.kind !== 'block') {
-    const later: '%future added value' = base.kind;
-    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
-  }
-  const descriptor = input.enumTypeDescriptors.get(base.symbol);
+  const block = blockOfAliasBase(symbol.name, base);
+  const descriptor = input.enumTypeDescriptors.get(block);
   if (descriptor === undefined) {
     input.diagnostics.push({
       code: 'PSL_UNSUPPORTED_NAMED_TYPE_BASE',

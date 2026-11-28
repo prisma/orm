@@ -245,6 +245,22 @@ describe('findValueSets', () => {
     );
   });
 
+  it('finds a union written on a property of an alias that is an object type or an intersection', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Ended = { readonly kind: 'statement'; readonly outcome: 'ok' | 'failed'; readonly ms: number; } & ({ readonly returns: 'rows'; } | { readonly returns: 'stats'; })",
+        "./a: type Open = { readonly source: 'driver' | (string & {}); }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['Ended.outcome', false],
+        ['Open.source', true],
+      ],
+    );
+  });
+
   it('finds a union whose branches share a member union', () => {
     const sets = findValueSets(
       api(

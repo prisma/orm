@@ -25,6 +25,7 @@ import {
   type ContractSpaceAggregate,
   contractHashAtMarker,
   type PerSpacePlan,
+  type ResolveRecordedPathOutcome,
   requireHeadRef,
   resolveRecordedPath,
   spacesInApplyOrder,
@@ -758,20 +759,45 @@ export function planSpacePath({
     accessChangesOf,
   });
 
+  return spacePathOfRecordedPath(walked, {
+    spaceId: space.spaceId,
+    isAppSpace,
+    liveMarker,
+    targetHash,
+    targetInvariants,
+    targetSpace,
+    refName,
+  });
+}
+
+/** A space's path from the outcome of resolving its recorded path. */
+export function spacePathOfRecordedPath(
+  walked: ResolveRecordedPathOutcome,
+  space: {
+    readonly spaceId: string;
+    readonly isAppSpace: boolean;
+    readonly liveMarker: ContractMarkerRecordLike | null;
+    readonly targetHash: string;
+    readonly targetInvariants: readonly string[];
+    readonly targetSpace: AggregateContractSpace;
+    readonly refName: string | undefined;
+  },
+): SpacePathOutcome {
+  const { spaceId, isAppSpace, liveMarker, targetHash, targetInvariants, targetSpace, refName } =
+    space;
   if (walked.kind === 'unreachable') {
-    return { kind: 'unreachable', spaceId: space.spaceId, liveMarker, targetHash };
+    return { kind: 'unreachable', spaceId, liveMarker, targetHash };
   }
   if (walked.kind === 'unsatisfiable') {
-    const liveHash = liveMarker?.storageHash ?? EMPTY_CONTRACT_HASH;
     return {
       kind: 'unsatisfiable',
-      spaceId: space.spaceId,
+      spaceId,
       isAppSpace,
       targetHash,
       missing: walked.missing,
       targetInvariants,
       targetSpace,
-      liveHash,
+      liveHash: liveMarker?.storageHash ?? EMPTY_CONTRACT_HASH,
       refName,
     };
   }

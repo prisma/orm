@@ -168,9 +168,11 @@ test('activityEnded narrows its result by kind and by returns', () => {
         return;
       }
       if (result.kind !== 'statement') return;
-      expectTypeOf(result.outcome).toEqualTypeOf<'succeeded' | 'failed' | 'stopped'>();
+      expectTypeOf(result.outcome).toEqualTypeOf<
+        'succeeded' | 'failed' | 'stopped' | (string & {})
+      >();
       expectTypeOf(result.latencyMs).toEqualTypeOf<number>();
-      expectTypeOf(result.source).toEqualTypeOf<'driver' | 'middleware'>();
+      expectTypeOf(result.source).toEqualTypeOf<'driver' | 'middleware' | (string & {})>();
       if (result.returns === 'rows') {
         expectTypeOf(result.rowCount).toEqualTypeOf<number>();
         // @ts-expect-error - a rows result carries no statistics

@@ -897,7 +897,7 @@ function detectOrphanMarkers(
   });
 }
 
-function mapPlannerError(
+export function mapPlannerError(
   error: PlannerError,
   context: {
     readonly action: 'dbInit' | 'dbUpdate';
@@ -928,6 +928,9 @@ function mapPlannerError(
       `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
     );
   }
+  if (error.kind === '%future added value') {
+    throw new InternalError(`The planner failed with an error of kind "${error.kind}".`);
+  }
   const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
   if (space === undefined) {
     throw new InternalError(
@@ -944,10 +947,6 @@ function mapPlannerError(
   };
   if (error.kind === 'extensionPathUnreachable') {
     return errorExtensionPathUnreachable(unplannable);
-  }
-  if (error.kind !== 'extensionPathUnsatisfiable') {
-    const later: '%future added value' = error.kind;
-    throw new InternalError(`The planner failed with an error of kind "${later}".`);
   }
   return errorExtensionNoInvariantPath({
     ...unplannable,

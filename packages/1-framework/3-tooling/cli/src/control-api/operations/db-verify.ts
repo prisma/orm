@@ -326,7 +326,7 @@ function buildSkippedSchemaResult(space: AggregateContractSpace): VerifyDatabase
  * `MIGRATION.CONTRACT_SPACE_VIOLATION` (was emitted by
  * `runContractSpaceVerifierMarkerCheck`).
  */
-function mapMarkerCheckFailures(
+export function mapMarkerCheckFailures(
   appSpaceId: string,
   section: {
     readonly perSpace: ReadonlyMap<string, MarkerCheckResult>;

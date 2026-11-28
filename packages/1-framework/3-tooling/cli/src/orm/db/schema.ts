@@ -36,7 +36,7 @@ const PART_TONES: Readonly<Record<SchemaLabelPartRole, NonNullable<Span['tone']>
   detail: 'muted',
 };
 
-function partSpan(part: SchemaLabelPart): Span {
+export function partSpan(part: SchemaLabelPart): Span {
   const tone =
     part.role !== undefined && Object.hasOwn(PART_TONES, part.role)
       ? PART_TONES[part.role]

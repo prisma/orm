@@ -117,10 +117,10 @@ export interface TransactionEnded {
 export type StatementEnded = {
   readonly kind: 'statement';
   /** `stopped` when the caller stopped reading the rows. */
-  readonly outcome: 'succeeded' | 'failed' | 'stopped';
+  readonly outcome: 'succeeded' | 'failed' | 'stopped' | (string & {});
   readonly latencyMs: number;
   /** `middleware` when an `intercept` handler supplied the result, or threw. */
-  readonly source: 'driver' | 'middleware';
+  readonly source: 'driver' | 'middleware' | (string & {});
 } & (
   | { readonly returns: 'rows'; readonly rowCount: number }
   | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats }

@@ -9,7 +9,7 @@
 // `kind` is a literal, a union of literals, a finite template, or a template with fixed text such as
 // `x-${string}`, written directly or through a type parameter's constraint; a finite template
 // member counts as one more value. Or
-// a property of an exported class or interface whose type is written as a union of literals, named
+// a property of an exported class, interface or object-type alias whose type is written as a union of literals, named
 // `Type.property`. A member may name another such alias of the same package, or be the values or
 // keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`).
 
@@ -103,6 +103,30 @@ function inlineKinds(member) {
   return undefined;
 }
 
+function addProperty(properties, name, type, path) {
+  const members = splitTopLevel(type, '|').filter(
+    (member) => member !== 'undefined' && member !== 'null',
+  );
+  if (members.length < 2 || !members.some((member) => LITERAL.test(member))) return;
+  const entry = properties.get(name) ?? { members, paths: [] };
+  if (!entry.paths.includes(path)) entry.paths.push(path);
+  properties.set(name, entry);
+}
+
+// The properties, other than `kind`, of the object types an alias written as an intersection is
+// made of, such as `{ readonly outcome: 'a' | 'b' } & (A | B)`.
+function inlineProperties(body) {
+  const found = new Map();
+  for (const part of splitTopLevel(unwrapped(body), '&')) {
+    if (!part.startsWith('{') || !part.endsWith('}')) continue;
+    for (const property of splitTopLevel(part.slice(1, -1), ';')) {
+      const written = /^(?:readonly )?([A-Za-z_$][\w$]*)\??: (.*)$/.exec(property);
+      if (written && written[1] !== 'kind') found.set(written[1], written[2]);
+    }
+  }
+  return found;
+}
+
 function readList(text) {
   const aliases = new Map();
   const withKind = new Map();
@@ -129,15 +153,7 @@ function readList(text) {
     if (constant) consts.set(constant[1], constant[2]);
     const property = PROPERTY.exec(declaration);
     if (property && path !== undefined) {
-      const members = splitTopLevel(property[3], '|').filter(
-        (member) => member !== 'undefined' && member !== 'null',
-      );
-      if (members.length > 1 && members.some((member) => LITERAL.test(member))) {
-        const name = `${property[1]}.${property[2]}`;
-        const entry = properties.get(name) ?? { members, paths: [] };
-        if (!entry.paths.includes(path)) entry.paths.push(path);
-        properties.set(name, entry);
-      }
+      addProperty(properties, `${property[1]}.${property[2]}`, property[3], path);
     }
     const alias = aliasOf(declaration);
     if (!alias) continue;
@@ -148,6 +164,11 @@ function readList(text) {
     const entry = aliases.get(name) ?? { members, paths: [] };
     if (path !== undefined && !entry.paths.includes(path)) entry.paths.push(path);
     aliases.set(name, entry);
+    if (path !== undefined && members.length === 1) {
+      for (const [property, values] of inlineProperties(members[0])) {
+        addProperty(properties, `${name}.${property}`, values, path);
+      }
+    }
   }
   return { aliases, withKind, consts, properties, params };
 }

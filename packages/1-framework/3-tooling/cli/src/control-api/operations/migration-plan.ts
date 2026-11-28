@@ -93,7 +93,12 @@ import {
 } from './contract-space-seed-phase';
 import { forbiddingSettingsOfRef, refuseForbiddenChanges } from './database-policies';
 import { migrationPlanFromRun, migrationPlanTo } from './plan-arguments';
-import { resolveFromForPlan, resolveToForPlan } from './plan-resolution';
+import {
+  type DefaultOriginForks,
+  type FromResolution,
+  resolveFromForPlan,
+  resolveToForPlan,
+} from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 function isEnoent(error: unknown): boolean {
@@ -182,6 +187,39 @@ type PlanLegOrigin =
   | { readonly kind: 'empty' }
   | { readonly kind: 'baseline' }
   | { readonly kind: 'contract'; readonly contract: Contract };
+
+/** Where a plan starts, as the resolution of its origin gives it. */
+export function planOrigin(resolution: FromResolution): {
+  readonly fromHash: string | null;
+  readonly fromContract: Contract | null;
+  readonly fromContractInStore: boolean;
+  readonly isAutoBaseline: boolean;
+  readonly fromDefaulted: boolean;
+  readonly forks: DefaultOriginForks | undefined;
+} {
+  const start = {
+    fromHash: resolution.fromHash,
+    fromContract: resolution.fromContract,
+    fromContractInStore: false,
+    isAutoBaseline: false,
+    fromDefaulted: false,
+    forks: undefined,
+  };
+  switch (resolution.kind) {
+    case 'greenfield':
+      return { ...start, fromDefaulted: resolution.defaulted };
+    case 'graph-node':
+      return { ...start, forks: resolution.defaultOriginForks };
+    case 'ref':
+      return { ...start, fromContractInStore: true, forks: resolution.defaultOriginForks };
+    case 'auto-baseline':
+      return { ...start, fromContractInStore: true, isAutoBaseline: true };
+    default: {
+      const later: '%future added value' = resolution.kind;
+      throw new InternalError(`The plan's origin resolved to a resolution of kind "${later}".`);
+    }
+  }
+}
 
 async function runPlannerLeg(
   planner: ReturnType<TargetMigrationsApi['createPlanner']>,
@@ -618,12 +656,6 @@ async function executeMigrationPlanCommandInner(
   // entry already exists; only the emitted contract needs a snapshot written.
   let destinationInStore = false;
 
-  let fromContract: Contract | null = null;
-  let fromHash: string | null = null;
-  let fromContractInStore = false;
-  let isAutoBaseline = false;
-  let fromDefaulted = false;
-
   const verifySnapshotContent = snapshotVerifierFor(config);
   const tolerantAggregateResult = await loadContractSpaceAggregateForCli({
     targetId: config.target.targetId,
@@ -661,36 +693,9 @@ async function executeMigrationPlanCommandInner(
     );
   };
 
-  switch (resolutionResult.value.kind) {
-    case 'greenfield':
-      fromDefaulted = resolutionResult.value.defaulted;
-      break;
-    case 'graph-node':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      if (resolutionResult.value.defaultOriginForks !== undefined) {
-        warnForks(resolutionResult.value.defaultOriginForks);
-      }
-      break;
-    case 'ref':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      fromContractInStore = true;
-      if (resolutionResult.value.defaultOriginForks !== undefined) {
-        warnForks(resolutionResult.value.defaultOriginForks);
-      }
-      break;
-    case 'auto-baseline':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      fromContractInStore = true;
-      isAutoBaseline = true;
-      break;
-    default: {
-      const later: '%future added value' = resolutionResult.value.kind;
-      throw new InternalError(`The plan's origin resolved to a resolution of kind "${later}".`);
-    }
-  }
+  const { fromHash, fromContract, fromContractInStore, isAutoBaseline, fromDefaulted, forks } =
+    planOrigin(fromResolution);
+  if (forks !== undefined) warnForks(forks);
   const resolvedFrom = resolutionResult.value;
   const fromOrigin: PlanLegOrigin =
     resolvedFrom.fromContract === null

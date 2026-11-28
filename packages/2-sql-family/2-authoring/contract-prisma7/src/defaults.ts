@@ -329,7 +329,7 @@ function jsonDocumentOf(
 }
 
 /** Why the column refused the value, as a phrase following `@default `. */
-function refusalReason(refusal: DefaultRefusal): string {
+export function refusalReason(refusal: DefaultRefusal): string {
   const at = refusal.elementIndex === undefined ? '' : ` at element ${refusal.elementIndex + 1}`;
   switch (refusal.kind) {
     case 'unreadable':

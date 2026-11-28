@@ -50,6 +50,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "BsonDateField.codecId",
+      "status": "input",
+      "reason": "The codecs a date expression helper accepts for an argument users pass in; a new codec only widens what it accepts."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "CollModCommand.validationAction",
       "status": "input",
       "reason": "Users write it in the contract and we read it; MongoDB may add values (the driver types the option as a string), which we add as an addition that breaks no one, and a catch-all member would remove the spelling check."
@@ -716,6 +722,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "ContractEmbedRelation.cardinality",
+      "status": "closed",
+      "reason": "An embedded relation holds one document or many; there is no third cardinality, and the stored contract format fixes it."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "ContractFieldType",
       "status": "closed",
       "reason": "A field's type as the contract stores it: a scalar, a value object or a union. A new kind changes the stored contract's format, which is made only in a major version."
@@ -725,6 +737,12 @@
       "type": "ContractSourceFormat",
       "status": "input",
       "reason": "Users choose a contract source's format in config and in init; our code reads it."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "ContractToOneRelation.cardinality",
+      "status": "closed",
+      "reason": "A to-one relation is one-to-one or many-to-one; there is no third cardinality, and the stored contract format fixes it."
     },
     {
       "package": "@prisma/orm-framework",
