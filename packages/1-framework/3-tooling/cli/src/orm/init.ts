@@ -317,7 +317,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           packagesInstalled: {
             status: packagesInstalled,
             deps: installed ? deps : [...inputs.preinstalled],
-            devDeps: installed ? devDeps : [],
+            devDeps: installed ? [...devDeps] : [],
             requiredPeers: inputs.requiredPeers.packages.map(({ name, line, outcome }) => ({
               name,
               version: line,

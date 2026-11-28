@@ -144,7 +144,7 @@ function listedCliPackageWarnings(parsed: Record<string, unknown> | null): strin
     .filter((name) => parsed !== null && hasDirectDep(parsed, name))
     .map(
       (name) =>
-        `package.json lists ${name}. The prisma package already brings it, at the version it runs on, so you can remove that line.`,
+        `package.json lists ${name}. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports ${name}.`,
     );
 }
 

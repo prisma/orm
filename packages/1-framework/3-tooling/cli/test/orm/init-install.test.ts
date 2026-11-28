@@ -134,9 +134,9 @@ describe('init installs', () => {
           ['add', '-D', 'prisma@latest', '@types/node'],
         ],
       });
-      expect(run.presented?.data).not.toMatchObject({
-        warnings: expect.arrayContaining([expect.stringContaining('cli-engine')]),
-      });
+      const warnings: unknown = Reflect.get(run.presented?.data ?? {}, 'warnings');
+      expect(Array.isArray(warnings)).toBe(true);
+      expect(JSON.stringify(warnings)).not.toContain('cli-engine');
     },
     timeouts.coldTransformImport,
   );
@@ -162,7 +162,7 @@ describe('init installs', () => {
       }).toEqual({ exitCode: 0, engine: undefined, line: '0.9.0' });
       expect(run.presented?.data).toMatchObject({
         warnings: expect.arrayContaining([
-          'package.json lists @prisma/cli-engine. The prisma package already brings it, at the version it runs on, so you can remove that line.',
+          "package.json lists @prisma/cli-engine. The prisma package already brings it, at the version it runs on, so you can remove that line unless the project's own code imports @prisma/cli-engine.",
         ]),
       });
     },
