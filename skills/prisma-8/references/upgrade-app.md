@@ -83,8 +83,6 @@ For each `(from, to)` step in the chain:
 
    Each of these is published at every release and lists the other Prisma packages at that release, so one that is left behind disagrees with the rest.
 
-   **A package with no version in `<to>`.** The ParadeDB extension pack is no longer published after its last `8.0.0-rc.N`; `pnpm view <name> versions --json` shows which releases have a version of a package. At a step to a release that has no version of such a package, remove its entry from `package.json`, under both sections, before the install in step 2. Its last version names the database package's platform packages at exactly its own version, so with it still listed the install can fail on the peer dependency, or install a second copy of the framework, before you have read this step's instructions. Those instructions say what else its removal needs, such as code that imports it. At a step to an earlier release candidate, which still has a version of it, bump it like the others.
-
    **What to write, on the `8.0.0` release candidates.** Rewrite every entry to the exact `<to>` version, with no caret and no tilde. All entries move to the same version.
 
    **What to write, from release 8.0.** The entries no longer share one version. Each moves to its own package's first version in the `<to>` release. From release 8.1 on, that is the plain `X.Y.0` for a GA package and `X.Y.0-<level>.0` for one below GA. At release 8.0 it is `8.0.1` and `8.0.1-ea.0`. `pnpm view <name> versions --json` lists a package's versions. Which range goes in front depends on the database package, as [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#what-an-application-writes) describes:
