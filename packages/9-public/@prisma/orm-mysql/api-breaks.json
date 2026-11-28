@@ -88,5 +88,986 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
+  },
+  {
+    "path": "./adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter/adapter`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the parts of a control stack built by hand; `createMysqlControlClient` from `./control` gives the assembled client, and code that builds the stack itself imports `@prisma/orm-target-mysql/adapter/control`."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter/runtime`, which publishes the same module."
+  },
+  {
+    "path": "./adapter/sql-renderer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/adapter/sql-renderer`, which publishes the same module."
+  },
+  {
+    "path": "./builder",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/builder`, which publishes the same module."
+  },
+  {
+    "path": "./components",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module."
+  },
+  {
+    "path": "./components/authoring",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/authoring`, which publishes the same module."
+  },
+  {
+    "path": "./components/codec",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/codec`, which publishes the same module."
+  },
+  {
+    "path": "./components/components",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/components`, which publishes the same module."
+  },
+  {
+    "path": "./components/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/control`, which publishes the same module."
+  },
+  {
+    "path": "./components/emission",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/emission`, which publishes the same module."
+  },
+  {
+    "path": "./components/execution",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/execution`, which publishes the same module."
+  },
+  {
+    "path": "./components/ir",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/ir`, which publishes the same module."
+  },
+  {
+    "path": "./components/psl-ast",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/psl-ast`, which publishes the same module."
+  },
+  {
+    "path": "./components/utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/utils`, which publishes the same module."
+  },
+  {
+    "path": "./contract",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract`, which publishes the same module."
+  },
+  {
+    "path": "./contract/apply-specifier-default-control-policy",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/apply-specifier-default-control-policy`, which publishes the same module."
+  },
+  {
+    "path": "./contract/contract-validation-error",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/contract-validation-error`, which publishes the same module."
+  },
+  {
+    "path": "./contract/default-namespace",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/default-namespace`, which publishes the same module."
+  },
+  {
+    "path": "./contract/enum-accessor",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; an application names an enum's value type as `(typeof accessor.values)[number]`, and an extension imports `@prisma/orm-framework/contract/enum-accessor`."
+  },
+  {
+    "path": "./contract/hashing",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/hashing`, which publishes the same module."
+  },
+  {
+    "path": "./contract/hashing-utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/hashing-utils`, which publishes the same module."
+  },
+  {
+    "path": "./contract/is-plain-record",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/is-plain-record`, which publishes the same module."
+  },
+  {
+    "path": "./contract/resolve-domain-model",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/resolve-domain-model`, which publishes the same module."
+  },
+  {
+    "path": "./contract/validate-domain",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-domain`, which publishes the same module."
+  },
+  {
+    "path": "./contract/validate-once",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-once`, which publishes the same module."
+  },
+  {
+    "path": "./contract/validate-storage",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/validate-storage`, which publishes the same module."
+  },
+  {
+    "path": "./driver",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-mysql/driver`."
+  },
+  {
+    "path": "./driver/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the parts of a control stack built by hand; `createMysqlControlClient` from `./control` gives the assembled client, and code that builds the stack itself imports `@prisma/orm-target-mysql/driver/control`."
+  },
+  {
+    "path": "./driver/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A facade wires its own driver, so it no longer forwards the driver; import `@prisma/orm-target-mysql/driver/runtime`."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/control-adapter`, which publishes the same module."
+  },
+  {
+    "path": "./family/diff",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/diff`, which publishes the same module."
+  },
+  {
+    "path": "./family/ir",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/ir`, which publishes the same module."
+  },
+  {
+    "path": "./family/migration",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/migration`, which publishes the same module."
+  },
+  {
+    "path": "./family/pack",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-family-sql/family/pack`."
+  },
+  {
+    "path": "./family/psl-build",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-build`, which publishes the same module."
+  },
+  {
+    "path": "./family/psl-infer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/psl-infer`, which publishes the same module."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/runtime`, which publishes the same module."
+  },
+  {
+    "path": "./family/verify",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/verify`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/authored-check-naming",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/authored-check-naming`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/canonicalization-hooks",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/canonicalization-hooks`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/check-expressions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/check-expressions`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/codec-json-type",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/codec-json-type`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/contract-view",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/contract-view`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/data-type",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/data-type-support",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/data-type-support`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/entity-handle-lowering-hook",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-handle-lowering-hook`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/entity-kinds",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/entity-kinds`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/factories",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/factories`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/foreign-key-materialization",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/foreign-key-materialization`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/generated-id-column-aliases",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/generated-id-column-aliases`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/index-naming",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-naming`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/index-type-validation",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-type-validation`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/index-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-types`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/referential-action-sql",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/referential-action-sql`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/resolve-storage-table",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/resolve-storage-table`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/sql-expression",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/sql-expression`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/validators",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/validators`, which publishes the same module."
+  },
+  {
+    "path": "./family-contract/value-set-derivation-hook",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/value-set-derivation-hook`, which publishes the same module."
+  },
+  {
+    "path": "./migration-tools/contract-snapshot-store",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-toolchain/migration-tools/contract-snapshot-store`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/aggregate-descriptor-registry",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/ast`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/codec-descriptor-registry",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/codec-descriptor-registry`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/collection-methods",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/collection-methods`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/contract-free",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/contract-free`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/functions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/functions`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/index-reference",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/index-reference`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/middleware",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/middleware`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/plan",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/plan`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/query-lane-context`, which publishes the same module."
+  },
+  {
+    "path": "./relational-core/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/types`, which publishes the same module."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/schema-ir/types`, which publishes the same module."
+  },
+  {
+    "path": "./target/aggregates",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/aggregates`, which publishes the same module."
+  },
+  {
+    "path": "./target/codec-descriptor",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/codec-descriptor`, which publishes the same module."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/codecs`, which publishes the same module."
+  },
+  {
+    "path": "./target/contract-free",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/contract-free`, which publishes the same module."
+  },
+  {
+    "path": "./target/control",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the parts of a control stack built by hand; `createMysqlControlClient` from `./control` gives the assembled client, and code that builds the stack itself imports `@prisma/orm-target-mysql/target/control`."
+  },
+  {
+    "path": "./target/control-tables",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/control-tables`, which publishes the same module."
+  },
+  {
+    "path": "./target/data-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/data-types`, which publishes the same module."
+  },
+  {
+    "path": "./target/ddl",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/ddl`, which publishes the same module."
+  },
+  {
+    "path": "./target/default-normalizer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/default-normalizer`, which publishes the same module."
+  },
+  {
+    "path": "./target/descriptor-meta-runtime",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/descriptor-meta-runtime`, which publishes the same module."
+  },
+  {
+    "path": "./target/errors",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/errors`, which publishes the same module."
+  },
+  {
+    "path": "./target/marker-lock",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/marker-lock`, which publishes the same module."
+  },
+  {
+    "path": "./target/pack",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; the same pack is the default export of `@prisma/orm-target-mysql/target/pack`."
+  },
+  {
+    "path": "./target/sql-utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/sql-utils`, which publishes the same module."
+  },
+  {
+    "path": "./target/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-mysql/target/types`, which publishes the same module."
+  },
+  {
+    "path": "./utils",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils`."
+  },
+  {
+    "path": "./utils/abortable",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/abortable`."
+  },
+  {
+    "path": "./utils/array-equal",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/array-equal`."
+  },
+  {
+    "path": "./utils/assertions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/assertions`."
+  },
+  {
+    "path": "./utils/canonical-stringify",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/canonical-stringify`."
+  },
+  {
+    "path": "./utils/casts",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/casts`."
+  },
+  {
+    "path": "./utils/defined",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/defined`."
+  },
+  {
+    "path": "./utils/guards",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/guards`."
+  },
+  {
+    "path": "./utils/hash-content",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/hash-content`."
+  },
+  {
+    "path": "./utils/internal-error",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/internal-error`."
+  },
+  {
+    "path": "./utils/json",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/json`."
+  },
+  {
+    "path": "./utils/promise",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/promise`."
+  },
+  {
+    "path": "./utils/redact-db-url",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/redact-db-url`."
+  },
+  {
+    "path": "./utils/result",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/result`."
+  },
+  {
+    "path": "./utils/simplify-deep",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/simplify-deep`."
+  },
+  {
+    "path": "./utils/structured-error",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/structured-error`."
+  },
+  {
+    "path": "./utils/suppress-idle-connection-errors",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/suppress-idle-connection-errors`."
+  },
+  {
+    "path": "./utils/text",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/text`."
+  },
+  {
+    "path": "./utils/types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/types`."
   }
 ]

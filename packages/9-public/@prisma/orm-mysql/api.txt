@@ -34,28 +34,10 @@
 (not exported) type UnboundEnums<TContract extends Contract<SqlStorage>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundSql<TContract extends Contract<SqlStorage>> = Db<TContract>[typeof UNBOUND_NAMESPACE_ID]
-./adapter/adapter: everything from @prisma/orm-target-mysql/adapter/adapter
 ./adapter/codec-types: everything from @prisma/orm-target-mysql/adapter/codec-types
-./adapter/control: everything from @prisma/orm-target-mysql/adapter/control
-./adapter/control: export default from @prisma/orm-target-mysql/adapter/control
-./adapter/runtime: everything from @prisma/orm-target-mysql/adapter/runtime
-./adapter/runtime: export default from @prisma/orm-target-mysql/adapter/runtime
-./adapter/sql-renderer: everything from @prisma/orm-target-mysql/adapter/sql-renderer
-./adapter: everything from @prisma/orm-target-mysql/adapter
 ./builder/runtime: everything from @prisma/orm-family-sql/builder/runtime
 ./builder/types: everything from @prisma/orm-family-sql/builder/types
-./builder: everything from @prisma/orm-family-sql/builder
-./components/authoring: everything from @prisma/orm-framework/components/authoring
-./components/codec: everything from @prisma/orm-framework/components/codec
-./components/components: everything from @prisma/orm-framework/components/components
-./components/control: everything from @prisma/orm-framework/components/control
-./components/emission: everything from @prisma/orm-framework/components/emission
-./components/execution: everything from @prisma/orm-framework/components/execution
-./components/ir: everything from @prisma/orm-framework/components/ir
-./components/psl-ast: everything from @prisma/orm-framework/components/psl-ast
 ./components/runtime: everything from @prisma/orm-framework/components/runtime
-./components/utils: everything from @prisma/orm-framework/components/utils
-./components: everything from @prisma/orm-framework/components
 ./config: const defineConfig: (options: MysqlConfigOptions) => PrismaConfig<'sql', 'mysql'>
 ./config: function createMysqlDefineConfig<TargetId extends string>(components: MysqlConfigComponents<TargetId>): (options: MysqlConfigOptions<TargetId>) => PrismaConfig<'sql', TargetId>
 ./config: interface MysqlConfigComponents, readonly required property adapter: PrismaConfig<'sql', TargetId>['adapter']
@@ -101,21 +83,7 @@
 ./contract-types: everything from @prisma/orm-family-sql/contract/types
 ./contract-types: everything from @prisma/orm-framework/contract/types
 ./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types
-./contract/apply-specifier-default-control-policy: everything from @prisma/orm-framework/contract/apply-specifier-default-control-policy
-./contract/contract-validation-error: everything from @prisma/orm-framework/contract/contract-validation-error
-./contract/default-namespace: everything from @prisma/orm-framework/contract/default-namespace
-./contract/enum-accessor: everything from @prisma/orm-framework/contract/enum-accessor
-./contract/format-version: everything from @prisma/orm-framework/contract/format-version
-./contract/hashing-utils: everything from @prisma/orm-framework/contract/hashing-utils
-./contract/hashing: everything from @prisma/orm-framework/contract/hashing
-./contract/internal/format-version: everything from @prisma/orm-framework/contract/internal/format-version
-./contract/is-plain-record: everything from @prisma/orm-framework/contract/is-plain-record
-./contract/resolve-domain-model: everything from @prisma/orm-framework/contract/resolve-domain-model
 ./contract/types: everything from @prisma/orm-framework/contract/types
-./contract/validate-domain: everything from @prisma/orm-framework/contract/validate-domain
-./contract/validate-once: everything from @prisma/orm-framework/contract/validate-once
-./contract/validate-storage: everything from @prisma/orm-framework/contract/validate-storage
-./contract: everything from @prisma/orm-framework/contract
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
 ./control: function createMysqlControlClient(options?: MysqlControlClientOptions): ControlClient
 ./control: interface MysqlControlClientOptions
@@ -128,69 +96,18 @@
 ./define-contract: interface MysqlDefineContractOptions, readonly required property adapter: Adapter
 ./define-contract: interface MysqlDefineContractOptions, readonly required property target: Pack
 ./define-contract: interface MysqlDefineContractOptions<Pack extends SqlTargetPack, Adapter extends CapabilityContributor>
-./driver/control: everything from @prisma/orm-target-mysql/driver/control
-./driver/control: export default from @prisma/orm-target-mysql/driver/control
-./driver/runtime: everything from @prisma/orm-target-mysql/driver/runtime
-./driver/runtime: export default from @prisma/orm-target-mysql/driver/runtime
-./driver: everything from @prisma/orm-target-mysql/driver
-./family-contract/authored-check-naming: everything from @prisma/orm-family-sql/contract/authored-check-naming
-./family-contract/canonicalization-hooks: everything from @prisma/orm-family-sql/contract/canonicalization-hooks
-./family-contract/capability-messages: everything from @prisma/orm-family-sql/contract/capability-messages
-./family-contract/check-expressions: everything from @prisma/orm-family-sql/contract/check-expressions
-./family-contract/codec-json-type: everything from @prisma/orm-family-sql/contract/codec-json-type
-./family-contract/contract-view: everything from @prisma/orm-family-sql/contract/contract-view
-./family-contract/data-type-support: everything from @prisma/orm-family-sql/contract/data-type-support
-./family-contract/data-type: everything from @prisma/orm-family-sql/contract/data-type
-./family-contract/entity-handle-lowering-hook: everything from @prisma/orm-family-sql/contract/entity-handle-lowering-hook
-./family-contract/entity-kinds: everything from @prisma/orm-family-sql/contract/entity-kinds
-./family-contract/factories: everything from @prisma/orm-family-sql/contract/factories
-./family-contract/foreign-key-materialization: everything from @prisma/orm-family-sql/contract/foreign-key-materialization
-./family-contract/generated-id-column-aliases: everything from @prisma/orm-family-sql/contract/generated-id-column-aliases
-./family-contract/index-naming: everything from @prisma/orm-family-sql/contract/index-naming
-./family-contract/index-type-validation: everything from @prisma/orm-family-sql/contract/index-type-validation
-./family-contract/index-types: everything from @prisma/orm-family-sql/contract/index-types
-./family-contract/referential-action-sql: everything from @prisma/orm-family-sql/contract/referential-action-sql
-./family-contract/resolve-storage-table: everything from @prisma/orm-family-sql/contract/resolve-storage-table
-./family-contract/sql-expression: everything from @prisma/orm-family-sql/contract/sql-expression
 ./family-contract/types: everything from @prisma/orm-family-sql/contract/types
-./family-contract/validators: everything from @prisma/orm-family-sql/contract/validators
-./family-contract/value-set-derivation-hook: everything from @prisma/orm-family-sql/contract/value-set-derivation-hook
-./family-contract: everything from @prisma/orm-family-sql/contract
 ./family-runtime: everything from @prisma/orm-family-sql/runtime
-./family/control-adapter: everything from @prisma/orm-family-sql/family/control-adapter
 ./family/control: everything from @prisma/orm-family-sql/family/control
 ./family/control: export default from @prisma/orm-family-sql/family/control
-./family/diff: everything from @prisma/orm-family-sql/family/diff
-./family/ir: everything from @prisma/orm-family-sql/family/ir
-./family/migration: everything from @prisma/orm-family-sql/family/migration
-./family/pack: everything from @prisma/orm-family-sql/family/pack
-./family/pack: export default from @prisma/orm-family-sql/family/pack
-./family/psl-build: everything from @prisma/orm-family-sql/family/psl-build
-./family/psl-infer: everything from @prisma/orm-family-sql/family/psl-infer
-./family/runtime: everything from @prisma/orm-family-sql/family/runtime
-./family/runtime: export default from @prisma/orm-family-sql/family/runtime
-./family/verify: everything from @prisma/orm-family-sql/family/verify
 ./init: export default = const contribution: InitContribution
 ./migration-tools/aggregate: everything from @prisma/orm-toolchain/migration-tools/aggregate
-./migration-tools/contract-snapshot-store: everything from @prisma/orm-toolchain/migration-tools/contract-snapshot-store
 ./migration-tools/hash: everything from @prisma/orm-toolchain/migration-tools/hash
 ./migration-tools/io: everything from @prisma/orm-toolchain/migration-tools/io
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
 ./migration: everything from @prisma/orm-target-mysql/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
-./relational-core/aggregate-descriptor-registry: everything from @prisma/orm-family-sql/relational-core/aggregate-descriptor-registry
-./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
-./relational-core/codec-descriptor-registry: everything from @prisma/orm-family-sql/relational-core/codec-descriptor-registry
-./relational-core/collection-methods: everything from @prisma/orm-family-sql/relational-core/collection-methods
-./relational-core/contract-free: everything from @prisma/orm-family-sql/relational-core/contract-free
 ./relational-core/expression: everything from @prisma/orm-family-sql/relational-core/expression
-./relational-core/functions: everything from @prisma/orm-family-sql/relational-core/functions
-./relational-core/index-reference: everything from @prisma/orm-family-sql/relational-core/index-reference
-./relational-core/middleware: everything from @prisma/orm-family-sql/relational-core/middleware
-./relational-core/plan: everything from @prisma/orm-family-sql/relational-core/plan
-./relational-core/query-lane-context: everything from @prisma/orm-family-sql/relational-core/query-lane-context
-./relational-core/types: everything from @prisma/orm-family-sql/relational-core/types
-./relational-core: everything from @prisma/orm-family-sql/relational-core
 ./runtime: class MysqlRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const mysqlUrlSchemes: readonly string[]
 ./runtime: export IsolationLevel = mysqlIsolationLevels from @prisma/orm-target-mysql/target/runtime
@@ -230,7 +147,6 @@
 ./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
 ./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = 'fragment' extends keyof UnboundOrm<TContract, TCollections> ? UnboundOrm<TContract, TCollections> : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>
 ./runtime: type MysqlTargetId = 'mysql'
-./schema-ir/types: everything from @prisma/orm-family-sql/schema-ir/types
 ./static: export default = const mysqlStatic: MysqlStaticFactory<'mysql'>
 ./static: function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract
 ./static: function createMysqlStatic<TargetId extends string, TAdapterInstance extends SqlRuntimeAdapterInstance<TargetId>>(components: MysqlStaticComponents<TargetId, TAdapterInstance>): MysqlStaticEntry<TargetId>
@@ -250,46 +166,9 @@
 ./static: interface MysqlStaticEntry, readonly required property staticContext: MysqlStaticFactory<TargetId>
 ./static: interface MysqlStaticEntry<TargetId extends string>
 ./static: type MysqlStaticFactory<TargetId extends string> = <TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<TargetId>[]; }) => MysqlStaticContext<TContract>
-./target/aggregates: everything from @prisma/orm-target-mysql/target/aggregates
-./target/codec-descriptor: everything from @prisma/orm-target-mysql/target/codec-descriptor
 ./target/codec-ids: everything from @prisma/orm-target-mysql/target/codec-ids
 ./target/codec-types: everything from @prisma/orm-target-mysql/target/codec-types
-./target/codecs: everything from @prisma/orm-target-mysql/target/codecs
-./target/contract-free: everything from @prisma/orm-target-mysql/target/contract-free
-./target/control-tables: everything from @prisma/orm-target-mysql/target/control-tables
-./target/control: everything from @prisma/orm-target-mysql/target/control
-./target/control: export default from @prisma/orm-target-mysql/target/control
-./target/data-types: everything from @prisma/orm-target-mysql/target/data-types
-./target/ddl: everything from @prisma/orm-target-mysql/target/ddl
-./target/default-normalizer: everything from @prisma/orm-target-mysql/target/default-normalizer
-./target/descriptor-meta-runtime: everything from @prisma/orm-target-mysql/target/descriptor-meta-runtime
-./target/errors: everything from @prisma/orm-target-mysql/target/errors
-./target/marker-lock: everything from @prisma/orm-target-mysql/target/marker-lock
 ./target/migration: everything from @prisma/orm-target-mysql/target/migration
-./target/pack: everything from @prisma/orm-target-mysql/target/pack
-./target/pack: export default from @prisma/orm-target-mysql/target/pack
 ./target/runtime: everything from @prisma/orm-target-mysql/target/runtime
 ./target/runtime: export default from @prisma/orm-target-mysql/target/runtime
-./target/sql-utils: everything from @prisma/orm-target-mysql/target/sql-utils
-./target/types: everything from @prisma/orm-target-mysql/target/types
-./utils/abortable: everything from @prisma/orm-framework/utils/abortable
-./utils/array-equal: everything from @prisma/orm-framework/utils/array-equal
-./utils/assertions: everything from @prisma/orm-framework/utils/assertions
-./utils/canonical-stringify: everything from @prisma/orm-framework/utils/canonical-stringify
-./utils/casts: everything from @prisma/orm-framework/utils/casts
-./utils/defined: everything from @prisma/orm-framework/utils/defined
-./utils/guards: everything from @prisma/orm-framework/utils/guards
-./utils/hash-content: everything from @prisma/orm-framework/utils/hash-content
-./utils/internal-error: everything from @prisma/orm-framework/utils/internal-error
-./utils/json: everything from @prisma/orm-framework/utils/json
-./utils/promise: everything from @prisma/orm-framework/utils/promise
-./utils/redact-db-url: everything from @prisma/orm-framework/utils/redact-db-url
-./utils/result: everything from @prisma/orm-framework/utils/result
-./utils/simplify-deep: everything from @prisma/orm-framework/utils/simplify-deep
-./utils/structured-error: everything from @prisma/orm-framework/utils/structured-error
-./utils/suppress-idle-connection-errors: everything from @prisma/orm-framework/utils/suppress-idle-connection-errors
-./utils/text: everything from @prisma/orm-framework/utils/text
-./utils/types: everything from @prisma/orm-framework/utils/types
-./utils/upgrade-guides: everything from @prisma/orm-framework/utils/upgrade-guides
-./utils: everything from @prisma/orm-framework/utils
 ./vite-plugin-contract-emit: everything from @prisma/orm-toolchain/vite-plugin-contract-emit
