@@ -87,7 +87,7 @@ describe('telemetry POST /events', () => {
       databaseTarget: 'postgres',
       tsVersion: '5.9.3',
       agent: 'claude-code',
-      extensions: ['pgvector', 'paradedb'],
+      extensions: ['pgvector', 'postgis'],
       exitCode: 4,
       // Forward-compat unknown keys; the backend must silently drop these.
       crashStackHash: 'abcdef',
@@ -111,7 +111,7 @@ describe('telemetry POST /events', () => {
     expect(row.databaseTarget).toBe('postgres');
     expect(row.tsVersion).toBe('5.9.3');
     expect(row.agent).toBe('claude-code');
-    expect(row.extensions).toEqual(['pgvector', 'paradedb']);
+    expect(row.extensions).toEqual(['pgvector', 'postgis']);
     expect(row.exitCode).toBe(4);
     expect(Object.prototype.toString.call(row.ingestedAt)).toBe('[object Temporal.Instant]');
     expect(row).not.toHaveProperty('crashStackHash');
