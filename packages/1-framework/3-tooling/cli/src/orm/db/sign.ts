@@ -50,6 +50,7 @@ import {
   databaseRefusedWhy,
   driftIssues,
   includesDatabaseCapabilitiesNotProvided,
+  isRefusingSpaces,
   issueNodes,
   readEmittedContract,
   requireVerifyConnection,
@@ -342,7 +343,7 @@ function missingInvariantsDiagnostic(
   const others = inputs.refusingSpaces.filter((space) => space !== outcome.space);
   const refusal = refusedForDatabaseCapabilities(outcome)
     ? databaseRefusedWhy('this space')
-    : others.length > 0
+    : isRefusingSpaces(others)
       ? databaseRefusedWhy(others)
       : undefined;
   return {

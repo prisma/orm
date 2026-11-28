@@ -180,15 +180,22 @@ export function spacesRefusingDatabase(
 
 const REFUSAL_CODE = '`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`';
 
-function spacesText(spaces: readonly string[]): string {
-  const quoted = spaces.map((space) => `"${space}"`);
-  return quoted.length <= 1
+/** One or more spaces whose contract the database does not provide for. */
+export type RefusingSpaces = readonly [string, ...string[]];
+
+export function isRefusingSpaces(spaces: readonly string[]): spaces is RefusingSpaces {
+  return spaces.length > 0;
+}
+
+function spacesText([first, ...rest]: RefusingSpaces): string {
+  const quoted = [first, ...rest].map((space) => `"${space}"`);
+  return quoted.length === 1
     ? quoted.join('')
     : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
 }
 
 /** Why no space in a refused run gets advice that would change the database, naming the refusal and the spaces whose contract the database does not provide for: this space's own, or the others'. */
-export function databaseRefusedWhy(refusedBy: 'this space' | readonly string[]): string {
+export function databaseRefusedWhy(refusedBy: 'this space' | RefusingSpaces): string {
   const changed =
     refusedBy === 'this space'
       ? `the database or the contract is changed as the ${REFUSAL_CODE} refusal for this space says`
@@ -279,7 +286,7 @@ function schemaVerdictWhy(
   if (includesDatabaseCapabilitiesNotProvided(issues)) {
     return `${databaseRefusedWhy('this space')} ${schemaIssuesWhy('The live schema also differs', drift)}`;
   }
-  if (refusingSpaces.length > 0) {
+  if (isRefusingSpaces(refusingSpaces)) {
     return `${databaseRefusedWhy(refusingSpaces)} ${schemaIssuesWhy('The live schema differs', drift)}`;
   }
   return schemaIssuesWhy('The live schema differs', drift);
