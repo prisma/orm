@@ -39,12 +39,12 @@ node scripts/print-release-plan.ts 8.1.0      # the plan for another root versio
 
 The command reads the workspace and writes nothing. Its option `--ever-ga <name,...>` names the packages that have already had a GA version, which decides the tag of a version below GA. The publish workflow works that list out from the npm registry: a package has had a GA version if a plain version, with no suffix, is published there. `0.x` versions do not count. [`scripts/fixtures/release-plan/`](../../scripts/fixtures/release-plan/) holds the expected output for the current root version, for `8.0.1` and for `8.1.0`, and `pnpm test:scripts` compares the real output with them.
 
-[`scripts/set-version.ts`](../../scripts/set-version.ts) writes the plan into the `package.json` files. Nobody writes a version or a range between our packages by hand. The release pull request commits the versions it writes. The publish workflow runs it again before publishing and stops if any package's version would change, so the versions in the `package.json` files at a release's tag are the ones on the registry. The `API compatibility` job relies on that.
+[`scripts/set-version.ts`](../../scripts/set-version.ts) writes the plan into the `package.json` files. Nobody writes a version or a range between our packages by hand. A release pull request commits the versions it writes, and from release 8.0 on so does a pull request that [changes a level](#changing-a-packages-level). The publish workflow runs it again before publishing and stops if any package's version would change, so the versions in the `package.json` files at a release's tag are the ones on the registry. The `API compatibility` job relies on that.
 
 Two things about the plan are worth knowing:
 
 - **Until release 8.0 it gives every package the same `8.0.0-rc.N`,** and each package lists the others at that exact version.
-- **The plan refuses what the [policy](./versioning.md#maturity-levels) forbids:** a root version of `8.0.0`, a GA package that depends on one of ours below GA, a level that goes down within a minor, and a GA package that goes below GA within a major. From release 8.0 on, it finds the last two by comparing each package's level in `levels.ts` with its current version in its `package.json`. For example, with the root version at `8.1.0`, moving a package whose `package.json` says `8.1.0-rc.0` to `ea` is refused.
+- **The plan refuses what the [policy](./versioning.md#maturity-levels) forbids:** a root version of `8.0.0`, a GA package that depends on one of ours below GA, a level that goes down within a minor, and a GA package that goes below GA within a major. From release 8.0 on, it finds a level that goes down and a GA package that goes below GA by comparing each package's level in `levels.ts` with its current version in its `package.json`. For example, with the root version at `8.1.0`, moving a package whose `package.json` says `8.1.0-rc.0` to `ea` is refused.
 
 ## Changing a package's level
 
@@ -57,8 +57,9 @@ A level change edits these files in one pull request:
 | [`versioning.md`](./versioning.md#which-packages-are-at-which-level) | The table "Which packages are at which level". |
 | The root [`README.md`](../../README.md) | "Supported databases" or "For extension authors". |
 | `packages/0-shared/publish-surface/test/levels.test.ts` | The level it pins for the package. |
+| `packages/0-shared/publish-surface/test/release-plan-packages.test.ts` | The expected versions and ranges `AT_8_0_1` and `AT_8_1_0`, which it computes from the real levels. |
 
-A GA package may depend only on packages of ours that are GA. So raising the MySQL facade, `@prisma/orm-mysql`, to GA means raising `@prisma/orm-target-mysql` to GA in the same pull request. The plan refuses a change that breaks this rule, and names both packages.
+A GA package may depend only on packages of ours that are GA. So raising the MySQL facade, `@prisma/orm-mysql`, to GA means raising `@prisma/orm-target-mysql` to GA in the same pull request. In the same way, lowering a package below GA means lowering every package that depends on it, which is possible only before release 8.0, because a GA package never goes down within Prisma 8. The plan refuses a change that breaks this rule, and names both packages.
 
 ### Until release 8.0
 
@@ -79,7 +80,7 @@ node scripts/set-version.ts "$(node -p 'require("./package.json").version')"
 pnpm install --lockfile-only
 ```
 
-Without this, CI fails: `pnpm test:scripts` compares every committed `package.json` with what the release plan gives for the root version. Until step 9 of [release 8.0](#procedure-release-80) removes the expected plan tables, also write `8.0.1.txt` and `8.1.0.txt` again, as above.
+Without this, CI fails: `pnpm test:scripts` compares the committed `package.json` of every published package, its version and its ranges on our packages, with what the release plan gives for the root version. Until step 9 of [release 8.0](#procedure-release-80) removes the expected plan tables, also write `8.0.1.txt` and `8.1.0.txt` again, as above.
 
 The direction of the change decides when it can be made:
 
@@ -88,10 +89,10 @@ The direction of the change decides when it can be made:
   A raise cannot be taken back within the current minor, even before any release publishes it, because the plan compares levels with the committed `package.json` files, not with npm. A raise to GA cannot be taken back at all within Prisma 8, so be as sure of it as of the levels at release 8.0.
 - **Down, for a package below GA: only in a release pull request.** The plan refuses a level below the package's current version within one minor, and only a release pull request moves to a new minor. When you cut the release, as [Procedure: a release after release 8.0](#procedure-a-release-after-release-80) describes, ask the `publish-npm-version` skill to lower the level. In step 3 of the skill, it changes the files above before it runs `pnpm bump-version`, and the bump gives the package the first version of the new minor at the lower level, such as `8.2.0-ea.0`.
 
-  Say in the release notes that the package is now at a lower level. Its users must write the new suffix in their `package.json` entry for it, such as `~8.2.0-ea.0`: a range on `8.2.0-rc.0` would not accept `8.2.0-ea.0`, which sorts below it.
+  Say in the release notes that the package is now at a lower level. Its users edit their `package.json` entry for it at every new minor, as for any package below GA, and expect to write the old level's suffix, `~8.2.0-rc.0`. That range would not accept `8.2.0-ea.0`, which sorts below it, so the notes give the new entry, `~8.2.0-ea.0`.
 - **Down, for a GA package: never** within Prisma 8.
 
-**Do not publish under `beta` while a raised level waits for its release.** A `beta` run publishes every package version that is not on npm yet, so it would publish the GA `8.1.0` of the example above a release early. A user's `~8.1.0-ea.0` accepts `8.1.0`, so the `beta` tag does not keep it from users. A run under `latest` does not have this problem when it follows [Publishing again](#publishing-again-or-under-beta), which runs it only to finish a release.
+**Do not publish under `beta` while a raised level waits for its release.** A `beta` run publishes every package version that is not on npm yet, so it would publish the GA `8.1.0` of the example above a release early. A user's `~8.1.0-ea.0` accepts `8.1.0`, so the `beta` tag does not keep it from users. A manual run under `latest` would publish it too, but [Publishing again](#publishing-again-or-under-beta) runs one only to finish a release, before anything else merges to `main`, so no raised level can be waiting then.
 
 To see whether a level has changed since the last release, run:
 
@@ -123,7 +124,7 @@ The workflow runs on every push to `main`.
    | `8.0.1` | `8.1.0-dev.N` |
    | `8.1.0` | `8.2.0-dev.N` |
 
-   `N` starts at 1 for each upcoming release. Each package names the others at that exact version. No range a user writes for a release accepts a development build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
+   `N` starts at 1 for each upcoming release. Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, sort above later release candidates, and a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0; step 8 of [release 8.0](#procedure-release-80) deprecates them. Each package names the others at that exact version. No range a user writes for a release accepts a development build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
 2. **When the push changed the root version, it first publishes the release:** each package at the version and under the tag the release plan gives, and a GitHub Release whose text is the committed release notes. It then publishes the development build of the same commit, so that `dev` is never older than the newest release.
 
 So merging a release pull request is what publishes a release. There is no separate step to start.
@@ -233,7 +234,8 @@ Do the steps in this order.
    npm deprecate "@prisma/orm-extension-paradedb" "This package is no longer published. Its last version stays available, and gets no fixes."
    ```
 9. **In the next pull request, remove this procedure** and "Procedure: cut the next release candidate" from this page, and the "until release 8.0" half of each of this page's other sections. In the same pull request:
-   - Remove the expected plan tables in `scripts/fixtures/release-plan/` and the tests in `scripts/release-plan-workspace.test.ts` that compare them. `8.0.1.txt` and `8.1.0.txt` are plans for fixed root versions, and the plan refuses a root version older than the packages' current versions, so `8.0.1.txt` would fail the release pull request for 8.1. `root.txt` is compared only on the release candidates. After release 8.0 the plan for the root version is checked against the committed `package.json` files instead. Replace the sentence about the tables in [The release plan](#the-release-plan) with that.
+   - Remove the expected plan tables in `scripts/fixtures/release-plan/` and the tests in `scripts/release-plan-workspace.test.ts` that compare them. `8.0.1.txt` and `8.1.0.txt` are plans for fixed root versions, and the plan refuses a root version older than the packages' current versions, so `8.0.1.txt` would fail the release pull request for 8.1. `root.txt` is compared only on the release candidates. After release 8.0 the plan for the root version is checked against the committed `package.json` files instead. In [The release plan](#the-release-plan), replace the sentence that says what `scripts/fixtures/release-plan/` holds with one that says this.
+   - Remove or rewrite the tests in `scripts/release-plan-workspace.test.ts` that plan or stamp the fixed root version `8.0.1`, for the same reason: the development-build loop, "plans 8.0.1 and 8.1.0 from trees stamped…" and "writes and tags what the printed plans…". Keep `release-plan-packages.test.ts`: it plans from fixed current versions, so it does not break.
    - Remove the two sentences about release 8.0 from steps 1 and 3 of the `publish-npm-version` skill, because one of them links to this procedure.
 
 ## Publishing again, or under `beta`
@@ -253,6 +255,6 @@ After changing `publish.yml`, `set-version.ts`, `determine-version.ts` (which wo
 | `latest`, the default | every check a release runs, except the release-notes check, which only a real release needs, because only it creates a GitHub Release. The upgrade-instructions check then fails if any upgrade fragment is pending, as it does for a release. |
 | `beta` | the same, except that the check of committed versions is skipped and pending upgrade fragments are allowed, as for a development build |
 
-Use `latest` when no upgrade fragment is pending, which is when `upgrade-instructions/pending/` is empty, and `beta` otherwise. The check of committed versions that `beta` skips compares each committed `package.json` with what the release plan gives; CI makes the same comparison on every pull request.
+Use `latest` when no upgrade fragment is pending, which is when `upgrade-instructions/pending/` is empty, and `beta` otherwise. The check of committed versions that `beta` skips compares each published package's committed version with what the release plan gives. CI makes that comparison on every pull request, and compares the ranges too.
 
 The run succeeds when every step passes. In its log, the step that sets the versions lists every package with the version it would publish. A dry run computes no development build, so a change to how `determine-version.ts` numbers development builds is checked by its unit tests, `scripts/determine-version-utils.test.ts`, and not by this run.

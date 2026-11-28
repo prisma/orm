@@ -154,7 +154,7 @@ One exception: if the promotion also changes how the function is called, the old
 A version such as `8.3.1` has three parts: major (`8`), minor (`3`) and patch (`1`).
 
 - **The major and minor are the release number.** Release `8.3` publishes every package at `8.3`, whether or not the package changed.
-- **A GA package has a plain version, and its own patch number.** A fix to one GA package raises that package's patch number, to `8.3.1`. No other package is published.
+- **A GA package has a plain version, and its own patch number.** A fix to one GA package raises that package's patch number, to `8.3.1`, and no other package is published. The numbering leaves room for such a fix, but no release script publishes one yet: a fix ships in the next release ([Releasing](../../oss/releasing.md)).
 - **A package below GA has its level and a counter after the version:** `8.3.0-ea.0`, `8.3.0-preview.0` or `8.3.0-rc.0`. A fix raises the counter, to `8.3.0-ea.1`. The patch number stays the same.
 
 | Level | First version in release `8.3` | After one fix |

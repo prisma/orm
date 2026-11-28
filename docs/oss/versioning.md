@@ -206,7 +206,7 @@ Running `npm install @prisma/orm-postgres` with no version gives you the version
 | --- | --- |
 | `latest` | The newest GA version of a package. For a package that has never been GA, the newest version, whatever its level. Until release 8.0, the newest release candidate. |
 | `ea`, `preview`, `rc` | The newest version at that level, for a package that has already had a GA version. A plain install of such a package keeps giving you the last GA version. |
-| `dev` | A build of the newest commit on `main`, published on every push. Use it to check whether a fix that is not released yet solves your problem. It may be removed at any time. |
+| `dev` | A build of the newest commit on `main`, published on every push, such as `8.1.0-dev.4`. Use it to check whether a fix that is not released yet solves your problem. Install every one of our packages with this tag, so that all of them come from one build. It may be removed at any time. |
 
 To try the change in one pull request, install its preview from [pkg.pr.new](https://pkg.pr.new). Install the preview of every Prisma package in your `package.json` together. A preview of one package installed alone runs on the released versions of the others, so it does not test the pull request.
 
