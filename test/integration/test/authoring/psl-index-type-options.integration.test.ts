@@ -16,7 +16,7 @@ import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
-import { fixtureIndexTypePack } from '../index-type-pack-fixture/pack';
+import { fixturePack } from '../pack-fixture/pack';
 
 const scalarColumnDescriptors = new Map<string, { codecId: string }>([
   ['Int', { codecId: 'pg/int4@1' }],
@@ -37,7 +37,7 @@ function interpret(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'index-type-options.prisma',
     context: {
-      composedExtensions: [fixtureIndexTypePack.id],
+      composedExtensions: [fixturePack.id],
       defaultNamespaceId: 'public',
       composedExtensionContracts: new Map(),
       authoringContributions: {
@@ -65,7 +65,7 @@ function interpret(schema: string) {
       binder: bound.binder,
       ...sqlContextInput(bound.context),
       target: postgresPack,
-      composedExtensionPackRefs: [fixtureIndexTypePack],
+      composedExtensionPackRefs: [fixturePack],
       createNamespace: postgresCreateNamespace,
     }),
     bound.seedDiagnostics,

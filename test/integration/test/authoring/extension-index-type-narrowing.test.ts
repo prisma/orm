@@ -7,14 +7,14 @@ import {
   postgresDriver,
 } from '@internal/postgres/contract-builder';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { fixtureIndexTypePack } from '../index-type-pack-fixture/pack';
+import { fixturePack } from '../pack-fixture/pack';
 
 describe("an extension pack's index type in the TS authoring DSL", () => {
   it('typechecks and accepts a well-formed index of the type via the helpers factory', () => {
     const contract = defineContract(
       {
         requiredCapabilities: [...postgres18, ...postgresDriver],
-        extensions: { fixture: fixtureIndexTypePack },
+        extensions: { fixture: fixturePack },
       },
       ({ model: helperModel, field: helperField }) => {
         const Doc = helperModel('Doc', {
@@ -52,7 +52,7 @@ describe("an extension pack's index type in the TS authoring DSL", () => {
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { fixture: fixtureIndexTypePack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -81,7 +81,7 @@ describe("an extension pack's index type in the TS authoring DSL", () => {
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { fixture: fixtureIndexTypePack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -110,7 +110,7 @@ describe("an extension pack's index type in the TS authoring DSL", () => {
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { fixture: fixtureIndexTypePack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -139,7 +139,7 @@ describe("an extension pack's index type in the TS authoring DSL", () => {
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { fixture: fixtureIndexTypePack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -201,7 +201,7 @@ describe("an extension pack's index type in the TS authoring DSL", () => {
     defineContract(
       {
         requiredCapabilities: [...postgres18, ...postgresDriver],
-        extensions: { fixture: fixtureIndexTypePack },
+        extensions: { fixture: fixturePack },
       },
       ({ model: helperModel, field: helperField }) => {
         const Doc = helperModel('Doc', {

@@ -6,7 +6,7 @@ import type { Orderable, OrmFunctionsOf } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
 import { describe, expectTypeOf, test } from 'vitest';
-import type { FixtureQueryOperationTypes as FixtureOperations } from '../index-type-pack-fixture/pack';
+import type { FixtureQueryOperationTypes as FixtureOperations } from '../pack-fixture/pack';
 import type { Contract } from '../sql-builder/fixtures/generated/contract';
 
 type CT = ExtractCodecTypes<Contract>;

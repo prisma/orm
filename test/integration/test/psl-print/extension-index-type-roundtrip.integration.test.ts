@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureIndexTypeControl, fixtureIndexTypePack } from '../index-type-pack-fixture/pack';
+import { fixtureControl, fixturePack } from '../pack-fixture/pack';
 import {
   composePostgresStack,
   printContract,
@@ -7,8 +7,8 @@ import {
   serializedWithoutCapabilities,
 } from './print-and-read-back';
 
-const stack = composePostgresStack([fixtureIndexTypeControl]);
-const packRefs = [fixtureIndexTypePack];
+const stack = composePostgresStack([fixtureControl]);
+const packRefs = [fixturePack];
 
 describe("a printed contract with an index of an extension pack's index type", () => {
   it('writes the type and options and reads back as the same contract', async () => {

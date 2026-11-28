@@ -66,17 +66,17 @@ export function fixtureQueryOperations<
   };
 }
 
-export const fixtureIndexTypePack = {
+export const fixturePack = {
   kind: 'extension',
-  id: 'fixture-index-type',
+  id: 'fixture',
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
   indexTypes: fixtureIndexTypes,
 } as const;
 
-export const fixtureIndexTypeControl: SqlControlExtensionDescriptor<'postgres'> = {
-  ...fixtureIndexTypePack,
+export const fixtureControl: SqlControlExtensionDescriptor<'postgres'> = {
+  ...fixturePack,
   queryOperations: () => fixtureQueryOperations(),
   create: () => ({ familyId: 'sql', targetId: 'postgres' }),
 };

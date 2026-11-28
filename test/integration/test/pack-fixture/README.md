@@ -1,4 +1,4 @@
-# index-type-pack-fixture
+# pack-fixture
 
 A test-only Postgres extension pack. It is the framework's own example of two things an extension pack can contribute, so the framework's tests do not depend on a real extension for them:
 
