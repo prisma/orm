@@ -79,6 +79,7 @@ describe("the first migration of the Postgres target's _prisma space", () => {
       'Check the columns of table "prisma_contract"."marker"',
       'Check the columns of table "prisma_contract"."ledger"',
       'Check the columns of table "prisma_contract"."contract"',
+      'Check that schema "prisma" holds only Prisma\'s own tables',
       'Rename schema "prisma_contract" to "prisma"',
       'Create schema "prisma"',
       'Create table "prisma"."signatures"',
@@ -165,6 +166,42 @@ describe("the first migration of the Postgres target's _prisma space", () => {
       ],
       recheckRaises: true,
       recheckNamesTheTable: true,
+    });
+  });
+
+  it("accepts in schema prisma only its own tables, each with exactly the columns its end contract describes, and the release candidates' marker", () => {
+    const check = ops.find((op) => op.id === '_prisma.check-schema-holds-only-prisma-tables') as
+      | {
+          readonly precheck: readonly {
+            readonly params: readonly unknown[];
+            readonly meta?: {
+              readonly unexpectedObjects?: { readonly params: readonly unknown[] };
+            };
+          }[];
+        }
+      | undefined;
+    const [holdsOnlyPrismaTables] = check?.precheck ?? [];
+    const expected = JSON.parse(String(holdsOnlyPrismaTables?.params[1])) as readonly {
+      readonly table: string;
+      readonly column: string;
+      readonly type: string;
+      readonly notNull: boolean;
+    }[];
+    const columnsOf = (table: string) =>
+      expected
+        .filter((column) => column.table === table)
+        .map(({ column, type, notNull }) => ({ name: column, type, notNull }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    expect({
+      tables: [...new Set(expected.map((column) => column.table))].sort(),
+      ...Object.fromEntries(tableNames.map((table) => [table, columnsOf(table)])),
+      marker: columnsOf('marker'),
+      listsWithTheSameParams: holdsOnlyPrismaTables?.meta?.unexpectedObjects?.params,
+    }).toEqual({
+      tables: ['config', 'contract', 'ledger', 'marker', 'signatures'],
+      ...Object.fromEntries(tableNames.map((table) => [table, endContractColumns(table)])),
+      marker: releaseCandidateMarkerColumns,
+      listsWithTheSameParams: holdsOnlyPrismaTables?.params,
     });
   });
 

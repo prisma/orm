@@ -105,6 +105,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
+import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
   resolveDdlSchemaForNamespaceStorage,
@@ -275,6 +276,18 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) {
       return policyResult;
+    }
+    const reservedSchemas = reservedSchemaUses(options.spaceId, options.contract.storage);
+    if (reservedSchemas.length > 0) {
+      return plannerFailure(
+        reservedSchemas.map(
+          (use): SqlPlannerConflict => ({
+            kind: 'unsupportedOperation',
+            summary: reservedSchemaSummary(use),
+            why: RESERVED_SCHEMA_WHY,
+          }),
+        ),
+      );
     }
     const packExtensions = extensionsDeclaredByPacks(options);
     if (packExtensions.length > 0) {

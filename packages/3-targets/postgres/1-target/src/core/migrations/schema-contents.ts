@@ -47,6 +47,12 @@ function listed(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
+function namedObjects(objects: readonly BlockingObject[]): string {
+  const named = objects.slice(0, NAMED_OBJECTS).map(({ kind, name }) => `${kind} ${name}`);
+  const more = objects.length - named.length;
+  return listed(more > 0 ? [...named, `${more} more`] : named);
+}
+
 const UNQUOTED_IDENTIFIER = /^[a-z_][a-z0-9_$]*$/;
 
 /** An identifier as Postgres writes it in its messages: quoted only where it must be. */
@@ -72,8 +78,31 @@ export function schemaBlockingObjects(
 
 /** What a runner failure says of the objects that keep a schema from being dropped. */
 export function schemaObjectsSummary(schema: string, objects: readonly BlockingObject[]): string {
-  const named = objects.slice(0, NAMED_OBJECTS).map(({ kind, name }) => `${kind} ${name}`);
-  const more = objects.length - named.length;
-  const items = more > 0 ? [...named, `${more} more`] : named;
-  return `Schema "${schema}" still holds ${listed(items)}, so it cannot be dropped.`;
+  return `Schema "${schema}" still holds ${namedObjects(objects)}, so it cannot be dropped.`;
+}
+
+/** What a step's `meta.unexpectedObjects` holds in an `ops.json`: a schema, and the query that lists, as `kind` and `name`, the objects in it the step does not expect. */
+export const UnexpectedObjectsJson = type({
+  '+': 'reject',
+  schema: 'string',
+  sql: 'string',
+  params: 'unknown[]',
+});
+
+const UnexpectedObjectsMeta = type({ unexpectedObjects: UnexpectedObjectsJson });
+
+/** The query that names the objects a step finds in a schema it expects to hold only certain objects; the runner runs it when the step fails. */
+export function unexpectedObjectsOf(
+  step: SqlMigrationPlanOperationStep,
+): typeof UnexpectedObjectsJson.infer | undefined {
+  const meta = UnexpectedObjectsMeta(step.meta ?? {});
+  return meta instanceof type.errors ? undefined : meta.unexpectedObjects;
+}
+
+/** What a runner failure says of the objects in a schema that Prisma did not create there. */
+export function unexpectedObjectsSummary(
+  schema: string,
+  objects: readonly BlockingObject[],
+): string {
+  return `Schema "${schema}" holds ${namedObjects(objects)}, which Prisma did not create.`;
 }

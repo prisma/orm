@@ -354,15 +354,15 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     }
   });
 
-  it('stops when the old schema exists and the new one holds a table', {
+  it("stops, naming the table, when the old schema exists and prisma holds a table of the project's own", {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
     await driver.query('create schema prisma');
     await driver.query('create table prisma.kept (id int)');
 
-    expect(await failureMessage()).toContain(
-      'Schema "prisma" must be empty while schema "prisma_contract" exists.',
+    expect(await failureMessage()).toBe(
+      'Schema "prisma" holds table prisma.kept, which Prisma did not create.',
     );
     expect({ schemas: await schemas(), tables: await tablesIn('prisma') }).toEqual({
       schemas: ['prisma', 'prisma_contract'],
@@ -388,15 +388,15 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
-  it('stops at the check that prisma is empty, and changes nothing, when prisma holds only a function', {
+  it('stops, naming it, and changes nothing, when prisma holds only a function', {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
     await driver.query('create schema prisma');
     await driver.query("create function prisma.kept() returns int language sql as 'select 1'");
 
-    expect(await failureMessage()).toContain(
-      'Schema "prisma" must be empty while schema "prisma_contract" exists.',
+    expect(await failureMessage()).toBe(
+      'Schema "prisma" holds function prisma.kept(), which Prisma did not create.',
     );
     const functions = await driver.query<{ name: string }>(
       "select proname as name from pg_proc where pronamespace = 'prisma'::regnamespace",
@@ -759,26 +759,118 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     await driver.query('create schema prisma');
     await driver.query('create table prisma.ledger (id int)');
 
-    const message = await failureMessage();
+    const result = await apply();
 
-    expect(message).toContain(
-      'Table "prisma"."ledger" must have column "id" of type bigint, NOT NULL.',
-    );
-    expect(message).not.toContain('release candidates');
+    expect(result.ok ? result.value : result.failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message: 'Schema "prisma" holds table prisma.ledger, which Prisma did not create.',
+    });
+    expect(result.ok ? undefined : result.failure.why).not.toContain('release candidates');
   });
 
-  it('stops at the column checks, naming the table, when prisma holds a marker table Prisma did not create', {
+  it('stops, naming the table, when prisma holds a marker table Prisma did not create', {
     timeout: testTimeout,
   }, async () => {
     await driver.query('create schema prisma');
     await driver.query('create table prisma.marker (space text primary key, note text)');
 
-    const message = await failureMessage();
-
-    expect(message).toContain(
-      'Table "prisma"."marker" must have column "core_hash" of type text, NOT NULL.',
+    expect(await failureMessage()).toBe(
+      'Schema "prisma" holds table prisma.marker, which Prisma did not create.',
     );
     expect(await tablesIn('prisma')).toEqual(['marker']);
+  });
+
+  it("stops, names its objects and changes nothing when prisma is a schema of the project's own", {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma');
+    await driver.query('create table prisma.users (id serial primary key, email text)');
+    await driver.query('create view prisma.emails as select email from prisma.users');
+
+    const result = await apply();
+
+    expect(result.ok ? result.value : result.failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Schema "prisma" holds table prisma.users and view prisma.emails, which Prisma did not create.',
+      why: expect.stringContaining(
+        'Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again.',
+      ),
+      meta: {
+        databaseUnchanged: true,
+        blockingObjects: [
+          { kind: 'table', name: 'prisma.users' },
+          { kind: 'view', name: 'prisma.emails' },
+        ],
+      },
+    });
+    expect({ schemas: await schemas(), tables: await tablesIn('prisma') }).toEqual({
+      schemas: ['prisma'],
+      tables: ['emails', 'users'],
+    });
+  });
+
+  it("stops on a table of the project's own that has the name of one of Prisma's tables", {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma');
+    await driver.query(
+      'create table prisma.config (id boolean primary key, policies jsonb not null, theme text)',
+    );
+
+    expect(await failureMessage()).toBe(
+      'Schema "prisma" holds table prisma.config, which Prisma did not create.',
+    );
+    expect(await tablesIn('prisma')).toEqual(['config']);
+  });
+
+  it('names a table in prisma that the role that runs the command may not see', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma authorization prisma_rc_owner');
+    await driver.query('create table prisma.secrets (id int)');
+
+    expect(await failureMessageAs('prisma_migrator')).toBe(
+      'Schema "prisma" holds table prisma.secrets, which Prisma did not create.',
+    );
+  });
+
+  it('keeps its tables in an empty prisma the role owns', { timeout: testTimeout }, async () => {
+    await driver.query('create schema prisma authorization prisma_migrator');
+
+    const result = await applyAsMigrator();
+
+    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
+  });
+
+  it('stops, saying what it needs, when an empty prisma is owned by another role', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma authorization prisma_rc_owner');
+
+    const message = await failureMessageAs('prisma_migrator');
+
+    expect(message).toContain(
+      'The role that runs this command must have the privileges of the role that owns schema "prisma" while the schema is empty',
+    );
+    expect(message).toContain('ALTER SCHEMA "prisma" OWNER TO <migrating role>');
+    expect({ schemas: await schemas(), tables: await tablesIn('prisma') }).toEqual({
+      schemas: ['prisma'],
+      tables: [],
+    });
+  });
+
+  it('runs its operations again on a database that already holds its tables', {
+    timeout: testTimeout,
+  }, async () => {
+    await apply();
+    await driver.query("delete from prisma.signatures where space = '_prisma'");
+
+    const result = await apply();
+
+    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
   });
 
   it("stops, saying what it needs, when the role does not own the release candidate's schema", {
