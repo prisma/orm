@@ -35,6 +35,9 @@ export interface SqlExplainResult<Row = Record<string, unknown>> {
 
 export type SqlDriverState = 'unbound' | 'connected' | 'closed';
 
+/**
+ * A SQL driver never resends a statement after its connection fails (ADR 337). A pooled SQL driver confirms that a pooled database connection which sat idle is alive before it uses it; the Postgres driver checks it itself, and the MySQL and MariaDB drivers through their connector.
+ */
 export interface SqlDriver<TBinding = void> extends SqlQueryable {
   readonly state?: SqlDriverState;
   /** What a connection this driver opens provides, as its descriptor declares it, such as `{ conn: { interactiveTransactions: true } }`. A driver that declares none provides none. */

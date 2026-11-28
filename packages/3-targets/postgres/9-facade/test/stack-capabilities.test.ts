@@ -52,6 +52,16 @@ describe('postgres() checks its stack against the contract when its runtime is c
     expect(log.warn).not.toHaveBeenCalled();
   });
 
+  it('creates the runtime when the log throws on the warning', async () => {
+    const log = {
+      ...spyLog(),
+      warn: () => {
+        throw new Error('logger failed');
+      },
+    };
+    await expect(runtimeCreatedFor(requiringBatches, { log })).resolves.toBeUndefined();
+  });
+
   it('warns nothing before the runtime is created', () => {
     const log = spyLog();
     const contract: Contract<SqlStorage> = requiringBatches;

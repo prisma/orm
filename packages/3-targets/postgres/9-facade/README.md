@@ -214,7 +214,7 @@ These changes are not specific to a Prisma 7 schema. They apply to any Postgres 
 - `db.context`
 - `db.stack`
 
-Creating a client has no side effects. The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
+Creating a client opens no connection; its only side effect is the `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning, logged once when the client's connection does not provide a capability the contract requires, unless `verifyMarker: false` is passed, which also turns off the marker check (see `log` below). The pool is created on the first query, `db.runtime()` or `db.connect(...)`.
 Connection binding can be provided up front (`url`, `pg`, `binding`) or deferred via `db.connect(...)`.
 `postgres()` checks the database input when it is called and fails with `RUNTIME.BINDING_INVALID` if it is wrong: `null` or a value of the wrong type as `url`, `pg` or `binding`; more than one of them; a `url` that is empty, cannot be parsed or is not `postgres://` or `postgresql://`; a `binding` whose `kind` is not `'url'`, `'pgPool'` or `'pgClient'`; and a `binding` whose `url` is not such a string, or whose `pool` or `client` is not an object. The error never contains the value, so a connection string passed by mistake never puts its password in an error.
 
@@ -230,11 +230,32 @@ When URL binding is used, the pool's timeouts and size are configurable via `poo
 
 Behind a server-side connection pooler, such as the pooled address of Prisma Postgres, the client-side pool sits in front of the server's. `poolOptions: { max: 1 }` keeps one connection to it. Queries then take turns on that connection: a query that arrives while a transaction is open waits until the transaction ends, and fails with a connection error (`timeout exceeded when trying to connect`) after `connectionTimeoutMillis`. Concurrent requests in one process wait for each other the same way, so one connection suits a process that serves one request at a time. A call that waits for itself fails the same way: inside `db.transaction(async (tx) => …)`, send every query through `tx`, because a query through `db` waits for the connection the transaction holds; and with `cursor` set, do not await a `db` statement inside a `for await` loop over a `db.query` stream, which holds the connection until the loop ends.
 
+**A pooled connection that sat idle is checked before it is used.** This holds for the pool created from `url` and for a `pg.Pool` passed as `pg`. A connection can die while idle without the pool noticing, for example when the process is paused or a load balancer drops it.
+
+- **When it runs.** When a connection taken from the pool was last used one second ago or more by either the wall clock or the monotonic clock, or when either clock moved backwards since. Otherwise the connection is used without a check, unless a check on another connection that started after its last use has failed: then it is evicted without a check (see failure handling).
+- **What it sends.** One statement, with a 5 second limit on that statement alone: the session-settings statement when it is due, otherwise an empty statement. Your queries get no time limit from this, and there is no option for it.
+- **Failure handling.** The connection is alive only if the server answers, with a result or with a database error. A dead connection is evicted, and the driver takes another one. Once a check has failed, idle connections last used before that check started are evicted without a check when they are next taken, however recently they were used. A `release` listener on your pool sees each evicted connection with a `SqlConnectionError`. The driver never sends a statement again after its connection fails, so a connection that dies between the check and a query, or during one, fails that query with `SqlConnectionError` ([ADR 337](../../../../docs/architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).
+- **Exclusions.** A connection that died silently and is used again within the second, which is not checked unless a clock moved backwards or an earlier failed check already evicts it; your own `pool.query()` calls, a connection you hold from `db.runtime().connection()` after it was taken, a `pg.Client` passed as `pg`, and `postgresServerless()`.
+
+The [driver's README](../3-driver/README.md#liveness-check-of-a-pooled-connection) gives the details, and [lists the statements](../3-driver/README.md#statements-the-driver-sends-that-the-user-did-not-write) the driver sends that you did not write.
+
 Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 50 }` streams in batches of 50; `{}` or `{ batchSize: undefined }` in batches of 100; a `batchSize` that is not a positive integer fails the factory call. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is not a positive integer, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
 
 `supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `pg` and `binding` inputs except a `pg.Client`.
 
-Pass `log` (an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-postgres/family-runtime`) to receive what the runtime logs: the marker-verification warnings `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT` from the client's first use of the database (its first query, connection or transaction), the warnings `lints()` emits for rules whose severity is `warn`, and the errors a middleware's `activityEnded` or `activityFinalized` hook throws, which the runtime logs and swallows. It also receives the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back. If `log` has a `debug` method, it also receives debug events, for example when a middleware intercepts a statement. `budgets()` violations reach `log` only in `mode: 'permissive'` (see *Running plans and rendering SQL*). Without `log`, the runtime drops these events. `postgresServerless()` accepts the same option.
+Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-postgres/family-runtime`. It receives:
+
+- the marker warnings `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
+- the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, once, when the client is created and its connection does not provide a capability the contract requires;
+- the warnings `lints()` emits for rules whose severity is `warn`;
+- `budgets()` violations, only in `mode: 'permissive'` (see *Running plans and rendering SQL*);
+- the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
+- the warning `runtime.close.waiting-for-activities` when `close()` is waiting only for activities whose handles were never ended or for transactions still open, with the counts `openActivities` and `openTransactions`; `close()` waits for each such transaction until it commits or rolls back;
+- debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
+
+Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`. `postgresServerless()` accepts the same option.
+
+`verifyMarker: false` turns off the marker check, its warnings and the capability warning.
 
 ### Running plans and rendering SQL
 
@@ -379,7 +400,7 @@ flowchart TD
     Lazy --> Bind[Resolve binding: url or pg]
     Bind --> Pool[pg.Pool for url binding]
     Bind --> Reuse[Reuse Pool or Client for pg binding]
-    Lazy --> Runtime[new PostgresRuntimeImpl]
+    Lazy --> Runtime[new PostgresRuntimeImpl, exported as Ea_PostgresRuntimeImpl]
 
     Runtime --> Target[@internal/target-postgres]
     Runtime --> Adapter[@internal/adapter-postgres]

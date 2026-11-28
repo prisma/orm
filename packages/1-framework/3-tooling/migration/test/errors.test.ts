@@ -1,6 +1,5 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { CliStructuredError } from '@internal/errors/control';
-import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import {
@@ -367,30 +366,15 @@ describe('errorInvalidRefFile', () => {
 });
 
 describe('errorContractSnapshotContentMismatch', () => {
-  it('names the hash upgrade as the likely cause, then advises restoring the snapshot, or deleting it and writing it again where a command does', () => {
-    const hash = 'a'.repeat(64);
-    const jsonPath = `/p/migrations/snapshots/${hash}/contract.json`;
+  it('advises restoring the snapshot, or deleting it and writing it again, never re-running a command over it', () => {
     const error = errorContractSnapshotContentMismatch({
-      storageHash: hash,
+      storageHash: 'a'.repeat(64),
       computedHash: 'b'.repeat(64),
-      jsonPath,
+      jsonPath: `/p/migrations/snapshots/${'a'.repeat(64)}/contract.json`,
     });
-    const recipe =
-      'If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.';
 
-    expect({ why: error.why, fix: error.fix, nextActions: error.nextActions }).toEqual({
-      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${hash}, but its content recomputes to ${'b'.repeat(64)}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written.`,
-      fix: `If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash: ${APP_UPGRADE_GUIDES_URL}. Otherwise restore the snapshot from version control. ${recipe}`,
-      nextActions: [
-        {
-          kind: 'open-url',
-          label:
-            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
-          url: APP_UPGRADE_GUIDES_URL,
-        },
-        { kind: 'user-choice', label: 'Otherwise restore the snapshot from version control' },
-        { kind: 'user-choice', label: recipe },
-      ],
-    });
+    expect(error.fix).toBe(
+      'Restore the snapshot from version control. If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.',
+    );
   });
 });

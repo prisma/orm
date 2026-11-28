@@ -2,8 +2,9 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlDriver } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SqlExecutionStackWithDriver, SqlRuntimeDriverInstance } from '../src/sql-context';
+import type { Log } from '../src/sql-runtime';
 import {
   assertInteractiveTransactionsListed,
   capabilitiesNotProvided,
@@ -116,7 +117,7 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
   function runtimeFor(
     requiredCapabilities: Capabilities,
     declared: { readonly adapter?: Capabilities; readonly driver?: Capabilities },
-    options: { readonly log: ReturnType<typeof spyLog>; readonly verifyMarker?: false },
+    options: { readonly log?: Log; readonly verifyMarker?: false },
   ) {
     const stub = createStubAdapter();
     const adapter = { ...stub, profile: { ...stub.profile, capabilities: declared.adapter ?? {} } };
@@ -177,6 +178,32 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
     runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log, verifyMarker: false });
 
     expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it('is created when the log throws on the warning', () => {
+    const log = {
+      ...spyLog(),
+      warn: () => {
+        throw new Error('logger failed');
+      },
+    };
+
+    expect(() => runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log })).not.toThrow();
+  });
+
+  describe('given no log', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('warns on console.warn', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      runtimeFor({ conn: { interactiveTransactions: true } }, {}, {});
+
+      expect(warn.mock.calls).toEqual([
+        [expect.objectContaining({ code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED' })],
+      ]);
+    });
   });
 });
 

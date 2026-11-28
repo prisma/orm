@@ -6,6 +6,7 @@ import {
 import { CONNECTION } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
+import { runtimeLog } from './console-log';
 import type { RuntimeExecutionOptions } from './sql-runtime';
 
 /*
@@ -45,7 +46,7 @@ function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
 }
 
 /**
- * Warns through `options.log` when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
+ * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. A log that throws does not stop the caller. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
  */
 export function warnOfCapabilitiesNotProvided(
   contract: Contract<SqlStorage>,
@@ -55,7 +56,7 @@ export function warnOfCapabilitiesNotProvided(
   if (options.verifyMarker === false) return;
   const missing = capabilitiesNotProvided(contract, providers);
   if (missing.length === 0) return;
-  options.log?.warn({
+  runtimeLog(options.log).warn({
     code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
     scope: 'stack-verification',
     missing,
