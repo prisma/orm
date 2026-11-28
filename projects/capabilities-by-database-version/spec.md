@@ -66,7 +66,7 @@ This replaces the recorded position that capabilities are reported by the adapte
 
 - The client takes no version and no capability list. It offers what the contract requires. It stops merging the capabilities of its stack over the contract's.
 - A stack that does not provide what the contract requires fails to type-check where the client is created.
-- When the client starts, it compares the requirements in `contract.json` with what the stack's components declare, and reports a mismatch the way it reports a signature that does not match, under the same setting:
+- When the client's runtime is created, on first use, it compares the requirements in `contract.json` with what the stack's components declare, and reports a mismatch the way it reports a signature that does not match, under the same setting:
 
   > Your contract requires `sql.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
 
