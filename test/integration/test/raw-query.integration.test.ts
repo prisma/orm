@@ -7,7 +7,7 @@ import {
   instantiateExecutionStack,
   type RuntimeDriverInstance,
 } from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { RawQueryColumn } from '@internal/sql-relational-core/ast';
 import { createRawSql, param } from '@internal/sql-relational-core/expression';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
@@ -27,7 +27,10 @@ import { contract } from './sql-builder/fixtures/contract';
 import type { Contract } from './sql-builder/fixtures/generated/contract';
 import { setupTestDatabase } from './utils';
 
-const sqlContract = new PostgresContractSerializer().deserializeContract(contract) as Contract;
+const serializer = new PostgresContractSerializer();
+const sqlContract = serializer.deserializeContract(
+  serializer.serializeContract(contract),
+) as Contract;
 
 type TestStackInstance = ExecutionStackInstance<
   'sql',
@@ -88,7 +91,7 @@ describe('integration: whole-query raw statements', { timeout: timeouts.database
     driver = resolvedDriver as SqlRuntimeDriverInstance<'postgres'>;
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
 
-    runtime = new PostgresRuntimeImpl({
+    runtime = new Ea_PostgresRuntimeImpl({
       closeRefusal: undefined,
       context,
       adapter: stackInstance.adapter,

@@ -349,6 +349,8 @@
 (not exported) interface TemporaryColumnValue, readonly required property column: string
 (not exported) interface TemporaryColumnValue, readonly required property table: string
 (not exported) interface TemporaryColumnValue, readonly required property value: string
+(not exported) interface TransactionStart
+(not exported) interface TransactionStart, required property refusedBeforeBegin: boolean
 (not exported) interface WithAlias, required method as<Alias extends string>(newAlias: Alias): JoinSource<RowType, Alias>
 (not exported) interface WithAlias<RowType extends Record<string, ScopeField>>
 (not exported) interface WithBuild, required method build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>
@@ -2759,6 +2761,7 @@
 ./family/control: const COLUMN_RENAME_UNMATCHED_CODE = "MIGRATION.COLUMN_RENAME_UNMATCHED"
 ./family/control: const INIT_ADDITIVE_POLICY: MigrationOperationPolicy
 ./family/control: const NO_RENAMED_ORIGINS: WorkingSchemaOrigins
+./family/control: const SQL_OPERATIONS_OPEN_PLACES: readonly DocumentPlace[]
 ./family/control: const TABLE_NAME_CASE_CHANGED_CODE = "MIGRATION.TABLE_NAME_CASE_CHANGED"
 ./family/control: const VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED = "CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED"
 ./family/control: const exactName: SameName
@@ -2785,6 +2788,7 @@
 ./family/control: function convertedColumnMeta(table: string, column: string, by: ConvertedColumn['by']): { readonly convertedColumn: ConvertedColumn; }
 ./family/control: function convertedColumnOf(step: SqlMigrationPlanOperationStep): ConvertedColumn | undefined
 ./family/control: function createMigrationPlan<TTargetDetails>(options: CreateSqlMigrationPlanOptions<TTargetDetails>): SqlMigrationPlan<TTargetDetails>
+./family/control: function createSqlOperationsReader<TTargetDetails>(format: SqlTargetOperationsFormat): SqlOperationsReader<TTargetDetails>
 ./family/control: function createSqlTextSources(moduleSpecifier: string): SqlTextSources
 ./family/control: function detectDestructiveChanges(from: SqlStorage | null, to: SqlStorage): readonly MigrationPlannerConflict[]
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
@@ -2815,6 +2819,7 @@
 ./family/control: function planVariantRowRewrites(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; }): Result<readonly VariantRowRewrite[], SqlPlannerConflict>
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function plannerSuccess<TTargetDetails>(plan: SqlMigrationPlan<TTargetDetails>, appliedStatements: readonly AppliedMigrationStatement[], subjects: MigrationPlanSubjects, warnings?: readonly SqlPlannerConflict[]): SqlPlannerSuccessResult<TTargetDetails>
+./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
 ./family/control: function removalsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly MarkedRemoval<TOperation>[]
@@ -3034,6 +3039,7 @@
 ./family/control: interface SqlControlTargetDescriptor, readonly required property classifySubjectGranularity: (nodeKind: string) => DiffSubjectGranularity
 ./family/control: interface SqlControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family/control: interface SqlControlTargetDescriptor, readonly required property diffSchema: SqlSchemaDiffFn
+./family/control: interface SqlControlTargetDescriptor, readonly required property readOperations: SqlOperationsReader<TTargetDetails>
 ./family/control: interface SqlControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, SqlSchemaIR>
 ./family/control: interface SqlControlTargetDescriptor, required method createPlanner(adapter: SqlControlAdapter<TTargetId>): SqlMigrationPlanner<TTargetDetails>
 ./family/control: interface SqlControlTargetDescriptor, required method createRunner(family: SqlControlFamilyInstance): SqlMigrationRunner<TTargetDetails>
@@ -3102,6 +3108,9 @@
 ./family/control: interface SqlMigrationRunnerFailure extends MigrationRunnerFailure
 ./family/control: interface SqlMigrationRunnerFailure, readonly required property code: SqlMigrationRunnerErrorCode
 ./family/control: interface SqlMigrationRunnerSuccessValue extends MigrationRunnerPerSpaceSuccessValue
+./family/control: interface SqlOperationsLocation
+./family/control: interface SqlOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
+./family/control: interface SqlOperationsLocation, readonly optional property space?: string
 ./family/control: interface SqlPlanTargetDetails
 ./family/control: interface SqlPlanTargetDetails, readonly optional property schema?: string
 ./family/control: interface SqlPlanTargetDetails, readonly required property name: string
@@ -3142,6 +3151,10 @@
 ./family/control: interface SqlSchemaDiffResult, readonly required property issues: readonly SchemaDiffIssue[]
 ./family/control: interface SqlSchemaDiffResult, readonly required property namespacePairs: ReadonlyArray<{ readonly actual: SqlSchemaIRNode | undefined; }>
 ./family/control: interface SqlSchemaDiffResult, readonly required property resolveControlPolicy: (issue: SchemaDiffIssue) => ControlPolicy | undefined
+./family/control: interface SqlTargetOperationsFormat
+./family/control: interface SqlTargetOperationsFormat, readonly optional property stepMeta?: Type<unknown>
+./family/control: interface SqlTargetOperationsFormat, readonly optional property toCurrentTargetDetails?: (details: Readonly<Record<string, unknown>>) => unknown
+./family/control: interface SqlTargetOperationsFormat, readonly required property targetDetails: Type<unknown>
 ./family/control: interface SqlTextSources
 ./family/control: interface SqlTextSources, required method imports(): readonly ImportRequirement[]
 ./family/control: interface SqlTextSources, required method source(text: string): string
@@ -3241,6 +3254,9 @@
 ./family/control: interface TargetRefusal
 ./family/control: interface TargetRefusal, readonly required property fix: string
 ./family/control: interface TargetRefusal, readonly required property reason: string
+./family/control: interface UnknownKeyProbe
+./family/control: interface UnknownKeyProbe, readonly required property accepted: readonly string[]
+./family/control: interface UnknownKeyProbe, readonly required property objects: number
 ./family/control: interface VariantRowRewrite
 ./family/control: interface VariantRowRewrite, readonly required property cascadingTable: CascadingTable | undefined
 ./family/control: interface VariantRowRewrite, readonly required property codecRef: CodecRef
@@ -3256,6 +3272,7 @@
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
 ./family/control: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
+./family/control: type DocumentPlace = readonly string[]
 ./family/control: type FieldEvent = 'added' | 'altered' | 'dropped'
 ./family/control: type FieldStorageEffect = { readonly kind: 'renameColumn'; readonly table: ModelTable; readonly from: string; readonly to: string; } | { readonly kind: 'unchanged'; }
 ./family/control: type JsonPathStep = { readonly kind: 'member'; readonly name: string; } | { readonly kind: 'wildcard'; }
@@ -3269,6 +3286,7 @@
 ./family/control: type SqlDefaultFunctionName = 'autoincrement' | 'now'
 ./family/control: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED'
 ./family/control: type SqlMigrationRunnerResult = Result<SqlMigrationRunnerSuccessValue, SqlMigrationRunnerFailure>
+./family/control: type SqlOperationsReader<TTargetDetails> = (operations: readonly unknown[], location?: SqlOperationsLocation) => readonly SqlMigrationPlanOperation<TTargetDetails>[]
 ./family/control: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation'
 ./family/control: type SqlPlannerResult<TTargetDetails> = SqlPlannerFailureResult | SqlPlannerSuccessResult<TTargetDetails>
 ./family/control: type SqlQuotingRules = readonly SqlQuote[]
@@ -3319,7 +3337,9 @@
 ./family/ir: class SqlContractSerializerBase, protected required method hydrateSqlNamespaceMap(namespaces: Readonly<Record<string, Record<string, unknown>>>): Readonly<Record<string, @prisma/orm-framework.Namespace>>
 ./family/ir: class SqlContractSerializerBase, protected required method hydrateSqlStorage(validated: Contract<SqlStorage>): Contract<SqlStorage>
 ./family/ir: class SqlContractSerializerBase, protected required method hydrateStorageTypeEntry(entry: SqlStorageTypeEntry): SqlStorageTypeEntry
+./family/ir: class SqlContractSerializerBase, protected required method parseContractV1(document: unknown): TContract
 ./family/ir: class SqlContractSerializerBase, protected required method parseSqlContractStructure(json: unknown): Contract<SqlStorage>
+./family/ir: class SqlContractSerializerBase, protected required method printContractV1(contract: TContract): JsonObject
 ./family/ir: class SqlContractSerializerBase, protected required method serializeJsonObject(value: unknown): JsonObject
 ./family/ir: class SqlContractSerializerBase, protected required method serializeNamespaceEntries(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Record<string, Record<string, JsonObject>>
 ./family/ir: class SqlContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
@@ -3420,7 +3440,9 @@
 ./family: class SqlContractSerializerBase, protected required method hydrateSqlNamespaceMap(namespaces: Readonly<Record<string, Record<string, unknown>>>): Readonly<Record<string, @prisma/orm-framework.Namespace>>
 ./family: class SqlContractSerializerBase, protected required method hydrateSqlStorage(validated: Contract<SqlStorage>): Contract<SqlStorage>
 ./family: class SqlContractSerializerBase, protected required method hydrateStorageTypeEntry(entry: SqlStorageTypeEntry): SqlStorageTypeEntry
+./family: class SqlContractSerializerBase, protected required method parseContractV1(document: unknown): TContract
 ./family: class SqlContractSerializerBase, protected required method parseSqlContractStructure(json: unknown): Contract<SqlStorage>
+./family: class SqlContractSerializerBase, protected required method printContractV1(contract: TContract): JsonObject
 ./family: class SqlContractSerializerBase, protected required method serializeJsonObject(value: unknown): JsonObject
 ./family: class SqlContractSerializerBase, protected required method serializeNamespaceEntries(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Record<string, Record<string, JsonObject>>
 ./family: class SqlContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
@@ -3460,6 +3482,7 @@
 ./family: const COLUMN_RENAME_UNMATCHED_CODE = "MIGRATION.COLUMN_RENAME_UNMATCHED"
 ./family: const INIT_ADDITIVE_POLICY: MigrationOperationPolicy
 ./family: const NO_RENAMED_ORIGINS: WorkingSchemaOrigins
+./family: const SQL_OPERATIONS_OPEN_PLACES: readonly DocumentPlace[]
 ./family: const TABLE_NAME_CASE_CHANGED_CODE = "MIGRATION.TABLE_NAME_CASE_CHANGED"
 ./family: const VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED = "CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED"
 ./family: const exactName: SameName
@@ -3494,6 +3517,7 @@
 ./family: function convertedColumnMeta(table: string, column: string, by: ConvertedColumn['by']): { readonly convertedColumn: ConvertedColumn; }
 ./family: function convertedColumnOf(step: SqlMigrationPlanOperationStep): ConvertedColumn | undefined
 ./family: function createMigrationPlan<TTargetDetails>(options: CreateSqlMigrationPlanOptions<TTargetDetails>): SqlMigrationPlan<TTargetDetails>
+./family: function createSqlOperationsReader<TTargetDetails>(format: SqlTargetOperationsFormat): SqlOperationsReader<TTargetDetails>
 ./family: function createSqlTextSources(moduleSpecifier: string): SqlTextSources
 ./family: function deriveBackRelationFieldName(childModelName: string, isOneToOne: boolean): string
 ./family: function deriveRelationFieldName(fkColumns: readonly string[], referencedTableName: string): string
@@ -3535,6 +3559,7 @@
 ./family: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family: function plannerSuccess<TTargetDetails>(plan: SqlMigrationPlan<TTargetDetails>, appliedStatements: readonly AppliedMigrationStatement[], subjects: MigrationPlanSubjects, warnings?: readonly SqlPlannerConflict[]): SqlPlannerSuccessResult<TTargetDetails>
 ./family: function pluralize(word: string): string
+./family: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
 ./family: function removalsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly MarkedRemoval<TOperation>[]
@@ -3817,6 +3842,7 @@
 ./family: interface SqlControlTargetDescriptor, readonly required property classifySubjectGranularity: (nodeKind: string) => DiffSubjectGranularity
 ./family: interface SqlControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family: interface SqlControlTargetDescriptor, readonly required property diffSchema: SqlSchemaDiffFn
+./family: interface SqlControlTargetDescriptor, readonly required property readOperations: SqlOperationsReader<TTargetDetails>
 ./family: interface SqlControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, SqlSchemaIR>
 ./family: interface SqlControlTargetDescriptor, required method createPlanner(adapter: SqlControlAdapter<TTargetId>): SqlMigrationPlanner<TTargetDetails>
 ./family: interface SqlControlTargetDescriptor, required method createRunner(family: SqlControlFamilyInstance): SqlMigrationRunner<TTargetDetails>
@@ -3894,6 +3920,9 @@
 ./family: interface SqlMigrationRunnerFailure extends MigrationRunnerFailure
 ./family: interface SqlMigrationRunnerFailure, readonly required property code: SqlMigrationRunnerErrorCode
 ./family: interface SqlMigrationRunnerSuccessValue extends MigrationRunnerPerSpaceSuccessValue
+./family: interface SqlOperationsLocation
+./family: interface SqlOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
+./family: interface SqlOperationsLocation, readonly optional property space?: string
 ./family: interface SqlPlanTargetDetails
 ./family: interface SqlPlanTargetDetails, readonly optional property schema?: string
 ./family: interface SqlPlanTargetDetails, readonly required property name: string
@@ -3934,6 +3963,10 @@
 ./family: interface SqlSchemaDiffResult, readonly required property issues: readonly SchemaDiffIssue[]
 ./family: interface SqlSchemaDiffResult, readonly required property namespacePairs: ReadonlyArray<{ readonly actual: SqlSchemaIRNode | undefined; }>
 ./family: interface SqlSchemaDiffResult, readonly required property resolveControlPolicy: (issue: SchemaDiffIssue) => ControlPolicy | undefined
+./family: interface SqlTargetOperationsFormat
+./family: interface SqlTargetOperationsFormat, readonly optional property stepMeta?: Type<unknown>
+./family: interface SqlTargetOperationsFormat, readonly optional property toCurrentTargetDetails?: (details: Readonly<Record<string, unknown>>) => unknown
+./family: interface SqlTargetOperationsFormat, readonly required property targetDetails: Type<unknown>
 ./family: interface SqlTextSources
 ./family: interface SqlTextSources, required method imports(): readonly ImportRequirement[]
 ./family: interface SqlTextSources, required method source(text: string): string
@@ -4040,6 +4073,9 @@
 ./family: interface TargetRefusal
 ./family: interface TargetRefusal, readonly required property fix: string
 ./family: interface TargetRefusal, readonly required property reason: string
+./family: interface UnknownKeyProbe
+./family: interface UnknownKeyProbe, readonly required property accepted: readonly string[]
+./family: interface UnknownKeyProbe, readonly required property objects: number
 ./family: interface VariantRowRewrite
 ./family: interface VariantRowRewrite, readonly required property cascadingTable: CascadingTable | undefined
 ./family: interface VariantRowRewrite, readonly required property codecRef: CodecRef
@@ -4072,6 +4108,7 @@
 ./family: type ContractMarkerRow = { core_hash: string; profile_hash: string; contract_json: null | unknown; canonical_version: null | number; updated_at: Date | string; app_tag: null | string; meta: null | unknown; invariants: unknown; }
 ./family: type DefaultMappingResult = { readonly attribute: string; }
 ./family: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
+./family: type DocumentPlace = readonly string[]
 ./family: type FieldEvent = 'added' | 'altered' | 'dropped'
 ./family: type FieldStorageEffect = { readonly kind: 'renameColumn'; readonly table: ModelTable; readonly from: string; readonly to: string; } | { readonly kind: 'unchanged'; }
 ./family: type GeneratorCallRefusal = { readonly kind: 'no-function' | 'on-list'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'reads-back-differently'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; readonly text: string; readonly readBack: ExecutionMutationDefaultValue | undefined; readonly refusedBecause: string | undefined; }
@@ -4091,6 +4128,7 @@
 ./family: type SqlEntityHydrationFactory = (entry: unknown) => unknown
 ./family: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED'
 ./family: type SqlMigrationRunnerResult = Result<SqlMigrationRunnerSuccessValue, SqlMigrationRunnerFailure>
+./family: type SqlOperationsReader<TTargetDetails> = (operations: readonly unknown[], location?: SqlOperationsLocation) => readonly SqlMigrationPlanOperation<TTargetDetails>[]
 ./family: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation'
 ./family: type SqlPlannerResult<TTargetDetails> = SqlPlannerFailureResult | SqlPlannerSuccessResult<TTargetDetails>
 ./family: type SqlQuotingRules = readonly SqlQuote[]
@@ -6309,29 +6347,6 @@
 ./relational-core: type TraitExpression<Traits extends readonly string[], Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecExpression<CodecIdsWithTrait<CT, Traits>, Nullable, CT>
 ./relational-core: type WhereArg = AnyExpression | ToWhereExpr
 ./relational-core: type WindowFn = 'dense_rank' | 'rank' | 'row_number'
-./runtime/internal/prepared-query: const preparedStatementExecute: unique symbol
-./runtime/internal/prepared-query: const preparedStatementQuery: unique symbol
-./runtime/internal/prepared-query: const transactionSettlement: unique symbol
-./runtime/internal/prepared-query: const transactionStart: unique symbol
-./runtime/internal/prepared-query: function createTransactionStart(): TransactionStart
-./runtime/internal/prepared-query: function settlementOf(transaction: object): TransactionSettlementState | undefined
-./runtime/internal/prepared-query: function wasRefusedBeforeBegin(connection: object): boolean
-./runtime/internal/prepared-query: interface PreparedStatementExecuteTarget extends RuntimeScope
-./runtime/internal/prepared-query: interface PreparedStatementExecuteTarget, required method [preparedStatementExecute]<Params>(statement: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
-./runtime/internal/prepared-query: interface PreparedStatementQueryTarget extends RuntimeScope
-./runtime/internal/prepared-query: interface PreparedStatementQueryTarget, required method [preparedStatementQuery]<Params, Row>(statement: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
-./runtime/internal/prepared-query: interface SettledTransactionTarget
-./runtime/internal/prepared-query: interface SettledTransactionTarget, readonly required property [transactionSettlement]: TransactionSettlementState
-./runtime/internal/prepared-query: interface TransactionSettlementState
-./runtime/internal/prepared-query: interface TransactionSettlementState, readonly required property closed: boolean
-./runtime/internal/prepared-query: interface TransactionSettlementState, readonly required property committed: boolean
-./runtime/internal/prepared-query: interface TransactionSettlementState, readonly required property rolledBack: boolean
-./runtime/internal/prepared-query: interface TransactionSettlementState, required method abandon(): Promise<void>
-./runtime/internal/prepared-query: interface TransactionSettlementState, required method logDroppedError(error: unknown): void
-./runtime/internal/prepared-query: interface TransactionStart
-./runtime/internal/prepared-query: interface TransactionStart, required property refusedBeforeBegin: boolean
-./runtime/internal/prepared-query: interface TransactionStartTarget
-./runtime/internal/prepared-query: interface TransactionStartTarget, readonly required property [transactionStart]: TransactionStart
 ./runtime: abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware> implements Runtime
 ./runtime: class PreparedExecutionImpl, constructor(internals: PreparedStatementInternals)
 ./runtime: class PreparedExecutionImpl, readonly required property ast: AnyQueryAst
@@ -6353,9 +6368,9 @@
 ./runtime: class PreparedStatementImpl<Params, Row> implements PreparedStatement<Params, Row>, PreparedStatementInternals
 ./runtime: class SqlRuntimeBase, constructor(options: RuntimeOptions<TContract>)
 ./runtime: class SqlRuntimeBase, protected required method acquireRawConnection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<SqlConnection>
-./runtime: class SqlRuntimeBase, protected required method beginTransactionOn(connection: SqlConnection, owner: TransactionStartTarget, parent: ActivityParent | undefined, options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
-./runtime: class SqlRuntimeBase, protected required method connectionActivitySource(connection: SqlConnection, owner: () => TransactionStartTarget): ActivitySource
-./runtime: class SqlRuntimeBase, protected required method connectionRoute(connection: SqlConnection, owner: TransactionStartTarget): ActivityRoute
+./runtime: class SqlRuntimeBase, protected required method beginTransactionOn(connection: SqlConnection, owner: Ea_TransactionStartTarget, parent: ActivityParent | undefined, options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
+./runtime: class SqlRuntimeBase, protected required method connectionActivitySource(connection: SqlConnection, owner: () => Ea_TransactionStartTarget): ActivitySource
+./runtime: class SqlRuntimeBase, protected required method connectionRoute(connection: SqlConnection, owner: Ea_TransactionStartTarget): ActivityRoute
 ./runtime: class SqlRuntimeBase, protected required method executeStatisticsAgainstQueryable(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, queryable: SqlQueryable, options?: ActivityExecuteOptions): Promise<SqlStatementStats>
 ./runtime: class SqlRuntimeBase, protected required method getListDecoder(): ListDecoder
 ./runtime: class SqlRuntimeBase, protected required method lower(plan: SqlQueryPlan, ctx: SqlCodecCallContext): Promise<SqlExecutionPlan>
@@ -6368,8 +6383,8 @@
 ./runtime: class SqlRuntimeBase, protected required method runPreparedQueryAgainstQueryable<P, Row>(ps: PreparedStatementImpl<P, Row>, userParams: unknown, queryable: SqlQueryable, options?: ActivityExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, protected required method startActivityOnRoute<K extends ClientActivityKind>(route: ActivityRoute, activity: StartActivity<K>, parent: ActivityParent | undefined): Promise<ActivityHandle<K>>
 ./runtime: class SqlRuntimeBase, readonly required property [activitySource]: ActivitySource
-./runtime: class SqlRuntimeBase, required method [preparedStatementExecute]<Params>(ps: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
-./runtime: class SqlRuntimeBase, required method [preparedStatementQuery]<Params, Row>(ps: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./runtime: class SqlRuntimeBase, required method [ea_preparedStatementExecute]<Params>(ps: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
+./runtime: class SqlRuntimeBase, required method [ea_preparedStatementQuery]<Params, Row>(ps: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, required method close(): Promise<void>
 ./runtime: class SqlRuntimeBase, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<RuntimeConnection>
 ./runtime: class SqlRuntimeBase, required method execute(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
@@ -6377,6 +6392,9 @@
 ./runtime: class SqlRuntimeBase, required method query<Row>(plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, required method telemetry(): RuntimeTelemetryEvent | null
 ./runtime: const activitySource: unique symbol
+./runtime: const ea_preparedStatementExecute: unique symbol
+./runtime: const ea_preparedStatementQuery: unique symbol
+./runtime: const ea_transactionStart: unique symbol
 ./runtime: export type Activity from @prisma/orm-framework/components/runtime
 ./runtime: export type ActivityEndedResult from @prisma/orm-framework/components/runtime
 ./runtime: export type ActivityFinalizedResult from @prisma/orm-framework/components/runtime
@@ -6406,6 +6424,7 @@
 ./runtime: function delegatingActivitySource(target: () => RuntimeScope): ActivitySource
 ./runtime: function delegatingRuntime(getRuntime: () => Runtime): DelegatingRuntime
 ./runtime: function deriveParamMetadata(ast: AnyQueryAst): readonly ParamMetadata[]
+./runtime: function ea_createTransactionStart(): TransactionStart
 ./runtime: function encodeParamsWithMetadata(values: readonly unknown[], metadata: readonly ParamMetadata[], ctx: SqlCodecCallContext, contractCodecs?: ContractCodecRegistry): Promise<readonly unknown[]>
 ./runtime: function extractCodecIds(contract: Contract<SqlStorage>): Set<string>
 ./runtime: function findActivitySource(target: RuntimeScope): ActivitySource | undefined
@@ -6453,7 +6472,13 @@
 ./runtime: interface BudgetsOptions, readonly optional property severities?: { readonly rowCount?: 'error' | 'warn'; readonly latency?: 'error' | 'warn'; }
 ./runtime: interface BudgetsOptions, readonly optional property tableRows?: Record<string, number>
 ./runtime: interface ConnectionProvider
-./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'> & Partial<TransactionStartTarget>>
+./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'> & Partial<Ea_TransactionStartTarget>>
+./runtime: interface Ea_PreparedStatementExecuteTarget extends RuntimeScope
+./runtime: interface Ea_PreparedStatementExecuteTarget, required method [ea_preparedStatementExecute]<Params>(statement: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
+./runtime: interface Ea_PreparedStatementQueryTarget extends RuntimeScope
+./runtime: interface Ea_PreparedStatementQueryTarget, required method [ea_preparedStatementQuery]<Params, Row>(statement: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./runtime: interface Ea_TransactionStartTarget
+./runtime: interface Ea_TransactionStartTarget, readonly required property [ea_transactionStart]: TransactionStart
 ./runtime: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
 ./runtime: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./runtime: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry

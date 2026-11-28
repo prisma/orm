@@ -50,6 +50,9 @@ vi.mock('@internal/family-mongo/ir', () => ({
     deserializeContract(json: unknown) {
       return mocks.deserializeContract(json);
     }
+    serializeContract(contract: unknown) {
+      return contract;
+    }
   },
 }));
 
@@ -467,6 +470,15 @@ describe('mongo() facade', () => {
     expect(mocks.createMongoRuntime).toHaveBeenCalledWith(
       expect.objectContaining({ middleware: [fakeMiddleware] }),
     );
+  });
+
+  it('threads the log option to createMongoRuntime', async () => {
+    const log = { info() {}, warn() {}, error() {} };
+    const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb', log });
+
+    await db.runtime();
+
+    expect(mocks.createMongoRuntime).toHaveBeenCalledWith(expect.objectContaining({ log }));
   });
 
   it('omits middleware from createMongoRuntime args when not configured', async () => {

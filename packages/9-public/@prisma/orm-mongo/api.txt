@@ -7,6 +7,7 @@
 (not exported) interface MongoBindingOptions, readonly optional property url?: string
 (not exported) interface MongoOptionsBase
 (not exported) interface MongoOptionsBase, readonly optional property extensions?: readonly MongoRuntimeExtensionDescriptor<MongoTargetId>[]
+(not exported) interface MongoOptionsBase, readonly optional property log?: RuntimeLog
 (not exported) interface MongoOptionsBase, readonly optional property middleware?: readonly MongoMiddleware[]
 (not exported) interface MongoOptionsBase, readonly optional property mode?: RuntimeMode
 (not exported) type ExtensionsConstraint = MongoExtensionPacks | undefined
@@ -80,8 +81,10 @@
 ./contract/contract-validation-error: everything from @prisma/orm-framework/contract/contract-validation-error
 ./contract/default-namespace: everything from @prisma/orm-framework/contract/default-namespace
 ./contract/enum-accessor: everything from @prisma/orm-framework/contract/enum-accessor
+./contract/format-version: everything from @prisma/orm-framework/contract/format-version
 ./contract/hashing-utils: everything from @prisma/orm-framework/contract/hashing-utils
 ./contract/hashing: everything from @prisma/orm-framework/contract/hashing
+./contract/internal/format-version: everything from @prisma/orm-framework/contract/internal/format-version
 ./contract/is-plain-record: everything from @prisma/orm-framework/contract/is-plain-record
 ./contract/resolve-domain-model: everything from @prisma/orm-framework/contract/resolve-domain-model
 ./contract/types: everything from @prisma/orm-framework/contract/types
@@ -185,6 +188,7 @@
 ./utils/suppress-idle-connection-errors: everything from @prisma/orm-framework/utils/suppress-idle-connection-errors
 ./utils/text: everything from @prisma/orm-framework/utils/text
 ./utils/types: everything from @prisma/orm-framework/utils/types
+./utils/upgrade-guides: everything from @prisma/orm-framework/utils/upgrade-guides
 ./utils: everything from @prisma/orm-framework/utils
 ./value/mongodb-types: everything from @prisma/orm-family-mongo/value/mongodb-types
 ./value: everything from @prisma/orm-family-mongo/value

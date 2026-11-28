@@ -6,7 +6,7 @@ import {
   instantiateExecutionStack,
   type RuntimeDriverInstance,
 } from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import {
   AndExpr,
@@ -34,7 +34,10 @@ import { contract } from './sql-builder/fixtures/contract';
 import type { Contract } from './sql-builder/fixtures/generated/contract';
 import { setupTestDatabase } from './utils';
 
-const sqlContract = new PostgresContractSerializer().deserializeContract(contract) as Contract;
+const serializer = new PostgresContractSerializer();
+const sqlContract = serializer.deserializeContract(
+  serializer.serializeContract(contract),
+) as Contract;
 
 function rewriteUserSelects(name: string, rewrite: (ast: SelectAst) => SelectAst): SqlMiddleware {
   return {
@@ -158,7 +161,7 @@ describe('integration: SQL middleware rewriting', { timeout: timeouts.databaseOp
   });
 
   function buildRuntime(middleware: SqlMiddleware[], log?: Log): Runtime {
-    return new PostgresRuntimeImpl({
+    return new Ea_PostgresRuntimeImpl({
       closeRefusal: undefined,
       context,
       adapter: stackInstance.adapter,

@@ -3,7 +3,7 @@ import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { PostgresRuntimeImpl } from '@internal/postgres/runtime';
+import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import type { Adapter, AnyQueryAst, LoweredStatement } from '@internal/sql-relational-core/ast';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
@@ -25,10 +25,11 @@ import type { Contract } from './fixtures/generated/contract';
 
 export { timeouts };
 
+const serializer = new PostgresContractSerializer();
 const sqlContract = blindCast<
   Contract,
   "PostgresContractSerializer.deserializeContract returns the framework's Contract supertype; the test fixture's narrowed Contract type isn't expressible at the deserializer boundary"
->(new PostgresContractSerializer().deserializeContract(contract));
+>(serializer.deserializeContract(serializer.serializeContract(contract)));
 
 export function setupIntegrationTest() {
   let runtime: Runtime;
@@ -151,7 +152,7 @@ export function setupIntegrationTest() {
     >(stackInstance.adapter);
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
 
-    runtime = new PostgresRuntimeImpl({
+    runtime = new Ea_PostgresRuntimeImpl({
       closeRefusal: undefined,
       context,
       adapter: stackInstance.adapter,
