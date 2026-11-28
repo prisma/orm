@@ -23,9 +23,7 @@ So the hash is computed from a small, fixed input. The storage hash is the SHA-2
 
 ```json
 {
-  "storage": { "...": "the contract's storage section, in its family's normal form" },
-  "target": "postgres",
-  "targetFamily": "sql"
+  "storage": { "...": "the contract's storage section, in its family's normal form" }
 }
 ```
 
@@ -33,15 +31,15 @@ and the rules that compute it do not change from `8.0.0` to the last `8.x` relea
 
 ## Decision
 
-**1. Each hash covers the family, the target, and one section of the contract.**
+**1. Each hash covers one section of the contract, and nothing else.**
 
 | Hash | Covers | Tells Prisma |
 | --- | --- | --- |
-| Storage hash | `targetFamily`, `target`, and `storage` in its family's normal form | Which contract a database matches; where each migration starts and ends; the name of each saved copy |
-| Profile hash | `targetFamily`, `target`, and the capabilities in `capabilities` that are on | Which features the contract requires of the database and the connection, such as `RETURNING` |
-| Execution hash | `targetFamily`, `target`, `execution` | Which defaults the client applies when it writes rows, such as an `id` it generates |
+| Storage hash | `storage`, in its family's normal form | Which contract a database matches; where each migration starts and ends; the name of each saved copy |
+| Profile hash | the capabilities in `capabilities` that are on | Which features the contract requires of the database and the connection, such as `RETURNING` |
+| Execution hash | `execution` | Which defaults the client applies when it writes rows, such as an `id` it generates |
 
-A **family** is a kind of database Prisma supports (SQL or MongoDB), and a **target** is one database in it (such as PostgreSQL). Both are in every hash, so the same section written for two targets gives two hashes. The family's **normal form** of `storage` leaves out the fields the family defines as defaults and orders the lists whose order means nothing; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the full computation. Nothing else in the file enters a hash, not even its `formatVersion` ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
+The input keeps the section's key (`{ "storage": … }`, not the section alone), so the three hashes of an empty section differ from each other. A **family** is a kind of database Prisma supports (SQL or MongoDB), and a **target** is one database in it (such as PostgreSQL). Neither is in a hash, so the same `storage` gives the same storage hash under any target of its family. The family's **normal form** of `storage` leaves out the fields the family defines as defaults and orders the lists whose order means nothing; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the full computation. Nothing else in the file enters a hash, not even its `formatVersion` ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)).
 
 **2. Within a major version, the rules that compute the hashes do not change.** Given the same `storage`, `capabilities` and `execution`, every release of the major computes the same three hashes. The rules include the framework's steps and each family's normal form, and they bind families and targets built outside this repository too.
 
@@ -56,6 +54,8 @@ A later format version within the major may change how a stored file is laid out
 **Why freeze the rules.** The listing above is the reason. A changed rule changes the hash of every existing contract, so the user's next `contract emit` would write a hash that no migration ends at, no saved copy is named by and no marker records. Prisma would report every database as not matching, and would find no migration path from any database to its contract.
 
 **Why each hash covers only its own section.** A hash that also covered other parts of the file would change whenever they did. If the storage hash covered the file's format version, the first change to the file format would change every storage hash; if it covered `meta`, adding a field there would. A hash that covers exactly what it identifies changes only when that does.
+
+**Why the target and the family are not in a hash.** Prisma only ever compares a hash with another hash from the same project: the contract with the database's marker, a migration's `from` and `to`, the name of a saved copy, a ref. A project has one target, set in its config and written in `contract.json`, so the target in a hash would change no comparison Prisma makes. Its one effect would be to make every hash unreachable when a project moves to another target that writes the same `storage`, such as from MySQL to MariaDB, which share the `mysql/` type names: the marker would stop matching and no migration would end at the new hash. Two contracts whose `storage` is the same describe the same database shape; anything a target means that `storage` does not show would be a defect in `storage`. A contract used with the wrong target is refused by checks that compare the targets themselves: the runtime throws `RUNTIME.CONTRACT_TARGET_MISMATCH`, the migration commands throw `MIGRATION.TARGET_MISMATCH`, `db verify` reports `CONTRACT.TARGET_MISMATCH`, and loading an extension whose contract is for another target fails with `MIGRATION.CONTRACT_SPACE_VIOLATION`. A migration planned for another target still differs from one planned for this target, by its own hash, which covers its operations. The family follows from the target, so it adds nothing either.
 
 ## How the freeze is held
 
@@ -72,9 +72,9 @@ A later format version within the major may change how a stored file is laid out
       {
         name: 'a table with every kind of index',
         contract: savedContract, // a parsed contract.json the target emitted
-        storageHash: 'b04c6ddd…', // 64 lowercase hexadecimal digits
-        profileHash: '833bc812…',
-        executionHash: 'b0582e3d…',
+        storageHash: '1f5b83bc…', // 64 lowercase hexadecimal digits
+        profileHash: '40bfa4c8…',
+        executionHash: '5fef4d20…',
       },
     ],
     normalizeStorage: normalizeSqlStorage, // a SQL target passes its family's normal form
@@ -96,6 +96,7 @@ A later format version within the major may change how a stored file is laid out
 
 - **Compute each hash from the whole contract with every other section emptied, and with the format version included.** Rejected: renaming the format version field, or adding any top-level section, would change every hash, although neither changes what the contract means.
 - **Have the framework leave out every `false`, empty array and empty object, with a list of paths where they are kept.** Rejected: the framework cannot know which of those values are defaults. Where the list is incomplete, two different contracts share a hash and the written contract loses what its author wrote ([ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md)).
+- **Include the family and the target in each hash.** Rejected: no comparison Prisma makes is between hashes of two targets, so they would tell no two contracts apart that Prisma needs to tell apart, and moving a project to another target with the same `storage` would leave every hash it has recorded unreachable. The explicit target checks catch a contract used with the wrong target.
 - **Hash the file as written, by the rules of its format version.** Rejected: the hash would change as soon as a later format version laid out `storage` differently.
 - **Record which version of the rules produced a hash, and support several.** Rejected: a project would hold hashes computed two ways, and every comparison would have to compute the hash again by the older rules, which every later release would have to keep.
 - **Let the rules change in a minor release, with a command that rewrites hashes.** Rejected: every user would run it in every project and sign every database again, for an upgrade that changed nothing they wrote.

@@ -44,7 +44,7 @@ The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream
 
 **How.**
 
-- Hash input: the storage hash covers the target, the family and the storage; the profile hash the target, the family and the capabilities; the execution hash the target, the family and the execution section. No format version and no blank fields.
+- Hash input: each hash covers only its own section (`{ storage }`, `{ capabilities }`, `{ execution }`), without the target or the family. No format version and no blank fields.
 - The canonicalization used for hashing takes no format version.
 - A fixed-answers test: saved contracts for PostgreSQL, MySQL, SQLite and MongoDB with their hashes as literals.
 - A public helper that runs the same test on contracts the caller supplies, for a family or target built elsewhere.

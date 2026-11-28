@@ -5,9 +5,10 @@ One pull request. Part of the project in [../../spec.md](../../spec.md), section
 ## What a user sees after it merges
 
 - Every storage, profile and execution hash takes a new value, once. Each is computed from the contract in memory:
-  - the storage hash from the target, the family and the storage;
-  - the profile hash from the target, the family and the capabilities;
-  - the execution hash from the target, the family and the execution section.
+  - the storage hash from the storage;
+  - the profile hash from the capabilities;
+  - the execution hash from the execution section.
+  - The target and the family are in no hash: a project has one target, so they would change no comparison, and they would make every hash unreachable when a project moves between targets with the same storage, such as MySQL and MariaDB.
 - Nothing else enters a hash: no format version, no empty profile hash, roots, domain, extensions or meta. The rules for empty values and storage order that a family or target supplies are unchanged.
 - A release-candidate user first deploys every pending migration with the release they are on, then upgrades Prisma in a release of its own: one script from the upgrade instructions rewrites every hash in their files, and that release's deploy runs `prisma db sign --no-advance-ref` (with `--force` where the database's change policy allows only migrations) and then `prisma db migrate` for each database that already existed. A database still behind can be signed at the last migration it applied when only its application space is behind. An extension author runs the script on the extension package and publishes it again.
 - From `8.0.0` the hash rules do not change within the major. A test with saved contracts and their hashes as literals holds them fixed, and a published helper lets a family or target built outside this repository run the same test on its own contracts.

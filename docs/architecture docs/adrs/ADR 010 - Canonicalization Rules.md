@@ -5,7 +5,7 @@
 
 ## At a glance
 
-**The decision: each database family puts its part of a contract into one normal form, leaving out only the defaults it names, and the framework only sorts and encodes the result.** A contract's storage hash is the SHA-256 of a text built from three things: the contract's `target`, its family (`targetFamily`) and its `storage` section. This record says how that text is built, and who owns each step.
+**The decision: each database family puts its part of a contract into one normal form, leaving out only the defaults it names, and the framework only sorts and encodes the result.** A contract's storage hash is the SHA-256 of a text built from its `storage` section alone. This record says how that text is built, and who owns each step.
 
 In `storage`, each namespace (a PostgreSQL schema, for example) has an `entries` object keyed by the kind of entry, such as `table`, and each kind holds its entries by name. Take this `storage` of a PostgreSQL contract, as the SQL family's authoring code builds it, before it adds the storage hash and writes the contract:
 
@@ -89,13 +89,11 @@ The text that is hashed:
         "id": "public"
       }
     }
-  },
-  "target": "postgres",
-  "targetFamily": "sql"
+  }
 }
 ```
 
-Its SHA-256, the storage hash, is `3ef79977a23b8d2e85d96a9cea92d84254c32dab74f1bc282daa13a5affb050d`.
+Its SHA-256, the storage hash, is `bf6a6ad7ab8cac59472414a963184835e65f2f4d15a951f282e86781d5f04aa9`.
 
 Two owners turned the first into the second:
 
@@ -129,9 +127,9 @@ Only the family knows what its own absent fields mean, so only the family leaves
 To compute a storage hash:
 
 1. Take the `storage` section and remove its `storageHash`, since a hash cannot cover itself.
-2. Remove each namespace's `kind`, such as `postgres-schema`. The file holds it, but the target and the namespace's `id`, which are both in the hash input, already decide it.
+2. Remove each namespace's `kind`, such as `postgres-schema`. The file holds it, but the contract the authoring code builds and hashes does not carry it, so a hash of the file must leave it out to match. Within a target, the namespace's `id` decides it.
 3. Apply the family's `normalizeStorage`.
-4. Put the result beside the contract's `target` and `targetFamily`: `{ storage, target, targetFamily }`.
+4. Put the result under its key: `{ storage }`. The key keeps the hash of an empty `storage` apart from that of an empty `capabilities` or `execution`; the target and the family are not in the input ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why).
 5. Sort every key by UTF-16 code unit, at every depth. Keys that are array indexes (a non-negative integer below 2³² − 1 in its shortest form, such as `"10"` but not `"01"`) come first, in numeric order, as JavaScript orders them: `{ "b": 1, "10": 2, "2": 3 }` prints as `"2"`, `"10"`, `"b"`. Arrays keep their order.
 6. Print it with `JSON.stringify(value, null, 2)`. The indent is part of the rule.
 7. Take the SHA-256 of that text as UTF-8, in lowercase hexadecimal.
