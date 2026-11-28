@@ -2,6 +2,7 @@ import type { ContractRelationThrough } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   assertDistinctOnCapability,
+  assertInsertConflictSkipCapability,
   assertReturningCapability,
   hasContractCapability,
   isToOneCardinality,
@@ -25,14 +26,31 @@ import {
 import { unboundTables } from './unbound-tables';
 
 describe('collection-contract capability detection', () => {
-  it('detects top-level capability flags', () => {
+  it('reads a capability from the database namespace only', () => {
     const contract = getTestContract();
-    const withTopLevelCapability = {
+    const withDatabaseCapability = {
       ...contract,
-      requiredCapabilities: { returning: true },
-    } as unknown as typeof contract;
+      requiredCapabilities: { db: { returning: true } },
+    } as typeof contract;
+    const withConnectionCapability = {
+      ...contract,
+      requiredCapabilities: { conn: { returning: true } },
+    } as typeof contract;
 
-    expect(hasContractCapability(withTopLevelCapability, 'returning')).toBe(true);
+    expect(hasContractCapability(withDatabaseCapability, 'returning')).toBe(true);
+    expect(hasContractCapability(withConnectionCapability, 'returning')).toBe(false);
+  });
+
+  it('assertInsertConflictSkipCapability refuses a flag the contract lists under conn', () => {
+    const contract = {
+      ...getTestContract(),
+      requiredCapabilities: {
+        conn: { insertOnConflictSkip: true, insertOnConflictWithoutTarget: true },
+      },
+    };
+    expect(() => assertInsertConflictSkipCapability(contract, 'createMany()', false)).toThrow(
+      /declares no dependency on `db\.insertOnConflictSkip`/,
+    );
   });
 
   it('assertReturningCapability throws when returning is unavailable', () => {
@@ -203,24 +221,6 @@ describe('collection-contract capability detection', () => {
     expect(() => resolveModelTableName(invalidStorageTable, 'public', 'User')).toThrow(
       'Model "User" has invalid or missing storage.table in namespace "public"',
     );
-  });
-
-  it('hasContractCapability() checks nested object flags and invalid target entries', () => {
-    const contract = getTestContract();
-    const withNestedCapability = {
-      ...contract,
-      requiredCapabilities: {
-        db: {
-          returning: {
-            enabled: true,
-          },
-        },
-        conn: 'unsupported',
-      },
-    } as unknown as typeof contract;
-
-    expect(hasContractCapability(withNestedCapability, 'returning')).toBe(true);
-    expect(hasContractCapability(withNestedCapability, 'jsonAgg')).toBe(false);
   });
 
   it('hasContractCapability() returns false when no capabilities are set', () => {

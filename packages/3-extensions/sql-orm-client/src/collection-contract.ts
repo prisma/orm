@@ -6,6 +6,7 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { type CapabilityRequirement, missingCapability } from '@internal/sql-relational-core/ast';
 import { isExpression } from '@internal/sql-relational-core/expression';
@@ -945,7 +946,7 @@ export function assertReturningCapability(contract: Contract<SqlStorage>, action
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, ['db.returning']),
+    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.returning`]),
     {
       meta: { capability: 'returning', action },
     },
@@ -974,7 +975,7 @@ function requireCapability(
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, [`db.${capability}`]),
+    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.${capability}`]),
     { meta: { capability, action } },
   );
 }
@@ -995,14 +996,14 @@ export function assertDistinctOnCapability(
   contract: Contract<SqlStorage>,
   methodName: string,
 ): void {
-  if (contract.requiredCapabilities['db']?.['distinctOn'] === true) {
+  if (hasContractCapability(contract, 'distinctOn')) {
     return;
   }
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${methodName}()\``, ['db.distinctOn']),
-    { meta: { capability: 'db.distinctOn', method: methodName } },
+    capabilityUnavailableMessage(`\`${methodName}()\``, [`${DATABASE}.distinctOn`]),
+    { meta: { capability: `${DATABASE}.distinctOn`, method: methodName } },
   );
 }
 
@@ -1026,37 +1027,12 @@ export function assertLockCapability(
 }
 
 export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean {
-  return contract.requiredCapabilities['db']?.['defaultInInsert'] === true;
+  return hasContractCapability(contract, 'defaultInInsert');
 }
 
+/** Whether `contract` requires the database capability `capability`. */
 export function hasContractCapability(contract: Contract<SqlStorage>, capability: string): boolean {
-  const capabilities = contract.requiredCapabilities;
-  const value = capabilities[capability];
-
-  if (capabilityEnabled(value)) {
-    return true;
-  }
-
-  return Object.values(capabilities).some((targetCapabilities) => {
-    if (typeof targetCapabilities !== 'object' || targetCapabilities === null) {
-      return false;
-    }
-    return capabilityEnabled(targetCapabilities[capability]);
-  });
-}
-
-function capabilityEnabled(value: unknown): boolean {
-  if (value === true) {
-    return true;
-  }
-
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  return Object.values(
-    blindCast<Record<string, unknown>, 'capability object maps names to capability flags'>(value),
-  ).some((flag) => flag === true);
+  return contract.requiredCapabilities[DATABASE]?.[capability] === true;
 }
 
 export function isToOneCardinality(cardinality: RelationCardinalityTag | undefined): boolean {
