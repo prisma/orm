@@ -373,7 +373,7 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 
 ### Non-goals (deferred)
 
-- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). Until addressed, removal is unsupported and the verifier reports orphan marker rows as errors.
+- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). No command removes a contract space: the migration loader refuses its leftover folder under `migrations/`, and the verifier reports its leftover marker row as an error. Removing one by hand, by deleting the folder and the marker row, is safe only when nothing in the application's own contract or database depends on objects the space installed, or the application declares those objects itself. The upgrade instructions for the ParadeDB pack, which is no longer published, follow that procedure.
 - **Codec-id-changed lifecycle event.** When a user upgrades an extension in a way that changes a codec ID (`cipherstash:string@1` → `@2`), the codec needs a way to emit a "rotate" migration op. Cleanly extends the existing event vocabulary; deferred until needed.
 - **Cross-space dependencies as a first-class concept.** Convention-based ordering (extensions first, app-space second) is sufficient for v1 given the fixed apply order.
 - **Cross-space codec hooks.** Codec-emitted ops are app-space-bound by API shape — the hook signature has no parameter for cross-space context. See [ADR 213](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md).
