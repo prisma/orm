@@ -1,0 +1,22 @@
+# Design notes: the ParadeDB extension moves to its own repository
+
+## What I checked before planning (2026-11-29)
+
+- **No repository exists yet.** Nothing under the `prisma` org, nothing in GitHub repository or code search outside `prisma/orm` and the hidden pages in `prisma/web`. ParadeDB's own org has `paradedb/drizzle-paradedb`, its official Drizzle integration, and nothing for Prisma.
+- **The extension already builds on published entrypoints only.** The built shell imports `@prisma/orm-family-sql/*`, `@prisma/orm-framework/utils/*`, `@prisma/orm-toolchain/migration-tools/spaces` and `arktype`. The internal imports in its source are all rewritten to these by this repository's shell build. ADR 242 keeps `migration-tools` off the facade's republished surface, but extension packs reach it through `@prisma/orm-toolchain`, which is what this package does.
+- **ParadeDB is the only extension that registers an index type.** So this repository's tests use it as their only real case of the index-type registry. That is why slice 4 exists.
+- **Nothing tests the extension against a real `pg_search` today.** The demo's database test is `describe.skipIf(DATABASE_URL === undefined)`, and CI does not set it for that app.
+
+## Principles
+
+- **Nothing changes for an application.** Same package name, same entrypoints; only the version line (`^0.18.0`), which the release procedure already announces.
+- **An outside author's position.** The new repository may use only what npm has. A gap is worked around in the package and written down, never closed by importing from this repository.
+- **Never two publishers, never none.** This repository publishes until its removal merges; the new one publishes from that day.
+
+## Alternatives considered
+
+- **Move it straight to the ParadeDB org.** Not possible until they agree, and an agent cannot agree it. A repository of ours, transferred later, gets the same end with no wait.
+- **Rename the package now to `@paradedb/prisma-orm`** (ADR 308's name for a package the ParadeDB team publishes). We do not own that scope, and every application would change its imports twice if the handover takes a different shape. The publisher renames it if they want to.
+- **Keep the internal-source-plus-shell split in the new repository.** The split exists so that this repository can publish one module from exactly one package. With one package, the split is only cost.
+- **Keep ParadeDB in this repository's test dependencies, from npm, for the framework tests.** The framework's tests would then depend on a package released from another repository, which is released after the framework changes. A framework change that breaks it would fail here only after a ParadeDB release. A test-only pack keeps the coverage in the same pull request as the change.
+- **Version it on the release number (`8.0.x`), as ADR 330 recommends for packages outside this repository.** ADR 330 already gives this package `0.18.0`, and the release notes and the `prisma-8` skill tell users so. Changing it now would contradict what users are told, for no gain while Prisma publishes it.
