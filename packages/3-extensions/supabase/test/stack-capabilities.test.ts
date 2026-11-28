@@ -26,9 +26,11 @@ function spyLog() {
 
 async function runtimeCreatedFor(contract: Contract<SqlStorage>, log: ReturnType<typeof spyLog>) {
   const db = await supabase({ contract, jwtSecret, url: 'postgres://localhost/db', log });
-  await db
-    .asAnon()
-    .transaction(async () => 1)
+  const anon = db.asAnon();
+  const plan = anon.raw.sql`SELECT 1 AS one`.returnsRow({ one: 'pg/int4@1' }).build();
+  await anon
+    .execute(plan)
+    .then(() => undefined)
     .catch(() => undefined);
   await db.close();
   return log.warn.mock.calls.filter(

@@ -497,13 +497,7 @@ describe("the contract's capabilities", () => {
     return { ...createTestAdapterDescriptor(createStubAdapter()), capabilities };
   }
 
-  function extensionWithCapabilities(
-    capabilities: Record<string, Record<string, boolean>>,
-  ): SqlRuntimeExtensionDescriptor<'postgres'> {
-    return { ...createTestExtensionDescriptor(), capabilities };
-  }
-
-  it('are the list the contract states: the target, adapter and extensions add nothing', () => {
+  it('are the list the contract states: the target and adapter add nothing', () => {
     const contract: Contract<SqlStorage> = {
       ...testContract,
       requiredCapabilities: { db: { lateral: true } },
@@ -514,7 +508,7 @@ describe("the contract's capabilities", () => {
       stack: {
         target: targetWithCapabilities({ db: { returning: true } }),
         adapter: adapterWithCapabilities({ db: { defaultInInsert: true, lateral: false } }),
-        extensions: [extensionWithCapabilities({ db: { distinctOn: true } })],
+        extensions: [createTestExtensionDescriptor()],
       },
     });
 

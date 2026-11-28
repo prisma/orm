@@ -54,7 +54,8 @@ describe('postgres() checks its stack against the contract when its runtime is c
 
   it('warns nothing before the runtime is created', () => {
     const log = spyLog();
-    postgres({ contract: requiringBatches, url, log });
+    const contract: Contract<SqlStorage> = requiringBatches;
+    postgres({ contract, url, log });
     expect(log.warn).not.toHaveBeenCalled();
   });
 });
