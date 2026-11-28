@@ -201,6 +201,25 @@ describe('findValueSets', () => {
     );
   });
 
+  it('reads a kind written directly as a template on a declaration as a discriminator', () => {
+    const sets = findValueSets(
+      api(
+        './a: interface Prefixed, readonly required property kind: `x-${string}`',
+        './a: interface Finite, readonly required property kind: `y`',
+        './a: interface Statement, readonly required property kind: "statement"',
+        './a: type WithPrefixed = Prefixed | Statement',
+        './a: type WithFinite = Finite | Statement',
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['WithFinite', false],
+        ['WithPrefixed', false],
+      ],
+    );
+  });
+
   it('reads the kinds of named declarations, the sentinel among them', () => {
     const sets = findValueSets(
       api(
