@@ -733,16 +733,32 @@ function indentationAt(text: string, index: number): string {
   return /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
 }
 
-/** The contract's text with its `capabilities` member renamed `requiredCapabilities` and given `required`, written as the old value was: on one line or indented. Every other byte stays. */
+/** How a value written over several lines lays them out: its line ending, and the indentation each level adds to `indentation`, the indentation of the line it starts on. */
+interface Layout {
+  readonly newline: string;
+  readonly step: string;
+}
+
+function layoutOf(value: string, indentation: string): Layout {
+  const newline = value.includes('\r\n') ? '\r\n' : '\n';
+  const inner = /\n([ \t]*)\S/.exec(value)?.[1] ?? '';
+  const step =
+    inner.startsWith(indentation) && inner.length > indentation.length
+      ? inner.slice(indentation.length)
+      : '  ';
+  return { newline, step };
+}
+
+/** The contract's text with its `capabilities` member renamed `requiredCapabilities` and given `required`, written as the old value was: on one line, or over lines with its line ending and indentation. Every other byte stays. */
 function withRenamedCapabilities(text: string, required: JsonRecord): string | undefined {
   const member = topLevelMember(text, 'capabilities');
   if (member === undefined) return undefined;
   const oldValue = text.slice(member.valueStart, member.end);
   const sorted = sortKeys(required);
+  const indentation = indentationAt(text, member.start);
+  const { newline, step } = layoutOf(oldValue, indentation);
   const newValue = oldValue.includes('\n')
-    ? JSON.stringify(sorted, null, 2)
-        .split('\n')
-        .join(`\n${indentationAt(text, member.start)}`)
+    ? JSON.stringify(sorted, null, step).split('\n').join(`${newline}${indentation}`)
     : JSON.stringify(sorted);
   const keyAndColon = text
     .slice(member.start, member.valueStart)
@@ -772,18 +788,18 @@ function typeKey(key: string): string {
   return /^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key.replaceAll("'", "\\'")}'`;
 }
 
-/** `value` as `contract.d.ts` writes a type of literal flags: indented by `indentation` when `multiline`, otherwise on one line. */
-function literalType(value: Json, multiline: boolean, indentation: string): string {
+/** `value` as `contract.d.ts` writes a type of literal flags: over lines laid out as `layout` says, starting at `indentation`, or on one line when `layout` is undefined. */
+function literalType(value: Json, layout: Layout | undefined, indentation: string): string {
   if (!isRecord(value)) return JSON.stringify(value);
   const entries = Object.entries(value);
   if (entries.length === 0) return '{}';
-  const inner = `${indentation}  `;
+  const inner = `${indentation}${layout?.step ?? ''}`;
   const members = entries.map(
-    ([key, member]) => `readonly ${typeKey(key)}: ${literalType(member, multiline, inner)};`,
+    ([key, member]) => `readonly ${typeKey(key)}: ${literalType(member, layout, inner)};`,
   );
-  return multiline
-    ? `{\n${members.map((member) => `${inner}${member}`).join('\n')}\n${indentation}}`
-    : `{ ${members.join(' ')} }`;
+  if (layout === undefined) return `{ ${members.join(' ')} }`;
+  const { newline } = layout;
+  return `{${newline}${members.map((member) => `${inner}${member}`).join(newline)}${newline}${indentation}}`;
 }
 
 /** The `contract.d.ts` text with the contract's `capabilities` type, the one just before its `extensions` (or, in an older file, `extensionPacks`), renamed `requiredCapabilities` and given `required`. A file where that type is not found, such as one already renamed, is returned as it is: its contract type stays valid, and `prisma contract emit` writes it again. */
@@ -799,10 +815,11 @@ function withRenamedCapabilitiesType(text: string, required: JsonRecord): string
   const [only] = matches;
   if (only === undefined || matches.length > 1) return text;
   const oldType = text.slice(only.open, only.close);
+  const indentation = indentationAt(text, only.start);
   const newType = literalType(
     sortKeys(required),
-    oldType.includes('\n'),
-    indentationAt(text, only.start),
+    oldType.includes('\n') ? layoutOf(oldType, indentation) : undefined,
+    indentation,
   );
   return `${text.slice(0, only.start)}readonly requiredCapabilities: ${newType}${text.slice(only.close)}`;
 }
