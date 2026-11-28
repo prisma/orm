@@ -43,7 +43,7 @@ describe('generator defaults never mutate storage — the type position is the o
       controlMutationDefaults: builtinControlMutationDefaults,
       generatorFunctions: fixtureGeneratorFunctions,
       createNamespace: createTestSqlNamespace,
-      capabilities: { db: { scalarList: true } },
+      requiredCapabilities: { db: { scalarList: true } },
     });
 
   it('keeps pg/uuid@1 for a bare native scalar field under @onCreate(uuid())', () => {

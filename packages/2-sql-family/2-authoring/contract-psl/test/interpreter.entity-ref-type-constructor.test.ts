@@ -204,7 +204,7 @@ const baseInput = {
   scalarColumnDescriptors: postgresScalarTypeDescriptors,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { db: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
   codecLookup,
 } as const;
 

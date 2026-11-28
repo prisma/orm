@@ -4,8 +4,8 @@ import { float4Column, int4Column } from '@internal/adapter-postgres/column-type
 import type { Contract } from '@internal/contract/types';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { defineContract, field, model } from '@internal/postgres/contract-builder';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -25,7 +25,7 @@ async function load(schema: string) {
   const path = join(mkdtempSync(join(tmpdir(), 'psl-codec-reads-')), 'schema.prisma');
   writeFileSync(path, `// use prisma-8\n\n${schema}`, 'utf-8');
   return prismaContract(path, {
-    capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
     enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },

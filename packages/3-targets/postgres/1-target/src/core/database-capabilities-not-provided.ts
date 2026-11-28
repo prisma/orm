@@ -2,12 +2,12 @@ import type {
   DatabaseCapabilitiesNotProvided,
   DatabaseCapabilitiesNotProvidedFinding,
 } from '@internal/framework-components/control';
-import { DATABASE, type DatabaseCapabilities } from '@internal/sql-contract/capability-providers';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import { InternalError } from '@internal/utils/internal-error';
 import { ownEntry } from './own-entry';
 import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from './server-version';
 
-type RequiredCapabilities = Partial<DatabaseCapabilities>;
+type RequiredCapabilities = Readonly<Record<string, Readonly<Record<string, boolean>>>>;
 
 const POSTGRES_VERSION_QUERY = 'SHOW server_version_num';
 

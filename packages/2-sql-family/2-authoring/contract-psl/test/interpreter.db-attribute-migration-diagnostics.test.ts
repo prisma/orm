@@ -16,7 +16,7 @@ const baseInput = {
   authoringContributions: { type: fixturePostgresTypeNamespace },
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { db: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
   controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
 } as const;
 

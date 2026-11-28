@@ -17,8 +17,8 @@ import { defineConfig } from '../../src/config/define-config';
 import {
   postgres17,
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '../../src/contract/contract-capabilities';
 import { defineContract } from '../../src/contract/define-contract';
 import { createPostgresControlClient } from '../../src/exports/control';
@@ -266,7 +266,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      ...ifDefined('capabilities', capabilities),
+      ...ifDefined('requiredCapabilities', capabilities),
     });
 
   it('writes the newest version’s list and the driver’s for prismaContract, and warns once with the option to add', async () => {
@@ -274,9 +274,10 @@ describe('contract emit for a ready contract source given no required capabiliti
 
     const result = await emitted(defineConfig({ contract: prismaSchemaSource(schemaPath) }), dir);
 
-    const line = 'capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver])';
+    const line =
+      'requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])';
     const imports =
-      "import { postgres18, postgresContractCapabilities, postgresDriver } from '@internal/postgres/config';";
+      "import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@internal/postgres/config';";
     expect(result).toEqual({
       requiredCapabilities: withTheDriver,
       warnings: [
@@ -355,7 +356,7 @@ describe('contract emit for a ready contract source given no required capabiliti
       defineConfig({
         contract: prismaSchemaSource(
           schemaPath,
-          postgresContractCapabilities([...postgres17, ...postgresDriver]),
+          postgresRequiredCapabilities([...postgres17, ...postgresDriver]),
         ),
       }),
       dir,

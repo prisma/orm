@@ -29,7 +29,7 @@ export interface Prisma7ContractOptions {
   readonly output?: string;
   readonly defaultControlPolicy?: ControlPolicy;
   /** Capabilities the contract requires beyond those of the configured components, such as the connection's. */
-  readonly capabilities?: CapabilityMatrix;
+  readonly requiredCapabilities?: CapabilityMatrix;
 }
 
 function defaultOutputFromSchemaPath(schemaPath: string): string {
@@ -189,11 +189,11 @@ export function prisma7Contract(
             composedExtensions: context.composedExtensions,
             composedExtensionContracts: context.composedExtensionContracts,
             defaultNamespaceId: context.defaultNamespaceId,
-            capabilities:
-              options.capabilities === undefined
+            requiredCapabilities:
+              options.requiredCapabilities === undefined
                 ? context.capabilities
                 : mergeCapabilityMatrices(context.capabilities, [
-                    { capabilities: options.capabilities },
+                    { capabilities: options.requiredCapabilities },
                   ]),
           });
           if (!interpreted.ok) return interpreted;
@@ -223,6 +223,6 @@ export function prisma7Contract(
     },
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),
   };
-  if (options.capabilities === undefined) recordSourceGivenNoCapabilities(config.source);
+  if (options.requiredCapabilities === undefined) recordSourceGivenNoCapabilities(config.source);
   return config;
 }

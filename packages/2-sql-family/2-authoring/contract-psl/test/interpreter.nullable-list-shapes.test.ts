@@ -29,7 +29,7 @@ describe('interpretPslDocumentToSqlContract value objects and list fields', () =
       | 'scalarColumnDescriptors'
       | 'composedExtensionContracts'
       | 'createNamespace'
-      | 'capabilities'
+      | 'requiredCapabilities'
       | 'dataTypes'
       | 'codecLookup'
       | 'generatorFunctions'
@@ -51,7 +51,7 @@ describe('interpretPslDocumentToSqlContract value objects and list fields', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: { db: { scalarList: true } },
+      requiredCapabilities: { db: { scalarList: true } },
       ...input,
     });
 

@@ -58,7 +58,7 @@ namespace public {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 
@@ -185,7 +185,7 @@ namespace public {
         composedExtensionContracts: new Map([['supabase', syntheticExtensionContract]]),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 
@@ -256,7 +256,7 @@ namespace public {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 

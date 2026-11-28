@@ -43,7 +43,7 @@ describe('interpretPslDocumentToSqlContract', () => {
       | 'scalarColumnDescriptors'
       | 'composedExtensionContracts'
       | 'createNamespace'
-      | 'capabilities'
+      | 'requiredCapabilities'
       | 'dataTypes'
       | 'codecLookup'
       | 'generatorFunctions'
@@ -61,7 +61,7 @@ describe('interpretPslDocumentToSqlContract', () => {
       authoringContributions: { entityTypes: testEnumEntityContributions, type: {} },
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
-      capabilities: { db: { scalarList: true } },
+      requiredCapabilities: { db: { scalarList: true } },
       ...fixtureInterpreterTypes,
       ...input,
     });
@@ -82,7 +82,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         controlMutationDefaults: builtinControlMutationDefaults,
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 
@@ -120,7 +120,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: {
+        requiredCapabilities: {
           db: {
             scalarList: true,
             lateral: false,
@@ -161,7 +161,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 
@@ -186,7 +186,7 @@ describe('interpretPslDocumentToSqlContract', () => {
         target: postgresTarget,
         scalarColumnDescriptors: postgresScalarTypeDescriptors,
         composedExtensionContracts: new Map(),
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
         generatorFunctions: assembleGeneratorFunctions([
           {

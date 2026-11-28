@@ -35,7 +35,7 @@ describe('collection-contract capability detection', () => {
     const withConnectionCapability = {
       ...contract,
       requiredCapabilities: { conn: { returning: true } },
-    } as typeof contract;
+    } as unknown as typeof contract;
 
     expect(hasContractCapability(withDatabaseCapability, 'returning')).toBe(true);
     expect(hasContractCapability(withConnectionCapability, 'returning')).toBe(false);

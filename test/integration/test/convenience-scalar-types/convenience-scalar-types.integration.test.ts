@@ -8,8 +8,8 @@ import {
 } from '@internal/framework-components/authoring';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -169,7 +169,7 @@ async function emitWithWarnings(text: string) {
     writeFileSync(path, text);
     const warnings: ContractSourceDiagnostic[] = [];
     const result = await prismaContract(path, {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },

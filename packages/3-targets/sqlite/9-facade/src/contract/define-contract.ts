@@ -68,6 +68,7 @@ type SqliteBaseScaffold<
   | 'family'
   | 'target'
   | 'adapter'
+  | 'requiredCapabilities'
   | 'foreignKeyDefaults'
   | 'databaseTypes'
   | 'models'

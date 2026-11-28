@@ -1,6 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { capabilityKeysText } from '@internal/sql-contract/capability-messages';
-import { DATABASE, type DatabaseCapabilities } from '@internal/sql-contract/capability-providers';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import { ownEntry } from './own-entry';
 import type { CapabilitiesByVersion } from './server-version';
 
@@ -12,7 +12,7 @@ function unknownDatabaseCapabilitiesMessage(keys: readonly string[]): string {
 
 /** Refuses a database capability `requiredCapabilities` turns on that no version of `table` provides: a newer release's capability, or a mistyped one, which signing could not check. */
 export function assertDatabaseCapabilitiesKnown(
-  requiredCapabilities: Partial<DatabaseCapabilities>,
+  requiredCapabilities: Readonly<Record<string, Readonly<Record<string, boolean>>>>,
   table: CapabilitiesByVersion,
 ): void {
   const rows = Object.values(table);

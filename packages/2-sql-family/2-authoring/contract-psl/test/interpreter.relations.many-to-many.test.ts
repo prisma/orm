@@ -20,7 +20,7 @@ const baseInput = {
   controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { db: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
 } as const;
 
 function interpretSchema(schema: string) {

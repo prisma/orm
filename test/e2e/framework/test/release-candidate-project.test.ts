@@ -20,8 +20,8 @@ import arktypeJson from '@prisma/orm-extension-arktype-json/runtime';
 import pgvector from '@prisma/orm-extension-pgvector/runtime';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
@@ -74,8 +74,8 @@ const projects = {
     contractJson: 'src/contract.json',
     warning: `src/contract.prisma ${notListed(
       'in the options of the contract source given to defineConfig',
-      'capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver])',
-      "import { postgres18, postgresContractCapabilities, postgresDriver } from '@prisma/orm-postgres/config';",
+      'requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])',
+      "import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@prisma/orm-postgres/config';",
     )}`,
   },
 } as const;
@@ -101,7 +101,7 @@ const fixtureHashes = {
   'typescript/prisma.config.ts': 'c648ca42c27e9e298db037511c2e84b7603afb255be91b65d358709b7ab72b68',
 };
 
-const defaultCapabilities = postgresContractCapabilities([...postgres18, ...postgresDriver]);
+const defaultCapabilities = postgresRequiredCapabilities([...postgres18, ...postgresDriver]);
 
 const scratchDirs: string[] = [];
 
@@ -214,7 +214,7 @@ describe('a project as the last release candidate left it', {
       for (const contract of [rewritten, ...snapshots]) {
         expect(contract).not.toHaveProperty('capabilities');
         expect(contractFromJson(contract).requiredCapabilities).toEqual({
-          db: postgresContractCapabilities(postgres18).db,
+          db: postgresRequiredCapabilities(postgres18).db,
         });
       }
     },

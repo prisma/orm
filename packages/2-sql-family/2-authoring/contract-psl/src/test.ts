@@ -11,7 +11,7 @@ export type SqlContextInput = Pick<
   | 'composedExtensionContracts'
   | 'controlMutationDefaults'
   | 'generatorFunctions'
-  | 'capabilities'
+  | 'requiredCapabilities'
   | 'codecLookup'
   | 'dataTypes'
   | 'reportWarning'
@@ -27,7 +27,7 @@ export function sqlContextInput(context: ContractSourceContext): SqlContextInput
     composedExtensionContracts: context.composedExtensionContracts,
     controlMutationDefaults: context.controlMutationDefaults,
     generatorFunctions: context.generatorFunctions,
-    capabilities: context.capabilities,
+    requiredCapabilities: context.capabilities,
     codecLookup: context.codecLookup,
     dataTypes: context.dataTypes,
     ...ifDefined('reportWarning', context.reportWarning),

@@ -11,12 +11,12 @@ function sourcesGivenNoCapabilities(): WeakSet<object> {
   return created;
 }
 
-/** Records that `source` was built with no `capabilities` option, so that a target's config can give it a default. A stopgap for configs written before the required list existed: Prisma 8.0 removes it. */
+/** Records that `source` was built with no `requiredCapabilities` option, so that a target's config can give it a default. A stopgap for configs written before the required list existed: Prisma 8.0 removes it. */
 export function recordSourceGivenNoCapabilities(source: object): void {
   sourcesGivenNoCapabilities().add(source);
 }
 
-/** Whether `source` was built by `prismaContract` or `prisma7Contract` with no `capabilities` option. A stopgap for configs written before the required list existed: Prisma 8.0 removes it. */
+/** Whether `source` was built by `prismaContract` or `prisma7Contract` with no `requiredCapabilities` option. A stopgap for configs written before the required list existed: Prisma 8.0 removes it. */
 export function isSourceGivenNoCapabilities(source: object): boolean {
   return sourcesGivenNoCapabilities().has(source);
 }

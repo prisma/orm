@@ -21,7 +21,7 @@ const baseInput = {
   ...fixtureInterpreterTypes,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { db: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
 } as const;
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();

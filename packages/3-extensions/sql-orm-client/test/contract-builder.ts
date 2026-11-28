@@ -59,7 +59,7 @@ export const gen: ComposedAuthoringHelpers<
 >['gen'] = composedHelpers.gen;
 
 // The capabilities PostgreSQL 18 provides, which `@internal/postgres`'s `defineContract({ requiredCapabilities: [...postgres18] })` gives the contract build.
-const postgres18 = { capabilities: postgresCapabilitiesByVersion[18] } as const;
+const postgres18 = postgresCapabilitiesByVersion[18];
 
 type SqlFamily = typeof sqlFamilyPack;
 type PostgresPack = typeof postgresPack;
@@ -78,7 +78,7 @@ type PostgresResult<
     SqlFamily,
     PostgresPack,
     {
-      readonly adapter: typeof postgres18;
+      readonly requiredCapabilities: typeof postgres18;
       readonly createNamespace: typeof postgresCreateNamespace;
       readonly codecLookup: CodecLookupWithDescriptors;
       readonly dataTypeLookup: DataTypeLookup;
@@ -96,6 +96,8 @@ type PostgresBaseScaffold<
   ContractInput<SqlFamily, PostgresPack, Record<never, never>, Record<never, never>, Extensions>,
   | 'family'
   | 'target'
+  | 'adapter'
+  | 'requiredCapabilities'
   | 'types'
   | 'models'
   | 'enums'
@@ -162,7 +164,7 @@ export function defineContract(
   const dataTypeLookup = assembleDataTypes([postgresPack, ...extensionPacks]).lookup;
   const bound = {
     ...definition,
-    adapter: postgres18,
+    requiredCapabilities: postgres18,
     createNamespace: postgresCreateNamespace,
     codecLookup: assemblePostgresCodecRegistryWithBuiltins(extensionPacks, dataTypeLookup),
     dataTypeLookup,

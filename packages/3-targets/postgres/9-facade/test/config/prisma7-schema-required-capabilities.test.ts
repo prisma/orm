@@ -116,9 +116,9 @@ describe('prisma7Contract given to defineConfig with no capabilities, as a relea
           code: 'CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED',
           sourceId: schemaPath,
           data: {
-            line: 'capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver])',
+            line: 'requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])',
             imports:
-              "import { postgres18, postgresContractCapabilities, postgresDriver } from '@internal/postgres/config';",
+              "import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@internal/postgres/config';",
           },
         }),
       ],

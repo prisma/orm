@@ -29,7 +29,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: sqliteCapabilities,
+      requiredCapabilities: sqliteCapabilities,
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 
@@ -53,7 +53,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: postgresCapabilities,
+      requiredCapabilities: postgresCapabilities,
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 
@@ -79,7 +79,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: {},
+      requiredCapabilities: {},
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 

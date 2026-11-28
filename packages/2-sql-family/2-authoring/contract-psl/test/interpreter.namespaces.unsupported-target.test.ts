@@ -29,7 +29,7 @@ function diagnosticsFor(schema: string, target: TargetPackRef<'sql', string>) {
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { db: { scalarList: true } },
+    requiredCapabilities: { db: { scalarList: true } },
   });
   return result.ok ? [] : result.failure.diagnostics.map(({ code, message }) => [code, message]);
 }

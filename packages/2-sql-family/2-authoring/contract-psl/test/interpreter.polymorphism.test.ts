@@ -30,7 +30,7 @@ describe('interpretPslDocumentToSqlContract — polymorphism', () => {
       | 'scalarColumnDescriptors'
       | 'composedExtensionContracts'
       | 'createNamespace'
-      | 'capabilities'
+      | 'requiredCapabilities'
       | 'dataTypes'
       | 'codecLookup'
       | 'generatorFunctions'
@@ -48,7 +48,7 @@ describe('interpretPslDocumentToSqlContract — polymorphism', () => {
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: { db: { scalarList: true } },
+      requiredCapabilities: { db: { scalarList: true } },
       ...input,
     });
 

@@ -21,7 +21,7 @@ describe('composed mutation default registries', () => {
       | 'scalarColumnDescriptors'
       | 'composedExtensionContracts'
       | 'createNamespace'
-      | 'capabilities'
+      | 'requiredCapabilities'
       | 'dataTypes'
       | 'codecLookup'
       | 'generatorFunctions'
@@ -39,7 +39,7 @@ describe('composed mutation default registries', () => {
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: { db: { scalarList: true } },
+      requiredCapabilities: { db: { scalarList: true } },
       ...input,
     });
 

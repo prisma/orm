@@ -16,7 +16,7 @@ function interpretWith(capabilities?: Record<string, Record<string, boolean>>) {
   const { source } = prismaContract('./schema.prisma', {
     target: postgresTarget,
     createNamespace: createTestSqlNamespace,
-    ...(capabilities === undefined ? {} : { capabilities }),
+    ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
   });
   if (!hasPslInterpreter(source)) throw new Error('expected an interpret-capable source');
   const context = createPostgresTestContext({
@@ -62,11 +62,11 @@ describe('the record of sources given no capabilities', () => {
     prismaContract('./schema.prisma', {
       target: postgresTarget,
       createNamespace: createTestSqlNamespace,
-      ...(capabilities === undefined ? {} : { capabilities }),
+      ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
     }).source;
 
   it.each([
-    ['no capabilities option', undefined, true],
+    ['no requiredCapabilities option', undefined, true],
     ['an empty matrix', {}, false],
     ['only false flags', { db: { returning: false } }, false],
   ])('records a source given %s: %s', (_, capabilities, recorded) => {

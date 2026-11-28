@@ -211,7 +211,7 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly capabilities: CapabilityMatrix;
+  readonly requiredCapabilities: CapabilityMatrix;
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -2834,7 +2834,7 @@ export function interpretPslDocumentToSqlContract(
       symbolTable: input.symbolTable,
       diagnostics,
       enumHandles,
-      capabilities: input.capabilities,
+      capabilities: input.requiredCapabilities,
       ...(namespaceExtensionEntities.size > 0 ? { namespaceExtensionEntities } : {}),
       codecLookup: input.codecLookup,
       warnDeprecated,
@@ -3160,7 +3160,7 @@ export function interpretPslDocumentToSqlContract(
     contract = buildSqlContractFromDefinition(
       {
         target: input.target,
-        capabilities: input.capabilities,
+        requiredCapabilities: input.requiredCapabilities,
         warnings: authoringWarnings.length > 0 ? authoringWarnings : undefined,
         ...ifDefined(
           'extensions',

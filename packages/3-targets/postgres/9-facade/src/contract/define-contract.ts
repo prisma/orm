@@ -25,7 +25,7 @@ import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import {
   type DefaultRequiredCapabilities,
   defaultRequiredCapabilities,
-  type PostgresContractCapabilities,
+  type PostgresRequiredCapabilities,
   type RequiredCapabilities,
   recordDefaultRequiredCapabilities,
   requiredCapabilitiesFor,
@@ -41,11 +41,6 @@ type ModelsConstraint = Record<string, ModelLike>;
 type EnumsConstraint = Record<string, EnumTypeHandle>;
 type ForeignKeyDefaultsConstraint = ContractInput['foreignKeyDefaults'];
 type NamespacesConstraint = readonly string[] | undefined;
-
-/** What the contract build is given beside the target: the aggregate overloads of the adapter, and the capabilities the contract requires. */
-type PostgresContributions<Capabilities> = typeof postgresAdapterContractContributions & {
-  readonly capabilities: Capabilities;
-};
 
 type PostgresResult<
   Required extends RequiredCapabilities,
@@ -65,7 +60,8 @@ type PostgresResult<
       readonly extensions?: Extensions;
       readonly enums?: Enums;
       readonly namespaces?: Namespaces;
-      readonly adapter: PostgresContributions<PostgresContractCapabilities<Required>>;
+      readonly adapter: typeof postgresAdapterContractContributions;
+      readonly requiredCapabilities: PostgresRequiredCapabilities<Required>;
       readonly foreignKeyDefaults?: ForeignKeyDefaults;
       readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
       readonly codecLookup: CodecLookupWithDescriptors;
@@ -83,6 +79,7 @@ type PostgresBaseScaffold<
   | 'family'
   | 'target'
   | 'adapter'
+  | 'requiredCapabilities'
   | 'foreignKeyDefaults'
   | 'databaseTypes'
   | 'models'
@@ -238,7 +235,8 @@ export function defineContract(
       .lookup;
   const bound = {
     ...rest,
-    adapter: { ...postgresAdapterContractContributions, capabilities: required },
+    adapter: postgresAdapterContractContributions,
+    requiredCapabilities: required,
     createNamespace: postgresCreateNamespace,
     codecLookup:
       definition.codecLookup ??

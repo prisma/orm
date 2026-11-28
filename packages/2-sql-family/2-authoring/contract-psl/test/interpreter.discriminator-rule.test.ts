@@ -28,7 +28,7 @@ function interpret(schema: string) {
     ...fixtureInterpreterTypes,
     createNamespace: createTestSqlNamespace,
     enumInferenceCodecs: postgresEnumInferenceCodecs,
-    capabilities: { db: { scalarList: true } },
+    requiredCapabilities: { db: { scalarList: true } },
   });
 }
 

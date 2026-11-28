@@ -6,7 +6,7 @@ import type {
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
-import { defineContract, field, model } from '../src/contract-builder';
+import { buildBoundContract, defineContract, field, model } from '../src/contract-builder';
 import { columnDescriptor } from './helpers/column-descriptor';
 
 const int4Column = columnDescriptor('pg/int4@1');
@@ -104,6 +104,20 @@ describe('capability contribution at authoring time', () => {
 
     expect(contract.requiredCapabilities).toEqual({
       db: { returning: true, defaultInInsert: true, lateral: true, 'pgvector.cosine': true },
+    });
+  });
+
+  it('records the required capabilities a bound definition gives after its adapter’s, each flag replacing the adapter’s', () => {
+    const contract = buildBoundContract(sqlFamilyPack, bareTargetPack, {
+      ...testTypeLookups,
+      createNamespace: createTestSqlNamespace,
+      adapter: { capabilities: { db: { returning: true, lateral: true } } },
+      requiredCapabilities: { db: { lateral: false }, conn: { interactiveTransactions: true } },
+    });
+
+    expect(contract.requiredCapabilities).toEqual({
+      db: { returning: true },
+      conn: { interactiveTransactions: true },
     });
   });
 

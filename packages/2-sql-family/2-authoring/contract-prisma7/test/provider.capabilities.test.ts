@@ -31,7 +31,7 @@ async function capabilitiesWith(capabilities?: Record<string, Record<string, boo
   const schemaPath = schemaFile();
   const result = await prisma7Contract(schemaPath, {
     binding: prisma7PostgresBinding,
-    ...(capabilities === undefined ? {} : { capabilities }),
+    ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
   }).source.load(postgresSourceContext([schemaPath]));
   if (!result.ok) throw new Error(result.failure.summary);
   return result.value.requiredCapabilities;
@@ -55,12 +55,12 @@ describe('prisma7Contract capabilities', () => {
 
 describe('the record of sources given no capabilities', () => {
   it.each([
-    ['no capabilities option', undefined, true],
+    ['no requiredCapabilities option', undefined, true],
     ['an empty matrix', {}, false],
   ])('records a source given %s: %s', (_, capabilities, recorded) => {
     const { source } = prisma7Contract('schema.prisma', {
       binding: prisma7PostgresBinding,
-      ...(capabilities === undefined ? {} : { capabilities }),
+      ...(capabilities === undefined ? {} : { requiredCapabilities: capabilities }),
     });
 
     expect(isSourceGivenNoCapabilities(source)).toBe(recorded);

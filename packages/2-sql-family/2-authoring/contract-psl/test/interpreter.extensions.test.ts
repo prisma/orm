@@ -25,7 +25,7 @@ const baseInput = {
   scalarColumnDescriptors: postgresScalarTypeDescriptors,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { db: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
 } as const;
 
 describe('interpretPslDocumentToSqlContract extensions', () => {
@@ -315,7 +315,7 @@ namespace public {
         composedExtensionContracts: new Map(),
         authoringContributions,
         createNamespace,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 
@@ -380,7 +380,7 @@ model Foo {
           composedExtensionContracts: new Map(),
           authoringContributions: topThingAuthoringContributions,
           createNamespace,
-          capabilities: { db: { scalarList: true } },
+          requiredCapabilities: { db: { scalarList: true } },
         },
       );
 
@@ -424,7 +424,7 @@ namespace auth {
           composedExtensionContracts: new Map(),
           authoringContributions: topThingAuthoringContributions,
           createNamespace,
-          capabilities: { db: { scalarList: true } },
+          requiredCapabilities: { db: { scalarList: true } },
         },
       );
 
@@ -469,7 +469,7 @@ namespace auth {
           composedExtensionContracts: new Map(),
           authoringContributions: topThingAuthoringContributions,
           createNamespace,
-          capabilities: { db: { scalarList: true } },
+          requiredCapabilities: { db: { scalarList: true } },
         },
       );
 

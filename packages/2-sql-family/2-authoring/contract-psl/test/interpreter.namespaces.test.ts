@@ -107,7 +107,7 @@ const baseInput = {
   generatorFunctions: fixtureGeneratorFunctions,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { db: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
 } as const;
 
 describe('un-namespaced PG model defaults to public namespace (TML-2916)', () => {

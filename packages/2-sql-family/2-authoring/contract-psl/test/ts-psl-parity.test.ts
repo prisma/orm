@@ -185,7 +185,7 @@ model Post {
         authoringContributions,
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
       },
     );
 
@@ -259,7 +259,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
       },
     );
@@ -326,7 +326,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
       },
     );
@@ -399,7 +399,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
       },
     );
@@ -450,7 +450,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
       },
     );
@@ -506,7 +506,7 @@ model Post {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         authoringContributions,
         createNamespace: createTestSqlNamespace,
-        capabilities: { db: { scalarList: true } },
+        requiredCapabilities: { db: { scalarList: true } },
         ...fixtureInterpreterTypes,
       },
     );

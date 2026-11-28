@@ -144,12 +144,21 @@ type DefinitionAdapter<Definition> = Definition extends { readonly adapter?: inf
   ? Present<Adapter>
   : never;
 
-// The enabled capabilities of the target, then its adapter, then the extensions, each replacing the flags it sets, as `prisma contract emit` and the build merge them. A disabled capability is left out, as in an emitted contract.
+type DefinitionRequiredCapabilities<Definition> = Definition extends {
+  readonly requiredCapabilities?: infer Caps extends Record<string, Record<string, boolean>>;
+}
+  ? Caps
+  : never;
+
+// The enabled capabilities of the target, then its adapter, then the definition's required capabilities, then the extensions, each replacing the flags it sets, as `prisma contract emit` and the build merge them. A disabled capability is left out, as in an emitted contract.
 type DerivedCapabilities<Definition> = EnabledCapabilities<
   OverrideCapabilities<
     OverrideCapabilities<
-      Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>,
-      Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>
+      OverrideCapabilities<
+        Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>,
+        Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>
+      >,
+      Defaulted<DefinitionRequiredCapabilities<Definition>, Record<never, never>>
     >,
     MergeExtensionPackCapabilities<DefinitionExtensions<Definition>>
   >

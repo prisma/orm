@@ -69,7 +69,7 @@ export function hasDefaultRequiredCapabilities(contract: unknown): boolean {
 export type RequiredCapabilities = readonly CapabilityKey[];
 
 /** The capabilities a contract with `Required` records. */
-export type PostgresContractCapabilities<Required extends RequiredCapabilities> =
+export type PostgresRequiredCapabilities<Required extends RequiredCapabilities> =
   CapabilitiesFromKeys<Required[number]>;
 
 function describeEntry(entry: unknown): string {
@@ -105,7 +105,7 @@ function refuseList(message: string): never {
 export function requiredCapabilitiesFor<const Required extends RequiredCapabilities>(
   required: Required | undefined,
   where: string,
-): PostgresContractCapabilities<Required> {
+): PostgresRequiredCapabilities<Required> {
   if (required === undefined) {
     refuseList(
       `State the capabilities your contract requires in requiredCapabilities ${where}. The list is missing.`,
@@ -131,10 +131,10 @@ export function requiredCapabilitiesFor<const Required extends RequiredCapabilit
 }
 
 /**
- * The capabilities a PostgreSQL contract records for `requiredCapabilities`. A config that builds its contract source without `defineConfig` passes the result to the source, such as `prismaContract`'s `capabilities` option.
+ * The capabilities a PostgreSQL contract records for `requiredCapabilities`. A config that builds its contract source without `defineConfig` passes the result to the source, such as `prismaContract`'s `requiredCapabilities` option.
  */
-export function postgresContractCapabilities<const Required extends RequiredCapabilities>(
+export function postgresRequiredCapabilities<const Required extends RequiredCapabilities>(
   requiredCapabilities: Required,
-): PostgresContractCapabilities<Required> {
-  return requiredCapabilitiesFor(requiredCapabilities, 'given to postgresContractCapabilities');
+): PostgresRequiredCapabilities<Required> {
+  return requiredCapabilitiesFor(requiredCapabilities, 'given to postgresRequiredCapabilities');
 }

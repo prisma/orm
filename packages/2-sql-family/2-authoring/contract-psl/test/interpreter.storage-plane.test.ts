@@ -26,7 +26,7 @@ function interpretPostgres(schema: string) {
     ...fixtureInterpreterTypes,
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
-    capabilities: { db: { scalarList: true } },
+    requiredCapabilities: { db: { scalarList: true } },
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   });
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));

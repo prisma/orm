@@ -538,7 +538,7 @@ export function buildSqlContractFromDefinition(
   const requiredCapabilities = enabledCapabilities(
     mergeCapabilityMatrices({}, [
       definition.target,
-      ...(definition.capabilities ? [{ capabilities: definition.capabilities }] : []),
+      { capabilities: definition.requiredCapabilities },
       ...Object.values(definition.extensions ?? {}),
     ]),
   );
