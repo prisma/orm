@@ -2,6 +2,8 @@
 
 This page is for people who use Prisma ORM, and for people who publish extensions for it. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how to upgrade. Maintainers will find the release procedures in [Releasing](./releasing.md).
 
+Prisma's [versioning and compatibility policy](https://www.prisma.io/docs/versioning-policy) is the same for every Prisma open-source product. It defines the maturity levels, what stays compatible within a major version, the kinds of change a release may still make, and how long a major version is supported. This page applies it to Prisma ORM and does not repeat it. The same content for users is on prisma.io at [Prisma ORM versions and compatibility](https://www.prisma.io/docs/orm/versions-and-compatibility).
+
 ## Supported versions
 
 | Version | What it receives | For how long |
@@ -47,16 +49,7 @@ A version has three parts: major, minor and patch. In `8.3.1` they are `8`, `3` 
 
 ## Maturity levels
 
-From release 8.0, every Prisma package has one of four maturity levels. The level tells you how far you can rely on the package.
-
-| Level | Its version looks like | What you can rely on |
-| --- | --- | --- |
-| Generally Available (GA) | `8.3.0` | No later 8.x release breaks your code. We run its full test suite before every release, and do not release while a test fails. |
-| Release Candidate | `8.3.0-rc.0` | We believe it is finished, and test it as we test GA. A breaking change is still possible before it becomes GA, but we expect none. |
-| Preview | `8.3.0-preview.0` | It is tested for the features it supports, and its documentation lists what it does not support yet. Any new version may change it. |
-| Early Access | `8.3.0-ea.0` | It is published so that you can try it. It may have known failures, and any new version may change it. |
-
-"Below GA" means any of the last three. Only what is GA is covered by [What stays compatible](#what-stays-compatible).
+From release 8.0, every Prisma package has one of four maturity levels: Generally Available (GA, a plain version such as `8.3.0`), Release Candidate (`8.3.0-rc.0`), Preview (`8.3.0-preview.0`) and Early Access (`8.3.0-ea.0`). The [policy](https://www.prisma.io/docs/versioning-policy#maturity-levels) says what each level promises. "Below GA" means any of the last three. Only what is GA is covered by [What stays compatible](#what-stays-compatible).
 
 ### Which packages are at which level
 
@@ -88,21 +81,11 @@ db.orm.users.where({ email }).first()   // GA
 db.orm.users.preview_search('ada')      // Preview: may still change
 ```
 
-The level words are `ea_`, `preview_` and `rc_`. For a type or a class they are capitalised: `Ea_Search`, `Preview_Search`, `Rc_Search`.
-
-When such a function moves up a level, it gets a new name, and the old name keeps working until the next major version. Your editor shows the old name as deprecated and tells you the new one.
-
-```ts
-db.orm.users.ea_search('ada')        // release 8.3: Early Access
-db.orm.users.preview_search('ada')   // release 8.4: now Preview. ea_search still works.
-db.orm.users.search('ada')           // release 8.6: now GA. Both older names still work.
-```
-
-So a promotion alone never breaks your code. The old name is removed early in one case only: when the promotion also changes the function's parameters or what it returns. Anything below GA may change in that way at any time, and the release notes say so when it does.
+The level words are `ea_`, `preview_` and `rc_`, capitalised for a type or a class (`Preview_Search`). When such a function moves up a level, it gets a new name and the old name keeps working, deprecated, until the next major version. The policy's section [When something moves up a level](https://www.prisma.io/docs/versioning-policy#when-something-moves-up-a-level) has the rules and the one exception.
 
 ## What stays compatible
 
-**From release 8.0, an application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are four exceptions, listed below.
+**From release 8.0, an application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are four exceptions, listed below and defined in the policy.
 
 Some terms first. Your **contract** is the description of your data model. You write it in PSL, Prisma's contract language, or in TypeScript, and Prisma generates `contract.json` and a file of TypeScript types from it. The **reference documentation** is the precise description of each API, command, file format and error code.
 
@@ -120,14 +103,7 @@ Within a major version, the promise covers:
 
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
-A later release may still change four things. If your application depends on one of them, it may need a change after an upgrade:
-
-1. **A bug.** Behaviour that contradicts the reference documentation, or a defect such as a crash, is fixed.
-2. **Detail that the reference documentation does not describe:** the text of the SQL Prisma sends, the order of rows when you gave no `orderBy`, the wording of an error message, output meant for people to read, and timing.
-3. **A security problem.** It is fixed even when that changes described behaviour, and the fix comes with a published notice.
-4. **A version of something Prisma runs on that its maker no longer supports,** such as an old Node.js version. A minor release may stop supporting it, and the release notes say so. Otherwise a minimum version rises only in a new major.
-
-Every release's notes list each change to behaviour.
+A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), behaviour a security fix removes, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What a release may still change](https://www.prisma.io/docs/versioning-policy#what-a-release-may-still-change) defines each one. Every release's notes list each change to behaviour.
 
 ## What an application writes
 
