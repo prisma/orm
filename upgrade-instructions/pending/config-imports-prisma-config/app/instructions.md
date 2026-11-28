@@ -20,8 +20,10 @@ Do this in each project whose `package.json` lists the `prisma` package, the one
 1. In each `prisma.config.*` file of that project that imports `definePrismaConfig` from `@prisma/cli-engine`, change that module name to `prisma/config`. If the file imports anything else from `@prisma/cli-engine`, leave the file as it is.
 2. Decide about the `@prisma/cli-engine` line in that `package.json`. Do this step also in a project whose config already imports `prisma/config` but whose `package.json` still lists the engine.
    - Keep the line if the project's own source files, outside `node_modules`, import from `@prisma/cli-engine` or one of its subpaths, such as `import type { CliStructuredError } from '@prisma/cli-engine/protocol'`.
-   - Keep the line in a Yarn project whose `.yarnrc.yml` sets `nmHoistingLimits: dependencies`, at the exact version `@prisma/orm-toolchain` names in its `peerDependencies`. Yarn then keeps the engine inside `node_modules/prisma`, where the toolchain cannot find it.
+   - Keep the line in a Yarn project whose `.yarnrc.yml` sets `nmHoistingLimits: dependencies`. Yarn then keeps the engine inside `node_modules/prisma`, where the toolchain cannot find it.
    - Otherwise remove the line from `devDependencies` (or `dependencies`), then install.
+
+   A line you keep names the exact version `@prisma/orm-toolchain` gives for `@prisma/cli-engine` in its `peerDependencies`. Any other version makes npm refuse to install (`ERESOLVE`).
 
 ```ts
 // prisma.config.ts, before
