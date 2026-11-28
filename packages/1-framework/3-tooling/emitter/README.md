@@ -27,7 +27,7 @@ Provide a deterministic, verifiable representation of the application's data con
 
 **Note**: The emitter writes the `formatVersion` that the family's contract serializer prints first in `contract.json`; a contract in memory carries none.
 
-**Note**: The emitter does NOT normalize contracts. Normalization must happen in the contract builder when the contract is created. The emitter assumes contracts are already normalized (all required fields present, including `models`, `relations`, `storage`, `extensions`, `capabilities`, `meta`, and `sources`). All fields can be empty objects/arrays, but they must be present.
+**Note**: The emitter does NOT normalize contracts. Normalization must happen in the contract builder when the contract is created. The emitter assumes contracts are already normalized (all required fields present, including `models`, `relations`, `storage`, `extensions`, `requiredCapabilities`, `meta`, and `sources`). All fields can be empty objects/arrays, but they must be present.
 
 **Non-goals:**
 - Migration planning or execution

@@ -141,7 +141,7 @@ flowchart TD
 
 ## Capabilities
 
-The adapter declares one fixed list, `sqliteAdapterCapabilities` in `src/core/capabilities.ts`, and `prisma contract emit` writes it into the contract's `requiredCapabilities`. The database's flags are under `db`, and the connection's under `conn`:
+The adapter declares one fixed list, `sqliteAdapterCapabilities` in `src/core/capabilities.ts`, and `prisma contract emit` writes the flags that are on (`true`) into the contract's `requiredCapabilities`. The database's flags are under `db`, and the connection's under `conn`:
 
 - **`db.orderBy: true`**: `ORDER BY` clauses.
 - **`db.limit: true`**: `LIMIT` clauses.
