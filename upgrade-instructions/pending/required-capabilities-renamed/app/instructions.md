@@ -12,7 +12,7 @@ changes:
         - '\b(?:mysql|mariadb|sqlite)AdapterCapabilities\s*(?:\?\.|\.)\s*sql\b'
   - id: stored-contract-needs-the-upgrade-script
     summary: |
-      This release refuses to read a `contract.json` or migration snapshot that a release candidate wrote, for every database, with `CONTRACT.VALIDATION_FAILED`, because it stores `capabilities`. Run the `contract-hash-inputs` script of this release and then `prisma contract emit`, as the `contract-hash-inputs` instructions say. For PostgreSQL, see also `postgres-emitted-contract-is-emitted-again` in the `capabilities-by-database-version` instructions.
+      This release refuses to read a `contract.json` that a release candidate wrote, for every database, with `CONTRACT.VALIDATION_FAILED`, because it stores `capabilities`. A migration snapshot a release candidate wrote is refused before that, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. Run the `contract-hash-inputs` script of this release, which rewrites both, and then `prisma contract emit`, as the `contract-hash-inputs` instructions say. For PostgreSQL, see also `postgres-emitted-contract-is-emitted-again` in the `capabilities-by-database-version` instructions.
     detection:
       glob: "**/contract.json"
       matches:
@@ -51,7 +51,7 @@ A namespace other than `db` and `conn` is refused when the contract is read, wit
 
 ## `stored-contract-needs-the-upgrade-script`
 
-The emitted `contract.json` and each migration snapshot under `migrations/snapshots/<hash>/` that a release candidate wrote store `capabilities`. This release refuses to read such a file, for every database, with `CONTRACT.VALIDATION_FAILED`:
+The emitted `contract.json` and each migration snapshot under `migrations/snapshots/<hash>/` that a release candidate wrote store `capabilities`. This release refuses to read such a `contract.json`, for every database, with `CONTRACT.VALIDATION_FAILED`:
 
 > This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.
 

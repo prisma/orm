@@ -16,7 +16,7 @@ changes:
         - '\bprisma(?:7)?Contract\s*\('
   - id: postgres-emitted-contract-is-emitted-again
     summary: |
-      A PostgreSQL `contract.json` and the migration snapshots a release candidate wrote store what the contract requires as `capabilities`, with `sql.` and `postgres.` keys. This release refuses to read them, with `CONTRACT.VALIDATION_FAILED`. The `contract-hash-inputs` script of this release rewrites them, and `prisma contract emit` then writes the contract's own list.
+      A PostgreSQL `contract.json` and the migration snapshots a release candidate wrote store what the contract requires as `capabilities`, with `sql.` and `postgres.` keys. This release refuses to read such a `contract.json`, with `CONTRACT.VALIDATION_FAILED`. A migration snapshot a release candidate wrote is refused before that, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. The `contract-hash-inputs` script of this release rewrites both, and `prisma contract emit` then writes the contract's own list.
     detection:
       glob: "**/contract.json"
       matches:
@@ -242,11 +242,11 @@ Then emit and sign, as in steps 3 and 4 above.
 
 ## `postgres-emitted-contract-is-emitted-again`
 
-A `contract.json` that a release candidate emitted, and each migration snapshot under `migrations/`, stores what the contract requires as `capabilities`, with keys such as `sql.returning` and `postgres.distinctOn`. This release stores it as `requiredCapabilities`, with `db.` and `conn.` keys, and refuses to read a file that still has `capabilities`, with `CONTRACT.VALIDATION_FAILED`:
+A `contract.json` that a release candidate emitted, and each migration snapshot under `migrations/`, stores what the contract requires as `capabilities`, with keys such as `sql.returning` and `postgres.distinctOn`. This release stores it as `requiredCapabilities`, with `db.` and `conn.` keys, and refuses to read a `contract.json` that still has `capabilities`, with `CONTRACT.VALIDATION_FAILED`:
 
 > This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.
 
-The client, `prisma db sign`, `prisma db verify` and the migration commands all read these files, so each refuses until they are rewritten.
+A command that reads a migration snapshot the release candidate wrote refuses it before that check, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. The client, `prisma db sign`, `prisma db verify` and the migration commands all read these files, so each refuses until they are rewritten.
 
 The `contract-hash-inputs` script of this release rewrites every one of them, and, where it finds it, the type of the list in the `contract.d.ts` beside each: it renames the field, gives each key its new prefix, and drops the flags in `postgres-capability-flags-removed`. Its own instructions describe how to run it. `prisma contract emit` cannot rewrite a snapshot, so the script is the only way to bring a snapshot to this release. After the script, run `prisma contract emit` (step 3 above), which writes the contract's own list.
 

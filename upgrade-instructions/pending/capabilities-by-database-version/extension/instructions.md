@@ -155,11 +155,11 @@ The list is exactly what the contract requires. To leave a capability out, filte
 
 ### 3. Emit the contract
 
-The extension's stored `contract.json` and its migration snapshots store what the contract requires as `capabilities`, with `sql.` and `postgres.` keys, and each `contract.d.ts` beside them types that list. This release refuses to read such a `contract.json` or snapshot, with `CONTRACT.VALIDATION_FAILED`:
+The extension's stored `contract.json` and its migration snapshots store what the contract requires as `capabilities`, with `sql.` and `postgres.` keys, and each `contract.d.ts` beside them types that list. This release refuses to read such a `contract.json`, with `CONTRACT.VALIDATION_FAILED`:
 
 > This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.
 
-The `contract-hash-inputs` script of this release rewrites them: it renames the field, gives each key its new prefix, and drops the flags in `extension-capability-flags-removed`. Its own instructions describe how to run it on the extension package. Then run `prisma contract emit` and commit the regenerated `contract.json` and `contract.d.ts`. They store exactly the keys the list names, under `requiredCapabilities`, and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Applications cannot load an extension whose bundled contract still has `capabilities`, so publish the rewritten files.
+A migration snapshot a release candidate wrote is refused before that, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. The `contract-hash-inputs` script of this release rewrites both: it renames the field, gives each key its new prefix, and drops the flags in `extension-capability-flags-removed`. Its own instructions describe how to run it on the extension package. Then run `prisma contract emit` and commit the regenerated `contract.json` and `contract.d.ts`. They store exactly the keys the list names, under `requiredCapabilities`, and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Applications cannot load an extension whose bundled contract still has `capabilities`, so publish the rewritten files.
 
 ### 4. Sign each test database again
 

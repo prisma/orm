@@ -13,7 +13,7 @@ changes:
         - '\b(?:(?:mysql|mariadb|sqlite)AdapterCapabilities|lockOptionCapabilities|lockStrengthCapabilities)\b'
   - id: extension-stored-contract-needs-the-upgrade-script
     summary: |
-      This release refuses to read a `contract.json` or migration snapshot that a release candidate wrote, for every database, with `CONTRACT.VALIDATION_FAILED`, because it stores `capabilities`. Run the `contract-hash-inputs` script of this release on the extension package and then `prisma contract emit`, as the `contract-hash-inputs` instructions say, and publish the rewritten files. For PostgreSQL, see also the `capabilities-by-database-version` instructions.
+      This release refuses to read a `contract.json` that a release candidate wrote, for every database, with `CONTRACT.VALIDATION_FAILED`, because it stores `capabilities`. A migration snapshot a release candidate wrote is refused before that, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. Run the `contract-hash-inputs` script of this release on the extension package, which rewrites both, and then `prisma contract emit`, as the `contract-hash-inputs` instructions say, and publish the rewritten files. For PostgreSQL, see also the `capabilities-by-database-version` instructions.
     detection:
       glob: "**/contract.json"
       matches:
@@ -56,6 +56,6 @@ These capability sets group their flags the same way, so code that reads them ch
 
 ## `extension-stored-contract-needs-the-upgrade-script`
 
-The extension's emitted `contract.json` and each migration snapshot under `migrations/snapshots/<hash>/` that a release candidate wrote store `capabilities`. This release refuses to read such a file, for every database, with `CONTRACT.VALIDATION_FAILED`, naming the `contract-hash-inputs` upgrade script. Applications cannot load an extension whose bundled contract still stores `capabilities`.
+The extension's emitted `contract.json` and each migration snapshot under `migrations/snapshots/<hash>/` that a release candidate wrote store `capabilities`. This release refuses to read such a `contract.json`, for every database, with `CONTRACT.VALIDATION_FAILED`, naming the `contract-hash-inputs` upgrade script. A migration snapshot a release candidate wrote is refused before that, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. The same script fixes both. Applications cannot load an extension whose bundled contract still stores `capabilities`.
 
 Follow the `contract-hash-inputs` instructions of this release on the extension package: their script renames the field and the keys in every contract and snapshot, and in the type of the list in the `contract.d.ts` beside each, and they then have you run `prisma contract emit`. Publish the rewritten files.
