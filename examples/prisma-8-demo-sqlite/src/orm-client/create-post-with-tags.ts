@@ -1,10 +1,4 @@
-import type { DefaultModelRow } from '@prisma/orm-sqlite/orm-client';
-import { castAs } from '@prisma/orm-sqlite/utils/casts';
-import type { Contract } from '../prisma/contract.d';
 import { db } from '../prisma/db';
-
-type PostRow = DefaultModelRow<Contract, 'Post'>;
-type TagRow = DefaultModelRow<Contract, 'Tag'>;
 
 export interface CreatePostWithTagsInput {
   readonly id: string;
@@ -20,13 +14,13 @@ export interface CreatePostWithTagsInput {
  */
 export async function ormClientCreatePostWithTags(input: CreatePostWithTagsInput) {
   return db.orm.Post.create({
-    id: castAs<PostRow['id']>(input.id),
+    id: input.id,
     title: input.title,
-    userId: castAs<PostRow['userId']>(input.userId),
+    userId: input.userId,
     tags: (t) =>
       t.create(
         input.tags.map((tag) => ({
-          label: castAs<TagRow['label']>(tag.label),
+          label: tag.label,
         })),
       ),
   });

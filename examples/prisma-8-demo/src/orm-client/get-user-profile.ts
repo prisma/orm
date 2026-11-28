@@ -1,9 +1,6 @@
 import type { Shape } from '@prisma/orm-postgres/family-contract/types';
-import { blindCast } from '@prisma/orm-postgres/utils/casts';
 import type { Models } from '../prisma/contract.d';
 import type { DemoOrm } from '../prisma/db';
-
-type UserId = Models.public_User['id'];
 
 /**
  * The API response contract for a user profile, declared from the model:
@@ -20,7 +17,7 @@ export async function ormClientGetUserProfile(
   userId: string,
   orm: DemoOrm,
 ): Promise<UserProfile | null> {
-  const user = await orm.User.where({ id: toUserId(userId) })
+  const user = await orm.User.where({ id: userId })
     .include('posts', (posts) =>
       posts
         .orderBy((post) => post.createdAt.asc())
@@ -30,11 +27,4 @@ export async function ormClientGetUserProfile(
   if (user === null) return null;
   const { email: _email, ...rest } = user;
   return { ...rest, posts: user.posts.map(({ id, title, tags }) => ({ id, title, tags })) };
-}
-
-function toUserId(value: string): UserId {
-  return blindCast<
-    UserId,
-    'demo CLI supplies ids as plain strings; the contract brands User.id as a Char<36> uuid'
-  >(value);
 }
