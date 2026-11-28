@@ -10,7 +10,7 @@ changes:
 
 ## `contract-hash-inputs`
 
-A contract has three hashes: the storage hash (`storage.storageHash`), the profile hash (`profileHash`) and the execution hash (`execution.executionHash`). Until this release each covered its own section inside a stand-in contract with a fixed `schemaVersion` and blank fields. Now each covers only its own section, and no longer the target or the family, so a project that moves to another target with the same storage, such as from MySQL to MariaDB, keeps its hashes. So every hash changes once, and from `8.0.0` the rules that compute them do not change within the major version.
+A contract has three hashes: the storage hash (`storage.storageHash`), the profile hash (`profileHash`) and the execution hash (`execution.executionHash`). Until this release each covered its own section inside a stand-in contract with a fixed `schemaVersion` and blank fields. Now each covers only its own section, and no longer the target or the family. So a project that moves to another target with the same storage, such as from MySQL to MariaDB, keeps its storage hashes, and with them its migrations, snapshots and refs; its profile hash changes where the capabilities differ, as they do from MySQL to MariaDB, and each database is signed again with `prisma db sign`. So every hash changes once, and from `8.0.0` the rules that compute them do not change within the major version.
 
 An extension's package carries these hashes: its emitted `src/contract.json` and `contract.d.ts`, `migrations/refs/head.json`, the `from`, `to` and `migrationHash` of each `migration.json` and any storage hash in its `ops.json`, the snapshots under `migrations/snapshots/<hash>/` and the `migration.ts` that import them. When an application loads the extension, this release recomputes the hash of the bundled contract and compares it with the head ref. An extension published for an earlier release therefore fails to load with `MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`, which names the extension.
 
@@ -61,4 +61,13 @@ import { Migration, MigrationCLI, rawSql } from '@prisma/orm-postgres/migration'
 
 Then run `node <migration directory>/migration.ts`, which writes the migration's `ops.json` and its hash into `migration.json`.
 
-A family or target built outside Prisma can check that its own contracts keep their hashes within the major with `assertContractHashes`, from `@prisma/orm-framework/contract/hashing`; its README shows how.
+A family or target built outside Prisma that computes hashes itself changes its calls. `computeStorageHash`, `computeProfileHash`, `computeExecutionHash` and `buildExecutionSection`, from `@prisma/orm-framework/contract/hashing`, no longer take `target` or `targetFamily`; remove both from each call. `computeStorageHash`, `canonicalizeContract` and `canonicalizeContractToObject` take a required `normalizeStorage`, the family's normal form of `storage`: a SQL target passes `normalizeSqlStorage` from `@prisma/orm-family-sql/contract/normal-form`.
+
+```ts
+// Before
+computeStorageHash({ target: 'my-db', targetFamily: 'sql', storage });
+// After
+computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage });
+```
+
+Such a family or target can then check that its own contracts keep their hashes within the major with `assertContractHashes`, from the same module; its README shows how.
