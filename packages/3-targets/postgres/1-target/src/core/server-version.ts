@@ -1,9 +1,8 @@
+import type { DatabaseCapabilities } from '@internal/sql-contract/capability-providers';
 import type { PostgresVersion } from './server-version-range';
 
-/** For each PostgreSQL version, the capabilities that version provides. */
-export type CapabilitiesByVersion = Readonly<
-  Record<number, Readonly<Record<string, Readonly<Record<string, boolean>>>>>
->;
+/** For each PostgreSQL version, the database capabilities that version provides. */
+export type CapabilitiesByVersion = Readonly<Record<number, DatabaseCapabilities>>;
 
 const postgres15Capabilities = {
   db: {
@@ -27,7 +26,7 @@ const postgres15Capabilities = {
     outerReferencesInDerivedTables: true,
     jsonAggWithoutTruncation: true,
   },
-} as const;
+} as const satisfies DatabaseCapabilities;
 
 /** The capabilities each supported PostgreSQL version provides. */
 export const postgresCapabilitiesByVersion = {

@@ -61,7 +61,7 @@ describe('what a PostgreSQL database does not provide of what a contract require
     });
   });
 
-  it('skips the capabilities no row names: the connection’s, which the client checks, and database capabilities this release does not know', () => {
+  it('skips the connection’s capabilities, which the client checks, and database capabilities no row names, which reading the contract refuses', () => {
     expect(
       notProvidedOn(160004, {
         db: { returning: true, someNewThing: true },

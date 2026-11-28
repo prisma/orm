@@ -29,6 +29,8 @@ import { postgresError } from './errors';
 import { assertFullTextIndexes } from './full-text-index-definition';
 import { postgresCodecTraitsOf } from './postgres-codec-traits';
 import { PostgresSchema, postgresCreateNamespace } from './postgres-schema';
+import { postgresCapabilitiesByVersion } from './server-version';
+import { assertDatabaseCapabilitiesKnown } from './unknown-database-capabilities';
 
 const POSTGRES_CODEC_LOOKUP = createPostgresBuiltinCodecLookup();
 
@@ -129,6 +131,12 @@ export class PostgresContractSerializer extends SqlContractSerializerBase<Contra
       assertFullTextIndexes(table, postgresCodecTraitsOf);
     }
     return schema;
+  }
+
+  protected override parseSqlContractStructure(json: unknown): Contract<SqlStorage> {
+    const validated = super.parseSqlContractStructure(json);
+    assertDatabaseCapabilitiesKnown(validated.requiredCapabilities, postgresCapabilitiesByVersion);
+    return validated;
   }
 
   protected override hydrateSqlStorage(validated: Contract<SqlStorage>): Contract<SqlStorage> {
