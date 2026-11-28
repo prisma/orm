@@ -178,9 +178,9 @@ Do the steps in this order.
 
 If a publish fails for a temporary reason, such as a registry error, run the `Publish to npm` workflow by hand from `main` with `dist-tag=latest` and `dry-run=false`. It publishes the root version at the current commit again, with the development build. Run it before anything else merges to `main`. The run uses the newest commit of `main`, and a package that is already on npm is left alone, so after a later merge the packages that were still missing would be published from different code than the rest.
 
-If the publish stopped because the committed versions differ from the ones `set-version.ts` plans, for example because a change to `levels.ts` merged just before the release, publishing again does not help. Open a pull request that runs `node scripts/set-version.ts <version>` and then `pnpm install --lockfile-only`, because the versions are also written into `pnpm-lock.yaml`, and commits the result. Once it merges, run the workflow by hand from `main` with `dist-tag=latest` and `dry-run=false`.
+If the publish stopped because the committed versions differ from the ones `set-version.ts` plans, for example because a change to `levels.ts` merged just before the release, publishing again does not help. On a new branch, run `node scripts/set-version.ts <version>` and then `pnpm install --lockfile-only`, because the versions are also written into `pnpm-lock.yaml`, and open a pull request with the result. Once it merges, run the workflow by hand from `main` with `dist-tag=latest` and `dry-run=false`.
 
-The same manual run with `dist-tag=beta` publishes a build under `beta`, with no development build. It publishes the root version, so it does nothing for a package whose version is already on npm.
+The same manual run with `dist-tag=beta` publishes a build under `beta`, with no development build. It publishes the root version, so it does nothing for a package whose version is already on npm. Never run it while a release has no tag yet, for example after the check of committed versions stopped it: it would publish the release's versions under `beta`, and create the release's tag `v<version>` at that commit, which the `API compatibility` job then reads as the release.
 
 ## Procedure: check a change to the release tooling
 
@@ -188,7 +188,7 @@ After changing `publish.yml`, `set-version.ts`, `determine-version.ts` (which wo
 
 | `dist-tag` | Use it when | Checks |
 | --- | --- | --- |
-| `latest`, the default | your branch changes no package's planned version | every check except the release-notes check |
-| `beta` | your branch changes a package's planned version, for example its level | the same, except that the check of committed versions is skipped and the upgrade instructions are checked as for a development build |
+| `latest`, the default | every committed version is the one the plan gives for the root version | every check except the release-notes check |
+| `beta` | a committed version differs from what the plan gives | the same, except that the check of committed versions is skipped and the upgrade instructions are checked as for a development build. Every package goes under the `beta` tag, so the run does not show the npm tag each package would get. |
 
 With `latest`, a branch that changes a planned version stops at the check of committed versions, because only a release pull request commits versions.
