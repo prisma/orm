@@ -27,7 +27,7 @@
 (not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type SqlFamily = typeof sqlFamilyPack
 (not exported) type SqliteAdapter = typeof sqliteAdapterContractContributions
-(not exported) type SqliteBaseScaffold<Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined> = Omit<ContractInput<SqlFamily, SqlitePack, Record<never, never>, Record<never, never>, Extensions>, 'adapter' | 'codecLookup' | 'createNamespace' | 'dataTypeLookup' | 'databaseTypes' | 'enums' | 'family' | 'foreignKeyDefaults' | 'models' | 'namespaces' | 'target'> & { readonly foreignKeyDefaults?: ForeignKeyDefaults; readonly codecLookup?: CodecLookupWithDescriptors; readonly dataTypeLookup?: DataTypeLookup; }
+(not exported) type SqliteBaseScaffold<Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined> = Omit<ContractInput<SqlFamily, SqlitePack, Record<never, never>, Record<never, never>, Extensions>, 'adapter' | 'codecLookup' | 'createNamespace' | 'dataTypeLookup' | 'databaseTypes' | 'enums' | 'family' | 'foreignKeyDefaults' | 'models' | 'namespaces' | 'requiredCapabilities' | 'target'> & { readonly foreignKeyDefaults?: ForeignKeyDefaults; readonly codecLookup?: CodecLookupWithDescriptors; readonly dataTypeLookup?: DataTypeLookup; }
 (not exported) type SqliteDefinition<DatabaseTypes extends DatabaseTypesConstraint, Models extends ModelsConstraint, Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined, Enums extends EnumsConstraint, ForeignKeyDefaults extends ForeignKeyDefaultsConstraint> = SqliteBaseScaffold<Extensions, ForeignKeyDefaults> & { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly enums?: Enums; }
 (not exported) type SqliteHelpers = ComposedAuthoringHelpers<typeof sqlFamilyPack, typeof sqlitePackRef, undefined>
 (not exported) type SqlitePack = typeof sqlitePackRef
@@ -125,6 +125,7 @@
 ./driver: everything from @prisma/orm-target-sqlite/driver
 ./family-contract/authored-check-naming: everything from @prisma/orm-family-sql/contract/authored-check-naming
 ./family-contract/capability-messages: everything from @prisma/orm-family-sql/contract/capability-messages
+./family-contract/capability-providers: everything from @prisma/orm-family-sql/contract/capability-providers
 ./family-contract/check-expressions: everything from @prisma/orm-family-sql/contract/check-expressions
 ./family-contract/codec-json-type: everything from @prisma/orm-family-sql/contract/codec-json-type
 ./family-contract/contract-view: everything from @prisma/orm-family-sql/contract/contract-view
