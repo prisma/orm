@@ -1,5 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   computeExecutionHash,
   computeProfileHash,
@@ -11,6 +10,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   copyFixture,
   editFile,
+  emptyWorkDir,
   fixturesDir,
   readTree,
   removeWorkDirs,
@@ -160,7 +160,7 @@ describe.each([
   { target: 'sqlite', database: sqliteCapabilities },
 ])('a $target contract stored with its adapter’s list', ({ target, database }) => {
   it('requires the database’s flags under db and interactive transactions under conn, keeping every flag', () => {
-    const root = mkdtempSync(join(tmpdir(), 'contract-hash-inputs-'));
+    const root = emptyWorkDir();
     const required = { db: database, conn: { interactiveTransactions: true } };
     writeFileSync(
       join(root, 'contract.json'),
