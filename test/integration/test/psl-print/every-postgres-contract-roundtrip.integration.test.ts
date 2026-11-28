@@ -6,8 +6,6 @@ import arktypeJsonControl from '@internal/extension-arktype-json/control';
 import arktypeJsonPack from '@internal/extension-arktype-json/pack';
 import citextControl from '@internal/extension-citext/control';
 import citextPack from '@internal/extension-citext/pack';
-import paradedbControl from '@internal/extension-paradedb/control';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import postgisControl from '@internal/extension-postgis/control';
@@ -41,7 +39,6 @@ const [slugidDefaultsPack] = slugidExtensions;
 const extensionPacks: ReadonlyMap<string, ExtensionPack> = new Map<string, ExtensionPack>([
   ['arktype-json', { control: arktypeJsonControl, packRef: arktypeJsonPack }],
   ['citext', { control: citextControl, packRef: citextPack }],
-  ['paradedb', { control: paradedbControl, packRef: paradedbPack }],
   ['pgvector', { control: pgvectorControl, packRef: pgvectorPack }],
   ['postgis', { control: postgisControl, packRef: postgisPack }],
   ['supabase', { control: supabasePack, packRef: supabasePack }],
@@ -57,14 +54,24 @@ const extensionPacks: ReadonlyMap<string, ExtensionPack> = new Map<string, Exten
 const packsOutsideThisPackage = new Set(['audit', 'demo/engagement-stats', 'feature-flags']);
 
 /**
- * Every tracked Postgres contract, except migration snapshots: a snapshot is a
- * frozen copy of the contract a migration was planned against, many in formats
- * the serializer no longer reads, and the current contract it was taken from is
- * covered here.
+ * The contracts of the ParadeDB extension, which is leaving this repository for
+ * its own, where its contracts are round-tripped. This repository's own case of
+ * an extension's index type is `extension-index-type-roundtrip`.
+ */
+const paradedbContracts = [
+  'examples/paradedb-demo/src/prisma/contract.json',
+  'packages/3-extensions/paradedb/src/contract.json',
+];
+
+/**
+ * Every tracked Postgres contract, except migration snapshots and ParadeDB's: a
+ * snapshot is a frozen copy of the contract a migration was planned against,
+ * many in formats the serializer no longer reads, and the current contract it
+ * was taken from is covered here.
  */
 function trackedPostgresContracts(): readonly string[] {
   const files = trackedContractCandidateFiles(repoRoot).filter(
-    (file) => !file.includes('/migrations/snapshots/'),
+    (file) => !file.includes('/migrations/snapshots/') && !paradedbContracts.includes(file),
   );
   return files.filter((file) => {
     let json: unknown;
@@ -415,6 +422,12 @@ const registeringDatabaseTypes = contracts.filter(
 describe('every Postgres contract in the repo prints as PSL that reads back as the same contract', () => {
   it('finds the contracts', () => {
     expect(contracts.length).toBeGreaterThan(200);
+  });
+
+  it('leaves out only ParadeDB contracts that are still in the repository', () => {
+    expect(trackedContractCandidateFiles(repoRoot)).toEqual(
+      expect.arrayContaining(paradedbContracts),
+    );
   });
 
   it('skips only the contract spaces of citext, pgvector and PostGIS, which register database types', () => {

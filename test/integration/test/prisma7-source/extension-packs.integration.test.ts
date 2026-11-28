@@ -40,8 +40,28 @@ function declaredExtensions(contractJson: unknown): string[] {
   );
 }
 
+/** Packs the binding names that are published from their own repositories, which check the pack side of the mapping. */
+const packsPublishedElsewhere = new Map([
+  [
+    'pg_search',
+    {
+      id: 'paradedb',
+      importName: 'paradedb',
+      importPath: '@prisma/orm-extension-paradedb/control',
+    },
+  ],
+]);
+
 describe('the Prisma 7 binding’s extension packs', () => {
   for (const [extension, pack] of Object.entries(prisma7PostgresBinding.extensions.packs)) {
+    const publishedElsewhere = packsPublishedElsewhere.get(extension);
+    if (publishedElsewhere !== undefined) {
+      it(`names the package published from its own repository for ${extension}`, () => {
+        expect(pack).toEqual(publishedElsewhere);
+      });
+      continue;
+    }
+
     it(`names the pack whose contract declares ${extension}`, () => {
       const descriptor = descriptors.get(pack.id);
       expect(descriptor?.id).toBe(pack.id);
