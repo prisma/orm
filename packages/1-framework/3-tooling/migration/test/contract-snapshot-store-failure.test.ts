@@ -44,7 +44,7 @@ afterAll(() => {
   vi.doUnmock('node:fs/promises');
 });
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { CONTRACT_SNAPSHOTS_DIRNAME } from '@internal/framework-components/control';
 import { contractSnapshotDir, writeContractSnapshot } from '../src/contract-snapshot-store';
 
@@ -131,4 +131,66 @@ describe('writeContractSnapshot atomic-write failure handling', () => {
       expect(readdirSync(join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME))).toEqual([]);
     },
   );
+});
+
+describe('writeContractSnapshot replacing a snapshot, when a write fails', () => {
+  let migrationsDir: string;
+
+  beforeEach(async () => {
+    migrationsDir = await mkdtemp(join(tmpdir(), 'contract-snapshot-store-replace-failure-'));
+    fsMocks.writeFileFailOnCall = null;
+    fsMocks.renameFailOnCall = null;
+    fsMocks.renameErrorCode = null;
+    await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
+      contractJson: contractFixture(STORAGE_HASH),
+      contractDts: 'export type Contract = {};',
+    });
+    fsMocks.writeFileCount = 0;
+    fsMocks.renameCount = 0;
+  });
+
+  afterEach(async () => {
+    await rm(migrationsDir, { recursive: true, force: true });
+  });
+
+  const replaceWithMysql = () =>
+    writeContractSnapshot(
+      migrationsDir,
+      STORAGE_HASH,
+      {
+        contractJson: { ...contractFixture(STORAGE_HASH), target: 'mysql' },
+        contractDts: 'export type Contract = {};',
+      },
+      { whenPresent: 'replace' },
+    );
+
+  async function storeAfterFailure() {
+    return {
+      store: readdirSync(join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME)),
+      target: JSON.parse(
+        await readFile(
+          join(contractSnapshotDir(migrationsDir, STORAGE_HASH), 'contract.json'),
+          'utf-8',
+        ),
+      ).target,
+    };
+  }
+
+  it.each([
+    ['the new contract.json write fails', { writeFile: 1 }],
+    ['moving the old snapshot aside fails', { rename: 1 }],
+    ['moving the new snapshot into place fails', { rename: 2 }],
+  ])('keeps the old snapshot and no temporary directory when %s', async (_case, failOn) => {
+    fsMocks.writeFileFailOnCall = 'writeFile' in failOn ? failOn.writeFile : null;
+    fsMocks.renameFailOnCall = 'rename' in failOn ? failOn.rename : null;
+    fsMocks.renameErrorCode = 'EACCES';
+
+    await expect(replaceWithMysql()).rejects.toThrow('simulated');
+
+    fsMocks.renameFailOnCall = null;
+    expect(await storeAfterFailure()).toEqual({
+      store: [STORAGE_HASH],
+      target: 'postgres',
+    });
+  });
 });

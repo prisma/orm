@@ -230,7 +230,7 @@ async function holdsContract(dir: string, contractJson: string): Promise<boolean
   return onDisk === contractJson;
 }
 
-/** Writes the new files beside the old snapshot, then swaps the directories by two renames, so no reader sees a partly written snapshot. */
+/** Writes the new files beside the old snapshot, then swaps the directories by two renames, so no reader sees a partly written snapshot; on a failure the old snapshot is put back. */
 async function replaceSnapshotDirectory(
   migrationsDir: string,
   storageHash: string,
@@ -240,13 +240,16 @@ async function replaceSnapshotDirectory(
   const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
   const oldDir = temporarySnapshotDir(migrationsDir, storageHash, 'old');
   await mkdir(tmpDir, { recursive: true });
+  let oldMoved = false;
   try {
     await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
     await writeFile(join(tmpDir, CONTRACT_DTS_FILE), files.contractDts);
     await rename(dir, oldDir);
+    oldMoved = true;
     await rename(tmpDir, dir);
   } catch (error) {
     await rm(tmpDir, { recursive: true, force: true });
+    if (oldMoved) await rename(oldDir, dir);
     throw error;
   }
   await rm(oldDir, { recursive: true, force: true });
