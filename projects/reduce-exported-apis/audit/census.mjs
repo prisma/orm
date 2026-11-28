@@ -1,4 +1,5 @@
 // Lists who imports each published import path. Run from the repository root after a build: node projects/reduce-exported-apis/audit/census.mjs. Reads the outside products from shallow clones under wip/repos/ and writes wip/ga3/census.json.
+// A path is listed when the last release published it or the build does, so a path this project removed keeps its row; `published` says whether the build still has it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,16 +8,42 @@ import { publicShells } from '../../../packages/0-shared/publish-surface/src/she
 const root = process.cwd();
 const publicDir = 'packages/9-public/@prisma';
 const outsideRepos = ['composer', 'prisma-cli', 'pdp-control-plane', 'create-prisma'];
+const lastRelease = 'v8.0.0-rc.25';
+
+function gitShow(path) {
+  try {
+    return execFileSync('git', ['show', `${lastRelease}:${path}`], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+// The facades forwarded whole packages at the last release; its shell map says which entry forwarded which package.
+const lastShellsFile = join(root, 'wip/ga3/shells-last-release.ts');
+writeFileSync(lastShellsFile, gitShow('packages/0-shared/publish-surface/src/shells.ts'));
+const { publicShells: lastReleaseShells } = await import(lastShellsFile);
 
 const paths = new Map();
 for (const dir of readdirSync(join(root, publicDir))) {
   const manifestFile = join(root, publicDir, dir, 'package.json');
   if (!existsSync(manifestFile)) continue;
   const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  for (const subpath of Object.keys(manifest.exports ?? {})) {
+  const released = gitShow(`${publicDir}/${dir}/package.json`);
+  const releasedExports = released === undefined ? {} : (JSON.parse(released).exports ?? {});
+  const current = new Set(Object.keys(manifest.exports ?? {}));
+  for (const subpath of new Set([...Object.keys(releasedExports), ...current])) {
     if (subpath === './package.json') continue;
     const specifier = subpath === '.' ? manifest.name : `${manifest.name}/${subpath.slice(2)}`;
-    paths.set(specifier, { package: manifest.name, subpath, importers: {} });
+    paths.set(specifier, {
+      package: manifest.name,
+      subpath,
+      published: current.has(subpath),
+      importers: {},
+    });
   }
 }
 
@@ -36,7 +63,7 @@ shellDirs.push({
 });
 shellDirs.sort((a, b) => b.dir.length - a.dir.length);
 
-for (const [shell, definition] of publicShells) {
+for (const [shell, definition] of lastReleaseShells) {
   for (const mapping of definition.reexports ?? []) {
     const owner = owners.get(mapping.package);
     for (const [specifier, row] of paths) {
@@ -69,10 +96,12 @@ function shellOf(file) {
 const isTestFile = (file) =>
   /(^|\/)(test|tests|__tests__|test-d|fixtures)\//.test(file) ||
   /\.(test|test-d|spec)\.[cm]?tsx?$/.test(file);
+// A file Prisma writes, known by its name: an emitted contract's types, a snapshot's or a migration's
+// contract types, and a migration file. A file that only sits in a `migrations/` folder, such as a
+// test harness, is not one.
 const isGenerated = (file) =>
-  /(^|\/)contract\.d\.ts$/.test(file) ||
-  /(^|\/)migrations\//.test(file) ||
-  /(^|\/)(end-contract|start-contract)\.d\.ts$/.test(file);
+  /(^|\/)(contract|end-contract|start-contract)\.d\.ts$/.test(file) ||
+  /(^|\/)migration\.ts$/.test(file);
 const isDoc = (file) => /\.(md|mdx|mdc)$/.test(file);
 
 function categoryOf(file, specifier) {

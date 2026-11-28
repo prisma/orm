@@ -85,11 +85,45 @@ export const facadeRules = [
     'parts of a control stack built by hand; `control` gives the assembled client',
   ],
   [
+    /^relational-core\/expression$/,
+    'remove',
+    'it forwards 54 names to give an application one, `param`, which gives a raw SQL value its codec; the facade’s `runtime` re-exports `param` instead',
+  ],
+  [
+    /^driver\/runtime$/,
+    'remove',
+    'a facade wires its own driver, which wraps every pool and client it is given, so an application never calls `suppressIdleConnectionErrors`; code that holds a pool outside a driver imports it from `@prisma/orm-framework/utils/suppress-idle-connection-errors`',
+  ],
+  [
+    /^contract\/enum-accessor$/,
+    'remove',
+    'an application names an enum’s value union as `(typeof accessor.values)[number]` and narrows a value with the accessor’s `has`; the helper types are an extension author’s, in the framework package',
+  ],
+  [
     /./,
     'remove',
     'no application, generator or document uses it; an extension author imports the platform package',
   ],
 ];
+
+const harness =
+  'only an end-to-end test harness imports it; an earlier census counted the harness as a generated file because it sits in a `migrations/` folder';
+
+/** Rules for one facade, applied before `facadeRules`. */
+export const facadeOverrides = {
+  '@prisma/orm-mysql': [
+    [/^adapter\/codec-types$/, 'keep', `${stored}: a migration snapshot’s \`contract.d.ts\``],
+  ],
+  '@prisma/orm-mariadb': [
+    [/^adapter\/codec-types$/, 'keep', `${stored}: a migration snapshot’s \`contract.d.ts\``],
+  ],
+  '@prisma/orm-mongo': [
+    [/^family-contract$/, 'keep', `${stored}: a migration snapshot’s \`contract.d.ts\``],
+  ],
+  '@prisma/orm-sqlite': [
+    [/^(components\/control|schema-ir\/types|target\/data-types)$/, 'remove', harness],
+  ],
+};
 
 /** Per-package overrides for the platform and extension packages, applied before the evidence-based default. */
 export const overrides = {
