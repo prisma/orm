@@ -72,3 +72,25 @@ describe('doKeysMatch with cross-realm values', () => {
     expect(doKeysMatch({ at: foreignDate(1000) }, { at: new Date(2000) })).toBe(false)
   })
 })
+
+describe('doKeysMatch with UUID values', () => {
+  const uuid = 'd9d1a9a4-0b4c-4d4f-9d38-1b5c1b6c1b7e'
+
+  test('matches the upper case form of a UUID', () => {
+    expect(doKeysMatch({ id: uuid.toUpperCase() }, { id: uuid })).toBe(true)
+    expect(doKeysMatch({ id: uuid }, { id: uuid.toUpperCase() })).toBe(true)
+  })
+
+  test('matches a UUID written without hyphens or wrapped in braces', () => {
+    expect(doKeysMatch({ id: uuid.replaceAll('-', '') }, { id: uuid })).toBe(true)
+    expect(doKeysMatch({ id: `{${uuid}}` }, { id: uuid })).toBe(true)
+  })
+
+  test('does not match different UUIDs', () => {
+    expect(doKeysMatch({ id: 'd9d1a9a4-0b4c-4d4f-9d38-1b5c1b6c1b7f' }, { id: uuid })).toBe(false)
+  })
+
+  test('does not match non-UUID strings that only differ in case', () => {
+    expect(doKeysMatch({ name: 'ABC' }, { name: 'abc' })).toBe(false)
+  })
+})

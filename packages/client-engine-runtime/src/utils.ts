@@ -69,7 +69,7 @@ export function doKeysMatch(lhs: {}, rhs: {}): boolean {
   return smallerKeyList.every((key) => {
     if (typeof lhs[key] === typeof rhs[key] && typeof lhs[key] !== 'object') {
       // fast path for primitive types
-      return lhs[key] === rhs[key]
+      return lhs[key] === rhs[key] || doUuidsMatch(lhs[key], rhs[key])
     }
 
     if (Decimal.isDecimal(lhs[key]) || Decimal.isDecimal(rhs[key])) {
@@ -90,6 +90,34 @@ export function doKeysMatch(lhs: {}, rhs: {}): boolean {
 
     return isDeepStrictEqual(lhs[key], rhs[key])
   })
+}
+
+/**
+ * Checks if two values are the same UUID written in different ways. PostgreSQL accepts a UUID in
+ * any case and with or without hyphens, but always returns it in its canonical form (lower case,
+ * with hyphens), so the same UUID can be a different string on the way in and on the way out.
+ */
+function doUuidsMatch(lhs: unknown, rhs: unknown): boolean {
+  const lhsUuid = asCanonicalUuid(lhs)
+  return lhsUuid !== undefined && lhsUuid === asCanonicalUuid(rhs)
+}
+
+/**
+ * Converts a UUID string to its canonical form (lower case, with hyphens), as returned by
+ * PostgreSQL, or returns `undefined` if the value is not a UUID string.
+ */
+function asCanonicalUuid(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return
+  }
+
+  const match = /^\{?([\da-f]{8})-?([\da-f]{4})-?([\da-f]{4})-?([\da-f]{4})-?([\da-f]{12})\}?$/i.exec(value)
+
+  if (match === null) {
+    return
+  }
+
+  return match.slice(1).join('-').toLowerCase()
 }
 
 function asDecimal(value: unknown): Decimal | undefined {
