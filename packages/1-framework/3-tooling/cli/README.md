@@ -129,7 +129,7 @@ Sets a project up for Prisma ORM 8: writes `prisma.config.ts`, a starter schema 
 
 These are the facade's required peers. Under a package manager that installs no peers, some of these `package.json` files are not on disk until init has installed the packages itself. Init reads those files once that install has finished.
 
-*What it installs.* Init installs each required peer that the project does not list, as an ordinary dependency. That includes type-only packages such as `@types/pg`, because the `package.json` that requires them does not say where they belong. It then installs the facade again, at the version that was resolved. There are two exceptions. `@prisma/cli-engine` is installed as a development dependency, at the version `prisma` requires. And a driver that the facade's init contribution also names is installed once, not twice.
+*What it installs.* Init installs each required peer that the project does not list, as an ordinary dependency. That includes type-only packages such as `@types/pg`, because the `package.json` that requires them does not say where they belong. It then installs the facade again, at the version that was resolved. There are two exceptions. `@prisma/cli-engine` is not installed: the project gets it through `prisma`, which depends on it at the exact version the CLI runs on, and a line the project already has is left as it is. And a driver that the facade's init contribution also names is installed once, not twice.
 
 *Which version or range it writes.* This depends on how the installed facade lists its `@prisma/orm-*` peers.
 

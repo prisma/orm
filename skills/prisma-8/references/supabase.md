@@ -37,7 +37,7 @@ The concept: the pack registers the Supabase contract space so your contract can
 
 ```typescript
 // prisma.config.ts
-import { definePrismaConfig } from '@prisma/cli-engine';
+import { definePrismaConfig } from 'prisma/config';
 import supabasePack from '@prisma/orm-extension-supabase/pack';
 import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
 
