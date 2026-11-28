@@ -35,6 +35,7 @@ import {
   TsConfigParseError,
 } from '../commands/init/templates/tsconfig';
 import type { ResolvedInitInputs } from './init-inputs';
+import { PROVIDED_BY_CLI } from './init-packages';
 
 interface FileEntry {
   readonly path: string;
@@ -136,6 +137,15 @@ function declaresRuntimeDependencies(parsed: Record<string, unknown> | null): bo
 function declaredPackageType(parsed: Record<string, unknown> | null): string | undefined {
   const value = parsed?.['type'];
   return typeof value === 'string' ? value : undefined;
+}
+
+function listedCliPackageWarnings(parsed: Record<string, unknown> | null): string[] {
+  return [...PROVIDED_BY_CLI]
+    .filter((name) => parsed !== null && hasDirectDep(parsed, name))
+    .map(
+      (name) =>
+        `package.json lists ${name}. The prisma package already brings it, at the version it runs on, so you can remove that line.`,
+    );
 }
 
 function hasDirectDep(parsed: Record<string, unknown>, name: string): boolean {
@@ -312,6 +322,7 @@ function planScaffold(ctx: {
       }
       throw error;
     }
+    warnings.push(...listedCliPackageWarnings(parsedManifest));
 
     let working = raw;
     let changed = synthesiseManifest;

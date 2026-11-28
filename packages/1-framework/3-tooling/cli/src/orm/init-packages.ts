@@ -2,10 +2,10 @@ import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
 
 /**
- * Packages init never lists in the project, though a facade names them as peers. The engine reaches
- * the project through `prisma`, which depends on it at the exact version it runs on; a line of the
- * project's own could drift from that version on an update. A line the project already has is left
- * as it is.
+ * Packages init never lists in the project, though `@prisma/orm-toolchain` names them as peers. The
+ * engine reaches the project through `prisma`, which depends on it at the exact version it runs on,
+ * so the config is created by the engine copy that reads it. A line the project already has is left
+ * as it is, with a warning that it can go.
  */
 export const PROVIDED_BY_CLI: ReadonlySet<string> = new Set(['@prisma/cli-engine']);
 

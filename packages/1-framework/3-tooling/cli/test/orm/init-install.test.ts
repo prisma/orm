@@ -134,12 +134,15 @@ describe('init installs', () => {
           ['add', '-D', 'prisma@latest', '@types/node'],
         ],
       });
+      expect(run.presented?.data).not.toMatchObject({
+        warnings: expect.arrayContaining([expect.stringContaining('cli-engine')]),
+      });
     },
     timeouts.coldTransformImport,
   );
 
   it(
-    'keeps the engine line of a project that already lists it, untouched',
+    'keeps the engine line of a project that already lists it, and says the line can go',
     async () => {
       writeFileSync(
         join(projectDir, 'package.json'),
@@ -157,6 +160,11 @@ describe('init installs', () => {
         engine: engineCall(),
         line: manifest.devDependencies?.['@prisma/cli-engine'],
       }).toEqual({ exitCode: 0, engine: undefined, line: '0.9.0' });
+      expect(run.presented?.data).toMatchObject({
+        warnings: expect.arrayContaining([
+          'package.json lists @prisma/cli-engine. The prisma package already brings it, at the version it runs on, so you can remove that line.',
+        ]),
+      });
     },
     timeouts.coldTransformImport,
   );
