@@ -5,6 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import {
+  parseVersion,
+  type ReleasePlan,
+  rootVersionOfRelease,
+} from '../packages/0-shared/publish-surface/src/release-plan.ts';
 import { releaseTagsFor } from './publish-packages-utils.mjs';
 import {
   formatPlanTable,
@@ -115,7 +120,11 @@ function scratchWorkspace(): string {
 
 /** What `set-version <version>` writes into each published manifest of `dir`. */
 function setVersion(dir: string, version: string): void {
-  const plan = planWorkspace(dir, version);
+  writeVersions(dir, version, planWorkspace(dir, version));
+}
+
+/** A copy stamped at `version` from `plan`, as a tree on that release holds it. */
+function writeVersions(dir: string, version: string, plan: ReleasePlan): void {
   const rootPath = join(dir, 'package.json');
   writeFileSync(
     rootPath,
@@ -147,6 +156,21 @@ function packed(dir: string): Record<string, { version: string; ranges: Record<s
 }
 
 describe('a dry run of set-version and the publish planning on a copy of the manifests', () => {
+  it('passes over a folder of published packages that has no package.json, as a removed package leaves its ignored build output', () => {
+    const dir = scratchWorkspace();
+    try {
+      mkdirSync(join(dir, PUBLISHED_DIR, 'orm-removed-package', 'node_modules'), {
+        recursive: true,
+      });
+      assert.deepEqual(
+        [...readPublishedManifests(dir).keys()],
+        [...readPublishedManifests(rootDir).keys()],
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('leaves every manifest byte for byte as it is for the root version', () => {
     const dir = scratchWorkspace();
     try {
@@ -207,17 +231,22 @@ describe('a dry run of set-version and the publish planning on a copy of the man
   });
 
   it('reads the release line from the root version, not from the first published package, which may be below GA', () => {
+    const { release } = releaseOfRootVersion(rootVersion);
+    const later = rootVersionOfRelease({ major: release.major, minor: release.minor + 1 });
+    const target = rootVersionOfRelease({ major: release.major, minor: release.minor + 2 });
+    const plan = planWorkspaceThrough(rootDir, later);
     const dir = scratchWorkspace();
     try {
-      setVersion(dir, '8.0.1');
-      setVersion(dir, '8.1.0');
-      const belowGa = join(PUBLISHED_DIR, 'orm-extension-supabase');
-      assert.equal(
-        JSON.parse(readFileSync(join(dir, belowGa, 'package.json'), 'utf-8')).version,
-        '8.1.0-ea.0',
+      writeVersions(dir, later, plan);
+      const belowGa = [...readPublishedManifests(dir)].find(
+        ([, manifest]) => parseVersion(manifest.version).level !== undefined,
       );
-      renameSync(join(dir, belowGa), join(dir, PUBLISHED_DIR, 'aaa-extension-supabase'));
-      assert.deepEqual(planWorkspaceThrough(dir, '8.2.0'), planWorkspaceThrough(rootDir, '8.2.0'));
+      assert.ok(
+        belowGa,
+        `no package is below GA at ${later}, so no published package sorts first with a version that is not a root version`,
+      );
+      renameSync(join(dir, belowGa[0]), join(dir, PUBLISHED_DIR, 'aaa-below-ga'));
+      assert.deepEqual(planWorkspaceThrough(dir, target), planWorkspaceThrough(rootDir, target));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

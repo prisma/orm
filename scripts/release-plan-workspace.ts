@@ -3,7 +3,7 @@
 // manifests, their declared levels, and kinds. The scripts load the publish-surface sources directly,
 // because they run before the workspace is built.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { packageKinds, packageLevels } from '../packages/0-shared/publish-surface/src/levels.ts';
 import {
@@ -23,13 +23,13 @@ export interface WorkspaceManifest extends PublishedManifest {
   readonly private?: boolean;
 }
 
-/** The manifest of every package under `packages/9-public/@prisma`, by its folder. */
+/** The manifest of every package under `packages/9-public/@prisma`, by its folder; a folder with no `package.json`, which a removed package's ignored build output leaves, is passed over. */
 export function readPublishedManifests(rootDir: string): Map<string, WorkspaceManifest> {
   const manifests = new Map<string, WorkspaceManifest>();
   for (const dir of readdirSync(join(rootDir, PUBLISHED_DIR)).sort()) {
-    const manifest: WorkspaceManifest = JSON.parse(
-      readFileSync(join(rootDir, PUBLISHED_DIR, dir, 'package.json'), 'utf-8'),
-    );
+    const manifestPath = join(rootDir, PUBLISHED_DIR, dir, 'package.json');
+    if (!existsSync(manifestPath)) continue;
+    const manifest: WorkspaceManifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
     if (manifest.private !== true) manifests.set(join(PUBLISHED_DIR, dir), manifest);
   }
   return manifests;
@@ -57,8 +57,8 @@ export function planWorkspaceThrough(
 ): ReleasePlan {
   const target = releaseOfRootVersion(rootVersion);
   let manifests: PublishedManifest[] = [...readPublishedManifests(rootDir).values()];
-  const first = releaseOfRootVersion(readRootVersion(rootDir));
-  if (first.line === 'release-candidates' && target.line === 'levels') {
+  const current = releaseOfRootVersion(readRootVersion(rootDir));
+  if (current.line === 'release-candidates' && target.line === 'levels') {
     for (let minor = 0; minor < target.release.minor; minor++) {
       const plan = planFrom(
         manifests,
