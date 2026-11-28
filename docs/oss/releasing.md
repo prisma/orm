@@ -120,11 +120,13 @@ The workflow runs on every push to `main`.
 
    | Root version | Development builds |
    | --- | --- |
-   | `8.0.0-rc.N` | `8.0.1-dev.N` |
+   | any `8.0.0-rc.<number>` | `8.0.1-dev.N` |
    | `8.0.1` | `8.1.0-dev.N` |
    | `8.1.0` | `8.2.0-dev.N` |
 
-   `N` starts at 1 for each upcoming release. Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, sort above later release candidates, and a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0; step 8 of [release 8.0](#procedure-release-80) deprecates them. Each package names the others at that exact version. No range a user writes for a release accepts a development build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
+   `N` counts the builds towards one upcoming release, from 1. Each package names the others at that exact version. No range a user writes for a release accepts such a build: a range on a plain version accepts no pre-release, and `dev` sorts before `ea`, `preview` and `rc`, so `8.1.0-dev.N` sorts below every version of release 8.1.
+
+   Development builds published before this numbering, such as `8.0.0-rc.25-dev.3`, are the exception. They sort above later release candidates, so a range such as `^8.0.0-rc.25` still accepts them until the user moves to release 8.0. Step 8 of [release 8.0](#procedure-release-80) deprecates them.
 2. **When the push changed the root version, it first publishes the release:** each package at the version and under the tag the release plan gives, and a GitHub Release whose text is the committed release notes. It then publishes the development build of the same commit, so that `dev` is never older than the newest release.
 
 So merging a release pull request is what publishes a release. There is no separate step to start.
