@@ -66,7 +66,6 @@ describe('set-version on the 8.0.0 release candidates and for a development buil
           written.version = version;
           rewriteWorkspaceDepsByPlan(written, {
             rootVersion: version,
-            oneVersion: true,
             published: new Set(Object.keys(plan)),
             ranges: undefined,
           });

@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 import { planWorkspace } from './release-plan-workspace.ts';
 import {
-  isOneVersion,
   manifestFollowingRootVersion,
   restampExtensionVersion,
   rewriteManifestByPlan,
@@ -92,7 +91,6 @@ for (const manifestPath of trackedManifests) {
   packageJson.version = version;
   rewriteWorkspaceDepsByPlan(packageJson, {
     rootVersion: version,
-    oneVersion: isOneVersion(plan, version),
     published,
     ranges: undefined,
   });

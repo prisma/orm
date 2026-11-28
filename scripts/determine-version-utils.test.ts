@@ -177,6 +177,46 @@ describe('a development build and the ranges users write', () => {
   });
 });
 
+describe('development builds over a sequence of releases', () => {
+  const ROOTS = ['8.0.0-rc.25', '8.0.0-rc.26', '8.0.1', '8.1.0', '8.2.0'];
+  const BUILDS_PER_ROOT = 3;
+
+  /** Every development build pushed in order, each fed the previous one as the dev tag's version. */
+  function publishedInOrder(latest: string | undefined): string[] {
+    const published: string[] = [];
+    let tag = latest;
+    for (const root of ROOTS) {
+      for (let build = 0; build < BUILDS_PER_ROOT; build++) {
+        tag = composeDevVersion(root, tag).version;
+        published.push(tag);
+      }
+    }
+    return published;
+  }
+
+  const repeated = (versions: readonly string[]) =>
+    versions.filter((version, index) => versions.indexOf(version) !== index);
+
+  it('the old form, a package that keeps its version with a counter that starts again for each root version, repeats a version, so the checks below can fail', () => {
+    const oldForm = ROOTS.flatMap(() =>
+      Array.from({ length: BUILDS_PER_ROOT }, (_, index) => `0.1.0-dev.${index + 1}`),
+    );
+    assert.notDeepEqual(repeated(oldForm), []);
+  });
+
+  for (const latest of [undefined, '8.0.0-rc.25-dev.25']) {
+    it(`never repeats a version and each sorts above the one before, from a dev tag of ${latest ?? 'nothing'}`, () => {
+      const published = publishedInOrder(latest);
+      assert.equal(published.length, ROOTS.length * BUILDS_PER_ROOT);
+      assert.deepEqual(repeated(published), []);
+      for (let index = 1; index < published.length; index++) {
+        const [before, after] = [published[index - 1] ?? '', published[index] ?? ''];
+        assert.equal(semver.gt(after, before), true, `${after} after ${before}`);
+      }
+    });
+  }
+});
+
 describe('planPushPublish', () => {
   it('plans a dev-only publish when the root version is unchanged', () => {
     assert.deepEqual(

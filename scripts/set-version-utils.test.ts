@@ -6,6 +6,7 @@ import {
   type MutablePackageJson,
   manifestFollowingRootVersion,
   restampExtensionVersion,
+  rewriteManifestByPlan,
   rewriteWorkspaceDepsByPlan,
   stampSkillMetadata,
 } from './set-version-utils.ts';
@@ -215,7 +216,6 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     const shellManifest = shell();
     rewriteWorkspaceDepsByPlan(shellManifest, {
       rootVersion: '8.0.0-rc.26',
-      oneVersion: true,
       published: names,
       ranges: { '@prisma/orm-framework': '8.0.0-rc.26' },
     });
@@ -231,7 +231,6 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     const exampleManifest = example();
     rewriteWorkspaceDepsByPlan(exampleManifest, {
       rootVersion: '8.0.0-rc.26',
-      oneVersion: true,
       published: names,
       ranges: undefined,
     });
@@ -246,7 +245,6 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     const manifest = shell();
     rewriteWorkspaceDepsByPlan(manifest, {
       rootVersion: '8.1.0',
-      oneVersion: false,
       published: names,
       ranges: { '@prisma/orm-framework': '~8.1.0' },
     });
@@ -260,11 +258,10 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     });
   });
 
-  it('writes workspace:* on a published package from a private one when the published packages have several versions, and the root version on private ones', () => {
+  it('writes workspace:* on a published package from a private one on a release of the levels line, and the root version on private ones', () => {
     const manifest = example();
     rewriteWorkspaceDepsByPlan(manifest, {
       rootVersion: '8.1.0',
-      oneVersion: false,
       published: names,
       ranges: undefined,
     });
@@ -275,14 +272,48 @@ describe('rewriteWorkspaceDepsByPlan', () => {
     });
   });
 
+  it('writes a development build exactly, as one version for all wrote it', () => {
+    const manifest = example();
+    rewriteWorkspaceDepsByPlan(manifest, {
+      rootVersion: '8.1.0-dev.3',
+      published: names,
+      ranges: undefined,
+    });
+    assert.deepEqual(manifest.dependencies, {
+      '@prisma/orm-postgres': 'workspace:8.1.0-dev.3',
+      '@prisma/orm-mongo': 'workspace:@internal/mongo@8.1.0-dev.3',
+      '@internal/utils': 'workspace:8.1.0-dev.3',
+    });
+  });
+
   it('refuses an alias on a published package, which has its own version and not the root one', () => {
     assert.throws(
       () =>
         rewriteWorkspaceDepsByPlan(
           { name: 'example', dependencies: { db: 'workspace:@prisma/orm-postgres@8.0.0-rc.25' } },
-          { rootVersion: '8.1.0', oneVersion: false, published: names, ranges: undefined },
+          { rootVersion: '8.1.0', published: names, ranges: undefined },
         ),
       /example names @prisma\/orm-postgres through the alias db/,
     );
+  });
+});
+
+describe('rewriteManifestByPlan', () => {
+  it('writes workspace:* from a private manifest on a release of the levels line even when every package is GA at the root version', () => {
+    const plan = {
+      '@prisma/orm-framework': { version: '8.1.0', ranges: {} },
+      '@prisma/orm-postgres': { version: '8.1.0', ranges: { '@prisma/orm-framework': '~8.1.0' } },
+    };
+    const manifest: MutablePackageJson = {
+      name: 'example',
+      version: '8.0.1',
+      dependencies: { '@prisma/orm-postgres': 'workspace:*', '@internal/utils': 'workspace:8.0.1' },
+    };
+    rewriteManifestByPlan(manifest, { version: '8.1.0', plan });
+    assert.deepEqual(manifest, {
+      name: 'example',
+      version: '8.1.0',
+      dependencies: { '@prisma/orm-postgres': 'workspace:*', '@internal/utils': 'workspace:8.1.0' },
+    });
   });
 });

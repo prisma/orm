@@ -52,11 +52,14 @@ const AT_8_0: Record<string, string> = Object.fromEntries(
 
 const GA = new Set(['framework', 'family', 'target', 'postgres', 'pgvector']);
 
-type PlanContext = Omit<ReleasePlanInput, keyof ReleaseLine>;
+type PlanContext = Omit<ReleasePlanInput, keyof ReleaseLine | 'dev'>;
 
 function input(
   overrides: Partial<PlanContext> &
-    ({ readonly line?: 'levels' } | Extract<ReleaseLine, { line: 'release-candidates' }>) & {
+    (
+      | { readonly line?: 'levels'; readonly dev?: number }
+      | Extract<ReleaseLine, { line: 'release-candidates' }>
+    ) & {
       levelChanges?: Record<string, Level>;
     },
 ): ReleasePlanInput {
@@ -71,12 +74,11 @@ function input(
     uses: Object.fromEntries(Object.entries(graph).map(([name, entry]) => [name, entry.uses])),
     everGa: GA,
     bump: [],
-    dev: undefined,
     ...rest,
   };
   return rest.line === 'release-candidates'
     ? { ...context, line: 'release-candidates', rcCounter: rest.rcCounter }
-    : { ...context, line: 'levels' };
+    : { ...context, line: 'levels', dev: rest.dev };
 }
 
 /** One package's line of a plan: version, tag, and each range, in the order the package names them. */
@@ -242,21 +244,6 @@ describe('planRelease', () => {
         expect(everyLine(planRelease(input({ ...overrides, dev: 4 })))).toEqual(uniform(version));
       },
     );
-
-    it('refuses one on the release-candidate line, naming the version it is numbered as', () => {
-      expect(() =>
-        planRelease(
-          input({
-            release: { major: 8, minor: 0 },
-            line: 'release-candidates',
-            rcCounter: 26,
-            current: Object.fromEntries(Object.keys(graph).map((name) => [name, '8.0.0-rc.26'])),
-            everGa: new Set(),
-            dev: 4,
-          }),
-        ),
-      ).toThrow(/8\.0\.1-dev\.4/);
-    });
   });
 
   describe('refuses', () => {
@@ -690,16 +677,19 @@ describe('no range release 8.0 writes admits a published release candidate', () 
 });
 
 describe('ReleaseLine', () => {
-  it('holds a release-candidate counter on the release-candidate line only', () => {
+  it('holds a release-candidate counter on the release-candidate line only, and a development build counter on the levels line only', () => {
     const lines: ReleaseLine[] = [
       { line: 'release-candidates', rcCounter: 26 },
-      { line: 'levels' },
+      { line: 'levels', dev: undefined },
+      { line: 'levels', dev: 4 },
       // @ts-expect-error the levels line has no release-candidate counter
-      { line: 'levels', rcCounter: 26 },
+      { line: 'levels', dev: undefined, rcCounter: 26 },
       // @ts-expect-error the release-candidate line needs its counter
       { line: 'release-candidates' },
+      // @ts-expect-error a development build is never on the release-candidate line
+      { line: 'release-candidates', rcCounter: 26, dev: 4 },
     ];
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(6);
   });
 });
 
@@ -711,7 +701,6 @@ describe('releaseOfRootVersion', () => {
         release: { major: 8, minor: 0 },
         line: 'release-candidates',
         rcCounter: 26,
-        dev: undefined,
       },
     ],
     ['8.0.1', { release: { major: 8, minor: 0 }, line: 'levels', dev: undefined }],

@@ -65,7 +65,6 @@ describe('the plan for the published packages', () => {
       current: graph.currentAll('8.0.0-rc.25'),
       everGa: new Set(),
       bump: [],
-      dev: undefined,
     });
 
     for (const [name, planned] of Object.entries(plan)) {

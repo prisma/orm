@@ -57,7 +57,7 @@ export function planWorkspaceThrough(
 ): ReleasePlan {
   const target = releaseOfRootVersion(rootVersion);
   let manifests: PublishedManifest[] = [...readPublishedManifests(rootDir).values()];
-  const first = releaseOfRootVersion(manifests[0]?.version ?? rootVersion);
+  const first = releaseOfRootVersion(readRootVersion(rootDir));
   if (first.line === 'release-candidates' && target.line === 'levels') {
     for (let minor = 0; minor < target.release.minor; minor++) {
       const plan = planFrom(
@@ -72,6 +72,13 @@ export function planWorkspaceThrough(
     }
   }
   return planFrom(manifests, rootVersion, everGa);
+}
+
+function readRootVersion(rootDir: string): string {
+  const manifest: { readonly version: string } = JSON.parse(
+    readFileSync(join(rootDir, 'package.json'), 'utf-8'),
+  );
+  return manifest.version;
 }
 
 function planFrom(

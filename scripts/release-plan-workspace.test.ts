@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { releaseTagsFor } from './publish-packages-utils.mjs';
 import {
   formatPlanTable,
+  PUBLISHED_DIR,
   planWorkspace,
   planWorkspaceThrough,
   readPublishedManifests,
@@ -98,9 +99,10 @@ describe('the plan for the root version', () => {
   });
 });
 
-/** A copy of the published manifests, at the paths the plan reads them from. */
+/** A copy of the root manifest and the published manifests, at the paths the plan reads them from. */
 function scratchWorkspace(): string {
   const dir = mkdtempSync(join(tmpdir(), 'release-plan-dry-run-'));
+  writeFileSync(join(dir, 'package.json'), readFileSync(join(rootDir, 'package.json'), 'utf-8'));
   for (const rel of readPublishedManifests(rootDir).keys()) {
     mkdirSync(join(dir, rel), { recursive: true });
     writeFileSync(
@@ -114,6 +116,11 @@ function scratchWorkspace(): string {
 /** What `set-version <version>` writes into each published manifest of `dir`. */
 function setVersion(dir: string, version: string): void {
   const plan = planWorkspace(dir, version);
+  const rootPath = join(dir, 'package.json');
+  writeFileSync(
+    rootPath,
+    `${JSON.stringify({ ...JSON.parse(readFileSync(rootPath, 'utf-8')), version }, null, 2)}\n`,
+  );
   for (const rel of readPublishedManifests(dir).keys()) {
     const path = join(dir, rel, 'package.json');
     const manifest = JSON.parse(readFileSync(path, 'utf-8'));
@@ -194,6 +201,23 @@ describe('a dry run of set-version and the publish planning on a copy of the man
       assert.deepEqual(planWorkspaceThrough(dir, '8.0.1'), planWorkspaceThrough(rootDir, '8.0.1'));
       setVersion(dir, '8.1.0');
       assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reads the release line from the root version, not from the first published package, which may be below GA', () => {
+    const dir = scratchWorkspace();
+    try {
+      setVersion(dir, '8.0.1');
+      setVersion(dir, '8.1.0');
+      const belowGa = join(PUBLISHED_DIR, 'orm-extension-supabase');
+      assert.equal(
+        JSON.parse(readFileSync(join(dir, belowGa, 'package.json'), 'utf-8')).version,
+        '8.1.0-ea.0',
+      );
+      renameSync(join(dir, belowGa), join(dir, PUBLISHED_DIR, 'aaa-extension-supabase'));
+      assert.deepEqual(planWorkspaceThrough(dir, '8.2.0'), planWorkspaceThrough(rootDir, '8.2.0'));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

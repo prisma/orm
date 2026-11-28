@@ -24,18 +24,22 @@ export interface ParsedVersion {
 
 /**
  * The line a release is on: `release-candidates` while every package is published as
- * `X.Y.0-rc.N`, with `N` as its counter; `levels` after, where nothing has a counter.
+ * `X.Y.0-rc.N`, with `N` as its counter; `levels` after, where only a development build has a
+ * counter. A development build is always on the levels line: one made while the root is a release
+ * candidate is numbered as release 8.0.
  */
 export type ReleaseLine =
   | { readonly line: 'release-candidates'; readonly rcCounter: number }
-  | { readonly line: 'levels' };
+  | {
+      readonly line: 'levels';
+      /** The development build counter, for a `-dev.N` build. */
+      readonly dev: number | undefined;
+    };
 
 /** The release a root version stands for. */
 export type RootRelease = ReleaseLine & {
   /** The release's major and minor version. */
   readonly release: { readonly major: number; readonly minor: number };
-  /** The development build counter, for a `-dev.N` build. */
-  readonly dev: number | undefined;
 };
 
 export type ReleasePlanInput = RootRelease & {
@@ -128,8 +132,8 @@ export function levelViolations(
 export function planRelease(input: ReleasePlanInput): ReleasePlan {
   const names = Object.keys(input.current);
   checkInput(input, names);
-  if (input.dev !== undefined) {
-    return developmentBuild(
+  if (input.line === 'levels' && input.dev !== undefined) {
+    return developmentBuildPlan(
       input,
       names,
       `${rootVersionOfRelease(input.release)}-dev.${input.dev}`,
@@ -153,7 +157,7 @@ export function planRelease(input: ReleasePlanInput): ReleasePlan {
   return plan;
 }
 
-function developmentBuild(
+function developmentBuildPlan(
   input: ReleasePlanInput,
   names: readonly string[],
   version: string,
@@ -177,7 +181,7 @@ function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
       `release ${release.major}.${release.minor} is not a major and minor version`,
     );
   }
-  if (input.dev !== undefined && !isCount(input.dev)) {
+  if (input.line === 'levels' && input.dev !== undefined && !isCount(input.dev)) {
     throw new ReleasePlanError(`dev ${input.dev} is not a development build counter`);
   }
   for (const name of names) {
@@ -211,9 +215,6 @@ function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
     );
   }
   if (input.line === 'release-candidates') {
-    if (input.dev !== undefined) {
-      throw new ReleasePlanError(developmentCandidateMessage(`dev ${input.dev}`, input.dev));
-    }
     if (!Number.isInteger(input.rcCounter)) {
       throw new ReleasePlanError(`rcCounter ${input.rcCounter} is not a release-candidate counter`);
     }
@@ -402,14 +403,11 @@ function isCount(value: number): boolean {
   return Number.isInteger(value) && value >= 0;
 }
 
-function developmentCandidateMessage(subject: string, dev: number): string {
-  return `${subject} is a development build of a release candidate; a development build on the release candidates is numbered as release 8.0, ${rootVersionOfRelease({ major: 8, minor: 0 })}-dev.${dev}`;
-}
-
 /**
  * The release a root version stands for. The root version is `8.0.0-rc.N` on the release-candidate
- * line and `rootVersionOfRelease` on the levels line, either followed by `-dev.N` for a development
- * build. Packages may carry other levels and patches; the root never does.
+ * line and `rootVersionOfRelease` on the levels line, where it may be followed by `-dev.N` for a
+ * development build; a development build of a release candidate is refused, because it is numbered
+ * as release 8.0. Packages may carry other levels and patches; the root never does.
  */
 export function releaseOfRootVersion(version: string): RootRelease {
   const parsed = parseVersion(version);
@@ -418,10 +416,10 @@ export function releaseOfRootVersion(version: string): RootRelease {
     checkReleaseCandidate(`root version "${version}"`, release, parsed.level.counter);
     if (parsed.dev !== undefined) {
       throw new ReleasePlanError(
-        developmentCandidateMessage(`root version "${version}"`, parsed.dev),
+        `root version "${version}" is a development build of a release candidate; a development build on the release candidates is numbered as release 8.0, ${rootVersionOfRelease({ major: 8, minor: 0 })}-dev.${parsed.dev}`,
       );
     }
-    return { release, line: 'release-candidates', rcCounter: parsed.level.counter, dev: undefined };
+    return { release, line: 'release-candidates', rcCounter: parsed.level.counter };
   }
   if (parsed.level === undefined) {
     const root = rootVersionOfRelease(release);
@@ -453,7 +451,9 @@ const OUR_SCOPE = '@prisma/orm-';
 /**
  * The plan input for a root version, read from the published packages' manifests: each package's
  * current version, and the packages of ours it names as peers. A tree stamped for a development
- * build plans from the versions it was stamped from.
+ * build has every package at the same `X.Y.Z-dev.N`; its `-dev.N` is dropped only so that the
+ * input parses, and the result is not the version any package was stamped from. That is safe for
+ * planning a development build, which does not read the current versions, and for no other plan.
  */
 export function planInputFor(options: {
   readonly rootVersion: string;
