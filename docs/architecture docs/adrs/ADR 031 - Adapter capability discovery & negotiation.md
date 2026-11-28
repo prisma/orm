@@ -69,7 +69,7 @@ The author's list is everything the contract requires, with no default. A capabi
 
 ```typescript
 defineContract({
-  requiredCapabilities: [...postgres17.filter((key) => key !== 'sql.jsonAgg'), ...postgresDriver],
+  requiredCapabilities: [...postgres17.filter((key) => key !== 'db.jsonAgg'), ...postgresDriver],
   // models…
 })
 ```
