@@ -81,7 +81,9 @@ For each `(from, to)` step in the chain:
    - the platform packages that the database package lists as peer dependencies;
    - every extension or library integration published from the Prisma repository: `@prisma/orm-extension-*`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth`.
 
-   Each of these is published at every release and lists the other Prisma packages at that release, so one that is left behind disagrees with the rest. The exception is the ParadeDB extension pack, which is no longer published after its last `8.0.0-rc.N`. At a step to a release that has no version of it, which `pnpm view <name> versions --json` shows, do not bump it: that step's upgrade instructions remove it. At a step to an earlier release candidate, bump it like the others.
+   Each of these is published at every release and lists the other Prisma packages at that release, so one that is left behind disagrees with the rest.
+
+   **A package with no version in `<to>`.** The ParadeDB extension pack is no longer published after its last `8.0.0-rc.N`; `pnpm view <name> versions --json` shows which releases have a version of a package. At a step to a release that has no version of such a package, remove its entry from `package.json`, under both sections, before the install in step 2. Its last version names the database package's platform packages at exactly its own version, so with it still listed the install can fail on the peer dependency, or install a second copy of the framework, before you have read this step's instructions. Those instructions say what else its removal needs, such as code that imports it. At a step to an earlier release candidate, which still has a version of it, bump it like the others.
 
    **What to write, on the `8.0.0` release candidates.** Rewrite every entry to the exact `<to>` version, with no caret and no tilde. All entries move to the same version.
 
