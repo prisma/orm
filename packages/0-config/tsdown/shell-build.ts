@@ -184,8 +184,8 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     if (forwarded !== undefined) {
       const available = new Set(
         Object.keys(source.exports)
-          .filter((subpath) => subpath.startsWith('./'))
-          .map((subpath) => subpath.slice(2)),
+          .filter((subpath) => subpath === '.' || subpath.startsWith('./'))
+          .map(publishedSubpathName),
       );
       const missing = forwarded.filter((subpath) => !available.has(subpath));
       if (missing.length > 0) {
@@ -197,7 +197,7 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     for (const [subpath, value] of Object.entries(source.exports)) {
       if (subpath === './package.json') continue;
       if (subpath === '.' && mapping.root === false) continue;
-      if (forwarded !== undefined && !forwarded.includes(subpath.slice(2))) continue;
+      if (forwarded !== undefined && !forwarded.includes(publishedSubpathName(subpath))) continue;
       if (excludedSubpaths.some((pattern) => pattern.test(subpath))) continue;
       const distFile = resolveExportTarget(value);
       if (distFile === undefined) {

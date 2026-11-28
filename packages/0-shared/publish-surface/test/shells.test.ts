@@ -142,41 +142,20 @@ describe('publicShells', () => {
     expect(published('packages/9-public/@prisma/orm-mongo', /prisma6/)).toEqual([]);
   });
 
-  it('forwards every Mongo target export from the Mongo facade except the ones no application imports', () => {
-    const notForwardedByFacade = ['prisma6-binding'];
-    const manifest: unknown = JSON.parse(
-      readFileSync(join(repoRoot, 'packages/3-targets/mongo/1-target/package.json'), 'utf8'),
-    );
-    const targetSubpaths = Object.keys(
-      (manifest as { exports?: Record<string, unknown> }).exports ?? {},
-    )
-      .filter((subpath) => subpath.startsWith('./') && subpath !== './package.json')
-      .map((subpath) => subpath.slice(2));
-    const forwarded = publicShells
-      .get('@prisma/orm-mongo')
-      ?.reexports?.find((reexport) => reexport.package === '@internal/target-mongo')?.subpaths;
+  it('publishes from no facade a driver, a general helper or a path named internal', () => {
+    const facadePaths = [...publicShells]
+      .filter(([, shell]) => shell.kind === 'facade')
+      .flatMap(([name, shell]) => {
+        const manifest: unknown = JSON.parse(
+          readFileSync(join(repoRoot, shell.dir, 'package.json'), 'utf8'),
+        );
+        return Object.keys((manifest as { exports?: Record<string, unknown> }).exports ?? {}).map(
+          (subpath) => `${name}/${subpath.slice(2)}`,
+        );
+      });
 
-    expect([...(forwarded ?? [])].sort()).toEqual(
-      targetSubpaths.filter((subpath) => !notForwardedByFacade.includes(subpath)).sort(),
-    );
-  });
-
-  it('forwards every Postgres target export from the Postgres facade except the ones no application imports', () => {
-    const notForwardedByFacade = ['prisma7-binding'];
-    const manifest: unknown = JSON.parse(
-      readFileSync(join(repoRoot, 'packages/3-targets/postgres/1-target/package.json'), 'utf8'),
-    );
-    const targetSubpaths = Object.keys(
-      (manifest as { exports?: Record<string, unknown> }).exports ?? {},
-    )
-      .filter((subpath) => subpath.startsWith('./') && subpath !== './package.json')
-      .map((subpath) => subpath.slice(2));
-    const forwarded = publicShells
-      .get('@prisma/orm-postgres')
-      ?.reexports?.find((reexport) => reexport.package === '@internal/target-postgres')?.subpaths;
-
-    expect([...(forwarded ?? [])].sort()).toEqual(
-      targetSubpaths.filter((subpath) => !notForwardedByFacade.includes(subpath)).sort(),
+    expect(facadePaths.filter((path) => /\/(driver|utils)(\/|$)|\binternal\b/.test(path))).toEqual(
+      [],
     );
   });
 

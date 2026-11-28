@@ -71,14 +71,9 @@ export interface ShellReexportMapping {
    */
   readonly root?: boolean;
   /**
-   * The subpaths of `package` this entry forwards, without the `./` prefix.
-   * Omitted forwards every subpath the package exports.
-   *
-   * Forwarding a whole package costs one published entrypoint per subpath it
-   * exports, which is the right price for a surface an application uses as a
-   * whole. It is the wrong price for a large tooling package a facade needs a
-   * corner of: listing the subpaths keeps the rest of that package off the
-   * published surface, so it stays free to change.
+   * The subpaths of `package` this entry forwards, without the `./` prefix;
+   * `'.'` names the package's root export. Omitted forwards every subpath the
+   * package exports.
    */
   readonly subpaths?: readonly string[];
 }
@@ -130,44 +125,31 @@ export type ShellName =
   | '@prisma/orm-postgres-contrib';
 
 /**
- * Surfaces every facade republishes regardless of family.
+ * The platform paths every facade republishes, whatever its family.
  *
  * Application code imports only from its facade and its extensions, never
  * from a platform shell, even though the application lists the platform
- * shells (ADR 329), so everything it reaches — hand-written and generated
- * alike — has to have a name under the facade. These are the target-agnostic ones: the contract and
- * component surfaces emitted files import, the shared helpers, and the Vite
- * plugin.
+ * shells (ADR 329). So each path a generated file, an application or the
+ * user documentation imports needs a name under the facade, and nothing else
+ * gets one: every forwarded path is promised for a whole major version. An
+ * extension author imports the platform package instead.
  *
- * Entry names follow the name the platform shell gives the same package, so
- * one internal package reads the same way wherever it is reached from.
- *
- * A republished package brings its whole subpath surface with it unless the
- * entry lists `subpaths`, so the cost of an entry is its export count, not
- * one. Nothing goes in here that no application reaches.
- *
- * `migration-tools` is listed by subpath rather than whole. An application
- * does reach it — a project that checks its own migrations are intact, or
- * that stages an extension's pinned contract-space artifacts before `db
- * init`, reads and writes the on-disk migration format, and under a
- * facade-only install there is no other published name for it. But it is a
- * 17-subpath tooling package whose remaining surface (the graph, the
- * pathfinder, ref resolution, the ledger) is the CLI's own working material,
- * and publishing that would freeze it. The five listed here are what the
- * repository's own consumers reach.
+ * Every entry lists its subpaths, so a subpath a platform package adds stays
+ * off the facade until someone decides an application needs it.
+ * `projects/reduce-exported-apis/audit.md` gives the reason for each.
  */
 const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
-  { package: '@internal/contract', entry: 'contract' },
-  { package: '@internal/framework-components', entry: 'components' },
-  { package: '@internal/utils', entry: 'utils' },
+  { package: '@internal/contract', entry: 'contract', subpaths: ['enum-accessor', 'types'] },
+  { package: '@internal/framework-components', entry: 'components', subpaths: ['runtime'] },
   {
     package: '@internal/vite-plugin-contract-emit',
     entry: 'vite-plugin-contract-emit',
+    subpaths: ['.'],
   },
   {
     package: '@internal/migration-tools',
     entry: 'migration-tools',
-    subpaths: ['aggregate', 'contract-snapshot-store', 'hash', 'io', 'spaces'],
+    subpaths: ['aggregate', 'hash', 'io', 'spaces'],
   },
 ];
 
@@ -175,97 +157,79 @@ const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
  * The per-database part of a facade's republished surface.
  *
  * `family` is the family's contract package (`@internal/sql-contract` or
- * `@internal/mongo-contract`) and `familyPack` its control-plane and IR
- * pack; `target` and `adapter` carry the codec and operation types emitted
- * contracts reference; `runtime` is the family runtime an application drives
- * queries through.
+ * `@internal/mongo-contract`) and `familyPack` its control-plane pack, of
+ * which only `control` is forwarded: a generated migration file of a contract
+ * space imports it. `target` and `adapter` carry the codec and operation
+ * types emitted contracts reference; `runtime` is the family runtime an
+ * application drives queries through.
  *
  * `family-contract` and `family-runtime` take a qualified name because the
  * facade's own `contract` and `runtime` are different modules. `target` and
- * `familyPack` forward subpaths only, so that a facade which publishes its own
- * `./target` or `./family` pack keeps that name for its own module; where a
- * facade publishes neither, the plain name simply stays free.
+ * `familyPack` never forward their root, so that a facade which publishes its
+ * own `./target` or `./family` pack keeps that name for its own module.
  *
- * `driver` is carried by every facade. A facade wires its own driver, so the
- * only code that names one is code driving the migration planner or runner
- * itself — which the SQL facades were assumed not to have, until the SQL
- * migration-planner harnesses turned out to need the driver's control
- * descriptor to build a control stack by hand. Two subpaths per facade.
- *
- * `targetSubpaths` limits the target forward where the target package exports
- * something the facade's own code imports but no application does.
+ * No driver is forwarded. A facade wires its own driver, and code that builds
+ * a control stack by hand is an extension author's, who imports the target
+ * platform package.
  */
-function facadeReexports(
-  options: FacadeContractReexportOptions & {
-    readonly runtime: string;
-    readonly queryBuilders: readonly ShellReexportMapping[];
-  },
-): ShellReexportMapping[] {
-  return [
-    ...facadeContractReexports(options),
-    { package: options.runtime, entry: 'family-runtime' },
-    ...options.queryBuilders,
-  ];
-}
-
-interface FacadeContractReexportOptions {
+function facadeReexports(options: {
   readonly family: string;
+  readonly familySubpaths: readonly string[];
   readonly familyPack: string;
   readonly target: string;
-  readonly targetSubpaths?: readonly string[];
+  readonly targetSubpaths: readonly string[];
   readonly adapter: string;
-  readonly driver: string;
-}
-
-/**
- * The part of a facade's republished surface that contracts, migrations and
- * the control plane need, without the family runtime or the query surfaces.
- */
-function facadeContractReexports(options: FacadeContractReexportOptions): ShellReexportMapping[] {
+  readonly adapterSubpaths: readonly string[];
+  readonly runtime: string;
+  readonly queryBuilders: readonly ShellReexportMapping[];
+}): ShellReexportMapping[] {
   return [
     ...COMMON_FACADE_REEXPORTS,
-    { package: options.family, entry: 'family-contract' },
-    { package: options.familyPack, entry: 'family', root: false },
-    {
-      package: options.target,
-      entry: 'target',
-      root: false,
-      ...(options.targetSubpaths === undefined ? {} : { subpaths: options.targetSubpaths }),
-    },
-    { package: options.adapter, entry: 'adapter' },
-    { package: options.driver, entry: 'driver' },
+    { package: options.family, entry: 'family-contract', subpaths: options.familySubpaths },
+    { package: options.familyPack, entry: 'family', root: false, subpaths: ['control'] },
+    { package: options.target, entry: 'target', root: false, subpaths: options.targetSubpaths },
+    ...(options.adapterSubpaths.length === 0
+      ? []
+      : [{ package: options.adapter, entry: 'adapter', subpaths: options.adapterSubpaths }]),
+    { package: options.runtime, entry: 'family-runtime', subpaths: ['.'] },
+    ...options.queryBuilders,
   ];
 }
 
 /**
  * The SQL family's query surfaces, republished by every SQL facade.
  *
- * `schema-ir` carries one subpath. Code that authors a migration by hand, or
- * drives the planner itself, names `SqlSchemaIR` — it is the schema shape the
- * planner takes and returns. The package's other two subpaths are the IR's
- * construction and naming internals, which publishing would freeze.
+ * `relational-core/expression` carries `param`, which an application uses to
+ * give a raw SQL value its codec, such as a `Date` written to a MySQL
+ * `datetime` column.
  */
 const SQL_QUERY_REEXPORTS: readonly ShellReexportMapping[] = [
-  { package: '@internal/sql-orm-client', entry: 'orm-client' },
-  { package: '@internal/sql-builder', entry: 'builder' },
-  { package: '@internal/sql-relational-core', entry: 'relational-core' },
-  { package: '@internal/sql-schema-ir', entry: 'schema-ir', subpaths: ['types'] },
+  { package: '@internal/sql-orm-client', entry: 'orm-client', subpaths: ['.'] },
+  { package: '@internal/sql-builder', entry: 'builder', subpaths: ['runtime', 'types'] },
+  { package: '@internal/sql-relational-core', entry: 'relational-core', subpaths: ['expression'] },
 ];
 
 /**
  * The Mongo family's query surfaces.
  *
- * `orm` is one subpath, and carries `DefaultModelRow` — the type an
- * application names when it writes a function over a query result. That is
- * the same surface the SQL facades carry as `orm-client`, which application
- * source in the SQLite example uses directly.
+ * `orm` carries `DefaultModelRow`, the type an application names when it
+ * writes a function over a query result, and `query-ast/execution` is what a
+ * generated file imports.
  */
 const MONGO_QUERY_REEXPORTS: readonly ShellReexportMapping[] = [
-  { package: '@internal/mongo-orm', entry: 'orm' },
-  { package: '@internal/mongo-query-builder', entry: 'query-builder' },
-  { package: '@internal/mongo-query-ast', entry: 'query-ast' },
-  { package: '@internal/mongo-value', entry: 'value' },
+  { package: '@internal/mongo-orm', entry: 'orm', subpaths: ['.'] },
+  { package: '@internal/mongo-query-builder', entry: 'query-builder', subpaths: ['.'] },
+  { package: '@internal/mongo-query-ast', entry: 'query-ast', subpaths: ['execution'] },
+  { package: '@internal/mongo-value', entry: 'value', subpaths: ['.'] },
 ];
+
+const SQL_FAMILY = {
+  family: '@internal/sql-contract',
+  familySubpaths: ['types'],
+  familyPack: '@internal/family-sql',
+  runtime: '@internal/sql-runtime',
+  queryBuilders: SQL_QUERY_REEXPORTS,
+} as const;
 
 export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
   ShellName,
@@ -692,56 +656,19 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
       ],
       copy: ['packages/3-targets/postgres/9-facade/dist/*.md'],
       reexports: facadeReexports({
-        family: '@internal/sql-contract',
-        familyPack: '@internal/family-sql',
-        runtime: '@internal/sql-runtime',
+        ...SQL_FAMILY,
         target: '@internal/target-postgres',
-        // Every target subpath except `prisma7-binding`, which only the
-        // facade's `prisma7Schema` imports. A test fails when a target export
-        // is missing here.
         targetSubpaths: [
-          'aggregates',
-          'codec-descriptor',
           'codec-ids',
           'codec-types',
-          'codecs',
-          'contract-free',
-          'control',
-          'data-transform',
-          'data-types',
-          'ddl',
-          'default-normalizer',
-          'diff-database-schema',
-          'errors',
           'full-text',
-          'full-text-index-authoring',
-          'issue-planner',
-          'marker-lock',
           'migration',
-          'native-type-normalizer',
-          'op-factory-call',
           'operation-types',
-          'pack',
-          'planner',
-          'planner-ddl-builders',
-          'planner-identity-values',
-          'planner-produced-postgres-migration',
-          'planner-schema-lookup',
-          'planner-sql-checks',
           'planner-target-details',
-          'render-ops',
-          'render-typescript',
-          'rls-canonicalize',
           'runtime',
-          'schema-ir-annotations',
-          'server-version',
-          'server-version-range',
-          'sql-utils',
-          'types',
         ],
         adapter: '@internal/adapter-postgres',
-        driver: '@internal/driver-postgres',
-        queryBuilders: SQL_QUERY_REEXPORTS,
+        adapterSubpaths: ['column-types'],
       }),
     },
   ],
@@ -755,13 +682,17 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
       ],
       copy: ['packages/3-targets/sqlite/9-facade/dist/*.md'],
       reexports: facadeReexports({
-        family: '@internal/sql-contract',
-        familyPack: '@internal/family-sql',
-        runtime: '@internal/sql-runtime',
+        ...SQL_FAMILY,
         target: '@internal/target-sqlite',
+        targetSubpaths: [
+          'codec-ids',
+          'codec-types',
+          'migration',
+          'planner-target-details',
+          'runtime',
+        ],
         adapter: '@internal/adapter-sqlite',
-        driver: '@internal/driver-sqlite',
-        queryBuilders: SQL_QUERY_REEXPORTS,
+        adapterSubpaths: ['column-types'],
       }),
     },
   ],
@@ -774,14 +705,13 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
         { dir: 'packages/3-targets/mysql/1-mysql/9-facade', name: '@internal/mysql', entry: '' },
       ],
       copy: ['packages/3-targets/mysql/1-mysql/9-facade/dist/*.md'],
+      // Migration snapshots that earlier releases wrote import `adapter/codec-types`.
       reexports: facadeReexports({
-        family: '@internal/sql-contract',
-        familyPack: '@internal/family-sql',
-        runtime: '@internal/sql-runtime',
+        ...SQL_FAMILY,
         target: '@internal/target-mysql',
+        targetSubpaths: ['codec-ids', 'codec-types', 'migration', 'runtime'],
         adapter: '@internal/adapter-mysql',
-        driver: '@internal/driver-mysql',
-        queryBuilders: SQL_QUERY_REEXPORTS,
+        adapterSubpaths: ['codec-types'],
       }),
     },
   ],
@@ -797,14 +727,13 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: '',
         },
       ],
+      // Migration snapshots that earlier releases wrote import `adapter/codec-types`.
       reexports: facadeReexports({
-        family: '@internal/sql-contract',
-        familyPack: '@internal/family-sql',
-        runtime: '@internal/sql-runtime',
+        ...SQL_FAMILY,
         target: '@internal/target-mariadb',
+        targetSubpaths: ['migration', 'runtime'],
         adapter: '@internal/adapter-mariadb',
-        driver: '@internal/driver-mariadb',
-        queryBuilders: SQL_QUERY_REEXPORTS,
+        adapterSubpaths: ['codec-types'],
       }),
     },
   ],
@@ -815,27 +744,16 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
       kind: 'facade',
       packages: [{ dir: 'packages/3-targets/mongo/9-facade', name: '@internal/mongo', entry: '' }],
       copy: ['packages/3-targets/mongo/9-facade/dist/*.md'],
+      // Migration snapshots that earlier releases wrote import `family-contract`.
       reexports: facadeReexports({
         family: '@internal/mongo-contract',
+        familySubpaths: ['.'],
         familyPack: '@internal/family-mongo',
         runtime: '@internal/mongo-runtime',
         target: '@internal/target-mongo',
-        // Every target subpath except `prisma6-binding`, which only the
-        // facade's `prisma6Schema` imports. A test fails when a target export
-        // is missing here.
-        targetSubpaths: [
-          'codec-ids',
-          'codec-types',
-          'codecs',
-          'control',
-          'data-types',
-          'migration',
-          'pack',
-          'runtime',
-          'server-version',
-        ],
+        targetSubpaths: ['codec-ids', 'codec-types', 'migration', 'runtime'],
         adapter: '@internal/adapter-mongo',
-        driver: '@internal/driver-mongo',
+        adapterSubpaths: [],
         queryBuilders: MONGO_QUERY_REEXPORTS,
       }),
     },
