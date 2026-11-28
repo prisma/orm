@@ -1,3 +1,8 @@
+import type {
+  ConnectionCapabilities,
+  DatabaseCapabilities,
+} from '@internal/sql-contract/capability-providers';
+
 export const sqliteAdapterCapabilities = Object.freeze({
   db: {
     orderBy: true,
@@ -16,4 +21,4 @@ export const sqliteAdapterCapabilities = Object.freeze({
   conn: {
     interactiveTransactions: true,
   },
-} as const);
+} as const satisfies DatabaseCapabilities & ConnectionCapabilities);

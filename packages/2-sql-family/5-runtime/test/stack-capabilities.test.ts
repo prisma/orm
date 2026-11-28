@@ -86,7 +86,7 @@ describe('capabilitiesNotProvided', () => {
     ]);
   });
 
-  it('checks no database capability, known or not, which signing checks against the database', () => {
+  it("checks no database capability, known or not, which are the target's to check", () => {
     const contract = contractRequiring({ db: { distinctOn: true, someNewThing: true } });
 
     expect(capabilitiesNotProvided(contract, stackDeclaring({}))).toEqual([]);
