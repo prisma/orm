@@ -10,22 +10,6 @@ export class ReleasePlanError extends Error {}
 /** A maturity level below or at general availability. */
 export type Level = 'ga' | 'rc' | 'preview' | 'ea';
 
-/**
- * A package that has its own version, outside the release number, and no level. `firstVersion` is
- * its version at the first release with levels; after that it keeps its version, and a fix to it
- * raises its patch.
- */
-export interface OwnVersion {
-  readonly firstVersion: string;
-}
-
-/** How a package is numbered: by the release number at a level, or with its own version. */
-export type Numbering = Level | OwnVersion;
-
-export function hasOwnVersion(numbering: Numbering | undefined): numbering is OwnVersion {
-  return typeof numbering === 'object';
-}
-
 export type PackageKind = 'facade' | 'platform' | 'extension' | 'library-integration';
 
 export interface ParsedVersion {
@@ -57,7 +41,7 @@ export type RootRelease = ReleaseLine & {
 export type ReleasePlanInput = RootRelease & {
   /** Each published package's current version. */
   readonly current: Readonly<Record<string, string>>;
-  readonly numbering: ReadonlyMap<string, Numbering>;
+  readonly levels: ReadonlyMap<string, Level>;
   readonly kinds: Readonly<Record<string, PackageKind>>;
   /** The packages of ours each package names as a peer dependency. */
   readonly uses: Readonly<Record<string, readonly string[]>>;
@@ -112,29 +96,25 @@ export function formatVersion(version: ParsedVersion): string {
 
 export interface LevelViolation {
   readonly user: string;
-  readonly userNumbering: Numbering;
+  readonly userLevel: Level;
   readonly named: string;
-  readonly namedNumbering: Numbering;
+  readonly namedLevel: Level;
 }
 
-/**
- * Every pair where a package names one of ours at a lower level than its own, or names a package
- * with its own version. A package with its own version may name any level.
- */
+/** Every pair where a package names one of ours at a lower level than its own. */
 export function levelViolations(
-  numbering: ReadonlyMap<string, Numbering>,
+  levels: ReadonlyMap<string, Level>,
   uses: Readonly<Record<string, readonly string[]>>,
 ): LevelViolation[] {
   const violations: LevelViolation[] = [];
   for (const [user, named] of Object.entries(uses)) {
-    const userNumbering = numbering.get(user);
+    const userLevel = levels.get(user);
     for (const name of named) {
-      const namedNumbering = numbering.get(name);
-      if (userNumbering === undefined || namedNumbering === undefined) continue;
-      const refused =
-        hasOwnVersion(namedNumbering) ||
-        (!hasOwnVersion(userNumbering) && LEVEL_ORDER[namedNumbering] < LEVEL_ORDER[userNumbering]);
-      if (refused) violations.push({ user, userNumbering, named: name, namedNumbering });
+      const namedLevel = levels.get(name);
+      if (userLevel === undefined || namedLevel === undefined) continue;
+      if (LEVEL_ORDER[namedLevel] < LEVEL_ORDER[userLevel]) {
+        violations.push({ user, userLevel, named: name, namedLevel });
+      }
     }
   }
   return violations;
@@ -201,14 +181,13 @@ function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
     throw new ReleasePlanError(`dev ${input.dev} is not a development build counter`);
   }
   for (const name of names) {
-    if (!input.numbering.has(name))
-      throw new ReleasePlanError(`${name} has no declared level or own version`);
+    if (!input.levels.has(name)) throw new ReleasePlanError(`${name} has no declared level`);
     if (input.kinds[name] === undefined) throw new ReleasePlanError(`${name} has no declared kind`);
     parseCurrent(input, name);
   }
-  for (const name of input.numbering.keys()) {
+  for (const name of input.levels.keys()) {
     if (!names.includes(name))
-      throw new ReleasePlanError(`${name} has a declared numbering but no current version`);
+      throw new ReleasePlanError(`${name} has a declared level but no current version`);
   }
   for (const [user, named] of Object.entries(input.uses)) {
     for (const name of [user, ...named]) {
@@ -220,13 +199,13 @@ function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
     if (!names.includes(name))
       throw new ReleasePlanError(`bump names ${name}, which is not one of ours`);
   }
-  const violations = levelViolations(input.numbering, input.uses);
+  const violations = levelViolations(input.levels, input.uses);
   if (violations.length > 0) {
     throw new ReleasePlanError(
       violations
         .map(
           (v) =>
-            `${v.user} (${describeNumbering(v.userNumbering)}) names ${v.named} (${describeNumbering(v.namedNumbering)}): a package may name only packages at its own level or a higher one, and none with its own version`,
+            `${v.user} (${v.userLevel}) names ${v.named} (${v.namedLevel}): a package may name only packages at its own level or a higher one`,
         )
         .join('\n'),
     );
@@ -263,7 +242,6 @@ function parseCurrent(input: ReleasePlanInput, name: string): ParsedVersion {
     throw new ReleasePlanError(`${name}: "${text}" is a development build, not a released version`);
   }
   if (
-    !hasOwnVersion(input.numbering.get(name)) &&
     parsed.level !== undefined &&
     !isPublishedReleaseCandidate(parsed) &&
     formatVersion({ ...parsed, level: undefined }) !== rootVersionOfRelease(parsed)
@@ -314,12 +292,11 @@ function candidateVersions(
 
 /**
  * The first release with levels is release `8.0` planned from the release candidates, when every
- * package without its own version still holds one `8.0.0-rc.N`.
+ * package still holds one `8.0.0-rc.N`.
  */
 function isFirstReleaseWithLevels(input: ReleasePlanInput, names: readonly string[]): boolean {
   if (input.release.major !== 8 || input.release.minor !== 0) return false;
-  const leveled = names.filter((name) => !hasOwnVersion(input.numbering.get(name)));
-  const versions = new Set(leveled.map((name) => input.current[name]));
+  const versions = new Set(names.map((name) => input.current[name]));
   if (versions.size !== 1) return false;
   const [only] = [...versions];
   return only !== undefined && isPublishedReleaseCandidate(parseVersion(only));
@@ -330,18 +307,9 @@ function levelVersions(input: ReleasePlanInput, names: readonly string[]): Recor
   const first = isFirstReleaseWithLevels(input, names);
   const versions: Record<string, string> = {};
   for (const name of names) {
-    const level = input.numbering.get(name);
+    const level = input.levels.get(name);
     const text = input.current[name] ?? '';
     const current = parseCurrent(input, name);
-    if (hasOwnVersion(level)) {
-      versions[name] =
-        current.level?.name === 'rc'
-          ? parseVersionOf(name, level.firstVersion)
-          : input.bump.includes(name)
-            ? formatVersion({ ...current, patch: current.patch + 1 })
-            : text;
-      continue;
-    }
     if (level === undefined) throw new ReleasePlanError(`${name} has no declared level`);
     if (!first && isPublishedReleaseCandidate(current)) {
       throw new ReleasePlanError(
@@ -416,41 +384,18 @@ export function rootVersionOfRelease(release: {
 }
 
 function levelRange(input: ReleasePlanInput, user: string, named: string): string {
-  const level = input.numbering.get(named);
-  if (level === undefined || hasOwnVersion(level)) {
-    throw new ReleasePlanError(`${user} names ${named}, which has its own version`);
-  }
+  const level = input.levels.get(named);
+  if (level === undefined) throw new ReleasePlanError(`${user} names ${named}, which has no level`);
   const kind = input.kinds[user];
-  const widens =
-    hasOwnVersion(input.numbering.get(user)) ||
-    kind === 'extension' ||
-    kind === 'library-integration';
+  const widens = kind === 'extension' || kind === 'library-integration';
   const operator = widens && level === 'ga' ? '^' : '~';
   return `${operator}${firstVersionOfMinor(input.release, level)}`;
 }
 
 function tagOf(input: ReleasePlanInput, name: string): string {
-  const level = input.numbering.get(name);
-  if (input.line === 'release-candidates' || level === 'ga' || hasOwnVersion(level)) {
-    return 'latest';
-  }
+  const level = input.levels.get(name);
+  if (input.line === 'release-candidates' || level === 'ga') return 'latest';
   return input.everGa.has(name) && level !== undefined ? level : 'latest';
-}
-
-function describeNumbering(numbering: Numbering): string {
-  return hasOwnVersion(numbering) ? `its own version from ${numbering.firstVersion}` : numbering;
-}
-
-/** A declared own version, checked to be one this repository publishes. */
-function parseVersionOf(name: string, text: string): string {
-  try {
-    parseVersion(text);
-  } catch {
-    throw new ReleasePlanError(
-      `${name}: its own version "${text}" is not a version this repository publishes`,
-    );
-  }
-  return text;
 }
 
 function isCount(value: number): boolean {
@@ -513,7 +458,7 @@ const OUR_SCOPE = '@prisma/orm-';
 export function planInputFor(options: {
   readonly rootVersion: string;
   readonly manifests: readonly PublishedManifest[];
-  readonly numbering: ReadonlyMap<string, Numbering>;
+  readonly levels: ReadonlyMap<string, Level>;
   readonly kinds: Readonly<Record<string, PackageKind>>;
   readonly everGa: ReadonlySet<string>;
 }): ReleasePlanInput {
@@ -528,7 +473,7 @@ export function planInputFor(options: {
         Object.keys(m.peerDependencies ?? {}).filter((peer) => peer.startsWith(OUR_SCOPE)),
       ]),
     ),
-    numbering: options.numbering,
+    levels: options.levels,
     kinds: options.kinds,
     everGa: options.everGa,
     bump: [],

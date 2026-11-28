@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ownVersionsAlreadyPublished, releaseTagsFor } from './publish-packages-utils.mjs';
+import { releaseTagsFor } from './publish-packages-utils.mjs';
 import {
   formatPlanTable,
   planWorkspace,
@@ -186,31 +186,25 @@ describe('a dry run of set-version and the publish planning on a copy of the man
     });
   }
 
-  it('plans 8.0.1 and 8.1.0 from trees stamped at 8.0.1 and 8.1.0 as it does from the release candidates, and marks what is not republished only for a later release', () => {
+  it('plans 8.0.1 and 8.1.0 from trees stamped at 8.0.1 and 8.1.0 as it does from the release candidates', () => {
     const dir = scratchWorkspace();
     try {
       setVersion(dir, '8.0.1');
-      const fromStamped = planWorkspaceThrough(dir, '8.1.0');
-      assert.deepEqual(fromStamped, planWorkspaceThrough(rootDir, '8.1.0'));
-      assert.equal(fromStamped.previous['@prisma/orm-extension-paradedb'], '0.18.0');
+      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
       assert.deepEqual(planWorkspaceThrough(dir, '8.0.1'), planWorkspaceThrough(rootDir, '8.0.1'));
       setVersion(dir, '8.1.0');
-      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), {
-        plan: planWorkspaceThrough(rootDir, '8.1.0').plan,
-        previous: {},
-      });
+      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('writes and tags what the printed plans for 8.0.1 and then 8.1.0 say, and skips what is already published', () => {
+  it('writes and tags what the printed plans for 8.0.1 and then 8.1.0 say', () => {
     const dir = scratchWorkspace();
     try {
       for (const version of ['8.0.1', '8.1.0']) {
-        const published = packed(dir);
         setVersion(dir, version);
-        const { plan } = planWorkspaceThrough(rootDir, version);
+        const plan = planWorkspaceThrough(rootDir, version);
         const written = packed(dir);
         assert.deepEqual(
           written,
@@ -231,17 +225,6 @@ describe('a dry run of set-version and the publish planning on a copy of the man
         assert.deepEqual(
           Object.fromEntries(tags),
           Object.fromEntries(Object.entries(plan).map(([name, planned]) => [name, planned.tag])),
-          version,
-        );
-        const skipped = ownVersionsAlreadyPublished({
-          dryRun: false,
-          rootVersion: version,
-          packages: Object.entries(written).map(([name, { version: v }]) => ({ name, version: v })),
-          publishedVersions: (name: string) => [published[name]?.version ?? ''],
-        });
-        assert.deepEqual(
-          skipped,
-          version === '8.1.0' ? ['@prisma/orm-extension-paradedb'] : [],
           version,
         );
       }

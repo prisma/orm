@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   firstVersionOfMinor,
   formatVersion,
-  type Numbering,
+  type Level,
   type PackageKind,
   parseVersion,
   planInputFor,
@@ -16,22 +16,20 @@ import {
 /**
  * A small graph with every shape the plan distinguishes: platform packages, a GA facade and a GA
  * extension on them, a Preview facade, an Early Access facade on its own Early Access target, a
- * second Early Access facade built on the first, a Preview extension naming the GA facade, and a
- * package with its own version.
+ * second Early Access facade built on the first, and a Preview extension naming the GA facade.
  */
-const graph: Record<string, { numbering: Numbering; kind: PackageKind; uses: string[] }> = {
-  framework: { numbering: 'ga', kind: 'platform', uses: [] },
-  family: { numbering: 'ga', kind: 'platform', uses: ['framework'] },
-  target: { numbering: 'ga', kind: 'platform', uses: ['family', 'framework'] },
-  postgres: { numbering: 'ga', kind: 'facade', uses: ['family', 'framework', 'target'] },
-  pgvector: { numbering: 'ga', kind: 'extension', uses: ['framework', 'target'] },
-  mongo: { numbering: 'preview', kind: 'facade', uses: ['framework'] },
-  'target-mysql': { numbering: 'ea', kind: 'platform', uses: ['framework'] },
-  mysql: { numbering: 'ea', kind: 'facade', uses: ['framework', 'target-mysql'] },
-  mariadb: { numbering: 'ea', kind: 'facade', uses: ['mysql', 'target-mysql'] },
-  supabase: { numbering: 'preview', kind: 'extension', uses: ['postgres'] },
-  'better-auth': { numbering: 'preview', kind: 'library-integration', uses: ['framework'] },
-  paradedb: { numbering: { firstVersion: '0.18.0' }, kind: 'extension', uses: ['framework'] },
+const graph: Record<string, { level: Level; kind: PackageKind; uses: string[] }> = {
+  framework: { level: 'ga', kind: 'platform', uses: [] },
+  family: { level: 'ga', kind: 'platform', uses: ['framework'] },
+  target: { level: 'ga', kind: 'platform', uses: ['family', 'framework'] },
+  postgres: { level: 'ga', kind: 'facade', uses: ['family', 'framework', 'target'] },
+  pgvector: { level: 'ga', kind: 'extension', uses: ['framework', 'target'] },
+  mongo: { level: 'preview', kind: 'facade', uses: ['framework'] },
+  'target-mysql': { level: 'ea', kind: 'platform', uses: ['framework'] },
+  mysql: { level: 'ea', kind: 'facade', uses: ['framework', 'target-mysql'] },
+  mariadb: { level: 'ea', kind: 'facade', uses: ['mysql', 'target-mysql'] },
+  supabase: { level: 'preview', kind: 'extension', uses: ['postgres'] },
+  'better-auth': { level: 'preview', kind: 'library-integration', uses: ['framework'] },
 };
 
 const AT_8_1 = {
@@ -46,7 +44,6 @@ const AT_8_1 = {
   mariadb: '8.1.0-ea.0',
   supabase: '8.1.0-preview.0',
   'better-auth': '8.1.0-preview.0',
-  paradedb: '0.18.0',
 };
 
 const AT_8_0: Record<string, string> = Object.fromEntries(
@@ -60,15 +57,15 @@ type PlanContext = Omit<ReleasePlanInput, keyof ReleaseLine>;
 function input(
   overrides: Partial<PlanContext> &
     ({ readonly line?: 'levels' } | Extract<ReleaseLine, { line: 'release-candidates' }>) & {
-      levelChanges?: Record<string, Numbering>;
+      levelChanges?: Record<string, Level>;
     },
 ): ReleasePlanInput {
   const { levelChanges = {}, ...rest } = overrides;
   const context: PlanContext = {
     release: { major: 8, minor: 1 },
     current: AT_8_1,
-    numbering: new Map(
-      Object.entries(graph).map(([name, entry]) => [name, levelChanges[name] ?? entry.numbering]),
+    levels: new Map(
+      Object.entries(graph).map(([name, entry]) => [name, levelChanges[name] ?? entry.level]),
     ),
     kinds: Object.fromEntries(Object.entries(graph).map(([name, entry]) => [name, entry.kind])),
     uses: Object.fromEntries(Object.entries(graph).map(([name, entry]) => [name, entry.uses])),
@@ -170,13 +167,11 @@ describe('planRelease', () => {
       framework: line(plan, 'framework'),
       mysql: line(plan, 'mysql'),
       supabase: line(plan, 'supabase'),
-      paradedb: line(plan, 'paradedb'),
     }).toEqual({
       mongo: '8.2.0 latest framework ~8.2.0',
       framework: '8.2.0 latest',
       mysql: '8.2.0-ea.0 latest framework ~8.2.0 target-mysql ~8.2.0-ea.0',
       supabase: '8.2.0-preview.0 latest postgres ^8.2.0',
-      paradedb: '0.18.0 latest framework ^8.2.0',
     });
   });
 
@@ -189,16 +184,11 @@ describe('planRelease', () => {
       'mysql ~8.1.0-ea.0',
     ],
     ['a library integration: a caret', 'better-auth', 'framework ^8.1.0'],
-    [
-      'a package with its own version: a caret, its version untouched',
-      'paradedb',
-      '0.18.0 latest framework ^8.1.0',
-    ],
   ])('writes for %s', (_case, name, expected) => {
     expect(line(planRelease(input({})), name)).toContain(expected);
   });
 
-  it('gives what is published today on the 8.0.0 release candidates, the package with its own version included', () => {
+  it('gives what is published today on the 8.0.0 release candidates', () => {
     const plan = planRelease(
       input({
         release: { major: 8, minor: 0 },
@@ -210,11 +200,9 @@ describe('planRelease', () => {
     );
 
     expect({
-      paradedb: line(plan, 'paradedb'),
       mariadb: line(plan, 'mariadb'),
       supabase: line(plan, 'supabase'),
     }).toEqual({
-      paradedb: '8.0.0-rc.26 latest framework 8.0.0-rc.26',
       mariadb: '8.0.0-rc.26 latest mysql 8.0.0-rc.26 target-mysql 8.0.0-rc.26',
       supabase: '8.0.0-rc.26 latest postgres 8.0.0-rc.26',
     });
@@ -297,11 +285,6 @@ describe('planRelease', () => {
         input({ current: { ...AT_8_1, mongo: '8.1.0-preview.0-dev.3' } }),
         'mongo: "8.1.0-preview.0-dev.3"',
       ],
-      [
-        'a package that names one with its own version',
-        input({ uses: { ...input({}).uses, framework: ['paradedb'] } }),
-        'paradedb',
-      ],
       ['a bump of an unknown package', input({ bump: ['nope'] }), 'nope'],
       ['a package with no level', input({ current: { ...AT_8_1, extra: '8.1.0' } }), 'extra'],
       [
@@ -330,23 +313,14 @@ describe('planRelease', () => {
         'mongo has no declared kind',
       ],
       [
-        'a numbering for a package with no current version',
-        input({ numbering: new Map([...input({}).numbering, ['ghost', 'ga']]) }),
-        'ghost has a declared numbering',
+        'a level for a package with no current version',
+        input({ levels: new Map([...input({}).levels, ['ghost', 'ga']]) }),
+        'ghost has a declared level',
       ],
       [
         'a release-candidate counter that is not a whole number',
         input({ line: 'release-candidates', rcCounter: 1.5, release: { major: 8, minor: 0 } }),
         'rcCounter 1.5',
-      ],
-      [
-        'an own version this repository does not publish',
-        input({
-          release: { major: 8, minor: 0 },
-          current: { ...AT_8_0, paradedb: '8.0.0-rc.26' },
-          levelChanges: { paradedb: { firstVersion: '0.18' } },
-        }),
-        'paradedb: its own version "0.18"',
       ],
       [
         'a package still at a release candidate of 8.0 when others have left them',
@@ -398,12 +372,10 @@ describe('planRelease', () => {
       [
         'a level going down within a minor whose packages all hold one release candidate',
         input({
-          current: Object.fromEntries(
-            Object.keys(graph).map((name) => [name, name === 'paradedb' ? '0.18.0' : '8.1.0-rc.2']),
-          ),
+          current: Object.fromEntries(Object.keys(graph).map((name) => [name, '8.1.0-rc.2'])),
           levelChanges: Object.fromEntries(
             Object.entries(graph)
-              .filter(([name, entry]) => typeof entry.numbering === 'string' && name !== 'mariadb')
+              .filter(([name]) => name !== 'mariadb')
               .map(([name]) => [name, 'rc']),
           ),
         }),
@@ -439,13 +411,11 @@ describe('planRelease', () => {
       mongo: line(plan, 'mongo'),
       mysql: line(plan, 'mysql'),
       supabase: line(plan, 'supabase'),
-      paradedb: line(plan, 'paradedb'),
     }).toEqual({
       framework: '8.0.1 latest',
       mongo: '8.0.1-rc.0 latest framework ~8.0.1',
       mysql: '8.0.1-ea.0 latest framework ~8.0.1 target-mysql ~8.0.1-ea.0',
       supabase: '8.0.1-preview.0 latest postgres ^8.0.1',
-      paradedb: '0.18.0 latest framework ^8.0.1',
     });
   });
 
@@ -476,13 +446,11 @@ describe('planRelease', () => {
       postgres: line(plan, 'postgres'),
       mongo: line(plan, 'mongo'),
       supabase: line(plan, 'supabase'),
-      paradedb: line(plan, 'paradedb'),
     }).toEqual({
       framework: '9.0.0 latest',
       postgres: '9.0.0-preview.0 preview family ~9.0.0 framework ~9.0.0 target ~9.0.0',
       mongo: '9.0.0-preview.0 latest framework ~9.0.0',
       supabase: '9.0.0-preview.0 latest postgres ~9.0.0-preview.0',
-      paradedb: '0.18.0 latest framework ^9.0.0',
     });
   });
 
@@ -550,7 +518,7 @@ describe('planRelease', () => {
     ['rc', '8.1.0-rc.0 latest framework ~8.1.0'],
     ['ga', '8.1.0 latest framework ~8.1.0'],
   ])('lets a level go up to %s within a minor', (level, expected) => {
-    const plan = planRelease(input({ levelChanges: { mongo: level as Numbering } }));
+    const plan = planRelease(input({ levelChanges: { mongo: level as Level } }));
 
     expect(line(plan, 'mongo')).toBe(expected);
   });
@@ -563,20 +531,6 @@ describe('planRelease', () => {
     expect(line(plan, 'better-auth')).toBe(
       '8.1.0-preview.0 latest framework ^8.1.0 mongo ~8.1.0-preview.0',
     );
-  });
-
-  describe('a package with its own version', () => {
-    it('keeps its version at a later release', () => {
-      expect(line(planRelease(input({ release: { major: 8, minor: 2 } })), 'paradedb')).toBe(
-        '0.18.0 latest framework ^8.2.0',
-      );
-    });
-
-    it('raises its patch when it gets a fix', () => {
-      expect(line(planRelease(input({ bump: ['paradedb'] })), 'paradedb')).toBe(
-        '0.18.1 latest framework ^8.1.0',
-      );
-    });
   });
 
   it('starts an rc package at X.Y.0-rc.0 in a later minor', () => {
@@ -649,14 +603,14 @@ const FIRST_RELEASE_WITH_LEVELS = input({
 
 const LATER_PLANS: Record<string, ReleasePlanInput> = {
   '8.1': input({}),
-  'a fix within 8.1': input({ bump: ['framework', 'mongo', 'mysql', 'paradedb'] }),
+  'a fix within 8.1': input({ bump: ['framework', 'mongo', 'mysql'] }),
   'levels going up within 8.1': input({
     levelChanges: { mongo: 'rc', mysql: 'preview', 'target-mysql': 'preview' },
   }),
   'a fix within 8.0': input({
     release: { major: 8, minor: 0 },
     current: { ...AT_8_0, mongo: '8.0.1-preview.2' },
-    bump: ['framework', 'mongo', 'mysql', 'paradedb'],
+    bump: ['framework', 'mongo', 'mysql'],
   }),
   'a move up to rc within 8.0': input({
     release: { major: 8, minor: 0 },
@@ -703,12 +657,10 @@ describe('a planned version never sorts below the version a package has', () => 
       .map(([name, planned]) => `${name}: ${given.current[name]} to ${planned.version}`);
   }
 
-  it.each(Object.entries(LATER_PLANS))('%s', (_case, given) => {
+  it.each(
+    Object.entries({ 'the first release with levels': FIRST_RELEASE_WITH_LEVELS, ...LATER_PLANS }),
+  )('%s', (_case, given) => {
     expect(movedBack(given)).toEqual([]);
-  });
-
-  it('at the first release with levels, moves back only ParadeDB, which leaves the release number', () => {
-    expect(movedBack(FIRST_RELEASE_WITH_LEVELS)).toEqual(['paradedb: 8.0.0-rc.26 to 0.18.0']);
   });
 });
 
@@ -816,7 +768,7 @@ describe('rootVersionOfRelease', () => {
 
 describe('planInputFor', () => {
   it('reads current versions and who names whom from the published manifests', () => {
-    const numbering = new Map<string, Numbering>([
+    const levels = new Map<string, Level>([
       ['@prisma/orm-framework', 'ga'],
       ['@prisma/orm-postgres', 'ga'],
     ]);
@@ -836,7 +788,7 @@ describe('planInputFor', () => {
             peerDependencies: { '@prisma/orm-framework': 'workspace:~8.1.0', pg: '^8.22.0' },
           },
         ],
-        numbering,
+        levels,
         kinds,
         everGa: new Set(),
       }),
@@ -846,7 +798,7 @@ describe('planInputFor', () => {
       dev: undefined,
       current: { '@prisma/orm-framework': '8.1.0', '@prisma/orm-postgres': '8.1.0' },
       uses: { '@prisma/orm-framework': [], '@prisma/orm-postgres': ['@prisma/orm-framework'] },
-      numbering,
+      levels,
       kinds,
       everGa: new Set(),
       bump: [],
