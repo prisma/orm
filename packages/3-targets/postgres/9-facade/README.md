@@ -146,7 +146,7 @@ export default definePrismaConfig({
 });
 ```
 
-`prisma/config` is the published `prisma` package re-exporting `definePrismaConfig` from `@prisma/cli-engine`. Inside this repository, the workspace stand-in for the published package, `@repo/prisma-bin`, exports the same `prisma/config`. Most example apps depend on it under its own name, so they import `definePrismaConfig` from `@prisma/cli-engine` directly; an example that lists the stand-in as `prisma` imports `prisma/config`. Contributors import the facade from `@internal/postgres/config`; the forms are the same functions. A worked example that runs Prisma 7 and Prisma 8 side by side is `examples/prisma7-adoption`.
+`prisma/config` is the published `prisma` package re-exporting `definePrismaConfig` from `@prisma/cli-engine`. Inside this repository, the workspace stand-in for the published package, `@repo/prisma-bin`, exports the same `prisma/config`. Most example apps have not been moved to list the stand-in as `prisma` yet, so they still import `definePrismaConfig` from `@prisma/cli-engine`; an example that lists the stand-in as `prisma` imports `prisma/config`. Contributors import the facade from `@internal/postgres/config`; the forms are the same functions. A worked example that runs Prisma 7 and Prisma 8 side by side is `examples/prisma7-adoption`.
 
 What the project needs around that file:
 

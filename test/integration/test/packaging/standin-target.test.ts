@@ -15,7 +15,7 @@ import { publicShells, type ShellName } from '@internal/publish-surface/shells';
 import { installShells, type PackedShell, packShell } from '@repo/tsdown/shell-testkit';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { toolchainEngineVersion, writePrismaStandin } from '../utils/prisma-standin';
+import { writePrismaStandin } from '../utils/prisma-standin';
 import { generatedImportProblems, importedModules } from './generated-imports';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -167,7 +167,7 @@ function createApplication(
     ...(options.withExtension ? [EXTENSION, TARGET, '@prisma/orm-family-sql'] : []),
   ];
   const fromRegistry = {
-    '@prisma/cli-engine': toolchainEngineVersion(),
+    prisma: writePrismaStandin(dir),
     typescript: typescriptVersion,
   };
   installShells(dir, packed, { direct: fromTarballs, registryDependencies: fromRegistry });
@@ -177,7 +177,7 @@ function createApplication(
     : '';
   writeFileSync(
     join(dir, 'prisma.config.ts'),
-    `import { definePrismaConfig } from '@prisma/cli-engine';
+    `import { definePrismaConfig } from 'prisma/config';
 import { defineConfig } from '${STANDIN}/config';
 ${extensionImport}
 export default definePrismaConfig({

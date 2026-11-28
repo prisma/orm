@@ -8,7 +8,7 @@ function manifestOf(path: string): Record<string, unknown> {
 }
 
 /** The engine version `@prisma/orm-toolchain` names as its exact peer. */
-export function toolchainEngineVersion(): string {
+function toolchainEngineVersion(): string {
   const peers = manifestOf('packages/9-public/@prisma/orm-toolchain/package.json')[
     'peerDependencies'
   ];
