@@ -722,3 +722,7 @@ Why deferred: changing it changes the checks of every `collMod` with a validator
 ## `ops.json` stores an `ObjectId` as its hex string, so a filter "by `_id` values" matches nothing
 
 Found by the round 45 code review of the MongoDB stored-name renames (2026-11-27), older than that work and not run end to end. When a move's route says to select the moving models' documents by their `_id` values and those `_id`s are `ObjectId`s, the filter written in `migration.ts` is serialized into `ops.json` as hex strings. The copy and the delete then match no document. The route should say how to write such a filter so that it survives serialization, or the serializer should keep `ObjectId`s. Check it end to end before deciding.
+
+## The steps for an unreadable contract snapshot cannot store it again
+
+Found by the round 53 code review of the MongoDB stored-name renames (2026-11-29), by reading the code; the same on `main`, not run. When a contract snapshot exists but cannot be read, `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` says to store it again with `db update --advance-ref`. A snapshot is written only when its folder does not exist, so the steps change nothing until the user deletes the folder, and the error does not say to delete it (`errorStatementOriginUnknown` in `cli-errors.ts`).
