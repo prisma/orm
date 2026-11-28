@@ -1043,7 +1043,7 @@
 ./migration-tools/contract-snapshot-store: function readContractSnapshotJsonTolerant(migrationsDir: string, storageHash: string, verifyContent?: SnapshotContentVerifier): Promise<undefined | unknown>
 ./migration-tools/contract-snapshot-store: function singleLineDeclarations(text: string): string
 ./migration-tools/contract-snapshot-store: function snapshotsImportPathFrom(packageDir: string, migrationsDir: string): string
-./migration-tools/contract-snapshot-store: function writeContractSnapshot(migrationsDir: string, storageHash: string, input: ContractSnapshotInput): Promise<{ readonly written: boolean; readonly dir: string; }>
+./migration-tools/contract-snapshot-store: function writeContractSnapshot(migrationsDir: string, storageHash: string, input: ContractSnapshotInput, options?: { readonly whenPresent?: 'keep' | 'replace'; }): Promise<{ readonly written: boolean; readonly dir: string; }>
 ./migration-tools/contract-snapshot-store: interface ContractSnapshotInput
 ./migration-tools/contract-snapshot-store: interface ContractSnapshotInput, readonly required property contractDts: string
 ./migration-tools/contract-snapshot-store: interface ContractSnapshotInput, readonly required property contractJson: unknown
@@ -1424,7 +1424,7 @@
 ./migration-tools: function verifyContractSpaces(inputs: VerifyContractSpacesInputs): VerifyContractSpacesResult
 ./migration-tools: function verifyMigration(input: VerifierInput): VerifierOutput
 ./migration-tools: function verifyMigrationHash(pkg: OnDiskMigrationPackage): VerifyResult
-./migration-tools: function writeContractSnapshot(migrationsDir: string, storageHash: string, input: ContractSnapshotInput): Promise<{ readonly written: boolean; readonly dir: string; }>
+./migration-tools: function writeContractSnapshot(migrationsDir: string, storageHash: string, input: ContractSnapshotInput, options?: { readonly whenPresent?: 'keep' | 'replace'; }): Promise<{ readonly written: boolean; readonly dir: string; }>
 ./migration-tools: function writeMigrationMetadata(dir: string, metadata: MigrationMetadata): Promise<void>
 ./migration-tools: function writeMigrationOps(dir: string, ops: MigrationOps): Promise<void>
 ./migration-tools: function writeMigrationPackage(dir: string, metadata: MigrationMetadata, ops: MigrationOps): Promise<void>
