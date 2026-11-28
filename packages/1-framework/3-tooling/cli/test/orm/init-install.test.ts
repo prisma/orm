@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { MountedTree, PackageManagerId, PackageManagerRunner } from '@prisma/cli-engine';
 import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
@@ -110,37 +110,53 @@ describe('init installs', () => {
 
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-      expect({ exitCode: run.exitCode, engine: engineCall()?.args }).toEqual({
+      const cli = calls.find((call) => call.args.includes('prisma@latest'));
+      expect({ exitCode: run.exitCode, cli: cli?.args, engine: engineCall() }).toEqual({
         exitCode: 0,
-        engine: ['add', '-D', '@prisma/cli-engine@0.1.1'],
+        cli: ['add', '-D', 'prisma@latest', '@types/node'],
+        engine: undefined,
       });
     },
     timeouts.coldTransformImport,
   );
 
   it(
-    'pins the engine to the exact version the installed prisma package declares',
+    'installs no engine, since the installed prisma package brings the one it runs on',
     async () => {
-      const cliManifestDir = join(projectDir, 'node_modules', 'prisma');
-      mkdirSync(cliManifestDir, { recursive: true });
+      installedAt('prisma', '8.0.0-rc.4', { dependencies: { '@prisma/cli-engine': '0.1.1' } });
+
+      const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
+
+      expect({ exitCode: run.exitCode, calls: calls.map((call) => call.args) }).toEqual({
+        exitCode: 0,
+        calls: [
+          ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+          ['add', '-D', 'prisma@latest', '@types/node'],
+        ],
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'keeps the engine line of a project that already lists it, untouched',
+    async () => {
       writeFileSync(
-        join(cliManifestDir, 'package.json'),
-        JSON.stringify({
-          name: 'prisma',
-          version: '8.0.0-rc.4',
-          dependencies: { '@prisma/cli-engine': '0.1.1' },
-        }),
+        join(projectDir, 'package.json'),
+        `${JSON.stringify({ name: 'app', devDependencies: { '@prisma/cli-engine': '0.9.0' } })}\n`,
         'utf-8',
       );
 
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
-      expect(run.exitCode).toBe(0);
-      expect(calls[2]).toEqual({
-        file: expect.any(String),
-        args: ['add', '-D', '@prisma/cli-engine@0.1.1'],
-        cwd: projectDir,
-      });
+      const manifest: { readonly devDependencies?: Record<string, string> } = JSON.parse(
+        readFileSync(join(projectDir, 'package.json'), 'utf-8'),
+      );
+      expect({
+        exitCode: run.exitCode,
+        engine: engineCall(),
+        line: manifest.devDependencies?.['@prisma/cli-engine'],
+      }).toEqual({ exitCode: 0, engine: undefined, line: '0.9.0' });
     },
     timeouts.coldTransformImport,
   );
@@ -151,7 +167,7 @@ describe('init installs', () => {
       const run = await harness().run(scaffoldArgv(), { cwd: projectDir });
 
       expect(run.exitCode).toBe(0);
-      expect(calls.slice(0, 3)).toEqual([
+      expect(calls).toEqual([
         {
           file: expect.any(String),
           args: ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
@@ -162,18 +178,13 @@ describe('init installs', () => {
           args: ['add', '-D', 'prisma@latest', '@types/node'],
           cwd: projectDir,
         },
-        {
-          file: expect.any(String),
-          args: ['add', '-D', '@prisma/cli-engine@latest'],
-          cwd: projectDir,
-        },
       ]);
       expect(emit).toHaveBeenCalledWith({ cwd: projectDir });
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           status: 'installed',
           deps: ['@prisma/orm-postgres', 'dotenv', 'pg'],
-          devDeps: ['prisma@latest', '@types/node', '@prisma/cli-engine@latest'],
+          devDeps: ['prisma@latest', '@types/node'],
         },
         contractEmitted: true,
       });
@@ -295,7 +306,7 @@ describe('init installs', () => {
 
       expect(run.exitCode).toBe(0);
       expect(skillCalls()).toEqual([]);
-      expect(calls).toHaveLength(3);
+      expect(calls).toHaveLength(2);
       expect(JSON.stringify(run.presented?.data)).not.toContain('skills sync');
     },
     timeouts.coldTransformImport,
@@ -381,7 +392,6 @@ describe('init installs', () => {
         ['add', '@prisma/orm-postgres'],
         ['add', 'dotenv', 'pg'],
         ['add', '-D', 'prisma@latest', '@types/node'],
-        ['add', '-D', '@prisma/cli-engine@latest'],
       ]);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: { deps: ['@prisma/orm-postgres', 'dotenv', 'pg'] },
@@ -408,6 +418,22 @@ describe('init installs', () => {
         expect(run.presented?.presentation.next).toContainEqual(
           expect.objectContaining({ kind: 'run-command', command: 'prisma contract emit' }),
         );
+      },
+      timeouts.coldTransformImport,
+    );
+
+    it(
+      'tells the user to install prisma and leaves the engine to it',
+      async () => {
+        const run = await harness().run(scaffoldArgv('--skip-install', '--json'), {
+          cwd: projectDir,
+        });
+
+        const advice = JSON.stringify(run.presented?.presentation.next);
+        expect({
+          prisma: advice.includes('prisma@latest'),
+          engine: advice.includes('cli-engine'),
+        }).toEqual({ prisma: true, engine: false });
       },
       timeouts.coldTransformImport,
     );
@@ -450,7 +476,6 @@ describe('init installs', () => {
           ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
           ['add', '@prisma/client@7'],
           ['add', '-D', 'prisma@latest', '@types/node', '@prisma/prisma7@7'],
-          ['add', '-D', '@prisma/cli-engine@latest'],
         ]);
       },
       timeouts.coldTransformImport,
@@ -528,7 +553,6 @@ describe('init installs', () => {
         expect(calls.map((call) => call.args)).toEqual([
           ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
           ['add', '-D', 'prisma@latest', '@types/node'],
-          ['add', '-D', '@prisma/cli-engine@latest'],
         ]);
       },
       timeouts.coldTransformImport,

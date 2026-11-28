@@ -412,6 +412,10 @@ describe('the Prisma 7 scaffold', () => {
         expect(hashTree(join(projectDir, 'prisma'))).toBe(before);
         expect(readProjectFile('prisma7.config.ts')).toContain("from '@prisma/prisma7/config'");
         expect(readProjectFile('prisma.config.ts')).toContain('prisma7Schema(');
+        expect(readProjectFile('prisma.config.ts')).toContain(
+          "import { definePrismaConfig } from 'prisma/config';",
+        );
+        expect(readProjectFile('prisma.config.ts')).not.toContain('@prisma/prisma7/config');
         expect(existsSync(join(projectDir, 'src/prisma/db.ts'))).toBe(true);
         expect(readManifestScripts()['migrate']).toBe('prisma7 migrate dev');
         expect(run.presented?.presentation.next).toContainEqual(

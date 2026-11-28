@@ -198,7 +198,7 @@ export function errorConfigVersionMarkerMissing(configPath?: string): CliStructu
     'Config is not a definePrismaConfig result',
     {
       why: 'The config module evaluated, but its default export was not created by a current definePrismaConfig',
-      fix: "Create the config with definePrismaConfig from '@prisma/cli-engine', nest your settings under its `orm` section, and export its return value directly",
+      fix: "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
       docsUrl: docsUrlFor('CONFIG.VERSION_MARKER_MISSING'),
       ...(configPath ? { where: { path: configPath } } : {}),
     },
