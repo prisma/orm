@@ -34,7 +34,12 @@ These names share a namespace with the user's own. The rule has to make two thin
 
 The tool's own name does the first. It is how most tools name theirs: Django's `django_migrations`, Knex's `knex_migrations`, Flyway's `flyway_schema_history`, Kysely's `kysely_migration`, Alembic's `alembic_version`, Drizzle's schema `drizzle` on PostgreSQL. A leading underscore would add only "private", which is the wrong message for tables users are told to read, and it would make the names differ from the convention users meet everywhere else.
 
-The second is a property of the migrations, not of the name. A user's own schema named `prisma`, or table named `prisma_config`, is unlikely but possible. The first migration of Prisma's own tables on each target checks what it finds before it adopts it: an existing object of that name that is not in the form Prisma created stops the command, names the object, and changes nothing. So a collision costs the user one rename of their object, never data.
+The second is a property of the migrations, not of the name. A user's own schema named `prisma`, or table named `prisma_config`, is unlikely but possible. Prisma refuses to share its namespace with a user's objects:
+
+- The first migration of Prisma's own tables on each target checks what it finds before it adopts it. On PostgreSQL, a schema `prisma` that holds anything besides Prisma's own tables, in the form Prisma created them, stops the command; the message names each object, read from the catalogue so a role's privileges cannot hide one, and nothing changes. An empty `prisma` the migrating role owns is adopted.
+- A user's contract may not declare a PostgreSQL namespace named `prisma` or `prisma_contract`: planning it, and applying a migration to it, are refused.
+
+So a collision costs the user one rename of their object, never data.
 
 The rule has to be settled before `8.0.0`. A name in a user's database cannot change within a major version without a migration of that database, and the compatibility policy allows Prisma's own tables only additions within a major.
 
