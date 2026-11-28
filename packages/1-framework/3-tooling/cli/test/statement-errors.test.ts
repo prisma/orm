@@ -65,8 +65,8 @@ describe('errorStatementOriginUnknown', () => {
       [
         'Store the snapshot of the contract the database is at, then run the rename:',
         '1. Put the contract source back to the version the database is at, and run `{bin} contract emit`.',
-        '2. Run `{bin} db update --advance-ref db --dry-run` (`db` is the name of the ref that tracks the database; give another ref name if you use one), with the same `--db` as this command if it has one, and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
-        '3. Put the new contract source back, run `{bin} contract emit`, and run this command again with `--advance-ref db`.',
+        '2. Run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), with the same `--db` as this command if it has one, and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
+        '3. Put the new contract source back, run `{bin} contract emit`, and run this command again with `--advance-ref db`, or with the ref name you gave in step 2.',
         'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
       ].join('\n'),
     );
@@ -81,7 +81,7 @@ describe('errorStatementOriginUnknown', () => {
     ).toEqual([
       ['Put the contract source back to the version the database is at, and emit it'],
       [
-        'Check that it plans no operations (with the same --db as this command, if any)',
+        'Check that it plans no operations (with the same --db as this command, if any). db is the ref for your development database: for any other database, give another ref name in this and the next steps',
         '{bin} db update --advance-ref db --dry-run',
       ],
       [
@@ -89,7 +89,7 @@ describe('errorStatementOriginUnknown', () => {
         '{bin} db update --advance-ref db',
       ],
       [
-        'Put the new contract source back, emit it, and run this command again with --advance-ref db',
+        'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',
       ],
     ]);
   });
