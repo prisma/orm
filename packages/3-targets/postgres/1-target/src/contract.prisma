@@ -1,6 +1,6 @@
 // use prisma-8
 
-namespace _prisma {
+namespace prisma {
   model Signature {
     space       String             @id
     coreHash    String             @map("core_hash")

@@ -6,24 +6,24 @@
   "roots": {
     "config": {
       "model": "Config",
-      "namespace": "_prisma"
+      "namespace": "prisma"
     },
     "contract": {
       "model": "Contract",
-      "namespace": "_prisma"
+      "namespace": "prisma"
     },
     "ledger": {
       "model": "Ledger",
-      "namespace": "_prisma"
+      "namespace": "prisma"
     },
     "signatures": {
       "model": "Signature",
-      "namespace": "_prisma"
+      "namespace": "prisma"
     }
   },
   "domain": {
     "namespaces": {
-      "_prisma": {
+      "prisma": {
         "models": {
           "Config": {
             "fields": {
@@ -52,7 +52,7 @@
                   "column": "policies"
                 }
               },
-              "namespaceId": "_prisma",
+              "namespaceId": "prisma",
               "table": "config"
             }
           },
@@ -93,7 +93,7 @@
                   "column": "created_at"
                 }
               },
-              "namespaceId": "_prisma",
+              "namespaceId": "prisma",
               "table": "contract"
             }
           },
@@ -204,7 +204,7 @@
                   "column": "space"
                 }
               },
-              "namespaceId": "_prisma",
+              "namespaceId": "prisma",
               "table": "ledger"
             }
           },
@@ -268,7 +268,7 @@
                   "column": "space"
                 }
               },
-              "namespaceId": "_prisma",
+              "namespaceId": "prisma",
               "table": "signatures"
             }
           }
@@ -278,7 +278,7 @@
   },
   "storage": {
     "namespaces": {
-      "_prisma": {
+      "prisma": {
         "entries": {
           "table": {
             "config": {
@@ -468,7 +468,7 @@
             }
           }
         },
-        "id": "_prisma",
+        "id": "prisma",
         "kind": "postgres-schema"
       },
       "public": {
@@ -479,7 +479,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3e3fe1bcd6f092d5ff575bf3bfe9b2fe5020a50a9c25071879df08299c689ce7"
+    "storageHash": "ffe352b12b9e36e3acb15e011720fa8789fbab43f10f618cbe23881ad9e672d3"
   },
   "capabilities": {
     "sql": {

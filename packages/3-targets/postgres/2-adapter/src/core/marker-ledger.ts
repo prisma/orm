@@ -42,7 +42,7 @@ export const config = pgTable(
 );
 
 /**
- * The columns every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `_prisma.signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
+ * The columns every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `prisma.signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
  */
 export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
   signatures.space,
@@ -51,10 +51,10 @@ export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
   signatures.invariants,
 ] as const;
 
-/** The alias under which {@link withPolicies} says whether `_prisma.config` has a row, which tells a missing row apart from policies stored as JSON `null`. */
+/** The alias under which {@link withPolicies} says whether `prisma.config` has a row, which tells a missing row apart from policies stored as JSON `null`. */
 export const CONFIG_ROW_ALIAS = 'config_row';
 
-/** `query`, a read of `_prisma.signatures`, with the policies of `_prisma.config` beside each row, in the same statement, so a signature and the policies are read from the same state. */
+/** `query`, a read of `prisma.signatures`, with the policies of `prisma.config` beside each row, in the same statement, so a signature and the policies are read from the same state. */
 export function withPolicies(query: SelectAst): SelectAst {
   return query
     .withProjection([
@@ -66,7 +66,7 @@ export function withPolicies(query: SelectAst): SelectAst {
 }
 
 /**
- * Writeable subset of the `_prisma.ledger` table. Omits the
+ * Writeable subset of the `prisma.ledger` table. Omits the
  * DB-generated `id` (bigserial) and `created_at` (default `now()`) so the
  * insert path doesn't have to pass them.
  */
@@ -98,7 +98,7 @@ export const ledgerContract = pgTable(
 );
 
 /**
- * Read-side handle covering every column of `_prisma.ledger`,
+ * Read-side handle covering every column of `prisma.ledger`,
  * including the DB-generated `id` (for ORDER BY) and `created_at`.
  */
 export const ledgerReadShape = pgTable(

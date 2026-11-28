@@ -20,7 +20,7 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'3e3fe1bcd6f092d5ff575bf3bfe9b2fe5020a50a9c25071879df08299c689ce7'>;
+  StorageHashBase<'ffe352b12b9e36e3acb15e011720fa8789fbab43f10f618cbe23881ad9e672d3'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -305,46 +305,46 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
-  export type _prisma_Config = {
-    id: FieldOutputTypes['_prisma']['Config']['id'];
-    policies: FieldOutputTypes['_prisma']['Config']['policies'];
+  export type prisma_Config = {
+    id: FieldOutputTypes['prisma']['Config']['id'];
+    policies: FieldOutputTypes['prisma']['Config']['policies'];
     readonly [RelationKeys]?: never;
   };
-  export type _prisma_Contract = {
-    contractJson: FieldOutputTypes['_prisma']['Contract']['contractJson'];
-    coreHash: FieldOutputTypes['_prisma']['Contract']['coreHash'];
-    createdAt: FieldOutputTypes['_prisma']['Contract']['createdAt'];
+  export type prisma_Contract = {
+    contractJson: FieldOutputTypes['prisma']['Contract']['contractJson'];
+    coreHash: FieldOutputTypes['prisma']['Contract']['coreHash'];
+    createdAt: FieldOutputTypes['prisma']['Contract']['createdAt'];
     readonly [RelationKeys]?: never;
   };
-  export type _prisma_Ledger = {
-    createdAt: FieldOutputTypes['_prisma']['Ledger']['createdAt'];
-    destinationCoreHash: FieldOutputTypes['_prisma']['Ledger']['destinationCoreHash'];
-    destinationProfileHash: FieldOutputTypes['_prisma']['Ledger']['destinationProfileHash'];
-    id: FieldOutputTypes['_prisma']['Ledger']['id'];
-    migrationHash: FieldOutputTypes['_prisma']['Ledger']['migrationHash'];
-    migrationName: FieldOutputTypes['_prisma']['Ledger']['migrationName'];
-    operations: FieldOutputTypes['_prisma']['Ledger']['operations'];
-    originCoreHash: FieldOutputTypes['_prisma']['Ledger']['originCoreHash'];
-    originProfileHash: FieldOutputTypes['_prisma']['Ledger']['originProfileHash'];
-    space: FieldOutputTypes['_prisma']['Ledger']['space'];
+  export type prisma_Ledger = {
+    createdAt: FieldOutputTypes['prisma']['Ledger']['createdAt'];
+    destinationCoreHash: FieldOutputTypes['prisma']['Ledger']['destinationCoreHash'];
+    destinationProfileHash: FieldOutputTypes['prisma']['Ledger']['destinationProfileHash'];
+    id: FieldOutputTypes['prisma']['Ledger']['id'];
+    migrationHash: FieldOutputTypes['prisma']['Ledger']['migrationHash'];
+    migrationName: FieldOutputTypes['prisma']['Ledger']['migrationName'];
+    operations: FieldOutputTypes['prisma']['Ledger']['operations'];
+    originCoreHash: FieldOutputTypes['prisma']['Ledger']['originCoreHash'];
+    originProfileHash: FieldOutputTypes['prisma']['Ledger']['originProfileHash'];
+    space: FieldOutputTypes['prisma']['Ledger']['space'];
     readonly [RelationKeys]?: never;
   };
-  export type _prisma_Signature = {
-    coreHash: FieldOutputTypes['_prisma']['Signature']['coreHash'];
-    invariants: FieldOutputTypes['_prisma']['Signature']['invariants'];
-    profileHash: FieldOutputTypes['_prisma']['Signature']['profileHash'];
-    signedAt: FieldOutputTypes['_prisma']['Signature']['signedAt'];
-    space: FieldOutputTypes['_prisma']['Signature']['space'];
+  export type prisma_Signature = {
+    coreHash: FieldOutputTypes['prisma']['Signature']['coreHash'];
+    invariants: FieldOutputTypes['prisma']['Signature']['invariants'];
+    profileHash: FieldOutputTypes['prisma']['Signature']['profileHash'];
+    signedAt: FieldOutputTypes['prisma']['Signature']['signedAt'];
+    space: FieldOutputTypes['prisma']['Signature']['space'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  _prisma: {
-    Config: Models._prisma_Config;
-    Contract: Models._prisma_Contract;
-    Ledger: Models._prisma_Ledger;
-    Signature: Models._prisma_Signature;
+  prisma: {
+    Config: Models.prisma_Config;
+    Contract: Models.prisma_Contract;
+    Ledger: Models.prisma_Ledger;
+    Signature: Models.prisma_Signature;
   };
 };
 
@@ -361,8 +361,8 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly _prisma: {
-        readonly id: '_prisma';
+      readonly prisma: {
+        readonly id: 'prisma';
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
@@ -553,17 +553,17 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly config: { readonly namespace: '_prisma' & NamespaceId; readonly model: 'Config' };
-    readonly contract: { readonly namespace: '_prisma' & NamespaceId; readonly model: 'Contract' };
-    readonly ledger: { readonly namespace: '_prisma' & NamespaceId; readonly model: 'Ledger' };
+    readonly config: { readonly namespace: 'prisma' & NamespaceId; readonly model: 'Config' };
+    readonly contract: { readonly namespace: 'prisma' & NamespaceId; readonly model: 'Contract' };
+    readonly ledger: { readonly namespace: 'prisma' & NamespaceId; readonly model: 'Ledger' };
     readonly signatures: {
-      readonly namespace: '_prisma' & NamespaceId;
+      readonly namespace: 'prisma' & NamespaceId;
       readonly model: 'Signature';
     };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly _prisma: {
+      readonly prisma: {
         readonly models: {
           readonly Config: {
             readonly fields: {
@@ -579,7 +579,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'config';
-              readonly namespaceId: '_prisma';
+              readonly namespaceId: 'prisma';
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly policies: { readonly column: 'policies' };
@@ -607,7 +607,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'contract';
-              readonly namespaceId: '_prisma';
+              readonly namespaceId: 'prisma';
               readonly fields: {
                 readonly contractJson: { readonly column: 'contract_json' };
                 readonly coreHash: { readonly column: 'core_hash' };
@@ -664,7 +664,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'ledger';
-              readonly namespaceId: '_prisma';
+              readonly namespaceId: 'prisma';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly destinationCoreHash: { readonly column: 'destination_core_hash' };
@@ -709,7 +709,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'signatures';
-              readonly namespaceId: '_prisma';
+              readonly namespaceId: 'prisma';
               readonly fields: {
                 readonly coreHash: { readonly column: 'core_hash' };
                 readonly invariants: { readonly column: 'invariants' };

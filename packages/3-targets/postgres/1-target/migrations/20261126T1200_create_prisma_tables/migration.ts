@@ -1,8 +1,8 @@
 #!/usr/bin/env -S node
 /**
- * The first migration of the `_prisma` contract space: Prisma's own tables in the `_prisma` schema.
+ * The first migration of the `_prisma` contract space: Prisma's own tables in the `prisma` schema.
  *
- * Written by hand, because the planner cannot produce a conditional rename, column checks or moving rows. Every step is skipped when its result already holds, so it also brings up to date a database a release candidate set up, whose tables are in the schema `prisma_contract`: it renames that schema to `_prisma`, then moves the rows of the release candidates' `marker` table into `signatures` and `config` and drops it. Each table's columns are checked, in the old schema before the rename and in `_prisma` after it, so a database whose tables are in another form, such as one from before the release candidates, stops here unchanged.
+ * Written by hand, because the planner cannot produce a conditional rename, column checks or moving rows. Every step is skipped when its result already holds, so it also brings up to date a database a release candidate set up, whose tables are in the schema `prisma_contract`: it renames that schema to `prisma`, then moves the rows of the release candidates' `marker` table into `signatures` and `config` and drops it. Each table's columns are checked, in the old schema before the rename and in `prisma` after it, so a database whose tables are in another form, such as one from before the release candidates, stops here unchanged.
  *
  * Its names are written out here, not taken from the target's shared constants, so a later change to those cannot change this migration.
  *
@@ -10,7 +10,7 @@
  */
 import { Migration, MigrationCLI, rawSql } from '../../src/exports/migration';
 
-const SCHEMA = '_prisma';
+const SCHEMA = 'prisma';
 const RELEASE_CANDIDATE_SCHEMA = 'prisma_contract';
 const APPLICATION_SPACE = 'app';
 
@@ -256,7 +256,7 @@ export default class M extends Migration {
   override describe() {
     return {
       from: null,
-      to: '3e3fe1bcd6f092d5ff575bf3bfe9b2fe5020a50a9c25071879df08299c689ce7',
+      to: 'ffe352b12b9e36e3acb15e011720fa8789fbab43f10f618cbe23881ad9e672d3',
     };
   }
 

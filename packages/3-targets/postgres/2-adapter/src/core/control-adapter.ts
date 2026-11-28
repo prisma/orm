@@ -174,7 +174,7 @@ function markerRowDecodeWhy(detail: string): string {
   return `Invalid contract marker row: ${detail}`;
 }
 
-/** The policies the framework reads from the application space's record, which on PostgreSQL are the one row of `_prisma.config`, passed on as stored, JSON `null` included. */
+/** The policies the framework reads from the application space's record, which on PostgreSQL are the one row of `prisma.config`, passed on as stored, JSON `null` included. */
 function policiesMeta(
   space: string,
   configRow: unknown,
@@ -183,7 +183,7 @@ function policiesMeta(
   return space === APP_SPACE_ID && configRow === true ? { meta: { policies } } : {};
 }
 
-/** Whether the role may read the policies column of `_prisma.config`, and whether row-level security filters what it reads there, from the catalogues. */
+/** Whether the role may read the policies column of `prisma.config`, and whether row-level security filters what it reads there, from the catalogues. */
 const CONFIG_ACCESS_SQL = `SELECT pg_catalog.has_column_privilege(c.oid, $3, 'SELECT') AS "readable",
   pg_catalog.row_security_active(c.oid) AS "filtered"
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -193,7 +193,7 @@ function errorConfigUnreadable(why: string) {
   return errorMarkerReadFailed({ why, space: APP_SPACE_ID, markerLocation: POSTGRES_CONFIG_TABLE });
 }
 
-/** Refuses a role that would read no row of `_prisma.config` while it holds one, so the defaults are never read in place of the policies. Under row-level security a role cannot tell a hidden row from a missing one, so any filtering is refused. */
+/** Refuses a role that would read no row of `prisma.config` while it holds one, so the defaults are never read in place of the policies. Under row-level security a role cannot tell a hidden row from a missing one, so any filtering is refused. */
 async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres'>): Promise<void> {
   const { rows } = await driver.query<{ readonly readable: boolean; readonly filtered: boolean }>(
     CONFIG_ACCESS_SQL,
@@ -213,7 +213,7 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
   }
 }
 
-/** `query` with the policies of `_prisma.config`, when that table holds them. A database without the table, such as one a later release changed, reads as recording no policies; a role that may not read the table, or that row-level security applies to there, gets an error, so it never reads the defaults in place of the policies. */
+/** `query` with the policies of `prisma.config`, when that table holds them. A database without the table, such as one a later release changed, reads as recording no policies; a role that may not read the table, or that row-level security applies to there, gets an error, so it never reads the defaults in place of the policies. */
 async function withPoliciesWhenRecorded(
   driver: SqlControlDriverInstance<'postgres'>,
   query: SelectAst,
@@ -227,7 +227,7 @@ async function withPoliciesWhenRecorded(
   return withPolicies(query);
 }
 
-/** A row of `_prisma.signatures`, with `_prisma.config`'s policies beside it, in the form the SQL family's marker parser reads, whose `updated_at` is the row's `signed_at`. */
+/** A row of `prisma.signatures`, with `prisma.config`'s policies beside it, in the form the SQL family's marker parser reads, whose `updated_at` is the row's `signed_at`. */
 function decodePostgresMarkerRow(row: unknown, space: string): Record<string, unknown> {
   if (typeof row !== 'object' || row === null) {
     const cause = new TypeError(`expected object marker row, got ${typeof row}`);
@@ -372,9 +372,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads the signature of `space` from `_prisma.signatures`. Probes
+   * Reads the signature of `space` from `prisma.signatures`. Probes
    * `information_schema.tables` first so a fresh database (where the
-   * `_prisma` schema doesn't yet exist) returns `null` instead of a
+   * `prisma` schema doesn't yet exist) returns `null` instead of a
    * "relation does not exist" error — some Postgres wire-protocol clients
    * (e.g. PGlite's TCP proxy) don't fully recover from extended-protocol
    * parse errors, so we probe before reading.
@@ -399,7 +399,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     );
   }
 
-  /** Reads the signature of `space` from `_prisma.signatures` alone, as the SQL client's check on first use does: it compares hashes, so a role needs `SELECT` on that table only. */
+  /** Reads the signature of `space` from `prisma.signatures` alone, as the SQL client's check on first use does: it compares hashes, so a role needs `SELECT` on that table only. */
   async readSignatureDiscriminated(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
@@ -412,9 +412,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads every row from `_prisma.signatures` and returns them keyed
+   * Reads every row from `prisma.signatures` and returns them keyed
    * by `space`. Mirrors the existence probe in {@link readMarker}: a
-   * fresh database without the `_prisma` schema returns an empty
+   * fresh database without the `prisma` schema returns an empty
    * map rather than raising "relation does not exist".
    */
   async readAllMarkers(
@@ -461,7 +461,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads per-migration ledger rows from `_prisma.ledger` in apply
+   * Reads per-migration ledger rows from `prisma.ledger` in apply
    * order. Probes `information_schema.tables` first so a fresh database
    * without the ledger table returns `[]` instead of raising "relation does
    * not exist".
@@ -609,7 +609,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     return true;
   }
 
-  /** The database's policies are one row of `_prisma.config`, written beside the application space's signature in the same transaction. */
+  /** The database's policies are one row of `prisma.config`, written beside the application space's signature in the same transaction. */
   private async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'postgres'>,
     policies: DatabasePolicies | undefined,
@@ -647,7 +647,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Appends a ledger entry for `space`. When the edge carries a destination contract snapshot, the content-addressed `_prisma.contract` store is populated first (keyed by the destination hash, DO NOTHING on revisit) so a reader never sees a ledger row whose stored destination contract is missing. See the `SqlControlAdapter.writeLedgerEntry` contract.
+   * Appends a ledger entry for `space`. When the edge carries a destination contract snapshot, the content-addressed `prisma.contract` store is populated first (keyed by the destination hash, DO NOTHING on revisit) so a reader never sees a ledger row whose stored destination contract is missing. See the `SqlControlAdapter.writeLedgerEntry` contract.
    */
   async writeLedgerEntry(
     driver: SqlControlDriverInstance<'postgres'>,
@@ -691,7 +691,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * A signatures table in `_prisma` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
+   * A signatures table in `prisma` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
    */
   private async readMarkerResult(
     driver: SqlControlDriverInstance<'postgres'>,

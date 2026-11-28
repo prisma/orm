@@ -162,21 +162,21 @@
   },
   {
     "id": "_prisma.rename-release-candidate-schema",
-    "label": "Rename schema \"prisma_contract\" to \"_prisma\"",
+    "label": "Rename schema \"prisma_contract\" to \"prisma\"",
     "operationClass": "widening",
     "target": {
       "id": "postgres"
     },
     "precheck": [
       {
-        "description": "Schema \"_prisma\" must be empty while schema \"prisma_contract\" exists. This release keeps Prisma's own tables in \"_prisma\", and \"prisma_contract\" holds the tables a release candidate of Prisma 8 created, so Prisma drops an empty \"_prisma\" and renames \"prisma_contract\" to it, and does not choose between them when \"_prisma\" holds anything. Follow the upgrade instructions before dropping either schema.",
+        "description": "Schema \"prisma\" must be empty while schema \"prisma_contract\" exists. This release keeps Prisma's own tables in \"prisma\", and \"prisma_contract\" holds the tables a release candidate of Prisma 8 created, so Prisma drops an empty \"prisma\" and renames \"prisma_contract\" to it, and does not choose between them when \"prisma\" holds anything. Follow the upgrade instructions before dropping either schema.",
         "sql": "SELECT to_regnamespace($1) IS NULL OR NOT EXISTS (\n  SELECT 1 FROM pg_depend\n  WHERE refclassid = 'pg_namespace'::regclass AND refobjid = to_regnamespace($1) AND deptype = 'n'\n) AS \"result\"",
-        "params": ["_prisma"]
+        "params": ["prisma"]
       },
       {
-        "description": "The role that runs this command must have the privileges of the role that owns schema \"_prisma\", because Prisma drops the empty \"_prisma\" before it renames schema \"prisma_contract\" to \"_prisma\", and dropping a schema needs them. Give the empty schema to the migrating role with ALTER SCHEMA \"_prisma\" OWNER TO <migrating role>, or drop it with DROP SCHEMA \"_prisma\".",
+        "description": "The role that runs this command must have the privileges of the role that owns schema \"prisma\", because Prisma drops the empty \"prisma\" before it renames schema \"prisma_contract\" to \"prisma\", and dropping a schema needs them. Give the empty schema to the migrating role with ALTER SCHEMA \"prisma\" OWNER TO <migrating role>, or drop it with DROP SCHEMA \"prisma\".",
         "sql": "SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) OR NOT EXISTS (\n  SELECT 1 FROM pg_namespace\n  WHERE nspname = $1 AND NOT pg_has_role(current_user, nspowner, 'USAGE')\n) AS \"result\"",
-        "params": ["_prisma"]
+        "params": ["prisma"]
       },
       {
         "description": "The role that runs this command must have the privileges of the role that owns schema \"prisma_contract\", because renaming a schema needs them. Find the owners of the schema and its tables with SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'prisma_contract' and SELECT relname, relowner::regrole FROM pg_class WHERE relnamespace = to_regnamespace('prisma_contract') AND relkind = 'r'. Give the schema and its tables to the migrating role with ALTER SCHEMA \"prisma_contract\" OWNER TO <migrating role>, then ALTER TABLE \"prisma_contract\".\"marker\" OWNER TO <migrating role>, ALTER TABLE \"prisma_contract\".\"ledger\" OWNER TO <migrating role>, ALTER TABLE \"prisma_contract\".\"contract\" OWNER TO <migrating role>.",
@@ -184,7 +184,7 @@
         "params": ["prisma_contract"]
       },
       {
-        "description": "The role that runs this command must have the privileges of the role that owns table \"prisma_contract\".\"marker\", because this migration drops it once its rows are moved into \"_prisma\".\"signatures\" and \"_prisma\".\"config\", and dropping a table needs those privileges. Give the schema and its tables to the migrating role with ALTER SCHEMA \"prisma_contract\" OWNER TO <migrating role>, then ALTER TABLE \"prisma_contract\".\"marker\" OWNER TO <migrating role>, ALTER TABLE \"prisma_contract\".\"ledger\" OWNER TO <migrating role>, ALTER TABLE \"prisma_contract\".\"contract\" OWNER TO <migrating role>.",
+        "description": "The role that runs this command must have the privileges of the role that owns table \"prisma_contract\".\"marker\", because this migration drops it once its rows are moved into \"prisma\".\"signatures\" and \"prisma\".\"config\", and dropping a table needs those privileges. Give the schema and its tables to the migrating role with ALTER SCHEMA \"prisma_contract\" OWNER TO <migrating role>, then ALTER TABLE \"prisma_contract\".\"marker\" OWNER TO <migrating role>, ALTER TABLE \"prisma_contract\".\"ledger\" OWNER TO <migrating role>, ALTER TABLE \"prisma_contract\".\"contract\" OWNER TO <migrating role>.",
         "sql": "SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) OR NOT EXISTS (\n  SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2 AND NOT pg_has_role(current_user, c.relowner, 'USAGE')\n) AS \"result\"",
         "params": ["prisma_contract", "marker"]
       },
@@ -199,7 +199,7 @@
         "params": ["prisma_contract", "contract"]
       },
       {
-        "description": "No object outside table \"prisma_contract\".\"marker\" may depend on it, because this migration drops it once its rows are moved into \"_prisma\".\"signatures\" and \"_prisma\".\"config\", and PostgreSQL does not drop a table another object depends on. Drop each such object, such as a view over the table, then create them again over \"_prisma\".\"signatures\" once the command has run.",
+        "description": "No object outside table \"prisma_contract\".\"marker\" may depend on it, because this migration drops it once its rows are moved into \"prisma\".\"signatures\" and \"prisma\".\"config\", and PostgreSQL does not drop a table another object depends on. Drop each such object, such as a view over the table, then create them again over \"prisma\".\"signatures\" once the command has run.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid, c.reltype, t.typarray\n  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_type t ON t.oid = c.reltype\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (\n  SELECT 1 FROM pg_depend d JOIN \"table\" t\n    ON (d.refclassid = 'pg_class'::regclass AND d.refobjid = t.oid)\n    OR (d.refclassid = 'pg_type'::regclass AND d.refobjid IN (t.reltype, t.typarray))\n  WHERE d.deptype = 'n' AND NOT (d.classid = 'pg_class'::regclass AND d.objid = t.oid)\n) AS \"result\"",
         "params": ["prisma_contract", "marker"],
         "meta": {
@@ -210,7 +210,7 @@
         }
       },
       {
-        "description": "Row-level security must not hide any row of table \"prisma_contract\".\"marker\" from the role that runs this command, because this migration copies its rows into \"_prisma\".\"signatures\" and \"_prisma\".\"config\" and then drops it, so a row it cannot read would be lost. The role owns the table, as the checks before this one require, so it can turn off forced row-level security on it with ALTER TABLE \"prisma_contract\".\"marker\" NO FORCE ROW LEVEL SECURITY. Or run the command once as a role that bypasses row-level security and also owns the schema and its tables.",
+        "description": "Row-level security must not hide any row of table \"prisma_contract\".\"marker\" from the role that runs this command, because this migration copies its rows into \"prisma\".\"signatures\" and \"prisma\".\"config\" and then drops it, so a row it cannot read would be lost. The role owns the table, as the checks before this one require, so it can turn off forced row-level security on it with ALTER TABLE \"prisma_contract\".\"marker\" NO FORCE ROW LEVEL SECURITY. Or run the command once as a role that bypasses row-level security and also owns the schema and its tables.",
         "sql": "SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)\n  OR (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)\n  OR NOT EXISTS (\n    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n    WHERE n.nspname = $1 AND c.relname = $2 AND c.relrowsecurity\n      AND (c.relforcerowsecurity OR NOT pg_has_role(current_user, c.relowner, 'USAGE'))\n  ) AS \"result\"",
         "params": ["prisma_contract", "marker"]
       },
@@ -222,17 +222,17 @@
     ],
     "execute": [
       {
-        "description": "drop schema \"_prisma\" if it exists, which the database refuses when anything is in it",
-        "sql": "DROP SCHEMA IF EXISTS \"_prisma\""
+        "description": "drop schema \"prisma\" if it exists, which the database refuses when anything is in it",
+        "sql": "DROP SCHEMA IF EXISTS \"prisma\""
       },
       {
-        "description": "rename schema \"prisma_contract\" to \"_prisma\"",
-        "sql": "ALTER SCHEMA \"prisma_contract\" RENAME TO \"_prisma\""
+        "description": "rename schema \"prisma_contract\" to \"prisma\"",
+        "sql": "ALTER SCHEMA \"prisma_contract\" RENAME TO \"prisma\""
       }
     ],
     "postcheck": [
       {
-        "description": "Schema \"prisma_contract\" must no longer exist once it is renamed to \"_prisma\".",
+        "description": "Schema \"prisma_contract\" must no longer exist once it is renamed to \"prisma\".",
         "sql": "SELECT to_regnamespace($1) IS NULL AS \"result\"",
         "params": ["prisma_contract"]
       }
@@ -240,7 +240,7 @@
   },
   {
     "id": "_prisma.create-schema",
-    "label": "Create schema \"_prisma\"",
+    "label": "Create schema \"prisma\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres"
@@ -248,26 +248,26 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create schema \"_prisma\"",
-        "sql": "CREATE SCHEMA IF NOT EXISTS \"_prisma\""
+        "description": "create schema \"prisma\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"prisma\""
       }
     ],
     "postcheck": [
       {
-        "description": "Schema \"_prisma\" must exist.",
+        "description": "Schema \"prisma\" must exist.",
         "sql": "SELECT to_regnamespace($1) IS NOT NULL AS \"result\"",
-        "params": ["_prisma"]
+        "params": ["prisma"]
       }
     ]
   },
   {
     "id": "_prisma.create-table.signatures",
-    "label": "Create table \"_prisma\".\"signatures\"",
+    "label": "Create table \"prisma\".\"signatures\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "signatures"
       }
@@ -275,26 +275,26 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create table \"_prisma\".\"signatures\"",
-        "sql": "CREATE TABLE IF NOT EXISTS \"_prisma\".\"signatures\" (\n  \"space\" text NOT NULL PRIMARY KEY,\n  \"core_hash\" text NOT NULL,\n  \"profile_hash\" text NOT NULL,\n  \"invariants\" text[] DEFAULT '{}'::text[] NOT NULL,\n  \"signed_at\" timestamptz DEFAULT (now()) NOT NULL\n)"
+        "description": "create table \"prisma\".\"signatures\"",
+        "sql": "CREATE TABLE IF NOT EXISTS \"prisma\".\"signatures\" (\n  \"space\" text NOT NULL PRIMARY KEY,\n  \"core_hash\" text NOT NULL,\n  \"profile_hash\" text NOT NULL,\n  \"invariants\" text[] DEFAULT '{}'::text[] NOT NULL,\n  \"signed_at\" timestamptz DEFAULT (now()) NOT NULL\n)"
       }
     ],
     "postcheck": [
       {
-        "description": "Table \"_prisma\".\"signatures\" must exist.",
+        "description": "Table \"prisma\".\"signatures\" must exist.",
         "sql": "SELECT to_regclass($1) IS NOT NULL AS \"result\"",
-        "params": ["\"_prisma\".\"signatures\""]
+        "params": ["\"prisma\".\"signatures\""]
       }
     ]
   },
   {
     "id": "_prisma.create-table.config",
-    "label": "Create table \"_prisma\".\"config\"",
+    "label": "Create table \"prisma\".\"config\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "config"
       }
@@ -302,26 +302,26 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create table \"_prisma\".\"config\"",
-        "sql": "CREATE TABLE IF NOT EXISTS \"_prisma\".\"config\" (\n  \"id\" boolean DEFAULT true NOT NULL PRIMARY KEY,\n  \"policies\" jsonb DEFAULT '{}'::jsonb NOT NULL,\n  CONSTRAINT \"config_single_row\" CHECK (\"id\")\n)"
+        "description": "create table \"prisma\".\"config\"",
+        "sql": "CREATE TABLE IF NOT EXISTS \"prisma\".\"config\" (\n  \"id\" boolean DEFAULT true NOT NULL PRIMARY KEY,\n  \"policies\" jsonb DEFAULT '{}'::jsonb NOT NULL,\n  CONSTRAINT \"config_single_row\" CHECK (\"id\")\n)"
       }
     ],
     "postcheck": [
       {
-        "description": "Table \"_prisma\".\"config\" must exist.",
+        "description": "Table \"prisma\".\"config\" must exist.",
         "sql": "SELECT to_regclass($1) IS NOT NULL AS \"result\"",
-        "params": ["\"_prisma\".\"config\""]
+        "params": ["\"prisma\".\"config\""]
       }
     ]
   },
   {
     "id": "_prisma.create-table.ledger",
-    "label": "Create table \"_prisma\".\"ledger\"",
+    "label": "Create table \"prisma\".\"ledger\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "ledger"
       }
@@ -329,26 +329,26 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create table \"_prisma\".\"ledger\"",
-        "sql": "CREATE TABLE IF NOT EXISTS \"_prisma\".\"ledger\" (\n  \"id\" bigserial PRIMARY KEY,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"space\" text NOT NULL,\n  \"migration_name\" text NOT NULL,\n  \"migration_hash\" text NOT NULL,\n  \"origin_core_hash\" text,\n  \"origin_profile_hash\" text,\n  \"destination_core_hash\" text NOT NULL,\n  \"destination_profile_hash\" text,\n  \"operations\" jsonb NOT NULL\n)"
+        "description": "create table \"prisma\".\"ledger\"",
+        "sql": "CREATE TABLE IF NOT EXISTS \"prisma\".\"ledger\" (\n  \"id\" bigserial PRIMARY KEY,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"space\" text NOT NULL,\n  \"migration_name\" text NOT NULL,\n  \"migration_hash\" text NOT NULL,\n  \"origin_core_hash\" text,\n  \"origin_profile_hash\" text,\n  \"destination_core_hash\" text NOT NULL,\n  \"destination_profile_hash\" text,\n  \"operations\" jsonb NOT NULL\n)"
       }
     ],
     "postcheck": [
       {
-        "description": "Table \"_prisma\".\"ledger\" must exist.",
+        "description": "Table \"prisma\".\"ledger\" must exist.",
         "sql": "SELECT to_regclass($1) IS NOT NULL AS \"result\"",
-        "params": ["\"_prisma\".\"ledger\""]
+        "params": ["\"prisma\".\"ledger\""]
       }
     ]
   },
   {
     "id": "_prisma.create-table.contract",
-    "label": "Create table \"_prisma\".\"contract\"",
+    "label": "Create table \"prisma\".\"contract\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "contract"
       }
@@ -356,75 +356,75 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create table \"_prisma\".\"contract\"",
-        "sql": "CREATE TABLE IF NOT EXISTS \"_prisma\".\"contract\" (\n  \"core_hash\" text NOT NULL PRIMARY KEY,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"contract_json\" jsonb NOT NULL\n)"
+        "description": "create table \"prisma\".\"contract\"",
+        "sql": "CREATE TABLE IF NOT EXISTS \"prisma\".\"contract\" (\n  \"core_hash\" text NOT NULL PRIMARY KEY,\n  \"created_at\" timestamptz DEFAULT (now()) NOT NULL,\n  \"contract_json\" jsonb NOT NULL\n)"
       }
     ],
     "postcheck": [
       {
-        "description": "Table \"_prisma\".\"contract\" must exist.",
+        "description": "Table \"prisma\".\"contract\" must exist.",
         "sql": "SELECT to_regclass($1) IS NOT NULL AS \"result\"",
-        "params": ["\"_prisma\".\"contract\""]
+        "params": ["\"prisma\".\"contract\""]
       }
     ]
   },
   {
     "id": "_prisma.check-columns.marker",
-    "label": "Check the columns of table \"_prisma\".\"marker\"",
+    "label": "Check the columns of table \"prisma\".\"marker\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "marker"
       }
     },
     "precheck": [
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"space\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"space\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "space", "text", true]
+        "params": ["prisma", "marker", "space", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"core_hash\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"core_hash\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "core_hash", "text", true]
+        "params": ["prisma", "marker", "core_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"profile_hash\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"profile_hash\" of type text, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "profile_hash", "text", true]
+        "params": ["prisma", "marker", "profile_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"contract_json\" of type jsonb, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"contract_json\" of type jsonb, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "contract_json", "jsonb", false]
+        "params": ["prisma", "marker", "contract_json", "jsonb", false]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"canonical_version\" of type integer, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"canonical_version\" of type integer, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "canonical_version", "integer", false]
+        "params": ["prisma", "marker", "canonical_version", "integer", false]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"updated_at\" of type timestamp with time zone, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"updated_at\" of type timestamp with time zone, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "updated_at", "timestamp with time zone", true]
+        "params": ["prisma", "marker", "updated_at", "timestamp with time zone", true]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"app_tag\" of type text, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"app_tag\" of type text, nullable. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "app_tag", "text", false]
+        "params": ["prisma", "marker", "app_tag", "text", false]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"meta\" of type jsonb, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"meta\" of type jsonb, NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "meta", "jsonb", true]
+        "params": ["prisma", "marker", "meta", "jsonb", true]
       },
       {
-        "description": "Table \"_prisma\".\"marker\" must have column \"invariants\" of type text[], NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
+        "description": "Table \"prisma\".\"marker\" must have column \"invariants\" of type text[], NOT NULL. Prisma moves the rows of this table only in the form the release candidates of Prisma 8 created it in, and leaves a table in another form as it is.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "marker", "invariants", "text[]", true]
+        "params": ["prisma", "marker", "invariants", "text[]", true]
       }
     ],
     "execute": [],
@@ -432,41 +432,41 @@
   },
   {
     "id": "_prisma.check-columns.signatures",
-    "label": "Check the columns of table \"_prisma\".\"signatures\"",
+    "label": "Check the columns of table \"prisma\".\"signatures\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "signatures"
       }
     },
     "precheck": [
       {
-        "description": "Table \"_prisma\".\"signatures\" must have column \"space\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"signatures\" must have column \"space\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "signatures", "space", "text", true]
+        "params": ["prisma", "signatures", "space", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"signatures\" must have column \"core_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"signatures\" must have column \"core_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "signatures", "core_hash", "text", true]
+        "params": ["prisma", "signatures", "core_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"signatures\" must have column \"profile_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"signatures\" must have column \"profile_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "signatures", "profile_hash", "text", true]
+        "params": ["prisma", "signatures", "profile_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"signatures\" must have column \"invariants\" of type text[], NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"signatures\" must have column \"invariants\" of type text[], NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "signatures", "invariants", "text[]", true]
+        "params": ["prisma", "signatures", "invariants", "text[]", true]
       },
       {
-        "description": "Table \"_prisma\".\"signatures\" must have column \"signed_at\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"signatures\" must have column \"signed_at\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "signatures", "signed_at", "timestamp with time zone", true]
+        "params": ["prisma", "signatures", "signed_at", "timestamp with time zone", true]
       }
     ],
     "execute": [],
@@ -474,26 +474,26 @@
   },
   {
     "id": "_prisma.check-columns.config",
-    "label": "Check the columns of table \"_prisma\".\"config\"",
+    "label": "Check the columns of table \"prisma\".\"config\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "config"
       }
     },
     "precheck": [
       {
-        "description": "Table \"_prisma\".\"config\" must have column \"id\" of type boolean, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"config\" must have column \"id\" of type boolean, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "config", "id", "boolean", true]
+        "params": ["prisma", "config", "id", "boolean", true]
       },
       {
-        "description": "Table \"_prisma\".\"config\" must have column \"policies\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"config\" must have column \"policies\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "config", "policies", "jsonb", true]
+        "params": ["prisma", "config", "policies", "jsonb", true]
       }
     ],
     "execute": [],
@@ -501,66 +501,66 @@
   },
   {
     "id": "_prisma.check-columns.ledger",
-    "label": "Check the columns of table \"_prisma\".\"ledger\"",
+    "label": "Check the columns of table \"prisma\".\"ledger\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "ledger"
       }
     },
     "precheck": [
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"id\" of type bigint, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"id\" of type bigint, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "id", "bigint", true]
+        "params": ["prisma", "ledger", "id", "bigint", true]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"created_at\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"created_at\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "created_at", "timestamp with time zone", true]
+        "params": ["prisma", "ledger", "created_at", "timestamp with time zone", true]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"space\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"space\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "space", "text", true]
+        "params": ["prisma", "ledger", "space", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"migration_name\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"migration_name\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "migration_name", "text", true]
+        "params": ["prisma", "ledger", "migration_name", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"migration_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"migration_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "migration_hash", "text", true]
+        "params": ["prisma", "ledger", "migration_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"origin_core_hash\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"origin_core_hash\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "origin_core_hash", "text", false]
+        "params": ["prisma", "ledger", "origin_core_hash", "text", false]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"origin_profile_hash\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"origin_profile_hash\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "origin_profile_hash", "text", false]
+        "params": ["prisma", "ledger", "origin_profile_hash", "text", false]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"destination_core_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"destination_core_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "destination_core_hash", "text", true]
+        "params": ["prisma", "ledger", "destination_core_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"destination_profile_hash\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"destination_profile_hash\" of type text, nullable. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "destination_profile_hash", "text", false]
+        "params": ["prisma", "ledger", "destination_profile_hash", "text", false]
       },
       {
-        "description": "Table \"_prisma\".\"ledger\" must have column \"operations\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"ledger\" must have column \"operations\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "ledger", "operations", "jsonb", true]
+        "params": ["prisma", "ledger", "operations", "jsonb", true]
       }
     ],
     "execute": [],
@@ -568,31 +568,31 @@
   },
   {
     "id": "_prisma.check-columns.contract",
-    "label": "Check the columns of table \"_prisma\".\"contract\"",
+    "label": "Check the columns of table \"prisma\".\"contract\"",
     "operationClass": "additive",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "contract"
       }
     },
     "precheck": [
       {
-        "description": "Table \"_prisma\".\"contract\" must have column \"core_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"contract\" must have column \"core_hash\" of type text, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "contract", "core_hash", "text", true]
+        "params": ["prisma", "contract", "core_hash", "text", true]
       },
       {
-        "description": "Table \"_prisma\".\"contract\" must have column \"created_at\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"contract\" must have column \"created_at\" of type timestamp with time zone, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "contract", "created_at", "timestamp with time zone", true]
+        "params": ["prisma", "contract", "created_at", "timestamp with time zone", true]
       },
       {
-        "description": "Table \"_prisma\".\"contract\" must have column \"contract_json\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
+        "description": "Table \"prisma\".\"contract\" must have column \"contract_json\" of type jsonb, NOT NULL. This release of Prisma reads and writes this table only in the form it creates.",
         "sql": "WITH \"table\" AS (\n  SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2\n)\nSELECT NOT EXISTS (SELECT 1 FROM \"table\") OR EXISTS (\n  SELECT 1 FROM pg_attribute a JOIN \"table\" t ON a.attrelid = t.oid\n  WHERE a.attname = $3 AND NOT a.attisdropped\n    AND format_type(a.atttypid, a.atttypmod) = $4 AND a.attnotnull = $5\n) AS \"result\"",
-        "params": ["_prisma", "contract", "contract_json", "jsonb", true]
+        "params": ["prisma", "contract", "contract_json", "jsonb", true]
       }
     ],
     "execute": [],
@@ -600,50 +600,50 @@
   },
   {
     "id": "_prisma.move-marker",
-    "label": "Move table \"_prisma\".\"marker\" into \"_prisma\".\"signatures\" and \"_prisma\".\"config\"",
+    "label": "Move table \"prisma\".\"marker\" into \"prisma\".\"signatures\" and \"prisma\".\"config\"",
     "operationClass": "data",
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "_prisma",
+        "schema": "prisma",
         "objectType": "table",
         "name": "marker"
       }
     },
     "precheck": [
       {
-        "description": "Row-level security must not hide any row of table \"_prisma\".\"marker\" from the role that runs this command, because this migration copies its rows into \"_prisma\".\"signatures\" and \"_prisma\".\"config\" and then drops it, so a row it cannot read would be lost. A role that owns the table can turn off forced row-level security on it with ALTER TABLE \"_prisma\".\"marker\" NO FORCE ROW LEVEL SECURITY, then run the command. A role that does not own the table can do neither that nor the drop, so run the command as the table's owner, or as a role that bypasses row-level security and also owns the table.",
+        "description": "Row-level security must not hide any row of table \"prisma\".\"marker\" from the role that runs this command, because this migration copies its rows into \"prisma\".\"signatures\" and \"prisma\".\"config\" and then drops it, so a row it cannot read would be lost. A role that owns the table can turn off forced row-level security on it with ALTER TABLE \"prisma\".\"marker\" NO FORCE ROW LEVEL SECURITY, then run the command. A role that does not own the table can do neither that nor the drop, so run the command as the table's owner, or as a role that bypasses row-level security and also owns the table.",
         "sql": "SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)\n  OR (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)\n  OR NOT EXISTS (\n    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n    WHERE n.nspname = $1 AND c.relname = $2 AND c.relrowsecurity\n      AND (c.relforcerowsecurity OR NOT pg_has_role(current_user, c.relowner, 'USAGE'))\n  ) AS \"result\"",
-        "params": ["_prisma", "marker"]
+        "params": ["prisma", "marker"]
       }
     ],
     "execute": [
       {
-        "description": "lock table \"_prisma\".\"marker\" in SHARE mode until the command commits, so that neither its row-level security nor its rows can change before it is dropped",
-        "sql": "LOCK TABLE \"_prisma\".\"marker\" IN SHARE MODE"
+        "description": "lock table \"prisma\".\"marker\" in SHARE mode until the command commits, so that neither its row-level security nor its rows can change before it is dropped",
+        "sql": "LOCK TABLE \"prisma\".\"marker\" IN SHARE MODE"
       },
       {
-        "description": "check again, under the lock, that row-level security hides no row of \"_prisma\".\"marker\", since its owner may have turned it on after the check before this step",
-        "sql": "DO $$\nBEGIN\n  IF NOT ((SELECT rolsuper FROM pg_roles WHERE rolname = current_user)\n  OR (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)\n  OR NOT EXISTS (\n    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n    WHERE n.nspname = '_prisma' AND c.relname = 'marker' AND c.relrowsecurity\n      AND (c.relforcerowsecurity OR NOT pg_has_role(current_user, c.relowner, 'USAGE'))\n  )) THEN\n    RAISE EXCEPTION '%', 'Row-level security must not hide any row of table \"_prisma\".\"marker\" from the role that runs this command, because this migration copies its rows into \"_prisma\".\"signatures\" and \"_prisma\".\"config\" and then drops it, so a row it cannot read would be lost. A role that owns the table can turn off forced row-level security on it with ALTER TABLE \"_prisma\".\"marker\" NO FORCE ROW LEVEL SECURITY, then run the command. A role that does not own the table can do neither that nor the drop, so run the command as the table''s owner, or as a role that bypasses row-level security and also owns the table.';\n  END IF;\nEND\n$$"
+        "description": "check again, under the lock, that row-level security hides no row of \"prisma\".\"marker\", since its owner may have turned it on after the check before this step",
+        "sql": "DO $$\nBEGIN\n  IF NOT ((SELECT rolsuper FROM pg_roles WHERE rolname = current_user)\n  OR (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user)\n  OR NOT EXISTS (\n    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n    WHERE n.nspname = 'prisma' AND c.relname = 'marker' AND c.relrowsecurity\n      AND (c.relforcerowsecurity OR NOT pg_has_role(current_user, c.relowner, 'USAGE'))\n  )) THEN\n    RAISE EXCEPTION '%', 'Row-level security must not hide any row of table \"prisma\".\"marker\" from the role that runs this command, because this migration copies its rows into \"prisma\".\"signatures\" and \"prisma\".\"config\" and then drops it, so a row it cannot read would be lost. A role that owns the table can turn off forced row-level security on it with ALTER TABLE \"prisma\".\"marker\" NO FORCE ROW LEVEL SECURITY, then run the command. A role that does not own the table can do neither that nor the drop, so run the command as the table''s owner, or as a role that bypasses row-level security and also owns the table.';\n  END IF;\nEND\n$$"
       },
       {
-        "description": "copy each row of \"_prisma\".\"marker\" into \"_prisma\".\"signatures\", with its hashes, its invariants and when it was written",
-        "sql": "INSERT INTO \"_prisma\".\"signatures\" (\"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"signed_at\")\nSELECT \"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"updated_at\" FROM \"_prisma\".\"marker\""
+        "description": "copy each row of \"prisma\".\"marker\" into \"prisma\".\"signatures\", with its hashes, its invariants and when it was written",
+        "sql": "INSERT INTO \"prisma\".\"signatures\" (\"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"signed_at\")\nSELECT \"space\", \"core_hash\", \"profile_hash\", \"invariants\", \"updated_at\" FROM \"prisma\".\"marker\""
       },
       {
-        "description": "copy the policies recorded on the application's row of \"_prisma\".\"marker\", when it records them, into \"_prisma\".\"config\"",
-        "sql": "INSERT INTO \"_prisma\".\"config\" (\"policies\")\nSELECT \"meta\" -> 'policies' FROM \"_prisma\".\"marker\"\nWHERE \"space\" = 'app' AND \"meta\" -> 'policies' IS NOT NULL"
+        "description": "copy the policies recorded on the application's row of \"prisma\".\"marker\", when it records them, into \"prisma\".\"config\"",
+        "sql": "INSERT INTO \"prisma\".\"config\" (\"policies\")\nSELECT \"meta\" -> 'policies' FROM \"prisma\".\"marker\"\nWHERE \"space\" = 'app' AND \"meta\" -> 'policies' IS NOT NULL"
       },
       {
-        "description": "drop table \"_prisma\".\"marker\"",
-        "sql": "DROP TABLE \"_prisma\".\"marker\""
+        "description": "drop table \"prisma\".\"marker\"",
+        "sql": "DROP TABLE \"prisma\".\"marker\""
       }
     ],
     "postcheck": [
       {
-        "description": "Table \"_prisma\".\"marker\" must no longer exist once its rows are moved into \"_prisma\".\"signatures\" and \"_prisma\".\"config\".",
+        "description": "Table \"prisma\".\"marker\" must no longer exist once its rows are moved into \"prisma\".\"signatures\" and \"prisma\".\"config\".",
         "sql": "SELECT to_regclass($1) IS NULL AS \"result\"",
-        "params": ["\"_prisma\".\"marker\""]
+        "params": ["\"prisma\".\"marker\""]
       }
     ]
   }

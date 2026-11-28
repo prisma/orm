@@ -1,5 +1,5 @@
 /** The schema the Postgres target keeps Prisma's own tables in, which the first migration of the `_prisma` contract space creates. */
-export const PRISMA_TABLES_SCHEMA = '_prisma';
+export const PRISMA_TABLES_SCHEMA = 'prisma';
 
 /** The schema the release candidates of Prisma 8 kept Prisma's own tables in, which the first migration of the `_prisma` contract space renames to {@link PRISMA_TABLES_SCHEMA}. */
 export const RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA = 'prisma_contract';
@@ -30,7 +30,7 @@ export function prismaTableLocation(table: PrismaTableName): string {
 }
 
 /**
- * Records the database's policies, in the form the framework stores them, as the one row of `_prisma.config`. Its one parameter is that form as JSON text.
+ * Records the database's policies, in the form the framework stores them, as the one row of `prisma.config`. Its one parameter is that form as JSON text.
  */
 export const RECORD_DATABASE_POLICIES_SQL = `INSERT INTO ${qualifiedPrismaTable(PRISMA_TABLE_NAMES.config)} ("policies") VALUES ($1::jsonb)
 ON CONFLICT ("id") DO UPDATE SET "policies" = EXCLUDED."policies"`;
