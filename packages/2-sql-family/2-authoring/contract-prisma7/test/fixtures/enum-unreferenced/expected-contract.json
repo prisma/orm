@@ -39,10 +39,10 @@
   },
   "extensions": {},
   "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "4a0029338760aae52c3580bbe92b898b6e06cb6f4abd7718c49690e000c5257b",
+    "storageHash": "81f19a414addf902b3ae05616f85ffdcef5e2590f16e3e8644a370e9c4b226a1",
     "namespaces": {
       "public": {
         "id": "public",

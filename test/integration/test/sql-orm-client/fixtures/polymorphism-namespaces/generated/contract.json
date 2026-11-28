@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "18654d8be351e94d940c57892ee3d3b92824fc145d7dd67c5f57168eea52c619",
+  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
   "roots": {
     "a.tasks": {
       "model": "Task",
@@ -964,7 +964,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "57d523580fd7db02012c2336ea11f1771db4fd61636d91f6842d586e978ee0c4"
+    "storageHash": "c40bfd7fcee27f09860f7991be5e9d155d7c9290420aea3cd91df08ff44aeef4"
   },
   "capabilities": {
     "postgres": {

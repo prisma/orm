@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "18654d8be351e94d940c57892ee3d3b92824fc145d7dd67c5f57168eea52c619",
+  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
   "roots": {
     "t": {
       "model": "T",
@@ -197,7 +197,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "49a1f9a0daf1fa2e5ffa068d7d25fdac404c6814e7a64f222b6bc7deedf7ba6e"
+    "storageHash": "59901a4b10d5596dc25cb40ad465f7be99b5b26bd5d01b5e8ca52c5eb7861688"
   },
   "capabilities": {
     "postgres": {

@@ -53,7 +53,7 @@ $ pnpm prisma-next migrate --to prod --db $DB --config fixtures/diamond/prisma.c
 3. `pnpm prisma-next migrate --to prod --db <url> --config fixtures/diamond/prisma.config.ts` → PN-CLI-4003 as above.
 
 **References.**
-- Fixture snapshot: [`examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb/contract.json`](examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb/contract.json)
+- Fixture snapshot: [`examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c/contract.json`](examples/prisma-8-demo/fixtures/diamond/migrations/snapshots/11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c/contract.json)
 - Restructure that moved the format: #894
 
 ---

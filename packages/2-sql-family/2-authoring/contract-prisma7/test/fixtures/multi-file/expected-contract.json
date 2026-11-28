@@ -112,10 +112,10 @@
   },
   "extensions": {},
   "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "5e90ba5c58fec493f839d1de539e8d7f3307b9ec59af04591abd9d3dd07dec92",
+    "storageHash": "9af13b216ec981bd6ffdfbbc64bfa9d5152e0480ce26b184afe331d1b7d2d77e",
     "namespaces": {
       "public": {
         "id": "public",

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "18654d8be351e94d940c57892ee3d3b92824fc145d7dd67c5f57168eea52c619",
+  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
   "roots": {
     "auth.notes": {
       "model": "Note",
@@ -367,7 +367,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c0a6ee02605208a600342a3e61d7be2f208ad2b6af4ff4211c079c662dc63018"
+    "storageHash": "a913d711c343ad4f7a29e04a4bd611bee6626ba451658760e04ada22c8b9ccb7"
   },
   "capabilities": {
     "postgres": {

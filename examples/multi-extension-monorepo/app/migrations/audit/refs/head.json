@@ -1,5 +1,5 @@
 {
   "formatVersion": 1,
-  "hash": "a78f4666e0ce078c5ecc67b7b04350c33058008caced8bd6808b2cdc08c43e45",
+  "hash": "34384df24e029562d96040ada8f025268c526e7660ce48913cc4683c3e851cb7",
   "invariants": ["audit:create-audit_event-v1"]
 }

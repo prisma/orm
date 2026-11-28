@@ -17,11 +17,11 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'e30db9dc8a83ba1f4dce91661625e1798be0462def74d4596cfdae1381b62fa7'>;
+  StorageHashBase<'c20464a477e28ea3dcc9a719fd938bf0f68ef4c60592c30650c21c6d1641d76b'>;
 export type ExecutionHash =
-  ExecutionHashBase<'ef43030fdcbceb0b6d4e7d5387e7c25bdbf0acb3677c182c57e436c9adfeeb59'>;
+  ExecutionHashBase<'b38e080211e8431cb8a53219bdf3e7a3f879201d598e7a2ec2cb3be381066f85'>;
 export type ProfileHash =
-  ProfileHashBase<'8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69'>;
+  ProfileHashBase<'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef'>;
 
 export type CodecTypes = MongoCodecTypes;
 

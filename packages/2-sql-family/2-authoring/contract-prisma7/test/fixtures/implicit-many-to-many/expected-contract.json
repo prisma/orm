@@ -380,10 +380,10 @@
   },
   "extensions": {},
   "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "37a7747c45c3b40ebac1a78b96350c7b9d16fe1d03e36d853cfdc63eafc876e0",
+    "storageHash": "40d0924cc37bd20a466eb4f99074e399a4c3a88669c1ae6098004055edb6976b",
     "namespaces": {
       "public": {
         "id": "public",

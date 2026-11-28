@@ -128,10 +128,10 @@ interface ContractHashes {
   readonly profileHash: string;
 }
 
-const POSTGRES_PROFILE_HASH = '18654d8be351e94d940c57892ee3d3b92824fc145d7dd67c5f57168eea52c619';
-const MONGO_PROFILE_HASH = '8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69';
-const SQLITE_PROFILE_HASH = 'e1a41dfc64a304f5b58ec3d267de00969dbb0440228c8b54a2bacda212dff73a';
-const MYSQL_PROFILE_HASH = 'ee8405be69c28f45e79c40c3c7d60135a2860ef72b192ab25d0cbac6cc2d3ca6';
+const POSTGRES_PROFILE_HASH = '8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3';
+const MONGO_PROFILE_HASH = 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef';
+const SQLITE_PROFILE_HASH = 'dd2a155d58023e1cd3f8e5cf9294b69720753dc4cca4e583b9139e1af41a3d51';
+const MYSQL_PROFILE_HASH = 'cac36eaa236ecaf6ef97f94f55dff4f961c92b9a6f3df109dc84798dedcd37c9';
 
 /** The hashes of each starter's contract. A template change that changes a starter's contract changes them. */
 const CELLS: ReadonlyArray<{
@@ -143,8 +143,8 @@ const CELLS: ReadonlyArray<{
     target: 'postgres',
     authoring: 'psl',
     hashes: {
-      storageHash: '2291d86bb5a03397fc1be7e3082cf69d683f9fadd85cfa96de8da701dce20e39',
-      executionHash: '9cff59780b7c673f5ee513c956d8d060bf403ba1c536c660f78704521ed5b4a9',
+      storageHash: 'de0326a8209b6a1a2663b6c532079b8e86f21dae6728979fa9cb63826a867b5e',
+      executionHash: '0088c17d621b020e0cc8901da283a90c4aafcd616a9f7a4974e3d38b2f989d91',
       profileHash: POSTGRES_PROFILE_HASH,
     },
   },
@@ -152,8 +152,8 @@ const CELLS: ReadonlyArray<{
     target: 'postgres',
     authoring: 'typescript',
     hashes: {
-      storageHash: 'f0904497fbf22810445721e4f023981d03a691ab167b98ad1670fe8db0bf5c16',
-      executionHash: '8a230035c801786beda6062a49558130a032fcd4442eaf124c363df2cd1eaa77',
+      storageHash: '4b0181fbecbb141487e7792f2e7847e74435b9572d8ece9baf90e66e6c8ff265',
+      executionHash: '40a5d1f3d3730abcc94167584bbc880fde05d9d1401086dd30d8e779e644b0c7',
       profileHash: POSTGRES_PROFILE_HASH,
     },
   },
@@ -161,7 +161,7 @@ const CELLS: ReadonlyArray<{
     target: 'mongo',
     authoring: 'psl',
     hashes: {
-      storageHash: 'dbcd7e612c8991f8dc34ad93dc862643eff97cfe61d0f112f55cd4857ff6982e',
+      storageHash: '59a02aaa1b17af18da9827b9abd6e84e2f1ca0bae0056c8a9b1115d90d367ca9',
       profileHash: MONGO_PROFILE_HASH,
     },
   },
@@ -169,7 +169,7 @@ const CELLS: ReadonlyArray<{
     target: 'mongo',
     authoring: 'typescript',
     hashes: {
-      storageHash: '31995de9d9e436c7bd523a346597b1d6a6f7bbca947a66c0cca558d42dcab037',
+      storageHash: '4de0cc36761f793d1163bd29ba299cde56380cb4c02b4f943edf1796c877e903',
       profileHash: MONGO_PROFILE_HASH,
     },
   },
@@ -177,8 +177,8 @@ const CELLS: ReadonlyArray<{
     target: 'sqlite',
     authoring: 'psl',
     hashes: {
-      storageHash: 'c880a71b373304bad573a37199c7724238390cb194f375b1ec178660c6fbe303',
-      executionHash: 'f02c7dd2d8b80559c46f3ec6b3ee7a76566ab2a5ed3e5442478441fed05a1e8f',
+      storageHash: '5f01bdf8e242448a114e05c2fe2e5d7d39add19c8c0cfb9257d319f08a0b86c7',
+      executionHash: 'e896a1b1e3c931b4091430b26fe7719bfe41520e8f1b3b1fa3e58ae9298d6b19',
       profileHash: SQLITE_PROFILE_HASH,
     },
   },
@@ -186,8 +186,8 @@ const CELLS: ReadonlyArray<{
     target: 'sqlite',
     authoring: 'typescript',
     hashes: {
-      storageHash: '7c854047a8a888412230755fbe3f9edbfd9cb5099332f4f88f87c2f32b7a8d2e',
-      executionHash: '01ccf09871aaa5f48234a0113287cab9ed4896e14fe3bd9bd3807fe49976a8aa',
+      storageHash: '7edbc98c9bd34222d60fa4d3e50d57f9b593eb2fdf552ed960746662ad1c386f',
+      executionHash: '2e6b2d12b2dc17d6a7311d5adb0d9749e46ca8dbc64b111c860a3b50db3e4490',
       profileHash: SQLITE_PROFILE_HASH,
     },
   },
@@ -195,8 +195,8 @@ const CELLS: ReadonlyArray<{
     target: 'mysql',
     authoring: 'psl',
     hashes: {
-      storageHash: 'b023d25fa8d3f20c3fa36c03dea388403623d3a438567701dc72e82cc0a63f3a',
-      executionHash: 'bb6011974d46754c0023e978f782fd5895592f78ae2f841901ce88b25f3660f4',
+      storageHash: '69f96008cfede7ba79a753d8a54f534aa01d15c3a56daf7e763c895855cc9199',
+      executionHash: 'e896a1b1e3c931b4091430b26fe7719bfe41520e8f1b3b1fa3e58ae9298d6b19',
       profileHash: MYSQL_PROFILE_HASH,
     },
   },
@@ -204,8 +204,8 @@ const CELLS: ReadonlyArray<{
     target: 'mysql',
     authoring: 'typescript',
     hashes: {
-      storageHash: '7f068c4653abe214b732a3cd33430f8c45659da1163b7b080b2a75b9ab5769db',
-      executionHash: '46e6861fd2112d201964231c2434341b3f07e749cd86dc4648358c9191d3eecf',
+      storageHash: '80589494705fcc70ba98bf07d0decbe6faa06988ef8d452729586da4546d7dcf',
+      executionHash: '2e6b2d12b2dc17d6a7311d5adb0d9749e46ca8dbc64b111c860a3b50db3e4490',
       profileHash: MYSQL_PROFILE_HASH,
     },
   },

@@ -23,10 +23,10 @@ import type {
 } from '@internal/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'0b9d23238b60d4cc22403da8f4ba0fe53638b9c3cf125f8e07313fd0494a0520'>;
+  StorageHashBase<'3567bcb0f3158c2ccc8a3fd82744b776f2f3e6096ff70e4f15c5fbfcf07174ed'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'e2405a89956ec126f943d6f407865e58297711d231a76e0b85ba1743293a4e04'>;
+  ProfileHashBase<'03b0e04e87230b3b07a4889221c39cd52b272343be5790ce0ef5ba827fdf60c1'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;

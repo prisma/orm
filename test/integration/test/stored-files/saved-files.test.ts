@@ -59,8 +59,8 @@ const upgrade = 'test/integration/test/upgrade-instructions';
 const snapshotFiles = (hashes: readonly string[]) =>
   hashes.map((hash) => `migrations/snapshots/${hash}/contract.json`);
 const telemetrySnapshots = snapshotFiles([
-  '293361018b39f7c997459413d43e9b68895a39d39cffa42200f831f7e77c717a',
-  '63d3e6e892a4f2d8a1cbd6887aad9111841663597f16f92a1bd5e4f6069785c1',
+  'c362aaaae16293f5176500fddf88b9f7b9e44755cf853f235b682e9a1ccd4eaf',
+  'f8cf5ef0c56e27d5cb0245a1f69c315ae41e90e54e5db7c2ac38eca8f5affd6c',
 ]);
 const telemetrySnapshotsBeforeTheHashScript = snapshotFiles([
   '269d0430c7c70fa502e75feb52d9219c0339daa041c6cc9fb4ecb5ad8d0373b6',

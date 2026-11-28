@@ -243,10 +243,10 @@
   },
   "extensions": {},
   "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "a81dd1cd7cef55852ca4bcfedc5fffee57fe9844369f76ac43acfea0de9a2a63",
+    "storageHash": "24d11cd4875fcdc82a3d9c7eee5fa49514761e43c1b61691e3fb6d96da131f6d",
     "namespaces": {
       "public": {
         "id": "public",

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S node
 import { Migration, MigrationCLI } from '@internal/target-postgres/migration';
-import type { Contract as End } from '../snapshots/d2c19e6a88b5b89e23e8ce4863844d40813bcf7712509e631d7cd29d405af27b/contract';
-import endContract from '../snapshots/d2c19e6a88b5b89e23e8ce4863844d40813bcf7712509e631d7cd29d405af27b/contract.json' with {
+import type { Contract as End } from '../snapshots/ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd/contract';
+import endContract from '../snapshots/ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd/contract.json' with {
   type: 'json',
 };
 

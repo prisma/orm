@@ -16,10 +16,10 @@ import type {
 } from '@prisma/orm-sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'67d8af75b82b2582b9d1482c875640a8e41af3c6aae1b3733bd49a2dea8b2cb3'>;
+  StorageHashBase<'2603d3851793833097fa6301b5be02318b16e7062b98fd51003e8b28f9731bf5'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'e1a41dfc64a304f5b58ec3d267de00969dbb0440228c8b54a2bacda212dff73a'>;
+  ProfileHashBase<'dd2a155d58023e1cd3f8e5cf9294b69720753dc4cca4e583b9139e1af41a3d51'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;

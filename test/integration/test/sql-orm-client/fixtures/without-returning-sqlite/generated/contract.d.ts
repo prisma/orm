@@ -16,10 +16,10 @@ import type {
 } from '@internal/sqlite/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'fab2f3bd9d1635bf6d1b63d41459150e0eec1378080cb0c19e9a5cd3874a5bde'>;
+  StorageHashBase<'b6b9f4abfaa25e947cc92f255143367b84ef55e06a028d64a669534607ed995b'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'e7debde2409bac5e63af349ff6787bbf01ec56a9876d92891cb0c141dfafe0ba'>;
+  ProfileHashBase<'956ac01c11335e59d53e488eacfbca204ba23f67eaa213407a13c1789b6aa583'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;

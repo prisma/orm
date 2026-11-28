@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "cded9e4c77bd39bceab02005e0fb94c0736214e68fae4aa78d0f28a88af48b40",
+  "profileHash": "c3483ba68e8af9068aea308859bd7debbb14627613939c36c6b7dca467d50563",
   "roots": {
     "event": {
       "model": "Event",
@@ -248,7 +248,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fb08c3c4d4d39330d1f2d743507dd0c193d76f23d072b2defbf0336e5510fb6c"
+    "storageHash": "b7cfa6beb3aaa7f6152d7293f107cd988f58c37328d5d1876d19168ecac38cc6"
   },
   "capabilities": {
     "postgres": {

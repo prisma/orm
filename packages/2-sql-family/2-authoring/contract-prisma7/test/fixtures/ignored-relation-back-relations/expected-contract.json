@@ -144,10 +144,10 @@
   },
   "extensions": {},
   "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "add0534ce4d3b862b1ae818caeb873446ccc542e719d4fe6d4bce5a3dc3a79bf",
+    "storageHash": "630a84ac632a21e759e157afdf76beff666bf87de9ed064d28bb885af761914b",
     "namespaces": {
       "public": {
         "id": "public",

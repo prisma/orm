@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "roots": {
     "posts": {
       "model": "Post",
@@ -605,7 +605,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "fe0a449a1b2761d21173fa268ddb1d8419ff9bce3c903d42fdb899dd649addaf"
+    "storageHash": "0bdabe5efcfcc3f3c1d11c2f1a72372996d5c0533006d48c76fd43f3f0db1e5d"
   },
   "capabilities": {},
   "extensions": {},

@@ -8,8 +8,8 @@ import {
   sql,
   unique,
 } from '@prisma/orm-mariadb/migration';
-import type { Contract as End } from '../../snapshots/80adf21b93f914ac642ac9894d480c41403cca7d5e38c9dc2379796c918d1467/contract';
-import endContract from '../../snapshots/80adf21b93f914ac642ac9894d480c41403cca7d5e38c9dc2379796c918d1467/contract.json' with {
+import type { Contract as End } from '../../snapshots/747829400a56bd19d6adad66b1c6fef0593f650b96a9198e024ae8e97416092b/contract';
+import endContract from '../../snapshots/747829400a56bd19d6adad66b1c6fef0593f650b96a9198e024ae8e97416092b/contract.json' with {
   type: 'json',
 };
 

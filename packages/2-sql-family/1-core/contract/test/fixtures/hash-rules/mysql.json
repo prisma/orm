@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "bbed4a8a3ca809c6b70154a0eccd13351c38e39386cf820a33c7fbca88a16c42",
+  "profileHash": "fd54fa57a0b14408a15b6e59a6c645038433035cb26cf7a7b2ae967d9fb4d0fd",
   "roots": {
     "Post": {
       "model": "Post",
@@ -271,7 +271,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "73a74ebec7b2307f44dddf78f7d8932c27656351f9769f15254ecbfd91112607"
+    "storageHash": "ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415"
   },
   "capabilities": {
     "sql": {

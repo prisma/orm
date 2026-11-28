@@ -8,8 +8,8 @@ import {
   sql,
   unique,
 } from '@prisma/orm-mysql/migration';
-import type { Contract as End } from '../../snapshots/73a74ebec7b2307f44dddf78f7d8932c27656351f9769f15254ecbfd91112607/contract';
-import endContract from '../../snapshots/73a74ebec7b2307f44dddf78f7d8932c27656351f9769f15254ecbfd91112607/contract.json' with {
+import type { Contract as End } from '../../snapshots/ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415/contract';
+import endContract from '../../snapshots/ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415/contract.json' with {
   type: 'json',
 };
 

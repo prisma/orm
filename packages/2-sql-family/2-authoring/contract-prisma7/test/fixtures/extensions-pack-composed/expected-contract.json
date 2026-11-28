@@ -47,10 +47,10 @@
     }
   },
   "capabilities": {},
-  "profileHash": "ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "091d0544d66a5717fdb9008a63b1412960dce78bf56ad81f2ef92edc9bff2fad",
+    "storageHash": "ff57602576a6af8966126d934bfa1f2089fdde204c4c833c5d741a58499c9f55",
     "namespaces": {
       "public": {
         "id": "public",
