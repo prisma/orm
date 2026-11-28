@@ -49,7 +49,7 @@ database {
 
 ## How it is evaluated
 
-The interpreter cannot evaluate a version: which capabilities PostgreSQL 17 provides is the target's knowledge. So it does not. The contract source provider is already given the target by the facade. The facade gives it one more thing: a function from `{ databaseVersion, capabilities }` to a resolved capability list, which for PostgreSQL is `postgresContractCapabilities`. The interpreter reads the block as syntax, hands its values to that function, and gets back the list it already works with.
+The interpreter cannot evaluate a version: which capabilities PostgreSQL 17 provides is the target's knowledge. So it does not. The contract source provider is already given the target by the facade. The facade gives it one more thing: a function from `{ databaseVersion, capabilities }` to a resolved capability list, which for PostgreSQL is `postgresRequiredCapabilities`. The interpreter reads the block as syntax, hands its values to that function, and gets back the list it already works with.
 
 - The interpreter still receives one capability list and never interprets a version.
 - A version the target does not support is reported at the block's position in the file, with the target's own message.

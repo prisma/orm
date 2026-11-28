@@ -284,7 +284,7 @@ function rewriteContractSnapshotSpecifiers(source, snapshotsImportPath, toHash, 
  * Build the TypeScript source for the temporary regen config.
  *
  * For mongo chains the override uses `mongoContract(schemaPath, { target })`.
- * For sql chains it uses `prismaContract(schemaPath, { target, createNamespace, capabilities })`
+ * For sql chains it uses `prismaContract(schemaPath, { target, createNamespace, requiredCapabilities })`
  * with the capabilities of PostgreSQL 18, which every example states — the same options the
  * postgres `defineConfig` helper passes — so the emitted contract is identical in shape to what
  * the real config would produce.
@@ -306,7 +306,7 @@ function buildTempConfigSource(schemaSrc, realConfigAbsPath, contractFamily) {
       `import { prismaContract } from '${sqlContractPslProvider}';\n` +
       `import postgresPackRef from '${targetPostgresPack}';\n` +
       `import { postgresCreateNamespace } from '${targetPostgresTypes}';\n` +
-      `import { postgres18, postgresContractCapabilities, postgresDriver } from '${postgresConfig}';\n` +
+      `import { postgres18, postgresDriver, postgresRequiredCapabilities } from '${postgresConfig}';\n` +
       `import realConfig from '${realConfigAbsPath}';\n\n` +
       'export default definePrismaConfig({\n' +
       '  orm: defineConfig({\n' +
@@ -315,7 +315,7 @@ function buildTempConfigSource(schemaSrc, realConfigAbsPath, contractFamily) {
       `      ...prismaContract('${schemaSrc}', {\n` +
       '        target: postgresPackRef,\n' +
       '        createNamespace: postgresCreateNamespace,\n' +
-      '        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),\n' +
+      '        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),\n' +
       '      }),\n' +
       '      typesModule: realConfig.orm.contract.typesModule,\n' +
       '    },\n' +
