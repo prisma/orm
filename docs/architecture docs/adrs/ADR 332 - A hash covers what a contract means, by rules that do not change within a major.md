@@ -17,7 +17,7 @@ The storage hash of a contract is the SHA-256 of exactly this, canonicalized:
 }
 ```
 
-The profile hash covers `target`, `targetFamily` and the contract's `capabilities`; the execution hash covers `target`, `targetFamily` and `execution`. Nothing else enters any of them.
+The profile hash covers `target`, `targetFamily` and the contract's `requiredCapabilities`; the execution hash covers `target`, `targetFamily` and `execution`. Nothing else enters any of them.
 
 A team on `8.0.0` emits a contract and migrates a database. On `8.4`, with the same contract source and the same configuration, `prisma contract emit` writes the same `storageHash` and the same `profileHash`, the database's marker still matches, and every migration still connects to the one before it.
 
@@ -28,10 +28,10 @@ A team on `8.0.0` emits a contract and migrates a database. On `8.4`, with the s
 | Hash | Covers | Identifies |
 | --- | --- | --- |
 | Storage hash | `targetFamily`, `target`, `storage` | Which contract a database matches; the ends of each migration; the name of each snapshot |
-| Profile hash | `targetFamily`, `target`, `capabilities` | The capabilities a contract requires |
+| Profile hash | `targetFamily`, `target`, `requiredCapabilities` | The capabilities a contract requires |
 | Execution hash | `targetFamily`, `target`, `execution` | The execution defaults a contract carries |
 
-In every family the profile hash covers the contract's `capabilities` section: the capabilities the contract requires of the database and the connection. Two contracts that require different capabilities have different profile hashes, so the profile hash a database's marker records names the capabilities the database was signed for.
+In every family the profile hash covers the contract's `requiredCapabilities` section: the capabilities the contract requires of the database and the connection. Two contracts that require different capabilities have different profile hashes, so the profile hash a database's marker records names the capabilities the database was signed for.
 
 A hash covers the sections named above and nothing else in the file, so the file's `formatVersion` ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)) is not an input. Where a hash is checked against a stored contract, such as a snapshot or the contract an extension package ships, the stored section is put into the family's normal form and hashed. A stored section in an earlier format version that lays it out differently is first converted to the newest layout, so that the same contract written in two format versions has the same hashes.
 

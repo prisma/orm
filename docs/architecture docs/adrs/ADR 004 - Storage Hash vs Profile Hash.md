@@ -13,7 +13,7 @@
 
 - Split hashing into two layers
 - **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section plus target headers
-- **profileHash (pinned)**: a deterministic hash of the contract’s declared capability requirements (`capabilities`) plus target headers
+- **profileHash (pinned)**: a deterministic hash of the contract’s declared capability requirements (`requiredCapabilities`) plus target headers
 - Store both in artifacts and in the database marker
 - Use storageHash for applicability of migrations and plan verification
 - Use profileHash to enforce capability parity with the database marker; runtime compares equality to the marker, not a freshly computed runtime profile
@@ -29,7 +29,7 @@
 - `target`
 - `storage`
 
-It intentionally excludes `models`, `relations`, `capabilities`, and `meta`, and the *content* of `extensions`. The canonicalized object always carries an `extensions` key (an empty object when no extension contributes), so the key itself is part of the hashed bytes even though extension content never contributes.
+It intentionally excludes `models`, `relations`, `requiredCapabilities`, and `meta`, and the *content* of `extensions`. The canonicalized object always carries an `extensions` key (an empty object when no extension contributes), so the key itself is part of the hashed bytes even though extension content never contributes.
 
 ### What contributes to profileHash
 
@@ -38,7 +38,7 @@ It intentionally excludes `models`, `relations`, `capabilities`, and `meta`, and
 - `schemaVersion`
 - `targetFamily`
 - `target`
-- `capabilities`
+- `requiredCapabilities`
 
 It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the *content* of `extensions` (the empty `extensions` key is present in the canonical form, as above).
 
