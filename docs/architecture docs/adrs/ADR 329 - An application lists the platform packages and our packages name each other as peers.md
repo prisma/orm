@@ -70,6 +70,7 @@ With both rules in place, the application's own list is where every copy comes f
   | `@prisma/orm-toolchain` | Everything that runs while developing and building: the code behind the `prisma orm` commands, the config loader, the generator of typed files. A facade's and an extension's config entrypoints use it. |
 
 - **Extension:** an optional package that adds data types or operations for one database. `@prisma/orm-extension-pgvector` adds vector search to PostgreSQL.
+- **The `prisma` command-line tool and its engine, `@prisma/cli-engine`:** published from another repository. The application lists the tool, and the tool brings the engine; see [below](#the-prisma-command-line-tool).
 - **Library integration:** a package that connects another library to Prisma, such as `@prisma/orm-better-auth`. Every rule here for an extension also holds for a library integration.
 
 "Our packages" means all of these. Application code imports only from the facade and the extensions:
@@ -198,7 +199,7 @@ The decision for the tool:
 
   The application's own toolchain names the engine as a peer dependency, at the exact version its release was built with, and imports it when it reads the config. It finds the copy the tool brings: npm, pnpm and Bun install the peer themselves or reach the tool's copy, and Yarn's `node_modules` mode places the tool's copy where the toolchain looks. When the tool and the toolchain come from releases that name different engine versions, the two copies still work together on the config, because the toolchain's config reader recognises a config by a plain `$prismaConfig` key and not by which copy made it.
 
-  This has two costs under Yarn. Every install reports that the application does not provide `@prisma/cli-engine` to `@prisma/orm-toolchain`. That report is expected, and adding the line would bring back the line that falls behind. And in Yarn's Plug'n'Play mode a package can load only what it or its parent lists, so the toolchain cannot reach the engine. No `prisma.config.ts` loads under Plug'n'Play today, with either import, so the `prisma` commands do not work there in any case; a program that loads the toolchain's config reader itself, such as the Vite plugin, needs the application to list the engine under Plug'n'Play.
+  This has two costs under Yarn. Every install reports that the application does not provide `@prisma/cli-engine` to `@prisma/orm-toolchain`. That report is expected, and adding the line would bring back the line that falls behind. And in Yarn's Plug'n'Play mode a package can load only what it or its parent lists, so the toolchain cannot reach the engine. That costs nothing today, because no `prisma.config.ts` loads under Plug'n'Play with either import: the config reader resolves the file's imports in a way that finds none of the `import`-only entrypoints of `prisma` and the engine. Whoever makes configs load under Plug'n'Play has to make the engine reachable too.
 
 ## Consequences
 

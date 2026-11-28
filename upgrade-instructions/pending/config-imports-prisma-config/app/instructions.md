@@ -13,7 +13,7 @@ changes:
 
 ## `config-imports-prisma-config`
 
-`prisma orm init` used to write `import { definePrismaConfig } from '@prisma/cli-engine';` into `prisma.config.ts` and add `@prisma/cli-engine` to `devDependencies`. The `prisma` command runs on one exact version of that engine and depends on it at that version. The `prisma` package also exports `definePrismaConfig` from `prisma/config`, re-exported from that same engine. Importing it from there means the config is made by the engine the command runs. A line of the application's own for the engine can name another version after an update, for example when the package manager saves it as a caret range. So `init` now writes the `prisma/config` import and lists no engine.
+`prisma orm init` used to write `import { definePrismaConfig } from '@prisma/cli-engine';` into `prisma.config.ts` and add `@prisma/cli-engine` to `devDependencies`. The `prisma` command runs on one exact version of that engine and depends on it at that version. The `prisma` package also exports `definePrismaConfig` from `prisma/config`, re-exported from that same engine. Importing it from there means the config is made by the engine the command runs. A line of the application's own for the engine stays where it was written while each release of `prisma` and the ORM toolchain names a new exact engine version. Once they move on, npm refuses to install the project (`ERESOLVE`), and pnpm installs it with the toolchain running on the old engine. So `init` now writes the `prisma/config` import and lists no engine.
 
 Do this in each project whose `package.json` lists the `prisma` package, the one that provides the `prisma` command. `prisma` exports `prisma/config` from `8.0.0-rc.9` on; update `prisma` first if the project has an earlier version.
 
@@ -29,4 +29,4 @@ import { definePrismaConfig } from 'prisma/config';
 
 Nothing else in the config changes, and `prisma contract emit` produces the same files.
 
-Under Yarn, install now reports that the project does not provide `@prisma/cli-engine` to `@prisma/orm-toolchain`. That is expected: the toolchain uses the copy `prisma` brings. Under Yarn Plug'n'Play, keep the line if the project loads the config through the Vite plugin or runs `auth generate` from `@prisma/orm-better-auth`, because Plug'n'Play lets the toolchain load only what it or the project lists.
+Under Yarn, install now reports that the project does not provide `@prisma/cli-engine` to `@prisma/orm-toolchain`. That is expected: the toolchain uses the copy `prisma` brings. Under Yarn Plug'n'Play no `prisma.config.ts` loads today, with either import, so this step changes nothing there.
