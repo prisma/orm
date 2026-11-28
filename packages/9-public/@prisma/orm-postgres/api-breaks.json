@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1425c39b58424f87",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -212,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23ad978bb2ee1eba",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -230,7 +230,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "adba5e4b1f85ceaf",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -241,15 +241,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal validate-contract entry is removed; an extension imports ea_validatePostgresContract from ./static."
-  },
-  {
-    "path": "./internal/validate-contract",
-    "export": "validatePostgresContract",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1efcee2443ccfe47",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./migration-tools/contract-snapshot-store",
@@ -266,7 +257,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "58fe8505089d01a7",
+    "fingerprint": "7583d6d11c89fb06",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -275,7 +266,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "937aa836066b65a6",
+    "fingerprint": "13be28717ac94a57",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -311,7 +302,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bcb7bc3336efed49",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "Renamed to Ea_PostgresRuntimeImpl, an Early Access name, because only an extension subclasses it; an extension imports Ea_PostgresRuntimeImpl from ./runtime. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -320,7 +311,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bcb7bc3336efed49",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "Renamed to Ea_PostgresRuntimeImpl, an Early Access name, because only an extension subclasses it; an extension imports Ea_PostgresRuntimeImpl from ./runtime. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -329,7 +320,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bcb7bc3336efed49",
+    "fingerprint": "e3b0c44298fc1c14",
     "reason": "Renamed to Ea_PostgresRuntimeImpl, an Early Access name, because only an extension subclasses it; an extension imports Ea_PostgresRuntimeImpl from ./runtime. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -347,7 +338,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13faae1b0b37919d",
+    "fingerprint": "9bcf0070c7e74b8a",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -356,7 +347,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ca948a95548a4d59",
+    "fingerprint": "72fe8c315cc8b113",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -365,7 +356,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6237efd14cc0de51",
+    "fingerprint": "4ad1a8ff61bb4db8",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -401,7 +392,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0fe0d8dfaa983463",
+    "fingerprint": "9e8d7465f17831c0",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -410,7 +401,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23ad978bb2ee1eba",
+    "fingerprint": "3afab01cf706deb8",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   }
 ]

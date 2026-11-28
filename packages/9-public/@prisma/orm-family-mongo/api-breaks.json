@@ -50,7 +50,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "389234f4ae4d06fb",
+    "fingerprint": "982c1837187b3f1e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -68,7 +68,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3d4c70a5f41ba61c",
+    "fingerprint": "94b08dbb429010d3",
     "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185)."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ec3819159a960fe",
+    "fingerprint": "535c28963d7a7cb3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -95,7 +95,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3b80e34d6af4bd40",
+    "fingerprint": "2ac21315547d6943",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -104,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bf79c620692fa81e",
+    "fingerprint": "1de3f9c080f63ca5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -113,7 +113,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "389234f4ae4d06fb",
+    "fingerprint": "982c1837187b3f1e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3d4c70a5f41ba61c",
+    "fingerprint": "94b08dbb429010d3",
     "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185)."
   },
   {
@@ -149,7 +149,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ec3819159a960fe",
+    "fingerprint": "535c28963d7a7cb3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -158,7 +158,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3b80e34d6af4bd40",
+    "fingerprint": "2ac21315547d6943",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -167,7 +167,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bf79c620692fa81e",
+    "fingerprint": "1de3f9c080f63ca5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a2832d5a039d131e",
+    "fingerprint": "9fc4e380268046bb",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -212,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "850f3da532fe6d5a",
+    "fingerprint": "a47fb4f6314e408b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -221,7 +221,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870dbe8fca838792",
+    "fingerprint": "9eb4a6e69e42a904",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -230,7 +230,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0d4d45f46ef79b86",
+    "fingerprint": "00989b26b2bbd0f4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -248,7 +248,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "70320a9c21586364",
+    "fingerprint": "722de9710fc5a33c",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -257,7 +257,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4637e69cefeef747",
+    "fingerprint": "943955a5d5a8903a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -266,7 +266,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f1eb7d9899548fbe",
+    "fingerprint": "e870044c0baf4853",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -284,7 +284,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "be4ac030fe0d1685",
+    "fingerprint": "a8de26fcc3f22171",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -293,7 +293,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a6e8863e3332e847",
+    "fingerprint": "d3a1e7ac29ea5191",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -302,7 +302,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0c7b1182569917b1",
+    "fingerprint": "f273fcf0d7ade919",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -311,7 +311,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9e7e098b81129200",
+    "fingerprint": "43c9f1e1c6e8407b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -320,7 +320,7 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "876ba42b3c806714",
+    "fingerprint": "716d174f116e7fe3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -329,7 +329,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "876ba42b3c806714",
+    "fingerprint": "716d174f116e7fe3",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -338,7 +338,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "876ba42b3c806714",
+    "fingerprint": "716d174f116e7fe3",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -347,7 +347,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac62faf8791a8e7c",
+    "fingerprint": "5adfcfa27c7ca93c",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -356,7 +356,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac62faf8791a8e7c",
+    "fingerprint": "5adfcfa27c7ca93c",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -365,7 +365,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870dbe8fca838792",
+    "fingerprint": "9eb4a6e69e42a904",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -374,7 +374,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870dbe8fca838792",
+    "fingerprint": "9eb4a6e69e42a904",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -383,7 +383,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fefbc14ceb5302a",
+    "fingerprint": "bb733234e2a1e7fe",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -392,7 +392,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fefbc14ceb5302a",
+    "fingerprint": "bb733234e2a1e7fe",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -401,7 +401,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f65b93763bae9055",
+    "fingerprint": "f62d658b01919f24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -410,7 +410,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f65b93763bae9055",
+    "fingerprint": "f62d658b01919f24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -419,7 +419,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f65b93763bae9055",
+    "fingerprint": "f62d658b01919f24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -428,7 +428,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "93806fc0729d598f",
+    "fingerprint": "5f55d06272c506d5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -437,7 +437,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dca2823440f60bb2",
+    "fingerprint": "724f217558191293",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -446,7 +446,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4637e69cefeef747",
+    "fingerprint": "943955a5d5a8903a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -455,7 +455,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f1eb7d9899548fbe",
+    "fingerprint": "e870044c0baf4853",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -473,7 +473,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f65b93763bae9055",
+    "fingerprint": "f62d658b01919f24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -482,7 +482,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f65b93763bae9055",
+    "fingerprint": "f62d658b01919f24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -491,7 +491,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f65b93763bae9055",
+    "fingerprint": "f62d658b01919f24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -500,7 +500,7 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "876ba42b3c806714",
+    "fingerprint": "716d174f116e7fe3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -509,7 +509,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "876ba42b3c806714",
+    "fingerprint": "716d174f116e7fe3",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -518,7 +518,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "876ba42b3c806714",
+    "fingerprint": "716d174f116e7fe3",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -527,7 +527,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac62faf8791a8e7c",
+    "fingerprint": "5adfcfa27c7ca93c",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -536,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac62faf8791a8e7c",
+    "fingerprint": "5adfcfa27c7ca93c",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -545,7 +545,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870dbe8fca838792",
+    "fingerprint": "9eb4a6e69e42a904",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -554,7 +554,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870dbe8fca838792",
+    "fingerprint": "9eb4a6e69e42a904",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -563,7 +563,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "70320a9c21586364",
+    "fingerprint": "722de9710fc5a33c",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -572,7 +572,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "be4ac030fe0d1685",
+    "fingerprint": "a8de26fcc3f22171",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -581,7 +581,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a6e8863e3332e847",
+    "fingerprint": "d3a1e7ac29ea5191",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -590,7 +590,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0c7b1182569917b1",
+    "fingerprint": "f273fcf0d7ade919",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -599,7 +599,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9e7e098b81129200",
+    "fingerprint": "43c9f1e1c6e8407b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -608,7 +608,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fefbc14ceb5302a",
+    "fingerprint": "bb733234e2a1e7fe",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -617,7 +617,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fefbc14ceb5302a",
+    "fingerprint": "bb733234e2a1e7fe",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -626,7 +626,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "93806fc0729d598f",
+    "fingerprint": "5f55d06272c506d5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -635,7 +635,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dca2823440f60bb2",
+    "fingerprint": "724f217558191293",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -644,7 +644,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "832e1064516da412",
+    "fingerprint": "08978e1ceaf06044",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -653,7 +653,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef1ffdf564af95d9",
+    "fingerprint": "29c9e5544f49bf73",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -662,7 +662,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "747f42129b773814",
+    "fingerprint": "60678ce14484b237",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -671,7 +671,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01c49aca6ef52af3",
+    "fingerprint": "74133a45464349ee",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -680,7 +680,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01c49aca6ef52af3",
+    "fingerprint": "74133a45464349ee",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -689,7 +689,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8cd95db529cb9f2f",
+    "fingerprint": "285a76bbd91ad26c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -698,7 +698,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8cd95db529cb9f2f",
+    "fingerprint": "285a76bbd91ad26c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -707,7 +707,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "252f0b7fac7d7e59",
+    "fingerprint": "8221dbb7ea2acc68",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -716,7 +716,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "252f0b7fac7d7e59",
+    "fingerprint": "8221dbb7ea2acc68",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -725,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f898b42b3b93f13b",
+    "fingerprint": "a22c2d6c994d3361",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -734,7 +734,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "953eed001d8468f6",
+    "fingerprint": "5a8a5742d0335250",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -743,7 +743,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "953eed001d8468f6",
+    "fingerprint": "5a8a5742d0335250",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -752,7 +752,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7bf9e8ed3be4cc4b",
+    "fingerprint": "b1b27523e8456e62",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -761,7 +761,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2265489e6404cc2a",
+    "fingerprint": "f3fddee26aa84067",
     "reason": "Not a break for code written for 8.0.0-rc.25, which still compiles. prisma/orm#31192 gives RawAggregateCommand optional bypassDocumentValidation and collation properties, and RawDeleteManyCommand an optional collation property and options argument. Both classes are exported from ./query-ast and ./query-ast/execution, and the change only adds optional members. The return type of the prepare method of the runtime it returns, MongoPreparedFor, is a conditional type that tests the plan's command type against unions of the command classes. TypeScript relates two such conditional types only when the types they test against are identical, and the release's classes and this build's now differ, so the comparison reports a break. A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -770,7 +770,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01c49aca6ef52af3",
+    "fingerprint": "74133a45464349ee",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -779,7 +779,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b8f3ea53546ce9a8",
+    "fingerprint": "5da4aaf32f4355d6",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -790,5 +790,95 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ecad7e8954d8be79",
     "reason": "Not a break for code written for 8.0.0-rc.25, which still compiles. prisma/orm#31192 gives RawAggregateCommand optional bypassDocumentValidation and collation properties, and RawDeleteManyCommand an optional collation property and options argument. Both classes are exported from ./query-ast and ./query-ast/execution, and the change only adds optional members. The return type of its prepare method, MongoPreparedFor, is a conditional type that tests the plan's command type against unions of the command classes. TypeScript relates two such conditional types only when the types they test against are identical, and the release's classes and this build's now differ, so the comparison reports a break."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0de869d01acca571",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3f2533968c4b2cd1",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0de869d01acca571",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3f2533968c4b2cd1",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoExecutionStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a5bd6677c360dc9f",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoExecutionStackWithDriver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d5f0d9d616c326af",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntimeAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f5259eeeb47191eb",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoExecutionStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0a419547246e59a",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "createContractAuthoringHelpers",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eb08a0636d18dee1",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "createContractAuthoringHelpers",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eb08a0636d18dee1",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension\u2019s capabilities to the contract."
   }
 ]
