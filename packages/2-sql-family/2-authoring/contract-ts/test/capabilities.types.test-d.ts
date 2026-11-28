@@ -23,12 +23,8 @@ declare const adapter: {
   };
 };
 declare const first: Omit<ExtensionPackRef<'sql', 'postgres'>, 'capabilities'> & {
-  readonly capabilities: { readonly ext: { readonly agreed: true; readonly disputed: true } };
-};
-declare const second: Omit<ExtensionPackRef<'sql', 'postgres'>, 'capabilities'> & {
   readonly capabilities: {
-    readonly ext: { readonly agreed: true; readonly disputed: false };
-    readonly sql: { readonly fromAdapter: false };
+    readonly sql: { readonly fromAdapter: false; readonly fromExtension: true };
   };
 };
 
@@ -36,16 +32,13 @@ type Capabilities = SqlContractResult<{
   readonly family: typeof family;
   readonly target: typeof target;
   readonly adapter: typeof adapter;
-  readonly extensions: { readonly first: typeof first; readonly second: typeof second };
+  readonly extensions: { readonly first: typeof first };
 }>['requiredCapabilities'];
 
-test('the adapter replaces the flags of the target it sets, and the extensions replace both', () => {
+test('the adapter replaces the flags of the target it sets, and an extension changes none', () => {
   expectTypeOf<Capabilities['sql']>().toEqualTypeOf<{
     readonly fromTarget: true;
     readonly turnedOn: true;
+    readonly fromAdapter: true;
   }>();
-});
-
-test('a flag two extensions set differently is not claimed, since the runtime keeps the one listed last', () => {
-  expectTypeOf<Capabilities['ext']>().toEqualTypeOf<{ readonly agreed: true }>();
 });

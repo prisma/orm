@@ -16,7 +16,7 @@ export interface ComponentMetadata {
   /**
    * Capabilities this component provides.
    *
-   * For adapters, capabilities must be declared on the adapter descriptor (so they are emitted into the contract) and also exposed in runtime adapter code (e.g. `adapter.profile.capabilities`); keep these declarations in sync. Targets are identifiers/descriptors and typically do not declare capabilities.
+   * For adapters, capabilities must be declared on the adapter descriptor (so they are emitted into the contract) and also exposed in runtime adapter code (e.g. `adapter.profile.capabilities`); keep these declarations in sync. Targets are identifiers/descriptors and typically do not declare capabilities. Extensions declare none: a contract's required capabilities are what its author writes and its target and adapter provide.
    */
   readonly capabilities?: Record<string, unknown>;
 
@@ -268,6 +268,7 @@ export type ExtensionPackRef<
   TTargetId extends string = string,
 > = PackRefBase<'extension', TFamilyId> & {
   readonly targetId: TTargetId;
+  readonly capabilities?: never;
 };
 
 export type DriverPackRef<
@@ -381,6 +382,8 @@ export interface ExtensionDescriptor<TFamilyId extends string, TTargetId extends
 
   /** The target this extension is designed for */
   readonly targetId: TTargetId;
+
+  readonly capabilities?: never;
 }
 
 /** Components bound to a specific family+target combination. */

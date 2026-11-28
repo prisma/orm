@@ -780,10 +780,6 @@ export function createControlStack<TFamilyId extends string, TTargetId extends s
     scalarTypes: [...collectScalarTypeConstructors(authoringContributions.type).keys()],
     controlMutationDefaults,
     generatorFunctions,
-    capabilities: mergeCapabilityMatrices({}, [
-      target,
-      ...(adapter ? [adapter] : []),
-      ...orderedExtensions,
-    ]),
+    capabilities: mergeCapabilityMatrices({}, [target, ...(adapter ? [adapter] : [])]),
   };
 }

@@ -3,6 +3,7 @@ import type {
   FamilyPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
@@ -40,15 +41,12 @@ const targetWithCapabilities = {
   },
 } as const;
 
-const extensionWithCapabilities = {
+const extension = {
   kind: 'extension',
   id: 'pgvector',
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {
-    db: { 'pgvector.cosine': true },
-  },
 } as const satisfies ExtensionPackRef<'sql', 'postgres'>;
 
 function buildOneModelContract(args: Parameters<typeof defineContract>[0]) {
@@ -93,17 +91,22 @@ describe('capability contribution at authoring time', () => {
     });
   });
 
-  it('merges extension pack capabilities on top of target capabilities', () => {
+  it('takes no capabilities from an extension pack, even one that declares them', () => {
     const contract = buildOneModelContract({
       ...testTypeLookups,
       family: sqlFamilyPack,
       target: targetWithCapabilities,
-      extensions: { pgvector: extensionWithCapabilities },
+      extensions: {
+        pgvector: blindCast<typeof extension, 'an extension written without its types'>({
+          ...extension,
+          capabilities: { db: { 'pgvector.cosine': true } },
+        }),
+      },
       createNamespace: createTestSqlNamespace,
     });
 
     expect(contract.requiredCapabilities).toEqual({
-      db: { returning: true, defaultInInsert: true, lateral: true, 'pgvector.cosine': true },
+      db: { returning: true, defaultInInsert: true, lateral: true },
     });
   });
 
@@ -129,19 +132,10 @@ describe('capability contribution at authoring time', () => {
         ...bareTargetPack,
         capabilities: { sql: { returning: true, limit: 'yes' }, postgres: 'lateral' },
       },
-      extensions: {
-        pgvector: {
-          ...extensionWithCapabilities,
-          capabilities: { postgres: { 'pgvector.cosine': true, 'pgvector.dimensions': 3 } },
-        },
-      },
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.requiredCapabilities).toEqual({
-      sql: { returning: true },
-      postgres: { 'pgvector.cosine': true },
-    });
+    expect(contract.requiredCapabilities).toEqual({ sql: { returning: true } });
   });
 
   it('rejects an author-supplied `capabilities` block at the type level', () => {
@@ -170,12 +164,12 @@ describe('capability contribution at authoring time', () => {
       ...testTypeLookups,
       family: sqlFamilyPack,
       target: targetWithCapabilities,
-      extensions: { pgvector: extensionWithCapabilities },
+      extensions: { pgvector: extension },
       createNamespace: createTestSqlNamespace,
     });
     expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({
       bare: 'cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48',
-      decorated: '47e978e9aaeabd397566118a8f4bca49d41a7de89d5b1a7afda3146d5a039c15',
+      decorated: 'cf0dfd96a1824b25dc3024847c558ffb5fc9d88e1a0aa1b7734cecd18945e97e',
     });
   });
 });

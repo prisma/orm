@@ -22,11 +22,6 @@ function createTestExtensionPack(id: string): SqlRuntimeExtensionDescriptor<'sql
     version: '0.0.1',
     familyId: 'sql',
     targetId: 'sqlite',
-    capabilities: {
-      sqlite: {
-        [id]: true,
-      },
-    },
     codecs: () => [],
     create() {
       return { familyId: 'sql', targetId: 'sqlite' };
@@ -35,7 +30,7 @@ function createTestExtensionPack(id: string): SqlRuntimeExtensionDescriptor<'sql
 }
 
 describe('sqlite extensions', () => {
-  it('builds db.context with a contract-required extension pack instead of throwing, keeping the contract’s capabilities', () => {
+  it('builds db.context with a contract-required extension pack instead of throwing', () => {
     const extensionPackId = 'test-pack';
     const pack = createTestExtensionPack(extensionPackId);
     const contract = createContract<SqlStorage>({

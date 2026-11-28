@@ -148,7 +148,6 @@ describe('the serverless client', () => {
       version: '0.0.1',
       familyId: 'sql',
       targetId: 'postgres',
-      capabilities: { postgres: { [packId]: true } },
       codecs: () => [],
       types: { aggregateDescriptors: [reservedOperation] },
       create() {

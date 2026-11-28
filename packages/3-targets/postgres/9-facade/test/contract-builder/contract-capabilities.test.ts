@@ -62,20 +62,19 @@ describe('the required capabilities of a TypeScript contract', () => {
     expect(requiredCapabilities).toEqual({ db, conn: { pipelining: true } });
   });
 
-  it('keep the flags of the extensions the contract lists', () => {
+  it('take nothing from the extensions the contract lists', () => {
     const example = {
       kind: 'extension',
       id: 'example',
       familyId: 'sql',
       targetId: 'postgres',
       version: '0.0.1',
-      capabilities: { example: { search: true } },
     } as const;
 
     expect(
       defineContract({ requiredCapabilities: postgres18, extensions: { example } })
         .requiredCapabilities,
-    ).toEqual({ ...postgresCapabilitiesByVersion[18], example: { search: true } });
+    ).toEqual(postgresCapabilitiesByVersion[18]);
   });
 
   it('are the same as postgresRequiredCapabilities gives, for configs built by hand', () => {

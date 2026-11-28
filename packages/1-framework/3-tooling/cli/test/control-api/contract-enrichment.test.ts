@@ -73,7 +73,7 @@ describe('enrichContract', () => {
     });
   });
 
-  it('merges capabilities from multiple components', () => {
+  it('merges the capabilities of the target and the adapter, and none an extension declares', () => {
     const ir = makeIR();
     const adapter = makeAdapter({
       capabilities: {
@@ -89,11 +89,7 @@ describe('enrichContract', () => {
     const result = enrichContract(ir, [adapter, extension]);
 
     expect(result.requiredCapabilities).toEqual({
-      postgres: {
-        lateral: true,
-        returning: true,
-        'pgvector.cosine': true,
-      },
+      postgres: { lateral: true, returning: true },
     });
   });
 
@@ -155,7 +151,7 @@ describe('enrichContract', () => {
     );
   });
 
-  it('extracts extension pack metadata from extension descriptors', () => {
+  it('extracts extension pack metadata from extension descriptors, without the capabilities an extension declares', () => {
     const extension = makeExtension({
       id: 'pgvector',
       version: '0.0.2',
@@ -171,7 +167,6 @@ describe('enrichContract', () => {
         familyId: 'sql',
         targetId: 'postgres',
         version: '0.0.2',
-        capabilities: { postgres: { 'pgvector.cosine': true } },
       },
     });
   });
@@ -214,7 +209,6 @@ describe('enrichContract', () => {
         familyId: 'sql',
         targetId: 'postgres',
         version: '0.0.1',
-        capabilities: { postgres: { 'pgvector.cosine': true } },
       },
     });
   });

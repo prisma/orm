@@ -11,11 +11,6 @@ function createTestExtensionPack(id: string): SqlRuntimeExtensionDescriptor<'pos
     version: '0.0.1',
     familyId: 'sql',
     targetId: 'postgres',
-    capabilities: {
-      postgres: {
-        [id]: true,
-      },
-    },
     codecs: () => [],
     create() {
       return { familyId: 'sql', targetId: 'postgres' };
@@ -24,7 +19,7 @@ function createTestExtensionPack(id: string): SqlRuntimeExtensionDescriptor<'pos
 }
 
 describe('postgres extensions', () => {
-  it('builds db.context with a contract-required extension pack instead of throwing, keeping the contract’s capabilities', () => {
+  it('builds db.context with a contract-required extension pack instead of throwing', () => {
     const extensionPackId = 'test-pack';
     const pack = createTestExtensionPack(extensionPackId);
     const contract = createContract<SqlStorage>({

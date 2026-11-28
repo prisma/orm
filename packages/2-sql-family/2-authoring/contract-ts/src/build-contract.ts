@@ -539,7 +539,6 @@ export function buildSqlContractFromDefinition(
     mergeCapabilityMatrices({}, [
       definition.target,
       { capabilities: definition.requiredCapabilities },
-      ...Object.values(definition.extensions ?? {}),
     ]),
   );
   const profileHash = computeProfileHash({

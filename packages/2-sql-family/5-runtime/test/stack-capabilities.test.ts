@@ -23,7 +23,6 @@ function contractRequiring(requiredCapabilities: Capabilities): Contract<SqlStor
 function stackDeclaring(declared: {
   readonly adapter?: Capabilities;
   readonly driver?: Capabilities;
-  readonly extension?: Capabilities;
 }): SqlExecutionStackWithDriver<'postgres'> {
   return {
     target: createTestTargetDescriptor(),
@@ -42,21 +41,7 @@ function stackDeclaring(declared: {
         throw new Error('not created in these tests');
       },
     },
-    extensions:
-      declared.extension === undefined
-        ? []
-        : [
-            {
-              kind: 'extension',
-              id: 'test-extension',
-              version: '0.0.1',
-              familyId: 'sql',
-              targetId: 'postgres',
-              capabilities: declared.extension,
-              codecs: () => [],
-              create: () => ({ familyId: 'sql', targetId: 'postgres' }),
-            },
-          ],
+    extensions: [],
   };
 }
 
@@ -103,13 +88,6 @@ describe('capabilitiesNotProvided', () => {
     const stack = stackDeclaring({ driver: { conn: { interactiveTransactions: false } } });
 
     expect(capabilitiesNotProvided(contract, stack)).toEqual(['conn.interactiveTransactions']);
-  });
-
-  it('does not count what an extension declares: the adapter and the driver provide the connection', () => {
-    const contract = contractRequiring({ conn: { pipelining: true } });
-    const stack = stackDeclaring({ extension: { conn: { pipelining: true } } });
-
-    expect(capabilitiesNotProvided(contract, stack)).toEqual(['conn.pipelining']);
   });
 });
 
