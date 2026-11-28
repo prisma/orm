@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-27
-**Related:** [ADR 004 — Storage Hash vs Profile Hash](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md), [ADR 031 — Adapter capability discovery](ADR%20031%20-%20Adapter%20capability%20discovery%20&%20negotiation.md), [ADR 065 — Adapter capability schema & discovery](ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md), [ADR 222 — Version support policy](ADR%20222%20-%20Version%20support%20policy.md)
+**Related:** [ADR 004 — Storage Hash vs Profile Hash](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md), [ADR 332 — A hash covers what a contract means](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 031 — Adapter capability discovery](ADR%20031%20-%20Adapter%20capability%20discovery%20&%20negotiation.md), [ADR 065 — Adapter capability schema & discovery](ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md), [ADR 222 — Version support policy](ADR%20222%20-%20Version%20support%20policy.md)
 
 ## At a glance
 
@@ -34,10 +34,10 @@ export default definePrismaConfig({
 });
 ```
 
-`prisma db sign` refuses a database that does not provide what the contract requires of it. The example supposes a capability, `sql.mergeReturning`, that PostgreSQL has from version 17; today all four supported versions provide the same capabilities:
+`prisma db sign` refuses a database that does not provide what the contract requires of it. The example supposes a capability, `db.mergeReturning`, that PostgreSQL has from version 17; today all four supported versions provide the same capabilities:
 
 ```text
-Your contract requires database capabilities first available in PostgreSQL 17 (sql.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
+Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
 ```
 
 ## Decision
@@ -46,7 +46,7 @@ Capabilities are a contract's dependencies. A database version or a connection *
 
 The three rules below are built for PostgreSQL. The other targets follow them when each is rebuilt (see Consequences).
 
-1. **The author writes the whole list.** `requiredCapabilities` holds every capability the contract requires. From `8.0` nothing is implied and there is no default, so a capability a message names is always one the author can find in their own source. A list that is written must not be empty, and each entry must be a capability key (`namespace.flag`); nothing checks which capabilities it names. Until `8.0`, a contract with no list keeps working (see "Projects on a release candidate keep working").
+1. **The author writes the whole list.** `requiredCapabilities` holds every capability the contract requires. From `8.0` nothing is implied and there is no default, so a capability a message names is always one the author can find in their own source. A list that is written must not be empty, and each entry must be a capability key: `db.` followed by a flag for a capability of the database, or `conn.` for one of the connection (see "Each key names its provider"). Until `8.0`, a contract with no list keeps working (see "Projects on a release candidate keep working").
 2. **A signed database provides them.** Verification checks the connected database against the contract's database capabilities before a signature is written. The client then checks only the signature.
 3. **The client's connection provides the rest.** The client offers what the contract requires and nothing more. The adapter and driver it is built from are checked against the contract when the code is compiled and when the client is created.
 
@@ -54,8 +54,8 @@ The three rules below are built for PostgreSQL. The other targets follow them wh
 
 | Fact | Declared by | Example |
 | --- | --- | --- |
-| What the database provides, by version | Target | `sql.lateral` on PostgreSQL 15 to 18 |
-| What the connection provides | Driver | `sql.interactiveTransactions` |
+| What the database provides, by version | Target | `db.lateral` on PostgreSQL 15 to 18 |
+| What the connection provides | Driver | `conn.interactiveTransactions` |
 
 The target holds a table of which version provides which capability (`postgresCapabilitiesByVersion`), and exports each row as a list of keys: `postgres15` to `postgres18`. Whether PostgreSQL 17 has a feature is a fact about PostgreSQL, the same for every adapter, so the target declares it. The table is also where the refusal's "first available in PostgreSQL 17" comes from.
 
@@ -63,9 +63,30 @@ The driver exports the list its connection provides, `postgresDriver`. A connect
 
 A capability is a yes-or-no fact that a query client reads to decide what it offers or how it writes a query. New operations and data types are not capabilities; they go through the operation registry and the codecs. Extension descriptors declare no capability flags.
 
+### Each key names its provider
+
+A key's prefix says who must provide the capability: `db.` the database, `conn.` the connection. Each side is checked once, by whoever can see it. Signing checks `db.` keys against the connected database, and the client checks `conn.` keys against its own driver and adapter.
+
+So a release can refuse a `db.` key it does not know. On PostgreSQL, a `db.` key that no row of the target's table names is refused when the contract is read, which every command and every client does first. A typo is refused by `prisma contract emit`, and a contract that needs a capability a newer release added is refused by an older release before anything uses it:
+
+```text
+Your contract requires database capabilities this release of Prisma does not know: db.mergeReturning. Upgrade Prisma, or remove them from your contract's required capabilities.
+```
+
+A key in neither namespace is refused where the list is written. The prefixes of the release candidates said whose vocabulary a key came from instead (`sql.` shared by the SQL targets, `postgres.` PostgreSQL's own), so nothing could tell an unknown database capability from a connection's.
+
 ### How the list is written and where
 
-A capability in the list is its key, such as `sql.returning`. The author removes one by leaving it out, for example by filtering a version's list. `contract.json` stores the keys the list names and never a database version.
+A capability in the list is its key, such as `db.returning`. The author removes one by leaving it out, for example by filtering a version's list. `contract.json` stores the keys the list names in the field `requiredCapabilities`, grouped by provider, and never a database version:
+
+```json
+"requiredCapabilities": {
+  "db": { "returning": true, "lateral": true },
+  "conn": { "interactiveTransactions": true }
+}
+```
+
+Components still declare `capabilities`, because a component provides them.
 
 The list belongs in the contract's own source. `defineContract` takes it for a TypeScript contract. The Prisma schema language has no syntax for it yet, so a Prisma schema's list is written in the config's contract entry, and a Prisma 7 schema's in `prisma7Schema(path, { requiredCapabilities })`; both are a stopgap until the syntax exists. Every route hands the same list to the source that reads the contract, so every route produces the same contract.
 
@@ -79,52 +100,53 @@ A SQL target may implement `databaseCapabilitiesNotProvided`, which receives the
 
 The PostgreSQL runner behind `db migrate`, `db update` and `db init` reads the server's version once and checks every contract space before any space's operations run. It fails with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` and sends nothing that changes the database.
 
-No message needs a version the author stated: each speaks of the first version that provides a capability, which the table answers. Only the capabilities the table names are checked against the database. A server older than the table's first version is refused whatever the contract requires. A server newer than the last version is treated as the last. The adapter reads the version as the number `server_version_num`, never from display text.
+No message needs a version the author stated: each speaks of the first version that provides a capability, which the table answers. Every `db.` key is checked against the database; the table names all of them, because the contract could not have been read otherwise. A server older than the table's first version is refused whatever the contract requires. A server newer than the last version is treated as the last. The adapter reads the version as the number `server_version_num`, never from display text.
 
 ### The client checks its connection, and only that
 
 The runtime keeps the contract's capabilities as the contract lists them. It does not merge the capabilities of its target, adapter, driver or extensions over them.
 
-The target tells the check which capabilities are the database's (`databaseCapabilities` on the SQL runtime target descriptor); signing answers for those. The others must be provided by the connection: the check reads the sets the client's driver and adapter declare, and PostgreSQL's adapter declares none. The PostgreSQL clients run this check. The clients of the other targets do not run it yet.
+The client checks only the `conn.` keys; signing answers for the `db.` keys. The check reads the sets the client's driver and adapter declare, and PostgreSQL's adapter declares none. The PostgreSQL clients run this check. The clients of the other targets do not run it yet.
 
 - **At compile time,** creating a client from a contract whose type is known and whose connection lacks a required capability is a type error that names the capability. A helper that passes on a contract type it does not know yet compiles, and is checked at run time.
 - **When the client is created,** the same comparison runs on the values in `contract.json` and logs one warning, `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyMarker: false` turns both off.
 
 ```text
-Your contract requires `sql.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
+Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
 ```
 
 The client does not read the database's capabilities at connect time. A database changed after it was signed is found by `db verify`.
 
 ### A feature the contract declares no dependency on is unavailable
 
-A method or a schema feature that needs a capability the contract does not require is refused. Where the type system can see the need, as with `transaction()`, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `sql.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
+A method or a schema feature that needs a capability the contract does not require is refused. Where the type system can see the need, as with `transaction()`, it is also a type error. Some features need a capability only in some calls and are refused only then: `upsert()` without `db.insertOnConflictTarget` writes a conflict clause that names no columns, and is refused only when another unique key could collide. Every such refusal has one form, which says the feature is unavailable and how to enable it:
 
 ```text
-`transaction()` is unavailable: your contract declares no dependency on `sql.interactiveTransactions`. To enable it, add `sql.interactiveTransactions` to your contract's required capabilities.
+`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
 ```
 
 ### Projects on a release candidate keep working
 
-A project as the last release candidate left it, with its config, its contract source and its emitted `contract.json` unchanged, keeps type-checking, emitting and running after it upgrades. It gets warnings that say what to change, and no error. This holds for a project whose config goes through the PostgreSQL package's `defineConfig`, which is how projects are assumed to be written. A config built with the framework's own `defineConfig`, naming the target, adapter and driver by hand, gets no default and no warning; the upgrade instructions give it the line to add. Three things make that so, and all three are removed at `8.0`:
+A project as the last release candidate left it, with its config and its contract source unchanged, keeps type-checking and emitting after it upgrades. It gets a warning that says what to change. This holds for a project whose config goes through the PostgreSQL package's `defineConfig`, which is how projects are assumed to be written. A config built with the framework's own `defineConfig`, naming the target, adapter and driver by hand, gets no default and no warning; the upgrade instructions give it the line to add.
 
-- **A missing list gets a default.** The facade uses the list `init` writes, the newest version's and the driver's, and the CLI commands that load the contract's source, `prisma contract emit` among them, warn once (`CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`) with the exact line and import to add. Loading a contract file outside the CLI, as an application does, prints nothing.
-- **Retired capabilities are ignored.** A release candidate's `contract.json` lists flags that nothing read and that this design removed, such as `postgres.jsonAgg`. The PostgreSQL target names them (`retiredCapabilities`), and the client's check skips them, at compile time and when the client is created. A retired flag gates nothing and disappears when the contract is emitted again.
-- **A release candidate's contract may call `transaction()`.** No release candidate's contract lists `sql.interactiveTransactions`, because the flag did not exist. A contract that lists a retired flag was emitted by a release candidate, whose clients all offered `transaction()`, so it is allowed.
+- **A missing list gets a default, until `8.0`.** The facade uses the list `init` writes, the newest version's and the driver's, and the CLI commands that load the contract's source, `prisma contract emit` among them, warn once (`CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`) with the exact line and import to add. Loading a contract file outside the CLI, as an application does, prints nothing.
+- **A stored contract is rewritten once, not read as it was.** A release candidate's `contract.json` and its migration snapshots store the list as `capabilities`, with the old prefixes. Every reader refuses such a file, and its message says to run the one-time upgrade script `contract-hash-inputs` and emit the contract again. The script renames the field, gives each key its provider (`sql.interactiveTransactions` becomes `conn.interactiveTransactions`, every other key `db.`), drops the flags this design removed, such as `postgres.jsonAgg`, and computes the profile hash again. Users run that script once anyway, for the hash rules of [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md). The check looks at the field and its namespaces, not at the file's format version, so a file the script rewrote reads.
 
 ## Consequences
 
-- **A supported version's list does not change within a major version.** Adding a capability to PostgreSQL 17's list would change what every contract that spreads it requires without its author changing anything, so a database signed before was not checked against it. Where the profile hash covers the capability list ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md) says what it covers), every such database would also have to be signed again. A feature that needs a newer database can arrive in a minor release only with a new version's list. A test pins each list, and the driver's.
+- **A supported version's list does not change within a major version.** Adding a capability to PostgreSQL 17's list would change what every contract that spreads it requires without its author changing anything, so a database signed before was not checked against it. Where the profile hash covers the capability list ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says what it covers), every such database would also have to be signed again. A feature that needs a newer database can arrive in a minor release only with a new version's list. A test pins each list, and the driver's.
 - **All four PostgreSQL lists are equal today.** No feature Prisma supports needs a version above 15. The list is required now because a required input cannot be added after `8.0`.
 - **The minimum server version is the oldest supported version, and the table's first row.** `POSTGRES_MIN_SERVER_VERSION` is the oldest entry in the target's list of supported versions (`server-version-range`, which imports nothing, so the `init` entrypoint can read it). The table has one row for each of those versions, and a test checks that its first row is the minimum ([ADR 222](ADR%20222%20-%20Version%20support%20policy.md)).
-- **A signature covers only the capabilities the installed table knows.** A key that no row names may be a connection's, so signing does not check it, and the client reports it when it is created. Before `8.0` each key is prefixed by its expected provider, `db.` or `conn.`, and the stored field is renamed `requiredCapabilities`. Signing then refuses a `db.` key its table does not know, and the client checks only `conn.` keys.
+- **A newer release's capability is refused by an older one.** A contract that requires a `db.` capability added in a later minor release cannot be read by an earlier release. That is the intent: the earlier release cannot check the database for it, and its query clients do not know the feature it gates.
 - **The kinds of refusal are fixed in the framework.** The data a target returns names its findings: capabilities a version lacks, a server older than supported, a version that could not be read. A target that refuses for another reason, such as MySQL's `sql_mode` or a MongoDB server that is not part of a replica set, needs a new kind and its wording added to the framework.
-- **Other targets.** MySQL, MariaDB and SQLite still take their capabilities from the fixed list their adapter declares, which emit writes into the contract. MongoDB's components declare none, so its contracts store none. They follow this design when each is built. A target whose features arrive in patch releases exports a function that returns a version's list in place of a name per version.
+- **Other targets.** MySQL, MariaDB and SQLite still take their capabilities from the fixed list their adapter declares, which emit writes into the contract, with the same `db.` and `conn.` prefixes. That list does not change within a major version either, for the same reason as a PostgreSQL version's list: emit writes it into every such contract, so a change in a minor release would change each contract's profile hash at its next emit and stop every signed database from matching. A test pins each adapter's list. These targets do not yet refuse an unknown `db.` key when a contract is read. MongoDB's components declare none, so its contracts store none. They follow this design when each is built. A target whose features arrive in patch releases exports a function that returns a version's list in place of a name per version.
 
 ## Alternatives considered
 
 - **The author states a version number (`databaseVersion: 17`) and an optional list of connection capabilities with a default.** Built first. The default put capabilities into a contract that its author never wrote, so a message that said "remove it from your contract" pointed at nothing they could see. The number also read as the exact version the database runs, when it is the oldest the contract supports.
 - **A default list when none is written, kept for good.** The same hidden requirements, and a default built from the newest version would change every such contract when a newer version is added. A default with a warning is kept only until `8.0`, so that projects on a release candidate do not break.
+- **Converting a release candidate's stored contract when it is read.** It would put a second migration of the stored format into every reader, beside the upgrade script users run anyway, and giving a key its provider needs each target's knowledge of which capability is the database's, which the framework's reader of stored formats must not have.
+- **Refusing an unknown `db.` key at signing.** It needs a new kind of finding in the framework, and it lets a typo through `contract emit` and the client. Refusing it when the contract is read covers every command and client, and stays inside the target.
 - **One name for both sides (`capabilities`).** "The contract's capabilities" reads as what the contract can do. Naming the direction is what every dependency manager does.
 - **The list in the command settings (`db: { … }`).** The list is what the contract requires, so it belongs where the contract is written.
 - **Reading the database's capabilities when the client connects.** The signature is the one check of the database. A second check costs a query at every start, which matters on serverless platforms.
