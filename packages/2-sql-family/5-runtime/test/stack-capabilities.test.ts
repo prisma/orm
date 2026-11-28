@@ -1,9 +1,9 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlDriver } from '@internal/sql-relational-core/ast';
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it, vi } from 'vitest';
 import type { SqlExecutionStackWithDriver, SqlRuntimeDriverInstance } from '../src/sql-context';
-import { createExecutionContext } from '../src/sql-context';
 import {
   assertInteractiveTransactionsListed,
   capabilitiesNotProvided,
@@ -11,6 +11,7 @@ import {
 import {
   createStubAdapter,
   createTestAdapterDescriptor,
+  createTestContext,
   createTestContract,
   createTestRuntime,
   createTestTargetDescriptor,
@@ -107,45 +108,22 @@ describe('capabilitiesNotProvided', () => {
   });
 });
 
-describe('the execution context of a stack with a driver', () => {
-  it('records the connection capabilities the contract requires that the adapter and driver do not provide', () => {
-    const context = createExecutionContext({
-      contract: contractRequiring({ conn: { interactiveTransactions: true, pipelining: true } }),
-      stack: stackDeclaring({ driver: { conn: { pipelining: true } } }),
-    });
-
-    expect(context.connectionCapabilitiesNotProvided).toEqual(['conn.interactiveTransactions']);
-  });
-
-  it('records none for a stack without a driver, whose connection it does not know', () => {
-    const { driver: _driver, ...withoutDriver } = stackDeclaring({});
-    const context = createExecutionContext({
-      contract: contractRequiring({ conn: { interactiveTransactions: true } }),
-      stack: withoutDriver,
-    });
-
-    expect(context.connectionCapabilitiesNotProvided).toBeUndefined();
-  });
-});
-
-describe('a SQL runtime created for a stack that lacks a connection capability', () => {
+describe('a SQL runtime whose adapter and driver lack a connection capability', () => {
   function spyLog() {
     return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   }
 
   function runtimeFor(
     requiredCapabilities: Capabilities,
-    declared: Parameters<typeof stackDeclaring>[0],
+    declared: { readonly adapter?: Capabilities; readonly driver?: Capabilities },
     options: { readonly log: ReturnType<typeof spyLog>; readonly verifyMarker?: false },
   ) {
-    const adapter = createStubAdapter();
+    const stub = createStubAdapter();
+    const adapter = { ...stub, profile: { ...stub.profile, capabilities: declared.adapter ?? {} } };
     return createTestRuntime({
       stackInstance: { adapter, stack: { target: createTestTargetDescriptor() } },
-      context: createExecutionContext({
-        contract: contractRequiring(requiredCapabilities),
-        stack: stackDeclaring(declared),
-      }),
-      driver: unusedDriver,
+      context: createTestContext(contractRequiring(requiredCapabilities), stub),
+      driver: { ...unusedDriver, ...ifDefined('capabilities', declared.driver) },
       ...options,
     });
   }
@@ -184,11 +162,16 @@ describe('a SQL runtime created for a stack that lacks a connection capability',
     ]);
   });
 
-  it('warns nothing when the stack provides them, or when verifyMarker is false', () => {
+  it('warns nothing when its driver or its adapter provides them, or when verifyMarker is false', () => {
     const log = spyLog();
     runtimeFor(
       { conn: { interactiveTransactions: true } },
       { driver: { conn: { interactiveTransactions: true } } },
+      { log },
+    );
+    runtimeFor(
+      { conn: { interactiveTransactions: true } },
+      { adapter: { conn: { interactiveTransactions: true } } },
       { log },
     );
     runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log, verifyMarker: false });

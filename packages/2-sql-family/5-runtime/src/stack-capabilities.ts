@@ -6,7 +6,6 @@ import {
 import { CONNECTION } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
-import type { SqlExecutionStackWithDriver } from './sql-context';
 import type { RuntimeExecutionOptions } from './sql-runtime';
 
 /*
@@ -20,13 +19,18 @@ function flagIn(set: CapabilitySet, namespace: string, flag: string): unknown {
   return typeof flags === 'object' && flags !== null ? Reflect.get(flags, flag) : undefined;
 }
 
+interface ConnectionProviders {
+  readonly adapter: { readonly capabilities?: CapabilitySet };
+  readonly driver: { readonly capabilities?: CapabilitySet };
+}
+
 /** The connection capabilities `contract` requires, as `conn.flag`, that neither the adapter nor the driver provides. */
 export function capabilitiesNotProvided(
   contract: Contract<SqlStorage>,
-  stack: Pick<SqlExecutionStackWithDriver, 'adapter' | 'driver'>,
+  providers: ConnectionProviders,
 ): readonly string[] {
   const isProvided = (flag: string) =>
-    [stack.adapter.capabilities, stack.driver.capabilities].some(
+    [providers.adapter.capabilities, providers.driver.capabilities].some(
       (set) => flagIn(set, CONNECTION, flag) === true,
     );
 
@@ -41,13 +45,16 @@ function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
 }
 
 /**
- * Warns through `options.log` of the connection capabilities in `missing`, which a runtime's stack does not provide. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
+ * Warns through `options.log` when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
  */
 export function warnOfCapabilitiesNotProvided(
-  missing: readonly string[],
+  contract: Contract<SqlStorage>,
+  providers: ConnectionProviders,
   options: Pick<RuntimeExecutionOptions, 'log' | 'verifyMarker'>,
 ): void {
-  if (options.verifyMarker === false || missing.length === 0) return;
+  if (options.verifyMarker === false) return;
+  const missing = capabilitiesNotProvided(contract, providers);
+  if (missing.length === 0) return;
   options.log?.warn({
     code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
     scope: 'stack-verification',

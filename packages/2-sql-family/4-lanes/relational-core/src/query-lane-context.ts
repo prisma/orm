@@ -92,8 +92,4 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
    * The collection methods the target and extensions contribute. The ORM client offers them under `using` on every collection.
    */
   readonly collectionMethods?: ReadonlyArray<CollectionMethodContribution>;
-  /**
-   * The connection capabilities (`conn.`) the contract requires that the stack's adapter and driver do not provide. An execution context built from an execution stack with a driver carries it; the SQL runtime created with the context warns of them.
-   */
-  readonly connectionCapabilitiesNotProvided?: readonly string[];
 }

@@ -37,6 +37,8 @@ export type SqlDriverState = 'unbound' | 'connected' | 'closed';
 
 export interface SqlDriver<TBinding = void> extends SqlQueryable {
   readonly state?: SqlDriverState;
+  /** What a connection this driver opens provides, as its descriptor declares it, such as `{ conn: { interactiveTransactions: true } }`. A driver that declares none provides none. */
+  readonly capabilities?: Readonly<Record<string, unknown>>;
   connect(binding: TBinding): Promise<void>;
   acquireConnection(): Promise<SqlConnection>;
   /**
