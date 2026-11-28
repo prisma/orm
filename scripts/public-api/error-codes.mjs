@@ -170,10 +170,10 @@ function codesOfBuild(packages, problems) {
   return codes;
 }
 
-async function codesOfRelease({ names, version, root, download, problems }) {
+async function codesOfRelease({ packages, release, root, download, problems }) {
   const codes = new Map();
-  for (const name of names) {
-    const dir = join(root, DOWNLOAD_FOLDER, version, name);
+  for (const { name, version } of packages) {
+    const dir = join(root, DOWNLOAD_FOLDER, release, name);
     let found;
     try {
       found = await download(name, version, dir);
@@ -184,7 +184,7 @@ async function codesOfRelease({ names, version, root, download, problems }) {
     }
     if (!found) {
       problems.push(
-        `${name}: the release v${version} has this package, but the registry has no version ${version} of it; if it was published moments ago, the registry may not show it yet`,
+        `${name}: the release v${release} has this package at ${version}, but the registry has no version ${version} of it; if it was published moments ago, the registry may not show it yet`,
       );
       continue;
     }
@@ -244,12 +244,12 @@ export async function main({
       (record) => record.package,
     ),
   );
-  const removedPackages = released.filter(
-    (name) => recordedRemoved.has(name) && !inBuild.some((each) => each.name === name),
-  );
+  const removedPackages = released
+    .map(({ name }) => name)
+    .filter((name) => recordedRemoved.has(name) && !inBuild.some((each) => each.name === name));
   const baseline = await codesOfRelease({
-    names: released.filter((name) => !removedPackages.includes(name)),
-    version,
+    packages: released.filter(({ name }) => !removedPackages.includes(name)),
+    release: version,
     root,
     download,
     problems,
