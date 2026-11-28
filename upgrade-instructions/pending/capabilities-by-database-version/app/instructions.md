@@ -136,9 +136,9 @@ An entry that is not a capability key is refused by name. A key starts with `db.
 
 The config and `prisma7Schema` refuse the same three cases, naming where they take the list. These refusals have the code `CONTRACT.ARGUMENT_INVALID`.
 
-A `db.` key that no PostgreSQL version provides, such as a mistyped one, is refused when the contract is read, by `prisma contract emit` among others, with `CONTRACT.VALIDATION_FAILED`:
+A `db.` key that no PostgreSQL version provides, such as a mistyped one, is written to the contract as it is. `prisma db sign`, `prisma db verify` and the migration commands then refuse every database for it, with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` from the migration commands):
 
-> This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.
+> Your contract requires unrecognized database capabilities (db.notAThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.
 
 A contract written in the Prisma schema language lists them in the config's contract entry, in the `defineConfig` from `@prisma/orm-postgres/config`. The contract path becomes an object. Before:
 

@@ -11,7 +11,7 @@ changes:
         - '\bprisma(?:7)?Contract\s*\('
   - id: extension-descriptor-declares-no-capabilities
     summary: |
-      An extension's descriptors no longer declare capability flags. Remove the `capabilities` field from the extension's pack metadata and descriptors. Emit adds a descriptor's flags to every application contract that uses the extension, and nothing provides them, so that contract would be refused.
+      An extension's descriptors no longer declare capability flags. Remove the `capabilities` field from the extension's pack metadata and descriptors: an extension descriptor or pack ref that declares one no longer type-checks, and `prisma contract emit` no longer adds an extension's flags to the application's contract.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -95,9 +95,9 @@ An entry that is not a capability key is refused by name. A key starts with `db.
 
 The config, `prisma7Schema` and `postgresRequiredCapabilities` refuse the same cases, naming where they take the list. These refusals have the code `CONTRACT.ARGUMENT_INVALID`.
 
-A `db.` key that no PostgreSQL version provides, such as a mistyped one, is refused when the contract is read, by `prisma contract emit` among others, with `CONTRACT.VALIDATION_FAILED`:
+A `db.` key that no PostgreSQL version provides, such as a mistyped one, is written to the contract as it is. `prisma db sign`, `prisma db verify` and the migration commands then refuse every database for it, with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` from the migration commands):
 
-> This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.
+> Your contract requires unrecognized database capabilities (db.notAThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.
 
 A contract written in the Prisma schema language, whose config builds the source with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, passes the source its required capabilities. The target, adapter and driver in the config no longer add any, and a config built with the core `defineConfig` gets no default. So after the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Take the capabilities from `postgresRequiredCapabilities` in `@prisma/orm-postgres/config`, which takes the same list. Before:
 
@@ -175,11 +175,7 @@ Verification reports the code `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and
 
 Each capability is now declared by the component that knows the fact: the target declares what each database version provides, and the driver what the connection provides. PostgreSQL's adapter declares none, and neither does an extension.
 
-`prisma contract emit` still adds the `capabilities` of every descriptor in the config to the application's contract, and nothing provides an extension's flag. A flag under a namespace other than `db` and `conn`, such as the `postgres` namespace the extensions used, makes the application's contract refused when it is read:
-
-> This contract's required capabilities use the namespace `postgres`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.
-
-A `db.` flag that no PostgreSQL version provides is refused the same way, naming the key. A `conn.` flag that the adapter and driver do not provide makes every application that uses the extension fail to type-check where it creates the client, and a client given a `log` option logs the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, because the client checks that its adapter and driver provide each `conn.` key.
+The extension descriptor and pack ref types no longer accept a `capabilities` field, so an extension that still declares one fails to type-check where it builds its pack metadata or descriptors. `prisma contract emit`, the TypeScript `defineContract` and the control stack take capabilities only from the target, the adapter and the contract's own list, and emit no longer copies an extension's flags into the application's contract or into the extension's entry under `extensions`.
 
 Remove the `capabilities` field from the extension's pack metadata, and so from its control and runtime descriptors. Before:
 
