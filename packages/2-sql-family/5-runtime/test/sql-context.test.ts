@@ -3,6 +3,7 @@ import { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlOperationDescriptors } from '@internal/sql-operations';
 import type { Codec } from '@internal/sql-relational-core/ast';
 import type { CollectionMethodContribution } from '@internal/sql-relational-core/collection-methods';
+import { blindCast } from '@internal/utils/casts';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
@@ -497,7 +498,19 @@ describe("the contract's capabilities", () => {
     return { ...createTestAdapterDescriptor(createStubAdapter()), capabilities };
   }
 
-  it('are the list the contract states: the target and adapter add nothing', () => {
+  function extensionDeclaringCapabilities(
+    capabilities: Record<string, Record<string, boolean>>,
+  ): SqlRuntimeExtensionDescriptor<'postgres'> {
+    return blindCast<
+      SqlRuntimeExtensionDescriptor<'postgres'>,
+      'an extension written without its types'
+    >({
+      ...createTestExtensionDescriptor(),
+      capabilities,
+    });
+  }
+
+  it('are the list the contract states: the target, the adapter and an extension that declares capabilities add nothing', () => {
     const contract: Contract<SqlStorage> = {
       ...testContract,
       requiredCapabilities: { db: { lateral: true } },
@@ -508,7 +521,7 @@ describe("the contract's capabilities", () => {
       stack: {
         target: targetWithCapabilities({ db: { returning: true } }),
         adapter: adapterWithCapabilities({ db: { defaultInInsert: true, lateral: false } }),
-        extensions: [createTestExtensionDescriptor()],
+        extensions: [extensionDeclaringCapabilities({ db: { distinctOn: true } })],
       },
     });
 
