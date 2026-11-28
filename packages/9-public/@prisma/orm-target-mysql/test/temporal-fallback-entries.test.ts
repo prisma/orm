@@ -12,6 +12,7 @@ describeTemporalFallbackEntries({
     dir: resolve(REPO_ROOT, 'packages/3-targets/mysql/1-mysql/1-target'),
     minimumEntries: 15,
   },
+  minimumApplicationEntries: 40,
   expectedApplicationEntries: [
     '@prisma/orm-target-mysql ./target/runtime',
     '@prisma/orm-target-mysql ./target/codecs',

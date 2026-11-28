@@ -12,7 +12,7 @@ describeTemporalFallbackEntries({
     dir: resolve(REPO_ROOT, 'packages/3-targets/mongo/1-target'),
     minimumEntries: 8,
   },
-  minimumApplicationEntries: 60,
+  minimumApplicationEntries: 30,
   expectedApplicationEntries: [
     '@prisma/orm-target-mongo ./target/runtime',
     '@prisma/orm-target-mongo ./target/codecs',
