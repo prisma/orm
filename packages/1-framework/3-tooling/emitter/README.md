@@ -21,7 +21,7 @@ Provide a deterministic, verifiable representation of the application's data con
 
 - **Parse**: Accept `Contract` values from authoring surfaces
 - **Validate**: Core structure validation (family-specific validation is the caller's responsibility)
-- **Canonicalize**: Compute `storageHash` (schema meaning), `executionHash` (execution defaults), and `profileHash` (capabilities/pins) from canonical JSON
+- **Canonicalize**: Compute `storageHash` (schema meaning), `executionHash` (execution defaults), and `profileHash` (the capabilities the contract requires) from canonical JSON
 - **Emit**: Generate `contract.json` and `contract.d.ts` with family-specific type generation
 - **Descriptor-Agnostic**: The emitter is completely agnostic to how descriptors are produced. It receives pre-assembled `OperationRegistry`, `codecTypeImports`, and `extensionIds` from the CLI or family helpers—no pack manifest parsing happens inside the emitter.
 
@@ -106,7 +106,7 @@ flowchart TD
 ### Hashing (`hashing.ts`)
 - `computeStorageHash`: SHA-256 of schema structure (models, storage, relations)
 - `computeExecutionHash`: SHA-256 of execution defaults
-- `computeProfileHash`: SHA-256 of capabilities and adapter pins
+- `computeProfileHash`: SHA-256 of the target, the family and the contract's `requiredCapabilities`
 
 ### Canonicalization (`canonicalization.ts`)
 - `canonicalizeContract`: Normalizes contract into stable JSON string for hashing

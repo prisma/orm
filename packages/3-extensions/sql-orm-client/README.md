@@ -25,10 +25,10 @@ const posts = await db.Post
   .all();
 ```
 
-- **The one-query include.** Where the contract's `sql` capability group reports `jsonAgg`, `outerReferencesInDerivedTables` and `jsonAggWithoutTruncation`, each include is a correlated subquery in the parent's `SELECT` that aggregates the related rows into JSON, so the read above is one statement.
+- **The one-query include.** Where the contract requires `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`, each include is a correlated subquery in the parent's `SELECT` that aggregates the related rows into JSON, so the read above is one statement.
 - **One query per relation.** Where any of the three is missing, the client reads the parent rows, then for each include one statement that reads the related rows of all those parents by the parents' identity, and attaches each related row to its parent. The read above is three statements. `limit`, `offset`, `distinct`, `distinctOn` and aggregates still run in SQL, per parent. The key lists are split into statements of at most 10 000 bound parameters and an estimated 1 MiB of key values. A read of several statements opens no transaction; a write that returns rows with includes reads them inside its own transaction. Every parent table needs a primary key or a unique key whose columns are all `NOT NULL`, or the read fails with `ORM.ROW_IDENTITY_MISSING`, and a prepared read with includes fails with `ORM.CAPABILITY_MISSING`, because a prepared read is one statement.
 
-There is no switch between the two: the adapter's capabilities decide ([ADR 164](../../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md), [ADR 296](../../../docs/architecture%20docs/adrs/ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).
+There is no switch between the two: the contract's required capabilities decide ([ADR 164](../../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md), [ADR 296](../../../docs/architecture%20docs/adrs/ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).
 
 ## Dependency Boundaries
 
@@ -322,7 +322,7 @@ const added = await db.User.createAndCount(rows, {
 
 `createAll` yields only the rows the database inserted; `createAndCount` returns its count. A collision on a constraint other than the one `conflictOn` names is not skipped — it surfaces as a unique violation.
 
-The option needs the contract to require `sql.insertOnConflictSkip`, and also `sql.insertOnConflictTarget` when `conflictOn` is given or `sql.insertOnConflictWithoutTarget` when it is omitted. The client goes by the contract's required capabilities only: what the adapter or the driver provides is not added to them. Without `sql.returning`, `createAll` refuses the option, because it reads the inserted rows back by key and would also find the existing row a skipped one collided with; `createAndCount` takes it. MTI variant collections refuse the option with `ORM.OPERATION_UNSUPPORTED`. `create()` does not take it.
+The option needs the contract to require `db.insertOnConflictSkip`, and also `db.insertOnConflictTarget` when `conflictOn` is given or `db.insertOnConflictWithoutTarget` when it is omitted. The client goes by the contract's required capabilities only: what the adapter or the driver provides is not added to them. Without `db.returning`, `createAll` refuses the option, because it reads the inserted rows back by key and would also find the existing row a skipped one collided with; `createAndCount` takes it. MTI variant collections refuse the option with `ORM.OPERATION_UNSUPPORTED`. `create()` does not take it.
 
 The optional `configure` callback may still be passed in second position when there are no options.
 
