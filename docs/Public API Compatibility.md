@@ -7,7 +7,7 @@ CI checks every pull request for changes that would break code written against t
 | What you see fail | Job | What it checks |
 | --- | --- | --- |
 | [`api.txt` is out of date](#apitxt-is-out-of-date) | `Lint` (`pnpm api:check`) | Each published package's committed `api.txt` matches the build |
-| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input, a type parameter or pending |
+| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input or a type parameter |
 | [The description does not name a change](#the-description-does-not-name-a-change) | `API changes named` | A pull request that changes an `api.txt` names each changed export in its description, with a reason |
 | [A break against the last release](#a-break-against-the-last-release) | `API compatibility` (`pnpm api:compat`) | Code written against the last release still compiles against the build |
 | [The last release's example apps fail](#the-last-releases-example-apps-fail) | `API compatibility` (`pnpm api:compat:examples`) | The example apps, as they were at the last release, compile against the build |
@@ -187,11 +187,7 @@ Limits of the object sentinel:
 - It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
 - Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
 
-`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of four statuses: `closed`, `input`, `type-parameter` or `pending`.
-
-- `pending` is allowed only for a set in the framework domain (`packages/1-framework`) while we agree whether this work may change it. It carries the status we recommend in `recommended`.
-- `pending` fails once the root `package.json` version is not a prerelease, so release 8.0, which is published as `8.0.1`, cannot be cut with one.
-- The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
 
 ## Recording a break you mean
 

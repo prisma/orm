@@ -16,16 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { compareCodeUnits } from './api-lines.mjs';
 
 export const DECLARATIONS_FILE = 'packages/9-public/value-sets.json';
-export const STATUSES = ['closed', 'input', 'type-parameter', 'pending'];
-export const RECOMMENDATIONS = ['open', 'closed', 'input', 'type-parameter'];
-
-// The public packages whose import paths are built from packages/1-framework, by their tsdown
-// configs; @prisma/orm-framework also publishes two paths built from packages/3-targets/0-shared.
-const FRAMEWORK_DOMAIN = {
-  '@prisma/orm-toolchain': () => true,
-  '@prisma/orm-framework': (path) =>
-    !path.startsWith('./type-implementations') && !path.startsWith('./target-package-config'),
-};
+export const STATUSES = ['closed', 'input', 'type-parameter'];
 
 const LIST_FILE = 'api.txt';
 const LINE_PREFIX = /^(?:(\.[^:]*): |\(not exported\) )(?:deprecated: )?/;
@@ -252,7 +243,7 @@ export function findValueSets(text) {
   return sets.sort((a, b) => compareCodeUnits(a.name, b.name));
 }
 
-export function checkValueSets(lists, declarations, { version } = {}) {
+export function checkValueSets(lists, declarations) {
   const problems = [];
   const exported = new Map();
   for (const { package: pkg, text } of lists) {
@@ -276,34 +267,8 @@ export function checkValueSets(lists, declarations, { version } = {}) {
       problems.push(`${key}: the declaration needs a reason, in ${DECLARATIONS_FILE}`);
       continue;
     }
-    if (declaration.status === 'pending' && !RECOMMENDATIONS.includes(declaration.recommended)) {
-      problems.push(
-        `${key}: a pending declaration needs "recommended", one of ${RECOMMENDATIONS.join(', ')}, in ${DECLARATIONS_FILE}`,
-      );
-      continue;
-    }
-    if (declaration.status !== 'pending' && declaration.recommended !== undefined) {
-      problems.push(
-        `${key}: only a pending declaration has "recommended", in ${DECLARATIONS_FILE}`,
-      );
-      continue;
-    }
-    if (declaration.status === 'pending' && version !== undefined && !version.includes('-')) {
-      problems.push(
-        `${key} is pending, but ${version} is not a prerelease: decide it before the release`,
-      );
-      continue;
-    }
     const set = exported.get(key);
-    if (
-      set !== undefined &&
-      declaration.status === 'pending' &&
-      !inFrameworkDomain(declaration.package, set)
-    ) {
-      problems.push(
-        `${key} is pending, but it is not in the framework domain: decide it as ${STATUSES.filter((status) => status !== 'pending').join(', ')} or open`,
-      );
-    } else if (set === undefined) {
+    if (set === undefined) {
       problems.push(
         `${declaration.type} is declared ${declaration.status} in ${DECLARATIONS_FILE}, but ${declaration.package} exports no such set: remove the entry`,
       );
@@ -320,11 +285,6 @@ export function checkValueSets(lists, declarations, { version } = {}) {
     );
   }
   return problems;
-}
-
-function inFrameworkDomain(pkg, set) {
-  const domain = FRAMEWORK_DOMAIN[pkg];
-  return domain !== undefined && set.paths.every(domain);
 }
 
 export function readPublishedLists(root) {
@@ -348,10 +308,7 @@ export function readDeclarations(file) {
 
 export function main({ root, stdout = process.stdout, stderr = process.stderr }) {
   const lists = readPublishedLists(root);
-  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const problems = checkValueSets(lists, readDeclarations(join(root, DECLARATIONS_FILE)), {
-    version,
-  });
+  const problems = checkValueSets(lists, readDeclarations(join(root, DECLARATIONS_FILE)));
   for (const problem of problems) stderr.write(`${problem}\n`);
   if (problems.length > 0) return 1;
   const count = lists.reduce((sum, { text }) => sum + findValueSets(text).length, 0);
