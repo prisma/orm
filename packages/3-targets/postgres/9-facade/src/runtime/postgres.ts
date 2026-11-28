@@ -8,7 +8,6 @@ import {
   createExecutionContext,
   createSqlExecutionStack,
   toRuntimeOptions,
-  warnOfCapabilitiesNotProvided,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { InternalError } from '@internal/utils/internal-error';
@@ -110,7 +109,6 @@ export default function postgres<
     contract,
     stack,
   });
-  warnOfCapabilitiesNotProvided(contract, stack, options);
   const {
     sql,
     raw: rawSqlTag,

@@ -24,25 +24,36 @@ function spyLog() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 }
 
-describe('supabase() checks its stack against the contract', () => {
+async function runtimeCreatedFor(contract: Contract<SqlStorage>, log: ReturnType<typeof spyLog>) {
+  const db = await supabase({ contract, jwtSecret, url: 'postgres://localhost/db', log });
+  await db
+    .asAnon()
+    .transaction(async () => 1)
+    .catch(() => undefined);
+  await db.close();
+  return log.warn.mock.calls.filter(
+    ([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
+  );
+}
+
+describe('supabase() checks its stack against the contract when its runtime is created', () => {
   it('warns nothing when the adapter and driver provide what the contract requires', async () => {
     const log = spyLog();
-    await supabase({
-      contract: defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }),
-      jwtSecret,
-      log,
-    });
-    expect(log.warn).not.toHaveBeenCalled();
+    expect(
+      await runtimeCreatedFor(
+        defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }),
+        log,
+      ),
+    ).toEqual([]);
   });
 
-  it('warns once, when the client is created, naming each capability the stack lacks', async () => {
+  it('warns once, naming each capability the stack lacks', async () => {
     const log = spyLog();
     // Typed as any contract, so the compile-time check, tested in stack-capabilities.types.test-d.ts, leaves the run-time one to be seen.
     const contract: Contract<SqlStorage> = defineContract({
       requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
     });
-    await supabase({ contract, jwtSecret, log });
-    expect(log.warn.mock.calls).toEqual([
+    expect(await runtimeCreatedFor(contract, log)).toEqual([
       [
         expect.objectContaining({
           code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',

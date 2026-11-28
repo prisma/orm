@@ -23,7 +23,7 @@ function flagIn(set: CapabilitySet, namespace: string, flag: string): unknown {
 /** The connection capabilities `contract` requires, as `conn.flag`, that neither the adapter nor the driver provides. */
 export function capabilitiesNotProvided(
   contract: Contract<SqlStorage>,
-  stack: SqlExecutionStackWithDriver,
+  stack: Pick<SqlExecutionStackWithDriver, 'adapter' | 'driver'>,
 ): readonly string[] {
   const isProvided = (flag: string) =>
     [stack.adapter.capabilities, stack.driver.capabilities].some(
@@ -41,16 +41,13 @@ function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
 }
 
 /**
- * Warns through `options.log`, once, when the stack does not provide a capability `contract` requires. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
+ * Warns through `options.log` of the connection capabilities in `missing`, which a runtime's stack does not provide. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
  */
 export function warnOfCapabilitiesNotProvided(
-  contract: Contract<SqlStorage>,
-  stack: SqlExecutionStackWithDriver,
+  missing: readonly string[],
   options: Pick<RuntimeExecutionOptions, 'log' | 'verifyMarker'>,
 ): void {
-  if (options.verifyMarker === false) return;
-  const missing = capabilitiesNotProvided(contract, stack);
-  if (missing.length === 0) return;
+  if (options.verifyMarker === false || missing.length === 0) return;
   options.log?.warn({
     code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
     scope: 'stack-verification',

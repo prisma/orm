@@ -46,7 +46,9 @@ import type {
   ExecutionContext,
 } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
+import { capabilitiesNotProvided } from './stack-capabilities';
 
 /**
  * Runtime parameterized codec descriptor.
@@ -515,7 +517,7 @@ export function createExecutionContext<
   TTargetId extends string = string,
 >(options: {
   readonly contract: TContract;
-  readonly stack: SqlExecutionStack<TTargetId>;
+  readonly stack: SqlExecutionStack<TTargetId> | SqlExecutionStackWithDriver<TTargetId>;
   /** Ignored. Prisma 8.0 removes this option. */
   readonly driver?: RuntimeDriverDescriptor<
     'sql',
@@ -573,5 +575,15 @@ export function createExecutionContext<
     ),
     applyMutationDefaults: (options) =>
       applyMutationDefaults(contract.execution, mutationDefaultGeneratorRegistry, options),
+    ...ifDefined(
+      'connectionCapabilitiesNotProvided',
+      hasDriver(stack) ? capabilitiesNotProvided(contract, stack) : undefined,
+    ),
   };
+}
+
+function hasDriver<TTargetId extends string>(
+  stack: SqlExecutionStack<TTargetId> | SqlExecutionStackWithDriver<TTargetId>,
+): stack is SqlExecutionStackWithDriver<TTargetId> {
+  return 'driver' in stack && stack.driver !== undefined;
 }

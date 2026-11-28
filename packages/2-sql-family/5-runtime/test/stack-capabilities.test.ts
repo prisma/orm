@@ -1,16 +1,18 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { SqlDriver } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
 import type { SqlExecutionStackWithDriver, SqlRuntimeDriverInstance } from '../src/sql-context';
+import { createExecutionContext } from '../src/sql-context';
 import {
   assertInteractiveTransactionsListed,
   capabilitiesNotProvided,
-  warnOfCapabilitiesNotProvided,
 } from '../src/stack-capabilities';
 import {
   createStubAdapter,
   createTestAdapterDescriptor,
   createTestContract,
+  createTestRuntime,
   createTestTargetDescriptor,
 } from './utils';
 
@@ -19,6 +21,20 @@ type Capabilities = Record<string, Record<string, boolean>>;
 function contractRequiring(requiredCapabilities: Capabilities): Contract<SqlStorage> {
   return createTestContract({ requiredCapabilities });
 }
+
+const unusedDriver: SqlDriver = {
+  execute: async () => {
+    throw new Error('not run in these tests');
+  },
+  query: () => {
+    throw new Error('not run in these tests');
+  },
+  connect: async () => {},
+  acquireConnection: async () => {
+    throw new Error('not run in these tests');
+  },
+  close: async () => {},
+};
 
 function stackDeclaring(declared: {
   readonly adapter?: Capabilities;
@@ -91,15 +107,53 @@ describe('capabilitiesNotProvided', () => {
   });
 });
 
-describe('warnOfCapabilitiesNotProvided', () => {
+describe('the execution context of a stack with a driver', () => {
+  it('records the connection capabilities the contract requires that the adapter and driver do not provide', () => {
+    const context = createExecutionContext({
+      contract: contractRequiring({ conn: { interactiveTransactions: true, pipelining: true } }),
+      stack: stackDeclaring({ driver: { conn: { pipelining: true } } }),
+    });
+
+    expect(context.connectionCapabilitiesNotProvided).toEqual(['conn.interactiveTransactions']);
+  });
+
+  it('records none for a stack without a driver, whose connection it does not know', () => {
+    const { driver: _driver, ...withoutDriver } = stackDeclaring({});
+    const context = createExecutionContext({
+      contract: contractRequiring({ conn: { interactiveTransactions: true } }),
+      stack: withoutDriver,
+    });
+
+    expect(context.connectionCapabilitiesNotProvided).toBeUndefined();
+  });
+});
+
+describe('a SQL runtime created for a stack that lacks a connection capability', () => {
   function spyLog() {
     return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   }
-  const contract = contractRequiring({ conn: { interactiveTransactions: true } });
 
-  it('warns once with the code, the missing capabilities and what to do, for a connection capability the driver lacks', () => {
+  function runtimeFor(
+    requiredCapabilities: Capabilities,
+    declared: Parameters<typeof stackDeclaring>[0],
+    options: { readonly log: ReturnType<typeof spyLog>; readonly verifyMarker?: false },
+  ) {
+    const adapter = createStubAdapter();
+    return createTestRuntime({
+      stackInstance: { adapter, stack: { target: createTestTargetDescriptor() } },
+      context: createExecutionContext({
+        contract: contractRequiring(requiredCapabilities),
+        stack: stackDeclaring(declared),
+      }),
+      driver: unusedDriver,
+      ...options,
+    });
+  }
+
+  it('warns once when it is created, with the code, the missing capabilities and what to do', () => {
     const log = spyLog();
-    warnOfCapabilitiesNotProvided(contract, stackDeclaring({}), { log });
+    runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log });
+
     expect(log.warn.mock.calls).toEqual([
       [
         {
@@ -115,11 +169,8 @@ describe('warnOfCapabilitiesNotProvided', () => {
 
   it('lists several missing capabilities and uses the plural', () => {
     const log = spyLog();
-    warnOfCapabilitiesNotProvided(
-      contractRequiring({ conn: { interactiveTransactions: true, pipelining: true } }),
-      stackDeclaring({}),
-      { log },
-    );
+    runtimeFor({ conn: { interactiveTransactions: true, pipelining: true } }, {}, { log });
+
     expect(log.warn.mock.calls).toEqual([
       [
         {
@@ -135,12 +186,13 @@ describe('warnOfCapabilitiesNotProvided', () => {
 
   it('warns nothing when the stack provides them, or when verifyMarker is false', () => {
     const log = spyLog();
-    warnOfCapabilitiesNotProvided(
-      contract,
-      stackDeclaring({ driver: { conn: { interactiveTransactions: true } } }),
+    runtimeFor(
+      { conn: { interactiveTransactions: true } },
+      { driver: { conn: { interactiveTransactions: true } } },
       { log },
     );
-    warnOfCapabilitiesNotProvided(contract, stackDeclaring({}), { log, verifyMarker: false });
+    runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log, verifyMarker: false });
+
     expect(log.warn).not.toHaveBeenCalled();
   });
 });

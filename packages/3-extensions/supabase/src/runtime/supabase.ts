@@ -54,7 +54,6 @@ import {
   createSqlExecutionStack,
   delegatingRuntime,
   toRuntimeOptions,
-  warnOfCapabilitiesNotProvided,
   withTransaction,
   withTransactionMembers,
 } from '@internal/sql-runtime';
@@ -377,7 +376,6 @@ export default async function supabase<
   });
 
   const context = createExecutionContext({ contract, stack });
-  warnOfCapabilitiesNotProvided(contract, stack, options);
 
   checkCollectionClasses(contract, options.collections);
 
