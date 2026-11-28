@@ -39,7 +39,7 @@ describe('the database capabilities a PostgreSQL contract requires', () => {
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
         message:
-          "Your contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or remove it from your contract's required capabilities.",
+          "This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.",
         meta: { capabilities: ['db.notAThing'] },
       }) as unknown as Error,
     );
@@ -52,7 +52,7 @@ describe('the database capabilities a PostgreSQL contract requires', () => {
         postgresCapabilitiesByVersion,
       ),
     ).toThrow(
-      "Your contract requires database capabilities this release of Prisma does not know: `db.retuning` and `db.mergeReturning`. Upgrade Prisma, or remove them from your contract's required capabilities.",
+      "This contract requires database capabilities this release of Prisma does not know: `db.retuning` and `db.mergeReturning`. Upgrade Prisma, or, if you wrote them, remove them from the contract's required capabilities.",
     );
   });
 

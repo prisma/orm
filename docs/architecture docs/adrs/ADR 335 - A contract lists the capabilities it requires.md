@@ -70,7 +70,7 @@ A key's prefix says who must provide the capability: `db.` the database, `conn.`
 So a release can refuse a `db.` key it does not know. On PostgreSQL, a `db.` key that no row of the target's table names is refused when the contract is read, which every command and every client does first. A typo is refused by `prisma contract emit`, and a contract that needs a capability a newer release added is refused by an older release before anything uses it:
 
 ```text
-Your contract requires a database capability this release of Prisma does not know: `db.mergeReturning`. Upgrade Prisma, or remove it from your contract's required capabilities.
+This contract requires a database capability this release of Prisma does not know: `db.mergeReturning`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.
 ```
 
 A key in neither namespace is refused where the list is written, and a stored contract with another namespace is refused when it is read. The prefixes of the release candidates said whose vocabulary a key came from instead (`sql.` shared by the SQL targets, `postgres.` PostgreSQL's own), so nothing could tell an unknown database capability from a connection's.

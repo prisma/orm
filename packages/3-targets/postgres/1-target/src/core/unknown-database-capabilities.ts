@@ -7,7 +7,7 @@ import type { CapabilitiesByVersion } from './server-version';
 function unknownDatabaseCapabilitiesMessage(keys: readonly string[]): string {
   const [capabilities, them] =
     keys.length === 1 ? ['a database capability', 'it'] : ['database capabilities', 'them'];
-  return `Your contract requires ${capabilities} this release of Prisma does not know: ${capabilityKeysText(keys)}. Upgrade Prisma, or remove ${them} from your contract's required capabilities.`;
+  return `This contract requires ${capabilities} this release of Prisma does not know: ${capabilityKeysText(keys)}. Upgrade Prisma, or, if you wrote ${them}, remove ${them} from the contract's required capabilities.`;
 }
 
 /** Refuses a database capability `requiredCapabilities` turns on that no version of `table` provides: a newer release's capability, or a mistyped one, which signing could not check. */

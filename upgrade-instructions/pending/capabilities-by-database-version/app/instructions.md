@@ -138,7 +138,7 @@ The config and `prisma7Schema` refuse the same three cases, naming where they ta
 
 A `db.` key that no PostgreSQL version provides, such as a mistyped one, is refused when the contract is read, by `prisma contract emit` among others, with `CONTRACT.VALIDATION_FAILED`:
 
-> Your contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or remove it from your contract's required capabilities.
+> This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.
 
 A contract written in the Prisma schema language lists them in the config's contract entry, in the `defineConfig` from `@prisma/orm-postgres/config`. The contract path becomes an object. Before:
 

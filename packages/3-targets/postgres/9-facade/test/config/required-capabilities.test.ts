@@ -171,7 +171,7 @@ describe('contract emit', () => {
         outputPath: dir,
       }),
     ).rejects.toThrow(
-      "Your contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or remove it from your contract's required capabilities.",
+      "This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.",
     );
   });
 

@@ -97,7 +97,7 @@ The config, `prisma7Schema` and `postgresRequiredCapabilities` refuse the same c
 
 A `db.` key that no PostgreSQL version provides, such as a mistyped one, is refused when the contract is read, by `prisma contract emit` among others, with `CONTRACT.VALIDATION_FAILED`:
 
-> Your contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or remove it from your contract's required capabilities.
+> This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.
 
 A contract written in the Prisma schema language, whose config builds the source with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, passes the source its required capabilities. The target, adapter and driver in the config no longer add any, and a config built with the core `defineConfig` gets no default. So after the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Take the capabilities from `postgresRequiredCapabilities` in `@prisma/orm-postgres/config`, which takes the same list. Before:
 
