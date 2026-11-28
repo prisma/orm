@@ -1,6 +1,6 @@
 # @internal/extension-paradedb
 
-ParadeDB full-text search extension pack for Prisma 8.
+ParadeDB full-text search extension pack for Prisma 8. Not published.
 
 ## Overview
 
@@ -17,9 +17,7 @@ The v1 surface covers the `key_field` storage parameter only. Per-field tokenize
 
 ## Installation
 
-```bash
-pnpm add @internal/extension-paradedb
-```
+This package is not published. It is a proof of concept kept in the repository; no `@prisma/orm-*` package is built from it, so an application outside the repository cannot install it.
 
 ## Database Setup
 
