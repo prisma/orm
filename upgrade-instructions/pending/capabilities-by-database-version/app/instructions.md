@@ -199,7 +199,7 @@ prisma contract emit
 
 `contract.json` and `contract.d.ts` change. They store the list as `requiredCapabilities`, with exactly the keys the list names, plus any flags an extension in the config still declares, so they lose the flags in `postgres-capability-flags-removed` and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Commit them.
 
-### 4. Sign each database again
+### 4. Sign each database with the `contract-hash-inputs` steps
 
 Signing now checks that the database provides every capability the contract requires of it, and refuses to sign when it does not. A database signed by an earlier release was signed without that check, so its signature does not yet promise that the database satisfies the contract. Signing again makes that check. `prisma db migrate`, `prisma db update` and `prisma db init` make the same check before they change the database.
 
