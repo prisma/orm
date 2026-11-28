@@ -1,9 +1,9 @@
+export type { CapabilityProvider } from '@internal/sql-contract/capability-providers';
 export { type SqlExpression, sql } from '@internal/sql-contract/sql-expression';
 export {
   type CapabilitiesFromKeys,
   type CapabilityKey,
   type CapabilityKeysOf,
-  type CapabilityProvider,
   capabilitiesFromKeys,
   capabilityKeysOf,
   isCapabilityKey,

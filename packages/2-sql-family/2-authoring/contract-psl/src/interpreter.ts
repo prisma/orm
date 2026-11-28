@@ -88,6 +88,7 @@ import type {
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import {
   type LoweredPackEntity,
   providesPslEntityPlacement,
@@ -1009,11 +1010,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (input.capabilities['db']?.['checkConstraint'] !== true) {
+      if (input.capabilities[DATABASE]?.['checkConstraint'] !== true) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
-            'db.checkConstraint',
+            `${DATABASE}.checkConstraint`,
           ]),
           ...source.at(modelAttribute.span),
         });

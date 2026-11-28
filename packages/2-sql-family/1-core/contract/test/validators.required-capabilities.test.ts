@@ -48,17 +48,18 @@ describe('the required capabilities of a stored contract', () => {
     );
   });
 
-  it('are refused the same way when they use a namespace other than db and conn', () => {
+  it('are refused, naming the namespace, when they use one other than db and conn', () => {
     expect(() =>
       validateSqlContractFully({
         formatVersion: 1,
         ...contract,
-        requiredCapabilities: { sql: { returning: true } },
+        requiredCapabilities: { db: { returning: true }, sql: { lateral: true }, pg: { x: true } },
       }),
     ).toThrowError(
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
-        message: WRITTEN_BY_EARLIER_RELEASE,
+        message:
+          "This contract's required capabilities use the namespaces `sql` and `pg`, which name no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.",
       }) as unknown as Error,
     );
   });

@@ -3,16 +3,15 @@ import {
   capabilityKeysText,
   capabilityUnavailableMessage,
 } from '@internal/sql-contract/capability-messages';
+import { CONNECTION } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import type { SqlExecutionStackWithDriver } from './sql-context';
 import type { RuntimeExecutionOptions } from './sql-runtime';
 
 /*
- * A contract names each capability by the side expected to provide it: `db.` for the database, which signing checks, and `conn.` for the connection, which the adapter and the driver provide. Extensions provide none. The run-time function and the types below check only the connection's.
+ * A contract names each capability by who is expected to provide it: `db.` for the database, and `conn.` for the connection, which the adapter and the driver provide. Extensions provide none. The run-time function and the types below check only the connection's.
  */
-
-const CONNECTION = 'conn';
 
 type CapabilitySet = Readonly<Record<string, unknown>> | undefined;
 
@@ -80,8 +79,8 @@ type EnabledFlagNames<Set> = Set extends unknown
   : never;
 
 type ConnectionOf<Set> = Set extends unknown
-  ? 'conn' extends keyof Known<Set>
-    ? { readonly conn: Known<Set>['conn'] }
+  ? typeof CONNECTION extends keyof Known<Set>
+    ? { readonly [CONNECTION]: Known<Set>[typeof CONNECTION] }
     : Record<never, never>
   : never;
 
@@ -131,9 +130,11 @@ export type StackProvides<
   " is required by the contract but not provided by this client's connection"
 >;
 
+const INTERACTIVE_TRANSACTIONS = `${CONNECTION}.interactiveTransactions` as const;
+
 /** The capability a contract requires when the application runs transactions whose statements it sends one at a time. */
 export interface InteractiveTransactionsCapability {
-  readonly conn: { readonly interactiveTransactions: true };
+  readonly [CONNECTION]: { readonly interactiveTransactions: true };
 }
 
 type InteractiveTransactionsNotListed<Capabilities> =
@@ -141,7 +142,7 @@ type InteractiveTransactionsNotListed<Capabilities> =
     ? never
     : Capabilities extends InteractiveTransactionsCapability
       ? never
-      : 'conn.interactiveTransactions';
+      : typeof INTERACTIVE_TRANSACTIONS;
 
 /** What a `transaction()` callback must also be: nothing for a contract that requires interactive transactions; for any other, a type no callback is, whose error names the capability. */
 export type InteractiveTransactionsListed<TContract extends Contract<SqlStorage>> = NoneMissing<
@@ -160,7 +161,7 @@ export function assertInteractiveTransactionsListed(contract: Contract<SqlStorag
   if (interactiveTransactionsAvailable(contract)) return;
   throw structuredError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage('`transaction()`', ['conn.interactiveTransactions']),
-    { meta: { capability: 'conn.interactiveTransactions', method: 'transaction' } },
+    capabilityUnavailableMessage('`transaction()`', [INTERACTIVE_TRANSACTIONS]),
+    { meta: { capability: INTERACTIVE_TRANSACTIONS, method: 'transaction' } },
   );
 }

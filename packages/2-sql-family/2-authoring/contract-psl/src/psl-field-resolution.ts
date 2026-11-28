@@ -27,6 +27,7 @@ import {
 } from '@internal/psl-parser';
 import type { PslSources } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import {
   type AuthoredColumnDefault,
   type EnumTypeHandle,
@@ -331,12 +332,12 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
         );
       }
     } else if (isListField) {
-      if (capabilities['db']?.['scalarList'] !== true) {
+      if (capabilities[DATABASE]?.['scalarList'] !== true) {
         diagnostics.push({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(
             `The scalar list field "${model.name}.${field.name}"`,
-            ['db.scalarList'],
+            [`${DATABASE}.scalarList`],
           ),
           ...source.at(field.span),
         });

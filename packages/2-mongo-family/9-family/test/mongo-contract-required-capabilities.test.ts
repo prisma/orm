@@ -46,13 +46,19 @@ describe('the required capabilities of a stored MongoDB contract', () => {
     ).toThrow(writtenByEarlierRelease);
   });
 
-  it('are refused the same way when they use a namespace other than db and conn', () => {
+  it('are refused, naming the namespace, when they use one other than db and conn', () => {
     expect(() =>
       serializer.deserializeContract({
         ...withoutRequiredCapabilities,
         formatVersion: 1,
         requiredCapabilities: { mongo: { changeStreams: true } },
       }),
-    ).toThrow(writtenByEarlierRelease);
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message:
+          "This contract's required capabilities use the namespace `mongo`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.",
+      }),
+    );
   });
 });
