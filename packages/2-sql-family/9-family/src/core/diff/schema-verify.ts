@@ -328,7 +328,7 @@ export function verifySqlSchemaByDiff(
       ? []
       : [
           databaseCapabilitiesNotProvidedIssue({
-            path: ['capabilities'],
+            path: ['requiredCapabilities'],
             expected: new DatabaseCapabilitiesNode(),
             notProvided,
           }),

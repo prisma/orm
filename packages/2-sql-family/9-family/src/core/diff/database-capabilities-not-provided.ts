@@ -26,7 +26,7 @@ export const DATABASE_CAPABILITIES_NODE_KIND = 'database-capabilities';
  */
 export class DatabaseCapabilitiesNode implements DiffableNode {
   readonly nodeKind = DATABASE_CAPABILITIES_NODE_KIND;
-  readonly id = 'capabilities';
+  readonly id = 'requiredCapabilities';
 
   constructor() {
     Object.freeze(this);

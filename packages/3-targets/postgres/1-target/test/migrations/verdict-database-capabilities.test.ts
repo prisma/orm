@@ -86,7 +86,7 @@ describe('PostgreSQL verification checks the database provides what the contract
     });
     expect(result.schema.issues).toEqual([
       expect.objectContaining({
-        path: ['capabilities'],
+        path: ['requiredCapabilities'],
         explanation: {
           text: message,
           cause: 'database-capabilities-not-provided',
