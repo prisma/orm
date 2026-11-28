@@ -343,7 +343,7 @@ withTempDir(({ createTempDir }) => {
         expect(
           originError?.nextActions?.map((action) => action.label).join('\n'),
           'S3.04: advises --advance-ref on the earlier run',
-        ).toContain('--advance-ref <name>');
+        ).toContain('--advance-ref db');
 
         rmSync(join(ctx.testDir, 'migrations'), { recursive: true, force: true });
         await emitContract(ctx, 'contract-rename-statements-from', 'S3.05');
