@@ -169,18 +169,33 @@ export function includesDatabaseCapabilitiesNotProvided(
   return issues.some(isDatabaseCapabilitiesNotProvided);
 }
 
-/** Whether the database is refused in this run: some space's issues say it does not provide what that space's contract requires. `db update`, `db init` and `db migrate` refuse it then, so no space in the run gets advice that would change the database. */
-export function databaseRefusedInRun(
-  issuesBySpace: readonly (readonly SchemaDiffIssue[])[],
-): boolean {
-  return issuesBySpace.some(includesDatabaseCapabilitiesNotProvided);
+/** The spaces whose issues say the database does not provide what their contract requires. While there is one, `db update`, `db init` and `db migrate` refuse the database, so no space in the run gets advice that would change it. */
+export function spacesRefusingDatabase(
+  issuesBySpace: ReadonlyArray<readonly [space: string, issues: readonly SchemaDiffIssue[]]>,
+): readonly string[] {
+  return issuesBySpace
+    .filter(([, issues]) => includesDatabaseCapabilitiesNotProvided(issues))
+    .map(([space]) => space);
 }
 
-/** Why no space in a refused run gets advice that would change the database, naming whose contract the database does not provide for. */
-export function databaseRefusedWhy(requiredBy: 'its contract' | 'another space'): string {
-  const contract = requiredBy === 'its contract' ? 'the contract' : 'the contract of another space';
-  const message = requiredBy === 'its contract' ? 'the message' : 'the message of that space';
-  return `\`db update\`, \`db init\` and \`db migrate\` refuse this database until it or ${contract} is changed as ${message} says.`;
+const REFUSAL_CODE = '`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`';
+
+function spacesText(spaces: readonly string[]): string {
+  const quoted = spaces.map((space) => `"${space}"`);
+  return quoted.length <= 1
+    ? quoted.join('')
+    : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
+}
+
+/** Why no space in a refused run gets advice that would change the database, naming the refusal and the spaces whose contract the database does not provide for: this space's own, or the others'. */
+export function databaseRefusedWhy(refusedBy: 'this space' | readonly string[]): string {
+  const changed =
+    refusedBy === 'this space'
+      ? `the database or the contract is changed as the ${REFUSAL_CODE} refusal for this space says`
+      : refusedBy.length === 1
+        ? `the database or the contract of space ${spacesText(refusedBy)} is changed as the ${REFUSAL_CODE} refusal for that space says`
+        : `the database or the contracts of spaces ${spacesText(refusedBy)} are changed as the ${REFUSAL_CODE} refusals for those spaces say`;
+  return `\`db update\`, \`db init\` and \`db migrate\` refuse this database until ${changed}.`;
 }
 
 export function issueNodes(
@@ -234,7 +249,8 @@ export function schemaFindingBlocks(inputs: {
 export function schemaVerdictDiagnostic(inputs: {
   readonly result: VerifyDatabaseSchemaResult;
   readonly space: string | undefined;
-  readonly databaseRefused: boolean;
+  /** The spaces whose contract the database does not provide for, in this run. */
+  readonly refusingSpaces: readonly string[];
   readonly nextActions: readonly NextAction[];
 }): Diagnostic {
   const code = inputs.result.code;
@@ -244,7 +260,7 @@ export function schemaVerdictDiagnostic(inputs: {
     code: dotted ? code : 'CONTRACT.VERIFY_FAILED',
     severity: 'error',
     summary: inputs.result.summary,
-    ...ifDefined('why', schemaVerdictWhy(issues, inputs.databaseRefused)),
+    ...ifDefined('why', schemaVerdictWhy(issues, inputs.refusingSpaces)),
     nextActions: inputs.nextActions,
     meta: {
       ...(inputs.space === undefined ? {} : { space: inputs.space }),
@@ -256,15 +272,15 @@ export function schemaVerdictDiagnostic(inputs: {
 
 function schemaVerdictWhy(
   issues: readonly SchemaDiffIssue[],
-  databaseRefused: boolean,
+  refusingSpaces: readonly string[],
 ): string | undefined {
   const drift = driftIssues(issues);
   if (drift.length === 0) return undefined;
   if (includesDatabaseCapabilitiesNotProvided(issues)) {
-    return `${databaseRefusedWhy('its contract')} ${schemaIssuesWhy('The live schema also differs', drift)}`;
+    return `${databaseRefusedWhy('this space')} ${schemaIssuesWhy('The live schema also differs', drift)}`;
   }
-  if (databaseRefused) {
-    return `${databaseRefusedWhy('another space')} ${schemaIssuesWhy('The live schema differs', drift)}`;
+  if (refusingSpaces.length > 0) {
+    return `${databaseRefusedWhy(refusingSpaces)} ${schemaIssuesWhy('The live schema differs', drift)}`;
   }
   return schemaIssuesWhy('The live schema differs', drift);
 }
@@ -284,7 +300,7 @@ export type SchemaDriftRecovery =
  * contract to describe the database is offered when some issue is not one the database may only
  * have stored in its own form, or there is none.
  * A run in which the database is refused gets no action for any space: `db update`, `db init` and
- * `db migrate` refuse the database until it or the contract is changed as the refusal says.
+ * `db migrate` refuse the database until the database or a contract changes as its refusal says.
  */
 export function schemaDriftNextActions(inputs: {
   readonly verb: 'sign' | 'verify';
