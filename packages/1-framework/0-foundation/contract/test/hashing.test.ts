@@ -26,8 +26,6 @@ const emptyNamespacedStorage = () => ({
 describe('computeStorageHash', () => {
   it('returns a bare hex string', () => {
     const hash = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       storage: emptyNamespacedStorage(),
       ...SQL_HOOKS,
     });
@@ -36,8 +34,6 @@ describe('computeStorageHash', () => {
 
   it('produces stable hashes for identical input', () => {
     const args = {
-      target: 'postgres',
-      targetFamily: 'sql',
       storage: emptyNamespacedStorage(),
       ...SQL_HOOKS,
     };
@@ -45,10 +41,8 @@ describe('computeStorageHash', () => {
   });
 
   it('produces different hashes for different storage', () => {
-    const base = { target: 'postgres', targetFamily: 'sql' };
-    const hash1 = computeStorageHash({ ...base, storage: emptyNamespacedStorage(), ...SQL_HOOKS });
+    const hash1 = computeStorageHash({ storage: emptyNamespacedStorage(), ...SQL_HOOKS });
     const hash2 = computeStorageHash({
-      ...base,
       storage: {
         namespaces: {
           __unbound__: {
@@ -68,27 +62,8 @@ describe('computeStorageHash', () => {
     expect(hash1).not.toBe(hash2);
   });
 
-  it('produces different hashes for different targets', () => {
-    const storage = emptyNamespacedStorage();
-    const hash1 = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
-      storage,
-      ...SQL_HOOKS,
-    });
-    const hash2 = computeStorageHash({
-      target: 'mysql',
-      targetFamily: 'sql',
-      storage,
-      ...SQL_HOOKS,
-    });
-    expect(hash1).not.toBe(hash2);
-  });
-
   it('ignores key ordering in storage', () => {
-    const base = { target: 'postgres', targetFamily: 'sql' };
     const hash1 = computeStorageHash({
-      ...base,
       storage: {
         namespaces: {
           __unbound__: {
@@ -105,7 +80,6 @@ describe('computeStorageHash', () => {
       ...SQL_HOOKS,
     });
     const hash2 = computeStorageHash({
-      ...base,
       storage: {
         namespaces: {
           __unbound__: {
@@ -145,9 +119,8 @@ describe('computeStorageHash', () => {
         public: { id: 'public', kind: 'postgres-schema', entries: { table: tables } },
       },
     };
-    const base = { target: 'postgres', targetFamily: 'sql', ...SQL_HOOKS };
-    expect(computeStorageHash({ ...base, storage: withoutKind })).toBe(
-      computeStorageHash({ ...base, storage: withKind }),
+    expect(computeStorageHash({ storage: withoutKind, ...SQL_HOOKS })).toBe(
+      computeStorageHash({ storage: withKind, ...SQL_HOOKS }),
     );
   });
 });
@@ -155,38 +128,30 @@ describe('computeStorageHash', () => {
 describe('computeProfileHash', () => {
   it('returns a bare hex string', () => {
     const hash = computeProfileHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       capabilities: { postgres: { jsonAgg: true } },
     });
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('produces different hashes for different capabilities', () => {
-    const base = { target: 'postgres', targetFamily: 'sql' };
-    const hash1 = computeProfileHash({ ...base, capabilities: {} });
+    const hash1 = computeProfileHash({ capabilities: {} });
     const hash2 = computeProfileHash({
-      ...base,
       capabilities: { postgres: { jsonAgg: true } },
     });
     expect(hash1).not.toBe(hash2);
   });
 
   it('gives a capability that is off the hash of one that is absent', () => {
-    const base = { target: 'postgres', targetFamily: 'sql' };
     expect({
       offFlag: computeProfileHash({
-        ...base,
         capabilities: { postgres: { jsonAgg: true, lateral: false } },
       }),
       emptyNamespace: computeProfileHash({
-        ...base,
         capabilities: { postgres: { jsonAgg: true }, sql: { returning: false }, pgvector: {} },
       }),
     }).toEqual({
-      offFlag: computeProfileHash({ ...base, capabilities: { postgres: { jsonAgg: true } } }),
+      offFlag: computeProfileHash({ capabilities: { postgres: { jsonAgg: true } } }),
       emptyNamespace: computeProfileHash({
-        ...base,
         capabilities: { postgres: { jsonAgg: true } },
       }),
     });
@@ -196,8 +161,6 @@ describe('computeProfileHash', () => {
 describe('computeExecutionHash', () => {
   it('returns a bare hex string', () => {
     const hash = computeExecutionHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       execution: {
         mutations: {
           defaults: [
@@ -213,13 +176,10 @@ describe('computeExecutionHash', () => {
   });
 
   it('produces different hashes for different execution sections', () => {
-    const base = { target: 'postgres', targetFamily: 'sql' };
     const hash1 = computeExecutionHash({
-      ...base,
       execution: { mutations: { defaults: [] } },
     });
     const hash2 = computeExecutionHash({
-      ...base,
       execution: {
         mutations: {
           defaults: [
@@ -239,8 +199,6 @@ describe('values the hashes keep', () => {
   it('gives generator params that differ only in a false value different execution hashes', () => {
     const executionWith = (params: Record<string, unknown>) =>
       computeExecutionHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         execution: {
           mutations: {
             defaults: [
@@ -258,8 +216,6 @@ describe('values the hashes keep', () => {
   it('gives storage that differs only in a false, empty array or empty object different hashes', () => {
     const storageWith = (column: Record<string, unknown>) =>
       computeStorageHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         storage: {
           namespaces: {
             public: { id: 'public', entries: { table: { t: { columns: { c: column } } } } },
@@ -280,44 +236,34 @@ describe('values the hashes keep', () => {
 });
 
 describe('the hash input', () => {
-  it('is the family, the target and the storage, with keys sorted', () => {
+  it('is the storage alone, with keys sorted', () => {
     expect(
       computeStorageHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         storage: emptyNamespacedStorage(),
         ...SQL_HOOKS,
       }),
     ).toBe(
       sha256OfJsonText({
         storage: { namespaces: { __unbound__: { entries: { table: {} }, id: '__unbound__' } } },
-        target: 'postgres',
-        targetFamily: 'sql',
       }),
     );
   });
 
-  it('is the family, the target and the capabilities that are on for the profile hash', () => {
+  it('is the capabilities that are on alone for the profile hash', () => {
     expect(
       computeProfileHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         capabilities: { postgres: { lateral: false, jsonAgg: true }, sql: {} },
       }),
     ).toBe(
       sha256OfJsonText({
         capabilities: { postgres: { jsonAgg: true } },
-        target: 'postgres',
-        targetFamily: 'sql',
       }),
     );
   });
 
-  it('is the family, the target and the execution section for the execution hash', () => {
+  it('is the execution section alone for the execution hash', () => {
     expect(
       computeExecutionHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         execution: {
           mutations: {
             defaults: [
@@ -341,10 +287,18 @@ describe('the hash input', () => {
             ],
           },
         },
-        target: 'postgres',
-        targetFamily: 'sql',
       }),
     );
+  });
+
+  it('keeps the section key, so the three hashes of empty sections differ', () => {
+    expect(
+      new Set([
+        computeStorageHash({ storage: {}, ...SQL_HOOKS }),
+        computeProfileHash({ capabilities: {} }),
+        computeExecutionHash({ execution: {} }),
+      ]).size,
+    ).toBe(3);
   });
 });
 
@@ -367,9 +321,9 @@ describe('assertContractHashes', () => {
     },
   };
   const hashes = {
-    storageHash: 'edb2eedf15ba501832cdba6905d1adb959b4ca1939a76c34193a2f968669c4d4',
-    profileHash: 'cd6efaeff6fcb46dd626aa8a6cf5178ed1492a7c699a0afa209df503f5b190f6',
-    executionHash: '3bf322885c8caba8949f645910600987a17c24874df8ddd48e6a9d9e61ced8d1',
+    storageHash: '97b90d149a4e10a2c6ff9fa84520683581f50206a0392cb8dcc3d1178481086f',
+    profileHash: 'c900606929d935ed17d86346644a9efc399965b0caf9d101157483e080dda590',
+    executionHash: '29b849dcefdb0dfe0eb8c99aa95bc8208624ca8e0824b569d36b0e82ec0fbc61',
   };
 
   it('passes when every hash matches, ignoring the hashes the contract stores', () => {

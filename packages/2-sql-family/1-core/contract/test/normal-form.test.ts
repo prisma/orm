@@ -47,8 +47,6 @@ const storageWithTable = (table: Table): Record<string, unknown> =>
 
 const hashOf = (storage: Record<string, unknown>): string =>
   computeStorageHash({
-    target: 'postgres',
-    targetFamily: 'sql',
     storage,
     normalizeStorage: normalizeSqlStorage,
   });

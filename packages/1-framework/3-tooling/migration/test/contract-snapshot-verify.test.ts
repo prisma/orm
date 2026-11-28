@@ -19,8 +19,6 @@ const storageAsGiven = (storage: unknown) => storage;
 
 function genuineContract(storage: Record<string, unknown>) {
   const storageHash = computeStorageHash({
-    target: TARGET,
-    targetFamily: TARGET_FAMILY,
     storage,
     normalizeStorage: storageAsGiven,
   });

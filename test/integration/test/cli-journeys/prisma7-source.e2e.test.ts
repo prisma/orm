@@ -234,8 +234,6 @@ withTempDir(({ createTempDir }) => {
         expect(Object.keys(contract.capabilities).sort()).toEqual(['postgres', 'sql']);
         expect(contract.profileHash).toBe(
           computeProfileHash({
-            target: contract.target,
-            targetFamily: contract.targetFamily,
             capabilities: contract.capabilities,
           }),
         );

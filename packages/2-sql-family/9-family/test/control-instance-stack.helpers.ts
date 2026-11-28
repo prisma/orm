@@ -27,8 +27,6 @@ const fixtureTables = {
 };
 
 export const FIXTURE_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: {
     namespaces: {
       [UNBOUND_NAMESPACE_ID]: {

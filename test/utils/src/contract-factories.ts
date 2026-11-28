@@ -89,16 +89,13 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
   );
 
   const storageHash = computeStorageHash({
-    target,
-    targetFamily,
     storage: rawStorage as Record<string, unknown>,
     normalizeStorage: overrides.normalizeStorage ?? ((storage) => storage),
   });
 
   const storage = Object.assign(new InMemoryStorage(), rawStorage, { storageHash }) as TStorage;
 
-  const computedProfileHash =
-    overrides.profileHash ?? computeProfileHash({ target, targetFamily, capabilities });
+  const computedProfileHash = overrides.profileHash ?? computeProfileHash({ capabilities });
 
   return {
     target,
@@ -120,8 +117,6 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
           execution: {
             ...overrides.execution,
             executionHash: computeExecutionHash({
-              target,
-              targetFamily,
               execution: overrides.execution,
             }),
           },

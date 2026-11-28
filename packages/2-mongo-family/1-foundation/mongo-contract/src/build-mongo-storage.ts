@@ -26,8 +26,6 @@ export function buildMongoStorage(input: {
     },
   });
   const storageHash = computeStorageHash({
-    target: 'mongo',
-    targetFamily: 'mongo',
     storage: {
       namespaces: {
         [input.namespaceId]: {

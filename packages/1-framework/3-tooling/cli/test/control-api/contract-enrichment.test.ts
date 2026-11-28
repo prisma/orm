@@ -15,7 +15,7 @@ function makeIR(overrides?: Partial<Contract>): Contract {
     storage: { storageHash: coreHash('test'), namespaces: {} },
     extensions: {},
     capabilities,
-    profileHash: computeProfileHash({ target: 'postgres', targetFamily: 'sql', capabilities }),
+    profileHash: computeProfileHash({ capabilities }),
     meta: {},
     ...overrides,
   };
@@ -120,8 +120,6 @@ describe('enrichContract', () => {
     expect(result.profileHash).not.toBe(ir.profileHash);
     expect(result.profileHash).toBe(
       computeProfileHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         capabilities: {
           postgres: { lateral: true, returning: true },
           sql: { select: true },
@@ -144,8 +142,6 @@ describe('enrichContract', () => {
     expect(result.capabilities).toEqual({ postgres: { lateral: true } });
     expect(result.profileHash).toBe(
       computeProfileHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         capabilities: { postgres: { lateral: true } },
       }),
     );

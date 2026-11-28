@@ -44,8 +44,6 @@ function buildContract(
   );
 
   const hash = computeStorageHash({
-    target: TARGET,
-    targetFamily: TARGET_FAMILY,
     storage: {
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {

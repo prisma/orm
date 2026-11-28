@@ -23,8 +23,6 @@ import {
  * content-consistent.
  */
 const GENUINE_HASH = computeStorageHash({
-  target: 'postgres',
-  targetFamily: 'sql',
   storage: { namespaces: {} },
   normalizeStorage: (storage) => storage,
 }) as string;

@@ -15,8 +15,6 @@ import type { MigrationOps, OnDiskMigrationPackage } from './package';
  * self-consistency — the one place this invariant lives.
  */
 export function recomputePublishedStorageHash(args: {
-  readonly target: unknown;
-  readonly targetFamily: unknown;
   readonly storage: unknown;
   readonly normalizeStorage: NormalizeStorage;
 }): string {
@@ -26,8 +24,6 @@ export function recomputePublishedStorageHash(args: {
   >(args.storage ?? {});
   const { storageHash: _published, ...storageWithoutHash } = storageRecord;
   return computeStorageHash({
-    target: typeof args.target === 'string' ? args.target : '',
-    targetFamily: typeof args.targetFamily === 'string' ? args.targetFamily : '',
     storage: storageWithoutHash,
     normalizeStorage: args.normalizeStorage,
   });

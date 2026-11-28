@@ -14,21 +14,37 @@ describe('Mongo contract hashes', () => {
           {
             name: 'mongo, with an execution section and namespace kinds',
             contract: savedContract('mongo'),
-            storageHash: '7fac2a713339efe2193dd603dfe74dd065ad95ef487e35312267118e7e356bad',
-            profileHash: '8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69',
-            executionHash: 'a47600af698523af2871083263fccc3d428dd16b41bac0b431619ba9ad8887b7',
+            storageHash: 'c103378fa91af273b72cd52827a1090d8bda1b9a5786bf590b8d80392fec872a',
+            profileHash: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
+            executionHash: '6fc07402d36e91e7299f2ea7bcd0e111fc8e892f9f57df44db01dced7db4acf9',
           },
           {
             name: 'mongo, with every default the family leaves out written out and its ordered lists out of order',
             contract: savedContract('mongo-every-default-written'),
-            storageHash: '5a00b01ab9c54acd0ee8dfa14dcaee9ef6e410cd199ae6ae6aecaab98c9c987c',
-            profileHash: '8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69',
+            storageHash: 'ce07c935c73b193ab11760a001e27b135d527d0b8f27b040d1a68205d3a12964',
+            profileHash: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
           },
           {
             name: 'mongo, with every default the family leaves out absent and its ordered lists in order',
             contract: savedContract('mongo-every-default-absent'),
-            storageHash: '5a00b01ab9c54acd0ee8dfa14dcaee9ef6e410cd199ae6ae6aecaab98c9c987c',
-            profileHash: '8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69',
+            storageHash: 'ce07c935c73b193ab11760a001e27b135d527d0b8f27b040d1a68205d3a12964',
+            profileHash: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
+          },
+        ],
+        normalizeStorage: normalizeMongoStorage,
+      }),
+    ).not.toThrow();
+  });
+
+  it('give the same storage one storage hash under another target', () => {
+    expect(() =>
+      assertContractHashes({
+        contracts: [
+          {
+            name: 'mongo, loaded as another target',
+            contract: { ...savedContract('mongo-every-default-absent'), target: 'mongo-other' },
+            storageHash: 'ce07c935c73b193ab11760a001e27b135d527d0b8f27b040d1a68205d3a12964',
+            profileHash: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
           },
         ],
         normalizeStorage: normalizeMongoStorage,

@@ -38,8 +38,6 @@ const storageBody = {
  * extension.
  */
 export const TEST_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: storageBody,
   normalizeStorage: normalizeSqlStorage,
 });

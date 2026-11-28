@@ -509,8 +509,6 @@ export function buildSqlContractFromDefinition(
   const storageHash: StorageHashBase<string> = definition.storageHash
     ? coreHash(definition.storageHash)
     : computeStorageHash({
-        target,
-        targetFamily,
         storage: blindCast<
           Record<string, unknown>,
           'the storage envelope is a plain object of namespaces; hashing reads it as a record'
@@ -543,14 +541,10 @@ export function buildSqlContractFromDefinition(
     ]),
   );
   const profileHash = computeProfileHash({
-    target,
-    targetFamily,
     capabilities,
   });
 
   const executionWithHash = buildExecutionSection({
-    target,
-    targetFamily,
     defaults: executionDefaults,
   });
 

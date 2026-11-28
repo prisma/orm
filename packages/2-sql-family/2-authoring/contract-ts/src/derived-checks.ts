@@ -136,8 +136,6 @@ export function stripDerivedChecksFromNonManagedTables(
     storage: new SqlStorage({
       ...storageWithoutHash,
       storageHash: computeStorageHash({
-        target: contract.target,
-        targetFamily: contract.targetFamily,
         storage: storageWithoutHash,
         normalizeStorage: normalizeSqlStorage,
       }),

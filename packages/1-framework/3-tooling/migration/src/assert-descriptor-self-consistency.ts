@@ -45,8 +45,6 @@ export function assertDescriptorSelfConsistency(inputs: DescriptorSelfConsistenc
     bundledIn: inputs.extensionId,
   });
   const recomputed = recomputePublishedStorageHash({
-    target: contract['target'],
-    targetFamily: contract['targetFamily'],
     storage: contract['storage'],
     normalizeStorage: inputs.normalizeStorage,
   });

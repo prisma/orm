@@ -71,8 +71,6 @@ export function createSnapshotContentVerifier(
         'contractJson is unknown JSON; only the identity fields the hash covers are read here'
       >(contractJson ?? {});
       const computedHash = recomputePublishedStorageHash({
-        target: record.target,
-        targetFamily: record.targetFamily,
         storage: record.storage,
         normalizeStorage,
       });

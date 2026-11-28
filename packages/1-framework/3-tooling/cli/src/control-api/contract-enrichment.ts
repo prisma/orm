@@ -119,8 +119,6 @@ export function enrichContract(
     ...ir,
     capabilities,
     profileHash: computeProfileHash({
-      target: ir.target,
-      targetFamily: ir.targetFamily,
       capabilities,
     }),
     extensions: sortDeepTyped(extensions),

@@ -32,8 +32,6 @@ function input(data: Record<string, unknown>): never {
 }
 
 const loginCountDefaults = buildExecutionSection({
-  target: 'mongo',
-  targetFamily: 'mongo',
   defaults: [
     {
       ref: { namespace: '__unbound__', entry: 'users', field: 'loginCount' },

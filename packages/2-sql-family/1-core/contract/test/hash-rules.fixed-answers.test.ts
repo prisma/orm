@@ -14,33 +14,49 @@ describe('SQL contract hashes', () => {
           {
             name: 'postgres, with an execution section, namespace kinds and two capability namespaces',
             contract: savedContract('postgres'),
-            storageHash: 'b04c6ddd6cd4e9fa7c5c263e514b75b0cdea82923b4c9ae5a3e2765af6155dce',
-            profileHash: '833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174',
-            executionHash: 'b0582e3d20e49c8f911cbc589a31579d66ced2b8afc9353b6f3b199c0a5a2a35',
+            storageHash: '1f5b83bcf759a1e0003e1cd14de38894091856b7750960aeb97a3dace0c0c563',
+            profileHash: '40bfa4c847b75a8ad0b17148c1b54cec831cd110f3429ff5c10064db0d5bbc65',
+            executionHash: '5fef4d209ecf689f61efcbb145d08eb7cfaa7ecd798f00b05535f139863b6a7e',
           },
           {
             name: 'mysql',
             contract: savedContract('mysql'),
-            storageHash: '73a74ebec7b2307f44dddf78f7d8932c27656351f9769f15254ecbfd91112607',
-            profileHash: 'bbed4a8a3ca809c6b70154a0eccd13351c38e39386cf820a33c7fbca88a16c42',
+            storageHash: 'ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415',
+            profileHash: 'fd54fa57a0b14408a15b6e59a6c645038433035cb26cf7a7b2ae967d9fb4d0fd',
           },
           {
             name: 'sqlite',
             contract: savedContract('sqlite'),
-            storageHash: 'ef001a917572669b81f16c13aac6f54c3c173afc38511f1fb9a57315c5ee075e',
-            profileHash: '0f0eba589e341f164b3bab67df828ca46ed7d829e29febd6c6082c7efc2a259d',
+            storageHash: 'b5c947ff219d931f9e91bbbfd44041504a45599f730f7038d14767273d06ff39',
+            profileHash: '68e4d215b9d65e3dfdbc42e0cc77fc572a3c4814920c1cc7c4412db2e11dfd6c',
           },
           {
             name: 'postgres, with every default the family leaves out written out and its ordered lists out of order',
             contract: savedContract('postgres-every-default-written'),
-            storageHash: '103bfcd5ba155e67f0ddeda73386902ed2d02739e50a86f46ce85f94ebafbb7b',
-            profileHash: 'ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632',
+            storageHash: '9d7dd0bb3294a7273ba8d6aa0efd94bc884d45b2e978438c6d2ac124adf5505b',
+            profileHash: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
           },
           {
             name: 'postgres, with every default the family leaves out absent and its ordered lists in order',
             contract: savedContract('postgres-every-default-absent'),
-            storageHash: '103bfcd5ba155e67f0ddeda73386902ed2d02739e50a86f46ce85f94ebafbb7b',
-            profileHash: 'ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632',
+            storageHash: '9d7dd0bb3294a7273ba8d6aa0efd94bc884d45b2e978438c6d2ac124adf5505b',
+            profileHash: 'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef',
+          },
+        ],
+        normalizeStorage: normalizeSqlStorage,
+      }),
+    ).not.toThrow();
+  });
+
+  it('give the same storage one storage hash under another target', () => {
+    expect(() =>
+      assertContractHashes({
+        contracts: [
+          {
+            name: 'mysql, loaded as mariadb',
+            contract: { ...savedContract('mysql'), target: 'mariadb' },
+            storageHash: 'ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415',
+            profileHash: 'fd54fa57a0b14408a15b6e59a6c645038433035cb26cf7a7b2ae967d9fb4d0fd',
           },
         ],
         normalizeStorage: normalizeSqlStorage,

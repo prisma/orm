@@ -17,7 +17,7 @@ function storageWithProtoCollection(payload: Record<string, unknown>) {
 }
 
 function hashOf(storage: Record<string, unknown>, normalizeStorage = createStorageSort([])) {
-  return computeStorageHash({ target: 'mongo', targetFamily: 'mongo', storage, normalizeStorage });
+  return computeStorageHash({ storage, normalizeStorage });
 }
 
 describe('storage hash of names every object has as a property', () => {

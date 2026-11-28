@@ -39,8 +39,6 @@ const storageBody = {
 };
 
 export const TEST_SQLITE_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: storageBody,
   normalizeStorage: normalizeSqlStorage,
 });

@@ -10,12 +10,10 @@ function defaultFor(namespace: string, entry: string, field: string) {
 
 describe('buildExecutionSection', () => {
   it('returns undefined when there are no defaults', () => {
-    expect(buildExecutionSection({ target: 'postgres', targetFamily: 'sql', defaults: [] })).toBe(
-      undefined,
-    );
+    expect(buildExecutionSection({ defaults: [] })).toBe(undefined);
   });
 
-  it('sorts defaults by namespace, entry, then field and hashes the sorted section for the target', () => {
+  it('sorts defaults by namespace, entry, then field and hashes the sorted section', () => {
     const input = [
       defaultFor('b', 'Post', 'createdAt'),
       defaultFor('a', 'User', 'updatedAt'),
@@ -23,8 +21,6 @@ describe('buildExecutionSection', () => {
       defaultFor('a', 'Post', 'updatedAt'),
     ];
     const section = buildExecutionSection({
-      target: 'postgres',
-      targetFamily: 'sql',
       defaults: input,
     });
     const mutations = {
@@ -37,8 +33,6 @@ describe('buildExecutionSection', () => {
     };
     expect(section).toEqual({
       executionHash: computeExecutionHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         execution: { mutations },
       }),
       mutations,
@@ -48,8 +42,6 @@ describe('buildExecutionSection', () => {
 
   it('orders entries by UTF-16 code unit, independent of the host locale', () => {
     const section = buildExecutionSection({
-      target: 'postgres',
-      targetFamily: 'sql',
       defaults: [
         defaultFor('public', 'Ürün', 'createdAt'),
         defaultFor('public', 'user_profile', 'createdAt'),
@@ -58,7 +50,7 @@ describe('buildExecutionSection', () => {
       ],
     });
     expect(section).toEqual({
-      executionHash: '35ab80610c00e6c33421cb1d336cc9ac3fd29e32eea112f9a610aa217e5c1107',
+      executionHash: '4902f9ca43907015d31b0a82c5aa85951adf2eec39c79f48fec898d8d108d959',
       mutations: {
         defaults: [
           defaultFor('public', 'User', 'createdAt'),
@@ -68,14 +60,5 @@ describe('buildExecutionSection', () => {
         ],
       },
     });
-  });
-
-  it('hashes the same defaults differently for another target', () => {
-    const defaults = [defaultFor('a', 'User', 'createdAt')];
-    expect(
-      buildExecutionSection({ target: 'postgres', targetFamily: 'sql', defaults })?.executionHash,
-    ).not.toBe(
-      buildExecutionSection({ target: 'mongo', targetFamily: 'mongo', defaults })?.executionHash,
-    );
   });
 });

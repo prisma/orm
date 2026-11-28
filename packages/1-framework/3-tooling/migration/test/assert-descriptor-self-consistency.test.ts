@@ -22,8 +22,6 @@ const FAMILY = 'sql';
 
 const SQL_HOOKS = { normalizeStorage: (storage: unknown) => storage };
 const REAL_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: FAMILY,
   storage: STORAGE_BODY,
   ...SQL_HOOKS,
 });
@@ -132,8 +130,6 @@ describe('assertDescriptorSelfConsistency', () => {
       },
     };
     const namespacedHash = computeStorageHash({
-      target: TARGET,
-      targetFamily: FAMILY,
       storage: namespacedBody,
       ...SQL_HOOKS,
     });

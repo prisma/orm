@@ -31,8 +31,6 @@ const fixtureNamespace = buildMongoNamespace({
 // self-consistency check recomputes the hash from this same `MongoStorage`
 // instance's fields, so both sides must derive from identical data.
 const FIXTURE_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: { namespaces: { [UNBOUND_NAMESPACE_ID]: fixtureNamespace } },
   normalizeStorage: normalizeMongoStorage,
 });

@@ -24,8 +24,6 @@ function readJson(root: string, path: string) {
 function storageHashOf(root: string, path: string): string {
   const { storageHash: _storageHash, ...storage } = readJson(root, path).storage;
   return computeStorageHash({
-    target: 'postgres',
-    targetFamily: 'sql',
     storage,
     normalizeStorage: normalizeSqlStorage,
   });

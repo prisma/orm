@@ -530,8 +530,6 @@ describe('a contract listing a capability that is off', () => {
     expect({ status: run.status, profileHash: upgraded.profileHash }).toEqual({
       status: 0,
       profileHash: computeProfileHash({
-        target: upgraded.target,
-        targetFamily: upgraded.targetFamily,
         capabilities: upgraded.capabilities,
       }),
     });
@@ -544,8 +542,6 @@ function mongoStorageHashOf(path: string, which: 'content' | 'stored' = 'content
   const { storageHash, ...storage } = contract.storage;
   if (which === 'stored') return storageHash;
   return computeStorageHash({
-    target: contract.target,
-    targetFamily: contract.targetFamily,
     storage,
     normalizeStorage: normalizeMongoStorage,
   });

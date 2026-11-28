@@ -51,8 +51,6 @@ function packContract(declared: Declared): Contract<SqlStorage> {
     ),
   };
   const hash = computeStorageHash({
-    target: 'postgres',
-    targetFamily: 'sql',
     storage: hashBody,
     normalizeStorage: normalizeSqlStorage,
   });

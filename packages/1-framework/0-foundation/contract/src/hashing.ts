@@ -34,18 +34,13 @@ function sha256(content: string): string {
 
 const storageAsGiven: NormalizeStorage = (storage) => storage;
 
-function hashSection(
-  input: { readonly target: string; readonly targetFamily: string } & Record<string, unknown>,
-  normalizeStorage: NormalizeStorage,
-): string {
+function hashSection(input: Record<string, unknown>, normalizeStorage: NormalizeStorage): string {
   const asJson = castAs<Record<string, unknown>>(JSON.parse(JSON.stringify(input)));
   const canonical = canonicalizeSections(asJson, normalizeStorage);
   return sha256(JSON.stringify(canonical, null, 2));
 }
 
 export type ComputeStorageHashArgs = {
-  target: string;
-  targetFamily: string;
   storage: Record<string, unknown>;
   /** The family's normal form of `storage`, the same function the family writes `storage` with. */
   readonly normalizeStorage: NormalizeStorage;
@@ -53,31 +48,15 @@ export type ComputeStorageHashArgs = {
 
 export function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string> {
   return blindCast<StorageHashBase<string>, 'sha256 digest of canonicalized storage'>(
-    hashSection(
-      {
-        targetFamily: args.targetFamily,
-        target: args.target,
-        storage: omitNamespaceKindsForHash(args.storage),
-      },
-      args.normalizeStorage,
-    ),
+    hashSection({ storage: omitNamespaceKindsForHash(args.storage) }, args.normalizeStorage),
   );
 }
 
 export function computeExecutionHash(args: {
-  target: string;
-  targetFamily: string;
   execution: Record<string, unknown>;
 }): ExecutionHashBase<string> {
   return blindCast<ExecutionHashBase<string>, 'sha256 digest of canonicalized execution'>(
-    hashSection(
-      {
-        targetFamily: args.targetFamily,
-        target: args.target,
-        execution: args.execution,
-      },
-      storageAsGiven,
-    ),
+    hashSection({ execution: args.execution }, storageAsGiven),
   );
 }
 
@@ -96,19 +75,10 @@ function capabilitiesThatAreOn(
 }
 
 export function computeProfileHash(args: {
-  target: string;
-  targetFamily: string;
   capabilities: Record<string, Record<string, boolean>>;
 }): ProfileHashBase<string> {
   return blindCast<ProfileHashBase<string>, 'sha256 digest of canonicalized profile'>(
-    hashSection(
-      {
-        targetFamily: args.targetFamily,
-        target: args.target,
-        capabilities: capabilitiesThatAreOn(args.capabilities),
-      },
-      storageAsGiven,
-    ),
+    hashSection({ capabilities: capabilitiesThatAreOn(args.capabilities) }, storageAsGiven),
   );
 }
 
@@ -116,8 +86,6 @@ export function computeProfileHash(args: {
  * The sections of a saved `contract.json` that its hashes cover. The `storageHash` and `executionHash` it stores are ignored.
  */
 export interface HashedContractSections {
-  readonly target: string;
-  readonly targetFamily: string;
   readonly storage: Record<string, unknown>;
   readonly capabilities: Record<string, Record<string, boolean>>;
   readonly execution?: Record<string, unknown>;
@@ -176,8 +144,6 @@ function contractHashDifferences(
   compare(
     'storage',
     computeStorageHash({
-      target: contract.target,
-      targetFamily: contract.targetFamily,
       storage,
       normalizeStorage: options.normalizeStorage,
     }),
@@ -185,11 +151,7 @@ function contractHashDifferences(
   );
   compare(
     'profile',
-    computeProfileHash({
-      target: contract.target,
-      targetFamily: contract.targetFamily,
-      capabilities: contract.capabilities,
-    }),
+    computeProfileHash({ capabilities: contract.capabilities }),
     expected.profileHash,
   );
   if (contract.execution === undefined) {
@@ -201,11 +163,7 @@ function contractHashDifferences(
     return differences;
   }
   const { executionHash: _storedExecutionHash, ...execution } = contract.execution;
-  const executionHash = computeExecutionHash({
-    target: contract.target,
-    targetFamily: contract.targetFamily,
-    execution,
-  });
+  const executionHash = computeExecutionHash({ execution });
   if (expected.executionHash === undefined) {
     differences.push(`the execution hash is ${executionHash}, but no execution hash was expected.`);
   } else {

@@ -26,8 +26,6 @@ export const storageAsGiven: NormalizeStorage = (storage) => storage;
 export function emittableContract(normalizeStorage: NormalizeStorage = storageAsGiven): Contract {
   const storage = { namespaces: { app: { tables: {} } } };
   const storageHash = computeStorageHash({
-    target: 'postgres',
-    targetFamily: 'sql',
     storage,
     normalizeStorage,
   });
