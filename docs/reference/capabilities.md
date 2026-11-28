@@ -103,7 +103,7 @@ A release candidate stored the list as `capabilities`, with `sql.` and `postgres
 | Running a query | The same methods, for a contract whose type does not say | `ORM.CAPABILITY_MISSING`; a locking clause the adapter cannot render fails with `RUNTIME.AST_UNSUPPORTED` |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the flag |
 | Calling `transaction()` | `conn.interactiveTransactions` | `ORM.CAPABILITY_MISSING` |
-| Creating the client | The `conn.` flags must be provided by the client's adapter and driver | A type error, and a warning with code `CONTRACT.CAPABILITIES_NOT_PROVIDED` through the client's `log`, once. `verifyMarker: false` turns the warning off |
+| Creating the client | The `conn.` flags must be provided by the client's adapter and driver | A type error, and a warning with code `CONTRACT.CAPABILITIES_NOT_PROVIDED` through the client's `log`, once per runtime: once for most clients, and once per `connect()` for `postgresServerless`. `verifyMarker: false` turns the warning off |
 | `db verify`, `db sign` | The `db.` flags against the server's version (`server_version_num`) | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is signed |
 | `db migrate`, `db update`, `db init` | The same, for every contract space, before anything runs | `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is changed |
 

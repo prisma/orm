@@ -50,7 +50,7 @@ What follows:
 
 The first build refused an unknown `db.` key when the contract was read, and left signing to skip it. That split one rule into two mechanisms and used wording the operator had rejected, so it was removed: signing refuses it, as this brief says, with a finding of its own in the framework's list of findings.
 
-The operator agreed on 2026-11-29 to three framework changes beyond the field rename: the new finding for capabilities no known version provides; extensions removed from the capability merges of emit and the control stack; and extension descriptor and pack types that cannot declare capabilities. The last goes slightly beyond what the design needs, and is kept because it makes the rule that extensions declare no capabilities a compile error instead of a convention.
+The operator agreed on 2026-11-29 to three framework changes beyond the field rename: the new finding for capabilities no known version provides; extensions removed from the capability merges of emit and the control stack; and extension descriptor and pack types that cannot declare capabilities. The last goes slightly beyond what the design needs, and is kept because it makes the rule that extensions declare no capabilities a compile error instead of a convention. Review then found that the CLI's sentence for a refused database (`databaseRefusedWhy`, in the framework's CLI) said the commands are refused "until the database provides" the capabilities, which is false for a capability no version provides; its wording was corrected, with no change to behaviour.
 
 ## Order with other work
 

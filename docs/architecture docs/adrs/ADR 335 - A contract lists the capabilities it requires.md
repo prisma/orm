@@ -108,10 +108,10 @@ No message needs a version the author stated: each speaks of the first version t
 
 The runtime keeps the contract's capabilities as the contract lists them. It does not merge the capabilities of its target, adapter, driver or extensions over them.
 
-The client checks only the `conn.` keys; signing answers for the `db.` keys. The check reads the sets the client's driver and adapter declare, and PostgreSQL's adapter declares none. The SQL runtime runs it when a client's runtime is created, on first use, where the signature is checked, so every SQL client with a driver runs it, however it was created.
+The client checks only the `conn.` keys; signing answers for the `db.` keys. The check reads the sets the client's driver and adapter declare, and PostgreSQL's adapter declares none. The SQL runtime runs it against the adapter and driver it was given, when it is created, so every SQL client runs it, however it was created. A driver that declares no capabilities provides none.
 
 - **At compile time,** creating a client from a contract whose type is known and whose connection lacks a required capability is a type error that names the capability. A helper that passes on a contract type it does not know yet compiles, and is checked at run time.
-- **When the client's runtime is created,** on first use, the same comparison runs on the values in `contract.json` and logs one warning, `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyMarker: false` turns both off.
+- **When the client's runtime is created,** on first use, the same comparison runs on the values in `contract.json` and logs one warning per runtime: once for most clients, and once per connection for `postgresServerless`, which creates a runtime for each `connect()`. Its code is `CONTRACT.CAPABILITIES_NOT_PROVIDED`. It is reported as a signature that does not match is reported, and `verifyMarker: false` turns both off.
 
 ```text
 Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
