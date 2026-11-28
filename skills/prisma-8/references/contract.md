@@ -294,6 +294,38 @@ model Feature {
 
 An STI variant's relations put their foreign keys on the base table. Its `@@unique`, `@unique` and `@@index` without `where:` are refused, because on the shared table they would also cover the other variants' rows; scope the index to the variant instead, as in ``@@index([severity], unique: true, where: sql`type = 'bug'`)``. Without `where:`, only a plain `@@index` that backs one of the variant's own relations is accepted: the index its foreign key creates anyway, or the one its `index:` argument names. A unique is always refused, so a one-to-one relation from a single-table variant is not supported yet. A variant `@@index` with `where:` becomes a partial index on the base table; before, it was dropped from the contract. A variant relation is refused when another model of the table maps one of its columns without the same relation, or when its column has a `@default`, which every row of the table gets: give the variant's field its own column with `@map`, or remove the default. `@@check` on an STI variant is refused; declare it on the base.
 
+A relation to an STI variant stores its foreign key against the base table. The database enforces a foreign key only against a primary key or a unique constraint, and an STI variant cannot declare one of its own, so the fields a relation to a variant references must map to exactly the columns of one key of the base, in the order the key lists them: its `@id` or `@@id`, a `@unique` or `@@unique`, or an `@@index(..., unique: true)` without `where:`. The order matters because MySQL matches a foreign key against a key in its column order. Emit refuses any other relation to a variant with `PSL_UNKEYED_REFERENCE_TO_STI_VARIANT`, including one to a column only the variant's scoped unique index covers. A relation cannot yet reference a field the variant inherits, such as the base's `@id` (emit reports `PSL_UNRESOLVED_REFERENCE`), so give the variant a field of its own mapped onto the key's column, and reference that:
+
+```prisma
+model Person {
+  id   Int    @id
+  kind String
+
+  @@discriminator(kind)
+  @@map("person")
+}
+
+model Staff {
+  personId Int    @map("id")
+  notes    Note[]
+
+  @@base(Person, "staff")
+}
+
+model Note {
+  id      Int   @id
+  staffId Int
+  staff   Staff @relation(fields: [staffId], references: [personId])
+}
+```
+
+An entity that a database target puts on a model's table is refused for an STI variant with `PSL_TABLE_ENTITY_ON_STI_VARIANT`, because on the shared table it would apply to the rows of every variant. A target marks such an entity kind with `onModelTable: true` on its entity type (`SqlModelTableEntityOutput`); on PostgreSQL these are `@@rls` and the policy blocks:
+
+- `@@rls` on the variant. Declare it on the base model instead. A target attribute that becomes an index, such as `@@fullTextIndex`, follows the index rules above instead.
+- A policy whose `target` is the variant. Target the base model instead, which must then declare `@@rls`, and limit the rows with the policy's `using` or `withCheck` predicate; when the base is in another namespace than the policy, the message writes its namespace, as in `people.Person`.
+
+An entity kind that only records which model it is about, rather than putting something on its table, is not refused.
+
 A variant's base can be in another namespace: write `@@base(ns.Model, "value")`. Such a variant must set `@@map(...)`, because a variant that shares its base's table has to be in the base's namespace.
 
 Verify the polymorphism syntax against the interpreter tests if in doubt: `packages/2-sql-family/2-authoring/contract-psl/test/interpreter.polymorphism.test.ts`.

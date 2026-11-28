@@ -644,6 +644,12 @@ export const PSL_CHECK_ON_STI_VARIANT: ContributedPslDiagnosticCode = 'PSL_CHECK
 /** A unique constraint or an index without a `where` condition on a single-table-inheritance variant, which would also cover the rows of the other variants. */
 export const PSL_UNSCOPED_INDEX_ON_STI_VARIANT: ContributedPslDiagnosticCode =
   'PSL_UNSCOPED_INDEX_ON_STI_VARIANT';
+/** A relation to a single-table-inheritance variant whose referenced columns are not a primary key or a unique constraint of the table the variant shares with its base, so the database cannot enforce its foreign key. */
+export const PSL_UNKEYED_REFERENCE_TO_STI_VARIANT: ContributedPslDiagnosticCode =
+  'PSL_UNKEYED_REFERENCE_TO_STI_VARIANT';
+/** A contributed model attribute or an extension block whose entity belongs to a model's table, declared on or naming a single-table-inheritance variant: on the table the variant shares with its base it would also apply to the rows of the other variants. */
+export const PSL_TABLE_ENTITY_ON_STI_VARIANT: ContributedPslDiagnosticCode =
+  'PSL_TABLE_ENTITY_ON_STI_VARIANT';
 /** Two models sharing a single-table-inheritance table that declare different foreign keys on the same columns. */
 export const PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT: ContributedPslDiagnosticCode =
   'PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT';
