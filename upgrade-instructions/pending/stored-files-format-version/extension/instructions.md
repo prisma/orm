@@ -73,7 +73,7 @@ Node 24 or later runs the TypeScript script directly. It reads and writes files 
 
 No hash covers the format version: the storage hash, the head ref's hash, snapshot directory names and each `migrationHash` stay as they are. Then re-emit the extension's contract with `prisma contract emit`, which writes the new form of `contract.json`, rebuild the package and publish a release of it for this release of Prisma.
 
-Code that catches these errors can test for them with `isFormatVersionError`, from `@prisma/orm-postgres/contract/format-version` (and the same path in the other facades and `@prisma/orm-framework`).
+Code that catches these errors can test for them with `isFormatVersionError`, from `@prisma/orm-framework/contract/format-version`.
 
 ## `descriptor-self-consistency-takes-contract-json`
 

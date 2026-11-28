@@ -88,7 +88,7 @@ Simplified `defineConfig` that pre-wires all Postgres internals (family, target,
 
 #### A PSL source with a default control policy
 
-`defineConfig` has no option for the contract's `defaultControlPolicy`, and a PSL file cannot carry it. To set one on a PSL contract, such as the file `prisma contract print --output` writes for a contract that has one, build the source with `prismaContract` from `@prisma/orm-family-sql` (the project already lists that package, a peer dependency of `@prisma/orm-postgres`) and pass it the Postgres settings `defineConfig` passes for a `.prisma` path:
+`defineConfig` has no option for the contract's `defaultControlPolicy`, and a PSL file cannot carry it. To set one on a PSL contract, such as the file `prisma contract print --output` writes for a contract that has one, build the source with `prismaContract` from `@prisma/orm-family-sql` and `postgresCreateNamespace` from `@prisma/orm-target-postgres` (the project already lists both packages, peer dependencies of `@prisma/orm-postgres`) and pass it the Postgres settings `defineConfig` passes for a `.prisma` path:
 
 ```typescript
 // prisma.config.ts
@@ -101,8 +101,8 @@ import {
   postgresDriver,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
-import postgresPack from '@prisma/orm-postgres/target/pack';
-import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
+import postgresPack from '@prisma/orm-postgres/target';
+import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 
 export default definePrismaConfig({
   orm: ormConfig({
