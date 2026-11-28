@@ -11,7 +11,7 @@
 
 - **Nothing changes for an application.** Same package name, same entrypoints; only the version line (`^0.18.0`), which the release procedure already announces.
 - **An outside author's position.** The new repository may use only what npm has. A gap is worked around in the package and written down, never closed by importing from this repository.
-- **Never two publishers, never none.** This repository publishes until its removal merges; the new one publishes from that day.
+- **Never two publishers, never none.** This repository publishes with every release candidate. The handover happens inside the release-8.0 procedure, so the new repository's first publish is the next one users need.
 
 ## Alternatives considered
 

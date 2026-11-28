@@ -68,11 +68,12 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 - **A test that cannot reach its database fails with a message on how to start one.** It never skips. Today the demo's database test skips in CI, so nothing checks the extension against a real `pg_search`.
 - **The new repository finds out early when the ORM breaks it.** A scheduled CI run builds and tests it against the ORM's `dev` packages, published on every push to `main`, beside the run against the versions it declares.
 - **The new repository follows the `prisma-8` skill's extension-upgrade flow** to move to each new ORM release, as any outside extension author would. Where the flow fails it, the flow is fixed here.
-- **Nothing on either `main` points at the wrong place at any time.** This repository stops publishing the package in the same pull request that removes it, and that pull request merges only after the new repository has published the package.
+- **Users are never left without a release that accepts the ORM release they are on.** The handover is a step of the release-8.0 procedure: this repository's removal merges just before release 8.0 is cut, and the new repository's `0.18.0` is published right after release 8.0 and before its release notes go out. If the new repository is not ready on that day, the removal waits and this repository publishes `0.18.0` itself, as `levels.ts` already provides.
 
 ## Shape between slices
 
-- Until this repository's removal pull request merges, this repository is the publisher. The removal merges after the last release candidate and before release 8.0 is cut, and the new repository publishes once release 8.0 is on npm.
+- Until this repository's removal pull request merges, this repository is the publisher, with every release candidate. The removal is a step of the release-8.0 procedure (see the requirement above), not a guess at which release candidate is the last.
+- Until then the source lives in both repositories. A ParadeDB change merged here after the replay (the replay ends at this repository's commit `5a526ee8a9`) is ported to the new repository; slice 5 checks `git log 5a526ee8a9.. -- <the three paths>` before deleting them.
 - The test-only index-type pack lands here before ParadeDB is removed, so the framework's coverage of the index-type registry never lapses.
 - While this repository publishes the package, its tests of ParadeDB stay here. They are removed in the same pull request that stops publishing it, by which time the new repository runs the same checks.
 - The new repository never publishes a version that names an ORM development build.
