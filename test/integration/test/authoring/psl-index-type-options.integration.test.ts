@@ -16,7 +16,7 @@ import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
-import { fixtureIndexTypePack } from '../fixture-index-type-pack/pack';
+import { fixtureIndexTypePack } from '../index-type-pack-fixture/pack';
 
 const scalarColumnDescriptors = new Map<string, { codecId: string }>([
   ['Int', { codecId: 'pg/int4@1' }],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureIndexTypeControl, fixtureIndexTypePack } from '../fixture-index-type-pack/pack';
+import { fixtureIndexTypeControl, fixtureIndexTypePack } from '../index-type-pack-fixture/pack';
 import {
   composePostgresStack,
   printContract,

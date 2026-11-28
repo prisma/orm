@@ -7,7 +7,7 @@ import {
   postgresDriver,
 } from '@internal/postgres/contract-builder';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { fixtureIndexTypePack } from '../fixture-index-type-pack/pack';
+import { fixtureIndexTypePack } from '../index-type-pack-fixture/pack';
 
 describe("an extension pack's index type in the TS authoring DSL", () => {
   it('typechecks and accepts a well-formed index of the type via the helpers factory', () => {

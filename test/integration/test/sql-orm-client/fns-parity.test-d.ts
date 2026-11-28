@@ -6,6 +6,7 @@ import type { Orderable, OrmFunctionsOf } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
 import { describe, expectTypeOf, test } from 'vitest';
+import type { FixtureQueryOperationTypes as FixtureOperations } from '../index-type-pack-fixture/pack';
 import type { Contract } from '../sql-builder/fixtures/generated/contract';
 
 type CT = ExtractCodecTypes<Contract>;
@@ -93,6 +94,10 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
     expectTypeOf<Mismatches<PostgisOperations<CT>>>().toEqualTypeOf<never>();
   });
 
+  test('for the test-only pack', () => {
+    expectTypeOf<Mismatches<FixtureOperations<CT>>>().toEqualTypeOf<never>();
+  });
+
   test('for an operation with one to four overloads', () => {
     expectTypeOf<Mismatches<OneSignature>>().toEqualTypeOf<never>();
     expectTypeOf<Mismatches<TwoOverloads>>().toEqualTypeOf<never>();
@@ -114,6 +119,12 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
   });
 
   test('and keep the methods of a result', () => {
+    expectTypeOf<
+      ReturnType<OrmFunctionsOf<CT, FixtureOperations<CT>>['fixtureChain']>
+    >().toHaveProperty('and');
+  });
+
+  test("and keep the methods of a result, for ParadeDB's proximity chain", () => {
     expectTypeOf<
       ReturnType<OrmFunctionsOf<CT, ParadeDbOperations<CT>>['paradeDbProximity']>
     >().toHaveProperty('within');
