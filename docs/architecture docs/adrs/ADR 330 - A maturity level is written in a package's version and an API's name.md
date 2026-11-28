@@ -196,15 +196,17 @@ The release scripts refuse a change that breaks these rules.
 
 ### Development builds
 
-Every push to `main` publishes a development build of every package under the npm tag `dev`, so that the next release can be tried before it is cut. All packages of a development build have one version: the version of the upcoming release followed by `-dev.N`, whatever their level. While `8.3` is the newest release, that is `8.4.0-dev.1`, `8.4.0-dev.2` and so on. `N` starts again at 1 for each upcoming release. Before release `8.0` the upcoming release is `8.0.1`, so the builds are `8.0.1-dev.N`.
+Every push to `main` publishes a development build of every package under the npm tag `dev`, so that the next release can be tried before it is cut. All packages of a development build have one version, whatever their level: the next release number with patch 0, followed by `-dev.N`. While `8.3` is the newest release, the builds are `8.4.0-dev.1`, `8.4.0-dev.2` and so on. `N` counts the builds towards that release, from 1. The builds before release `8.0` are `8.0.1-dev.N`, because release `8.0` is published as `8.0.1` ([below](#release-80-starts-at-patch-1)). Each package of a build accepts the others only at that build's exact version.
 
-The version carries no level because `dev` sorts before every level word:
+The version carries no level, so that it sorts before every level word:
 
 ```text
 8.3.0  <  8.4.0-dev.3  <  8.4.0-ea.0  <  8.4.0-rc.0  <  8.4.0
 ```
 
-So no range a user writes accepts a development build. A range on a plain version accepts no pre-release (fact 2). A range on `8.4.0-ea.0` accepts nothing that sorts below `8.4.0-ea.0` (fact 3). A user who wants a development build installs it by its tag, `dev`.
+So no range written on a version of a release accepts a development build. A range on a plain version accepts no pre-release (fact 2). A range on `8.4.0-ea.0` accepts nothing below `8.4.0-ea.0`, and `8.4.0-dev.3` sorts below it.
+
+To try a development build, a user installs every one of our packages in the application with the tag `dev`, so that all of them come from one build.
 
 ## Which versions of each other our packages accept
 
@@ -219,7 +221,7 @@ The release scripts compute these ranges, and a check before publishing refuses 
 | An extension | a GA package | That release or any later one: `^8.3.0` | An application can move to `8.6` and keep an extension built for `8.3`. An extension maintained outside this repository is not published with our releases at all. |
 | An extension | a package below GA | The same minor: `~8.3.0-ea.0` | A package below GA may change in the next minor, so the extension cannot promise to work with it. |
 
-The third row assumes the extension uses only the GA functions of that package. For an extension or a library integration in this repository that is a rule: none of them, whatever its own level, uses an API below GA of a GA package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. No check enforces the rule; reviewers do. An extension maintained outside this repository may use such an API, such as `preview_search`. It must then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
+The third row assumes the extension uses only the GA functions of that package. For an extension or a library integration in this repository that is a rule: none of them, whatever its own level, uses an API below GA of a GA package. The release scripts rely on it: they write the caret because the accepted package is GA and the accepting package is an extension or a library integration, and they do not read its code. No check enforces the rule; reviewers do. An extension maintained outside this repository may use such an API, such as `preview_search`. It should then accept that package within one minor only (`~8.3.0`), because the function may change in the next.
 
 ## What goes in an application's package.json
 
@@ -346,7 +348,7 @@ The convention has two costs for the maintainer. A new feature of theirs that ne
 - **A level in the import path,** such as `@prisma/orm-toolchain/preview/config-loader`. What an entrypoint exports already has a level, from the package's version and from each name. A third place to write a level is a third thing to learn, and every import would change when the entrypoint reached GA.
 - **A support table in the documentation as the place a user learns what they can rely on.** It is one more thing to keep up to date, and the user does not see it in their project.
 - **Feature flags.** A flag is set in a config file. A version and a name are visible in the user's own code.
-- **A development build at its package's planned version, such as `8.4.0-ea.0-dev.3`.** It shows the level, but it sorts above the next fix, `8.4.0-ea.1`. Semantic Versioning compares the pieces of a pre-release one at a time, and a piece that contains a hyphen, such as `0-dev`, sorts above every number. A user's `~8.4.0-ea.0` would accept the development build, and package managers that install the highest version a range accepts, as Bun does, would install it.
-- **A package in this repository with its own version and no level,** for a package another team maintains and releases on its own schedule. Its version stays the same across our releases, so a development build's counter could not start again at each release without publishing a version that is already on the registry. No package needs it.
+- **A development build at its package's last version, such as `8.4.0-ea.0-dev.3` after `8.4.0-ea.0`.** It shows the level, but it sorts above every `8.4.0-ea.N`, including the next fix, `8.4.0-ea.1`. Semantic Versioning compares the pieces of a pre-release one at a time, and a piece that is not all digits, such as `0-dev`, sorts above every number. A user's `~8.4.0-ea.0` would accept the development build, and package managers that install the highest version a range accepts, as Bun does, would install it.
+- **A package in this repository with its own version and no level,** for a package another team maintains and releases on its own schedule. No package needs it. It would also need a rule of its own for development builds: its version stays the same across our releases, so a build counter that starts again at each release would publish a version that is already on the registry.
 - **Number release `8.0` like any other release, and mark the old `8.0.0-rc.N` versions as deprecated.** As the table above shows, deprecation stops Yarn and npm installing an old version, but not pnpm or Bun.
 - **Start at patch 1 only for packages below Release Candidate,** with GA packages at `8.0.0` and Release Candidate packages continuing the old `8.0.0-rc.N` count. It keeps the number `8.0.0`. But it needs a different rule for each of the three groups, and a special case for a package that moves up a level within the release.
