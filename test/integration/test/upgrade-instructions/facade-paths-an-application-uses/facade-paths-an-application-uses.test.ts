@@ -132,3 +132,40 @@ describe('where a pack import goes', () => {
     );
   });
 });
+
+describe('an import of a name a facade’s runtime re-exports', () => {
+  const source = [
+    "import { param } from '@prisma/orm-mysql/relational-core/expression';",
+    "import { isStructuredError } from '@prisma/orm-postgres/utils/structured-error';",
+    "import { param as p, createRawSql } from '@prisma/orm-sqlite/relational-core/expression';",
+    '',
+  ].join('\n');
+
+  it('goes to the facade’s runtime in an application when it imports only that name', () => {
+    const root = project({ 'src/raw.ts': source });
+    run('app', root);
+
+    expect(readFileSync(join(root, 'src/raw.ts'), 'utf8')).toBe(
+      [
+        "import { param } from '@prisma/orm-mysql/runtime';",
+        "import { isStructuredError } from '@prisma/orm-postgres/runtime';",
+        "import { param as p, createRawSql } from '@prisma/orm-family-sql/relational-core/expression';",
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('goes to the platform package in an extension', () => {
+    const root = project({ 'src/raw.ts': source });
+    run('extension', root);
+
+    expect(readFileSync(join(root, 'src/raw.ts'), 'utf8')).toBe(
+      [
+        "import { param } from '@prisma/orm-family-sql/relational-core/expression';",
+        "import { isStructuredError } from '@prisma/orm-framework/utils/structured-error';",
+        "import { param as p, createRawSql } from '@prisma/orm-family-sql/relational-core/expression';",
+        '',
+      ].join('\n'),
+    );
+  });
+});

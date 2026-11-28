@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Changes each import of a path the database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) no longer publish to the path that publishes the same module. A database package forwarded these paths from the platform packages; the platform package still publishes each of them, under its own name. `target/pack` and `family/pack` become the database package's own `target` and `family`, which export the same pack.
+ * Changes each import of a path the database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) no longer publish to the path that publishes the same module. A database package forwarded these paths from the platform packages; the platform package still publishes each of them, under its own name. `target/pack` and `family/pack` become the database package's own `target` and `family`, which export the same pack. An import of only `param` from `relational-core/expression`, or of only `isStructuredError` from `utils/structured-error`, becomes an import from the database package's own `runtime`.
  *
  * Usage: node facade-paths-an-application-uses.ts [project-root]
  *
@@ -32,7 +32,6 @@ const SQL_KEPT = [
   'migration-tools/io',
   'migration-tools/spaces',
   'orm-client',
-  'relational-core/expression',
   'runtime',
   'static',
   'target/migration',
@@ -152,11 +151,35 @@ export function replacementOf(facade: Facade, subpath: string): string | undefin
 
 const SPECIFIER = /(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\1/g;
 
+/**
+ * In an application, an import of only `param` or only `isStructuredError` becomes an import from
+ * the database package's own `runtime`, which re-exports each of them.
+ */
+const RUNTIME_NAME =
+  /(import\s*\{\s*(?:param|isStructuredError)\s*\}\s*from\s*)(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/(relational-core\/expression|utils\/structured-error)\2/g;
+
+function runtimeImports(source: string): string {
+  if (AUDIENCE !== 'app') return source;
+  return source.replace(
+    RUNTIME_NAME,
+    (whole, head: string, quote: string, facade: Facade, subpath: string) => {
+      const name = /\{\s*(\w+)/.exec(head)?.[1];
+      const fits =
+        (name === 'param' && subpath === 'relational-core/expression' && facade !== 'mongo') ||
+        (name === 'isStructuredError' && subpath === 'utils/structured-error');
+      return fits ? `${head}${quote}@prisma/orm-${facade}/runtime${quote}` : whole;
+    },
+  );
+}
+
 export function rewrite(source: string): string {
-  return source.replace(SPECIFIER, (whole, quote: string, facade: Facade, subpath: string) => {
-    const replacement = replacementOf(facade, subpath);
-    return replacement === undefined ? whole : `${quote}${replacement}${quote}`;
-  });
+  return runtimeImports(source).replace(
+    SPECIFIER,
+    (whole, quote: string, facade: Facade, subpath: string) => {
+      const replacement = replacementOf(facade, subpath);
+      return replacement === undefined ? whole : `${quote}${replacement}${quote}`;
+    },
+  );
 }
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'build']);

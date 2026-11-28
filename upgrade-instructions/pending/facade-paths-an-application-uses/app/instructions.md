@@ -2,14 +2,14 @@
 changes:
   - id: facade-paths-an-application-uses
     summary: |
-      The database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb` and `@prisma/orm-mongo`) now publish only the paths an application, a generated file or the documentation imports. The paths they forwarded from the platform packages and no application needs are removed, among them every `utils/*` and `driver/*` path, the `control` path of the adapter, driver and target, and most of `adapter/*`, `target/*`, `components/*`, `contract/*`, `family-contract/*`, `family/*` and `relational-core/*`. Each removed module is still published by the platform package your project already lists, under that package's own name. Run the colocated script: it changes each such import to the platform package's path, and `target/pack` and `family/pack` to the database package's own `target` and `family`.
+      The database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb` and `@prisma/orm-mongo`) now publish only the paths an application, a generated file or the documentation imports. The paths they forwarded from the platform packages and no application needs are removed, among them every `utils/*` and `driver/*` path, the `control` path of the adapter, driver and target, and most of `adapter/*`, `target/*`, `components/*`, `contract/*`, `family-contract/*`, `family/*` and `relational-core/*`. Each removed module is still published by the platform package your project already lists, under that package's own name. Run the colocated script: it changes each such import to the platform package's path, `target/pack` and `family/pack` to the database package's own `target` and `family`, and an import of `param` or `isStructuredError` alone to the database package's `runtime`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(utils|driver|schema-ir)(/[A-Za-z0-9_./-]*)?['\"]"
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(adapter|builder|components|contract|relational-core|query-ast)['\"]"
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb)/family-contract['\"]"
-        - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(adapter/(?!column-types['\"]|codec-types['\"])|builder/(?!runtime['\"]|types['\"])|components/(?!runtime['\"])|contract/(?!types['\"])|family-contract/(?!types['\"])|family/(?!control['\"])|relational-core/(?!expression['\"])|migration-tools/(?!aggregate['\"]|hash['\"]|io['\"]|spaces['\"])|query-ast/(?!execution['\"])|query-builder/|value/)"
+        - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(adapter/(?!column-types['\"]|codec-types['\"])|builder/(?!runtime['\"]|types['\"])|components/(?!runtime['\"])|contract/(?!types['\"])|family-contract/(?!types['\"])|family/(?!control['\"])|relational-core/|migration-tools/(?!aggregate['\"]|hash['\"]|io['\"]|spaces['\"])|query-ast/(?!execution['\"])|query-builder/|value/)"
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/target/(?!codec-ids['\"]|codec-types['\"]|full-text['\"]|migration['\"]|operation-types['\"]|planner-target-details['\"]|runtime['\"])"
     script: ./scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts
 ---
@@ -23,10 +23,12 @@ A database package such as `@prisma/orm-postgres` used to forward whole platform
 ```ts
 // before
 import { blindCast } from '@prisma/orm-postgres/utils/casts';
+import { param } from '@prisma/orm-postgres/relational-core/expression';
 import postgresPack from '@prisma/orm-postgres/target/pack';
 import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
 
 // after
+import { param } from '@prisma/orm-postgres/runtime';
 import postgresPack from '@prisma/orm-postgres/target';
 import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 ```
@@ -43,6 +45,7 @@ It changes each import of a removed path as the table shows, prints each file it
 
 | Removed path, under `@prisma/orm-<database>/` | Its replacement |
 | --- | --- |
+| `param` from `relational-core/expression` (SQL databases), `isStructuredError` from `utils/structured-error` | the same name from `@prisma/orm-<database>/runtime` |
 | `target/pack`, `family/pack` (PostgreSQL and MongoDB) | the same pack, the default export of `@prisma/orm-<database>/target` or `@prisma/orm-<database>/family` |
 | any other `target/*`, `adapter/*` or `driver/*` path | the same path in the target package, such as `@prisma/orm-target-postgres/target/types` |
 | `components/*`, `contract/*`, `utils/*` | the same path in `@prisma/orm-framework`, such as `@prisma/orm-framework/utils/casts` |
