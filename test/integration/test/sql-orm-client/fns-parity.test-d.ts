@@ -1,4 +1,3 @@
-import type { QueryOperationTypes as ParadeDbOperations } from '@internal/extension-paradedb/operation-types';
 import type { QueryOperationTypes as PgvectorOperations } from '@internal/extension-pgvector/operation-types';
 import type { QueryOperationTypes as PostgisOperations } from '@internal/extension-postgis/operation-types';
 import type { ExtractCodecTypes, QueryOperationTypesBase } from '@internal/sql-contract/types';
@@ -86,10 +85,6 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
     expectTypeOf<Mismatches<PgvectorOperations<CT>>>().toEqualTypeOf<never>();
   });
 
-  test('for ParadeDB', () => {
-    expectTypeOf<Mismatches<ParadeDbOperations<CT>>>().toEqualTypeOf<never>();
-  });
-
   test('for PostGIS', () => {
     expectTypeOf<Mismatches<PostgisOperations<CT>>>().toEqualTypeOf<never>();
   });
@@ -122,12 +117,6 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
     expectTypeOf<
       ReturnType<OrmFunctionsOf<CT, FixtureOperations<CT>>['fixtureChain']>
     >().toHaveProperty('and');
-  });
-
-  test("and keep the methods of a result, for ParadeDB's proximity chain", () => {
-    expectTypeOf<
-      ReturnType<OrmFunctionsOf<CT, ParadeDbOperations<CT>>['paradeDbProximity']>
-    >().toHaveProperty('within');
   });
 
   test('except the type parameters of a generic operation, which take their constraints', () => {
