@@ -1,5 +1,7 @@
 /**
- * A project as the last release candidate left it keeps working once this release's import changes are applied: emit succeeds with a warning that says what to add, and a client created from the emitted contract warns nothing and runs a query and `transaction()`. This release removes import paths of the PostgreSQL facade that the fixtures name, so each copy is first run through the upgrade script that changes them, and the fixtures themselves are left out of the e2e package's typecheck.
+ * A project as the last release candidate left it keeps working after this release's upgrade script: the fixtures type-check against this release (the e2e package's typecheck covers them and this file), each project still type-checks once the script has rewritten a copy of it, emit on that copy succeeds with a warning that says what to add, and a client created from the emitted contract warns nothing and runs a query and `transaction()`.
+ *
+ * The script runs first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
  *
  * The fixtures under `fixtures/release-candidate/` are copied unchanged from the tag `v8.0.0-rc.25` with `git show v8.0.0-rc.25:<path>`, and must never be emitted again in place:
  *
@@ -12,7 +14,8 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -36,6 +39,8 @@ const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_BIN = resolve(__dirname, '../../../../packages/1-framework/3-tooling/cli/dist/bin.mjs');
 const FIXTURES = resolve(__dirname, 'fixtures/release-candidate');
+const E2E_TSCONFIG = resolve(__dirname, '../tsconfig.json');
+const TSC = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 const FACADE_PATHS_UPGRADE = resolve(
   __dirname,
   '../../../../upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
@@ -111,12 +116,29 @@ async function readJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, 'utf-8'));
 }
 
-async function emitCopyOf(project: (typeof projects)[keyof typeof projects]) {
+async function upgradedCopyOf(project: (typeof projects)[keyof typeof projects]) {
   await mkdir(SCRATCH_PARENT, { recursive: true });
   const scratch = await mkdtemp(join(SCRATCH_PARENT, 'release-candidate-'));
   scratchDirs.push(scratch);
   await cp(project.dir, scratch, { recursive: true });
   await execFileAsync('node', [FACADE_PATHS_UPGRADE, scratch]);
+  return scratch;
+}
+
+async function typecheck(scratch: string): Promise<void> {
+  await writeFile(
+    join(scratch, 'tsconfig.json'),
+    JSON.stringify({
+      extends: E2E_TSCONFIG,
+      compilerOptions: { noEmit: true },
+      include: ['**/*.ts'],
+    }),
+  );
+  await execFileAsync('node', [TSC, '-p', 'tsconfig.json'], { cwd: scratch });
+}
+
+async function emitCopyOf(project: (typeof projects)[keyof typeof projects]) {
+  const scratch = await upgradedCopyOf(project);
   const { stdout, stderr } = await execFileAsync(
     'node',
     [CLI_BIN, 'contract', 'emit', '--config', 'prisma.config.ts'],
@@ -150,6 +172,13 @@ describe('a project as the last release candidate left it', {
     );
     expect(hashes).toEqual(fixtureHashes);
   });
+
+  it.each(Object.entries(projects))(
+    '%s: type-checks once the upgrade script has rewritten it',
+    async (_, project) => {
+      await expect(typecheck(await upgradedCopyOf(project))).resolves.toBeUndefined();
+    },
+  );
 
   it.each(Object.entries(projects))(
     '%s: emit succeeds with the newest version’s list and the driver’s, and warns what to write',
