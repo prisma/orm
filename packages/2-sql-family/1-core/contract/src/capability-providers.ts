@@ -7,10 +7,7 @@ export const CONNECTION = 'conn';
 /** Who a contract expects to provide a capability, as the namespace of its key. */
 export type CapabilityProvider = typeof DATABASE | typeof CONNECTION;
 
-export const capabilityProviders: readonly CapabilityProvider[] = Object.freeze([
-  DATABASE,
-  CONNECTION,
-]);
+const capabilityProviders: readonly CapabilityProvider[] = Object.freeze([DATABASE, CONNECTION]);
 
 export function isCapabilityProvider(namespace: string): namespace is CapabilityProvider {
   return capabilityProviders.some((provider) => provider === namespace);
@@ -23,7 +20,7 @@ export interface DatabaseCapabilities {
   readonly [DATABASE]: CapabilityFlags;
 }
 
-/** Capabilities a connection provides, as a driver declares them. */
+/** Capabilities a connection provides, as its driver declares them, or on MySQL, MariaDB and SQLite its adapter. */
 export interface ConnectionCapabilities {
   readonly [CONNECTION]: CapabilityFlags;
 }
