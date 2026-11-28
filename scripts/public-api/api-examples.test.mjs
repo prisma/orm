@@ -360,7 +360,7 @@ describe('checkExamples', () => {
     ]) {
       await rejects(
         withRecords([record], () => check()),
-        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "code", "message", "kind", "lastRelease", "reason" \}/,
+        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "code", "message", "count", "kind", "lastRelease", "reason" \}/,
       );
     }
   });
@@ -557,6 +557,23 @@ describe('applyRecords', () => {
     ]);
   });
 
+  it('covers errors that share a line, code and message with one record that counts them', () => {
+    const twins = [error(), error({ column: 9 })];
+    const { problems } = apply(twins, [record({ count: 2 })]);
+    deepStrictEqual(problems, []);
+    deepStrictEqual(
+      twins.map((twin) => twin.failsRun),
+      [false, false],
+    );
+  });
+
+  it('fails a record whose count is not the number of errors it matches', () => {
+    const { problems } = apply([error(), error({ column: 9 })], [record({ count: 3 })]);
+    deepStrictEqual(problems, [
+      'the record for a src/a.ts:3 TS2322 matches 2 errors; it must match exactly 3.',
+    ]);
+  });
+
   it('covers an error with no location by line 0', () => {
     const unlocated = error({ file: '(no file)', line: 0, column: 0 });
     const { problems } = apply([unlocated], [record({ file: '(no file)', line: 0 })]);
@@ -749,7 +766,7 @@ describe('the record printed for an error', () => {
     reason: '…',
   };
 
-  it('is not printed for errors a record cannot tell apart, which share a line and a message', () => {
+  it('is printed once, with their count, for errors that share a line and a message', () => {
     const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
     const text = reportText({
       ...report,
@@ -765,7 +782,8 @@ describe('the record printed for an error', () => {
       ],
     });
     strictEqual(text.includes('to record it'), false);
-    match(text, /no record printed: 2 errors on this line have this message/);
+    strictEqual(text.split('to record these 2').length - 1, 1);
+    match(text, /"message":"Same\.","count":2,"kind":"break"/);
   });
 
   it('is printed, ready to paste, under each unrecorded error, and not under a recorded one', () => {

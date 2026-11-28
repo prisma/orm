@@ -328,14 +328,15 @@ export function applyRecords({ results, records, version }) {
       const matches = checked
         .get(record.app)
         .errors.filter((error) => recordMatches(record, record.app, error));
+      const expected = record.count ?? 1;
       if (matches.length === 0)
         problems.push(`${recordLabel(record)} matches no error. Remove it.`);
-      else if (matches.length > 1) {
+      else if (matches.length !== expected) {
         problems.push(
-          `${recordLabel(record)} matches ${matches.length} errors; it must match exactly one.`,
+          `${recordLabel(record)} matches ${matches.length} errors; it must match exactly ${expected === 1 ? 'one' : expected}.`,
         );
       } else {
-        matches[0].recorded = { kind: record.kind, reason: record.reason };
+        for (const match of matches) match.recorded = { kind: record.kind, reason: record.reason };
         recorded.push(record);
       }
     }
@@ -379,17 +380,29 @@ const sameMessage = (errors, error) =>
       other.message === error.message,
   ).length;
 
-// The record that would accept an error, ready to paste with its kind and reason.
-const recordOf = (app, { file, line, code, message }, lastRelease) => ({
+// The record that would accept an error, and the errors that share its line, code and message,
+// ready to paste with its kind and reason.
+const recordOf = (app, { file, line, code, message }, lastRelease, count = 1) => ({
   app,
   file,
   line,
   code,
   message,
+  ...(count > 1 ? { count } : {}),
   kind: 'break',
   lastRelease,
   reason: '…',
 });
+
+// The first of the errors that share a line, code and message stands for them all.
+const isFirstTwin = (errors, error) =>
+  errors.find(
+    (other) =>
+      other.file === error.file &&
+      other.line === error.line &&
+      other.code === error.code &&
+      other.message === error.message,
+  ) === error;
 
 const recordedLabel = ({ recorded }) =>
   recorded === undefined
@@ -426,11 +439,15 @@ export function reportText(report) {
         lines.push(`    ${describeError(error)}${recordedLabel(error)}`);
         if (error.recorded === undefined) {
           const twins = sameMessage(result.errors, error);
-          lines.push(
-            twins > 1
-              ? `      no record printed: ${twins} errors on this line have this message, so a record cannot tell them apart`
-              : `      to record it: ${JSON.stringify(recordOf(result.app, error, report.version))}`,
-          );
+          if (twins === 1) {
+            lines.push(
+              `      to record it: ${JSON.stringify(recordOf(result.app, error, report.version))}`,
+            );
+          } else if (isFirstTwin(result.errors, error)) {
+            lines.push(
+              `      to record these ${twins}: ${JSON.stringify(recordOf(result.app, error, report.version, twins))}`,
+            );
+          }
         }
       }
     }
@@ -496,7 +513,7 @@ export function reportMarkdown(report, { maxBytes } = {}) {
     ]);
     items.push(...result.problems.map((problem) => `- problem: ${cell(problem)}`));
     const unrecorded = result.errors.filter(
-      (error) => error.recorded === undefined && sameMessage(result.errors, error) === 1,
+      (error) => error.recorded === undefined && isFirstTwin(result.errors, error),
     );
     if (unrecorded.length > 0) {
       items.push(
@@ -504,7 +521,11 @@ export function reportMarkdown(report, { maxBytes } = {}) {
         `To accept these errors, add to \`${EXAMPLES_FILE}\`, with the kind and the reason:`,
         '',
         '```json',
-        ...unrecorded.map((error) => JSON.stringify(recordOf(result.app, error, report.version))),
+        ...unrecorded.map((error) =>
+          JSON.stringify(
+            recordOf(result.app, error, report.version, sameMessage(result.errors, error)),
+          ),
+        ),
         '```',
       );
     }
