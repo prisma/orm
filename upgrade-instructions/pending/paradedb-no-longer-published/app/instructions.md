@@ -65,33 +65,27 @@ The pack is a contract space: a contract and migrations of its own, which the ap
 
 5. Run `prisma contract emit`. It fails while the contract still has a `bm25` index, so do `remove-bm25-indexes` first.
 6. Delete the folder `migrations/paradedb/`. Keep `migrations/snapshots/`: it is the history of the application's own migrations, and step 7 changes only an import in it. While the folder exists, `prisma migration plan`, `prisma db migrate`, `prisma db init`, `prisma db update` and the other commands that read the migrations stop with `MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION`, because no extension in `extensions` declares that folder.
-7. Each `migrations/snapshots/<hash>/contract.d.ts` that names `@prisma/orm-extension-paradedb` is a frozen copy of the contract's types, which no command re-emits, and each `migration.ts` imports one. Once the package is uninstalled, a type check that includes `migrations/` reports a missing module there. In each such file, by hand, remove the import of `@prisma/orm-extension-paradedb/operation-types` and the member it adds to `QueryOperationTypes`, and change nothing else in the file:
-
-   ```typescript
-   // before
-   import type { QueryOperationTypes as ParadeDbQueryOperationTypes } from '@prisma/orm-extension-paradedb/operation-types';
-   export type QueryOperationTypes = PgTargetQueryOps<CodecTypes> &
-     ParadeDbQueryOperationTypes<CodecTypes>;
-
-   // after
-   export type QueryOperationTypes = PgTargetQueryOps<CodecTypes>;
-   ```
+7. Each `migrations/snapshots/<hash>/contract.d.ts` that names `@prisma/orm-extension-paradedb` is a frozen copy of the contract's types, which no command re-emits, and each `migration.ts` imports one. Once the package is uninstalled, a type check that includes `migrations/` reports a missing module there. In each such file, by hand, remove two pieces of text and change nothing else: the import of `QueryOperationTypes as ParadeDbQueryOperationTypes` from `@prisma/orm-extension-paradedb/operation-types`, and the `& ParadeDbQueryOperationTypes<CodecTypes>` part of the `QueryOperationTypes` type. The file is written on one line, so search for each piece rather than for a line.
 
    The store keys a snapshot by the storage hash in its `contract.json`, so the edit changes no hash and no migration.
 
 8. Delete the marker row of the `paradedb` space in each database the application manages (development, staging, production). While the row exists, `prisma db init` and `prisma db update` refuse to apply with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and `prisma db verify` reports the same error. `prisma db migrate` does not refuse: it plans only the spaces in `extensions`.
 
-   Do not write the table's name from memory: where Prisma keeps its markers depends on the release and the target. Take it from the CLI:
+   Prisma keeps its markers in `prisma_contract.marker`, and in releases after Prisma's tables moved, in `_prisma.marker`. A database can still have the old table until the first command of the new release that changes it, so run a statement that deletes the row from whichever of the two exists:
 
-   1. Run `prisma db verify` against the database. If it lists no `[orphanMarker] paradedb` violation, the database has no row for the pack, because the pack was never applied there; skip this step for that database.
-   2. If it lists one, run `prisma db update` against the same database. With that row present, it refuses before it changes anything, and its error names the table: `` The database has `<table>` rows for spaces ("paradedb") ``. Run it only after `prisma db verify` listed the violation: without the row, `prisma db update` applies its plan.
-   3. Delete the row from the table the error named:
+   ```sql
+   DO $$
+   BEGIN
+     IF to_regclass('_prisma.marker') IS NOT NULL THEN
+       DELETE FROM _prisma.marker WHERE space = 'paradedb';
+     END IF;
+     IF to_regclass('prisma_contract.marker') IS NOT NULL THEN
+       DELETE FROM prisma_contract.marker WHERE space = 'paradedb';
+     END IF;
+   END $$;
+   ```
 
-      ```sql
-      DELETE FROM <table> WHERE space = 'paradedb';
-      ```
-
-   4. Run `prisma db verify` again and check that the `orphanMarker` violation is gone.
+   It does nothing in a database that has no row for the pack. If neither table exists, Prisma keeps its markers somewhere else in this release: stop and tell the user. Afterwards, run `prisma db verify` and check that it reports no `orphanMarker` violation for `paradedb`.
 
    The statement changes only Prisma's record of the pack: no table, index or extension. Ask the user before you run any of these commands against a shared or production database, and tell them the step is needed in every database the application manages.
 
