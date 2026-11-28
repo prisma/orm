@@ -11,7 +11,7 @@ ADR 335 decides that a contract lists the capabilities it requires, that signing
 
 ## A contract source given no capabilities is not refused
 
-A config built without the PostgreSQL package's `defineConfig` that forgets `postgresContractCapabilities` emits a contract with no database capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing call.
+A config built without the PostgreSQL package's `defineConfig` that forgets `postgresRequiredCapabilities` emits a contract with no database capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing call.
 
 ## What the ORM client does without interactive transactions
 
