@@ -41,7 +41,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 - **The npm name stays `@prisma/orm-extension-paradedb`.** Prisma still publishes it, and the published-surface record (ADR 242) and the extension-tier record (ADR 313) name a third-party extension that Prisma publishes `@prisma/orm-extension-<name>`, in a package of its own. Keeping the name means no application changes an import. If the ParadeDB team takes it over and publishes it themselves, the community-package record (ADR 308) gives `@paradedb/prisma-orm`; renaming is their call at that time.
 - **The repository is `prisma/orm-extension-paradedb`.** No document sets a convention for repository names, so the repository takes the name of the one package it publishes. A GitHub transfer to the ParadeDB org later keeps the history and redirects the old URL.
-- **The version line continues at `0.18.0`.** ADR 330 already gives this package its own numbers, starting at `0.18.0`, and the release procedure and the `prisma-8` skill tell users to write `^0.18.0`. The first publish from the new repository is `0.18.0`.
+- **The version line continues at `0.18.0`, published from the new repository at release 8.0.** ADR 330 already gives this package its own numbers, starting at `0.18.0`, and the release procedure and the `prisma-8` skill tell users to write `^0.18.0`. A `0.18.0` published earlier, on the release-candidate line, would have to name the exact `8.0.0-rc.N` and could not accept `8.0.1`. So this repository keeps publishing the package with every release candidate, and the new repository's first publish is `0.18.0`, accepting `^8.0.1`, right after release 8.0 is published. Until then the new repository builds against the ORM's development builds, which match `main`.
 - **The package is hand-written and imports only `@prisma/orm-*` packages**, listed as peer dependencies, the way the library-integration record (ADR 328) does it for Better Auth. Today's split into an internal source package and a generated shell exists only because of this repository's build; outside it, one package is simpler.
 - **The repository keeps its git history.** The three folders have stable paths in this repository's history, so their history can be carried across.
 
@@ -72,12 +72,14 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 ## Shape between slices
 
-- Until this repository's removal pull request merges, this repository is the publisher. The new repository does not publish before then.
+- Until this repository's removal pull request merges, this repository is the publisher. The removal merges after the last release candidate and before release 8.0 is cut, and the new repository publishes once release 8.0 is on npm.
 - The test-only index-type pack lands here before ParadeDB is removed, so the framework's coverage of the index-type registry never lapses.
+- While this repository publishes the package, its tests of ParadeDB stay here. They are removed in the same pull request that stops publishing it, by which time the new repository runs the same checks.
+- The new repository never publishes a version that names an ORM development build.
 
 ## Done when
 
-- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
+- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0`, accepting release 8.0, with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
 - Its CI runs every check listed above, its database tests run against a pinned `paradedb/paradedb` image and fail when they cannot connect, and its scheduled run against the ORM's `dev` packages is green.
 - This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation and the `prisma-8` skill describe the package as published from its own repository. Its CI is green with the framework tests moved to the test-only pack.
 
