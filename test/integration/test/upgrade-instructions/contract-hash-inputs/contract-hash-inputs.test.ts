@@ -25,9 +25,9 @@ const NOTHING_CHANGED =
 const POSTGRES_HEAD_SNAPSHOT =
   'postgres-app/migrations/snapshots/6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
 const REMOVED_HASH = '6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
-const REMOVED_HASH_NEW_VALUE = 'ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb';
+const REMOVED_HASH_NEW_VALUE = '11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c';
 const BACKFILL_HASH = '5b423686089e2ada5ece2b224849ac73ce6b998fb062e88217d2f30a1a567748';
-const BACKFILL_HASH_NEW_VALUE = '248955e3f438997c7f6b35efe2fa7e91462dc40845aa0f75451616f0af4b702b';
+const BACKFILL_HASH_NEW_VALUE = '6c0c974784b070271cae54683fc95499c97d6849232277132cae63db1eec76f5';
 const MONGO_CONTRACT = 'mongo-app/src/contract.json';
 const MONGO_STORAGE_HASH = '1c73a5a88943362a9b01f6476e85fddc574031accb9ada12be61e9da24fe0fd8';
 const MONGO_EARLIER_SNAPSHOT_HASH =
@@ -61,17 +61,17 @@ describe('an application and an extension with hashes under the old rules', () =
 
   it('reports each renamed snapshot directory and each replaced hash', () => {
     expect(run.stdout).toContain(
-      `  ${POSTGRES_HEAD_SNAPSHOT} -> ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb\n`,
+      `  ${POSTGRES_HEAD_SNAPSHOT} -> 11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c\n`,
     );
     expect(run.stdout).toContain(
       'Profile hashes (old -> new):\n' +
-        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> 8fe2b3350db5a83e2473520e59e52262982215115e17bb22a76239170eee6e69\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 05fee026a2eb255ad9dc9df83725541c32dedb96fec1dea5ea51715c03c45ff2\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 21234604124379cdee70a9b006a21486652efd31ec8b2c663587040a15560146\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 3f81ceb53f2b89ed6df558a576771fb51a26b9946d33791105aa145152db5fcd\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> ae77f23935a24b8a63c81ef26bb0f186581670a56e603cef8314a629414e2632\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> b2e32ae1b00ceab2d871e7322fe8ec98c7e62edca4aef951a827b094cc78dad2\n',
+        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 2c4ec3f4003ebe75fa6452bdfcd0d4f5eae48dbfefc1a6c10cd08e8966166c39\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 3ff7a2718da7c3b2b8dcf5e99d91d607b18f5d0774e12ae7715a8c3ff8e32246\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 40bfa4c847b75a8ad0b17148c1b54cec831cd110f3429ff5c10064db0d5bbc65\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 7a7eb306aa524cee5d187a55b3be6c17ec13a80ad326cee381dd4a94328f1ad5\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 8a076218d68be997033fa6a38a61798fa742691b41eef6747269b8a9eb8f2c6b\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef\n',
     );
   });
 
@@ -406,10 +406,10 @@ describe("an application's copy of an extension's migrations, which has no snaps
 
 describe("an application whose snapshot store already holds the extension's contract at its new hash, written by `prisma contract emit`", () => {
   const OLD = 'e4ab7d4329212a72d8e440fd7bf95a03e5c861e1d304dce1025b0fcaa1910d15';
-  const NEW = 'd2c19e6a88b5b89e23e8ce4863844d40813bcf7712509e631d7cd29d405af27b';
-  const PROFILE = '833bc812933db0423c719a4f649ef81d804884470e61736e4e3bc8eb4acda174';
+  const NEW = 'ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd';
+  const PROFILE = '40bfa4c847b75a8ad0b17148c1b54cec831cd110f3429ff5c10064db0d5bbc65';
   const PROFILE_WITHOUT_NEWER_CAPABILITIES =
-    '21234604124379cdee70a9b006a21486652efd31ec8b2c663587040a15560146';
+    '2c4ec3f4003ebe75fa6452bdfcd0d4f5eae48dbfefc1a6c10cd08e8966166c39';
   const withoutNewerCapabilities = (text: string) =>
     text
       .replace('"insertOnConflictTarget":true,', '')

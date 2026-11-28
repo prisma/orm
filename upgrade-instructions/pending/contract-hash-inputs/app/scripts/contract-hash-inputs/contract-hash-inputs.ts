@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Gives every stored contract hash in a project the value this release computes. A contract's storage, profile and execution hashes used to cover a stand-in contract: the section, plus `schemaVersion: "1"` and blank `profileHash`, `roots`, `domain`, `extensions`, `meta` and `capabilities`. They now cover only the target, the family and their own section. The canonicalization also used to leave out every `false`, empty list and empty object outside a list of kept paths; it now leaves out no value except the defaults each family names in its storage, so a value such as a restrictive policy's `permissive: false`, which the file kept and the hash left out, is now in the hash. Each family also orders the storage lists whose order has no meaning, by name and then by content: a SQL table's checks, foreign keys, indexes and uniques, and a MongoDB collection's indexes. So two contracts that list them in another order now have one storage hash.
+ * Gives every stored contract hash in a project the value this release computes. A contract's storage, profile and execution hashes used to cover a stand-in contract: the section, plus `schemaVersion: "1"` and blank `profileHash`, `roots`, `domain`, `extensions`, `meta` and `capabilities`. They now cover only their own section: `{ storage }`, `{ capabilities }` and `{ execution }`, without the target or the family. The canonicalization also used to leave out every `false`, empty list and empty object outside a list of kept paths; it now leaves out no value except the defaults each family names in its storage, so a value such as a restrictive policy's `permissive: false`, which the file kept and the hash left out, is now in the hash. Each family also orders the storage lists whose order has no meaning, by name and then by content: a SQL table's checks, foreign keys, indexes and uniques, and a MongoDB collection's indexes. So two contracts that list them in another order now have one storage hash.
  *
  * Usage: node contract-hash-inputs.ts [project-root]
  *
@@ -607,14 +607,13 @@ const NEW_NORMAL_STORAGE: Record<Family, Normalize> = {
   mongo: normalStorageWith(mongoEntries),
 };
 
-/** The hash rule from this release: the target, the family and the section, with no value left out but the defaults the family names in its storage. The profile hash covers the contract's own capabilities in every family. */
+/** The hash rule from this release: the section alone, under its own key, with no value left out but the defaults the family names in its storage. The profile hash covers the contract's own capabilities in every family. */
 function newHash(contract: ContractSections, section: JsonRecord): string {
   const storage = section['storage'];
   const normal = isRecord(storage)
     ? { ...section, storage: NEW_NORMAL_STORAGE[contract.family](storage) }
     : section;
-  const input = { targetFamily: contract.family, target: contract.target, ...normal };
-  return sha256(JSON.stringify(sortKeys(input), null, 2));
+  return sha256(JSON.stringify(sortKeys(normal), null, 2));
 }
 
 /**
