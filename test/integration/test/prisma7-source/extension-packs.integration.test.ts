@@ -40,18 +40,8 @@ function declaredExtensions(contractJson: unknown): string[] {
   );
 }
 
-const { pg_search: paradedb, ...packsInThisRepository } = prisma7PostgresBinding.extensions.packs;
-
 describe('the Prisma 7 binding’s extension packs', () => {
-  it('names the ParadeDB pack, published from its own repository, for pg_search', () => {
-    expect(paradedb).toEqual({
-      id: 'paradedb',
-      importName: 'paradedb',
-      importPath: '@prisma/orm-extension-paradedb/control',
-    });
-  });
-
-  for (const [extension, pack] of Object.entries(packsInThisRepository)) {
+  for (const [extension, pack] of Object.entries(prisma7PostgresBinding.extensions.packs)) {
     it(`names the pack whose contract declares ${extension}`, () => {
       const descriptor = descriptors.get(pack.id);
       expect(descriptor?.id).toBe(pack.id);
