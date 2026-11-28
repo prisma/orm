@@ -88,7 +88,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
 5. **Sanity-check the diff.** Confirm:
 
-   - Every modified file is a `package.json`, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, or one of the version-stamped `contract.json` / `contract.d.ts` artefacts named below.
+   - Every modified file is a `package.json`, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, or one of the version-stamped `contract.json` / `contract.d.ts` artefacts named below. If step 3 changed a level, the files [Changing a package's level](../../docs/oss/releasing.md#changing-a-packages-level) lists are modified too, and nothing else.
    - The `package.json` diffs are exactly `version` field changes plus internal `workspace:<old> → workspace:<new>` specifier bumps (no other fields).
    - Each published package has the version `node scripts/print-release-plan.ts <version>` gives it. From release 8.0 these differ by level, so the published packages do not all have the root version.
    - The `pnpm-lock.yaml` diff is exactly `specifier: workspace:<old> → workspace:<new>` lines (no resolution churn for external packages).
@@ -101,7 +101,7 @@ If either precondition is unmet, stop and surface the issue. Do **not** try to a
 
    Produce both audience guides even when one or both are empty: use `changes: []` without no-op consumer prose. Review the guides and scripts against all source fragments and the release PR diff before drafting notes. Review owns omissions and synthesis correctness; there is no release-wide migration execution gate.
 
-7. **Commit the release preparation.** Include every file from step 5 (`package.json` files, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, and the restamped contract artefacts), the reviewed guides/assets, and the pending-to-archive moves from step 6:
+7. **Commit the release preparation.** Include every file from step 5 (`package.json` files, `pnpm-lock.yaml`, `skills/prisma-8/SKILL.md`, the restamped contract artefacts, and the level change's files if step 3 made one), the reviewed guides/assets, and the pending-to-archive moves from step 6:
 
    ```text
    chore(release): bump to <version>

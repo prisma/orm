@@ -97,7 +97,7 @@ The direction of the change decides when it can be made:
 To see whether a level has changed since the last release, run:
 
 ```bash
-git diff v<root version> -- packages/0-shared/publish-surface/src/levels.ts
+git diff "v$(node -p 'require("./package.json").version')" -- packages/0-shared/publish-surface/src/levels.ts
 ```
 
 ## Versions inside the repository

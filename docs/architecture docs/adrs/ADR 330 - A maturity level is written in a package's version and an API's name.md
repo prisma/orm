@@ -206,7 +206,7 @@ The version carries no level, so that it sorts before every level word:
 
 So no range written on a version of a release accepts a development build. A range on a plain version accepts no pre-release (fact 2). A range on `8.4.0-ea.0` accepts nothing below `8.4.0-ea.0`, and `8.4.0-dev.3` sorts below it.
 
-To try a development build, a user installs every one of our packages in the application with the tag `dev`, so that all of them come from one build.
+To try a development build, a user installs every one of our packages in the application with the tag `dev`. That normally gives one build. A development publish that fails part-way can leave the `dev` tag of some packages on the build before, so the user checks that every package has the same version.
 
 ## Which versions of each other our packages accept
 
