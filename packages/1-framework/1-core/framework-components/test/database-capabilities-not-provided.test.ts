@@ -95,16 +95,20 @@ describe('the issue for a database that does not provide what a contract require
       findings: [{ kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 }],
     };
     const expected = {
-      id: 'capabilities',
+      id: 'requiredCapabilities',
       nodeKind: 'database-capabilities',
       isEqualTo: () => true,
       children: () => [],
     };
 
     expect(
-      databaseCapabilitiesNotProvidedIssue({ path: ['capabilities'], expected, notProvided }),
+      databaseCapabilitiesNotProvidedIssue({
+        path: ['requiredCapabilities'],
+        expected,
+        notProvided,
+      }),
     ).toEqual({
-      path: ['capabilities'],
+      path: ['requiredCapabilities'],
       expected,
       explanation: {
         text: 'This release of Prisma requires PostgreSQL 15 or later. This database runs PostgreSQL 14.10. Upgrade the database to PostgreSQL 15 or later.',

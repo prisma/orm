@@ -649,8 +649,8 @@ describe('db verify', () => {
       SchemaDiffIssue,
       'The renderer reads the path, which side is present and the explanation'
     >({
-      path: ['capabilities'],
-      expected: { id: 'capabilities', nodeKind: 'database-capabilities' },
+      path: ['requiredCapabilities'],
+      expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
       explanation: {
         text: OLDER,
         cause: 'database-capabilities-not-provided',
