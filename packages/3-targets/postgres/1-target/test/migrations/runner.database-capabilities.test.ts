@@ -153,4 +153,40 @@ describe('the PostgreSQL runner and the database capabilities', () => {
       'ROLLBACK',
     ]);
   });
+
+  it('refuses a database capability no version of the table provides before anything runs', async () => {
+    const { driver, sent } = recordingDriverOnPostgres16();
+    const runner = createPostgresMigrationRunner({} as SqlControlFamilyInstance, table);
+
+    const result = await runner.execute({
+      driver,
+      perSpaceOptions: [
+        spaceCreatingTable(
+          'app',
+          contractRequiring('app', { db: { returning: true, someNewThing: true } }),
+          driver,
+        ),
+      ],
+    });
+
+    const failure = result.assertNotOk();
+    expect({
+      code: failure.code,
+      message: failure.message,
+      databaseCapabilitiesNotProvided: failure.meta.databaseCapabilitiesNotProvided,
+    }).toEqual({
+      code: 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
+      message:
+        "Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
+      databaseCapabilitiesNotProvided: {
+        database: 'PostgreSQL',
+        findings: [{ kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] }],
+      },
+    });
+    expect(sent).toEqual([
+      'BEGIN',
+      "SELECT current_setting('server_version_num')::int AS server_version_num",
+      'ROLLBACK',
+    ]);
+  });
 });

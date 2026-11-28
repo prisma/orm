@@ -51,23 +51,12 @@ function databaseFlagsRequired(capabilities: RequiredCapabilities): readonly str
     .map(([flag]) => flag);
 }
 
-function versionFinding(
+function missingFinding(
   required: readonly string[],
   table: CapabilitiesByVersion,
-  serverVersionNumber: number | undefined,
+  databaseVersion: string,
+  rowVersion: number,
 ): DatabaseCapabilitiesNotProvidedFinding | undefined {
-  if (serverVersionNumber === undefined) {
-    return { kind: 'version-not-read', versionQuery: POSTGRES_VERSION_QUERY };
-  }
-  const databaseVersion = versionText(serverVersionNumber);
-  const rowVersion = rowVersionOf(serverVersionNumber, table);
-  if (rowVersion === undefined) {
-    const oldestSupported = versionsOf(table)[0];
-    if (oldestSupported === undefined) {
-      throw new InternalError('The table of PostgreSQL versions has no rows.');
-    }
-    return { kind: 'older-than-supported', databaseVersion, oldestSupported };
-  }
   const missing = required
     .flatMap((flag) => {
       const firstVersion = firstVersionWith(table, flag);
@@ -81,20 +70,61 @@ function versionFinding(
     : { kind: 'missing-capabilities', databaseVersion, capabilities: missing };
 }
 
+function unrecognizedFinding(
+  required: readonly string[],
+  table: CapabilitiesByVersion,
+): DatabaseCapabilitiesNotProvidedFinding | undefined {
+  const unrecognized = required
+    .filter((flag) => firstVersionWith(table, flag) === undefined)
+    .map((flag) => `${DATABASE}.${flag}`);
+  return unrecognized.length === 0
+    ? undefined
+    : { kind: 'unrecognized-capabilities', capabilities: unrecognized };
+}
+
+function versionFinding(
+  required: readonly string[],
+  table: CapabilitiesByVersion,
+  serverVersionNumber: number,
+): DatabaseCapabilitiesNotProvidedFinding | undefined {
+  const databaseVersion = versionText(serverVersionNumber);
+  const rowVersion = rowVersionOf(serverVersionNumber, table);
+  if (rowVersion !== undefined) return missingFinding(required, table, databaseVersion, rowVersion);
+  const oldestSupported = versionsOf(table)[0];
+  if (oldestSupported === undefined) {
+    throw new InternalError('The table of PostgreSQL versions has no rows.');
+  }
+  return { kind: 'older-than-supported', databaseVersion, oldestSupported };
+}
+
+function findingsOf(
+  required: readonly string[],
+  table: CapabilitiesByVersion,
+  serverVersionNumber: number | undefined,
+): readonly DatabaseCapabilitiesNotProvidedFinding[] {
+  if (serverVersionNumber === undefined) {
+    return [{ kind: 'version-not-read', versionQuery: POSTGRES_VERSION_QUERY }];
+  }
+  return [
+    versionFinding(required, table, serverVersionNumber),
+    unrecognizedFinding(required, table),
+  ].filter((finding) => finding !== undefined);
+}
+
 /**
- * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. The connection's (`conn.`) are the client's to check against its adapter and driver. A `db.` flag no row of `table` turns on is not checked here: reading the contract refuses it. "First available in" holds because each row of the table holds every flag of the row before it.
+ * What a PostgreSQL server at `serverVersionNumber` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. A `db.` flag no row of `table` provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver. "First available in" holds because each row of the table holds every flag of the row before it.
  */
 export function postgresDatabaseCapabilitiesNotProvided(input: {
   readonly capabilities: RequiredCapabilities;
   readonly table: CapabilitiesByVersion;
   readonly serverVersionNumber: number | undefined;
 }): DatabaseCapabilitiesNotProvided | undefined {
-  const finding = versionFinding(
+  const [first, ...rest] = findingsOf(
     databaseFlagsRequired(input.capabilities),
     input.table,
     input.serverVersionNumber,
   );
-  return finding === undefined ? undefined : { database: 'PostgreSQL', findings: [finding] };
+  return first === undefined ? undefined : { database: 'PostgreSQL', findings: [first, ...rest] };
 }
 
 /** What a PostgreSQL server at `serverVersionNumber` does not provide of `capabilities`, by PostgreSQL's table. */

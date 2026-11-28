@@ -159,20 +159,23 @@ describe('contract emit', () => {
     expectNoRemovedFlags(capabilities);
   });
 
-  it('refuses a database capability this release does not know', async () => {
+  it('writes a database capability no PostgreSQL version provides as it is, for signing to refuse', async () => {
     const { dir, schemaPath } = await schemaDir();
 
-    await expect(
-      executeContractEmit({
-        config: defineConfig({
-          contract: { path: schemaPath, requiredCapabilities: [...postgres18, 'db.notAThing'] },
-        }),
-        cwd: dir,
-        outputPath: dir,
+    const capabilities = await emittedCapabilities(
+      defineConfig({
+        contract: {
+          path: schemaPath,
+          requiredCapabilities: [...postgres18, ...postgresDriver, 'db.notAThing'],
+        },
       }),
-    ).rejects.toThrow(
-      "This contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or, if you wrote it, remove it from the contract's required capabilities.",
+      dir,
     );
+
+    expect(capabilities).toEqual({
+      ...withTheDriver,
+      db: { ...withTheDriver['db'], notAThing: true },
+    });
   });
 
   it('writes exactly the list of a TypeScript contract, nothing added', async () => {

@@ -59,7 +59,7 @@ describe('PostgreSQL verification checks the database provides what the contract
     expect(verify(150004)).toMatchObject({ ok: true, schema: { issues: [] } });
   });
 
-  it('passes a contract that requires a capability no row of the table names, which the client reports', () => {
+  it('fails a contract that requires a database capability no row of the table provides, even under an observing policy', () => {
     const withUnknownCapability = {
       ...observingContract,
       requiredCapabilities: {
@@ -69,8 +69,10 @@ describe('PostgreSQL verification checks the database provides what the contract
     };
 
     expect(verify(150004, withUnknownCapability)).toMatchObject({
-      ok: true,
-      schema: { issues: [] },
+      ok: false,
+      code: VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
+      summary:
+        "Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
     });
   });
 

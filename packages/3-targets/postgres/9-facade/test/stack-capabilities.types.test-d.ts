@@ -44,7 +44,7 @@ test('creating a client from a known contract is a type error when its adapter a
   postgresServerless({ contract });
 });
 
-test('a database capability this release does not know is no type error: the client checks only the connection', () => {
+test('a database capability no PostgreSQL version provides is no type error: the client checks only the connection, and signing refuses it', () => {
   const contract = defineContract({
     requiredCapabilities: [...postgres18, ...postgresDriver, 'db.mergeReturning'],
   });

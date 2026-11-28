@@ -61,18 +61,29 @@ describe('what a PostgreSQL database does not provide of what a contract require
     });
   });
 
-  it('skips the connection’s capabilities, which the client checks, and database capabilities no row names, which reading the contract refuses', () => {
+  it('skips the connection’s capabilities, which the client checks', () => {
     expect(
       notProvidedOn(160004, {
-        db: { returning: true, someNewThing: true },
+        db: { returning: true },
         conn: { interactiveTransactions: true },
       }),
     ).toBeUndefined();
   });
 
-  it('names only the capabilities a later row provides, beside one no row names', () => {
+  it('reports the database capabilities no row provides as unrecognized', () => {
     expect(
-      notProvidedOn(160004, { db: { returning: true, mergeReturning: true, someNewThing: true } }),
+      notProvidedOn(170002, { db: { returning: true, someNewThing: true, retuning: true } }),
+    ).toEqual({
+      database: 'PostgreSQL',
+      findings: [
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing', 'db.retuning'] },
+      ],
+    });
+  });
+
+  it('reports the capabilities a later row provides, and then those no row provides', () => {
+    expect(
+      notProvidedOn(160004, { db: { returning: true, someNewThing: true, mergeReturning: true } }),
     ).toEqual({
       database: 'PostgreSQL',
       findings: [
@@ -81,7 +92,25 @@ describe('what a PostgreSQL database does not provide of what a contract require
           databaseVersion: '16.4',
           capabilities: [{ capability: 'db.mergeReturning', firstVersion: 17 }],
         },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
       ],
+    });
+  });
+
+  it('reports the capabilities no row provides on a server older than the first row', () => {
+    expect(notProvidedOn(140010, { db: { someNewThing: true } })).toEqual({
+      database: 'PostgreSQL',
+      findings: [
+        { kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
+      ],
+    });
+  });
+
+  it('is only a version that could not be read when the server’s version is unknown', () => {
+    expect(notProvidedOn(undefined, { db: { someNewThing: true } })).toEqual({
+      database: 'PostgreSQL',
+      findings: [{ kind: 'version-not-read', versionQuery: 'SHOW server_version_num' }],
     });
   });
 
@@ -106,13 +135,16 @@ describe('what a PostgreSQL database does not provide of what a contract require
     });
   });
 
-  it('skips a namespace or flag the table holds only by inheritance, such as constructor', () => {
+  it('counts a flag the table holds only by inheritance, such as constructor, as provided by no row, and skips a namespace other than db', () => {
     expect(
       notProvidedOn(160004, {
         db: { returning: true, constructor: true },
         constructor: { name: true },
       }),
-    ).toBeUndefined();
+    ).toEqual({
+      database: 'PostgreSQL',
+      findings: [{ kind: 'unrecognized-capabilities', capabilities: ['db.constructor'] }],
+    });
   });
 
   it('names the row before the server for a server whose major version has no row', () => {
@@ -205,7 +237,7 @@ describe("PostgreSQL's table of versions", () => {
     }
   });
 
-  it('turns on every flag it names in some row: signing checks only a flag some row turns on, so a flag on in no row would never be checked', () => {
+  it('turns on every flag it names in some row: signing reports a required flag on in no row as unrecognized, so a flag the table names but never turns on is a mistake in the table', () => {
     expect(flagsOnInNoRow(postgresCapabilitiesByVersion)).toEqual([]);
     expect(
       flagsOnInNoRow({
