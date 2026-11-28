@@ -775,6 +775,10 @@ export function planSpacePath({
       refName,
     };
   }
+  if (walked.kind !== 'ok') {
+    const later: '%future added value' = walked.kind;
+    throw new InternalError(`Resolving a recorded path gave an outcome of kind "${later}".`);
+  }
   return { kind: 'ok', plan: walked.result };
 }
 

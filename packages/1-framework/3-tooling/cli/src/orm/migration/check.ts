@@ -211,7 +211,9 @@ export const migrationCheckCommand = defineOrmCommand({
       const scoped = violations.filter(
         (violation) =>
           (spaceFilter === undefined ||
-            (violation.kind !== 'disjointness' && violation.spaceId === spaceFilter)) &&
+            (violation.kind !== 'disjointness' &&
+              violation.kind !== '%future added value' &&
+              violation.spaceId === spaceFilter)) &&
           !(violation.kind === 'headRefNotInGraph' && spacesNotReadInFull.has(violation.spaceId)),
       );
       const failures: readonly CheckFailure[] = [

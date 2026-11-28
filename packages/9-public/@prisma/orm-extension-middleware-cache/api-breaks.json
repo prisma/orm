@@ -1,0 +1,11 @@
+[
+  {
+    "path": ".",
+    "export": "createCacheMiddleware",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b0e322358c4a297e",
+    "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  }
+]

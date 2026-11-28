@@ -54,6 +54,78 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./contract-prisma6/provider",
+    "export": "prisma6Contract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0f17984b58a8d010",
+    "reason": "A contract source diagnostic's severity (ContractSourceDiagnostic.severity) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "InterpretPslDocumentToMongoContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9a2bddbf346fd78c",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "MongoBackRelationCandidate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eb8cdffafc047a7f",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "describeUnsupportedMongoAttribute",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9d174f33102a078c",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "interpretPslDocumentToMongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6a1fb552ca5ef548",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "mongoAttributeSpecs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "867b8862b460c1e2",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "pairMongoBackRelations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3fe84e9dda424d2a",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "mongoContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "579521544f89843a",
+    "reason": "A contract source diagnostic's severity (ContractSourceDiagnostic.severity) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./contract-ts",
     "export": "BuildFailure",
     "test": "type",
@@ -97,6 +169,42 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a3a930fe32adc62a",
     "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "25e564413c9743d6",
+    "reason": "A contract source diagnostic's severity (ContractSourceDiagnostic.severity) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e05fcd759b601c65",
+    "reason": "A contract source diagnostic's severity (ContractSourceDiagnostic.severity) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "25e564413c9743d6",
+    "reason": "A contract source diagnostic's severity (ContractSourceDiagnostic.severity) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "typescriptContractFromPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e05fcd759b601c65",
+    "reason": "A contract source diagnostic's severity (ContractSourceDiagnostic.severity) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -181,12 +289,30 @@
   },
   {
     "path": "./family",
+    "export": "MongoControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ae53bb9a0c60dfca",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "MongoControlAdapterDescriptor",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "70320a9c21586364",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "be4ac030fe0d1685",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -208,6 +334,24 @@
   },
   {
     "path": "./family",
+    "export": "MongoRunnerDependencies",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6e68469288845a8d",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "MongoSchemaVerifierBase",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7fefbc14ceb5302a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "MongoSchemaVerifierBase",
     "test": "type",
     "kind": "break",
@@ -223,6 +367,33 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "7fefbc14ceb5302a",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "VerifyMongoSchemaOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "93806fc0729d598f",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "canonicalizeSchemasForVerification",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3d3f409cd83d352d",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "contractToMongoSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4637e69cefeef747",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -262,6 +433,15 @@
   },
   {
     "path": "./family",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "verifyMongoSchema",
     "test": "value",
     "kind": "break",
@@ -280,6 +460,15 @@
   },
   {
     "path": "./family/control",
+    "export": "MongoControlExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "be4ac030fe0d1685",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "MongoControlFamilyInstance",
     "test": "type",
     "kind": "break",
@@ -295,6 +484,24 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0c7b1182569917b1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "canonicalizeSchemasForVerification",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3d3f409cd83d352d",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "contractToMongoSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4637e69cefeef747",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -334,12 +541,39 @@
   },
   {
     "path": "./family/control-adapter",
+    "export": "MongoControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ae53bb9a0c60dfca",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control-adapter",
     "export": "MongoControlAdapterDescriptor",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "70320a9c21586364",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "MongoRunnerDependencies",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6e68469288845a8d",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoSchemaVerifierBase",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7fefbc14ceb5302a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/ir",
@@ -387,6 +621,33 @@
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
+    "path": "./family/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "28ca891d985616c4",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/pack",
+    "export": "mongoFamilyPslBlockDescriptors",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ee7e859d83bf0bfb",
+    "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/schema-verify",
+    "export": "VerifyMongoSchemaOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "93806fc0729d598f",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./family/schema-verify",
     "export": "verifyMongoSchema",
     "test": "value",
@@ -394,5 +655,257 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "dca2823440f60bb2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./query-ast",
+    "export": "AnyMongoMigrationOperation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3de7d00c8d8a704c",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast",
+    "export": "MongoDmlOperation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fc9af1fe9522114",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast",
+    "export": "MongoMigrationPlanOperation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0b02eede67251aff",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast",
+    "export": "isMongoDmlOperation",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "effa502102707142",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast/control",
+    "export": "AnyMongoMigrationOperation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3de7d00c8d8a704c",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast/control",
+    "export": "MongoDmlOperation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fc9af1fe9522114",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast/control",
+    "export": "MongoMigrationPlanOperation",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0b02eede67251aff",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./query-ast/control",
+    "export": "isMongoDmlOperation",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "effa502102707142",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoMiddlewareContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1ea00e0953f6d683",
+    "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoRuntime",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2265489e6404cc2a",
+    "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "AnyMongoSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6bf68d3f760b4f0f",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollection",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollectionCtorOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollectionOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollectionOptions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIR",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIRNode",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIRNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIRNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIndex",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIndex",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaValidator",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaValidator",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaVisitor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abcab10f10bf9a5a",
+    "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

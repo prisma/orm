@@ -201,7 +201,10 @@ describe('ProjectArtifacts binder', () => {
     expect(third).not.toBe(second);
     expect(third.declaredSymbol(user.node.syntax)).toBeUndefined();
     const changed = project.symbolTable().defaultNamespace.models['Changed']!;
-    expect(third.scopeAt(changed.node.syntax).lookup('Changed')?.symbol).toBe(changed);
+    expect(third.scopeAt(changed.node.syntax).lookup('Changed')).toMatchObject({
+      kind: 'model',
+      symbol: changed,
+    });
     expect(third.scopeAt(changed.node.syntax).lookup('User')).toBeUndefined();
     project.documentClosed(schemaUri);
     expect(project.binder()).not.toBe(third);

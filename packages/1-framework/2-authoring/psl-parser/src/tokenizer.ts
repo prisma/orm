@@ -22,7 +22,8 @@ export type TokenKind =
   | 'Newline'
   | 'Comment'
   | 'Invalid'
-  | 'Eof';
+  | 'Eof'
+  | (string & {});
 
 export interface Token {
   readonly kind: TokenKind;

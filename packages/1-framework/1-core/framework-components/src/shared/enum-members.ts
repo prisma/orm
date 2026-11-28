@@ -39,7 +39,8 @@ export type EnumMemberProblem =
   | { readonly kind: 'codec-missing' }
   | CodecRefusedMember
   | MemberNotStoredAsWritten
-  | ({ readonly kind: 'duplicate-member-value' } & DuplicateStoredValue);
+  | ({ readonly kind: 'duplicate-member-value' } & DuplicateStoredValue)
+  | { readonly kind: '%future added value' };
 
 /** Whether TypeScript gives the value a literal type: a primitive, or an array or plain object of them. */
 function hasLiteralType(value: unknown): boolean {

@@ -8,7 +8,9 @@ test('a cross-family middleware with only lifecycle events is a Mongo middleware
     async activityStarted() {},
     async activityEnded() {},
     async activityFinalized(_activity, result) {
-      expectTypeOf(result.outcome).toEqualTypeOf<'committed' | 'rolled-back' | 'unknown'>();
+      expectTypeOf(result.outcome).toEqualTypeOf<
+        'committed' | 'rolled-back' | 'unknown' | (string & {})
+      >();
     },
   };
 

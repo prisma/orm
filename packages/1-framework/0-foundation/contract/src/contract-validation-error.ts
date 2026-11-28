@@ -1,4 +1,4 @@
-export type ContractValidationPhase = 'structural' | 'domain' | 'storage';
+export type ContractValidationPhase = 'structural' | 'domain' | 'storage' | (string & {});
 
 export class ContractValidationError extends Error {
   readonly code = 'CONTRACT.VALIDATION_FAILED';

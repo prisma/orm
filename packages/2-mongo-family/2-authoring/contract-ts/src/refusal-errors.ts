@@ -177,6 +177,10 @@ function discriminatorFieldError(
         { meta: { ...meta, dataType, reason: 'discriminator-not-text' } },
       );
     }
+    default: {
+      const later: '%future added value' = refusal.refusal.kind;
+      throw new InternalError(`A discriminator refusal of kind "${later}" has no wording.`);
+    }
   }
 }
 

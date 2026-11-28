@@ -70,7 +70,8 @@ export type MarkerCheckResult =
       readonly markerHash: string;
       readonly expected: string;
     }
-  | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] };
+  | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] }
+  | { readonly kind: '%future added value' };
 
 export interface MarkerCheckSection {
   readonly perSpace: ReadonlyMap<string, MarkerCheckResult>;

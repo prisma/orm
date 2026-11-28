@@ -6467,7 +6467,7 @@
 ./runtime: interface ActivityHandle<K extends ClientActivityKind> extends RuntimeQueryable, ActivitySource, ActivitySourceTarget
 ./runtime: interface ActivityRoute
 ./runtime: interface ActivityRoute, readonly required property runtimeWork: boolean
-./runtime: interface ActivityRoute, readonly required property scope: ActivityContext['scope']
+./runtime: interface ActivityRoute, readonly required property scope: NonNullable<RuntimeExecuteOptions['scope']>
 ./runtime: interface ActivityRoute, readonly required property transaction: <R>(parent: ActivityParent, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions) => Promise<R>
 ./runtime: interface ActivityRoute, required method execute(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, options: ActivityExecuteOptions): Promise<SqlStatementStats>
 ./runtime: interface ActivityRoute, required method parent(): ActivityParent | undefined

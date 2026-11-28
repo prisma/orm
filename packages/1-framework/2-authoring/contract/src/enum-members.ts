@@ -6,6 +6,7 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
+import { InternalError } from '@internal/utils/internal-error';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { contractError } from './contract-errors';
 import { duplicateMemberError, type EnumTypeHandle } from './enum-type';
@@ -47,6 +48,10 @@ export function enumMemberError(
       );
     case 'duplicate-member-value':
       return duplicateMemberError(enumName, problem);
+    default: {
+      const later: '%future added value' = problem.kind;
+      throw new InternalError(`An enum member problem of kind "${later}" has no wording.`);
+    }
   }
 }
 

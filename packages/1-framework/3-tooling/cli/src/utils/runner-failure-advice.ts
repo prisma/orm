@@ -61,6 +61,8 @@ export function failedTypeChangeText(change: FailedTypeChangeReport): string {
       return `The conversion of field "${change.field}" left a value its new type cannot hold.`;
     case 'expressionError':
       return `The conversion of field "${change.field}" failed with an error in its expression.`;
+    default:
+      return `The conversion of field "${change.field}" failed.`;
   }
 }
 

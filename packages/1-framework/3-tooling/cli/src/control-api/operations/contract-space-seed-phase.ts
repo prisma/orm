@@ -62,7 +62,7 @@ export interface ContractSpaceSeedPhaseInputs {
  */
 export interface ContractSpaceSeedPhaseRecord {
   readonly spaceId: string;
-  readonly action: 'updated' | 'unchanged';
+  readonly action: 'updated' | 'unchanged' | (string & {});
   readonly priorHash: string | null;
   readonly newHash: string;
   readonly newMigrationDirs: readonly string[];

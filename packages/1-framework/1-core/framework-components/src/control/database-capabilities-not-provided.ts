@@ -1,3 +1,4 @@
+import { InternalError } from '@internal/utils/internal-error';
 import type { DiffableNode, SchemaDiffIssue } from './schema-diff';
 
 /** A version as the database reports it (`15.4`) or as its target's table names it (`17`). Opaque to the framework, which only prints it. */
@@ -26,7 +27,8 @@ export type DatabaseCapabilitiesNotProvidedFinding =
       readonly databaseVersion: DatabaseVersion;
       readonly oldestSupported: DatabaseVersion;
     }
-  | { readonly kind: 'version-not-read'; readonly versionQuery: string };
+  | { readonly kind: 'version-not-read'; readonly versionQuery: string }
+  | { readonly kind: '%future added value' };
 
 /** A database that does not provide what a contract requires of it, by its name as the target writes it (`PostgreSQL`). Whoever creates the failure renders it with {@link databaseCapabilitiesNotProvidedText}; the CLI prints that text and offers no change to the database's schema for it. */
 export interface DatabaseCapabilitiesNotProvided {
@@ -67,6 +69,10 @@ function findingText(database: string, finding: DatabaseCapabilitiesNotProvidedF
       return `This release of Prisma requires ${database} ${finding.oldestSupported} or later. This database runs ${database} ${finding.databaseVersion}. Upgrade the database to ${database} ${finding.oldestSupported} or later.`;
     case 'version-not-read':
       return `Prisma could not read this database's ${database} version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a ${database} server, and that ${finding.versionQuery} returns its version there.`;
+    default: {
+      const later: '%future added value' = finding.kind;
+      throw new InternalError(`A database finding of kind "${later}" has no wording.`);
+    }
   }
 }
 

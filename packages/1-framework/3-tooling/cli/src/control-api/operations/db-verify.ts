@@ -11,6 +11,7 @@ import { hasSchemaSubjectClassifier } from '@internal/framework-components/contr
 import {
   type AggregateContractSpace,
   collectAggregateNamespaces,
+  type MarkerCheckResult,
   requireHeadRef,
   type VerifierOutput,
   verifyMigration,
@@ -18,6 +19,7 @@ import {
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { CliStructuredError } from '../../utils/cli-errors';
 import type { ControlActionName, OnControlProgress } from '../types';
@@ -327,13 +329,7 @@ function buildSkippedSchemaResult(space: AggregateContractSpace): VerifyDatabase
 function mapMarkerCheckFailures(
   appSpaceId: string,
   section: {
-    readonly perSpace: ReadonlyMap<
-      string,
-      | { readonly kind: 'ok' }
-      | { readonly kind: 'absent' }
-      | { readonly kind: 'hashMismatch'; readonly markerHash: string; readonly expected: string }
-      | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] }
-    >;
+    readonly perSpace: ReadonlyMap<string, MarkerCheckResult>;
     readonly orphanMarkers: readonly { readonly spaceId: string; readonly row: unknown }[];
   },
   migrationsDir: string,
@@ -362,7 +358,10 @@ function mapMarkerCheckFailures(
         spaceId,
         remediation: `Re-apply the migrations under \`${migrationsDir}/${spaceId}/\` so the marker carries invariants: ${result.missing.join(', ')}.`,
       });
+      continue;
     }
+    const later: '%future added value' = result.kind;
+    throw new InternalError(`The marker check gave a result of kind "${later}".`);
   }
   for (const orphan of section.orphanMarkers) {
     violations.push({

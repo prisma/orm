@@ -20,7 +20,7 @@ import { planFromAst } from '@internal/sql-relational-core/plan';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
-import type { SqlMiddleware } from '../src/middleware/sql-middleware';
+import type { SqlMiddleware, SqlMiddlewareContext } from '../src/middleware/sql-middleware';
 import type {
   SqlRuntimeAdapterDescriptor,
   SqlRuntimeAdapterInstance,
@@ -208,7 +208,7 @@ function createRawExecutionPlan(): SqlExecutionPlan {
 
 describe('SQL runtime scope plumbing', () => {
   it('populates ctx.scope = "runtime" on top-level runtime.query', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -224,7 +224,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "connection" on connection.query', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -245,7 +245,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "transaction" on transaction.query', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -268,7 +268,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "runtime" on top-level statement.query(runtime, ...)', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -294,7 +294,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "connection" on statement.query(connection, ...)', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -326,7 +326,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "transaction" on statement.query(transaction, ...)', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -360,7 +360,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('routes a sequence of queries to the right scope each time', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -401,7 +401,7 @@ describe('SQL runtime scope plumbing', () => {
     );
 
   it('populates ctx.scope = "runtime" on top-level statement.execute(runtime, ...)', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -419,7 +419,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "connection" on statement.execute(connection, ...)', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',
@@ -442,7 +442,7 @@ describe('SQL runtime scope plumbing', () => {
   });
 
   it('populates ctx.scope = "transaction" on statement.execute(transaction, ...)', async () => {
-    const seen: Array<'runtime' | 'connection' | 'transaction'> = [];
+    const seen: SqlMiddlewareContext['scope'][] = [];
     const observer: SqlMiddleware = {
       name: 'scope-observer',
       familyId: 'sql',

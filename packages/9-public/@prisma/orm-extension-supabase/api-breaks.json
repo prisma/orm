@@ -1,5 +1,23 @@
 [
   {
+    "path": "./pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8900678b8d6a3836",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./pack",
+    "export": "supabasePackWith",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "43ad7102d5856ef4",
+    "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./runtime",
     "export": "RoleBoundDb",
     "test": "type",
@@ -56,6 +74,15 @@
   {
     "path": "./runtime",
     "export": "SupabaseRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a5d5082b9032c0de",
+    "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SupabaseRuntimeImpl",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
@@ -79,5 +106,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "192a7de67f01c3fd",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "supabase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f3a82243b79629c1",
+    "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

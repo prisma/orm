@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 import type { EngineEvent } from '@prisma/cli-engine';
 import type { ControlProgressEvent, OnControlProgress } from '../control-api/types';
 
@@ -27,6 +28,10 @@ export function controlProgressReporter(report: (event: EngineEvent) => void): O
         ...ifDefined('parentId', event.parentSpanId),
       });
       return;
+    }
+    if (event.kind !== 'spanEnd') {
+      const later: '%future added value' = event.kind;
+      throw new InternalError(`The control API reported a progress event of kind "${later}".`);
     }
     const step = labels.get(event.spanId) ?? event.spanId;
     labels.delete(event.spanId);

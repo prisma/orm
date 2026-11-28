@@ -174,7 +174,7 @@ export interface MigrationAccessChange extends MigrationOperationSubject {
  * How an operation loses its subject's data: `drop` removes the subject, and `typeChange` keeps the
  * field but changes its type, which loses the values that do not fit the new one.
  */
-export type MigrationDataLossKind = 'drop' | 'typeChange';
+export type MigrationDataLossKind = 'drop' | 'typeChange' | (string & {});
 
 /** An operation that loses data: its subject, how it loses that subject's data, and how to keep it. */
 export interface MigrationDataLoss extends MigrationOperationSubject {

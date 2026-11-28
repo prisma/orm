@@ -105,7 +105,7 @@ function valueToStore(miss: PendingMiss, result: ActivityEndedResult): CachedVal
       ? { kind: 'statement-rows', rows: miss.buffer }
       : undefined;
   }
-  if (result.kind === 'transaction') return undefined;
+  if (result.kind === 'transaction' || result.kind === '%future added value') return undefined;
   return result.source === 'client' && result.result !== undefined
     ? { kind: 'call-result', result: result.result }
     : undefined;

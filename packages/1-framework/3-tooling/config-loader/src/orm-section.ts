@@ -25,9 +25,10 @@ export type ConfigSection =
   | 'db'
   | 'contract'
   | 'migrations'
-  | 'formatter';
+  | 'formatter'
+  | (string & {});
 
-const CONFIG_SECTIONS: readonly ConfigSection[] = [
+const CONFIG_SECTIONS = [
   'family',
   'target',
   'adapter',
@@ -37,7 +38,7 @@ const CONFIG_SECTIONS: readonly ConfigSection[] = [
   'contract',
   'migrations',
   'formatter',
-];
+] as const satisfies readonly ConfigSection[];
 
 export function isConfigSection(value: string): value is ConfigSection {
   return CONFIG_SECTIONS.some((section) => section === value);

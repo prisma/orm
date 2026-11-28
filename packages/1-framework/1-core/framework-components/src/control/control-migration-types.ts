@@ -93,7 +93,12 @@ export interface MigrationMetadata {
  *   change that can change values.
  * - 'data': reads and writes rows, such as a backfill or a type conversion, as its author wrote.
  */
-export type MigrationOperationClass = 'additive' | 'widening' | 'destructive' | 'data';
+export type MigrationOperationClass =
+  | 'additive'
+  | 'widening'
+  | 'destructive'
+  | 'data'
+  | (string & {});
 
 /**
  * The state a plan asserts it starts from: the storage hash, and optionally the profile hash, the
@@ -370,14 +375,14 @@ export interface MigrationRunnerSuccessValue {
  * decide anything.
  */
 export interface CheckExpectation {
-  readonly expects: 'absent' | 'present';
+  readonly expects: 'absent' | 'present' | (string & {});
   readonly object: string;
 }
 
 /** A check of an operation that did not hold: before the operation ran (`precheck`), or after it (`postcheck`). */
 export interface FailedCheck {
   readonly operationId: string;
-  readonly phase: 'precheck' | 'postcheck';
+  readonly phase: 'precheck' | 'postcheck' | (string & {});
   /** The check, as the operation describes it. */
   readonly description: string;
   /** What the check states of the database, when it states an object's absence or presence. */
@@ -525,7 +530,7 @@ export interface RowsWithoutValue {
    * `nullValues`: rows hold no value for the field. `newField`: the field is new, and can be added only where there are no
    * rows. `backfillMissedRows`: the migration's backfill step for the field left rows without a value.
    */
-  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows';
+  readonly reason: 'nullValues' | 'newField' | 'backfillMissedRows' | (string & {});
   /** How many rows have no value. */
   readonly rows: number;
   /** The position of the operation in the operations of the failing space's plan. */
@@ -545,7 +550,7 @@ interface FailedTypeChangeOf {
  */
 export interface FailedCast extends FailedTypeChangeOf {
   readonly by: 'cast';
-  readonly reason: 'value' | 'noCast';
+  readonly reason: 'value' | 'noCast' | (string & {});
 }
 
 /**
@@ -556,7 +561,7 @@ export interface FailedCast extends FailedTypeChangeOf {
  */
 export interface FailedConversion extends FailedTypeChangeOf {
   readonly by: 'conversion';
-  readonly reason: 'value' | 'invalidResult' | 'expressionError';
+  readonly reason: 'value' | 'invalidResult' | 'expressionError' | (string & {});
 }
 
 /** A type change that failed: who converted the values, and why it failed. */

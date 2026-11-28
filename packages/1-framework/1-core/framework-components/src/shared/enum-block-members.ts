@@ -74,6 +74,10 @@ export function enumMemberProblemDiagnostic(
             : `enum "${enumName}": members "${problem.earlier}" and "${problem.later}" store ${JSON.stringify(problem.earlierStored)} and ${JSON.stringify(problem.stored)}, which the database holds equal`,
         ...at(problem.later),
       };
+    default: {
+      const later: '%future added value' = problem.kind;
+      throw new InternalError(`An enum member problem of kind "${later}" has no wording.`);
+    }
   }
 }
 

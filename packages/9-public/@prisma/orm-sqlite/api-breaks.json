@@ -47,6 +47,15 @@
   {
     "path": "./runtime",
     "export": "SqliteRuntimeImpl",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "00838adfef3fae1b",
+    "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
@@ -79,6 +88,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9b2f7caf3c554743",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4dd88ea7c2f8701e",
+    "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./static",

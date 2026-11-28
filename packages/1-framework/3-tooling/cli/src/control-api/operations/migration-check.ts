@@ -33,7 +33,7 @@ import {
   spaceRefsDirectory,
 } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { InternalError, isInternalError } from '@internal/utils/internal-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { basename, join, relative } from 'pathe';
@@ -576,6 +576,10 @@ function refFailureSpecificity(error: RefResolutionError): number {
       return 1;
     case 'not-found':
       return 0;
+    default: {
+      const later: '%future added value' = error.kind;
+      throw new InternalError(`A ref resolution failed with a failure of kind "${later}".`);
+    }
   }
 }
 

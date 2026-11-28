@@ -45,7 +45,7 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { InternalError, isInternalError } from '@internal/utils/internal-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -233,6 +233,10 @@ function aliasType(
       dataTypes: input.dataTypes,
     });
     return type === undefined ? undefined : { type, valueSet: undefined };
+  }
+  if (base.kind !== 'block') {
+    const later: '%future added value' = base.kind;
+    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${later}".`);
   }
   if (base.symbol.keyword !== 'enum') {
     input.diagnostics.push({

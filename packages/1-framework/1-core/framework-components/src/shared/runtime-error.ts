@@ -8,7 +8,8 @@ export interface RuntimeErrorEnvelope extends Error {
     | 'RUNTIME'
     | 'DRIVER'
     | 'MIGRATION'
-    | 'ORM';
+    | 'ORM'
+    | (string & {});
   readonly severity: 'error';
   readonly details?: Record<string, unknown>;
 }

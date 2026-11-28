@@ -18,6 +18,8 @@ export type {
   PlannerSuccess,
 } from './planner-types';
 
+import { InternalError } from '@internal/utils/internal-error';
+
 /**
  * Plan a migration across every contract space of a {@link ContractSpaceAggregate}.
  *
@@ -127,7 +129,10 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
           target: headRef.hash,
         });
       }
-      // unsatisfiable — surface
+      if (resolved.kind !== 'unsatisfiable') {
+        const later: '%future added value' = resolved.kind;
+        throw new InternalError(`Resolving a recorded path gave an outcome of kind "${later}".`);
+      }
       return notOk({
         kind: 'extensionPathUnsatisfiable',
         spaceId: space.spaceId,

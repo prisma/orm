@@ -34,7 +34,8 @@ export type DiscriminatorRefusal<Key> =
       readonly key: Key;
       readonly stored: JsonValue;
       readonly members: readonly JsonValue[];
-    };
+    }
+  | { readonly kind: '%future added value' };
 
 /**
  * The refusals of a discriminator: the field must be required, hold one value, and have one of the stack's text data types; and when an enum types it, each variant's value, as the field stores it, must be one of the enum's members, compared by the field's data type's equality. Returns no refusals for a discriminator that is valid.
@@ -101,6 +102,10 @@ export function describeDiscriminatorRefusal<Key>(
       return `${field} must be text, such as String, but is "${subject.typeName}"`;
     case 'not-a-member':
       return `Model "${subject.variantName(refusal.key)}" declares @@base value ${JSON.stringify(refusal.stored)}, which is not a member of enum "${subject.enumName}", the type of discriminator field "${subject.modelName}.${subject.fieldName}". Write one of: ${refusal.members.map((member) => JSON.stringify(member)).join(', ')}`;
+    default: {
+      const later: '%future added value' = refusal.kind;
+      throw new InternalError(`A discriminator refusal of kind "${later}" has no wording.`);
+    }
   }
 }
 

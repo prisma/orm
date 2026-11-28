@@ -349,6 +349,10 @@ function refusalReason(refusal: DefaultRefusal): string {
     case 'refused-by-column':
     case 'refused-by-codec':
       return `holds a value${at} that ${refusal.codecId} does not read: ${refusal.message}`;
+    default: {
+      const later: '%future added value' = refusal.kind;
+      throw new InternalError(`A default refusal of kind "${later}" has no wording.`);
+    }
   }
 }
 

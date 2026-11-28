@@ -43,7 +43,7 @@ export type MismatchCause = MismatchExplanation['cause'];
 export interface NodeMismatchExplanation {
   /** The explanation as text for people. */
   readonly text: string;
-  readonly cause: 'differs' | 'possibly-equivalent';
+  readonly cause: 'differs' | 'possibly-equivalent' | (string & {});
 }
 
 /** A database that does not provide what the contract requires; built only by `databaseCapabilitiesNotProvidedIssue`, so `text` is always rendered from `notProvided`. */

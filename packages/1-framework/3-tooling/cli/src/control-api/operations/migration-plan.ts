@@ -686,10 +686,14 @@ async function executeMigrationPlanCommandInner(
       fromContractInStore = true;
       isAutoBaseline = true;
       break;
+    default: {
+      const later: '%future added value' = resolutionResult.value.kind;
+      throw new InternalError(`The plan's origin resolved to a resolution of kind "${later}".`);
+    }
   }
   const resolvedFrom = resolutionResult.value;
   const fromOrigin: PlanLegOrigin =
-    resolvedFrom.kind === 'greenfield'
+    resolvedFrom.fromContract === null
       ? { kind: 'empty' }
       : { kind: 'contract', contract: resolvedFrom.fromContract };
 

@@ -43,7 +43,8 @@ export interface DataTypeSupport {
 export type ReadRefusal =
   | { readonly kind: 'unreadable'; readonly message: string }
   | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[] }
-  | { readonly kind: 'unwritable'; readonly syntax: 'string' | 'boolean' | 'number' };
+  | { readonly kind: 'unwritable'; readonly syntax: 'string' | 'boolean' | 'number' }
+  | { readonly kind: '%future added value' };
 
 export type CastRefusal =
   | {
@@ -60,7 +61,8 @@ export type CastRefusal =
       readonly kind: 'refused-by-type';
       readonly receivingType: DataTypeId;
       readonly message: string;
-    };
+    }
+  | { readonly kind: '%future added value' };
 
 /** A cast-rule refusal worded for a diagnostic. */
 export interface RefusalDescription {
@@ -68,7 +70,8 @@ export interface RefusalDescription {
     | 'PSL_UNKNOWN_LITERAL_TAG'
     | 'PSL_VALUE_TYPE_INCOMPATIBLE'
     | 'PSL_INVALID_LITERAL'
-    | 'PSL_VALUE_REFUSED';
+    | 'PSL_VALUE_REFUSED'
+    | (`PSL_${string}` & {});
   readonly message: string;
 }
 
@@ -112,6 +115,10 @@ export function describeRefusal(
         code: 'PSL_VALUE_TYPE_INCOMPATIBLE',
         message: describeRefusedValueType(refusal, support, guidance),
       };
+    default: {
+      const later: '%future added value' = refusal.kind;
+      throw new InternalError(`A cast-rule refusal of kind "${later}" has no wording.`);
+    }
   }
 }
 

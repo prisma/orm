@@ -4,7 +4,7 @@ import type { UserConfig } from './user-config';
  * Why telemetry was disabled. Useful for debug-mode logging in the
  * parent; never surfaces to users.
  */
-export type GatingDisabledReason = 'env-override' | 'stored-opt-out';
+export type GatingDisabledReason = 'env-override' | 'stored-opt-out' | (string & {});
 
 export type GatingResolution =
   | { readonly enabled: true }

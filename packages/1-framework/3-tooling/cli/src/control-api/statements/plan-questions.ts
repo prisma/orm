@@ -50,7 +50,17 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 }
 
 /** A verb a plan question accepts. */
-export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb;
+export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb | (string & {});
+
+const PLANNED_ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, 'rename' | 'convert'> = new Map([
+  ['rename', 'rename'],
+  ['convert', 'convert'],
+]);
+
+const CONSENT_ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, ConsentVerb> = new Map([
+  ['delete', 'delete'],
+  ['allow', 'allow'],
+]);
 
 /**
  * What a command asks about one operation of a plan: the question, its subject written as the
@@ -1165,7 +1175,7 @@ function acceptingNamespaceAnswers(
   const namespaceAnswer = (verb: PlanQuestionVerb, text: string): NamespaceAnswer | undefined => {
     if (verb === 'delete') return text === removedNamespace ? 'delete' : undefined;
     if (verb !== 'rename') return undefined;
-    const resolved = resolvesWith({ verb, text }, contracts);
+    const resolved = resolvesWith({ verb: 'rename', text }, contracts);
     return resolved.ok &&
       resolved.value?.kind === 'rename' &&
       resolved.value.entity === 'namespace' &&
@@ -1351,13 +1361,19 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       const entry = [...losses, ...accessChanges][index];
       const question = questions[index];
       if (answer === undefined || entry === undefined || question === undefined) return;
-      if (answer.verb === 'rename' || answer.verb === 'convert') {
+      const typedVerb = PLANNED_ANSWER_VERBS.get(answer.verb);
+      const consentVerb = CONSENT_ANSWER_VERBS.get(answer.verb);
+      if (typedVerb !== undefined) {
         typed.push({
-          statement: { verb: answer.verb, text: answer.text },
+          statement: { verb: typedVerb, text: answer.text },
           loss: entry,
           ofNamespace: question.namespaceAnswer?.(answer.verb, answer.text) === 'rename',
         });
-      } else consent(answer.verb, entry, question.subject);
+      } else if (consentVerb !== undefined) {
+        consent(consentVerb, entry, question.subject);
+      } else {
+        throw new InternalError(`answerQuestions answered with the verb "${answer.verb}".`);
+      }
     });
     if (typed.length === 0) {
       if (losses.length + accessChanges.length === 0) break;

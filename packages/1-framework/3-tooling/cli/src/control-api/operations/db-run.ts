@@ -945,6 +945,10 @@ function mapPlannerError(
   if (error.kind === 'extensionPathUnreachable') {
     return errorExtensionPathUnreachable(unplannable);
   }
+  if (error.kind !== 'extensionPathUnsatisfiable') {
+    const later: '%future added value' = error.kind;
+    throw new InternalError(`The planner failed with an error of kind "${later}".`);
+  }
   return errorExtensionNoInvariantPath({
     ...unplannable,
     required: headRef.invariants,

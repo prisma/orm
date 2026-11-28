@@ -29,17 +29,19 @@ interface SchemaDocument {
 
 const SUMMARY = 'Schema read successfully';
 
-const PART_TONES = {
+const PART_TONES: Readonly<Record<SchemaLabelPartRole, NonNullable<Span['tone']>>> = {
   title: 'emphasis',
   keyword: 'muted',
   name: 'identifier',
   detail: 'muted',
-} as const satisfies Record<SchemaLabelPartRole, Span['tone']>;
+};
 
 function partSpan(part: SchemaLabelPart): Span {
-  return part.role === undefined
-    ? { text: part.text }
-    : { text: part.text, tone: PART_TONES[part.role] };
+  const tone =
+    part.role !== undefined && Object.hasOwn(PART_TONES, part.role)
+      ? PART_TONES[part.role]
+      : undefined;
+  return tone === undefined ? { text: part.text } : { text: part.text, tone };
 }
 
 /** A node's label in tones, taken from the parts its family marked. */

@@ -65,6 +65,9 @@ export {
   errorUnfilledPlaceholder,
   placeholder,
 } from '@internal/errors/migration';
+
+import { InternalError } from '@internal/utils/internal-error';
+
 export {
   CliStructuredError,
   errorConfigFileNotFound,
@@ -1297,5 +1300,9 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
           meta: { input: error.input },
         },
       );
+    default: {
+      const later: '%future added value' = error.kind;
+      throw new InternalError(`A ref resolution failed with a failure of kind "${later}".`);
+    }
   }
 }

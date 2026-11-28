@@ -247,7 +247,7 @@ describe('lexical scope retrieval', () => {
         symbol: item.fields['id'],
       });
     }
-    expect(scope.lookup('Item')?.symbol).toBe(item);
+    expect(scope.lookup('Item')).toMatchObject({ kind: 'model', symbol: item });
     expect(scope.lookup('Hidden')).toBeUndefined();
     for (const declaration of app.declarations) {
       expect(binder.scopeAt(declaration.node.syntax)).toBe(scope);

@@ -78,7 +78,13 @@ describe('client activity', () => {
     const asker: RuntimeMiddleware<MockExec> = {
       name: 'asker',
       async activityStarted(activity) {
-        if (activity.kind === 'statement' || activity.kind === 'transaction') return;
+        if (
+          activity.kind === 'statement' ||
+          activity.kind === 'transaction' ||
+          activity.kind === '%future added value'
+        ) {
+          return;
+        }
         hashes.push(await activity.contentHash(), await activity.contentHash());
       },
     };

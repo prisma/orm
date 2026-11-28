@@ -493,7 +493,7 @@
 ./components/authoring: interface PslExtensionBlockPrintEntry, readonly optional property expression?: string
 ./components/authoring: interface PslExtensionBlockPrintEntry, readonly required property span: PslSpan
 ./components/authoring: interface RefusalDescription
-./components/authoring: interface RefusalDescription, readonly required property code: 'PSL_INVALID_LITERAL' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE'
+./components/authoring: interface RefusalDescription, readonly required property code: 'PSL_INVALID_LITERAL' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components/authoring: interface RefusalDescription, readonly required property message: string
 ./components/authoring: interface RefusalGuidance
 ./components/authoring: interface RefusalGuidance, readonly required property forms: readonly WrittenForm[]
@@ -525,13 +525,13 @@
 ./components/authoring: type AuthoringTypeConstructorOutput = ReturnType<typeof instantiateAuthoringTypeConstructor>
 ./components/authoring: type AuthoringTypeNamespace = { readonly [name: string]: AuthoringTypeNamespaceMember; }
 ./components/authoring: type AuthoringTypeNamespaceMember = AuthoringTypeAliasDescriptor | AuthoringTypeChoiceDescriptor | AuthoringTypeConstructorDescriptor | AuthoringTypeNamespace
-./components/authoring: type CastRefusal = { readonly kind: 'no-cast'; readonly receivingType: DataTypeId; readonly receivingParams: DataTypeParams; readonly valueType: DataTypeId; readonly casts: readonly string[]; } | { readonly kind: 'refused-by-type'; readonly receivingType: DataTypeId; readonly message: string; } | { readonly kind: 'unreadable'; readonly message: string; }
+./components/authoring: type CastRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'no-cast'; readonly receivingType: DataTypeId; readonly receivingParams: DataTypeParams; readonly valueType: DataTypeId; readonly casts: readonly string[]; } | { readonly kind: 'refused-by-type'; readonly receivingType: DataTypeId; readonly message: string; } | { readonly kind: 'unreadable'; readonly message: string; }
 ./components/authoring: type DataTypeWrittenForm = { readonly kind: 'plain'; readonly syntax: 'boolean' | 'string'; readonly parse: (text: string) => JsonValue; } | { readonly kind: 'plain'; readonly syntax: 'number'; readonly types: readonly DataTypeId[]; readonly classify: (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }; } | { readonly kind: 'tag'; readonly tag: string; readonly parse: (text: string) => JsonValue; }
 ./components/authoring: type DiscriminatorFieldRefusal = Exclude<DiscriminatorRefusal<never>, { readonly kind: 'not-a-member'; }>
-./components/authoring: type DiscriminatorRefusal<Key> = { readonly kind: 'list'; } | { readonly kind: 'not-a-member'; readonly key: Key; readonly stored: JsonValue; readonly members: readonly JsonValue[]; } | { readonly kind: 'not-text'; readonly dataType: DataTypeId | undefined; readonly textDataTypes: readonly DataTypeId[]; } | { readonly kind: 'optional'; }
+./components/authoring: type DiscriminatorRefusal<Key> = { readonly kind: '%future added value'; } | { readonly kind: 'list'; } | { readonly kind: 'not-a-member'; readonly key: Key; readonly stored: JsonValue; readonly members: readonly JsonValue[]; } | { readonly kind: 'not-text'; readonly dataType: DataTypeId | undefined; readonly textDataTypes: readonly DataTypeId[]; } | { readonly kind: 'optional'; }
 ./components/authoring: type DiscriminatorVariantRefusal<Key> = Extract<DiscriminatorRefusal<Key>, { readonly kind: 'not-a-member'; }> | { readonly kind: 'unreadable'; readonly key: Key; readonly refusal: RefusalDescription; }
-./components/authoring: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
-./components/authoring: type ReadRefusal = { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string'; }
+./components/authoring: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: '%future added value'; } | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
+./components/authoring: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string'; }
 ./components/authoring: type TaggedLiteralCanonicalization = { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; } | { readonly ok: true; readonly text: string; }
 ./components/authoring: type WrittenForm = { readonly kind: 'boolean' | 'number' | 'string'; readonly phrase: string; } | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string; }
 ./components/authoring: type WrittenScalar = Exclude<WrittenValue, { readonly kind: 'list'; }>
@@ -847,7 +847,7 @@
 ./components/components: interface PrintedGeneratorCall, readonly required property text: string
 ./components/components: interface RuntimeErrorEnvelope extends Error
 ./components/components: interface RuntimeErrorEnvelope, readonly optional property details?: Record<string, unknown>
-./components/components: interface RuntimeErrorEnvelope, readonly required property category: 'BUDGET' | 'CONTRACT' | 'DRIVER' | 'LINT' | 'MIGRATION' | 'ORM' | 'PLAN' | 'RUNTIME'
+./components/components: interface RuntimeErrorEnvelope, readonly required property category: 'BUDGET' | 'CONTRACT' | 'DRIVER' | 'LINT' | 'MIGRATION' | 'ORM' | 'PLAN' | 'RUNTIME' | (string & {})
 ./components/components: interface RuntimeErrorEnvelope, readonly required property code: string
 ./components/components: interface RuntimeErrorEnvelope, readonly required property severity: 'error'
 ./components/components: interface SelfAggregateOutput
@@ -1004,7 +1004,7 @@
 ./components/control: interface CapabilityFirstAvailable, readonly required property capability: string
 ./components/control: interface CapabilityFirstAvailable, readonly required property firstVersion: DatabaseVersion
 ./components/control: interface CheckExpectation
-./components/control: interface CheckExpectation, readonly required property expects: 'absent' | 'present'
+./components/control: interface CheckExpectation, readonly required property expects: 'absent' | 'present' | (string & {})
 ./components/control: interface CheckExpectation, readonly required property object: string
 ./components/control: interface ContractSerializer, readonly optional property hashCanonicalizationHooks?: { readonly shouldPreserveEmpty?: PreserveEmptyPredicate; readonly sortStorage?: StorageSort; }
 ./components/control: interface ContractSerializer, readonly optional property shouldPreserveEmpty?: PreserveEmptyPredicate
@@ -1137,15 +1137,15 @@
 ./components/control: interface EnumValueCoordinateJson, readonly required property member: string
 ./components/control: interface FailedCast extends FailedTypeChangeOf
 ./components/control: interface FailedCast, readonly required property by: 'cast'
-./components/control: interface FailedCast, readonly required property reason: 'noCast' | 'value'
+./components/control: interface FailedCast, readonly required property reason: 'noCast' | 'value' | (string & {})
 ./components/control: interface FailedCheck
 ./components/control: interface FailedCheck, readonly optional property expectation?: CheckExpectation
 ./components/control: interface FailedCheck, readonly required property description: string
 ./components/control: interface FailedCheck, readonly required property operationId: string
-./components/control: interface FailedCheck, readonly required property phase: 'postcheck' | 'precheck'
+./components/control: interface FailedCheck, readonly required property phase: 'postcheck' | 'precheck' | (string & {})
 ./components/control: interface FailedConversion extends FailedTypeChangeOf
 ./components/control: interface FailedConversion, readonly required property by: 'conversion'
-./components/control: interface FailedConversion, readonly required property reason: 'expressionError' | 'invalidResult' | 'value'
+./components/control: interface FailedConversion, readonly required property reason: 'expressionError' | 'invalidResult' | 'value' | (string & {})
 ./components/control: interface FieldCoordinate extends ModelCoordinate
 ./components/control: interface FieldCoordinate, readonly required property field: string
 ./components/control: interface FieldCoordinateJson extends ModelCoordinateJson
@@ -1300,7 +1300,7 @@
 ./components/control: interface MutationDefaultGeneratorDescriptor
 ./components/control: interface MutationDefaultGeneratorDescriptor, readonly required property id: string
 ./components/control: interface NodeMismatchExplanation
-./components/control: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent'
+./components/control: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent' | (string & {})
 ./components/control: interface NodeMismatchExplanation, readonly required property text: string
 ./components/control: interface OpFactoryCall
 ./components/control: interface OpFactoryCall, readonly required property factoryName: string
@@ -1386,7 +1386,7 @@
 ./components/control: interface RowsWithoutValue
 ./components/control: interface RowsWithoutValue, readonly required property field: MigrationSubject | undefined
 ./components/control: interface RowsWithoutValue, readonly required property operationIndex: number
-./components/control: interface RowsWithoutValue, readonly required property reason: 'backfillMissedRows' | 'newField' | 'nullValues'
+./components/control: interface RowsWithoutValue, readonly required property reason: 'backfillMissedRows' | 'newField' | 'nullValues' | (string & {})
 ./components/control: interface RowsWithoutValue, readonly required property rows: number
 ./components/control: interface SchemaDiffIssue, readonly optional property actual?: TNode
 ./components/control: interface SchemaDiffIssue, readonly optional property dependsOn?: readonly (readonly string[])[]
@@ -1491,7 +1491,7 @@
 ./components/control: type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number]
 ./components/control: type ControlMutationDefaultRegistry = ReadonlyMap<string, ControlMutationDefaultEntry>
 ./components/control: type DataLossLevel = (typeof DATA_LOSS_LEVELS)[number]
-./components/control: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
+./components/control: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: '%future added value'; } | { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
 ./components/control: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components/control: type DatabaseVersion = number | string
 ./components/control: type DiffSubjectGranularity = 'auxiliary' | 'entity' | 'field' | 'namespace' | 'structural'
@@ -1501,8 +1501,8 @@
 ./components/control: type LoweredDefaultValue = { readonly kind: 'storage'; readonly defaultValue: ColumnDefault; }
 ./components/control: type MarkerDatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
 ./components/control: type MarkerInsert = Pick<MarkerDestination, 'invariants' | 'profileHash' | 'storageHash'>
-./components/control: type MigrationDataLossKind = 'drop' | 'typeChange'
-./components/control: type MigrationOperationClass = 'additive' | 'data' | 'destructive' | 'widening'
+./components/control: type MigrationDataLossKind = 'drop' | 'typeChange' | (string & {})
+./components/control: type MigrationOperationClass = 'additive' | 'data' | 'destructive' | 'widening' | (string & {})
 ./components/control: type MigrationPlannerResult = MigrationPlannerFailureResult | MigrationPlannerSuccessResult
 ./components/control: type MigrationRunnerResult = Result<MigrationRunnerSuccessValue, MigrationRunnerFailure>
 ./components/control: type MigrationStatementJson = { readonly kind: 'backfill' | 'convert'; readonly entity: 'field'; readonly field: FieldCoordinateJson; } | { readonly kind: 'backfill'; readonly entity: 'valueObjectField'; readonly field: ValueObjectFieldCoordinateJson; } | { readonly kind: 'convert'; readonly entity: 'model'; readonly model: ModelCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'enumValue'; readonly from: EnumValueCoordinateJson; readonly to: EnumValueCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'field'; readonly from: FieldCoordinateJson; readonly to: FieldCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'model'; readonly from: ModelCoordinateJson; readonly to: ModelCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'namespace'; readonly from: { readonly namespaceId: NamespaceId; }; readonly to: { readonly namespaceId: NamespaceId; }; } | { readonly kind: 'rename'; readonly entity: 'valueObjectField'; readonly from: ValueObjectFieldCoordinateJson; readonly to: ValueObjectFieldCoordinateJson; }
@@ -1512,13 +1512,13 @@
 ./components/control: type MismatchExplanation = DatabaseCapabilitiesNotProvidedExplanation | NodeMismatchExplanation
 ./components/control: type ResolvedMigrationStatement = ResolvedFieldBackfillStatement | ResolvedFieldConvertStatement | ResolvedRenameStatement | ResolvedValueObjectFieldBackfillStatement | ResolvedVariantConvertStatement
 ./components/control: type ResolvedRenameStatement = ResolvedEnumValueRenameStatement | ResolvedFieldRenameStatement | ResolvedModelRenameStatement | ResolvedNamespaceRenameStatement | ResolvedValueObjectFieldRenameStatement
-./components/control: type SchemaLabelPartRole = 'detail' | 'keyword' | 'name' | 'title'
+./components/control: type SchemaLabelPartRole = 'detail' | 'keyword' | 'name' | 'title' | (string & {})
 ./components/control: type SchemaNodeRef = readonly { readonly nodeKind: string; readonly id: string; }[]
-./components/control: type SchemaViewNodeKind = 'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root'
+./components/control: type SchemaViewNodeKind = 'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root' | (string & {})
 ./components/control: type SpaceMarkerConflict = SpaceDatabasePoliciesConflict | SpaceMarkerHashConflict
 ./components/control: type SpaceSignature = SpaceMarkerConflict | SpaceSigned
 ./components/control: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: MarkerHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: MarkerHashes; readonly previous: MarkerHashes; }
-./components/control: type VerificationStatus = 'fail' | 'pass' | 'warn'
+./components/control: type VerificationStatus = 'fail' | 'pass' | 'warn' | (string & {})
 ./components/control: type VerifierIssueCategory = 'declaredIncompatible' | 'declaredMissing' | 'extraAuxiliary' | 'extraNestedElement' | 'extraTopLevelObject' | 'valueDrift'
 ./components/control: type VerifierOutcome = 'suppress' | VerificationStatus
 ./components/emission: interface EmissionSpi
@@ -1746,7 +1746,7 @@
 ./components/psl-ast: type PslAttributeArgument = PslAttributeNamedArgument | PslAttributePositionalArgument
 ./components/psl-ast: type PslAttributeTarget = 'enum' | 'field' | 'model' | 'namedType'
 ./components/psl-ast: type PslDefaultValue = PslDefaultFunctionValue | PslDefaultLiteralValue
-./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE'
+./components/psl-ast: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components/psl-ast: type PslFieldAttribute = PslAttribute
 ./components/psl-ast: type PslModelAttribute = PslAttribute
 ./components/psl-ast: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
@@ -1804,15 +1804,15 @@
 ./components/runtime: interface ActivityContext, readonly optional property signal?: AbortSignal
 ./components/runtime: interface ActivityContext, readonly required property contract: unknown
 ./components/runtime: interface ActivityContext, readonly required property log: RuntimeLog
-./components/runtime: interface ActivityContext, readonly required property mode: RuntimeMode
+./components/runtime: interface ActivityContext, readonly required property mode: (string & {}) | RuntimeMode
 ./components/runtime: interface ActivityContext, readonly required property now: () => number
 ./components/runtime: interface ActivityContext, readonly required property parent: ActivityContext | undefined
-./components/runtime: interface ActivityContext, readonly required property scope: 'connection' | 'runtime' | 'transaction'
+./components/runtime: interface ActivityContext, readonly required property scope: 'connection' | 'runtime' | 'transaction' | (string & {})
 ./components/runtime: interface ActivityContext, required method contentHash(exec: ExecutionPlan): Promise<string>
 ./components/runtime: interface ActivityContext, required method inTransaction(): boolean
 ./components/runtime: interface ActivityContext, required method state(key: string | symbol): Record<string | symbol, unknown>
 ./components/runtime: interface ActivityFinalizedResult
-./components/runtime: interface ActivityFinalizedResult, readonly required property outcome: 'committed' | 'rolled-back' | 'unknown'
+./components/runtime: interface ActivityFinalizedResult, readonly required property outcome: 'committed' | 'rolled-back' | 'unknown' | (string & {})
 ./components/runtime: interface ActivityInterceptResult
 ./components/runtime: interface ActivityInterceptResult, readonly required property result: unknown
 ./components/runtime: interface ActivityObserver
@@ -1849,8 +1849,8 @@
 ./components/runtime: interface ClientActivityEnd<K extends ClientActivityKind>
 ./components/runtime: interface ClientActivityEnded, readonly optional property result?: ClientActivityResult<K>
 ./components/runtime: interface ClientActivityEnded, readonly required property kind: K
-./components/runtime: interface ClientActivityEnded, readonly required property outcome: 'failed' | 'stopped' | 'succeeded'
-./components/runtime: interface ClientActivityEnded, readonly required property source: 'client' | 'middleware'
+./components/runtime: interface ClientActivityEnded, readonly required property outcome: 'failed' | 'stopped' | 'succeeded' | (string & {})
+./components/runtime: interface ClientActivityEnded, readonly required property source: 'client' | 'middleware' | (string & {})
 ./components/runtime: interface ClientActivityEnded<K extends ClientActivityKind = ClientActivityKind>
 ./components/runtime: interface ClientActivityOptions, readonly required property context: ActivityContextFields<TContext>
 ./components/runtime: interface ClientActivityOptions, readonly required property holdFinishedChildren: boolean
@@ -1895,7 +1895,7 @@
 ./components/runtime: interface RuntimeCoreOptions<TMiddleware extends RuntimeMiddleware<ExecutionPlan>>
 ./components/runtime: interface RuntimeErrorEnvelope extends Error
 ./components/runtime: interface RuntimeErrorEnvelope, readonly optional property details?: Record<string, unknown>
-./components/runtime: interface RuntimeErrorEnvelope, readonly required property category: 'BUDGET' | 'CONTRACT' | 'DRIVER' | 'LINT' | 'MIGRATION' | 'ORM' | 'PLAN' | 'RUNTIME'
+./components/runtime: interface RuntimeErrorEnvelope, readonly required property category: 'BUDGET' | 'CONTRACT' | 'DRIVER' | 'LINT' | 'MIGRATION' | 'ORM' | 'PLAN' | 'RUNTIME' | (string & {})
 ./components/runtime: interface RuntimeErrorEnvelope, readonly required property code: string
 ./components/runtime: interface RuntimeErrorEnvelope, readonly required property severity: 'error'
 ./components/runtime: interface RuntimeExecuteOptions
@@ -1928,7 +1928,7 @@
 ./components/runtime: interface StartActivity<K extends ClientActivityKind = ClientActivityKind>
 ./components/runtime: interface StatementActivity, readonly required property kind: 'statement'
 ./components/runtime: interface StatementActivity, readonly required property plan: TPlan
-./components/runtime: interface StatementActivity, readonly required property returns: 'rows' | 'stats'
+./components/runtime: interface StatementActivity, readonly required property returns: 'rows' | 'stats' | (string & {})
 ./components/runtime: interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase
 ./components/runtime: interface StatementActivityRun, readonly required property activity: StatementActivity
 ./components/runtime: interface StatementActivityRun, readonly required property ctx: TContext
@@ -1955,10 +1955,10 @@
 ./components/runtime: interface TransactionActivityRun<TContext extends ActivityContext = ActivityContext> extends ActivityParent
 ./components/runtime: interface TransactionEnded
 ./components/runtime: interface TransactionEnded, readonly required property kind: 'transaction'
-./components/runtime: interface TransactionEnded, readonly required property outcome: 'failed' | 'succeeded'
-./components/runtime: type Activity = ClientActivity | StatementActivity | TransactionActivity
+./components/runtime: interface TransactionEnded, readonly required property outcome: 'failed' | 'succeeded' | (string & {})
+./components/runtime: type Activity = (ActivityBase & { readonly kind: '%future added value'; }) | ClientActivity | StatementActivity | TransactionActivity
 ./components/runtime: type ActivityContextFields<TContext extends ActivityContext = ActivityContext> = Omit<TContext, 'inTransaction' | 'parent' | 'state'>
-./components/runtime: type ActivityEndedResult = ClientActivityEnded | StatementEnded | TransactionEnded
+./components/runtime: type ActivityEndedResult = ClientActivityEnded | StatementEnded | TransactionEnded | { readonly kind: '%future added value'; readonly outcome: 'failed' | 'stopped' | 'succeeded' | (string & {}); }
 ./components/runtime: type AnnotationSource = { readonly annotations: ReadonlyMap<string, unknown>; } | { readonly meta: { readonly annotations?: Record<string, unknown>; }; }
 ./components/runtime: type ClientActivityKind = `${string}-${string}`
 ./components/runtime: type ClientActivityResult<K extends ClientActivityKind> = K extends keyof ClientActivityRegistry ? ClientActivityRegistry[K] extends { readonly result: infer R; } ? R : unknown : unknown
@@ -1969,7 +1969,7 @@
 ./components/runtime: type ParamRefMutator = { readonly [PARAM_REF_MUTATOR_BRAND]?: never; }
 ./components/runtime: type RelationNamesOf<M> = Rel<M>
 ./components/runtime: type ResultType<P> = '_row' extends keyof P ? P extends { readonly _row?: infer R; } ? R : never : never
-./components/runtime: type RuntimeAbortedPhase = 'beforeEncode' | 'decode' | 'encode' | 'onRow' | 'stream'
+./components/runtime: type RuntimeAbortedPhase = 'beforeEncode' | 'decode' | 'encode' | 'onRow' | 'stream' | (string & {})
 ./components/runtime: type RuntimeMode = 'permissive' | 'strict'
 ./components/runtime: type Scalars<M> = M extends { readonly [RelationKeys]?: unknown; } ? Omit<M, Rel<M> | typeof RelationKeys> : M
 ./components/runtime: type Shape<M, Spec extends ShapeSpec<M, Spec> = Record<never, never>> = ShapeOf<M, Spec>
@@ -2318,15 +2318,15 @@
 ./components: interface ActivityContext, readonly optional property signal?: AbortSignal
 ./components: interface ActivityContext, readonly required property contract: unknown
 ./components: interface ActivityContext, readonly required property log: RuntimeLog
-./components: interface ActivityContext, readonly required property mode: RuntimeMode
+./components: interface ActivityContext, readonly required property mode: (string & {}) | RuntimeMode
 ./components: interface ActivityContext, readonly required property now: () => number
 ./components: interface ActivityContext, readonly required property parent: ActivityContext | undefined
-./components: interface ActivityContext, readonly required property scope: 'connection' | 'runtime' | 'transaction'
+./components: interface ActivityContext, readonly required property scope: 'connection' | 'runtime' | 'transaction' | (string & {})
 ./components: interface ActivityContext, required method contentHash(exec: ExecutionPlan): Promise<string>
 ./components: interface ActivityContext, required method inTransaction(): boolean
 ./components: interface ActivityContext, required method state(key: string | symbol): Record<string | symbol, unknown>
 ./components: interface ActivityFinalizedResult
-./components: interface ActivityFinalizedResult, readonly required property outcome: 'committed' | 'rolled-back' | 'unknown'
+./components: interface ActivityFinalizedResult, readonly required property outcome: 'committed' | 'rolled-back' | 'unknown' | (string & {})
 ./components: interface ActivityInterceptResult
 ./components: interface ActivityInterceptResult, readonly required property result: unknown
 ./components: interface ActivityObserver
@@ -2521,7 +2521,7 @@
 ./components: interface CapabilityFirstAvailable, readonly required property capability: string
 ./components: interface CapabilityFirstAvailable, readonly required property firstVersion: DatabaseVersion
 ./components: interface CheckExpectation
-./components: interface CheckExpectation, readonly required property expects: 'absent' | 'present'
+./components: interface CheckExpectation, readonly required property expects: 'absent' | 'present' | (string & {})
 ./components: interface CheckExpectation, readonly required property object: string
 ./components: interface ClientActivity, readonly required property kind: K
 ./components: interface ClientActivity, required method contentHash(): Promise<string>
@@ -2531,8 +2531,8 @@
 ./components: interface ClientActivityEnd<K extends ClientActivityKind>
 ./components: interface ClientActivityEnded, readonly optional property result?: ClientActivityResult<K>
 ./components: interface ClientActivityEnded, readonly required property kind: K
-./components: interface ClientActivityEnded, readonly required property outcome: 'failed' | 'stopped' | 'succeeded'
-./components: interface ClientActivityEnded, readonly required property source: 'client' | 'middleware'
+./components: interface ClientActivityEnded, readonly required property outcome: 'failed' | 'stopped' | 'succeeded' | (string & {})
+./components: interface ClientActivityEnded, readonly required property source: 'client' | 'middleware' | (string & {})
 ./components: interface ClientActivityEnded<K extends ClientActivityKind = ClientActivityKind>
 ./components: interface ClientActivityOptions, readonly required property context: ActivityContextFields<TContext>
 ./components: interface ClientActivityOptions, readonly required property holdFinishedChildren: boolean
@@ -2862,15 +2862,15 @@
 ./components: interface ExtensionInstance<TFamilyId extends string, TTargetId extends string>
 ./components: interface FailedCast extends FailedTypeChangeOf
 ./components: interface FailedCast, readonly required property by: 'cast'
-./components: interface FailedCast, readonly required property reason: 'noCast' | 'value'
+./components: interface FailedCast, readonly required property reason: 'noCast' | 'value' | (string & {})
 ./components: interface FailedCheck
 ./components: interface FailedCheck, readonly optional property expectation?: CheckExpectation
 ./components: interface FailedCheck, readonly required property description: string
 ./components: interface FailedCheck, readonly required property operationId: string
-./components: interface FailedCheck, readonly required property phase: 'postcheck' | 'precheck'
+./components: interface FailedCheck, readonly required property phase: 'postcheck' | 'precheck' | (string & {})
 ./components: interface FailedConversion extends FailedTypeChangeOf
 ./components: interface FailedConversion, readonly required property by: 'conversion'
-./components: interface FailedConversion, readonly required property reason: 'expressionError' | 'invalidResult' | 'value'
+./components: interface FailedConversion, readonly required property reason: 'expressionError' | 'invalidResult' | 'value' | (string & {})
 ./components: interface FamilyDescriptor, readonly required property familyId: TFamilyId
 ./components: interface FamilyDescriptor<TFamilyId extends string> extends ComponentDescriptor<'family'>
 ./components: interface FamilyInstance, readonly required property familyId: TFamilyId
@@ -3097,7 +3097,7 @@
 ./components: interface Namespace, readonly required property entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 ./components: interface Namespace, readonly required property kind: string
 ./components: interface NodeMismatchExplanation
-./components: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent'
+./components: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent' | (string & {})
 ./components: interface NodeMismatchExplanation, readonly required property text: string
 ./components: interface NumberClassification
 ./components: interface NumberClassification, readonly required property form: 'number' | 'text'
@@ -3281,7 +3281,7 @@
 ./components: interface QueryPlan, readonly required property meta: PlanMeta
 ./components: interface QueryPlan<Row = unknown>
 ./components: interface RefusalDescription
-./components: interface RefusalDescription, readonly required property code: 'PSL_INVALID_LITERAL' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE'
+./components: interface RefusalDescription, readonly required property code: 'PSL_INVALID_LITERAL' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components: interface RefusalDescription, readonly required property message: string
 ./components: interface RefusalGuidance
 ./components: interface RefusalGuidance, readonly required property forms: readonly WrittenForm[]
@@ -3344,7 +3344,7 @@
 ./components: interface RowsWithoutValue
 ./components: interface RowsWithoutValue, readonly required property field: MigrationSubject | undefined
 ./components: interface RowsWithoutValue, readonly required property operationIndex: number
-./components: interface RowsWithoutValue, readonly required property reason: 'backfillMissedRows' | 'newField' | 'nullValues'
+./components: interface RowsWithoutValue, readonly required property reason: 'backfillMissedRows' | 'newField' | 'nullValues' | (string & {})
 ./components: interface RowsWithoutValue, readonly required property rows: number
 ./components: interface RuntimeAdapterDescriptor, required method create(stack: ExecutionStack<TFamilyId, TTargetId>): TAdapterInstance
 ./components: interface RuntimeAdapterDescriptor<TFamilyId extends string, TTargetId extends string, TAdapterInstance extends RuntimeAdapterInstance<TFamilyId, TTargetId> = RuntimeAdapterInstance<TFamilyId, TTargetId>> extends AdapterDescriptor<TFamilyId, TTargetId>
@@ -3357,7 +3357,7 @@
 ./components: interface RuntimeDriverInstance<TFamilyId extends string, TTargetId extends string> extends DriverInstance<TFamilyId, TTargetId>
 ./components: interface RuntimeErrorEnvelope extends Error
 ./components: interface RuntimeErrorEnvelope, readonly optional property details?: Record<string, unknown>
-./components: interface RuntimeErrorEnvelope, readonly required property category: 'BUDGET' | 'CONTRACT' | 'DRIVER' | 'LINT' | 'MIGRATION' | 'ORM' | 'PLAN' | 'RUNTIME'
+./components: interface RuntimeErrorEnvelope, readonly required property category: 'BUDGET' | 'CONTRACT' | 'DRIVER' | 'LINT' | 'MIGRATION' | 'ORM' | 'PLAN' | 'RUNTIME' | (string & {})
 ./components: interface RuntimeErrorEnvelope, readonly required property code: string
 ./components: interface RuntimeErrorEnvelope, readonly required property severity: 'error'
 ./components: interface RuntimeExecuteOptions
@@ -3485,7 +3485,7 @@
 ./components: interface StartActivity<K extends ClientActivityKind = ClientActivityKind>
 ./components: interface StatementActivity, readonly required property kind: 'statement'
 ./components: interface StatementActivity, readonly required property plan: TPlan
-./components: interface StatementActivity, readonly required property returns: 'rows' | 'stats'
+./components: interface StatementActivity, readonly required property returns: 'rows' | 'stats' | (string & {})
 ./components: interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase
 ./components: interface StatementActivityRun, readonly required property activity: StatementActivity
 ./components: interface StatementActivityRun, readonly required property ctx: TContext
@@ -3531,7 +3531,7 @@
 ./components: interface TransactionActivityRun<TContext extends ActivityContext = ActivityContext> extends ActivityParent
 ./components: interface TransactionEnded
 ./components: interface TransactionEnded, readonly required property kind: 'transaction'
-./components: interface TransactionEnded, readonly required property outcome: 'failed' | 'succeeded'
+./components: interface TransactionEnded, readonly required property outcome: 'failed' | 'succeeded' | (string & {})
 ./components: interface TypeLookups, readonly required property codecLookup: Codecs
 ./components: interface TypeLookups, readonly required property dataTypeLookup: DataTypes
 ./components: interface TypeLookups<Codecs extends Pick<CodecLookupWithDescriptors, 'descriptorFor'> = Pick<CodecLookupWithDescriptors, 'descriptorFor'>, DataTypes extends Pick<DataTypeLookup, 'get'> = Pick<DataTypeLookup, 'get'>>
@@ -3577,9 +3577,9 @@
 ./components: interface VerifyDatabaseSchemaResult, readonly required property target: { readonly expected: string; readonly actual?: string; }
 ./components: interface VerifyDatabaseSchemaResult, readonly required property timings: { readonly total: number; }
 ./components: type AccessWideningLevel = (typeof ACCESS_WIDENING_LEVELS)[number]
-./components: type Activity = ClientActivity | StatementActivity | TransactionActivity
+./components: type Activity = (ActivityBase & { readonly kind: '%future added value'; }) | ClientActivity | StatementActivity | TransactionActivity
 ./components: type ActivityContextFields<TContext extends ActivityContext = ActivityContext> = Omit<TContext, 'inTransaction' | 'parent' | 'state'>
-./components: type ActivityEndedResult = ClientActivityEnded | StatementEnded | TransactionEnded
+./components: type ActivityEndedResult = ClientActivityEnded | StatementEnded | TransactionEnded | { readonly kind: '%future added value'; readonly outcome: 'failed' | 'stopped' | 'succeeded' | (string & {}); }
 ./components: type AdapterPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'adapter', TFamilyId> & { readonly targetId: TTargetId; }
 ./components: type AggregateDescriptor = AnyInputAggregateDescriptor | NoInputAggregateDescriptor | ValueInputAggregateDescriptor
 ./components: type AggregateInputMatch = { readonly kind: 'any'; } | { readonly kind: 'codec'; readonly codecId: string; } | { readonly kind: 'none'; } | { readonly kind: 'trait'; readonly trait: CodecTrait; }
@@ -3605,7 +3605,7 @@
 ./components: type BindingResolution = { readonly ok: false; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
 ./components: type CapabilityMatrix = Record<string, Record<string, boolean>>
 ./components: type Cast = (value: JsonValue) => JsonValue
-./components: type CastRefusal = { readonly kind: 'no-cast'; readonly receivingType: DataTypeId; readonly receivingParams: DataTypeParams; readonly valueType: DataTypeId; readonly casts: readonly string[]; } | { readonly kind: 'refused-by-type'; readonly receivingType: DataTypeId; readonly message: string; } | { readonly kind: 'unreadable'; readonly message: string; }
+./components: type CastRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'no-cast'; readonly receivingType: DataTypeId; readonly receivingParams: DataTypeParams; readonly valueType: DataTypeId; readonly casts: readonly string[]; } | { readonly kind: 'refused-by-type'; readonly receivingType: DataTypeId; readonly message: string; } | { readonly kind: 'unreadable'; readonly message: string; }
 ./components: type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number]
 ./components: type ClientActivityKind = `${string}-${string}`
 ./components: type ClientActivityResult<K extends ClientActivityKind> = K extends keyof ClientActivityRegistry ? ClientActivityRegistry[K] extends { readonly result: infer R; } ? R : unknown : unknown
@@ -3623,17 +3623,17 @@
 ./components: type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => JsonValue
 ./components: type DataTypeValue<J extends JsonValue = JsonValue> = DataTypeValueRecord<J>
 ./components: type DataTypeWrittenForm = { readonly kind: 'plain'; readonly syntax: 'boolean' | 'string'; readonly parse: (text: string) => JsonValue; } | { readonly kind: 'plain'; readonly syntax: 'number'; readonly types: readonly DataTypeId[]; readonly classify: (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }; } | { readonly kind: 'tag'; readonly tag: string; readonly parse: (text: string) => JsonValue; }
-./components: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
+./components: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: '%future added value'; } | { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
 ./components: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components: type DatabaseVersion = number | string
 ./components: type DateTimeShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
 ./components: type DefaultNamespaceEntries<TStorage extends { readonly namespaces: object; }> = TStorage['namespaces'] extends Record<typeof UNBOUND_NAMESPACE_ID, { readonly entries: infer E; }> ? E : never
 ./components: type DiffSubjectGranularity = 'auxiliary' | 'entity' | 'field' | 'namespace' | 'structural'
 ./components: type DiscriminatorFieldRefusal = Exclude<DiscriminatorRefusal<never>, { readonly kind: 'not-a-member'; }>
-./components: type DiscriminatorRefusal<Key> = { readonly kind: 'list'; } | { readonly kind: 'not-a-member'; readonly key: Key; readonly stored: JsonValue; readonly members: readonly JsonValue[]; } | { readonly kind: 'not-text'; readonly dataType: DataTypeId | undefined; readonly textDataTypes: readonly DataTypeId[]; } | { readonly kind: 'optional'; }
+./components: type DiscriminatorRefusal<Key> = { readonly kind: '%future added value'; } | { readonly kind: 'list'; } | { readonly kind: 'not-a-member'; readonly key: Key; readonly stored: JsonValue; readonly members: readonly JsonValue[]; } | { readonly kind: 'not-text'; readonly dataType: DataTypeId | undefined; readonly textDataTypes: readonly DataTypeId[]; } | { readonly kind: 'optional'; }
 ./components: type DiscriminatorVariantRefusal<Key> = Extract<DiscriminatorRefusal<Key>, { readonly kind: 'not-a-member'; }> | { readonly kind: 'unreadable'; readonly key: Key; readonly refusal: RefusalDescription; }
 ./components: type DriverPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'driver', TFamilyId> & { readonly targetId: TTargetId; }
-./components: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
+./components: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: '%future added value'; } | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
 ./components: type ExpectationFailureReason = 'not-equal' | 'not-expected' | 'not-found'
 ./components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; }
 ./components: type ExtensionPackValues<Extensions> = Extensions extends Record<string, infer Pack> ? Pack : never
@@ -3648,8 +3648,8 @@
 ./components: type LoweredDefaultValue = { readonly kind: 'storage'; readonly defaultValue: ColumnDefault; }
 ./components: type MarkerDatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
 ./components: type MarkerInsert = Pick<MarkerDestination, 'invariants' | 'profileHash' | 'storageHash'>
-./components: type MigrationDataLossKind = 'drop' | 'typeChange'
-./components: type MigrationOperationClass = 'additive' | 'data' | 'destructive' | 'widening'
+./components: type MigrationDataLossKind = 'drop' | 'typeChange' | (string & {})
+./components: type MigrationOperationClass = 'additive' | 'data' | 'destructive' | 'widening' | (string & {})
 ./components: type MigrationPlannerResult = MigrationPlannerFailureResult | MigrationPlannerSuccessResult
 ./components: type MigrationRunnerResult = Result<MigrationRunnerSuccessValue, MigrationRunnerFailure>
 ./components: type MigrationStatementJson = { readonly kind: 'backfill' | 'convert'; readonly entity: 'field'; readonly field: FieldCoordinateJson; } | { readonly kind: 'backfill'; readonly entity: 'valueObjectField'; readonly field: ValueObjectFieldCoordinateJson; } | { readonly kind: 'convert'; readonly entity: 'model'; readonly model: ModelCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'enumValue'; readonly from: EnumValueCoordinateJson; readonly to: EnumValueCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'field'; readonly from: FieldCoordinateJson; readonly to: FieldCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'model'; readonly from: ModelCoordinateJson; readonly to: ModelCoordinateJson; } | { readonly kind: 'rename'; readonly entity: 'namespace'; readonly from: { readonly namespaceId: NamespaceId; }; readonly to: { readonly namespaceId: NamespaceId; }; } | { readonly kind: 'rename'; readonly entity: 'valueObjectField'; readonly from: ValueObjectFieldCoordinateJson; readonly to: ValueObjectFieldCoordinateJson; }
@@ -3665,22 +3665,22 @@
 ./components: type PslAttributeArgument = PslAttributeNamedArgument | PslAttributePositionalArgument
 ./components: type PslAttributeTarget = 'enum' | 'field' | 'model' | 'namedType'
 ./components: type PslDefaultValue = PslDefaultFunctionValue | PslDefaultLiteralValue
-./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE'
+./components: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./components: type PslFieldAttribute = PslAttribute
 ./components: type PslModelAttribute = PslAttribute
 ./components: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
 ./components: type PslReferentialAction = string
-./components: type ReadRefusal = { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string'; }
+./components: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string'; }
 ./components: type RelationNamesOf<M> = Rel<M>
 ./components: type ResolvedMigrationStatement = ResolvedFieldBackfillStatement | ResolvedFieldConvertStatement | ResolvedRenameStatement | ResolvedValueObjectFieldBackfillStatement | ResolvedVariantConvertStatement
 ./components: type ResolvedRenameStatement = ResolvedEnumValueRenameStatement | ResolvedFieldRenameStatement | ResolvedModelRenameStatement | ResolvedNamespaceRenameStatement | ResolvedValueObjectFieldRenameStatement
 ./components: type ResultType<P> = '_row' extends keyof P ? P extends { readonly _row?: infer R; } ? R : never : never
-./components: type RuntimeAbortedPhase = 'beforeEncode' | 'decode' | 'encode' | 'onRow' | 'stream'
+./components: type RuntimeAbortedPhase = 'beforeEncode' | 'decode' | 'encode' | 'onRow' | 'stream' | (string & {})
 ./components: type RuntimeMode = 'permissive' | 'strict'
 ./components: type Scalars<M> = M extends { readonly [RelationKeys]?: unknown; } ? Omit<M, Rel<M> | typeof RelationKeys> : M
-./components: type SchemaLabelPartRole = 'detail' | 'keyword' | 'name' | 'title'
+./components: type SchemaLabelPartRole = 'detail' | 'keyword' | 'name' | 'title' | (string & {})
 ./components: type SchemaNodeRef = readonly { readonly nodeKind: string; readonly id: string; }[]
-./components: type SchemaViewNodeKind = 'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root'
+./components: type SchemaViewNodeKind = 'collection' | 'dependency' | 'entity' | 'field' | 'index' | 'namespace' | 'root' | (string & {})
 ./components: type SessionSettings = Readonly<Record<string, string>>
 ./components: type Shape<M, Spec extends ShapeSpec<M, Spec> = Record<never, never>> = ShapeOf<M, Spec>
 ./components: type ShapeSpec<M, Spec> = { readonly [K in keyof Spec]: K extends '+' ? Exclude<PlusNames<M, Spec>, keyof Spec> : K extends '-' ? ScalarNamesOf<M> : K extends RelationNamesOf<M> ? ShapeSpec<RelatedModel<M, K>, Spec[K]> : UnknownSpecKey<M, K>; }
@@ -3695,7 +3695,7 @@
 ./components: type TransactionSettlement = { readonly by: 'commit'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'release'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'rollback'; readonly outcome: 'failed' | 'succeeded'; readonly commitAttempted: boolean; }
 ./components: type ValidAnnotations<K extends OperationKind, As extends readonly AnnotationValue<unknown, OperationKind>[]> = { readonly [I in keyof As]: As[I] extends AnnotationValue<infer P, infer Kinds> ? K extends Kinds ? AnnotationValue<P, Kinds> : never : never; }
 ./components: type ValueInputAggregateDescriptor = AggregateDescriptorBase & { readonly input: { readonly kind: 'codec'; readonly codecId: string; } | { readonly kind: 'trait'; readonly trait: CodecTrait; }; readonly output: AggregateOutputCodec; }
-./components: type VerificationStatus = 'fail' | 'pass' | 'warn'
+./components: type VerificationStatus = 'fail' | 'pass' | 'warn' | (string & {})
 ./components: type VerifierIssueCategory = 'declaredIncompatible' | 'declaredMissing' | 'extraAuxiliary' | 'extraNestedElement' | 'extraTopLevelObject' | 'valueDrift'
 ./components: type VerifierOutcome = 'suppress' | VerificationStatus
 ./components: type WrittenForm = { readonly kind: 'boolean' | 'number' | 'string'; readonly phrase: string; } | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string; }
@@ -3724,7 +3724,7 @@
 ./config/config-types: interface ContractSourceContext, readonly required property resolvedInputs: readonly string[]
 ./config/config-types: interface ContractSourceDiagnostic
 ./config/config-types: interface ContractSourceDiagnostic, readonly optional property data?: Readonly<Record<string, unknown>>
-./config/config-types: interface ContractSourceDiagnostic, readonly optional property severity?: 'error' | 'warning'
+./config/config-types: interface ContractSourceDiagnostic, readonly optional property severity?: 'error' | 'warning' | (string & {})
 ./config/config-types: interface ContractSourceDiagnostic, readonly optional property span?: ContractSourceDiagnosticSpan
 ./config/config-types: interface ContractSourceDiagnostic, readonly required property code: string
 ./config/config-types: interface ContractSourceDiagnostic, readonly required property message: string
@@ -3790,7 +3790,7 @@
 ./config: interface ContractSourceContext, readonly required property resolvedInputs: readonly string[]
 ./config: interface ContractSourceDiagnostic
 ./config: interface ContractSourceDiagnostic, readonly optional property data?: Readonly<Record<string, unknown>>
-./config: interface ContractSourceDiagnostic, readonly optional property severity?: 'error' | 'warning'
+./config: interface ContractSourceDiagnostic, readonly optional property severity?: 'error' | 'warning' | (string & {})
 ./config: interface ContractSourceDiagnostic, readonly optional property span?: ContractSourceDiagnosticSpan
 ./config: interface ContractSourceDiagnostic, readonly required property code: string
 ./config: interface ContractSourceDiagnostic, readonly required property message: string
@@ -3899,7 +3899,7 @@
 ./contract/contract-validation-error: class ContractValidationError, readonly required property code = "CONTRACT.VALIDATION_FAILED"
 ./contract/contract-validation-error: class ContractValidationError, readonly required property meta: Readonly<Record<string, unknown>> | undefined
 ./contract/contract-validation-error: class ContractValidationError, readonly required property phase: ContractValidationPhase
-./contract/contract-validation-error: type ContractValidationPhase = 'domain' | 'storage' | 'structural'
+./contract/contract-validation-error: type ContractValidationPhase = 'domain' | 'storage' | 'structural' | (string & {})
 ./contract/default-namespace: const UNBOUND_DOMAIN_NAMESPACE_ID: "__unbound__"
 ./contract/default-namespace: function soleDomainNamespaceId(domain: { readonly namespaces: Readonly<Record<string, unknown>>; }): string
 ./contract/enum-accessor: function buildEnumsMapForNamespace(domain: { readonly namespaces: Readonly<Record<string, { readonly enum?: Readonly<Record<string, ContractEnum>>; }>>; }, namespaceId: string, codecFor: EnumMemberCodecFor): Record<string, EnumAccessor>
@@ -4373,7 +4373,7 @@
 ./contract: type ContractRelationThrough = { readonly table: string; readonly namespaceId: string; readonly parentColumns: readonly string[]; readonly childColumns: readonly string[]; readonly targetColumns: readonly string[]; }
 ./contract: type ContractToManyRelation = { readonly to: CrossReference; readonly cardinality: '1:N'; readonly on: ContractRelationOn; readonly through?: never; }
 ./contract: type ContractToOneRelation = { readonly to: CrossReference; readonly cardinality: '1:1' | 'N:1'; readonly nullable: boolean; readonly on: ContractRelationOn; readonly through?: never; }
-./contract: type ContractValidationPhase = 'domain' | 'storage' | 'structural'
+./contract: type ContractValidationPhase = 'domain' | 'storage' | 'structural' | (string & {})
 ./contract: type ContractValueObject = { readonly fields: Record<string, ContractValueObjectField>; }
 ./contract: type ContractValueObjectAt<TStorage, TReference extends { readonly namespaceId: string; readonly entityName: string; }> = TStorage extends { readonly namespaces: infer Namespaces; } ? TReference['namespaceId'] extends keyof Namespaces ? Namespaces[TReference['namespaceId']] extends { readonly entries: { readonly valueObject: infer VOs; }; } ? TReference['entityName'] extends keyof VOs ? VOs[TReference['entityName']] : never : never : never : never
 ./contract: type ContractValueObjectDefinitions<TContract extends Contract> = NamespaceValueObjectsOf<TContract['storage']['namespaces'][ExactlyOneNamespace<TContract['storage']['namespaces']>]> extends (infer Projected) ? Projected extends Record<string, ContractValueObject> ? Projected : Record<never, never> : Record<never, never>
@@ -5002,7 +5002,7 @@
 ./psl-parser/syntax: type ParseDiagnostic = PslDiagnostic
 ./psl-parser/syntax: type StringLiteralQuote = "'" | '"' | '`'
 ./psl-parser/syntax: type SyntaxElement = SyntaxNode | SyntaxToken
-./psl-parser/syntax: type SyntaxKind = 'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'
+./psl-parser/syntax: type SyntaxKind = 'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock' | (string & {})
 ./psl-parser/tokenizer: class Tokenizer
 ./psl-parser/tokenizer: class Tokenizer, constructor(source: string)
 ./psl-parser/tokenizer: class Tokenizer, required method next(): Token
@@ -5010,7 +5010,7 @@
 ./psl-parser/tokenizer: interface Token
 ./psl-parser/tokenizer: interface Token, readonly required property kind: TokenKind
 ./psl-parser/tokenizer: interface Token, readonly required property text: string
-./psl-parser/tokenizer: type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace'
+./psl-parser/tokenizer: type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace' | (string & {})
 ./psl-parser: class Scope, abstract protected required method ownNames(): Iterable<string>
 ./psl-parser: class Scope, abstract required method lookup(name: string): ScopeResolution | undefined
 ./psl-parser: class Scope, constructor(parent: Scope | undefined)
@@ -5136,7 +5136,7 @@
 ./psl-parser: interface AttributeSpecNamespace, readonly required property model: Readonly<Record<string, ModelAttributeSpecFactory>>
 ./psl-parser: interface AttributeSymbol
 ./psl-parser: interface AttributeSymbol, readonly required property kind: 'attribute'
-./psl-parser: interface AttributeSymbol, readonly required property level: 'block' | 'field' | 'model'
+./psl-parser: interface AttributeSymbol, readonly required property level: 'block' | 'field' | 'model' | (string & {})
 ./psl-parser: interface AttributeSymbol, readonly required property name: string
 ./psl-parser: interface AttributeSymbol, readonly required property spec: BoundSpec
 ./psl-parser: interface Binder
@@ -5485,7 +5485,7 @@
 ./psl-parser: interface ResolvedAttributeArg, readonly optional property expression?: ExpressionAst
 ./psl-parser: interface ResolvedAttributeArg, readonly optional property name?: string
 ./psl-parser: interface ResolvedAttributeArg, readonly optional property node?: AttributeArgAst
-./psl-parser: interface ResolvedAttributeArg, readonly required property kind: 'named' | 'positional'
+./psl-parser: interface ResolvedAttributeArg, readonly required property kind: 'named' | 'positional' | (string & {})
 ./psl-parser: interface ResolvedAttributeArg, readonly required property span: PslSpan
 ./psl-parser: interface ResolvedAttributeArg, readonly required property value: string
 ./psl-parser: interface ResolvedEntityReference, readonly required property declaration: D
@@ -5528,7 +5528,7 @@
 ./psl-parser: interface TypeAttributeSpecContext, readonly required property typeName: string
 ./psl-parser: interface TypeAttributeSpecContext, readonly required property typeResolution: Resolution | undefined
 ./psl-parser: interface TypeAttributeSubject
-./psl-parser: interface TypeAttributeSubject, readonly required property kind: 'field' | 'type alias'
+./psl-parser: interface TypeAttributeSubject, readonly required property kind: 'field' | 'type alias' | (string & {})
 ./psl-parser: interface TypeAttributeSubject, readonly required property name: string
 ./psl-parser: interface TypedFuncCall
 ./psl-parser: interface TypedFuncCall, readonly required property args: Readonly<Record<string, unknown>>
@@ -5548,10 +5548,10 @@
 ./psl-parser: interface UnsupportedAttribute
 ./psl-parser: interface UnsupportedAttribute, readonly required property attribute: ResolvedAttribute
 ./psl-parser: interface UnsupportedAttribute, readonly required property field: FieldSymbol | undefined
-./psl-parser: interface UnsupportedAttribute, readonly required property level: 'field' | 'model'
+./psl-parser: interface UnsupportedAttribute, readonly required property level: 'field' | 'model' | (string & {})
 ./psl-parser: interface UnsupportedAttribute, readonly required property owner: FieldOwner
 ./psl-parser: type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
-./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral'
+./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral' | (string & {})
 ./psl-parser: type AttributeLevel = 'block' | 'field' | 'model'
 ./psl-parser: type AttributeOut<Pos extends readonly PositionalParam<unknown, never>[], Named extends Record<string, Param<unknown, never>>> = Simplify<PosOut<Pos> & NamedOut<Named>>
 ./psl-parser: type BlockAttributeSpecFactory = (ctx: BlockSpecContext) => AttributeSpec<never, BlockAttributeCtx>
@@ -5582,13 +5582,13 @@
 ./psl-parser: type PslAttributeArgument = PslAttributeNamedArgument | PslAttributePositionalArgument
 ./psl-parser: type PslAttributeTarget = 'enum' | 'field' | 'model' | 'namedType'
 ./psl-parser: type PslDefaultValue = PslDefaultFunctionValue | PslDefaultLiteralValue
-./psl-parser: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE'
+./psl-parser: type PslDiagnosticCode = 'PSL_BACKTICK_STRING_REQUIRES_TAG' | 'PSL_DUPLICATE_DECLARATION' | 'PSL_EXTENSION_DUPLICATE_PARAMETER' | 'PSL_EXTENSION_INVALID_VALUE' | 'PSL_EXTENSION_MISSING_REQUIRED_PARAMETER' | 'PSL_EXTENSION_UNKNOWN_BLOCK_ATTRIBUTE' | 'PSL_EXTENSION_UNKNOWN_PARAMETER' | 'PSL_INVALID_ATTRIBUTE_SYNTAX' | 'PSL_INVALID_DECLARATION' | 'PSL_INVALID_DEFAULT_VALUE' | 'PSL_INVALID_ENUM_MEMBER' | 'PSL_INVALID_EXTENSION_BLOCK_ATTRIBUTE' | 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' | 'PSL_INVALID_LITERAL' | 'PSL_INVALID_MODEL_MEMBER' | 'PSL_INVALID_NAMESPACE_BLOCK' | 'PSL_INVALID_OBJECT_LITERAL' | 'PSL_INVALID_QUALIFIED_NAME' | 'PSL_INVALID_QUALIFIED_TYPE' | 'PSL_INVALID_REFERENTIAL_ACTION' | 'PSL_INVALID_RELATION_ATTRIBUTE' | 'PSL_INVALID_TYPES_MEMBER' | 'PSL_TAGGED_LITERAL_NUL' | 'PSL_TAGGED_LITERAL_TOO_LARGE' | 'PSL_UNKNOWN_LITERAL_TAG' | 'PSL_UNRESOLVED_REFERENCE' | 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE' | 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE' | 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK' | 'PSL_UNTERMINATED_BLOCK' | 'PSL_UNTERMINATED_STRING' | 'PSL_VALUE_REFUSED' | 'PSL_VALUE_TYPE_INCOMPATIBLE' | (`PSL_${string}` & {})
 ./psl-parser: type PslFieldAttribute = PslAttribute
 ./psl-parser: type PslModelAttribute = PslAttribute
-./psl-parser: type PslSymbol = BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol
+./psl-parser: type PslSymbol = BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol | { readonly kind: '%future added value'; readonly name: string; }
 ./psl-parser: type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
-./psl-parser: type ScopeResolution = { readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }
-./psl-parser: type TypeAliasBase = { readonly kind: 'block'; readonly symbol: BlockSymbol; } | { readonly kind: 'typeChoice'; readonly symbol: ContributedTypeChoiceSymbol; readonly call: ResolvedTypeConstructorCall | undefined; } | { readonly kind: 'typeConstructor'; readonly descriptor: AuthoringTypeConstructorDescriptor; readonly call: ResolvedTypeConstructorCall | undefined; }
+./psl-parser: type ScopeResolution = { readonly kind: '%future added value'; } | { readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }
+./psl-parser: type TypeAliasBase = { readonly kind: '%future added value'; } | { readonly kind: 'block'; readonly symbol: BlockSymbol; } | { readonly kind: 'typeChoice'; readonly symbol: ContributedTypeChoiceSymbol; readonly call: ResolvedTypeConstructorCall | undefined; } | { readonly kind: 'typeConstructor'; readonly descriptor: AuthoringTypeConstructorDescriptor; readonly call: ResolvedTypeConstructorCall | undefined; }
 ./psl-parser: type WrittenScalarResult = { readonly ok: false; readonly reason: 'not-a-literal'; readonly found: 'a function call' | 'a list' | 'an expression' | 'an identifier' | 'an object'; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; } | { readonly ok: true; readonly written: WrittenScalar; }
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor

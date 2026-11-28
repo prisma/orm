@@ -22,7 +22,7 @@ export interface ActivityBase {
 /** One statement sent to the database: `query()` sends it for its rows, `execute()` for its statistics. */
 export interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase {
   readonly kind: 'statement';
-  readonly returns: 'rows' | 'stats';
+  readonly returns: 'rows' | 'stats' | (string & {});
   /** The plan the caller sent. */
   readonly plan: TPlan;
 }
@@ -62,7 +62,11 @@ export interface ClientActivity<K extends ClientActivityKind = ClientActivityKin
   contentHash(): Promise<string>;
 }
 
-export type Activity = StatementActivity | TransactionActivity | ClientActivity;
+export type Activity =
+  | StatementActivity
+  | TransactionActivity
+  | ClientActivity
+  | (ActivityBase & { readonly kind: '%future added value' });
 
 /** What a client gives to start an activity. */
 export interface StartActivity<K extends ClientActivityKind = ClientActivityKind> {
@@ -80,7 +84,7 @@ export type RuntimeMode = 'strict' | 'permissive';
  */
 export interface ActivityContext {
   readonly contract: unknown;
-  readonly mode: RuntimeMode;
+  readonly mode: RuntimeMode | (string & {});
   readonly now: () => number;
   readonly log: RuntimeLog;
   /**
@@ -90,7 +94,7 @@ export interface ActivityContext {
   /** The caller's cancellation signal, when it passed one. */
   readonly signal?: AbortSignal;
   /** The scope of the queryable the activity was started on. */
-  readonly scope: 'runtime' | 'connection' | 'transaction';
+  readonly scope: 'runtime' | 'connection' | 'transaction' | (string & {});
   /** The parent activity's context, or `undefined` at the root. */
   readonly parent: ActivityContext | undefined;
   /** The state object stored under `key` for this activity, created empty on first use and dropped when the activity is finalized. Middleware that use the same key share the object. */
@@ -107,7 +111,7 @@ export type ActivityContextFields<TContext extends ActivityContext = ActivityCon
 
 export interface TransactionEnded {
   readonly kind: 'transaction';
-  readonly outcome: 'succeeded' | 'failed';
+  readonly outcome: 'succeeded' | 'failed' | (string & {});
 }
 
 export type StatementEnded = {
@@ -124,18 +128,25 @@ export type StatementEnded = {
 
 export interface ClientActivityEnded<K extends ClientActivityKind = ClientActivityKind> {
   readonly kind: K;
-  readonly outcome: 'succeeded' | 'failed' | 'stopped';
+  readonly outcome: 'succeeded' | 'failed' | 'stopped' | (string & {});
   /** `middleware` when an `intercept.onActivity` handler supplied the result and the client passed none, or when the handler threw. */
-  readonly source: 'client' | 'middleware';
+  readonly source: 'client' | 'middleware' | (string & {});
   /** The value the client returns to its caller. The runtime does not read it. */
   readonly result?: ClientActivityResult<K>;
 }
 
-export type ActivityEndedResult = TransactionEnded | StatementEnded | ClientActivityEnded;
+export type ActivityEndedResult =
+  | TransactionEnded
+  | StatementEnded
+  | ClientActivityEnded
+  | {
+      readonly kind: '%future added value';
+      readonly outcome: 'succeeded' | 'failed' | 'stopped' | (string & {});
+    };
 
 export interface ActivityFinalizedResult {
   /** `unknown` when the runtime cannot tell whether the writes landed; treat it like `committed` when a committed write must not be missed. */
-  readonly outcome: 'committed' | 'rolled-back' | 'unknown';
+  readonly outcome: 'committed' | 'rolled-back' | 'unknown' | (string & {});
 }
 
 export interface QueryInterceptResult {

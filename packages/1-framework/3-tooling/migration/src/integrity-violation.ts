@@ -82,7 +82,8 @@ export type IntegrityViolation =
       readonly spaceId: string;
       readonly dirName: string;
       readonly detail: string;
-    };
+    }
+  | { readonly kind: '%future added value' };
 
 /**
  * One declared extension entry, drawn from `Config.extensions`.
