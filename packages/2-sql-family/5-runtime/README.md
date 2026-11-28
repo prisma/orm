@@ -56,7 +56,7 @@ for await (const row of db.query(plan)) {
 }
 ```
 
-Pass `verifyMarker: false` to skip the marker read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warning every SQL runtime gives when it is created from an execution context whose stack's adapter and driver do not provide a connection capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`).
+Pass `verifyMarker: false` to skip the marker read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warning every SQL runtime gives when it is created and the adapter and driver it is given do not provide a connection capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`): once per runtime, so once per connection for a client that creates a runtime for each connection.
 
 ```typescript
 const db = postgres({

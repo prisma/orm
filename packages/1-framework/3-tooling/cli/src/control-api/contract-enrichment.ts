@@ -90,7 +90,7 @@ function extractExtensionPackMeta(
 }
 
 /**
- * Enriches a raw contract with framework-derived metadata: the enabled capabilities of its target, adapter and driver descriptors (an extension declares none), the profile hash of those capabilities, and extension pack metadata from extension descriptors. Produces deterministically sorted output.
+ * Enriches a raw contract with framework-derived metadata: the enabled capabilities of the component descriptors other than extensions (callers pass the target and the adapter; an extension declares none), the profile hash of those capabilities, and extension pack metadata from extension descriptors. Produces deterministically sorted output.
  */
 export function enrichContract(
   ir: Contract,
