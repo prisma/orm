@@ -50,6 +50,8 @@ What follows:
 
 The first build refused an unknown `db.` key when the contract was read, and left signing to skip it. That split one rule into two mechanisms and used wording the operator had rejected, so it was removed: signing refuses it, as this brief says, with a finding of its own in the framework's list of findings.
 
+The operator agreed on 2026-11-29 to three framework changes beyond the field rename: the new finding for capabilities no known version provides; extensions removed from the capability merges of emit and the control stack; and extension descriptor and pack types that cannot declare capabilities. The last goes slightly beyond what the design needs, and is kept because it makes the rule that extensions declare no capabilities a compile error instead of a convention.
+
 ## Order with other work
 
 - After prisma/orm#31203 (contract hash rules) and prisma/orm#31200 (format versions of stored files): both change `packages/1-framework/0-foundation/contract` hashing, canonicalization or the contract's schema. Agreed with their session (alexvanhalen-55) on 2026-11-28: #31200, then #31203, then this, all before the next release candidate, so release candidate users rewrite their files and sign their databases once. The branch is built on #31203's branch (`ga-compat-hashes`, which contains #31200) merged with `main`, and moves onto `main` when #31203 merges. Do not edit what #31203 changes except where the rename requires it.

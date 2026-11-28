@@ -58,7 +58,7 @@ This replaces the recorded position that capabilities are reported by the adapte
 - The adapter reads what it needs from the database: the server version, and settings that change behaviour, such as MySQL's `sql_mode`.
 - A failure states the cause in the user's terms, with both remedies. The failure reaches the CLI as data, and the CLI gives no drift advice for it, nor for other differences in the same run while it stands, because `db update`, `db init` and `db migrate` are refused too:
 
-  > Your contract requires database capabilities first available in PostgreSQL 17 (sql.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
+  > Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
 
 - A database older than the first row of the target's table fails the same check. The separate minimum server version constants go away or become that first row.
 
@@ -68,11 +68,11 @@ This replaces the recorded position that capabilities are reported by the adapte
 - A stack that does not provide what the contract requires fails to type-check where the client is created.
 - When the client's runtime is created, on first use, it compares the requirements in `contract.json` with what the stack's components declare, and reports a mismatch the way it reports a signature that does not match, under the same setting:
 
-  > Your contract requires `sql.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
+  > Your contract requires `conn.interactiveTransactions`, which this client's connection does not provide. Remove it from your contract's required capabilities, or connect with a driver that provides it.
 
 - A feature whose capability the contract does not require is unavailable: refused at run time, and a type error where the type system can see the need. Every such refusal has one form:
 
-  > `transaction()` is unavailable: your contract declares no dependency on `sql.interactiveTransactions`. To enable it, add `sql.interactiveTransactions` to your contract's required capabilities.
+  > `transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`. To enable it, add `conn.interactiveTransactions` to your contract's required capabilities.
 - The client does not read the database's capabilities at connect time. It compares the signature, as today.
 
 ### 4.5 Targets
