@@ -197,9 +197,9 @@ describe('the Postgres facade alongside its platform shells', () => {
         ['orm-client', '@prisma/orm-family-sql/orm-client', 'orm'],
         ['builder/runtime', '@prisma/orm-family-sql/builder/runtime', 'sql'],
         ['family-runtime', '@prisma/orm-family-sql/runtime', 'withTransaction'],
-        ['relational-core/ast', '@prisma/orm-family-sql/relational-core/ast', 'SelectAst'],
+        ['relational-core/expression', '@prisma/orm-family-sql/relational-core/expression', 'param'],
         ['family/control', '@prisma/orm-family-sql/family/control', 'default'],
-        ['utils/casts', '@prisma/orm-framework/utils/casts', 'castAs'],
+        ['components/runtime', '@prisma/orm-framework/components/runtime', 'AsyncIterableResult'],
       ];
       for (const [subpath, platform, name] of pairs) {
         const viaFacade = await import('@prisma/orm-postgres/' + subpath);

@@ -1,5 +1,5 @@
 /**
- * A project exactly as the last release candidate left it keeps working: its config, its contract source and its emitted `contract.json` and `contract.d.ts` type-check against this release (the e2e package's typecheck covers the fixtures and this file), emit succeeds with a warning that says what to add, and a client created from the emitted contract warns nothing and runs a query and `transaction()`.
+ * A project as the last release candidate left it keeps working once this release's import changes are applied: emit succeeds with a warning that says what to add, and a client created from the emitted contract warns nothing and runs a query and `transaction()`. This release removes import paths of the PostgreSQL facade that the fixtures name, so each copy is first run through the upgrade script that changes them, and the fixtures themselves are left out of the e2e package's typecheck.
  *
  * The fixtures under `fixtures/release-candidate/` are copied unchanged from the tag `v8.0.0-rc.25` with `git show v8.0.0-rc.25:<path>`, and must never be emitted again in place:
  *
@@ -36,6 +36,10 @@ const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_BIN = resolve(__dirname, '../../../../packages/1-framework/3-tooling/cli/dist/bin.mjs');
 const FIXTURES = resolve(__dirname, 'fixtures/release-candidate');
+const FACADE_PATHS_UPGRADE = resolve(
+  __dirname,
+  '../../../../upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+);
 // Inside the fixtures package, so the copy resolves its packages and reads its manifest.
 const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
 
@@ -112,6 +116,7 @@ async function emitCopyOf(project: (typeof projects)[keyof typeof projects]) {
   const scratch = await mkdtemp(join(SCRATCH_PARENT, 'release-candidate-'));
   scratchDirs.push(scratch);
   await cp(project.dir, scratch, { recursive: true });
+  await execFileAsync('node', [FACADE_PATHS_UPGRADE, scratch]);
   const { stdout, stderr } = await execFileAsync(
     'node',
     [CLI_BIN, 'contract', 'emit', '--config', 'prisma.config.ts'],
