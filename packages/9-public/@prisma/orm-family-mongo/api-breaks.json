@@ -282,9 +282,9 @@
     "path": "./runtime",
     "export": "createMongoRuntime",
     "test": "value",
-    "kind": "break",
+    "kind": "allowed",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f3fddee26aa84067",
-    "reason": "prisma/orm#31244 gives MongoRuntimeOptions an optional log property, whose type is RuntimeLog. Code that passes options from a variable that already carried an unrelated log property, such as log: false, no longer compiles; an object literal with such a property was already refused. The type check also reports a difference in the return type of the runtime's prepare method, MongoPreparedFor: prisma/orm#31192 gives RawAggregateCommand and RawDeleteManyCommand optional members, and TypeScript relates two conditional types only when the types they test against are identical, so the release's prepare type and this build's are not related. Code that calls prepare is not affected by that part."
+    "reason": "Not a break for code written for 8.0.0-rc.25. The type check reports a difference in the return type of the runtime's prepare method, MongoPreparedFor: prisma/orm#31192 gives RawAggregateCommand and RawDeleteManyCommand optional members, and TypeScript relates two conditional types only when the types they test against are identical, so the release's prepare type and this build's are not related; code that calls prepare is not affected. prisma/orm#31244 also gives MongoRuntimeOptions an optional log property, as it does the other databases' client options. A new optional property on options users pass in is compatible; options built in a variable that already carried an unrelated log value would no longer compile, a case the compatibility policy accepts, as it does a same-named member on an interface users implement."
   }
 ]
