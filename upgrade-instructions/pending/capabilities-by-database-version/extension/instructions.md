@@ -32,7 +32,8 @@ changes:
       matches:
         - '\bcreateExecutionContext\s*\('
         - '\.transaction\s*\('
-        - '\.capabilities\s*(?:\.|\[\s*[''"])(?:sql|postgres)\b'
+        - '\.capabilities\s*(?:\?\.|\.)\s*(?:sql|postgres)\b|\.capabilities\s*(?:\?\.)?\[\s*[''"](?:sql|postgres)\b'
+        - '\bcapabilities[''"]?\s*:\s*\{\s*[''"]?(?:sql|postgres)[''"]?\s*:'
   - id: extension-capability-exports-moved
     summary: |
       `postgresAdapterCapabilities` is now empty, and `@prisma/orm-target-postgres/adapter/capabilities` is its new home. `POSTGRES_MIN_SERVER_VERSION`'s new home is `@prisma/orm-target-postgres/target/server-version-range`. Their old import paths keep working until Prisma 8.0 removes them. `renderLoweredSql` ignores its last argument, the capabilities, and Prisma 8.0 removes it. `PostgresDatabaseSchemaNode.pgVersion` is replaced by `serverVersionNumber`.
@@ -78,17 +79,17 @@ export const contract = defineContract(
 );
 ```
 
-Without the list, the contract requires the newest PostgreSQL version's list and the driver's, and the commands that load the contract source, such as `prisma contract emit`, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. That default is a stopgap for contracts written before the list existed, and Prisma 8.0 requires the list. It is the wrong list for an extension, which should require the oldest version it supports, so write the list.
+Without the list, the contract requires the newest PostgreSQL version's list and the driver's. Under the PostgreSQL `defineConfig`, the commands that load the contract source, such as `prisma contract emit`, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`. Under the core `defineConfig` with `typescriptContract`, as extension configs usually are, nothing warns, so nothing tells you the default was used. That default is a stopgap for contracts written before the list existed, and Prisma 8.0 requires the list. It is the wrong list for an extension, which should require the oldest version it supports, so write the list.
 
 An empty list throws:
 
 > State the capabilities your contract requires in requiredCapabilities in defineContract. The list is empty.
 
-A capability set, the form the removed `capabilities` option took, is refused as not a list:
+A capability set, such as `{ db: { returning: true } }`, is refused as not a list:
 
 > requiredCapabilities in defineContract is not a list. State the capabilities your contract requires as a list of capability keys.
 
-An entry that is not a capability key is refused by name. A key starts with `db.` or `conn.`, so a key the release candidates used, such as `sql.returning` or your extension's old `postgres.` flag, is refused too. For example:
+An entry that is not a capability key is refused by name. A key starts with `db.` or `conn.`, so a key in the form a release candidate's `contract.json` used, such as `sql.returning` or your extension's old `postgres.` flag, is refused too. For example:
 
 > requiredCapabilities in defineContract lists "returning", which is not a capability key. A key is `db.` for a capability of the database or `conn.` for one of the connection, followed by its flag, such as `db.returning`.
 
@@ -98,7 +99,7 @@ A `db.` key that no PostgreSQL version provides, such as a mistyped one, is refu
 
 > Your contract requires a database capability this release of Prisma does not know: `db.notAThing`. Upgrade Prisma, or remove it from your contract's required capabilities.
 
-A contract written in the Prisma schema language, whose config builds the source with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, passes the source its required capabilities. The target, adapter and driver in the config no longer add any, and a config built with the core `defineConfig` gets no default. So after the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes and prepared reads with includes are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Take the capabilities from `postgresRequiredCapabilities` in `@prisma/orm-postgres/config`, which takes the same list. Before:
+A contract written in the Prisma schema language, whose config builds the source with `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider`, passes the source its required capabilities. The target, adapter and driver in the config no longer add any, and a config built with the core `defineConfig` gets no default. So after the next `prisma contract emit`, a source given no `requiredCapabilities` writes a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. Take the capabilities from `postgresRequiredCapabilities` in `@prisma/orm-postgres/config`, which takes the same list. Before:
 
 ```ts
 contract: {
@@ -154,7 +155,7 @@ The list is exactly what the contract requires. To leave a capability out, filte
 
 ### 3. Emit the contract
 
-The extension's stored `contract.json`, its migration snapshots and each `contract.d.ts` beside them store what the contract requires as `capabilities`, with `sql.` and `postgres.` keys. This release refuses to read such a file, with `CONTRACT.VALIDATION_FAILED`:
+The extension's stored `contract.json` and its migration snapshots store what the contract requires as `capabilities`, with `sql.` and `postgres.` keys, and each `contract.d.ts` beside them types that list. This release refuses to read such a `contract.json` or snapshot, with `CONTRACT.VALIDATION_FAILED`:
 
 > This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.
 
@@ -178,7 +179,7 @@ Each capability is now declared by the component that knows the fact: the target
 
 > This contract's required capabilities use the namespace `postgres`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.
 
-A `db.` flag that no PostgreSQL version provides is refused the same way, naming the key. A `conn.` flag makes every application that uses the extension fail to type-check where it creates the client, and log the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, because the client checks that its adapter and driver provide each `conn.` key.
+A `db.` flag that no PostgreSQL version provides is refused the same way, naming the key. A `conn.` flag that the adapter and driver do not provide makes every application that uses the extension fail to type-check where it creates the client, and a client given a `log` option logs the warning `CONTRACT.CAPABILITIES_NOT_PROVIDED`, because the client checks that its adapter and driver provide each `conn.` key.
 
 Remove the `capabilities` field from the extension's pack metadata, and so from its control and runtime descriptors. Before:
 
@@ -257,7 +258,7 @@ A package that adds a SQL target answers what a database lacks of the contract's
 
 ## `extension-capability-exports-moved`
 
-Change these, if the extension has them. The old forms keep compiling until Prisma 8.0 removes them:
+Change these, if the extension has them. The old import paths and the ignored last argument of `renderLoweredSql` keep compiling until Prisma 8.0 removes them. `pgVersion` is gone now, and `postgresAdapterCapabilities` is empty, so code that reads one of its flags no longer compiles:
 
 | Before | After |
 | --- | --- |
@@ -267,4 +268,4 @@ Change these, if the extension has them. The old forms keep compiling until Pris
 | `POSTGRES_MIN_SERVER_VERSION` from `@prisma/orm-target-postgres/target/server-version` (or `@prisma/orm-postgres/target/server-version`) | `POSTGRES_MIN_SERVER_VERSION` from `@prisma/orm-target-postgres/target/server-version-range` (or `@prisma/orm-postgres/target/server-version-range`) |
 | `pgVersion` (text) on `PostgresDatabaseSchemaNode` and `PostgresDatabaseSchemaNodeInput` from `@prisma/orm-target-postgres/target/types` | `serverVersionNumber`: the server's `server_version_num` as a number, such as `150004` for 15.4, or `undefined` when it could not be read |
 
-`postgresAdapterCapabilities` is now an empty set. The driver's set, `postgresDriverCapabilities`, `{ conn: { interactiveTransactions: true } }`, is in `@prisma/orm-target-postgres/driver/capabilities`. `POSTGRES_MIN_SERVER_VERSION` is still `'15'`. It is the oldest entry in the list of supported PostgreSQL versions, which `./server-version-range` exports with `POSTGRES_NEWEST_VERSION` and `PostgresVersion`; that entry point imports nothing. The version table in `./server-version` has one row for each of those versions, and a test checks that its first row is `POSTGRES_MIN_SERVER_VERSION`.
+`postgresAdapterCapabilities` is now an empty set. The driver's set, `postgresDriverCapabilities`, `{ conn: { interactiveTransactions: true } }`, is in `@prisma/orm-target-postgres/driver/capabilities`. `POSTGRES_MIN_SERVER_VERSION` is still `'15'`. It is the oldest entry in the list of supported PostgreSQL versions, which `@prisma/orm-target-postgres/target/server-version-range` exports with `POSTGRES_NEWEST_VERSION` and `PostgresVersion`; that entry point imports nothing. The version table in `./server-version` has one row for each of those versions, and a test checks that its first row is `POSTGRES_MIN_SERVER_VERSION`.

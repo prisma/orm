@@ -2,7 +2,7 @@
 changes:
   - id: postgres-contract-lists-required-capabilities
     summary: |
-      A PostgreSQL contract now lists every capability it requires, where the contract is written: `defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver], ... })`, the config's contract entry `{ path: './prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`, or `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`. Each key names who provides it: `db.` for the database, such as `db.returning`, and `conn.` for the connection, such as `conn.interactiveTransactions`. `postgres15` to `postgres18` list what each PostgreSQL version provides, and `postgresDriver` what the driver's connection provides; import them beside `defineContract` or `defineConfig`. A contract without the list still works: it requires the newest version's list and the driver's, and `prisma contract emit` warns with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` until the list is added. Prisma 8.0 requires the list. Add the list, run `prisma contract emit` after the `contract-hash-inputs` script, then run `prisma db sign` against each database.
+      A PostgreSQL contract now lists every capability it requires, where the contract is written: `defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver], ... })`, the config's contract entry `{ path: './prisma/contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }`, or `prisma7Schema(path, { requiredCapabilities: [...postgres18, ...postgresDriver] })`. Each key names who provides it: `db.` for the database, such as `db.returning`, and `conn.` for the connection, such as `conn.interactiveTransactions`. `postgres15` to `postgres18` list what each PostgreSQL version provides, and `postgresDriver` what the driver's connection provides; import them beside `defineContract` or `defineConfig`. A contract without the list still works: it requires the newest version's list and the driver's, and `prisma contract emit` warns with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` until the list is added. Prisma 8.0 requires the list. Add the list, run `prisma contract emit` after the `contract-hash-inputs` script, then sign each database as the `contract-hash-inputs` instructions say.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
@@ -23,14 +23,14 @@ changes:
         - '(?<![\s\S])(?=[\s\S]*"target"\s*:\s*"postgres")(?![\s\S]*"requiredCapabilities")'
   - id: postgres-transaction-needs-interactive-transactions
     summary: |
-      `db.transaction(...)` on a PostgreSQL client, a serverless connection or a Supabase role-bound client needs the contract to require `conn.interactiveTransactions`. `postgresDriver` lists it; a list that leaves it out makes the callback passed to `transaction()` a type error, and makes `transaction()` throw `ORM.CAPABILITY_MISSING` at run time.
+      `transaction()` on a PostgreSQL client, a serverless connection or a Supabase role-bound client needs the contract to require `conn.interactiveTransactions`. `postgresDriver` lists it; a list that leaves it out makes the callback passed to `transaction()` a type error, and makes `transaction()` throw `ORM.CAPABILITY_MISSING` at run time.
   - id: postgres-hand-built-contract-lists-capabilities
     summary: |
       A contract stores what it requires as `requiredCapabilities`, with every flag under `db` or `conn`. The client no longer adds its target's, adapter's and driver's capabilities to the contract's. A contract built by hand, not emitted, must list every capability it uses there, and code that reads a contract's capabilities reads `requiredCapabilities`.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\.capabilities\s*(?:\.|\[\s*[''"])(?:sql|postgres)\b'
+        - '\.capabilities\s*(?:\?\.|\.)\s*(?:sql|postgres)\b|\.capabilities\s*(?:\?\.)?\[\s*[''"](?:sql|postgres)\b'
         - '\bcapabilities[''"]?\s*:\s*\{\s*[''"]?(?:sql|postgres)[''"]?\s*:'
   - id: postgres-signing-refuses-servers-older-than-15
     summary: |
@@ -120,17 +120,17 @@ export const contract = defineContract(
 );
 ```
 
-Without the list, `prisma contract emit` warns, saying to add `requiredCapabilities: [...postgres18, ...postgresDriver]` in `defineContract` with the import from `@prisma/orm-postgres/contract-builder`. Building the contract elsewhere, such as in a test, prints nothing.
+Under the PostgreSQL `defineConfig`, `prisma contract emit` warns without the list, saying to add `requiredCapabilities: [...postgres18, ...postgresDriver]` in `defineContract` with the import from `@prisma/orm-postgres/contract-builder`. Building the contract elsewhere, such as in a test, prints nothing, and so does emit under the core `defineConfig`: the contract then gets the default list silently.
 
 An empty list throws:
 
 > State the capabilities your contract requires in requiredCapabilities in defineContract. The list is empty.
 
-A capability set, the form the removed `capabilities` option took, is refused as not a list:
+A capability set, such as `{ db: { returning: true } }`, is refused as not a list:
 
 > requiredCapabilities in defineContract is not a list. State the capabilities your contract requires as a list of capability keys.
 
-An entry that is not a capability key is refused by name. A key starts with `db.` or `conn.`, so a key the release candidates used, such as `sql.returning`, is refused too. For example:
+An entry that is not a capability key is refused by name. A key starts with `db.` or `conn.`, so a key in the form a release candidate's `contract.json` used, such as `sql.returning`, is refused too. For example:
 
 > requiredCapabilities in defineContract lists "returning", which is not a capability key. A key is `db.` for a capability of the database or `conn.` for one of the connection, followed by its flag, such as `db.returning`.
 
@@ -185,7 +185,7 @@ contract: prisma7Schema('prisma/schema.prisma', {
 }),
 ```
 
-Without it, `prisma contract emit` warns and shows that call, with the import of `prisma7Schema` and the lists.
+Without it, `prisma contract emit` warns and shows that call, with the import of the lists.
 
 The fourth form, a contract source the config builds itself, is in `postgres-config-without-define-config-passes-capabilities` below.
 
@@ -197,17 +197,13 @@ The `contract-hash-inputs` instructions of this release have you run their scrip
 prisma contract emit
 ```
 
-`contract.json` and `contract.d.ts` change. They store the list as `requiredCapabilities`, with exactly the keys the list names, so they lose the flags in `postgres-capability-flags-removed` and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Commit them.
+`contract.json` and `contract.d.ts` change. They store the list as `requiredCapabilities`, with exactly the keys the list names, plus any flags an extension in the config still declares, so they lose the flags in `postgres-capability-flags-removed` and gain `conn.interactiveTransactions` when the list spreads `postgresDriver`. Commit them.
 
 ### 4. Sign each database again
 
-Run, once for each database the application uses (development, staging, production):
+Signing now checks that the database provides every capability the contract requires of it, and refuses to sign when it does not. A database signed by an earlier release was signed without that check, so its signature does not yet promise that the database satisfies the contract. Signing again makes that check. `prisma db migrate`, `prisma db update` and `prisma db init` make the same check before they change the database.
 
-```sh
-prisma db sign --db <connection string>
-```
-
-Signing now checks that the database provides every capability the contract requires of it, and refuses to sign when it does not. A database signed by an earlier release was signed without that check, so its signature does not yet promise that the database satisfies the contract. Signing again makes that check. `prisma db migrate`, `prisma db update` and `prisma db init` make the same check before they change the database. The `contract-hash-inputs` instructions say how to sign each database in the release that carries this upgrade; follow them, and this step is done.
+Do not sign here. The `contract-hash-inputs` instructions of this release, in their step on signing every database in the deploy, say which command each database gets: most get `prisma db sign --no-advance-ref`, a database that is behind is signed at a migration directory, and a database created later is not signed. That signing makes this check, so following them completes this step.
 
 ## `postgres-config-without-define-config-passes-capabilities`
 
@@ -240,7 +236,7 @@ contract: prismaContract('./prisma/contract.prisma', {
 
 A source given no `requiredCapabilities` and passed to the PostgreSQL `defineConfig`, as `contract: prismaContract(...)`, still works until Prisma 8.0, a schema with a scalar list or `@@check` included: it is read with the newest version's list and the driver's, its contract requires them, and `prisma contract emit` warns and shows the `requiredCapabilities` line above with its import.
 
-A config built with the core `defineConfig`, from `@prisma/orm-toolchain/cli/config-types` or `@prisma/orm-framework/config/config-types`, which names the target, adapter and driver itself, gets no default, because only the PostgreSQL `defineConfig` knows it. A source given no `requiredCapabilities` writes, on the next `prisma contract emit`, a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes and prepared reads with includes are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. So add `requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])` to the source, and `import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@prisma/orm-postgres/config';` to the config, before emitting. `postgresRequiredCapabilities` refuses a missing list.
+A config built with the core `defineConfig`, from `@prisma/orm-toolchain/cli/config-types` or `@prisma/orm-framework/config/config-types`, which names the target, adapter and driver itself, gets no default, because only the PostgreSQL `defineConfig` knows it. A source given no `requiredCapabilities` writes, on the next `prisma contract emit`, a contract that lists no capabilities, with no warning. The client then refuses the features that need a capability: `transaction()` is a type error and throws `ORM.CAPABILITY_MISSING`, and row locks, `distinctOn`, skip-on-conflict writes, prepared reads with includes, and writes that read back their rows through `db.returning`, such as a `create()` whose key the database generates, are refused with the same code. Includes still work, with one query per relation. A schema with a scalar list (`String[]`) or `@@check` does not emit at all. So add `requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])` to the source, and `import { postgres18, postgresDriver, postgresRequiredCapabilities } from '@prisma/orm-postgres/config';` to the config, before emitting. `postgresRequiredCapabilities` refuses a missing list.
 
 Then emit and sign, as in steps 3 and 4 above.
 
@@ -252,7 +248,7 @@ A `contract.json` that a release candidate emitted, and each migration snapshot 
 
 The client, `prisma db sign`, `prisma db verify` and the migration commands all read these files, so each refuses until they are rewritten.
 
-The `contract-hash-inputs` script of this release rewrites every one of them, and the `contract.d.ts` beside each: it renames the field, gives each key its new prefix, and drops the flags in `postgres-capability-flags-removed`. Its own instructions describe how to run it. `prisma contract emit` cannot rewrite a snapshot, so the script is the only way to bring a snapshot to this release. After the script, run `prisma contract emit` (step 3 above), which writes the contract's own list.
+The `contract-hash-inputs` script of this release rewrites every one of them, and, where it finds it, the type of the list in the `contract.d.ts` beside each: it renames the field, gives each key its new prefix, and drops the flags in `postgres-capability-flags-removed`. Its own instructions describe how to run it. `prisma contract emit` cannot rewrite a snapshot, so the script is the only way to bring a snapshot to this release. After the script, run `prisma contract emit` (step 3 above), which writes the contract's own list.
 
 ## `postgres-transaction-needs-interactive-transactions`
 
@@ -279,7 +275,7 @@ The client used to add the capabilities of its target, adapter and driver to the
 
 > This contract's required capabilities use the namespace `sql`, which names no provider. A capability key starts with `db.` for a capability the database provides, or `conn.` for one the connection provides.
 
-Code that reads a contract's capabilities reads `contract.requiredCapabilities`: `contract.capabilities.sql.returning` becomes `contract.requiredCapabilities.db.returning`, and `contract.capabilities.sql.interactiveTransactions` becomes `contract.requiredCapabilities.conn.interactiveTransactions`.
+Code that reads a contract's capabilities reads `contract.requiredCapabilities`: `contract.capabilities.sql.returning` becomes `contract.requiredCapabilities.db.returning`, and `contract.capabilities.postgres.distinctOn` becomes `contract.requiredCapabilities.db.distinctOn`.
 
 ## `postgres-signing-refuses-servers-older-than-15`
 
@@ -307,7 +303,7 @@ The `contract-hash-inputs` script removes them from `contract.json`, `contract.d
 
 ## `postgres-capability-exports-moved`
 
-Change these, if the project has them. The old import of `postgresAdapterCapabilities` keeps working until Prisma 8.0 removes it:
+Change these, if the project has them. The old import path of `postgresAdapterCapabilities` keeps working until Prisma 8.0 removes it, but the set is empty now, so code that reads one of its flags no longer compiles. `pgVersion` is gone now:
 
 | Before | After |
 | --- | --- |
@@ -315,4 +311,4 @@ Change these, if the project has them. The old import of `postgresAdapterCapabil
 | The flags that `postgresAdapterCapabilities` listed | `postgres15` to `postgres18` from `@prisma/orm-postgres/contract-builder` or `@prisma/orm-postgres/config`, or the table they are built from, `postgresCapabilitiesByVersion` (one row per version, each with its flags under `db`) from `@prisma/orm-target-postgres/target/server-version` |
 | `pgVersion` (text) on `PostgresDatabaseSchemaNode` from `@prisma/orm-target-postgres/target/types` | `serverVersionNumber`: the server's `server_version_num` as a number, such as `150004` for 15.4, or `undefined` when it could not be read |
 
-`postgresAdapterCapabilities` is now an empty set: every PostgreSQL flag in the table is a fact about the database, and the target declares those by version. The driver's set, `postgresDriverCapabilities`, `{ conn: { interactiveTransactions: true } }`, is in `@prisma/orm-postgres/driver/capabilities` and `@prisma/orm-target-postgres/driver/capabilities`.
+`postgresAdapterCapabilities` is now an empty set: every flag in `postgresCapabilitiesByVersion` is a fact about the database, and the target declares those by version. The driver's set, `postgresDriverCapabilities`, `{ conn: { interactiveTransactions: true } }`, is in `@prisma/orm-postgres/driver/capabilities` and `@prisma/orm-target-postgres/driver/capabilities`.
