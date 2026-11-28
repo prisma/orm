@@ -152,7 +152,7 @@
 (not exported) type ClosedWhenEmpty<T> = [keyof T] extends [never] ? Record<string, never> : T
 (not exported) type CodecType<CodecTypes, CodecId, TypeParams, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = Side extends 'output' ? NonEmptyTypeParams<TypeParams> extends (infer Params extends Record<string, unknown>) ? ParameterizedOutputType<ParameterizedOutputs, CodecId, Params, PlainCodecType<CodecTypes, CodecId, Side>> : PlainCodecType<CodecTypes, CodecId, Side> : PlainCodecType<CodecTypes, CodecId, Side>
 (not exported) type ColumnHelperParams<D extends CodecDescriptorTemplate<any>> = Parameters<D['factory']>[0] extends Record<string, unknown> ? Parameters<D['factory']>[0] : undefined
-(not exported) type ComputeStorageHashArgs = { target: string; targetFamily: string; storage: Record<string, unknown>; readonly normalizeStorage: NormalizeStorage; }
+(not exported) type ComputeStorageHashArgs = { storage: Record<string, unknown>; readonly normalizeStorage: NormalizeStorage; }
 (not exported) type ContextForRequirement<Req extends ArgTypeContext> = Req extends 'field' ? FieldAttributeCtx : Req extends 'model' ? ModelAttributeCtx : AttributeCtx
 (not exported) type ContractParts<StorageNamespaces, Overrides> = { readonly storage: StorageNamespaces; readonly overrides: Overrides; }
 (not exported) type ContributionsOf<Component> = Component extends { readonly generatorFunctions?: infer Contributions; } ? Contributions extends readonly (infer Contribution)[] ? Contribution : never : never
@@ -3938,11 +3938,11 @@
 ./contract/hashing-utils: interface NamedArraySortTarget, readonly required property path: readonly StorageSortPathSegment[]
 ./contract/hashing-utils: type StorageSortPathSegment = '*' | string
 ./contract/hashing: function assertContractHashes(options: AssertContractHashesOptions): void
-./contract/hashing: function buildExecutionSection(input: { readonly target: string; readonly targetFamily: string; readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }): ContractExecutionSection | undefined
+./contract/hashing: function buildExecutionSection(input: { readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }): ContractExecutionSection | undefined
 ./contract/hashing: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract/hashing: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
-./contract/hashing: function computeExecutionHash(args: { target: string; targetFamily: string; execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract/hashing: function computeProfileHash(args: { target: string; targetFamily: string; capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract/hashing: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
+./contract/hashing: function computeProfileHash(args: { capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
 ./contract/hashing: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract/hashing: interface AssertContractHashesOptions
 ./contract/hashing: interface AssertContractHashesOptions, readonly required property contracts: readonly SavedContractHashes[]
@@ -3954,8 +3954,6 @@
 ./contract/hashing: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
 ./contract/hashing: interface HashedContractSections, readonly required property capabilities: Record<string, Record<string, boolean>>
 ./contract/hashing: interface HashedContractSections, readonly required property storage: Record<string, unknown>
-./contract/hashing: interface HashedContractSections, readonly required property target: string
-./contract/hashing: interface HashedContractSections, readonly required property targetFamily: string
 ./contract/hashing: interface SavedContractHashes
 ./contract/hashing: interface SavedContractHashes, readonly optional property executionHash?: string
 ./contract/hashing: interface SavedContractHashes, readonly required property contract: HashedContractSections
@@ -4194,14 +4192,14 @@
 ./contract: function asNamespaceId(value: string): NamespaceId
 ./contract: function assertContractHashes(options: AssertContractHashesOptions): void
 ./contract: function buildEnumsMapForNamespace(domain: { readonly namespaces: Readonly<Record<string, { readonly enum?: Readonly<Record<string, ContractEnum>>; }>>; }, namespaceId: string, codecFor: EnumMemberCodecFor): Record<string, EnumAccessor>
-./contract: function buildExecutionSection(input: { readonly target: string; readonly targetFamily: string; readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }): ContractExecutionSection | undefined
+./contract: function buildExecutionSection(input: { readonly defaults: ReadonlyArray<ExecutionMutationDefault>; }): ContractExecutionSection | undefined
 ./contract: function buildNamespacedEnums<TContract extends Contract>(domain: TContract['domain'], codecFor: EnumMemberCodecFor): NamespacedEnums<TContract>
 ./contract: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
 ./contract: function compareByNameProperty(a: unknown, b: unknown): number
 ./contract: function compareCodeUnits(a: string, b: string): number
-./contract: function computeExecutionHash(args: { target: string; targetFamily: string; execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract: function computeProfileHash(args: { target: string; targetFamily: string; capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
+./contract: function computeProfileHash(args: { capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
 ./contract: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
 ./contract: function coreHash<const T extends string>(value: T): StorageHashBase<T>
@@ -4322,8 +4320,6 @@
 ./contract: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
 ./contract: interface HashedContractSections, readonly required property capabilities: Record<string, Record<string, boolean>>
 ./contract: interface HashedContractSections, readonly required property storage: Record<string, unknown>
-./contract: interface HashedContractSections, readonly required property target: string
-./contract: interface HashedContractSections, readonly required property targetFamily: string
 ./contract: interface LedgerEntryRecord
 ./contract: interface LedgerEntryRecord, readonly required property appliedAt: Date
 ./contract: interface LedgerEntryRecord, readonly required property from: null | string
