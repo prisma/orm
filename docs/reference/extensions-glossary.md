@@ -40,7 +40,7 @@ A TypeScript nominal type that carries semantic information about extension valu
 A lowercase identifier (`^[a-z][a-z0-9_-]*$`) that uniquely identifies an extension pack. Each pack owns exactly one namespace and must not collide with core attributes or other packs. Used for PSL constructor paths (`pgvector.Vector(...)`) and contract organization.
 
 ### Contract Extensions
-A section in `contract.json` under `extensions.<namespace>` containing pack-specific decorations and constructs. Includes version pinning, capability claims, decorations (metadata attached to core nodes), and constructs (extension-owned entities).
+A section in `contract.json` under `extensions.<namespace>` containing pack-specific decorations and constructs. Includes version pinning, decorations (metadata attached to core nodes), and constructs (extension-owned entities).
 
 ### Decorations
 Structured metadata attached to existing core nodes (tables, columns, indexes) via stable references. Decorations are advisory and interpretable by adapters and tools without mutating core node keys.
@@ -52,7 +52,7 @@ Extension-owned entities referenced by name within a namespace (e.g., operator c
 The contract lists the capabilities it requires, fixed at emit. On PostgreSQL the author writes the list, from the lists Prisma exports for each database version and for the driver. The client checks, when it is created, that its adapter and driver provide the capabilities that are not the database's (`CONTRACT.CAPABILITIES_NOT_PROVIDED`). `db verify`, `db sign` and the migration commands check that the database provides the database's capabilities (`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`). Nothing is checked at `connect()`. See the [capabilities reference](./capabilities.md).
 
 ### Pack Manifest
-A JSON document declaring pack metadata including namespace, version, supported targets, capabilities, entry points, and security policies. Required for pack discovery, validation, and integration with the Prisma 8 toolchain.
+A JSON document declaring pack metadata including namespace, version, supported targets, entry points, and security policies. It declares no capabilities. Required for pack discovery, validation, and integration with the Prisma 8 toolchain.
 
 ## Runtime Integration
 

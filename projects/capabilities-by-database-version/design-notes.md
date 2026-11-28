@@ -1,6 +1,6 @@
 # Capabilities by database version: design notes
 
-Status: the design discussion as of 2026-11-25. Will Madden owns this work. [spec.md](spec.md) states what the project delivers and [plan.md](plan.md) its slices; this file holds the reasoning. No code has been written.
+Status: the design as built, kept current. Will Madden owns this work. [spec.md](spec.md) states what the project delivers and [plan.md](plan.md) its slices; this file holds the reasoning. The section "The problem" describes the code before this project.
 
 ## The problem
 
@@ -34,7 +34,7 @@ A capability flag is a yes-or-no fact about the environment that a query client,
 The facts come from three places:
 
 1. **The database itself:** the engine, its version, and the service it runs on. MySQL has no `RETURNING`. `MERGE … RETURNING` needs PostgreSQL 17. A managed service such as Aurora can differ from the version it reports.
-2. **How that database is configured:** server settings, such as MySQL's `sql_mode` or the `GROUP_CONCAT` length limit behind `sql.jsonAggWithoutTruncation`, and topology, such as a MongoDB replica set, which transactions need.
+2. **How that database is configured:** server settings, such as MySQL's `sql_mode` or the `GROUP_CONCAT` length limit behind `db.jsonAggWithoutTruncation`, and topology, such as a MongoDB replica set, which transactions need.
 3. **The connection:** the adapter, the driver and the transport. It can narrow what the database offers: an HTTP driver or PgBouncer in transaction mode allows no interactive transactions or no session state. It may also widen it, with batching or pipelining. With SQLite the driver embeds the engine, so it decides the first kind too.
 
 The contract is where the application states what it requires, so it lists flags of all three kinds. What differs is which step checks them. Kinds 1 and 2 describe the database, and signing checks them. Kind 3 describes one connection to that database, and creating the client checks it. A database is often migrated over a direct connection and queried by the application over a pooler or an HTTP driver, so signing cannot answer for the connection the application will use.
@@ -61,146 +61,70 @@ Agreed 2026-11-25.
 
 ## The design
 
-### The contract states capabilities, never a version
+### The contract states the capabilities it requires, never a version
 
-The contract keeps a list of capability keys, as today. It does not store a database version. A capability is the requirement; a version is one way a database comes to satisfy it.
-
-Consequences:
-
-- A contract emitted for PostgreSQL 15 can be signed on PostgreSQL 17 unchanged.
-- Upgrading the database does not change the contract or its hashes.
-- The framework compares two capability sets. It never reads or compares a version, so version knowledge stays inside each target.
+The contract keeps a list of capability keys, `requiredCapabilities`. It does not store a database version. A capability is the requirement; a version is one way a database comes to satisfy it. A contract written for PostgreSQL 15's list can be signed on PostgreSQL 17 unchanged, and upgrading the database does not change the contract or its hashes.
 
 ### Each capability is declared by the component that knows the fact
 
-Agreed 2026-11-25.
-
 | Fact | Declared by | Example |
 | --- | --- | --- |
-| What the database provides, by version | Target | `MERGE … RETURNING` from PostgreSQL 17 |
-| What the connection provides | Driver | Interactive transactions |
-| What the adapter can write as a query | Adapter | Whether it can render a lateral join |
+| What the database provides, by version | Target | `db.lateral` on PostgreSQL 15 to 18 |
+| What the connection provides | Driver | `conn.interactiveTransactions` |
 
-The target holds the table of which version provides which capability. A profile is the target as one database version provides it: the same target, with only the capabilities that version has. Whether PostgreSQL 17 has a feature is a fact about PostgreSQL, the same for every adapter, and the table is also where the error message "requires PostgreSQL 17 or later" comes from.
+The target holds the table of which version provides which capability. Whether PostgreSQL 17 has a feature is a fact about PostgreSQL, the same for every adapter, and the table is also where the message "first available in PostgreSQL 17" comes from. A behaviour that a later version drops is a capability the later row does not have. No PostgreSQL capability is a fact about the adapter. Extensions declare no capabilities.
 
-A behaviour that a later version drops is a capability the later profile does not have. Capabilities that describe behaviour already exist, for example `sql.jsonAggWithoutTruncation`, which MariaDB's adapter turns off.
+Each key names its expected provider: `db.` for the database, `conn.` for the connection. Signing checks the `db.` keys, and the client checks the `conn.` keys.
 
-This reverses a recorded position. The [Runtime & Middleware Framework](../../docs/architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md) doc and the rule `.agents/rules/capabilities-ownership.mdc` say capabilities are reported by the adapter and not defined by the target. Today every PostgreSQL flag is declared on the adapter, and the target and driver declare none. The project updates that doc and that rule in place.
+### The author writes the whole list
 
-### The contract states the version and the connection capabilities it requires
-
-Agreed 2026-11-25. The database version and the capabilities required of the connection both choose the contract's requirements, so they belong where the contract is written, not among the settings for the commands. Emitting turns them into the contract's list of required capabilities. Signing and the client both work from the contract, so the client takes no version and no profile.
-
-**The version** selects which profile of the target the contract is emitted for. It is required and has no default:
-
-- A default of the oldest version would give users fewer features than their database has.
-- A default of the recommended version would change every user's contract when the recommendation moves.
-- With no default, "recommended" is only what the docs and `orm init` write. Moving the recommendation changes no existing project.
-
-It is written as a version value that the target resolves against its table, such as `17` or `'8.0.19'`, not as a named object per version:
-
-- MySQL and SQLite add features in patch releases (check constraints in MySQL 8.0.16, `RETURNING` in SQLite 3.35), so an object per version would mean dozens of exported names.
-- A new database version is a new row in the target's table, not a new export.
-- Accepting a profile object as well, for example for a service that differs from the version it reports, can be added later. Going from objects to values could not.
-
-How the target resolves the value is left to the building session.
-
-**The connection capabilities** are those a database version cannot imply, because the driver or adapter provides them. Interactive transactions are the example: the driver provides them, never the database, and a driver that works over HTTP does not declare them. The user passes them in, usually by taking them from the driver the application runs with. When they are omitted, the facade supplies the capabilities of its default driver, which is the driver its client uses by default.
-
-**A contract written in TypeScript** states both in `defineContract`, which already has a `capabilities` input:
+The author spreads the lists Prisma exports for a database version and for the driver:
 
 ```ts
-export const contract = defineContract({
-  target: postgres({ databaseVersion: 17 }),
-  capabilities: neonHttp.capabilities,
-  // models…
-});
+requiredCapabilities: [...postgres17, ...postgresDriver]
 ```
 
-**A contract written in the Prisma schema language** cannot state either today: the file names no target and cannot import a driver. For now both are given in the config's contract entry, beside the path to the file. The names below are illustrative:
+A capability is removed by leaving it out. From `8.0` there is no default, and a written list must not be empty, so every capability a message names is one the author can find in their own source. `orm init` writes the list for a new project, from the newest version's list and the driver's. Until `8.0` a contract with no list gets that same list and a warning with the line to add, so release candidate projects keep emitting.
 
-```ts
-import neonHttp from 'prisma-orm-driver-neon-http';
+A contract written in TypeScript states the list in `defineContract`. A contract written in the Prisma schema language states it in the config's contract entry, beside the file path, until the schema language has syntax for it. The idiomatic form is that syntax, so that the contract file states its own requirements. It must at least be designed by the end of this project.
 
-export default defineConfig({
-  contract: {
-    path: './prisma/contract.prisma',
-    databaseVersion: 17,
-    capabilities: neonHttp.capabilities,
-  },
-  db: { connection: env('DATABASE_URL') },
-});
-```
+An earlier draft had the author state a version number (`databaseVersion: 17`) and an optional connection list with a hidden default. It was dropped: the default put capabilities into the contract that the author never wrote, and the number read as the exact version the database runs.
 
-How it reaches the contract:
+### Signing succeeds only if the database's version provides what the contract requires
 
-1. The facade's `defineConfig` uses the version to pick the target's capabilities for that version.
-2. It adds the connection capabilities. By default these are the capabilities of the adapter and driver the facade's client uses at runtime. A project on another driver passes that driver's capabilities, which replace the default.
-3. The interpreter receives one capability list through the context the tooling already gives the contract source (`context.capabilities` in `packages/2-sql-family/2-authoring/contract-psl/src/provider.ts`). It never sees a version. It already writes the list into the contract and checks the file against it: a model with `@@check` is rejected when `sql.checkConstraint` is missing.
+`db sign`, `db verify` and the signing `db migrate` does share one verification. The target reads the server's version and compares it with the table. Signing succeeds only if that version provides every `db.` capability the contract requires. A key no known version provides, such as a typo or a capability a later release added, is not provided either, and is refused the same way. No list of every key is kept anywhere.
 
-Not yet confirmed in the code: how the tooling builds that context's capability list from the config's components. The building session confirms it first, since it decides whether this needs any change outside the facade and the SQL family.
+The refusal is a list of findings, rendered by the framework, and the CLI prints it with no drift advice:
 
-This is a compromise. The idiomatic form is syntax in the Prisma schema language, so that the contract file states its own requirements. **By the end of this project that syntax must at least be designed, and preferably built.** When it exists, the config options keep working until the next major version, as the compatibility policy requires.
+> Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
 
-An earlier draft put the version in the name the user imports (`postgres18`), in the config and again in the client. The client no longer needs it. Hibernate 6 deprecated its versioned dialect classes in favour of a setting; see the [prior art](2026-11-25-capability-prior-art.md).
+> Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.
 
-### `orm init` writes the version that matches the database
-
-`orm init --probe-db` already reads the server version. When it has the version, it writes that version. Otherwise it writes the newest one in the target's table. A new user on PostgreSQL 16 then does not begin with an error.
-
-### Signing checks the database against the contract
-
-`db sign` runs the same verification as `db verify` (`packages/1-framework/3-tooling/cli/src/control-api/operations/db-sign.ts` calls the introspection and verification of `db-verify.ts`). The capability check goes into that shared verification, so `db verify`, `db sign` and the signing that `db migrate` does all get it.
-
-The check:
-
-1. The framework asks the adapter which capabilities the connected database provides.
-2. The adapter reads what it needs from the database. For most capabilities that is the server version. It can also read settings that change behaviour, such as MySQL's `sql_mode`, or which extensions are installed.
-3. The framework signs only if the provided set covers the contract's set.
-
-With this check, the profile hash in the marker has a meaning: the database was checked and provides that capability set. The hash stays in the marker.
-
-Because `db verify` runs the check too, a database that loses a capability after signing, for example through a MySQL upgrade, is reported.
-
-### The error speaks in versions
-
-The comparison is in capabilities, but a message such as "your database lacks `sql.jsonAgg`" helps nobody. The target owns the table of which version provides which capability, so it can state the cause in the user's terms:
-
-> Your contract requires PostgreSQL 17 or later. This database runs PostgreSQL 15.4. Either upgrade the database, or state version 15 for your contract, which turns off the features that need 17.
-
-The advice always has two parts: change the version the contract states, which changes the features available, or upgrade the database. When the cause is not the version, the target names the real cause, for example the `sql_mode` setting.
+A database older than the table's first row is refused whatever the contract requires, as the version support policy says.
 
 ### The signature is the one check of the database
 
-Agreed 2026-11-25. This is what the subsystem docs already describe ([Data Contract](../../docs/architecture%20docs/subsystems/1.%20Data%20Contract.md), "ProfileHash Computation"): verification checks that the database satisfies the contract's capability requirements and writes the hashes, and the runtime only compares the hashes in the contract with those in the database. The client does not read the database's capabilities again at connect time. A database changed after signing is found by `db verify`.
+The runtime only compares the hashes in the contract with those in the database's marker. The client does not read the database's capabilities at connect time. A database changed after signing is found by `db verify`.
 
 ### The assembled stack is checked against the contract
 
-Agreed 2026-11-25. The family, target, adapter and driver each state what they provide, and their types carry it. The contract's requirements are compared with the assembled stack twice:
+The client checks the contract's `conn.` capabilities against what its driver and adapter declare, twice:
 
-- **At compile time.** A stack that does not provide what the contract requires fails to type-check where the client is created.
-- **At runtime.** The client compares the requirements in `contract.json` with what the stack's components declare, and reports a mismatch as it reports a signature that does not match.
+- **At compile time.** A stack that does not provide them fails to type-check where the client is created.
+- **When the client is created.** The SQL runtime compares the keys in `contract.json` with what the stack declares, and warns as it warns about a signature that does not match.
 
-The runtime stops merging the stack's capabilities over the contract's. The contract's list is the list.
-
-The subsystem docs already describe the runtime check ([Adapters & Targets](../../docs/architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md), "Capability discovery flow"; [Runtime & Middleware Framework](../../docs/architecture%20docs/subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md), "Capabilities, Packs, and Codecs"). The code does not do it.
+The runtime does not merge the stack's capabilities over the contract's. The contract's list is the list.
 
 ## Why this lands before GA
 
-It is not purely additive.
+It is not purely additive. The runtime obeys the contract's list, the contract source gains a required list, and the stored field and its keys change, so profile hashes change and signed databases are signed again. After `8.0` each would need a major version.
 
-- Once the runtime obeys the contract's capability list, a contract whose list differs from what its stack supplied behaves differently.
-- If a profile's capability list differs from today's adapter list in any flag, the profile hash changes, and every signed database has to be signed again.
-- The contract gains a required version, which every existing project must state.
+## Settled
 
-## Settled without further discussion
-
-- **Versions at GA.** PostgreSQL's table covers 15 to 18. "Recommended" is only what `orm init` writes when it cannot read the database: the newest.
-- **Minimum server version constants.** They become the first row of the target's table. A database older than that fails signing like any other missing capability.
-- **Other targets.** MySQL, MariaDB, SQLite and MongoDB follow the same design, checked against each target's code. They are at Early Access, so PostgreSQL comes first and is the only one GA waits for.
-- **Decision records.** The earlier records on the profile hash and on adapter capabilities are updated in place.
+- **Versions at GA.** PostgreSQL's table covers 15 to 18. All four rows are equal today.
+- **Other targets.** MySQL, MariaDB, SQLite and MongoDB follow the same design, checked against each target's code. They are at Early Access, so PostgreSQL comes first and is the only one GA waits for. Until each is rebuilt, MySQL, MariaDB and SQLite contracts take a fixed list from their adapter, and signing does not check it.
+- **Decision records.** [ADR 335](../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) records the design. The earlier records on adapter capabilities are deleted or consolidated in slice 8.
 
 ## Open
 
-- The syntax in the Prisma schema language for the version and the connection capabilities. It must be designed by the end of the project.
-- The form of the capabilities value, so that a driver's declared capabilities can be passed in directly.
+- The syntax in the Prisma schema language for the list. It must be designed by the end of the project.

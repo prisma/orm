@@ -60,7 +60,7 @@ A supported version's row does not change within a major version, and a test pin
 
 The PostgreSQL adapter declares no capabilities. The PostgreSQL driver declares `conn.interactiveTransactions`.
 
-A PostgreSQL contract that requires a `db.` key no row of the table names is refused when it is read, by `prisma contract emit` and every other command and client, with `CONTRACT.VALIDATION_FAILED`. Such a key is a typo, or a capability a newer release of Prisma added, which this release cannot check.
+A PostgreSQL contract that requires a `db.` key no row of the table names, such as a typo or a capability a newer release of Prisma added, cannot be signed: no known PostgreSQL version provides it, so `db verify`, `db sign` and the migration commands refuse it as unrecognized.
 
 ### How a contract gets its list
 
@@ -88,7 +88,7 @@ A config built with the core `defineConfig`, which names the target, adapter and
 
 A list without `postgresDriver` does not require `conn.interactiveTransactions`, so `transaction()` is unavailable to it. Spreads of these lists, a filter by comparison and keys written out all stay literal in the contract's type, so the type-level checks below see each key. A list typed as `RequiredCapabilities` names no key in the type.
 
-Extensions listed in `extensions` add no flags. `contract.json` stores the flags as a nested object, `db` and `conn`, and never a version.
+Extensions listed in `extensions` add no flags, and an extension cannot declare one. `contract.json` stores the flags as a nested object, `db` and `conn`, and never a version.
 
 ### Contracts emitted by a release candidate
 
@@ -103,12 +103,17 @@ A release candidate stored the list as `capabilities`, with `sql.` and `postgres
 | Running a query | The same methods, for a contract whose type does not say | `ORM.CAPABILITY_MISSING`; a locking clause the adapter cannot render fails with `RUNTIME.AST_UNSUPPORTED` |
 | Type-checking `transaction()` | `conn.interactiveTransactions` | The callback passed to `transaction()` is a type error that names the flag |
 | Calling `transaction()` | `conn.interactiveTransactions` | `ORM.CAPABILITY_MISSING` |
-| Reading the contract, PostgreSQL | Every `db.` flag must be in the table of versions | `CONTRACT.VALIDATION_FAILED` |
 | Creating the client | The `conn.` flags must be provided by the client's adapter and driver | A type error, and a warning with code `CONTRACT.CAPABILITIES_NOT_PROVIDED` through the client's `log`, once. `verifyMarker: false` turns the warning off |
 | `db verify`, `db sign` | The `db.` flags against the server's version (`server_version_num`) | `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is signed |
 | `db migrate`, `db update`, `db init` | The same, for every contract space, before anything runs | `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`; nothing is changed |
 
-Every `db.` flag is checked against the database; reading the contract already refused any the table does not name. A server older than PostgreSQL 15 is always refused. A server newer than the last row is treated as the last row. The refusal names the first version that provides each missing capability. The CLI offers no `db update` for it, since that cannot upgrade a server. [Error reference](./error-reference.md) has each code.
+Every `db.` flag the contract requires is checked against the database. A server older than PostgreSQL 15 is always refused. A server newer than the last row is treated as the last row. The refusal is a list: it names the first version that provides each missing capability, and separately the capabilities no known version provides:
+
+```text
+Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
+Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.
+```
+ The CLI offers no `db update` for it, since that cannot upgrade a server. [Error reference](./error-reference.md) has each code.
 
 ## MySQL, MariaDB, SQLite and MongoDB
 
@@ -119,7 +124,7 @@ These contracts take no version. They take a fixed list from their adapter, whic
 - SQLite: `sqliteAdapterCapabilities`. It has `returning` and no `lateral`.
 - MongoDB: no capabilities.
 
-Each of the SQL lists has its database flags under `db` and `conn.interactiveTransactions`. Each list does not change within a major version, because emit writes it into every contract and a change would change each contract's profile hash; a test pins it. These targets do not yet refuse an unknown `db.` key when a contract is read.
+Each of the SQL lists has its database flags under `db` and `conn.interactiveTransactions`. Each list does not change within a major version, because emit writes it into every contract and a change would change each contract's profile hash; a test pins it. Signing on these targets does not check the `db.` flags against the database yet.
 
 ## Capabilities that choose how includes load
 
@@ -127,7 +132,7 @@ The ORM client loads includes with one query, a correlated subquery per include 
 
 ## Extension capability keys
 
-Extension descriptors declare no capability flags ([ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The namespacing rule of [ADR 117](../architecture%20docs/adrs/ADR%20117%20-%20Extension%20capability%20keys.md), under which an extension's keys would go under its own namespace such as `pgvector`, is background only.
+Extensions declare no capabilities, and the extension descriptor has no field for them ([ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). The namespacing rule of [ADR 117](../architecture%20docs/adrs/ADR%20117%20-%20Extension%20capability%20keys.md), under which an extension's keys would go under its own namespace such as `pgvector`, is background only.
 
 ## Maturity and versioning of keys
 
