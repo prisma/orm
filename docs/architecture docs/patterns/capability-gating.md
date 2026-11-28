@@ -5,16 +5,15 @@
 
 ## Intent
 
-PostgreSQL and SQLite support `RETURNING` on `INSERT`. MySQL doesn't. The framework can't pretend the feature is universal, but it also can't write `if (target === 'postgres')` everywhere `RETURNING` might apply. Instead, the framework asks `capabilities.sql.returning` at the consumption site: if true, build the `RETURNING` clause; if false, fall back to a separate `SELECT`.
+PostgreSQL and SQLite support `RETURNING` on `INSERT`. MySQL doesn't. The framework can't pretend the feature is universal, but it also can't write `if (target === 'postgres')` everywhere `RETURNING` might apply. Instead, the framework asks whether the contract requires `db.returning` at the consumption site: if true, build the `RETURNING` clause; if false, fall back to a separate `SELECT`.
 
-The pattern: declare optional or target-varying features as **namespaced capabilities**, each by the component that knows the fact (on PostgreSQL, the target for what a database version provides and the driver for what the connection provides). The contract lists the ones it requires, fixed at emit. On PostgreSQL, signing checks the database for the database's flags, and the client checks its connection for the rest against the driver's set. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, and no client check runs yet; MongoDB's components declare none. Gate at every consumption site — the gate names a capability, never a target. When a capability is absent, the framework degrades, falls back, or refuses honestly; it never silently assumes.
+The pattern: declare optional or target-varying features as **capabilities**, each key prefixed by who provides it (`db.` the database, `conn.` the connection) and declared by the component that knows the fact (on PostgreSQL, the target for what a database version provides and the driver for what the connection provides). The contract lists the ones it requires, fixed at emit. On PostgreSQL, signing checks the database for the `db.` flags, and the client checks its connection for the `conn.` flags against the driver's set. On MySQL, MariaDB and SQLite, the adapter declares a fixed list that emit writes into every contract, and no client check runs yet; MongoDB's components declare none. Gate at every consumption site — the gate names a capability, never a target. When a capability is absent, the framework degrades, falls back, or refuses honestly; it never silently assumes.
 
 ## When to use
 
 - A feature is target-optional (some targets implement it, others do not — `RETURNING`, `LATERAL`, `jsonAgg`).
 - A feature is target-varying (the same target supports it differently across versions — prepared statements, JSON ops, partial indexes).
 - A feature depends on the database version (on PostgreSQL, the target's table says what each version provides, the author lists what the contract requires from the lists built from it, and signing checks the server).
-- A pack or extension surfaces a feature the framework should consume only when the pack is present (pgvector operators, PostGIS types).
 
 ## When NOT to use
 
@@ -27,24 +26,23 @@ The pattern: declare optional or target-varying features as **namespaced capabil
 ```
 // The target's table: what each PostgreSQL version provides.
 postgresCapabilitiesByVersion[18] = {
-  sql: { returning: true, lateral: true, insertOnConflictSkip: true, … },
-  postgres: { distinctOn: true, forNoKeyUpdate: true, forKeyShare: true },
+  db: { returning: true, lateral: true, insertOnConflictSkip: true, distinctOn: true, … },
 }
 
 // The driver's set: what the connection provides.
-postgresDriverCapabilities = { sql: { interactiveTransactions: true } }
+postgresDriverCapabilities = { conn: { interactiveTransactions: true } }
 
 // What the author writes: every capability the contract requires, as keys.
 requiredCapabilities: [...postgres18, ...postgresDriver]
 
 // The contract: those keys, fixed at emit.
-contract.capabilities = {
-  sql: { returning: true, lateral: true, interactiveTransactions: true, … },
-  postgres: { distinctOn: true, … },
+contract.requiredCapabilities = {
+  db: { returning: true, lateral: true, distinctOn: true, … },
+  conn: { interactiveTransactions: true },
 }
 
 // At every consumption site, the gate reads the contract:
-if (contract.capabilities.sql?.returning === true) {
+if (contract.requiredCapabilities.db?.returning === true) {
   return insertReturning(rows);
 }
 return insertThenSelect(rows);
@@ -57,11 +55,11 @@ The capability is **a key, not a code path** — gates are explicit, prefixed by
 | Implementation | Path | Demonstrates |
 |---|---|---|
 | Framework capability surfaces | [`packages/1-framework/1-core/framework-components/src/control/control-capabilities.ts`](../../../packages/1-framework/1-core/framework-components/src/control/control-capabilities.ts) | The framework-side capability discriminators (`hasMigrations`, `hasSchemaView`, `hasPslContractInfer`) — capability checks as type guards on the family / target descriptor. |
-| PostgreSQL table of versions | [`packages/3-targets/postgres/1-target/src/core/server-version.ts`](../../../packages/3-targets/postgres/1-target/src/core/server-version.ts) (`postgresCapabilitiesByVersion`) | The database's capabilities, declared by the target per version; namespaced under `postgres` and `sql`. |
-| PostgreSQL driver capabilities | [`packages/3-targets/postgres/3-driver/src/core/capabilities.ts`](../../../packages/3-targets/postgres/3-driver/src/core/capabilities.ts) | What the connection provides: `sql.interactiveTransactions`. |
+| PostgreSQL table of versions | [`packages/3-targets/postgres/1-target/src/core/server-version.ts`](../../../packages/3-targets/postgres/1-target/src/core/server-version.ts) (`postgresCapabilitiesByVersion`) | The database's capabilities, declared by the target per version, all under `db`. |
+| PostgreSQL driver capabilities | [`packages/3-targets/postgres/3-driver/src/core/capabilities.ts`](../../../packages/3-targets/postgres/3-driver/src/core/capabilities.ts) | What the connection provides: `conn.interactiveTransactions`. |
 | PostgreSQL contract capabilities | [`packages/3-targets/postgres/9-facade/src/contract/contract-capabilities.ts`](../../../packages/3-targets/postgres/9-facade/src/contract/contract-capabilities.ts) | The lists of keys a version and the driver provide (`postgres15` to `postgres18`, `postgresDriver`), and the refusal of a list that is missing, empty, not a list, or holds an entry that is not a capability key. The keys become the contract's nested flags with `capabilitiesFromKeys` from the SQL family's TypeScript authoring package. |
 | Capability namespace catalogue | [`docs/reference/capabilities.md`](../../reference/capabilities.md) | The catalogue of actual capability keys and their semantics. The pattern entry links forward; this catalogue entry does not duplicate. |
-| Conflict skipping on `createAll` | [`packages/3-extensions/sql-orm-client/src/collection-contract.ts`](../../../packages/3-extensions/sql-orm-client/src/collection-contract.ts) (search for `assertInsertConflictSkipCapability`) | Two keys for one feature: `sql.insertOnConflictSkip` says the adapter can skip colliding rows at all, `sql.insertOnConflictWithoutTarget` says it can do so without a named constraint. PostgreSQL and SQLite contracts list both; SQL Server will report only the first. The optional `conflictOn` argument exists so a target that needs a key can require it through the second capability, with no API change. |
+| Conflict skipping on `createAll` | [`packages/3-extensions/sql-orm-client/src/collection-contract.ts`](../../../packages/3-extensions/sql-orm-client/src/collection-contract.ts) (search for `assertInsertConflictSkipCapability`) | Two keys for one feature: `db.insertOnConflictSkip` says the database can skip colliding rows at all, `db.insertOnConflictWithoutTarget` says it can do so without a named constraint. PostgreSQL and SQLite contracts list both; SQL Server will report only the first. The optional `conflictOn` argument exists so a target that needs a key can require it through the second capability, with no API change. |
 
 ## Related ADRs
 
@@ -69,7 +67,7 @@ The capability is **a key, not a code path** — gates are explicit, prefixed by
 - [ADR 005 — Thin Core Fat Targets](../adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) — the framing principle; capabilities are how a thin core composes with fat targets.
 - [ADR 031 — Adapter capability discovery & negotiation](../adrs/ADR%20031%20-%20Adapter%20capability%20discovery%20&%20negotiation.md) — the earlier negotiation design; ADR 335 says how capabilities reach the contract and are checked today.
 - [ADR 065 — Adapter capability schema & negotiation v1](../adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md) — the shape of a capability set.
-- [ADR 117 — Extension capability keys](../adrs/ADR%20117%20-%20Extension%20capability%20keys.md) — the namespaced vocabulary extension packs use to surface their capabilities.
+- [ADR 117 — Extension capability keys](../adrs/ADR%20117%20-%20Extension%20capability%20keys.md) — an earlier design in which extension packs declared capability keys; extension packs now declare none.
 - [ADR 207 — Family-instance capability views for the framework CLI](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md) — the family-instance projection over the cross-cutting profile.
 - [ADR 210 — Prepared Statements: Author Surface and Driver SPI](../adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) — a concrete example of a capability-gated runtime feature.
 

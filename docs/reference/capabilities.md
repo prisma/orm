@@ -92,7 +92,7 @@ Extensions listed in `extensions` add no flags. `contract.json` stores the flags
 
 ### Contracts emitted by a release candidate
 
-A release candidate stored the list as `capabilities`, with `sql.` and `postgres.` keys and flags nothing reads any more, such as `postgres.jsonAgg`. Every reader refuses such a `contract.json` or migration snapshot with `CONTRACT.VALIDATION_FAILED`, and its message says to run the one-time `contract-hash-inputs` upgrade script and then `prisma contract emit`. The script renames the field, turns `sql.interactiveTransactions` into `conn.interactiveTransactions` and every other key into `db.`, drops the flags nothing reads, and computes the profile hash again. The check looks at the field and its namespaces, not at the file's format version, so a file the script rewrote reads.
+A release candidate stored the list as `capabilities`, with `sql.` and `postgres.` keys and flags nothing reads any more, such as `postgres.jsonAgg`. Every reader refuses such a `contract.json` with `CONTRACT.VALIDATION_FAILED`, and its message says to run the one-time `contract-hash-inputs` upgrade script and then `prisma contract emit`. A migration snapshot the release candidate wrote is refused before that check, because its storage hash was computed by the old hash rules; the same script rewrites it. The script renames the field, turns `sql.interactiveTransactions` into `conn.interactiveTransactions` and every other key into `db.`, drops the flags nothing reads, and computes the profile hash again. The check looks at the field and its namespaces, not at the file's format version, so a file the script rewrote reads.
 
 ### Where each check happens
 

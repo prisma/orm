@@ -46,7 +46,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 
 - Emitter produces `contract.json` and computes both hashes via canonicalization:
   - `storageHash = sha256(canonicalize({ schemaVersion, targetFamily, target, storage }))`
-  - `profileHash = sha256(canonicalize({ schemaVersion, targetFamily, target, capabilities }))`
+  - `profileHash = sha256(canonicalize({ schemaVersion, targetFamily, target, requiredCapabilities }))`
 - Database marker stores both hashes (plus optional diagnostic JSON and metadata)
   - Note: the Postgres marker table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
