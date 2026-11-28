@@ -79,8 +79,6 @@ At release 8.0:
 
 No package is at Preview or Release Candidate yet. Each package's README states its level.
 
-One package has no level. `@prisma/orm-extension-paradedb` is maintained by another team and has its own version numbers, starting at `0.18.0`.
-
 ### A function can be below its package's level
 
 A GA package can contain a function that is not finished. Its name starts with its level, so you can see it where you call it:
