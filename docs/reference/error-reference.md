@@ -27,7 +27,6 @@ Namespaces:
 | `PLAN` | Query plan constraints |
 | `BUDGET` | Query budget violations |
 | `LINT` | Query lint findings |
-| `PARADEDB` | ParadeDB extension: search-function arguments |
 | `POSTGIS` | PostGIS extension: geometry construction and validation |
 | `SUPABASE` | Supabase extension: config wiring and JWT handling |
 
@@ -2266,12 +2265,6 @@ The `lints` middleware found a query that selects all columns, via the builder's
 ### LINT.UPDATE_WITHOUT_WHERE
 
 The `lints` middleware found an UPDATE plan with no WHERE clause and blocks execution to prevent an accidental full-table update. Default severity is error (throws); configurable to warn. Payload: `table`.
-
-## PARADEDB
-
-### PARADEDB.ARGUMENT_INVALID
-
-A ParadeDB search-function helper received an invalid argument: a malformed query object, an out-of-range numeric option, or an option combination the function does not accept. Raised while authoring/lowering the search expression. Payload: `helper`, `argument`, `received`.
 
 ## POSTGIS
 
