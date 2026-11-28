@@ -539,7 +539,7 @@
 (not exported) type DefinitionTargetId<Definition> = Definition extends { readonly target: TargetPackRef<'sql', infer Target>; } ? Target : never
 (not exported) type DefinitionTypes<Definition> = Definition extends { readonly databaseTypes?: unknown; } ? Present<Definition['databaseTypes']> extends Record<string, StorageType> ? Present<Definition['databaseTypes']> : Record<never, never> : Record<never, never>
 (not exported) type DeriveExtFunctions<OT extends QueryOperationTypesBase> = { [K in keyof OT]: OT[K]['impl']; }
-(not exported) type DerivedCapabilities<Definition> = EnabledCapabilities<OverrideCapabilities<OverrideCapabilities<OverrideCapabilities<Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>, Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>>, Defaulted<DefinitionRequiredCapabilities<Definition>, Record<never, never>>>, MergeExtensionPackCapabilities<DefinitionExtensions<Definition>>>>
+(not exported) type DerivedCapabilities<Definition> = EnabledCapabilities<OverrideCapabilities<OverrideCapabilities<Defaulted<ExtractPackCapabilities<DefinitionTarget<Definition>>, Record<never, never>>, Defaulted<ExtractPackCapabilities<DefinitionAdapter<Definition>>, Record<never, never>>>, Defaulted<DefinitionRequiredCapabilities<Definition>, Record<never, never>>>>
 (not exported) type DerivedWireNamePrefix<Name extends string, Kept extends string = '', Bytes extends readonly unknown[] = []> = string extends Name ? string : Bytes['length'] extends 54 ? Kept : Name extends `${infer Character}${infer Rest}` ? Character extends AsciiCharacter ? DerivedWireNamePrefix<Rest, `${Kept}${Character}`, [...Bytes, unknown]> : never : Kept
 (not exported) type DerivesBackingIndex<Definition, Intent> = [Present<Intent>] extends [never] ? DefaultForeignKeyIndex<Definition> : Present<Intent> extends false ? false : Present<Intent> extends true ? true : Present<Intent> extends string ? string extends Present<Intent> ? DefaultForeignKeyIndex<Definition> : false : DefaultForeignKeyIndex<Definition>
 (not exported) type DescriptorCodecId_2<Descriptor> = Descriptor extends { readonly codecId: infer CodecId extends string; } ? string extends CodecId ? ColumnSpecCodecId<Descriptor> : CodecId : string
@@ -579,7 +579,6 @@
 (not exported) type ExpressionBuilder<AvailableScope extends Scope, QC extends QueryContext> = (fields: FieldProxy<AvailableScope>, fns: Functions<QC>) => Expression<BooleanCodecType>
 (not exported) type ExpressionIndexInput<Name extends string | undefined, IndexTypes extends IndexTypeMap_2> = IndexInput_2<Name, IndexTypes> & { readonly expression: IndexExpressionInput; }
 (not exported) type ExtensionAggregateDescriptors<Definition> = { [K in keyof DefinitionExtensions<Definition>]: PackAggregateDescriptors<DefinitionExtensions<Definition>[K]>; }[keyof DefinitionExtensions<Definition>]
-(not exported) type ExtensionCapabilityMatrices<Packs> = Packs extends Record<string, unknown> ? { [K in keyof Packs]: Defaulted<ExtractPackCapabilities<Packs[K]>, Record<never, never>>; }[keyof Packs] : never
 (not exported) type ExtractColumnToField<TContract extends ColumnResolutionContract, NsId extends string, TableName extends string, ColumnName extends string> = ExtractTableToModel<TContract, NsId, TableName> extends (infer ModelName extends string) ? NamespaceModels<TContract, NsId> extends (infer Models extends Record<string, unknown>) ? ModelName & keyof Models extends (infer MKey extends string) ? Models[MKey] extends { readonly storage: { readonly fields: infer Fields extends Record<string, unknown>; }; } ? { [F in keyof Fields & string]: Fields[F] extends { readonly column: ColumnName; } ? F : never; }[keyof Fields & string] : never : never : never : never
 (not exported) type ExtractEntitiesNamespaceFromPack<Pack> = ExtractAuthoringNamespaceFromPack<Pack, 'entityTypes', Record<never, never>>
 (not exported) type ExtractIndexTypesFromPack<P> = P extends { readonly indexTypes: IndexTypeRegistration<infer M>; } ? M : Record<never, never>
@@ -631,7 +630,6 @@
 (not exported) type FieldsOf<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ModelDef_2<TContract, ModelName, NsId> extends { readonly fields: infer F; } ? F extends Record<string, unknown> ? F : Record<string, never> : Record<string, never>
 (not exported) type FirstChar<S extends string> = S extends `${infer First}${string}` ? First : ''
 (not exported) type FlagOf<Key, Namespace extends string> = Key extends `${Namespace}.${infer Flag}` ? Flag : never
-(not exported) type FlagOfEach<Flags, Flag> = Flags extends unknown ? Flag extends keyof Flags ? Flags[Flag] : never : never
 (not exported) type ForeignKeyConstraint_2<SourceFieldNames extends readonly string[] = readonly string[], TargetModelName extends string = string, TargetFieldNames extends readonly string[] = readonly string[], Name extends string | undefined = string | undefined, Index extends boolean | string | undefined = boolean | string | undefined> = { readonly kind: 'fk'; readonly fields: SourceFieldNames; readonly targetModel: TargetModelName; readonly targetFields: TargetFieldNames; readonly targetSource?: TargetFieldRefSource; readonly targetSpaceId?: string; readonly targetNamespaceId?: string; readonly targetTableName?: string; readonly name?: Name; readonly onDelete?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly onUpdate?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly constraint?: boolean; readonly index?: Index; }
 (not exported) type ForeignKeyOptions_2<Name extends string | undefined = string | undefined> = ConstraintOptions<Name> & { readonly onDelete?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly onUpdate?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly constraint?: boolean; readonly index?: boolean | string; }
 (not exported) type GeneratedPhaseKeys<FieldState> = (FieldGeneratesIn<FieldState, 'onCreate'> extends true ? { readonly onCreate: ExecutionMutationDefaultValue; } : unknown) & (FieldGeneratesIn<FieldState, 'onUpdate'> extends true ? { readonly onUpdate: ExecutionMutationDefaultValue; } : unknown)
@@ -722,7 +720,6 @@
 (not exported) type JunctionPayloadFieldNames<TContract extends Contract<SqlStorage>, JunctionModel extends string, JoinColumns extends string, NsId extends string = never> = { [F in CreateFieldNames<TContract, JunctionModel, NsId>]: FieldColumnName<TContract, JunctionModel, F, NsId> extends JoinColumns ? never : F; }[CreateFieldNames<TContract, JunctionModel, NsId>]
 (not exported) type JunctionTargetColumns<Definition, Target extends ModelNames<Definition>> = ModelIdFieldNames<Definition, Target> extends (infer IdFields extends readonly string[]) ? FieldNamesToColumnNames<Definition, Target, IdFields> : BuiltUnique<Definition, Target>['columns']
 (not exported) type Keyed = { readonly columns: readonly string[]; }
-(not exported) type KeysOfEach<T> = T extends unknown ? keyof T : never
 (not exported) type Known<Set> = { [Key in keyof Set as string extends Key ? never : Key]: Set[Key]; }
 (not exported) type LazyNamedModelToken<Token extends AnyNamedModelToken = AnyNamedModelToken> = () => Token
 (not exported) type LazyRelationModelName<ModelName extends string = string> = { readonly kind: 'lazyRelationModelName'; readonly source: 'lazyToken'; readonly resolve: () => ModelName; }
@@ -744,7 +741,6 @@
 (not exported) type MergeExtensionDataTypeArgumentTypes<Extensions> = Extensions extends Record<string, unknown> ? keyof Extensions extends never ? Record<never, never> : UnionToIntersection<{ [K in keyof Extensions]: ExtractDataTypeArgumentTypesFromPack<Extensions[K]>; }[keyof Extensions]> : Record<never, never>
 (not exported) type MergeExtensionEntityNamespaces<Extensions> = MergeExtensionAuthoringNamespaces<Extensions, 'entityTypes'>
 (not exported) type MergeExtensionIndexTypes<Packs extends Record<string, unknown>> = { readonly [Lit in AllIndexTypeLiterals<Packs>]: Extract<{ [K in keyof Packs]: Lit extends keyof ExtractIndexTypesFromPack<Packs[K]> ? ExtractIndexTypesFromPack<Packs[K]>[Lit] : never; }[keyof Packs], { readonly options: unknown; }>; }
-(not exported) type MergeExtensionPackCapabilities<Packs> = { readonly [Namespace in KeysOfEach<ExtensionCapabilityMatrices<Packs>>]: { readonly [Flag in KeysOfEach<NamespaceOfEach<ExtensionCapabilityMatrices<Packs>, Namespace>>]: FlagOfEach<NamespaceOfEach<ExtensionCapabilityMatrices<Packs>, Namespace>, Flag> extends true ? true : false; }; }
 (not exported) type MergeExtensionTypeNamespaces<Extensions> = MergeExtensionAuthoringNamespaces<Extensions, 'type'>
 (not exported) type MergeScopes<A extends Scope, B extends Scope> = { topLevel: Expand<Omit<A['topLevel'], NamespaceColumnNames<B> | keyof B['topLevel']> & Omit<B['topLevel'], NamespaceColumnNames<A> | keyof A['topLevel']>>; namespaces: Expand<A['namespaces'] & B['namespaces']>; }
 (not exported) type MergedTable<Tables, ModelName> = { readonly [Name in MethodNames<Tables>]: { [Id in keyof Tables]: Name extends keyof Tables[Id] ? Id : never; }[keyof Tables] extends (infer Ids) ? true extends IsUnion<Ids> ? CollectionMethodNameClash<Name, ModelName, Ids> : SignatureFrom<Tables, Name> : never; }
@@ -811,7 +807,6 @@
 (not exported) type NamespaceModels<TContract extends ColumnResolutionContract, NsId extends string> = TContract['domain']['namespaces'][NsId] extends { readonly models: infer Models extends Record<string, unknown>; } ? Models : never
 (not exported) type NamespaceModelsOf<TContract extends Contract<SqlStorage>, NsId extends string> = NsId extends keyof TContract['domain']['namespaces'] ? TContract['domain']['namespaces'][NsId]['models'] extends (infer M extends Record<string, unknown>) ? M : Record<string, never> : Record<string, never>
 (not exported) type NamespaceOf<Key> = Key extends `${infer Namespace}.${string}` ? Namespace : never
-(not exported) type NamespaceOfEach<Matrices, Namespace> = Matrices extends unknown ? Namespace extends keyof Matrices ? Matrices[Namespace] : never : never
 (not exported) type NamespaceStorageColumn<TContract extends ColumnResolutionContract, NsId extends string, TableName extends string, ColumnName extends string> = TContract['storage']['namespaces'][NsId] extends { readonly entries: { readonly table: infer Tables extends Record<string, unknown>; }; } ? TableName extends keyof Tables ? Tables[TableName] extends { readonly columns: infer Columns extends Record<string, unknown>; } ? ColumnName extends keyof Columns ? Columns[ColumnName] extends StorageColumn ? Columns[ColumnName] : never : never : never : never : never
 (not exported) type NamespaceTable<C extends TableProxyContract, NsId extends string, Name extends string> = TablesInNamespace<C['storage']['namespaces'][NsId]>[Name]
 (not exported) type NamespaceTableDef<TContract extends Contract<SqlStorage>, TableName extends string, NsId extends string = never> = [NsId] extends [never] ? { [K in keyof TContract['storage']['namespaces']]: TContract['storage']['namespaces'][K] extends { readonly entries: { readonly table: infer Tables; }; } ? TableName extends keyof Tables ? Tables[TableName] : never : never; }[keyof TContract['storage']['namespaces']] : NsId extends keyof TContract['storage']['namespaces'] ? TContract['storage']['namespaces'][NsId] extends { readonly entries: { readonly table: infer Tables; }; } ? TableName extends keyof Tables ? Tables[TableName] : never : never : never
@@ -5404,6 +5399,7 @@
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method descriptorFor(codecId: string): CodecDescriptor<unknown> | undefined
 ./relational-core/query-lane-context: interface CodecDescriptorRegistry, required method values(): IterableIterator<CodecDescriptor<unknown>>
 ./relational-core/query-lane-context: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
+./relational-core/query-lane-context: interface ExecutionContext, readonly optional property connectionCapabilitiesNotProvided?: readonly string[]
 ./relational-core/query-lane-context: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./relational-core/query-lane-context: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./relational-core/query-lane-context: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
@@ -6087,6 +6083,7 @@
 ./relational-core: interface ContractCodecRegistry, required method forCodecRef(ref: CodecRef): Codec
 ./relational-core: interface ContractCodecRegistry, required method forColumn(namespaceId: string, table: string, column: string): Codec | undefined
 ./relational-core: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
+./relational-core: interface ExecutionContext, readonly optional property connectionCapabilitiesNotProvided?: readonly string[]
 ./relational-core: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./relational-core: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./relational-core: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry
@@ -6453,7 +6450,7 @@
 ./runtime: function assertInteractiveTransactionsListed(contract: Contract<SqlStorage>): void
 ./runtime: function budgets(options?: BudgetsOptions): SqlMiddleware
 ./runtime: function createAstCodecRegistry(descriptors: CodecDescriptorRegistry): ContractCodecRegistry
-./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
+./runtime: function createExecutionContext<TContract extends Contract<SqlStorage> = Contract<SqlStorage>, TTargetId extends string = string>(options: { readonly contract: TContract; readonly stack: SqlExecutionStack<TTargetId> | SqlExecutionStackWithDriver<TTargetId>; readonly driver?: RuntimeDriverDescriptor<'sql', TTargetId, unknown, SqlRuntimeDriverInstance<TTargetId>>; }): ExecutionContext<TContract>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId> & { readonly driver: SqlExecutionStackWithDriver<TTargetId>['driver']; }): SqlExecutionStackWithDriver<TTargetId>
 ./runtime: function createSqlExecutionStack<TTargetId extends string>(options: SqlExecutionStackOptions<TTargetId>): SqlExecutionStack<TTargetId>
 ./runtime: function createToSql<TTargetId extends string>(stack: SqlExecutionStack<TTargetId>, contract: Contract<SqlStorage>): ToSqlMember['toSql']
@@ -6472,7 +6469,6 @@
 ./runtime: function toRuntimeOptions<TTargetId extends string>(options: SqlExecutionOptions<TTargetId>): RuntimeExecutionOptions
 ./runtime: function validateCodecRegistryCompleteness(registry: CodecDescriptorRegistry, contract: Contract<SqlStorage>): void
 ./runtime: function validateContractCodecMappings(registry: CodecDescriptorRegistry, contract: Contract<SqlStorage>): void
-./runtime: function warnOfCapabilitiesNotProvided(contract: Contract<SqlStorage>, stack: SqlExecutionStackWithDriver, options: Pick<RuntimeExecutionOptions, 'log' | 'verifyMarker'>): void
 ./runtime: function withTransaction<R>(runtime: ConnectionProvider, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions, parent?: ActivityParent): Promise<R>
 ./runtime: function withTransactionMembers<TMembers extends object>(txCtx: TransactionContext, members: TMembers): TransactionContext & TMembers
 ./runtime: interface ActivityExecuteOptions extends RuntimeExecuteOptions
@@ -6509,6 +6505,7 @@
 ./runtime: interface ConnectionProvider
 ./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'> & Partial<TransactionStartTarget>>
 ./runtime: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
+./runtime: interface ExecutionContext, readonly optional property connectionCapabilitiesNotProvided?: readonly string[]
 ./runtime: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./runtime: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
 ./runtime: interface ExecutionContext, readonly required property codecDescriptors: CodecDescriptorRegistry

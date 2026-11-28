@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55f3157238944364",
+    "fingerprint": "45c073c26222f791",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
   },
   {
@@ -122,7 +122,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55f3157238944364",
+    "fingerprint": "45c073c26222f791",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
   },
   {
@@ -329,7 +329,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55f3157238944364",
+    "fingerprint": "45c073c26222f791",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
   },
   {
@@ -338,7 +338,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55f3157238944364",
+    "fingerprint": "45c073c26222f791",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
   },
   {
@@ -601,5 +601,23 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8f1b9e15889492e2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "stackDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a909f4d9a464dab0",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
+  },
+  {
+    "path": "./target/planner-sql-checks",
+    "export": "stackDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a909f4d9a464dab0",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract (prisma/orm#31218)."
   }
 ]
