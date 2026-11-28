@@ -2,7 +2,10 @@
 // the unit tests in `set-version-utils.test.ts` can exercise them
 // without running the full publish-time version-stamp pipeline.
 
-import { releaseOfRootVersion } from '../packages/0-shared/publish-surface/src/release-plan.ts';
+import {
+  givesEveryPackageTheRootVersion,
+  releaseOfRootVersion,
+} from '../packages/0-shared/publish-surface/src/release-plan.ts';
 
 export interface MutablePackageJson {
   name?: string;
@@ -51,7 +54,7 @@ export function rewriteWorkspaceDepsByPlan(
   packageJson: MutablePackageJson,
   rule: PlanSpecifierRule,
 ): void {
-  const exact = publishesEveryPackageAtRootVersion(rule.rootVersion);
+  const exact = givesEveryPackageTheRootVersion(releaseOfRootVersion(rule.rootVersion));
   for (const field of DEP_FIELDS) {
     const deps = packageJson[field];
     if (!deps) continue;
@@ -99,11 +102,6 @@ export function rewriteManifestByPlan(
     published: new Set(Object.keys(options.plan)),
     ranges: planned?.ranges,
   });
-}
-
-function publishesEveryPackageAtRootVersion(rootVersion: string): boolean {
-  const root = releaseOfRootVersion(rootVersion);
-  return root.line === 'release-candidates' || root.dev !== undefined;
 }
 
 /**

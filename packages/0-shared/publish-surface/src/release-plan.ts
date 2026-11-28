@@ -125,53 +125,52 @@ export function levelViolations(
 }
 
 /**
- * Every package's version, tag and ranges for one release. A development build publishes every
- * package at the release's root version followed by `-dev.N`, naming each other at exactly that
- * version, whatever their levels.
+ * Every package's version, tag and ranges for one release. On the release candidates and in a
+ * development build, every package is at the root version and names the others at exactly it,
+ * whatever their levels.
  */
 export function planRelease(input: ReleasePlanInput): ReleasePlan {
   const names = Object.keys(input.current);
   checkInput(input, names);
-  if (input.line === 'levels' && input.dev !== undefined) {
-    return developmentBuildPlan(
-      input,
-      names,
-      `${rootVersionOfRelease(input.release)}-dev.${input.dev}`,
-    );
-  }
-  const versions =
-    input.line === 'release-candidates'
-      ? candidateVersions(input.release, input.rcCounter, names)
-      : levelVersions(input, names);
+  if (givesEveryPackageTheRootVersion(input)) return rootVersionPlan(input, names);
+  const versions = levelVersions(input, names);
   const plan: Record<string, PlannedPackage> = {};
   for (const name of names) {
     const ranges: Record<string, string> = {};
     for (const named of input.uses[name] ?? []) {
-      ranges[named] =
-        input.line === 'release-candidates'
-          ? (versions[named] ?? '')
-          : levelRange(input, name, named);
+      ranges[named] = levelRange(input, name, named);
     }
     plan[name] = { version: versions[name] ?? '', tag: tagOf(input, name), ranges };
   }
   return plan;
 }
 
-function developmentBuildPlan(
-  input: ReleasePlanInput,
-  names: readonly string[],
-  version: string,
-): ReleasePlan {
+/** Whether every package of the release is at the root version: on the release candidates and in a development build. */
+export function givesEveryPackageTheRootVersion(root: ReleaseLine): boolean {
+  return root.line === 'release-candidates' || root.dev !== undefined;
+}
+
+function rootVersionPlan(input: ReleasePlanInput, names: readonly string[]): ReleasePlan {
+  const version = rootVersionOf(input);
+  const tag = input.line === 'release-candidates' ? 'latest' : 'dev';
   return Object.fromEntries(
     names.map((name) => [
       name,
       {
         version,
-        tag: 'dev',
+        tag,
         ranges: Object.fromEntries((input.uses[name] ?? []).map((named) => [named, version])),
       },
     ]),
   );
+}
+
+function rootVersionOf(root: RootRelease): string {
+  if (root.line === 'release-candidates') {
+    return `${root.release.major}.${root.release.minor}.0-rc.${root.rcCounter}`;
+  }
+  const version = rootVersionOfRelease(root.release);
+  return root.dev === undefined ? version : `${version}-dev.${root.dev}`;
 }
 
 function checkInput(input: ReleasePlanInput, names: readonly string[]): void {
@@ -282,15 +281,6 @@ function checkReleaseCandidate(
   }
 }
 
-function candidateVersions(
-  release: ReleasePlanInput['release'],
-  rcCounter: number,
-  names: readonly string[],
-): Record<string, string> {
-  const version = `${release.major}.${release.minor}.0-rc.${rcCounter}`;
-  return Object.fromEntries(names.map((name) => [name, version]));
-}
-
 /**
  * The first release with levels is release `8.0` planned from the release candidates, when every
  * package still holds one `8.0.0-rc.N`.
@@ -395,7 +385,7 @@ function levelRange(input: ReleasePlanInput, user: string, named: string): strin
 
 function tagOf(input: ReleasePlanInput, name: string): string {
   const level = input.levels.get(name);
-  if (input.line === 'release-candidates' || level === 'ga') return 'latest';
+  if (level === 'ga') return 'latest';
   return input.everGa.has(name) && level !== undefined ? level : 'latest';
 }
 
