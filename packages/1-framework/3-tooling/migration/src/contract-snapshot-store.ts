@@ -11,6 +11,7 @@ import {
   errorContractSnapshotContentMismatch,
   errorContractSnapshotHashMismatch,
   errorContractSnapshotMissing,
+  errorContractSnapshotReplaceFailed,
   errorInvalidJson,
   MigrationToolsError,
 } from './errors';
@@ -230,7 +231,11 @@ async function holdsContract(dir: string, contractJson: string): Promise<boolean
   return onDisk === contractJson;
 }
 
-/** Writes the new files beside the old snapshot, then swaps the directories by two renames, so no reader sees a partly written snapshot; on a failure the old snapshot is put back. */
+/**
+ * Writes the new files beside the old snapshot, then moves the old snapshot aside and the new one into place. A reader never sees a partly written snapshot, but between the two renames there is a short moment when no snapshot is present under the hash, and a reader then reports it missing.
+ *
+ * If another writer puts a snapshot under the hash in that moment, its snapshot is kept, as a first write keeps one that lands first. If the new snapshot cannot be moved into place, the old one is moved back; if that fails too, the error names where the old snapshot is. Removing the old snapshot once the new one is in place is best effort.
+ */
 async function replaceSnapshotDirectory(
   migrationsDir: string,
   storageHash: string,
@@ -240,19 +245,35 @@ async function replaceSnapshotDirectory(
   const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
   const oldDir = temporarySnapshotDir(migrationsDir, storageHash, 'old');
   await mkdir(tmpDir, { recursive: true });
-  let oldMoved = false;
   try {
     await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
     await writeFile(join(tmpDir, CONTRACT_DTS_FILE), files.contractDts);
     await rename(dir, oldDir);
-    oldMoved = true;
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true });
+    throw error;
+  }
+  try {
     await rename(tmpDir, dir);
   } catch (error) {
     await rm(tmpDir, { recursive: true, force: true });
-    if (oldMoved) await rename(oldDir, dir);
+    if (hasErrnoCode(error, 'EEXIST') || hasErrnoCode(error, 'ENOTEMPTY')) {
+      await rm(oldDir, { recursive: true, force: true }).catch(() => undefined);
+      return;
+    }
+    try {
+      await rename(oldDir, dir);
+    } catch {
+      throw errorContractSnapshotReplaceFailed({
+        storageHash,
+        dir,
+        previousDir: oldDir,
+        cause: error,
+      });
+    }
     throw error;
   }
-  await rm(oldDir, { recursive: true, force: true });
+  await rm(oldDir, { recursive: true, force: true }).catch(() => undefined);
 }
 
 /**

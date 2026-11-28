@@ -646,6 +646,26 @@ export function errorContractSnapshotMissing(
   );
 }
 
+/** Replacing a snapshot failed after the old snapshot was moved aside, and moving it back failed too. */
+export function errorContractSnapshotReplaceFailed(args: {
+  readonly storageHash: string;
+  readonly dir: string;
+  readonly previousDir: string;
+  readonly cause: unknown;
+}): MigrationToolsError {
+  const reason = args.cause instanceof Error ? args.cause.message : String(args.cause);
+  return new MigrationToolsError(
+    'MIGRATION.CONTRACT_SNAPSHOT_REPLACE_FAILED',
+    'Contract snapshot could not be replaced',
+    {
+      why: `Replacing the contract snapshot for ${args.storageHash} at "${args.dir}" failed (${reason}), and the snapshot it was replacing could not be moved back. It is at "${args.previousDir}".`,
+      fix: `Run \`prisma contract emit\` again, which writes the snapshot, then delete "${args.previousDir}". Or move "${args.previousDir}" back to "${args.dir}".`,
+      meta: { storageHash: args.storageHash, dir: args.dir, previousDir: args.previousDir },
+      cause: args.cause,
+    },
+  );
+}
+
 export function errorContractSnapshotHashMismatch(
   storageHash: string,
   actualHash: string,
