@@ -125,7 +125,7 @@ Quick links to detailed subsystem specifications:
 **Authoring**
 
 - Contract authors update PSL or TypeScript builders
-- Extension packs contribute capability manifests and code hooks
+- Extension packs contribute operations, codecs and code hooks; they declare no capabilities
 
 **Planning**
 

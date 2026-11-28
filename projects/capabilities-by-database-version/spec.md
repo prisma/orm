@@ -8,7 +8,7 @@ An application states in its contract which capabilities it requires, and three 
 
 1. **The requirements describe the user's real environment.** The author writes the list of capabilities the contract requires, from the set a database version provides and the set a connection provides. A feature that needs PostgreSQL 17 is available to a project that requires 17's set and absent, at type-check, from a project that requires 16's.
 2. **A signed database provides them.** Signing checks the database against the contract's requirements before it writes the signature. Signing succeeds only if the database's version provides every database capability the contract requires. The signature is then the database's promise to satisfy the contract, and it is the only check of the database the client makes.
-3. **The assembled stack provides the rest.** The adapter and driver given to the client are checked against the contract's connection capabilities at compile time and when the client starts.
+3. **The assembled stack provides the rest.** The adapter and driver given to the client are checked against the contract's connection capabilities at compile time and when the client's runtime is created, on first use.
 
 Capabilities are dependencies, and the words follow dependency managers: a database version or a connection **provides** a capability, and a contract **requires** it.
 

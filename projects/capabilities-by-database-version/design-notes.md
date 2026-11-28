@@ -111,7 +111,7 @@ The runtime only compares the hashes in the contract with those in the database'
 The client checks the contract's `conn.` capabilities against what its driver and adapter declare, twice:
 
 - **At compile time.** A stack that does not provide them fails to type-check where the client is created.
-- **When the client is created.** The SQL runtime compares the keys in `contract.json` with what the stack declares, and warns as it warns about a signature that does not match.
+- **When the client's runtime is created,** on first use, as the signature is checked. The SQL runtime compares the keys in `contract.json` with what the stack declares, and warns as it warns about a signature that does not match.
 
 The runtime does not merge the stack's capabilities over the contract's. The contract's list is the list.
 
