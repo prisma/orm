@@ -50,7 +50,7 @@ if (contract.capabilities.sql?.returning === true) {
 return insertThenSelect(rows);
 ```
 
-The capability is **a key, not a code path** — gates are explicit, namespaced (`postgres.distinctOn`, not `distinctOn`), and live next to the consumption site, not buried in a target check. Family-instance views project the cross-cutting capability profile onto family-shaped surfaces so consumers see only the capabilities relevant to them — see [ADR 207](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md).
+The capability is **a key, not a code path** — gates are explicit, prefixed by who provides them (`db.distinctOn`, not `distinctOn`), and live next to the consumption site, not buried in a target check. Family-instance views project the cross-cutting capability profile onto family-shaped surfaces so consumers see only the capabilities relevant to them — see [ADR 207](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md).
 
 ## Reference implementations
 
@@ -83,7 +83,7 @@ The capability is **a key, not a code path** — gates are explicit, namespaced 
 
 ## Cautions / common mistakes
 
-- **Branching on target instead of consulting the capability.** `if (target === 'postgres')` and `if (capabilities.postgres.distinctOn)` look similar but are deeply different — the latter is honest about what the code depends on, the former is a target check. Every feature gate should name a capability, never a target.
+- **Branching on target instead of consulting the capability.** `if (target === 'postgres')` and `if (requiredCapabilities.db.distinctOn)` look similar but are deeply different — the latter is honest about what the code depends on, the former is a target check. Every feature gate should name a capability, never a target.
 - **Capabilities that name implementations rather than features.** `useCursor: true` is a configuration; `cursorBatching: true` is a capability. The first belongs on the adapter as an option; the second is a capability.
 - **Silent degradation without surfacing.** A capability gate that silently falls back without telling the caller is a footgun — operators discover the degradation only when results diverge. Surface degradation through a structured warning or guardrail.
-- **Capability keys without namespace.** `lateral` could mean a SQL feature or a Mongo aggregation stage. Namespacing (`postgres.distinctOn`, `sql.returning`) prevents collisions and makes the gate's scope explicit.
+- **Capability keys without a provider.** A key's prefix says who must provide it, `db.` the database or `conn.` the connection (`db.distinctOn`, `conn.interactiveTransactions`), so each side is checked by whoever can see it: signing checks the database, the client checks its connection.
