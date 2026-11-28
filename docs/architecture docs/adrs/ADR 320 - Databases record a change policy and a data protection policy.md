@@ -81,7 +81,7 @@ A database that records no policy takes the defaults: `change: ["migrate", "reco
 
 | Target | Where the policies are stored |
 | --- | --- |
-| PostgreSQL | The one row of `_prisma.config`, in its `policies` column ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)) |
+| PostgreSQL | The one row of `prisma.config`, in its `policies` column ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)) |
 | SQLite, MySQL, MariaDB | The application space's marker, under `meta.policies` |
 | MongoDB | The application space's marker document, under `meta.policies` |
 
@@ -120,7 +120,7 @@ Another process may change the policies while a command runs. The runner therefo
 | `db sign` | Needs `reconcile` | Not applicable: it changes no schema |
 | `migration plan --to <ref>` | Not applicable | Refuses to write a plan the ref's declared settings forbid |
 
-A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the marker to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database with no marker has no policy, so adopting an existing database with `db sign` and creating one with `db init` are never refused. On PostgreSQL the policies reach the commands through the application space's row of `_prisma.signatures`, so a database with no such row reads as having the default policies even when `_prisma.config` records others.
+A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the marker to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database with no marker has no policy, so adopting an existing database with `db sign` and creating one with `db init` are never refused. On PostgreSQL the policies reach the commands through the application space's row of `prisma.signatures`, so a database with no such row reads as having the default policies even when `prisma.config` records others.
 
 When a database's marker names a contract that is not in the migration graph, the error and the `migration status` warning give the one recovery its change policy permits ([ADR 307](ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)): `db update` where `reconcile` is permitted, otherwise authoring migrations that bring the database back onto the graph.
 
@@ -129,7 +129,7 @@ When a database's marker names a contract that is not in the migration graph, th
 - A ref file may carry `policies`, and every command that writes a ref keeps the fields it did not change ([ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)).
 - The framework owns the policies' stored form: its key, its parser, the comparison and the defaults. Targets write the value the framework gives them.
 - On SQLite, MySQL and MongoDB every marker write keeps the `meta` keys it does not own.
-- PostgreSQL has no `meta`. Its adapter hands the value stored in `_prisma.config` to the framework as the application record's `meta.policies`, so the framework reads every target the same way.
+- PostgreSQL has no `meta`. Its adapter hands the value stored in `prisma.config` to the framework as the application record's `meta.policies`, so the framework reads every target the same way.
 - MongoDB's guarded marker write is built from the framework's key and value lists, so it accepts exactly the stored values the framework would read as the checked policies.
 - [ADR 287](ADR%20287%20-%20Prisma%208%20has%20no%20db%20push%20to%20production.md)'s rule that production changes only through migrations becomes something a database states about itself and the tools enforce.
 - A refusal happens before the first operation on the user's schema runs. The command has by then brought Prisma's own tables up to date, which is the one thing a refused command may change; the policies are read from those tables, so that step comes first ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). A refusal cannot be answered: under `forbidden`, `--delete` and `--allow` do not permit the change. Only a statement that says the change loses nothing changes the outcome: `--rename`, and in `migration plan` `--convert`. A migration that copies the data elsewhere and then drops the original still drops it, and is still refused; dropping data from such a database takes a change to its policy first.

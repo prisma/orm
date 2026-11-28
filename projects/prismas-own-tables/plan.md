@@ -10,12 +10,12 @@ Seven slices, one pull request each, in this order. PostgreSQL comes first becau
 
 | Slice | State |
 | --- | --- |
-| 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename | Merged in [prisma/orm#31234](https://github.com/prisma/orm/pull/31234), together with slice 2, after prisma/orm#31203 |
+| 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema renamed to `prisma` | Merged in [prisma/orm#31234](https://github.com/prisma/orm/pull/31234), together with slice 2, after prisma/orm#31203 |
 | 2. PostgreSQL: split the marker into signatures and configuration | Merged into slice 1's branch by [prisma/orm#31242](https://github.com/prisma/orm/pull/31242), and into `main` with it |
 | 3. Commands read the policies from the database's configuration | Not started. Design with the operator first |
 | 4. Rename the concept from "marker" to "signature" | Not started |
 | 5. SQLite, MySQL, MariaDB and MongoDB | Not started |
-| 6. Prisma Studio reads the new names | [prisma/studio#1606](https://github.com/prisma/studio/pull/1606) merged on 2026-11-27 and released in Studio 0.36.0. Console (`prisma/pdp-control-plane`) then needs that Studio release |
+| 6. Prisma Studio reads the new names | [prisma/studio#1606](https://github.com/prisma/studio/pull/1606) merged on 2026-11-27 and released in Studio 0.36.0, which reads `_prisma`; a second Studio release reads `prisma`, and Console then needs that one (`prisma/pdp-control-plane`) then needs that Studio release |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
@@ -24,11 +24,11 @@ Seven slices, one pull request each, in this order. PostgreSQL comes first becau
 
 **Files.** [slices/1-postgres-own-space/spec.md](slices/1-postgres-own-space/spec.md).
 
-**Writes** the decision record "each target has a contract space for Prisma's own tables" and the one on the `_prisma` prefix, and updates the decision records on contract spaces and marker storage in place.
+**Writes** the decision record "each target has a contract space for Prisma's own tables" and the one on the `prisma` prefix, and updates the decision records on contract spaces and marker storage in place.
 
 ## Slice 2. PostgreSQL: split the marker into signatures and configuration
 
-**Outcome.** `_prisma.signatures` has one row per contract space: the hashes, when it was signed, the invariants. `_prisma.config` has one row per database: the change policy and the data protection policy. The columns nothing writes are gone. The decision record that says the marker may hold the contract's JSON is corrected in place. Policies are read from and written to `config` by every command that reads or writes them today: the PostgreSQL adapter reads `config` and hands the policies to the framework on the application space's record, as `meta.policies`, so the framework does not change in this slice.
+**Outcome.** `prisma.signatures` has one row per contract space: the hashes, when it was signed, the invariants. `prisma.config` has one row per database: the change policy and the data protection policy. The columns nothing writes are gone. The decision record that says the marker may hold the contract's JSON is corrected in place. Policies are read from and written to `config` by every command that reads or writes them today: the PostgreSQL adapter reads `config` and hands the policies to the framework on the application space's record, as `meta.policies`, so the framework does not change in this slice.
 
 **Files.** [slices/2-postgres-signatures-config/spec.md](slices/2-postgres-signatures-config/spec.md).
 
@@ -40,14 +40,14 @@ Seven slices, one pull request each, in this order. PostgreSQL comes first becau
 
 ## Slice 3. Commands read the policies from the database's configuration
 
-**Outcome.** The framework gets a database's policies through a channel of their own, not from a field on the application space's marker record. Each target says where it stores them: PostgreSQL in `_prisma.config`, the other targets in their marker's `meta.policies` until slice 5 moves them. A role that cannot see `_prisma.signatures` gets an error from a policy read instead of the defaults, and a refused read of `config` says it is the policies that could not be read, not "the contract marker". Commands that do not use the policies, such as `db verify`, stop reading them, so they no longer need SELECT on `_prisma.config`. Messages about the policies name where they are recorded: the corrupt-policies message, and the refusals (`MIGRATION.CHANGE_POLICY_FORBIDS` says "The marker records change: migrate" today).
+**Outcome.** The framework gets a database's policies through a channel of their own, not from a field on the application space's marker record. Each target says where it stores them: PostgreSQL in `prisma.config`, the other targets in their marker's `meta.policies` until slice 5 moves them. A role that cannot see `prisma.signatures` gets an error from a policy read instead of the defaults, and a refused read of `config` says it is the policies that could not be read, not "the contract marker". Commands that do not use the policies, such as `db verify`, stop reading them, so they no longer need SELECT on `prisma.config`. Messages about the policies name where they are recorded: the corrupt-policies message, and the refusals (`MIGRATION.CHANGE_POLICY_FORBIDS` says "The marker records change: migrate" today).
 
 **Why.** Slice 2 keeps the framework unchanged by having the PostgreSQL adapter present the `config` row as `meta.policies` on the application record. That field no longer exists in the database, the framework's messages name it, and slice 5 would have every target present the same made-up field.
 
 **Starts with design, with the operator.** It changes framework interfaces: how commands, the runner's check under its lock and the sign path read the policies, and how the corrupt-policies error names its table. One option was sketched in slice 2's discussion: a family method that returns the recorded policies, which `databasePoliciesOf` and its callers read instead of the marker. Read ADR 320 and ADR 021 before proposing anything.
 
 **Also in this slice.**
-- A database with no application row reads as having the default policies on PostgreSQL, even when `_prisma.config` records others, because the policies reach the framework on that row. With their own channel, the `config` row is read whatever the signatures hold.
+- A database with no application row reads as having the default policies on PostgreSQL, even when `prisma.config` records others, because the policies reach the framework on that row. With their own channel, the `config` row is read whatever the signatures hold.
 - The `config` row gets one writer. Today the adapter and the runner each write it, the runner by raw SQL, and two names that serve only that (`RECORD_DATABASE_POLICIES_SQL`, `RELEASE_CANDIDATE_MARKER_TABLE`) are exports of the published `@prisma/orm-target-postgres`. Remove them, recorded as an API break.
 
 **Order.** After slice 2, and before `8.0.0`: it changes interfaces a target author implements, and the corrupt-policies message would otherwise ship naming a field PostgreSQL does not have. Before slice 4 if their files overlap.
@@ -60,17 +60,17 @@ Seven slices, one pull request each, in this order. PostgreSQL comes first becau
 
 **Records for renamed codes.** A CI check (GA compatibility project 5) fails when an error code the last release could raise is gone, unless a record names it, its reason and its replacement. Each renamed `CONTRACT.MARKER_*` code gets such a record.
 
-**Rides along.** The temporary names `prisma_swap…` become `_prisma_swap…`, and the query aliases `__prisma_…` move to one underscore. Nothing stored changes.
+**Rides along.** The query aliases `__prisma_…` become `prisma_…`; the temporary names `prisma_swap…` already follow the rule. Nothing stored changes.
 
 ## Slice 5. SQLite, MySQL, MariaDB and MongoDB
 
-**Outcome.** Each target carries its own `_prisma` space and uses `_prisma_signatures`, `_prisma_config` and `_prisma_ledger`. MongoDB's `_prisma_migrations` collection is no longer used; its documents are moved. The decision record on MongoDB's migration state is updated in place.
+**Outcome.** Each target carries its own `_prisma` space and uses `prisma_signatures`, `prisma_config` and `prisma_ledger`, and drops `_prisma_marker` and `_prisma_ledger` after moving their rows. Each first migration checks what it finds before adopting a table of those names, so a user's own `prisma_config` stops the command. MongoDB's `_prisma_migrations` collection is no longer used; its documents are moved. The decision record on MongoDB's migration state is updated in place.
 
 **Known before starting.** MySQL's and MongoDB's runners check every space's schema, and their introspection hides Prisma's own tables by name, so the `_prisma` contract would fail its own check until that filter changes. SQLite changed a column default at `rc.15`, so its first migration accepts both. These targets are at Early Access; one that cannot be finished before `8.0.0` gets a ticket that stands alone.
 
 ## Slice 6. Prisma Studio reads the new names
 
-**Outcome.** Studio's Migrations view reads `_prisma.ledger` and `_prisma.contract`, and falls back to `prisma_contract` for a database not yet brought up to date. Its queries are in `data/migrations.ts` in prisma/studio. A pull request there. It is safe to release at any time, and must be released before the ORM release that renames the schema.
+**Outcome.** Studio's Migrations view reads `prisma.ledger` and `prisma.contract`, and falls back to `prisma_contract` for a database not yet brought up to date. Its queries are in `data/migrations.ts` in prisma/studio. A pull request there. It is safe to release at any time, and must be released before the ORM release that renames the schema.
 
 **Also.** Console (`prisma/pdp-control-plane`) reads the same tables through Studio's `readRecordedSchema` (`packages/interactors/src/database/getRecordedDatabaseSchema.ts`), so it needs the Studio release that contains this change before that ORM release ships. The upgrade instructions' line about updating Studio names the Studio version once it is published.
 

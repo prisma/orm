@@ -3,7 +3,7 @@
 **Status:** Proposed
 **Date:** 2026-11-27
 **Domain:** Migration System, Adapters & Targets
-**Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `_prisma.config`). Each is updated in place. On PostgreSQL the marker is split into `_prisma.signatures` and `_prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Marker%20Evolution.md).
+**Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the marker is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Marker%20Evolution.md).
 
 ## At a glance
 
@@ -14,7 +14,7 @@ pnpm add @prisma/orm-postgres@latest
 prisma db migrate
 ```
 
-Before `db migrate` reads anything, it brings Prisma's own tables to the form the installed release expects. On a database created by a release candidate that means renaming the schema `prisma_contract` to `_prisma`. On a new database it means creating the tables. On a database already up to date it means reading one row. The user writes nothing and is asked nothing, and these tables are not listed among the user's own migrations. When the step changed something, the command says so in one line. It does not list what it did: the runner's result does not say which operations ran, and adding that to a framework type was not worth it for a line that appears once per database. The upgrade instructions say that the first such command renames the schema.
+Before `db migrate` reads anything, it brings Prisma's own tables to the form the installed release expects. On a database created by a release candidate that means renaming the schema `prisma_contract` to `prisma`. On a new database it means creating the tables. On a database already up to date it means reading one row. The user writes nothing and is asked nothing, and these tables are not listed among the user's own migrations. When the step changed something, the command says so in one line. It does not list what it did: the runner's result does not say which operations ran, and adding that to a framework type was not worth it for a line that appears once per database. The upgrade instructions say that the first such command renames the schema.
 
 The tables are a contract space, named `_prisma`, that the target package carries: a contract and migrations in the same form an application's or an extension's have. This record calls it the Prisma space.
 
@@ -30,11 +30,11 @@ From `8.0.0` the compatibility policy promises that no upgrade within Prisma 8 f
 
 An extension such as pgvector holds a contract and migration folders in its package and carries them on its descriptor in a `contractSpace` field ([ADR 212](ADR%20212%20-%20Contract%20spaces.md)). A target package does the same for Prisma's own tables, with the same `contractSpace` field on the target's control descriptor. The contract is emitted and the migrations are written with the same commands and in the same file formats. One thing differs in the layout: the config used to emit them sits in the target's adapter package, because a config names an adapter and the adapter depends on the target.
 
-The space's name is `_prisma` on every target. The framework holds that name as a constant, with one function that answers "is this the Prisma space", and everything that treats the space differently asks that function. No extension or application can declare a space of that name: the code that builds the list of spaces refuses any name that is not a valid folder name, which begins with a letter. That check is what refuses it today; nothing about the space depends on it, since the space never comes from the user's repository. A user's contract declaring a PostgreSQL namespace named `_prisma` is not yet refused.
+The space's name is `_prisma` on every target. The framework holds that name as a constant, with one function that answers "is this the Prisma space", and everything that treats the space differently asks that function. No extension or application can declare a space of that name: the code that builds the list of spaces refuses any name that is not a valid folder name, which begins with a letter. That check is what refuses it today; nothing about the space depends on it, since the space never comes from the user's repository. A user's contract declaring a PostgreSQL namespace named `prisma` is not yet refused.
 
 Each target has its own contract and migrations, in its own database's terms. The framework has no say in what a target stores or what it calls it, because the target also writes the queries against it.
 
-The space's own row in the marker table (`_prisma.signatures` on PostgreSQL) records the hash of its contract, which says which form the tables are in, and the invariants its migrations provided. No version number is needed. Its migrations leave ledger rows like any other space's.
+The space's own row in the marker table (`prisma.signatures` on PostgreSQL) records the hash of its contract, which says which form the tables are in, and the invariants its migrations provided. No version number is needed. Its migrations leave ledger rows like any other space's.
 
 ### It is applied in a first phase, from the installed package
 
@@ -52,7 +52,7 @@ Three things differ from an extension's space:
 - **It is applied before anything is read.** Every command reads the rows of all spaces and the policies before the runner starts, and plans from what it read. A migration of these tables that ran inside the same runner call would move the rows after the plans were made.
 - **It is not part of the list of spaces built from the repository.** So no command lists it and no folder under `migrations/` is written for it. The checks for rows of undeclared spaces count it as declared. `migration log` does not show its ledger rows; a user can read them in the table.
 
-The phase is run by the control client, the programmatic interface the commands are built on, so a program that uses the client gets it too. Code that reaches the runner or the sign path without the client does not, so a program that does that calls `bringPrismaSpaceUpToDate` on the client first. On PostgreSQL such a caller is refused before anything runs when the tables do not exist in `_prisma`, which includes a database still in a release candidate's schema, with `MIGRATION.PRISMA_TABLES_MISSING`. A caller whose tables exist but are at an older contract of the space is not refused; it runs against tables that lack only what later releases added.
+The phase is run by the control client, the programmatic interface the commands are built on, so a program that uses the client gets it too. Code that reaches the runner or the sign path without the client does not, so a program that does that calls `bringPrismaSpaceUpToDate` on the client first. On PostgreSQL such a caller is refused before anything runs when the tables do not exist in `prisma`, which includes a database still in a release candidate's schema, with `MIGRATION.PRISMA_TABLES_MISSING`. A caller whose tables exist but are at an older contract of the space is not refused; it runs against tables that lack only what later releases added.
 
 ### The phase commits before the command's own checks
 
@@ -70,7 +70,7 @@ If the user's migration fails after the phase, Prisma's own tables stay up to da
 
 Application instances on an earlier release keep reading these tables while a deploy is in progress, and a team may roll a release back. So within a major, a migration of this space after the first adds columns, tables or rows and changes nothing that exists. A test in the target package checks it. A change that is not an addition goes into the next major's migrations and is applied the same way.
 
-One thing must stay fixed for longer than a major: where a release finds the space's own row. Every release reads it from the marker table, through its columns, before it knows which form the tables are in. A later major that moved that table or removed one of those columns would make every earlier release see no row and plan from an empty database. So the marker table and the columns a release reads keep their place and form in every later major. On PostgreSQL that is `_prisma.signatures` with `space`, `core_hash`, `profile_hash` and `invariants`, fixed from `8.0.0`. The release candidates' single `marker` table, which also held the policies, was split into `signatures` and `config` before `8.0.0` for that reason: after it, the split could never have been made.
+One thing must stay fixed for longer than a major: where a release finds the space's own row. Every release reads it from the marker table, through its columns, before it knows which form the tables are in. A later major that moved that table or removed one of those columns would make every earlier release see no row and plan from an empty database. So the marker table and the columns a release reads keep their place and form in every later major. On PostgreSQL that is `prisma.signatures` with `space`, `core_hash`, `profile_hash` and `invariants`, fixed from `8.0.0`. The release candidates' single `marker` table, which also held the policies, was split into `signatures` and `config` before `8.0.0` for that reason: after it, the split could never have been made.
 
 The migrating role must own the schema and its tables, since a later migration that adds a column needs ownership of the table. The first migration checks that before it renames, and a later migration that alters a table checks it in its own precheck, so the role gets a message with the statement that fixes it rather than a database error.
 
@@ -92,14 +92,14 @@ Every database from `8.0.0` on says which form its tables are in. A database set
 On PostgreSQL the first migration:
 
 1. Checks the release candidate's tables, where they exist, for the expected columns. A database from before the release candidates can have these tables in an older form; the command then stops and names the table. Those forms are not migrated.
-2. Renames the schema `prisma_contract` to `_prisma` ([ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20_prisma.md)). `ALTER SCHEMA … RENAME` changes only the catalogue, so it is instant at any size.
+2. Renames the schema `prisma_contract` to `prisma` ([ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20prisma.md)). `ALTER SCHEMA … RENAME` changes only the catalogue, so it is instant at any size.
 3. Creates the schema and each table that is missing: `signatures`, `config`, `ledger` and `contract`.
 4. Moves the release candidate's `marker` rows into `signatures`, moves the application row's policies into `config`, and drops `marker`. The three happen together or not at all, and are skipped once `marker` is gone.
 5. Checks the result.
 
-More cases stop it without changing anything, each checked on its own with a message that gives the statement that fixes it: the role does not have the privileges of the owner of `prisma_contract` or of one of its tables; the role may not create schemas in the database, which PostgreSQL requires for a rename; `_prisma` already exists and holds anything, so it is not clear which schema to keep; `_prisma` exists and is empty but owned by another role. An empty `_prisma` the role owns is dropped, and the rename goes ahead.
+More cases stop it without changing anything, each checked on its own with a message that gives the statement that fixes it: the role does not have the privileges of the owner of `prisma_contract` or of one of its tables; the role may not create schemas in the database, which PostgreSQL requires for a rename; `prisma` already exists and holds anything, so it is not clear which schema to keep (a user's own schema named `prisma` stops here, and the user renames it); `prisma` exists and is empty but owned by another role. An empty `prisma` the role owns is dropped, and the rename goes ahead.
 
-A user's own `_prisma.signatures` that lacks the columns Prisma reads is treated as no row, so the first migration's checks run and stop the command with a message that names the table. A command that only reads gets the database's own error in that case.
+A user's own `prisma.signatures` that lacks the columns Prisma reads is treated as no row, so the first migration's checks run and stop the command with a message that names the table. A command that only reads gets the database's own error in that case.
 
 The text of a failed check is part of the migration's hash, so it carries no address. The command-line error around it gives the address of the upgrade instructions.
 
