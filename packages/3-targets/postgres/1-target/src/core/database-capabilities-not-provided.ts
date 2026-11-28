@@ -102,13 +102,13 @@ function findingsOf(
   table: CapabilitiesByVersion,
   serverVersionNumber: number | undefined,
 ): readonly DatabaseCapabilitiesNotProvidedFinding[] {
-  if (serverVersionNumber === undefined) {
-    return [{ kind: 'version-not-read', versionQuery: POSTGRES_VERSION_QUERY }];
-  }
-  return [
-    versionFinding(required, table, serverVersionNumber),
-    unrecognizedFinding(required, table),
-  ].filter((finding) => finding !== undefined);
+  const versionFindingOrNotRead: DatabaseCapabilitiesNotProvidedFinding | undefined =
+    serverVersionNumber === undefined
+      ? { kind: 'version-not-read', versionQuery: POSTGRES_VERSION_QUERY }
+      : versionFinding(required, table, serverVersionNumber);
+  return [versionFindingOrNotRead, unrecognizedFinding(required, table)].filter(
+    (finding) => finding !== undefined,
+  );
 }
 
 /**

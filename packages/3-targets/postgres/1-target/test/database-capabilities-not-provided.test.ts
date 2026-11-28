@@ -107,10 +107,13 @@ describe('what a PostgreSQL database does not provide of what a contract require
     });
   });
 
-  it('is only a version that could not be read when the server’s version is unknown', () => {
+  it('reports the capabilities no row provides beside a version that could not be read, since they do not depend on the version', () => {
     expect(notProvidedOn(undefined, { db: { someNewThing: true } })).toEqual({
       database: 'PostgreSQL',
-      findings: [{ kind: 'version-not-read', versionQuery: 'SHOW server_version_num' }],
+      findings: [
+        { kind: 'version-not-read', versionQuery: 'SHOW server_version_num' },
+        { kind: 'unrecognized-capabilities', capabilities: ['db.someNewThing'] },
+      ],
     });
   });
 

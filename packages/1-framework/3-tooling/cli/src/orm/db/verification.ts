@@ -176,7 +176,8 @@ export function databaseRefusedInRun(
 /** Why no space in a refused run gets advice that would change the database, naming whose contract the database does not provide for. */
 export function databaseRefusedWhy(requiredBy: 'its contract' | 'another space'): string {
   const contract = requiredBy === 'its contract' ? 'the contract' : 'the contract of another space';
-  return `\`db update\`, \`db init\` and \`db migrate\` refuse this database until it provides what ${contract} requires.`;
+  const message = requiredBy === 'its contract' ? 'the message' : 'the message of that space';
+  return `\`db update\`, \`db init\` and \`db migrate\` refuse this database until it or ${contract} is changed as ${message} says.`;
 }
 
 export function issueNodes(
@@ -280,7 +281,7 @@ export type SchemaDriftRecovery =
  * contract to describe the database is offered when some issue is not one the database may only
  * have stored in its own form, or there is none.
  * A run in which the database is refused gets no action for any space: `db update`, `db init` and
- * `db migrate` refuse the database until it provides what the contracts require.
+ * `db migrate` refuse the database until it or the contract is changed as the refusal says.
  */
 export function schemaDriftNextActions(inputs: {
   readonly verb: 'sign' | 'verify';

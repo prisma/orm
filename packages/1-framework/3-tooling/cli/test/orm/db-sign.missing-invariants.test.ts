@@ -200,7 +200,7 @@ describe('db sign refusing a space whose database also does not provide what its
       code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
       severity: 'error',
       summary: 'Space "pgvector" requires invariants its marker does not record',
-      why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until it provides what the contract requires.`,
+      why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until it or the contract is changed as the message says.`,
       nextActions: [],
       meta: { space: 'pgvector', missingInvariants: [INSTALL_VECTOR] },
     });
@@ -258,7 +258,7 @@ describe('db sign refusing a space that lacks invariants beside another space wh
         code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
         severity: 'error',
         summary: 'Space "pgvector" requires invariants its marker does not record',
-        why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until it provides what the contract of another space requires.`,
+        why: `The head ref of space "pgvector" requires the invariant "${INSTALL_VECTOR}", which the database marker does not record. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space. \`db update\`, \`db init\` and \`db migrate\` refuse this database until it or the contract of another space is changed as the message of that space says.`,
         nextActions: [],
         meta: { space: 'pgvector', missingInvariants: [INSTALL_VECTOR] },
       },
