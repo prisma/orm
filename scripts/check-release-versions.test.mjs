@@ -48,7 +48,7 @@ describe('versionChangesReport', () => {
         '  @prisma/orm-mysql: committed 8.1.0-ea.0, planned 8.1.0',
         'A release publishes only the versions its commit holds.',
         'If this is a release pull request before it merges: run node scripts/set-version.ts 8.1.0 and pnpm install --lockfile-only on its branch, and commit the result.',
-        'If the release pull request has merged: open a pull request that runs node scripts/set-version.ts 8.1.0 and pnpm install --lockfile-only and commits the result, merge it, then run the Publish to npm workflow by hand from main with dist-tag=latest and dry-run=false.',
+        'If the release pull request has merged: run node scripts/set-version.ts 8.1.0 and pnpm install --lockfile-only on a new branch, open a pull request with the result, merge it, then run the Publish to npm workflow by hand from main with dist-tag=latest and dry-run=false.',
         'If this branch is not a release, and this is a dry run to check the release tooling: run the dry run with dist-tag=beta, which skips this check.',
       ].join('\n'),
     );
