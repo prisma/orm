@@ -1265,6 +1265,16 @@
   },
   {
     "app": "prisma-8-demo-mariadb",
+    "file": "src/raw/create-event.ts",
+    "line": 1,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mariadb/relational-core/expression' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards relational-core/expression; the upgrade instructions change an import of param to the facade’s runtime, which re-exports it."
+  },
+  {
+    "app": "prisma-8-demo-mariadb",
     "file": "test/database.ts",
     "line": 2,
     "code": "TS2307",
@@ -1272,6 +1282,16 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "The facade no longer forwards @prisma/orm-mariadb/driver/control; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
+  },
+  {
+    "app": "prisma-8-demo-mysql",
+    "file": "src/raw/create-event.ts",
+    "line": 1,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/orm-mysql/relational-core/expression' or its corresponding type declarations.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The facade no longer forwards relational-core/expression; the upgrade instructions change an import of param to the facade’s runtime, which re-exports it."
   },
   {
     "app": "prisma-8-demo-mysql",

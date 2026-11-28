@@ -1,4 +1,4 @@
-import { param } from '@prisma/orm-mysql/relational-core/expression';
+import { param } from '@prisma/orm-mysql/runtime';
 import type { Db } from '../prisma/db';
 
 export interface NewEvent {

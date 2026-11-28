@@ -197,7 +197,8 @@ describe('the Postgres facade alongside its platform shells', () => {
         ['orm-client', '@prisma/orm-family-sql/orm-client', 'orm'],
         ['builder/runtime', '@prisma/orm-family-sql/builder/runtime', 'sql'],
         ['family-runtime', '@prisma/orm-family-sql/runtime', 'withTransaction'],
-        ['relational-core/expression', '@prisma/orm-family-sql/relational-core/expression', 'param'],
+        ['runtime', '@prisma/orm-family-sql/relational-core/expression', 'param'],
+        ['runtime', '@prisma/orm-framework/utils/structured-error', 'isStructuredError'],
         ['family/control', '@prisma/orm-family-sql/family/control', 'default'],
         ['components/runtime', '@prisma/orm-framework/components/runtime', 'AsyncIterableResult'],
       ];
