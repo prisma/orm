@@ -221,6 +221,8 @@ async function run({
   onRegistry = Object.keys(released),
   skills = {},
   withoutDist = [],
+  versions = {},
+  downloaded = [],
 }) {
   const root = folder();
   const stdout = output();
@@ -232,8 +234,10 @@ async function run({
     stderr,
     findRelease: async () => ({ version: '8.0.0-rc.3', tag: 'v8.0.0-rc.3' }),
     fetchTag: () => {},
-    packagesAt: () => Object.keys(released),
-    download: async (name, _version, dir) => {
+    packagesAt: () =>
+      Object.keys(released).map((name) => ({ name, version: versions[name] ?? '8.0.0-rc.3' })),
+    download: async (name, version, dir) => {
+      downloaded.push(`${name}@${version}`);
       if (!onRegistry.includes(name)) return false;
       if (withoutDist.includes(name)) {
         mkdirSync(join(dir, 'package'), { recursive: true });
@@ -272,6 +276,18 @@ describe('main', () => {
       result.stdout,
       /1 error codes appear in the published code of the last release 8\.0\.0-rc\.3, and 1 in this build's/,
     );
+  });
+
+  it('downloads each package at the version it was published at in the release', async () => {
+    const downloaded = [];
+    const result = await run({
+      released: { '@prisma/orm-a': '"ORM.KEPT"', '@prisma/orm-b': '"ORM.OTHER"' },
+      current: { '@prisma/orm-a': '"ORM.KEPT"', '@prisma/orm-b': '"ORM.OTHER"' },
+      versions: { '@prisma/orm-b': '8.0.1-ea.0' },
+      downloaded,
+    });
+    strictEqual(result.exitCode, 0, result.stdout + result.stderr);
+    deepStrictEqual(downloaded, ['@prisma/orm-a@8.0.0-rc.3', '@prisma/orm-b@8.0.1-ea.0']);
   });
 
   it('passes when a code moves from one package to another', async () => {
