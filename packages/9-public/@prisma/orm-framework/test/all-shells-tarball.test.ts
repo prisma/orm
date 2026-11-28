@@ -27,7 +27,6 @@ const uncoveredElsewhere = [
   '@prisma/orm-mariadb',
   '@prisma/orm-mongo',
   '@prisma/orm-extension-postgis',
-  '@prisma/orm-extension-paradedb',
   '@prisma/orm-extension-supabase',
   '@prisma/orm-extension-arktype-json',
   '@prisma/orm-extension-middleware-cache',
@@ -61,7 +60,6 @@ const extensionPackages = [...publicShells]
 const statingTypeModules: readonly string[] = [
   '@prisma/orm-extension-postgis',
   '@prisma/orm-extension-pgvector',
-  '@prisma/orm-extension-paradedb',
   '@prisma/orm-postgres-contrib',
   '@prisma/orm-extension-arktype-json',
 ];

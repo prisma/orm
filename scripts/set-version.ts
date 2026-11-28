@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { planWorkspace, releaseOfRootVersion } from './release-plan-workspace.ts';
+import { planWorkspace } from './release-plan-workspace.ts';
 import {
   manifestFollowingRootVersion,
   restampExtensionVersion,
@@ -57,14 +57,13 @@ let updatedCount = 0;
 // version everywhere, as it always was. Private packages, examples, apps and the root follow the
 // root version, so a single read of the root `package.json` still says which release this is.
 const plan = planWorkspace(rootDir, version);
-const { line } = releaseOfRootVersion(version);
 const published = new Set(Object.keys(plan));
 
 for (const pkg of workspacePackages) {
   const packageJsonPath = path.join(pkg.path, 'package.json');
   const content = await fs.readFile(packageJsonPath, 'utf-8');
   const packageJson: PackageJson = JSON.parse(content);
-  rewriteManifestByPlan(packageJson, { version, line, plan });
+  rewriteManifestByPlan(packageJson, { version, plan });
   await fs.writeFile(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
 
   console.log(`Updated ${pkg.name} to ${packageJson.version}`);
@@ -92,7 +91,6 @@ for (const manifestPath of trackedManifests) {
   packageJson.version = version;
   rewriteWorkspaceDepsByPlan(packageJson, {
     rootVersion: version,
-    line,
     published,
     ranges: undefined,
   });

@@ -1,13 +1,19 @@
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ownVersionsAlreadyPublished, releaseTagsFor } from './publish-packages-utils.mjs';
+import {
+  parseVersion,
+  type ReleasePlan,
+  rootVersionOfRelease,
+} from '../packages/0-shared/publish-surface/src/release-plan.ts';
+import { releaseTagsFor } from './publish-packages-utils.mjs';
 import {
   formatPlanTable,
+  PUBLISHED_DIR,
   planWorkspace,
   planWorkspaceThrough,
   readPublishedManifests,
@@ -98,9 +104,10 @@ describe('the plan for the root version', () => {
   });
 });
 
-/** A copy of the published manifests, at the paths the plan reads them from. */
+/** A copy of the root manifest and the published manifests, at the paths the plan reads them from. */
 function scratchWorkspace(): string {
   const dir = mkdtempSync(join(tmpdir(), 'release-plan-dry-run-'));
+  writeFileSync(join(dir, 'package.json'), readFileSync(join(rootDir, 'package.json'), 'utf-8'));
   for (const rel of readPublishedManifests(rootDir).keys()) {
     mkdirSync(join(dir, rel), { recursive: true });
     writeFileSync(
@@ -113,12 +120,20 @@ function scratchWorkspace(): string {
 
 /** What `set-version <version>` writes into each published manifest of `dir`. */
 function setVersion(dir: string, version: string): void {
-  const plan = planWorkspace(dir, version);
-  const { line } = releaseOfRootVersion(version);
+  writeVersions(dir, version, planWorkspace(dir, version));
+}
+
+/** A copy stamped at `version` from `plan`, as a tree on that release holds it. */
+function writeVersions(dir: string, version: string, plan: ReleasePlan): void {
+  const rootPath = join(dir, 'package.json');
+  writeFileSync(
+    rootPath,
+    `${JSON.stringify({ ...JSON.parse(readFileSync(rootPath, 'utf-8')), version }, null, 2)}\n`,
+  );
   for (const rel of readPublishedManifests(dir).keys()) {
     const path = join(dir, rel, 'package.json');
     const manifest = JSON.parse(readFileSync(path, 'utf-8'));
-    rewriteManifestByPlan(manifest, { version, line, plan });
+    rewriteManifestByPlan(manifest, { version, plan });
     writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`);
   }
 }
@@ -141,6 +156,21 @@ function packed(dir: string): Record<string, { version: string; ranges: Record<s
 }
 
 describe('a dry run of set-version and the publish planning on a copy of the manifests', () => {
+  it('passes over a folder of published packages that has no package.json, as a removed package leaves its ignored build output', () => {
+    const dir = scratchWorkspace();
+    try {
+      mkdirSync(join(dir, PUBLISHED_DIR, 'orm-removed-package', 'node_modules'), {
+        recursive: true,
+      });
+      assert.deepEqual(
+        [...readPublishedManifests(dir).keys()],
+        [...readPublishedManifests(rootDir).keys()],
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('leaves every manifest byte for byte as it is for the root version', () => {
     const dir = scratchWorkspace();
     try {
@@ -157,31 +187,77 @@ describe('a dry run of set-version and the publish planning on a copy of the man
     }
   });
 
-  it('plans 8.0.1 and 8.1.0 from trees stamped at 8.0.1 and 8.1.0 as it does from the release candidates, and marks what is not republished only for a later release', () => {
+  for (const [releases, devVersion] of [
+    [[], '8.0.1-dev.3'],
+    [['8.0.1'], '8.1.0-dev.3'],
+    [['8.0.1', '8.1.0'], '8.2.0-dev.3'],
+  ] as const) {
+    it(`writes every package at ${devVersion}, naming each other at it, and tags it dev${releases.length === 0 ? '' : `, after ${releases.join(' and ')}`}`, () => {
+      const dir = scratchWorkspace();
+      try {
+        for (const release of releases) setVersion(dir, release);
+        setVersion(dir, devVersion);
+        const written = packed(dir);
+        for (const [name, { version, ranges }] of Object.entries(written)) {
+          assert.equal(version, devVersion, name);
+          for (const [named, range] of Object.entries(ranges)) {
+            assert.equal(range, devVersion, `${name} names ${named}`);
+          }
+        }
+        const tags = releaseTagsFor({
+          rootDir: dir,
+          rootVersion: devVersion,
+          names: Object.keys(written),
+          publishedVersions: () => [],
+        });
+        assert.deepEqual(new Set(tags.values()), new Set(['dev']));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it('plans 8.0.1 and 8.1.0 from trees stamped at 8.0.1 and 8.1.0 as it does from the release candidates', () => {
     const dir = scratchWorkspace();
     try {
       setVersion(dir, '8.0.1');
-      const fromStamped = planWorkspaceThrough(dir, '8.1.0');
-      assert.deepEqual(fromStamped, planWorkspaceThrough(rootDir, '8.1.0'));
-      assert.equal(fromStamped.previous['@prisma/orm-extension-paradedb'], '0.18.0');
+      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
       assert.deepEqual(planWorkspaceThrough(dir, '8.0.1'), planWorkspaceThrough(rootDir, '8.0.1'));
       setVersion(dir, '8.1.0');
-      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), {
-        plan: planWorkspaceThrough(rootDir, '8.1.0').plan,
-        previous: {},
-      });
+      assert.deepEqual(planWorkspaceThrough(dir, '8.1.0'), planWorkspaceThrough(rootDir, '8.1.0'));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('writes and tags what the printed plans for 8.0.1 and then 8.1.0 say, and skips what is already published', () => {
+  it('reads the release line from the root version, not from the first published package, which may be below GA', () => {
+    const { release } = releaseOfRootVersion(rootVersion);
+    const later = rootVersionOfRelease({ major: release.major, minor: release.minor + 1 });
+    const target = rootVersionOfRelease({ major: release.major, minor: release.minor + 2 });
+    const plan = planWorkspaceThrough(rootDir, later);
+    const dir = scratchWorkspace();
+    try {
+      writeVersions(dir, later, plan);
+      const belowGa = [...readPublishedManifests(dir)].find(
+        ([, manifest]) => parseVersion(manifest.version).level !== undefined,
+      );
+      assert.ok(
+        belowGa,
+        `no package is below GA at ${later}, so no published package can sort first with a version that is not a root version. That case can no longer happen, so delete this test`,
+      );
+      renameSync(join(dir, belowGa[0]), join(dir, PUBLISHED_DIR, 'aaa-below-ga'));
+      assert.deepEqual(planWorkspaceThrough(dir, target), planWorkspaceThrough(rootDir, target));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('writes and tags what the printed plans for 8.0.1 and then 8.1.0 say', () => {
     const dir = scratchWorkspace();
     try {
       for (const version of ['8.0.1', '8.1.0']) {
-        const published = packed(dir);
         setVersion(dir, version);
-        const { plan } = planWorkspaceThrough(rootDir, version);
+        const plan = planWorkspaceThrough(rootDir, version);
         const written = packed(dir);
         assert.deepEqual(
           written,
@@ -202,17 +278,6 @@ describe('a dry run of set-version and the publish planning on a copy of the man
         assert.deepEqual(
           Object.fromEntries(tags),
           Object.fromEntries(Object.entries(plan).map(([name, planned]) => [name, planned.tag])),
-          version,
-        );
-        const skipped = ownVersionsAlreadyPublished({
-          dryRun: false,
-          rootVersion: version,
-          packages: Object.entries(written).map(([name, { version: v }]) => ({ name, version: v })),
-          publishedVersions: (name: string) => [published[name]?.version ?? ''],
-        });
-        assert.deepEqual(
-          skipped,
-          version === '8.1.0' ? ['@prisma/orm-extension-paradedb'] : [],
           version,
         );
       }
