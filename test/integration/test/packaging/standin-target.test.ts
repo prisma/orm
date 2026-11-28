@@ -15,6 +15,7 @@ import { publicShells, type ShellName } from '@internal/publish-surface/shells';
 import { installShells, type PackedShell, packShell } from '@repo/tsdown/shell-testkit';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { importDefinePrismaConfigFromEngine } from '../utils/engine-config-import';
 import { generatedImportProblems, importedModules } from './generated-imports';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -155,6 +156,7 @@ function createInitApplication(dir: string, packed: readonly PackedShell[]): App
     '--yes',
     '--skip-install',
   ]);
+  importDefinePrismaConfigFromEngine(dir);
   writeFileSync(join(dir, 'src', 'contract-is-typed.ts'), CONTRACT_IS_TYPED);
   return applicationIn(dir, { extensionPackages: [] });
 }

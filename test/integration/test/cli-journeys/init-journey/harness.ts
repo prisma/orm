@@ -473,10 +473,11 @@ function rewritePackageJsonForTarballs(dir: string, cell: CellId, tarballs: Pack
   const facadeTarball = requireTarball(tarballs, facade);
 
   // `@prisma/orm-toolchain` is what the project's `prisma` command
-  // (`PROJECT_CLI_FILE`) runs the CLI from. `@prisma/cli-engine` is the
-  // scaffolded prisma.config.ts's definePrismaConfig import, installed from the registry exactly as
-  // `init`'s own install would. Must be an engine that has that export
-  // (0.2.0+), and should track what the workspace pins.
+  // (`PROJECT_CLI_FILE`) runs the CLI from. `@prisma/cli-engine` stands in
+  // for the published `prisma` package, which brings the engine and
+  // re-exports its definePrismaConfig as `prisma/config`; the journey points
+  // the scaffolded config at the engine after init. Must be an engine that
+  // has that export (0.2.0+), and should track what the workspace pins.
   pkg.devDependencies = {
     ...(pkg.devDependencies ?? {}),
     '@prisma/cli-engine': '0.9.0',
