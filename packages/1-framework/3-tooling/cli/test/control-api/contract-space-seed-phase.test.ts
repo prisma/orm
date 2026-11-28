@@ -112,10 +112,7 @@ describe('runContractSpaceSeedPhase', () => {
     expect(record.newMigrationDirs).toEqual([]);
   });
 
-  it('leaves the store snapshot untouched (write-if-absent) when descriptor hash matches on-disk head', async () => {
-    // Pre-write the store entry at HASH_A. The seed phase re-emits
-    // `refs/head.json` unconditionally, but the store's write-if-absent
-    // semantics mean an already-populated hash directory is left as-is.
+  it('leaves the store snapshot untouched when it already holds the descriptor contract', async () => {
     await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
       contract: makeContract(HASH_A, { v: 1 }),
       contractDts: '// first write\n',

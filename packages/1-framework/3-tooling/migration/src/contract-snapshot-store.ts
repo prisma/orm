@@ -163,7 +163,7 @@ export function contractSnapshotFiles(input: ContractSnapshotInput): {
 }
 
 /**
- * Writes the snapshot of a contract under its storage hash. The hash identifies only the contract's `storage`, so a snapshot already in the store may hold other sections (target, capabilities, profile hash) that differ from `input`. By default such a snapshot is kept; with `whenPresent: 'replace'` it is replaced when its files differ from the ones `input` gives, for a snapshot whose current content the caller owns, such as an extension's head contract.
+ * Writes the snapshot of a contract under its storage hash. The hash identifies only the contract's `storage`, so a snapshot already in the store may hold other sections (target, capabilities, profile hash) that differ from `input`. By default such a snapshot is kept; with `whenPresent: 'replace'` it is replaced when its `contract.json` differs from the one `input` gives, for a snapshot whose current content the caller owns, such as an extension's head contract.
  */
 export async function writeContractSnapshot(
   migrationsDir: string,
@@ -191,7 +191,7 @@ export async function writeContractSnapshot(
 
   const files = contractSnapshotFiles({ ...input, contractJson });
   if (await hasContractSnapshot(migrationsDir, storageHash)) {
-    if (options.whenPresent !== 'replace' || (await holdsFiles(dir, files))) {
+    if (options.whenPresent !== 'replace' || (await holdsContract(dir, files.contractJson))) {
       return { written: false, dir };
     }
     await replaceSnapshotDirectory(migrationsDir, storageHash, files);
@@ -224,18 +224,13 @@ function temporarySnapshotDir(migrationsDir: string, storageHash: string, kind: 
   );
 }
 
-async function holdsFiles(
-  dir: string,
-  files: ReturnType<typeof contractSnapshotFiles>,
-): Promise<boolean> {
-  const read = (name: string) => readFile(join(dir, name), 'utf-8').catch(() => undefined);
-  return (
-    (await read(CONTRACT_JSON_FILE)) === files.contractJson &&
-    (await read(CONTRACT_DTS_FILE)) === files.contractDts
-  );
+/** Whether the snapshot in `dir` holds `contractJson`. Its `contract.d.ts` is rendered from that JSON, so it is not compared. */
+async function holdsContract(dir: string, contractJson: string): Promise<boolean> {
+  const onDisk = await readFile(join(dir, CONTRACT_JSON_FILE), 'utf-8').catch(() => undefined);
+  return onDisk === contractJson;
 }
 
-/** Writes the new files beside the old snapshot, then swaps the directories, so a reader sees one snapshot or the other. */
+/** Writes the new files beside the old snapshot, then swaps the directories by two renames, so no reader sees a partly written snapshot. */
 async function replaceSnapshotDirectory(
   migrationsDir: string,
   storageHash: string,
