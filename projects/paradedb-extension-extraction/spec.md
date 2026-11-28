@@ -41,7 +41,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 - **The npm name stays `@prisma/orm-extension-paradedb`.** Prisma still publishes it, and the published-surface record (ADR 242) and the extension-tier record (ADR 313) name a third-party extension that Prisma publishes `@prisma/orm-extension-<name>`, in a package of its own. Keeping the name means no application changes an import. If the ParadeDB team takes it over and publishes it themselves, the community-package record (ADR 308) gives `@paradedb/prisma-orm`; renaming is their call at that time.
 - **The repository is `prisma/orm-extension-paradedb`.** No document sets a convention for repository names, so the repository takes the name of the one package it publishes. A GitHub transfer to the ParadeDB org later keeps the history and redirects the old URL.
-- **The version line continues at `0.18.0`, published from the new repository at release 8.0.** ADR 330 already gives this package its own numbers, starting at `0.18.0`, and the release procedure and the `prisma-8` skill tell users to write `^0.18.0`. A `0.18.0` published earlier, on the release-candidate line, would have to name the exact `8.0.0-rc.N` and could not accept `8.0.1`. So this repository keeps publishing the package with every release candidate, and the new repository's first publish is `0.18.0`, accepting `^8.0.1`, right after release 8.0 is published. Until then the new repository builds against the ORM's development builds, which match `main`.
+- **The version line continues at `0.18.0`, published from the new repository.** ADR 330 already gave this package its own numbers, starting at `0.18.0`, and that number belongs to the new repository now. Its first publish accepts the ORM release that is current when it is ready: the exact release candidate before release 8.0, or `^8.0.1` after it.
 - **The package is hand-written and imports only `@prisma/orm-*` packages**, listed as peer dependencies, the way the library-integration record (ADR 328) does it for Better Auth. Today's split into an internal source package and a generated shell exists only because of this repository's build; outside it, one package is simpler.
 - **The repository keeps its git history.** The three folders have stable paths in this repository's history, so their history can be carried across.
 
@@ -68,19 +68,19 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 - **A test that cannot reach its database fails with a message on how to start one.** It never skips. Today the demo's database test skips in CI, so nothing checks the extension against a real `pg_search`.
 - **The new repository finds out early when the ORM breaks it.** A scheduled CI run builds and tests it against the ORM's `dev` packages, published on every push to `main`, beside the run against the versions it declares.
 - **The new repository follows the `prisma-8` skill's extension-upgrade flow** to move to each new ORM release, as any outside extension author would. Where the flow fails it, the flow is fixed here.
-- **Users are never left without a release that accepts the ORM release they are on.** The handover is a step of the release-8.0 procedure: this repository's removal merges just before release 8.0 is cut, and the new repository's `0.18.0` is published right after release 8.0 and before its release notes go out. If the new repository is not ready on that day, the removal waits and this repository publishes `0.18.0` itself, as `levels.ts` already provides.
+- **The removal comes first (decided 2026-11-29).** This repository's main need is to stop carrying ParadeDB, so it is deleted here now, before the new repository publishes. The cost is a gap: release candidates cut in between ship no ParadeDB release, and an application that uses ParadeDB stays on the ORM release it is on until the new repository publishes one that accepts a later release. A pending upgrade fragment tells the upgrade flow and the release notes so.
 
 ## Shape between slices
 
-- Until this repository's removal pull request merges, this repository is the publisher, with every release candidate. The removal is a step of the release-8.0 procedure (see the requirement above), not a guess at which release candidate is the last.
-- Until then the source lives in both repositories. A ParadeDB change merged here after the replay (the replay ends at this repository's commit `5a526ee8a9`) is ported to the new repository; slice 5 checks `git log 5a526ee8a9.. -- <the three paths>` before deleting them.
+- This repository stops publishing the package in the same pull request that deletes it. The new repository publishes when its CI and release machinery are done.
+- The replay ended at this repository's commit `5a526ee8a9`; `main` changed none of the three folders between then and the deletion.
 - The test-only index-type pack lands here before ParadeDB is removed, so the framework's coverage of the index-type registry never lapses.
 - While this repository publishes the package, its tests of ParadeDB stay here. They are removed in the same pull request that stops publishing it, by which time the new repository runs the same checks.
 - The new repository never publishes a version that names an ORM development build.
 
 ## Done when
 
-- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0`, accepting release 8.0, with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
+- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
 - Its CI runs every check listed above, its database tests run against a pinned `paradedb/paradedb` image and fail when they cannot connect, and its scheduled run against the ORM's `dev` packages is green.
 - This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation and the `prisma-8` skill describe the package as published from its own repository. Its CI is green with the framework tests moved to the test-only pack.
 
