@@ -44,3 +44,7 @@ ADR 065's "Capability schema" section and its profile hash formula describe an e
 ## What the profile hash covers, once prisma/orm#31203 merges
 
 `5. Adapters & Targets.md` says the SQL `profileHash` is computed from an empty capability set, which is true today. prisma/orm#31203 makes it cover the contract's capability list and does not edit that file. Done is both sentences (in "Target alignment" and in the notes of "Adapter capabilities and discovery") saying what the hash covers once it merges.
+
+## A driver instance that does not declare its capabilities
+
+The compile-time check reads a driver's descriptor and the runtime check reads its instance (`SqlDriver.capabilities`, optional). A third-party driver whose descriptor declares a connection capability but whose instance does not gets a type check that passes and a warning at run time that is wrong. It is never silent, and Prisma's own drivers declare both from one constant. Making the field required would change every driver class and about 50 test files for that case, so it is left optional, and the SQL runtime README says the two must match. On MySQL, MariaDB and SQLite the adapter declares the connection's capabilities, so their drivers declare none; that moves when each target is rebuilt the PostgreSQL way.
