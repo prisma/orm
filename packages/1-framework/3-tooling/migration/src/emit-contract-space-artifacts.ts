@@ -37,10 +37,12 @@ export interface ContractSpaceArtifactInputs {
  * the migrations-root-wide `snapshots/` store, keyed by `headRef.hash`) and
  * `refs/head.json` — under `<projectMigrationsDir>/<spaceId>/`.
  *
- * The head contract snapshot is write-if-absent (see
- * {@link writeContractSnapshot}): a changed extension contract has a new
- * hash, so it lands as a new store entry; an unchanged hash means identical
- * canonical content already sits there. `refs/head.json` is
+ * The head contract snapshot is replaced when it differs from `contract`
+ * (see {@link writeContractSnapshot}): the storage hash names only the
+ * contract's `storage`, so a snapshot under the same hash can hold another
+ * target, capabilities or profile hash, for example after the project
+ * moves between targets that write the same storage, and the loader reads
+ * the space's target and hashes from it. `refs/head.json` is
  * rewritten whenever the head it holds differs; a file that already holds the
  * same head, however it is formatted, is left alone.
  *
@@ -71,10 +73,12 @@ export async function emitContractSpaceArtifacts(
   const headOnDisk = await canonicalHeadOnDisk(headPath);
 
   const writtenPaths: string[] = [];
-  const snapshot = await writeContractSnapshot(projectMigrationsDir, inputs.headRef.hash, {
-    contractJson: inputs.contract,
-    contractDts: inputs.contractDts,
-  });
+  const snapshot = await writeContractSnapshot(
+    projectMigrationsDir,
+    inputs.headRef.hash,
+    { contractJson: inputs.contract, contractDts: inputs.contractDts },
+    { whenPresent: 'replace' },
+  );
   if (snapshot.written) writtenPaths.push(snapshot.dir);
 
   const sortedInvariants = [...inputs.headRef.invariants].sort();

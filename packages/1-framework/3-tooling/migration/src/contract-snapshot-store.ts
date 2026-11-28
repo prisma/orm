@@ -67,8 +67,8 @@ export function createSnapshotContentVerifier(
   return {
     assertSnapshotContentMatches(contractJson, storageHash, jsonPath) {
       const record = blindCast<
-        { target?: unknown; targetFamily?: unknown; storage?: unknown },
-        'contractJson is unknown JSON; only the identity fields the hash covers are read here'
+        { storage?: unknown },
+        'contractJson is unknown JSON; only the storage the hash covers is read here'
       >(contractJson ?? {});
       const computedHash = recomputePublishedStorageHash({
         storage: record.storage,
@@ -162,10 +162,14 @@ export function contractSnapshotFiles(input: ContractSnapshotInput): {
   };
 }
 
+/**
+ * Writes the snapshot of a contract under its storage hash. The hash identifies only the contract's `storage`, so a snapshot already in the store may hold other sections (target, capabilities, profile hash) that differ from `input`. By default such a snapshot is kept; with `whenPresent: 'replace'` it is replaced when its files differ from the ones `input` gives, for a snapshot whose current content the caller owns, such as an extension's head contract.
+ */
 export async function writeContractSnapshot(
   migrationsDir: string,
   storageHash: string,
   input: ContractSnapshotInput,
+  options: { readonly whenPresent?: 'keep' | 'replace' } = {},
 ): Promise<{ readonly written: boolean; readonly dir: string }> {
   const dir = contractSnapshotDir(migrationsDir, storageHash);
   const contractJson = convertContractDocument(input.contractJson);
@@ -185,18 +189,17 @@ export async function writeContractSnapshot(
     );
   }
 
+  const files = contractSnapshotFiles({ ...input, contractJson });
   if (await hasContractSnapshot(migrationsDir, storageHash)) {
-    return { written: false, dir };
+    if (options.whenPresent !== 'replace' || (await holdsFiles(dir, files))) {
+      return { written: false, dir };
+    }
+    await replaceSnapshotDirectory(migrationsDir, storageHash, files);
+    return { written: true, dir };
   }
 
-  const snapshotsDir = join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME);
-  const tmpDir = join(
-    snapshotsDir,
-    `.tmp-${storageHashHex(storageHash)}-${Date.now()}-${randomBytes(4).toString('hex')}`,
-  );
+  const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
   await mkdir(tmpDir, { recursive: true });
-
-  const files = contractSnapshotFiles({ ...input, contractJson });
 
   try {
     await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
@@ -211,6 +214,47 @@ export async function writeContractSnapshot(
   }
 
   return { written: true, dir };
+}
+
+function temporarySnapshotDir(migrationsDir: string, storageHash: string, kind: string): string {
+  return join(
+    migrationsDir,
+    CONTRACT_SNAPSHOTS_DIRNAME,
+    `.${kind}-${storageHashHex(storageHash)}-${Date.now()}-${randomBytes(4).toString('hex')}`,
+  );
+}
+
+async function holdsFiles(
+  dir: string,
+  files: ReturnType<typeof contractSnapshotFiles>,
+): Promise<boolean> {
+  const read = (name: string) => readFile(join(dir, name), 'utf-8').catch(() => undefined);
+  return (
+    (await read(CONTRACT_JSON_FILE)) === files.contractJson &&
+    (await read(CONTRACT_DTS_FILE)) === files.contractDts
+  );
+}
+
+/** Writes the new files beside the old snapshot, then swaps the directories, so a reader sees one snapshot or the other. */
+async function replaceSnapshotDirectory(
+  migrationsDir: string,
+  storageHash: string,
+  files: ReturnType<typeof contractSnapshotFiles>,
+): Promise<void> {
+  const dir = contractSnapshotDir(migrationsDir, storageHash);
+  const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
+  const oldDir = temporarySnapshotDir(migrationsDir, storageHash, 'old');
+  await mkdir(tmpDir, { recursive: true });
+  try {
+    await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
+    await writeFile(join(tmpDir, CONTRACT_DTS_FILE), files.contractDts);
+    await rename(dir, oldDir);
+    await rename(tmpDir, dir);
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true });
+    throw error;
+  }
+  await rm(oldDir, { recursive: true, force: true });
 }
 
 /**

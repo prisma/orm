@@ -74,6 +74,30 @@ describe('emitContractSpaceArtifacts', () => {
     });
   });
 
+  it('replaces a head snapshot under the same hash whose other sections differ, and leaves the store with no other entry', async () => {
+    const emitWith = (target: string) =>
+      emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
+        contract: makeContract(HASH_V1, { target }),
+        contractDts: '\n',
+        headRef: { hash: HASH_V1, invariants: [] },
+      });
+    await emitWith('mysql');
+
+    const written = await emitWith('mariadb');
+
+    expect({
+      written,
+      contract: JSON.parse(
+        await readFile(join(contractSnapshotDir(migrationsDir, HASH_V1), 'contract.json'), 'utf-8'),
+      ),
+      store: await readdir(join(migrationsDir, 'snapshots')),
+    }).toEqual({
+      written: { writtenPaths: [contractSnapshotDir(migrationsDir, HASH_V1)] },
+      contract: makeContract(HASH_V1, { target: 'mariadb' }),
+      store: [HASH_V1],
+    });
+  });
+
   it('serialises the snapshot contract.json as the canonical-JSON form of the supplied contract', async () => {
     const contract = makeContract(HASH_V1, { z: 1, a: { y: 2, x: 3 } });
     await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {

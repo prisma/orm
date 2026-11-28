@@ -82,10 +82,11 @@ export interface ContractSpaceSeedPhaseResult {
  *
  * 1. Read the on-disk head ref (returns `null` on first emit).
  * 2. Write the head contract into the migrations-root snapshot store
- *    (write-if-absent, keyed by hash) and unconditionally re-emit
- *    `refs/head.json`, via {@link emitContractSpaceArtifacts}. The
- *    framework owns `refs/head.json`; re-emit is the contract for that
- *    file. The snapshot itself is only written once per distinct hash.
+ *    (keyed by storage hash, and replaced when the snapshot there differs
+ *    from the descriptor's contract) and re-emit `refs/head.json`, via
+ *    {@link emitContractSpaceArtifacts}. The framework owns both files;
+ *    the storage hash names only `storage`, so a snapshot under it can
+ *    still hold another target or capability list.
  * 3. Materialise any descriptor-shipped migration packages not yet on
  *    disk via {@link materialiseExtensionMigrationPackageIfMissing}.
  *    Existing packages are left untouched (by-existence skip).
