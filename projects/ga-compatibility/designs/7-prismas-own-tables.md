@@ -1,6 +1,6 @@
 # Design: bring Prisma's own database tables up to date in each release
 
-The design for project 7 of the [plan](../plan.md). It holds only what has been agreed. It implements section 6.4 of the [policy](../spec.md).
+The design for project 7 of the [plan](../plan.md). It holds only what has been agreed. It implements section 6.4 of the [policy](../spec.md). Building it changed parts of the mechanism; the project's `projects/prismas-own-tables/amendments.md`, on its branch, records each change and wins where the two differ.
 
 Prisma keeps tables for itself in a user's database: the marker, which records the contract the database matches; the ledger, which lists the migrations applied; and the contract table.
 
@@ -65,9 +65,9 @@ A consequence: a release candidate's command-line tool or application, pointed a
 
 To confirm per target while building: on PostgreSQL the tables have not changed since `rc.1`. SQLite changed a column default at `rc.15`, so its first migration must accept both.
 
-## 6. Every name Prisma puts in a database begins with `_prisma`
+## 6. Every name Prisma puts in a database begins with `prisma`
 
-The rule: anything a target stores in a user's database for Prisma (a table, a schema, a collection, an enum, a role), and any name Prisma invents inside a query, begins with `_prisma`, with one underscore.
+The rule: anything a target stores in a user's database for Prisma (a table, a schema, a collection, an enum, a role), and any name Prisma invents inside a query, is `prisma` or `prisma_<what it is>`, the same on every target. It was first agreed with a leading underscore (`_prisma`); on 2026-11-29, before any release shipped it, we dropped the underscore: the tool's name is the common convention, one spelling serves every database, and the underscore said "private" about tables users are told to read. A collision with a user's object of that name stops the command safely. The contract space's id stays `_prisma`, since it is not a database object.
 
 The reason: these names share a namespace with the user's own. A user can tell from the name alone that the object is internal, maintained by Prisma, and not to be changed by hand. A collision with a user's name is unlikely with or without the underscore, but where our names share a space with theirs we make a collision impossible or resolvable. The underscore says "do not edit", not "do not look": the marker in particular is worth a user's reading.
 
@@ -86,8 +86,8 @@ No rule or decision record explains the difference between one underscore and tw
 
 What changes:
 
-- The PostgreSQL schema is renamed `_prisma`, automatically at `8.0.0` (section 5).
-- The temporary names become `_prisma_swap…`. Nothing is stored, so nothing is migrated.
+- The PostgreSQL schema is renamed `prisma`, automatically at `8.0.0` (section 5).
+- The temporary names `prisma_swap…` already follow the rule.
 - The query aliases move to one underscore. They are never stored and never seen by a user.
 - The space is named `_prisma`.
 - Lock names stay. They are not objects in a namespace the user shares.
@@ -96,7 +96,7 @@ What changes:
 
 The project writes these, in the pull requests that change the code. Each entry gives the context a writer needs. They are written by the orchestrator, not delegated.
 
-### 7.1 Names Prisma puts in a database or a query begin with `_prisma`
+### 7.1 Names Prisma puts in a database or a query begin with `prisma`
 
 - **Decision and reason:** section 6.
 - **Evidence:** the table in section 6. Run the search again when writing, since the code will have moved.
@@ -129,9 +129,9 @@ The marker row holds two things with different scopes. Its hashes, contract and 
 
 | Record | PostgreSQL | SQLite, MySQL, MongoDB | One row per | Holds |
 | --- | --- | --- | --- | --- |
-| Contract signatures | `_prisma.signatures` | `_prisma_signatures` | contract space | the hashes of the contract the space was signed with, when, and the invariants. Never the contract itself (section 10). A row stands for one successful signing: `db sign`, or the signing at the end of `db migrate` and `db update` |
-| Configuration | `_prisma.config` | `_prisma_config` | database | the change policy and the data protection policy |
-| Ledger | `_prisma.ledger` | `_prisma_ledger` | applied change | as today: an append-only record of each change applied, never edited |
+| Contract signatures | `prisma.signatures` | `prisma_signatures` | contract space | the hashes of the contract the space was signed with, when, and the invariants. Never the contract itself (section 10). A row stands for one successful signing: `db sign`, or the signing at the end of `db migrate` and `db update` |
+| Configuration | `prisma.config` | `prisma_config` | database | the change policy and the data protection policy |
+| Ledger | `prisma.ledger` | `prisma_ledger` | applied change | as today: an append-only record of each change applied, never edited |
 
 The reasons:
 
@@ -156,4 +156,4 @@ PostgreSQL keeps one more table, `contract`: one row per contract, keyed by hash
 
 A contract is large, so no other table holds one. Today the marker has an optional `contract_json` column, which the decision record on the marker's evolution describes as "optional complete contract JSON for drift analysis". The signatures table drops it, and that record is corrected in place. Storing contracts is this table's job alone.
 
-It is the better way to keep contracts, but only when it is turned on, and today nothing turns it on or off: it is written whenever a migration carries its destination contract. So it stays as it is for now: a PostgreSQL feature, moved into the `_prisma` schema with the other tables, not documented, and not something the framework expects of a target. The last slice of this project decides whether it becomes a first-class feature, with an interface every target provides and a setting that controls whether contracts are stored.
+It is the better way to keep contracts, but only when it is turned on, and today nothing turns it on or off: it is written whenever a migration carries its destination contract. So it stays as it is for now: a PostgreSQL feature, moved into the `prisma` schema with the other tables, not documented, and not something the framework expects of a target. The last slice of this project decides whether it becomes a first-class feature, with an interface every target provides and a setting that controls whether contracts are stored.
