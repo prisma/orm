@@ -19,7 +19,7 @@ A contract that does not list `sql.interactiveTransactions` gets a refusal from 
 
 ## The other databases
 
-MySQL, MariaDB, SQLite and MongoDB contracts take a fixed capability list from their adapter, which also declares `sql.interactiveTransactions` although the driver is the component that knows it. Done is slice 4 of the plan for each.
+MySQL, MariaDB, SQLite and MongoDB contracts take a fixed capability list from their adapter, which also declares `conn.interactiveTransactions` although the driver is the component that knows it. Done is slice 4 of the plan for each.
 
 ## `init` writes the newest version, not the server's
 

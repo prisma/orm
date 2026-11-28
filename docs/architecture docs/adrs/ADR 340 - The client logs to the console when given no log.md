@@ -44,7 +44,7 @@ An application that passes `log` receives every event, debug events included whe
 const db = postgres({ contract, url, log: { info() {}, warn() {}, error() {} } });
 ```
 
-A logger that throws, the default or one the application passed, never fails a call or the creation of a client. Each family's runtime wraps the log once, when it builds its context, and discards what a method throws. The capability warning given when a client is created is guarded the same way.
+A logger that throws, the default or one the application passed, never fails a call or the creation of a client. Each family's runtime wraps the log once, when it builds its context, and discards what a method throws. The capability warning given when a client's runtime is created is guarded the same way.
 
 Each family keeps its own copy of the default, in its runtime package. The framework domain does not hold it.
 
