@@ -25,7 +25,7 @@ const ADDITIVE_OPS: readonly MigrationPlanOperation[] = [
   { id: 'table.users', label: 'Create users', operationClass: 'additive' },
 ];
 
-function makeConfig(contractOutput: string): PrismaConfig {
+function makeConfig(contractOutput: string, targetDescriptorId: string = TARGET): PrismaConfig {
   return {
     family: {
       familyId: TARGET_FAMILY,
@@ -34,7 +34,7 @@ function makeConfig(contractOutput: string): PrismaConfig {
       }),
     },
     target: {
-      id: TARGET,
+      id: targetDescriptorId,
       familyId: TARGET_FAMILY,
       targetId: TARGET,
       kind: 'target',
@@ -105,6 +105,27 @@ describe('buildReadAggregate', () => {
     expect(result.value.contractHash).toBe(CONTRACT_HASH);
     expect(result.value.aggregate.app.graph().migrationByHash.size).toBe(1);
     expect(result.value.aggregate.app.contract().storage.storageHash).toBe(CONTRACT_HASH);
+  });
+
+  describe('with a target descriptor whose id is not its target id', () => {
+    const config = () => makeConfig(contractPath, 'acme-postgres-target');
+
+    it('accepts a contract emitted for the target', async () => {
+      await writeContractFile(contractPath, CONTRACT_HASH);
+      await writeAppMigration(migrationsDir);
+
+      const result = await buildReadAggregate(config(), { migrationsDir });
+
+      expect(result.ok ? result.value.aggregate.app.contract().target : result).toBe(TARGET);
+    });
+
+    it('gives the stand-in contract the target id when contract.json is missing', async () => {
+      await writeAppMigration(migrationsDir);
+
+      const result = await buildReadAggregate(config(), { migrationsDir });
+
+      expect(result.ok ? result.value.aggregate.app.contract().target : result).toBe(TARGET);
+    });
   });
 
   it('reads a contract.json a release candidate wrote', async () => {

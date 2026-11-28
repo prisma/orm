@@ -509,7 +509,7 @@ export async function buildReadAggregate(
       familyInstance.deserializeContract(json);
     let appContractForLoad: Contract = appContractStandInFromIdentity({
       contractHash,
-      targetId: config.target.id,
+      targetId: config.target.targetId,
       targetFamily: config.target.familyId,
     });
     let contractRefusal = envelopeRefusal;
@@ -525,7 +525,7 @@ export async function buildReadAggregate(
     }
 
     const loaded = await loadContractSpaceAggregateForCli({
-      targetId: config.target.id,
+      targetId: config.target.targetId,
       migrationsDir: options.migrationsDir,
       appContract: appContractForLoad,
       extensions: config.extensions ?? [],

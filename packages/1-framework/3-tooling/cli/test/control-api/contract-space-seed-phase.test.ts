@@ -140,6 +140,37 @@ describe('runContractSpaceSeedPhase', () => {
     expect(dts).toBe('/* first write */\n');
   });
 
+  it('reports action=updated, listing the snapshot, when only the head snapshot differs from the descriptor', async () => {
+    await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
+      contract: makeContract(HASH_A, { target: 'mysql' }),
+      contractDts: '\n',
+      headRef: { hash: HASH_A, invariants: [] },
+    });
+
+    const out = await runContractSpaceSeedPhase({
+      migrationsDir,
+      extensions: [
+        {
+          id: 'cipherstash',
+          contractSpace: {
+            contractJson: makeContract(HASH_A, { target: 'mariadb' }),
+            headRef: { hash: HASH_A, invariants: [] },
+            migrations: [],
+          },
+        },
+      ],
+    });
+
+    expect(out.seeded).toMatchObject([
+      {
+        action: 'updated',
+        priorHash: HASH_A,
+        newHash: HASH_A,
+        writtenPaths: [contractSnapshotDir(migrationsDir, HASH_A)],
+      },
+    ]);
+  });
+
   it('reports action=updated when descriptor hash differs from on-disk head', async () => {
     await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
       contract: makeContract(HASH_A, { v: 1 }),
