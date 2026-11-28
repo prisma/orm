@@ -17,3 +17,11 @@ Found 2026-11-29 in the review of the arktype fix (branch `bot/arktype-second-co
 ## arktype-json should take arktype as a peer dependency
 
 Found in the same review. arktype-json only works when the application itself uses arktype, which is the case ADR 329 and ADR 219 make a peer dependency for (the database driver). Its contract-loaded path also rebuilds a column's schema from the stored `schema.json`, arktype's internal form, with arktype-json's own copy. A separate pull request in this repository.
+
+## A `contract.prisma` cannot use an extension's index type through the facade's config
+
+Found 2026-11-29 while building the new repository's tests. Through `defineConfig` from `@prisma/orm-postgres/config`, a PSL contract's `@@index(type: "bm25")` fails with "unregistered index type", because the config gives the PSL source no extension packs. The docs already say a BM25 index needs a TypeScript contract. But `prisma contract print` writes exactly that PSL for a TypeScript contract with a BM25 index, so emitting the printed PSL does not give the same contract, which breaks what `contract print` promises. This repository's round-trip test passes pack references directly, so it does not see it. The workaround in the new repository is `prismaContract(…, { composedExtensionPackRefs })` from `@prisma/orm-family-sql/contract-psl/provider`. Belongs to the PSL authoring work: the facade's config should hand the PSL source the configured extensions' packs.
+
+## Declaration emit fails for a `defineContract` contract when pnpm installs the ORM from the registry
+
+Found the same day. With `declaration: true`, any exported `defineContract` contract gets TS2742 ("the inferred type … cannot be named without a reference to `.pnpm/…`; this is likely not portable") when pnpm installed the ORM packages from the registry, even with no extension. The modules involved include `@prisma/orm-framework/contract/types`, `@prisma/orm-target-postgres/target/codec-types` and `temporal-spec`. This repository's end-to-end declaration-emit test uses workspace links, so it does not see it. It likely affects every pnpm application that emits declarations for its contract file. File it as a ticket with the reproduction from the new repository (`DEVELOPING.md`, "Gaps in the published packages").
