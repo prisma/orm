@@ -55,6 +55,7 @@ import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-util
 import { isDate } from '@internal/type-implementations/date';
 import { assertNever, InternalError } from '@internal/utils/internal-error';
 import { structuredError } from '@internal/utils/structured-error';
+import { sqliteAdapterCapabilities } from './capabilities';
 import { SqliteControlAdapter } from './control-adapter';
 import { assertPlaceholdersMatchParams } from './placeholders';
 import type { SqliteAdapterOptions, SqliteContract, SqliteLoweredStatement } from './types';
@@ -75,22 +76,6 @@ function unreachableKind(value: never): string {
   return nodeKind(value);
 }
 
-const defaultCapabilities = Object.freeze({
-  db: {
-    orderBy: true,
-    limit: true,
-    lateral: false,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-    returning: true,
-    enums: false,
-    insertOnConflictSkip: true,
-    insertOnConflictWithoutTarget: true,
-    insertOnConflictTarget: true,
-  },
-});
-
 class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLoweredStatement> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
@@ -109,7 +94,7 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
     this.profile = Object.freeze({
       id: profileId ?? 'sqlite/default@1',
       target: 'sqlite',
-      capabilities: defaultCapabilities,
+      capabilities: sqliteAdapterCapabilities,
       readMarker: (queryable: SqlQueryable) =>
         controlAdapter.readMarkerDiscriminated(
           {

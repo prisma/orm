@@ -97,6 +97,10 @@ describe('SQLite adapter', () => {
     expect(sqliteAdapterDescriptorMeta.capabilities.conn.interactiveTransactions).toBe(true);
   });
 
+  it('reports in its profile the capabilities its descriptor declares', () => {
+    expect(adapter.profile.capabilities).toEqual(sqliteAdapterDescriptorMeta.capabilities);
+  });
+
   it('SQLite adapter does not report db.scalarList capability', () => {
     expect(adapter.profile.capabilities['db']).not.toMatchObject({ scalarList: true });
   });
