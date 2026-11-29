@@ -2796,7 +2796,7 @@ export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
 /**
  * The members added to collections after Prisma 8.0. A contributed aggregate operation of one of these names is installed and takes the name on the collection, as a custom collection class's member takes it from a reducer, so adding the member breaks no extension.
  *
- * Each is a method of this class, never an instance field, which the reducer would overwrite. It is declared with the type `MemberAnExtensionMayTake`, so the collection type is the reducer's where the contract has an operation of its name, and it delegates to a `#private` implementation that our own code calls instead.
+ * Each is a method of this class, never an instance field: a field is already the instance's own property when reducers are installed, so the reducer would be skipped and the extension would lose the name. It is declared with the type `MemberAnExtensionMayTake`, so the collection type is the reducer's where the contract has an operation of its name, and it delegates to a `#private` implementation that our own code calls instead.
  */
 export const collectionMembersExtensionsMayTake: readonly string[] = [];
 
