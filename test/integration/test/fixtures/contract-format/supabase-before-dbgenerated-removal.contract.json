@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "c3483ba68e8af9068aea308859bd7debbb14627613939c36c6b7dca467d50563",
   "roots": {
     "audit_log_entries": {
       "model": "AuditLogEntries",
@@ -8516,7 +8516,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "543e8325f4b29b5b3269bbfe37b2aeed36746fac1bd2012499c4edfbace5cce7"
+    "storageHash": "24c114c0c9734da32d8f1d077d74173d9ee7022b2a2fe0cadb038e951ae0bd5d"
   },
   "capabilities": {
     "postgres": {

@@ -1,6 +1,7 @@
 import { computeStorageHash } from '@internal/contract/hashing';
 import { coreHash } from '@internal/contract/types';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import { PostgresNativeEnum } from '../src/core/postgres-native-enum';
@@ -311,8 +312,7 @@ describe('PostgresSchema — native_enum entries', () => {
 describe('PostgresSchema — native_enum affects storageHash', () => {
   function hashWithNativeEnum(members: readonly string[]): string {
     return computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
+      normalizeStorage: normalizeSqlStorage,
       storage: {
         namespaces: {
           auth: new PostgresSchema({
@@ -337,8 +337,7 @@ describe('PostgresSchema — native_enum affects storageHash', () => {
 
   it('a native_enum-bearing namespace hashes differently than an otherwise-identical enum-free one', () => {
     const withEnum = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
+      normalizeStorage: normalizeSqlStorage,
       storage: {
         namespaces: {
           auth: new PostgresSchema({
@@ -354,8 +353,7 @@ describe('PostgresSchema — native_enum affects storageHash', () => {
       },
     });
     const withoutEnum = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
+      normalizeStorage: normalizeSqlStorage,
       storage: {
         namespaces: {
           auth: new PostgresSchema({ id: 'auth', entries: { table: {} } }),

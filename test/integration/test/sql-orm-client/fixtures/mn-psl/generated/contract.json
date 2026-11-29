@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
   "roots": {
     "tags": {
       "model": "Tag",
@@ -268,25 +268,6 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "user_tags_user_id_idx_6c952402"
-                  },
-                  "source": {
-                    "columns": [
-                      "user_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "user_tags"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "users"
-                  }
-                },
-                {
-                  "index": {
                     "name": "user_tags_tag_id_idx_94b47830"
                   },
                   "source": {
@@ -302,6 +283,25 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "tags"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "user_tags_user_id_idx_6c952402"
+                  },
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user_tags"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
                   }
                 }
               ],
@@ -370,7 +370,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "54ecfb534ad832630163c3bed9eefe33346c3109d91eb812e2bf31dc0c192398"
+    "storageHash": "1e47c28bcfa3f95e9aa5e79de421401daf13aa1a30093e09e9e0c128666c1b7f"
   },
   "capabilities": {
     "postgres": {

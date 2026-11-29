@@ -2,6 +2,15 @@
 
 The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream has no tracker tickets, so each pull request is named here by what it does.
 
+## Status
+
+| Part | State |
+| --- | --- |
+| 1. Format versions | Merged (prisma/orm#31200) |
+| 2. Hashes | Merged (prisma/orm#31203) |
+| 3. The runtime marker check | Merged (prisma/orm#31198) |
+| 4. Saved samples | Built on branch `ga-compat-samples` with sets from `8.0.0-rc.26`; to be written again from a release that includes parts 1 and 2 |
+
 ## Order
 
 1. Format versions.
@@ -35,7 +44,7 @@ The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream
 
 **How.**
 
-- Hash input: the storage hash covers the target, the family and the storage; the profile hash the target, the family and the capabilities; the execution hash the target, the family and the execution section. No format version and no blank fields.
+- Hash input: each hash covers only its own section (`{ storage }`, `{ capabilities }`, `{ execution }`), without the target or the family. No format version and no blank fields.
 - The canonicalization used for hashing takes no format version.
 - A fixed-answers test: saved contracts for PostgreSQL, MySQL, SQLite and MongoDB with their hashes as literals.
 - A public helper that runs the same test on contracts the caller supplies, for a family or target built elsewhere.

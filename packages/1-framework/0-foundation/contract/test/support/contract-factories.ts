@@ -1,5 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
-import type { PreserveEmptyPredicate, StorageSort } from '../../src/canonicalization';
+import type { NormalizeStorage } from '../../src/canonicalization';
 import type { Contract } from '../../src/contract-types';
 import type { CrossReference } from '../../src/cross-reference';
 import type { ApplicationDomainNamespace } from '../../src/domain-envelope';
@@ -23,8 +23,7 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
   execution?: Omit<ExecutionSection, 'executionHash'>;
   profileHash?: ProfileHashBase<string>;
   meta?: Record<string, unknown>;
-  shouldPreserveEmpty?: PreserveEmptyPredicate;
-  sortStorage?: StorageSort;
+  normalizeStorage?: NormalizeStorage;
 };
 
 const DUMMY_HASH = coreHash('test');
@@ -58,11 +57,8 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
   const rawStorage = overrides.storage ?? DEFAULT_FRAMEWORK_STORAGE;
 
   const storageHash = computeStorageHash({
-    target,
-    targetFamily,
     storage: rawStorage as Record<string, unknown>,
-    ...ifDefined('shouldPreserveEmpty', overrides.shouldPreserveEmpty),
-    ...ifDefined('sortStorage', overrides.sortStorage),
+    normalizeStorage: overrides.normalizeStorage ?? ((storage) => storage),
   });
 
   const storage = {
@@ -70,8 +66,7 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
     storageHash,
   } as TStorage;
 
-  const computedProfileHash =
-    overrides.profileHash ?? computeProfileHash({ target, targetFamily, capabilities });
+  const computedProfileHash = overrides.profileHash ?? computeProfileHash({ capabilities });
 
   return {
     target,
@@ -93,8 +88,6 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
           execution: {
             ...overrides.execution,
             executionHash: computeExecutionHash({
-              target,
-              targetFamily,
               execution: overrides.execution,
             }),
           },
