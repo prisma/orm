@@ -37,9 +37,17 @@ This follows decisions already made: [ADR 210](ADR%20210%20-%20Prepared%20Statem
 
 ### An extension's aggregate operation keeps its name
 
-An aggregate operation a package contributes appears as a reducer on the collection, beside our builder methods ([ADR 020](ADR%20020%20-%20Result%20Typing%20Rules.md)). The names a collection has in 8.0 are a fixed list in the source, `reservedCollectionMemberNames`: an operation with one of those names is refused at `orm()` with `ORM.AGGREGATE_OPERATION_RESERVED`, as before. A member we add later goes on a second list, `collectionMembersAddedAfter8_0`. An operation with its name is installed and wins on that client's collections, as a custom collection class's own member wins over a reducer, and the collection's type has the reducer's signature for that name; our new member is then not reachable there, and our own code does not call it through a collection. A test fails when a member is on neither list, and tells the author to add it to the second; the reserved list cannot gain a name, because that would refuse extensions that already use it.
+An aggregate operation a package contributes appears as a reducer on the collection, beside our builder methods ([ADR 020](ADR%20020%20-%20Result%20Typing%20Rules.md)). The names a collection has in 8.0 are a fixed list in the source, `reservedCollectionMemberNames`: an operation with one of those names is refused at `orm()` with `ORM.AGGREGATE_OPERATION_RESERVED`. A member we add later goes on a second list, `collectionMembersExtensionsMayTake`, and must be a method that delegates to a private implementation, which our own code calls. An operation with its name is installed and wins on that client's collections, as a custom collection class's own member wins over a reducer, and the collection's type has the reducer's signature for that name; our new member is then not reachable there, and our own code does not call it through a collection. A test fails when a member is on neither list, and tells the author to add it to the second; the reserved list cannot gain a name, because that would refuse extensions that already use it.
 
 We did not move contributed operations under `using`, the member [ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) gives contributed collection methods. That would keep the spaces apart completely, but it changes where every extension's users call its operations, and the fixed list removes the harm without that change.
+
+### A user's collection class
+
+A collection class an application registers keeps every member it declares: no reducer is installed over it, and a member we add later to the base class does not replace it, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. That is the case section 5.1 of the compatibility policy accepts for code that implements our interfaces, as Rust does for a trait's new method: a new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
+
+### Spaces that two contributions share
+
+Column operators, aggregate operations and `using` methods are registries that our own packages and extensions both add to. Two contributions with one name are still refused at start-up. [ADR 214](ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md) asks an extension to prefix its names, such as `cipherstashEq`, which keeps a clash with a name we add unlikely; it is a convention, not a check.
 
 ### Where a space must stay shared
 
@@ -56,4 +64,4 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 - **Our name wins.** Rejected: a release would change what code already written refers to.
 - **Refuse a clash at start-up, as before.** Rejected: adding a name would make a working application throw.
 - **Prefix our own names**, as Prisma 6's client did with `$transaction`. Rejected: `db` already holds only our names, so a prefix there protects nothing, and inside `db.orm` it only makes a clash less likely.
-- **Move contributed aggregate operations under `using`.** Rejected for now: it changes every extension's call sites, and the fixed list is enough to keep additions from breaking anyone.
+- **Move contributed aggregate operations under `using`.** Rejected: it changes every extension's call sites, and the fixed list is enough to keep additions from breaking anyone.
