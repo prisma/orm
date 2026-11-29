@@ -1,14 +1,11 @@
 // Scripts load this file from source, before the workspace is built, so it may import only types.
-import type { Numbering, PackageKind } from './release-plan';
+import type { Level, PackageKind } from './release-plan';
 
 /**
- * How every package this repository publishes is numbered, as decided for release `8.0`: its
- * maturity level, or `{ firstVersion }` for a package that has its own version and no level. A
+ * The maturity level of every package this repository publishes, as decided for release `8.0`. A
  * package's version, tag and the ranges others write on it follow from this; see `planRelease`.
- * This is the one home of an own version at the first release with levels; after that it is in the
- * package's manifest.
  */
-export const packageNumbering: ReadonlyMap<string, Numbering> = new Map<string, Numbering>([
+export const packageLevels: ReadonlyMap<string, Level> = new Map<string, Level>([
   ['@prisma/orm-postgres', 'ga'],
   ['@prisma/orm-framework', 'ga'],
   ['@prisma/orm-toolchain', 'ga'],
@@ -30,7 +27,6 @@ export const packageNumbering: ReadonlyMap<string, Numbering> = new Map<string, 
   ['@prisma/orm-target-mariadb', 'ea'],
   ['@prisma/orm-sqlite', 'ea'],
   ['@prisma/orm-target-sqlite', 'ea'],
-  ['@prisma/orm-extension-paradedb', { firstVersion: '0.18.0' }],
 ]);
 
 /**

@@ -112,7 +112,6 @@ export type ShellName =
   | '@prisma/orm-mongo'
   | '@prisma/orm-extension-postgis'
   | '@prisma/orm-extension-pgvector'
-  | '@prisma/orm-extension-paradedb'
   | '@prisma/orm-extension-supabase'
   | '@prisma/orm-extension-arktype-json'
   | '@prisma/orm-extension-middleware-cache'
@@ -770,20 +769,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
         {
           dir: 'packages/3-extensions/pgvector',
           name: '@internal/extension-pgvector',
-          entry: '',
-        },
-      ],
-    },
-  ],
-  [
-    '@prisma/orm-extension-paradedb',
-    {
-      dir: 'packages/9-public/@prisma/orm-extension-paradedb',
-      kind: 'extension',
-      packages: [
-        {
-          dir: 'packages/3-extensions/paradedb',
-          name: '@internal/extension-paradedb',
           entry: '',
         },
       ],

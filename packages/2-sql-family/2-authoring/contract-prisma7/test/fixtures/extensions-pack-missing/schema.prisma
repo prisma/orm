@@ -1,6 +1,6 @@
 datasource db {
   provider   = "postgresql"
-  extensions = [vector, postgis, pg_search]
+  extensions = [vector, postgis]
 }
 
 generator client {

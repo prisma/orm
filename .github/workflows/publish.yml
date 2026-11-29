@@ -7,15 +7,18 @@ name: Publish to npm
 #   other than what is committed at HEAD.
 #
 # Trigger model:
-#   - push to `main` with the root `version` unchanged → publish
-#     `<base>-dev.N` under dist-tag `dev`.
+#   - push to `main` with the root `version` unchanged → publish a
+#     development build under dist-tag `dev`: the upcoming release's
+#     version plus `-dev.N` (`8.0.1-dev.N` while the root is
+#     `8.0.0-rc.N`; see `composeDevVersion` in
+#     scripts/determine-version-utils.ts).
 #   - push to `main` with the root `version` changed   → publish `<base>`
 #     under dist-tag `latest` and create a GitHub Release (marked
 #     pre-release for RC-line versions like `8.0.0-rc.N`). `latest`
 #     tracks the newest release, RC or stable — the package names this
 #     repo publishes have no pre-v8 stable audience to protect. This is
 #     how a merged `chore(release): ...` PR auto-ships. The same run then
-#     publishes `<base>-dev.N` under `dev`, so every push to `main` —
+#     publishes a development build under `dev`, so every push to `main` —
 #     release or not — leaves the `dev` dist-tag on a build of that
 #     commit (adopted from prisma/composer#241). When releases skipped
 #     the dev publish, `dev` sat on the previous base until the next
