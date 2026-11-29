@@ -1,8 +1,9 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import type { ContractSourceContext, PrismaConfig } from '@internal/config/config-types';
+import type { PrismaConfig } from '@internal/config/config-types';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import { contractSourceContextFromControlStack } from '@internal/psl-parser/test';
 import { defineIndexTypes } from '@internal/sql-contract/index-types';
 import { isMaterializedSqlNamespace } from '@internal/sql-contract/types';
 import { type } from 'arktype';
@@ -37,20 +38,9 @@ model Post {
 
 async function loadPostIndexes(config: PrismaConfig<'sql', 'postgres'>, schemaPath: string) {
   const stack = createControlStack(config);
-  const context: ContractSourceContext = {
-    composedExtensions: [...stack.extensionIds],
-    defaultNamespaceId: stack.target.defaultNamespaceId,
-    composedExtensionContracts: stack.extensionContracts,
-    authoringContributions: stack.authoringContributions,
-    pslDiagnostics: stack.family.pslDiagnostics,
-    codecLookup: stack.codecLookup,
-    dataTypes: stack.dataTypes,
-    controlMutationDefaults: stack.controlMutationDefaults,
-    generatorFunctions: stack.generatorFunctions,
-    resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
-  };
-  const result = await config.contract?.source.load(context);
+  const result = await config.contract?.source.load(
+    contractSourceContextFromControlStack(stack, { resolvedInputs: [schemaPath] }),
+  );
   if (result === undefined || !result.ok) {
     throw new Error(`The contract did not load: ${JSON.stringify(result)}`);
   }
@@ -70,7 +60,7 @@ describe('defineConfig with an extension that registers an index type', () => {
     }
   });
 
-  it("emits a Prisma schema index of the extension's type with its options", async () => {
+  it("loads a Prisma schema index of the extension's type with its options", async () => {
     const dir = await mkdtemp(join(tmpdir(), 'psl-defineconfig-index-type-'));
     tempDirs.push(dir);
     const schemaPath = join(dir, 'schema.prisma');

@@ -59,6 +59,7 @@ function contractOutput(options: Pick<MysqlConfigOptions, 'contract' | 'output'>
 function buildConfig<TargetId extends string>(
   components: MysqlConfigComponents<TargetId>,
   options: MysqlConfigOptions<TargetId>,
+  extensions: readonly ControlExtensionDescriptor<'sql', TargetId>[],
   contract: ContractConfig,
 ): PrismaConfig<'sql', TargetId> {
   return coreDefineConfig({
@@ -66,7 +67,7 @@ function buildConfig<TargetId extends string>(
     target: components.target,
     adapter: components.adapter,
     driver: components.driver,
-    extensions: options.extensions ?? [],
+    extensions,
     contract: { ...contract, typesModule: components.typesModule },
     migrations: { ...options.migrations, module: components.migrationModule },
     ...ifDefined('db', options.db),
@@ -81,11 +82,13 @@ export function createMysqlDefineConfig<TargetId extends string>(
   components: MysqlConfigComponents<TargetId>,
 ): (options: MysqlConfigOptions<TargetId>) => PrismaConfig<'sql', TargetId> {
   return (options) => {
+    const extensions = options.extensions ?? [];
     const extension = extname(options.contract);
     if (extension === '.ts') {
       return buildConfig(
         components,
         options,
+        extensions,
         typescriptContractFromPath(options.contract, contractOutput(options), {
           target: components.pack,
           contractBuilderModule: components.contractBuilderModule,
@@ -98,12 +101,13 @@ export function createMysqlDefineConfig<TargetId extends string>(
     return buildConfig(
       components,
       options,
+      extensions,
       prismaContract(options.contract, {
         output: contractOutput(options),
         target: components.pack,
         createNamespace: mysqlCreateNamespace,
         enumInferenceCodecs: { text: MYSQL_ENUM_CODEC_ID, int: MYSQL_INT_CODEC_ID },
-        composedExtensionPackRefs: options.extensions ?? [],
+        composedExtensionPackRefs: extensions,
       }),
     );
   };
