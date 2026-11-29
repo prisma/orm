@@ -16,13 +16,13 @@ import { orderByField } from '@prisma/orm-postgres/orm-client';
 
 const { Post, Comment, Tag } = db.orm.public;
 
-const notDeleted = db.orm.fragment(
+const notDeleted = db.fragment(
   { deletedAt: field.column(type.TimestamptzTemporal()).optional() },
   (rows) => rows.where((r) => r.deletedAt.isNull()),
 );
 
 const forTenant = (tenantId: string) =>
-  db.orm.fragment({ tenantId: field.column(type.Char(36)) }, (rows) =>
+  db.fragment({ tenantId: field.column(type.Char(36)) }, (rows) =>
     rows.where((r) => r.tenantId.eq(tenantId)),
   );
 
@@ -53,7 +53,7 @@ A piece of a query shared between places is a function: a row fragment, a query 
 
 Three helpers cover the fragments applications share most. This ADR names the first two "a fragment for any model with given fields" and "a fragment for one model"; in the code they are the declared-fields fragment (`DeclaredFieldsFragment`, `declared-fields-fragment` tests) and the model fragment (`model-fragment` tests). A model fragment is a plain `QueryFragment<In, Out>`; a declared-fields fragment needs its own type only because it is generic over the collection it receives.
 
-1. **A fragment for any model with given fields: `db.orm.fragment(fields, body)`**, a method of the client `orm()` returns. Its type is `DeclaredFieldsFragment`. `fields` names each field the fragment needs, with a field builder from the contract DSL, or with `{ codecId, nullable }` in a package that does not import the facade. The body is typed against a collection that has only those fields. The fragment is accepted by every collection of a model that has them, and refused for the rest.
+1. **A fragment for any model with given fields: `db.fragment(fields, body)`**, a member of the facade's client (on `db`, a transaction's `tx`, a serverless client and its connections, and Supabase's role-bound clients). Its type is `DeclaredFieldsFragment`. `fields` names each field the fragment needs, with a field builder from the contract DSL, or with `{ codecId, nullable }` in a package that does not import the facade. The body is typed against a collection that has only those fields. The fragment is accepted by every collection of a model that has them, and refused for the rest.
 2. **A fragment for one model: `Post.fragment(body)`**, a method of every collection. The body is typed once against the plain collection of the model of the collection `fragment` is called on. The fragment can be applied to any collection of that model whose rows still have every field of the model, and is refused by one narrowed by `select` or `variant`. The fragment is built from the model alone, so `fragment` is called on the model's root collection, such as `db.Post`; on `db.Post.where(...)` the filter would be ignored. The rule is checked at run time: any chained call makes `fragment` throw `ORM.ARGUMENT_INVALID`. The type check is partial. It refuses a collection whose type records a filter, an order or an include, and a collection typed by a type parameter, such as `this` in a class method, which may be chained. It does not see `limit`, `offset`, `select`, `cursor`, `distinct`, `variant` or a lock, a union of a chained collection with a root collection, or a value typed as the plain collection. The facts of ADR 265 record what is known to be present, so the absence of a fact does not prove a root collection.
 3. **An order field from a request: `orderByField(collection, name, direction, allowed)`.** The allowed list is required and typed against the model's orderable fields. The name and the direction are checked at run time, before any query is built.
 
@@ -72,7 +72,7 @@ A function can be run with no support from the collection at all: `notDeleted(Po
 ### 1. A fragment for any model with given fields
 
 ```ts
-const notDeleted = db.orm.fragment(
+const notDeleted = db.fragment(
   { deletedAt: field.column(type.TimestamptzTemporal()).optional() },
   (rows) => rows.where((r) => r.deletedAt.isNull()),
 );
@@ -100,7 +100,7 @@ A field matches on its codec and its nullability. The rest of the column type, i
 
 Inside the body, `CodecField` has the same methods as the field on a model, including operations a package contributes, and checks values against the codec's input type rather than one model's narrower field type. A fragment therefore accepts `kind.eq('superuser')` for an enum field where the same call written inline on that model is refused.
 
-The method lives on the client because the body's field types need the contract's codecs and operations, which the client knows. If the contract has a namespace named `fragment`, the namespace keeps the name and the client has no `fragment` method, so such an application cannot make a fragment for any model. This is a known limitation. The fix is to put the namespaces or the client's methods under a member of their own.
+The method lives on the facade's client because the body's field types need the contract's codecs and operations, which the client knows. It is not on `db.orm`, which holds only the contract's namespaces or models, so a namespace or model named `fragment` cannot hide it ([ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)). It needs no database connection, so it is one of the client's static members.
 
 ### 2. A fragment for one model
 
@@ -133,13 +133,13 @@ Post.orderBy(orderByField(Post, input.sort, input.direction, ['title', 'createdA
 
 Measured as type instantiations with TypeScript 5.9.3. Every count was measured twice with the same result.
 
-On the `prisma-8-demo` example, which checks at 735,059 instantiations on main at commit 7bc1b4dd20, without these helpers. The unused cost checks the demo files as they are at that commit with `pnpm typecheck --extendedDiagnostics`, after a fresh build, once against the packages of that commit and once against the packages with these helpers. The last column is the cost of ten uses at different sites (root collections of three models, a custom class, a collection after `where`, `orderBy`, `select` or `limit`, an include refinement, `this` in a class), over the same ten sites written inline. For `db.orm.fragment` the definition and the uses are measured on the same demo files against the packages with these helpers, with one more file in the demo that defines a fragment on `createdAt` and applies it at those ten sites, against the same file with the ten filters written inline. The rows for a conditional inside `with`, `Post.fragment` and `orderByField` were measured in the same way on an earlier main and were not measured again.
+On the `prisma-8-demo` example, which checks at 735,059 instantiations on main at commit 7bc1b4dd20, without these helpers. The unused cost checks the demo files as they are at that commit with `pnpm typecheck --extendedDiagnostics`, after a fresh build, once against the packages of that commit and once against the packages with these helpers. The last column is the cost of ten uses at different sites (root collections of three models, a custom class, a collection after `where`, `orderBy`, `select` or `limit`, an include refinement, `this` in a class), over the same ten sites written inline. For `db.fragment` the definition and the uses are measured on the same demo files against the packages with these helpers, with one more file in the demo that defines a fragment on `createdAt` and applies it at those ten sites, against the same file with the ten filters written inline. The rows for a conditional inside `with`, `Post.fragment` and `orderByField` were measured in the same way on an earlier main and were not measured again.
 
 | Feature | Present but unused | Definition | Ten uses, over the same code written inline |
 | --- | --- | --- | --- |
 | A conditional inside `with` | none | — | 10,000 to 14,000 once per pair of collection types, then under 10 |
-| `db.orm.fragment` and `Post.fragment` together | +342 (+0.05%) | | |
-| `db.orm.fragment` | | 8,305 for the first in a program, 145 for each later one | +3,147: 4,089 for the ten uses, against 942 for the same ten sites written inline |
+| `db.fragment` and `Post.fragment` together | +342 (+0.05%) | | |
+| `db.fragment` | | 8,305 for the first in a program, 145 for each later one | +3,147: 4,089 for the ten uses, against 942 for the same ten sites written inline |
 | `Post.fragment` | | 21 | −7,109: the body is typed once instead of at each site |
 | `orderByField` | none | — | about 550 once, then under 20 |
 
@@ -154,7 +154,7 @@ On a generated contract of 200 models, half of them with `deletedAt`, with a sco
 
 | | Instantiations |
 | --- | --- |
-| One `db.orm.fragment` definition | 19,732 |
+| One `db.fragment` definition | 19,732 |
 | Its first use | 1,136 |
 | Each later use | about 890 |
 | Ten uses, with the definition | 28,887 |
@@ -169,7 +169,7 @@ Each use checks the declared fields against the receiver's model only, and compu
 - **A package can offer a fragment for any model.** It declares fields with `{ codecId, nullable }` and needs no knowledge of the application's models; it takes the client as an argument to call `fragment`. A package that introduces a kind of index can offer a fragment built from the index definition, as proposed in prisma/orm#30428.
 - **A fragment declared with a field map sees only those fields.** Its body cannot filter or order on a field it did not declare.
 - **A single-model fragment takes its model from the collection it is called on**, not from a type parameter, because TypeScript cannot tell one model name from a union of names.
-- **`fragment` is a member of every collection and of the client.** A custom collection class cannot declare its own `fragment` with another signature, an aggregate operation cannot be named `fragment`, and a contract namespace named `fragment` hides the client method. The same holds for `using`, which [ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) adds to every collection: a custom class cannot declare its own `using`, and an aggregate operation cannot be named `using`.
+- **`fragment` is a member of every collection and of the facade's client.** A custom collection class cannot declare its own `fragment` with another signature, and an aggregate operation cannot be named `fragment`. The same holds for `using`, which [ADR 272](ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) adds to every collection: a custom class cannot declare its own `using`, and an aggregate operation cannot be named `using`.
 - **`@prisma/orm-postgres/contract-builder` exports the callback's `field` and `type`, without extension helpers.** (Amended 2026-10-22: field presets were removed by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md), so the entry also exports `type`, and a fragment declares a field as `field.column(type.TimestamptzTemporal())`, as a contract does.) Its `field.column(...).default(...)` checks the value against the Postgres target's column types, as the callback's does; it does not know the column types an extension adds, such as pgvector's `vector`, so it does not check those. Importing it at run time brings the SQL family and Postgres target packs into the application's bundle; the client itself reads builders through a structural `build()` interface and does not import the entry.
 - **Public names added** to the `orm-client` entry: `orderByField`, `OrderableFieldNames`, `CodecField`, `CodecListField`, `DeclaredFieldsFragment`, `DeclaredField` and `FragmentFacts`; `CodecListField` because a row fragment for a list field is written with it, and the last three because declaration output needs them for an exported fragment for any model; to the framework components' `codec` entry, `CodecDescriptorRef`, `ScalarFieldDeclaration` and `ScalarFieldDeclarationBuilder`, the builder type the DSL and the client share. The type a single-model fragment accepts is printed in terms of names already public (`HasRow`, `HasTypeState`, `DefaultModelRow`). The `contract-builder` entry exports `field` and, since 2026-10-22, `type`.
 

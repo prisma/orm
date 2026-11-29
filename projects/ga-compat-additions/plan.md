@@ -8,7 +8,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | --- | --- | --- |
 | 1. Open and closed sets | Not started | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
-| 3. The name rule | Proposal with Will | |
+| 3. The name rule | Merged | (this pull request) |
 | 4. Interfaces users implement | Not started | |
 
 ## Slices
@@ -31,13 +31,13 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 ### 3. The name rule
 
-Waits for Will's answer on the proposal in the spec.
+Agreed with Will on 2026-11-29. Recorded in ADR 342.
 
-- `db.fragment` and `tx.fragment` on the PostgreSQL, SQLite and Supabase clients; remove `fragment` from `orm()`'s client and the SQLite special case. Check the MongoDB client for any of our names beside model names.
-- Contributed aggregate operations' reducers under `using`; remove `ORM.AGGREGATE_OPERATION_RESERVED` and its reserved-name list.
-- Decide the shared registries (column operators, aggregate operations, `using` methods), with evidence.
-- A new decision record for the rule; update ADRs 020, 259 and 272, the ORM client README, the aggregate descriptor guide and the error reference; add the client half to section 5.1 of the stream spec.
-- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment` and for extension reducers under `using`.
+- `fragment` is a member of the facade's client: `db.fragment`, `tx.fragment`, the serverless client and its connections, Supabase's role-bound clients, and the SQLite and MySQL clients. `orm()`'s client holds only the contract's namespaces or models; the SQLite special case is gone. The MongoDB client holds none of our names.
+- A contributed aggregate operation is refused only for the collection members 8.0 has (`reservedCollectionMemberNames`). A member added later goes on `collectionMembersAddedAfter8_0`, and an operation with its name wins on that client. Nothing moves under `using`.
+- The shared registries (column operators, aggregate operations, `using` methods) still refuse two contributions with one name; not part of this project.
+- ADRs 020 and 259 updated in place; the stream spec's section 5.1 gains the client half.
+- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment`.
 
 ### 4. Interfaces users implement
 

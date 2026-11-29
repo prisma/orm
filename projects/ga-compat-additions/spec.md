@@ -61,8 +61,8 @@ What exists already and agrees:
 What it changes:
 
 - `db.orm.fragment(fields, body)` becomes `db.fragment(fields, body)` on every facade client and transaction (`tx.fragment`). The ORM client returned by `orm()` holds only the contract's namespaces or models. The SQLite facade's special case (`fragment` beside the models unless a model is named `fragment`) goes away.
-- A reducer for an aggregate operation an extension contributes is reached under `using` on a collection, not beside the builder methods. `ORM.AGGREGATE_OPERATION_RESERVED` is removed. Operations our target packages contribute (`count`, `sum`, …) stay beside the builder methods, because both are our names.
-- Spaces our packages and extensions both add to (column operators, aggregate operations, `using` methods) are refused at start-up today when two contributions clash. For these the slice decides, with evidence, between making the prefix convention of ADR 214 a check and splitting the space. This is recorded in the decision record.
+- A contributed aggregate operation stays beside the builder methods. `orm()` refuses one only when its name is a member a collection has in 8.0 (`ORM.AGGREGATE_OPERATION_RESERVED`). One named like a member we add later is installed and wins on that client's collections, so adding a member never makes a working extension throw. Moving contributed operations under `using` was considered and not chosen: it would change every extension's call sites, and the fixed list removes the harm without that.
+- Spaces our packages and extensions both add to (column operators, aggregate operations, `using` methods) still refuse two contributions with one name at start-up. ADR 214 asks extensions to prefix their names, which keeps such a clash with a name we add unlikely; making that a check is not part of this project.
 
 ## Interfaces users implement
 
