@@ -53,6 +53,6 @@ A namespace other than `db` and `conn` is refused when the contract is read, wit
 
 The emitted `contract.json` and each migration snapshot under `migrations/snapshots/<hash>/` that a release candidate wrote store `capabilities`. This release refuses to read such a `contract.json`, for every database, with `CONTRACT.VALIDATION_FAILED`:
 
-> This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.
+> This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.
 
 The client, `prisma db sign`, `prisma db verify` and the migration commands all read these files. Follow the `contract-hash-inputs` instructions of this release: their script renames the field and the keys in every contract and snapshot, and in the type of the list in the `contract.d.ts` beside each, and they then have you run `prisma contract emit`.

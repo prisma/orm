@@ -60,7 +60,7 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
 }
 
 const WRITTEN_BY_EARLIER_RELEASE =
-  'This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.';
+  'This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.';
 
 const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
 
