@@ -88,19 +88,19 @@ These are listed once here and asked for at the slice that needs them.
 
 ## Slice 5 (this repository): remove ParadeDB (done first, ahead of slices 2 and 3)
 
-**After this slice:** this repository has no ParadeDB package, and `@prisma/orm-extension-paradedb@0.18.0` is on npm from the new repository.
+**After this slice:** this repository has no ParadeDB code, tests or release entries. The new repository publishes the package once slices 2 and 3 are done.
 
-- **When:** now, ahead of the new repository's first publish (see the spec, "The removal comes first"). Slices 2 and 3 finish in the new repository afterwards.
-- **Delete** `packages/3-extensions/paradedb`, `packages/9-public/@prisma/orm-extension-paradedb`, `examples/paradedb-demo`, and their entries in `architecture.config.json`, `shells.ts`, `levels.ts` (and its tests), the release-plan fixtures and tests, `all-shells-tarball.test.ts`, `list-error-codes.mjs`, `test/e2e/framework/package.json`, `test/integration/package.json`, and the lockfile (through `pnpm install`).
-- **Delete ParadeDB's tests here**, which the new repository runs by now (slice 2): `paradedb-bm25-narrowing.test.ts`; the ParadeDB rows of `fns-parity.test-d.ts`; `declaration-emit/sources/paradedb.ts`, its entry in the expected list and ParadeDB in `sources/mixed.ts`; the ParadeDB contracts in the every-contract round trip; the ParadeDB rows of the `db sign` / `db migrate` journey, the Prisma 7 extension-pack test, the expression-registration, rendered-output and alter-type tests; ParadeDB's line in the emitter's types-module list. The Prisma 7 test keeps one check that the `pg_search` binding names `@prisma/orm-extension-paradedb/control`.
-- **Fix `contract-space-package-layout.mdc`** rather than repoint it: it cites ParadeDB as the example of an `emptyContract` space, which it is not (its contract is PSL, and no extension uses `emptyContract`). Read the rule whole and rewrite the examples from what the remaining extensions do, including Supabase's `src/contract/` folder.
-- **Versions in the docs:** ADR 330, `releasing.md`, `versioning.md` and the `prisma-8` skill say the package is `0.18.0` from release 8.0, published from its own repository.
-- **Documentation, updated in place** to say the package is published from its own repository: ADRs 210, 212, 239, 242, 270, 308, 312, 313, 321 and 330 (read each whole first, following `adr-writing.mdc`), the Ecosystem subsystem doc, the migration domain README, the glossary, `versioning.md`, `releasing.md` (step 3 takes its "removed" branch), the package naming conventions, `capabilities.md`, the error reference (ParadeDB's codes move to the new repository's docs; this page points there), the root `README.md`, and the Postgres target's comments that name it.
-- **The `prisma-8` skill:** the upgrade flows say the package is published from its own repository with its own versions; the contract reference's ParadeDB usage moves to the package README. Old per-release upgrade guides under `upgrading/` and `upgrade-instructions/releases/` stay as they are.
-- **Release notes:** a pending entry for the next release saying the package is now maintained at `prisma/orm-extension-paradedb`, its users write `^0.18.0`, and nothing else changes for them.
-- **Release notes:** a pending upgrade fragment, `upgrade-instructions/pending/paradedb-own-repository/`, says the package is no longer published from here and that an application using it stays on its current ORM release until the new repository publishes one that accepts a later release.
-- **Checked before deleting:** `main` changed none of the three folders after the replay base `5a526ee8a9`.
-- **Check:** a fresh app outside both repositories installs `@prisma/orm-postgres` and `@prisma/orm-extension-paradedb@0.18.0`, emits a contract with a BM25 index, applies the migrations to the pinned ParadeDB image and runs a ranked search. `git grep -i paradedb` here shows only the places listed above as intended (the Prisma 7 mapping, old release notes and upgrade guides, the changelog, and the docs that point to the new repository).
+**As built (2026-11-29).** prisma/orm#31251, merged the day before, had already stopped publishing the package from here: it deleted the published shell and the demo, the own-version code in the release plan, the Prisma 7 mapping of `pg_search` to the ParadeDB pack (Prisma 7's `pg_search` is now a plain database extension), and ParadeDB's mentions in the `prisma-8` skill, and recorded the package in `packages/9-public/removed-packages.json`. It kept the internal package `packages/3-extensions/paradedb` and its tests, and left what users are told to this project. This slice's pull request, rebased on it, does the rest:
+
+- Deletes `packages/3-extensions/paradedb` and its entries in `architecture.config.json`, `scripts/list-error-codes.mjs` and the test packages' manifests.
+- Deletes ParadeDB's tests here (the new repository runs them; slice 2) and its rows in the framework tests, whose coverage the test-only pack keeps (slice 4).
+- Corrects `removed-packages.json`'s reason: the code is now maintained in `prisma/orm-extension-paradedb`.
+- Updates in place the decision records and docs that still described ParadeDB as part of this repository (ADRs 210, 212, 239, 270, the Ecosystem subsystem doc, the migration domain doc, the error reference, the contract-space layout rule) and the root README. ADRs 312 and 321 name ParadeDB as a pack that exists, which is true, and stay.
+- The layout rule's migrations-only case no longer recommends `emptyContract` for a pack that installs a Postgres extension: ADR 312 says such a pack declares the extension in its own contract.
+- Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. Users get no instructions from this repository, as #31251 decided; the new repository's first release says what they write.
+- Checked before deleting: `main` changed none of the three folders after the replay base `5a526ee8a9`.
+
+**Left for the new repository's first release:** telling ParadeDB users which version to write. Its first version should sort above the `8.0.0-rc.N` versions already on the registry, or say plainly that users must change their entry by hand.
 
 ## Close-out
 
