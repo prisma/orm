@@ -824,6 +824,21 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(await tablesIn('prisma')).toEqual(['config']);
   });
 
+  it("stops, naming both, when prisma holds a table signatures without the columns Prisma reads beside a table of the project's own", {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma');
+    await driver.query(
+      'create table prisma.signatures (space text, core_hash text, profile_hash text)',
+    );
+    await driver.query('create table prisma.users (id int)');
+
+    expect(await failureMessage()).toBe(
+      'Schema "prisma" holds table prisma.signatures and table prisma.users, which Prisma did not create.',
+    );
+    expect(await tablesIn('prisma')).toEqual(['signatures', 'users']);
+  });
+
   it("names a sequence and a type of the project's own in prisma", {
     timeout: testTimeout,
   }, async () => {
@@ -906,15 +921,35 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
   });
 
-  it('keeps its tables in an empty prisma another role owns, when the role may use it and create in it', {
+  it('keeps its tables in an empty prisma another role owns, when the role may use it and create in it but may not create in the database', {
     timeout: testTimeout,
   }, async () => {
     await driver.query('create schema prisma authorization prisma_rc_owner');
     await driver.query('grant usage, create on schema prisma to prisma_migrator');
+    const { rows } = await driver.query<{ name: string }>('select current_database() as name');
+    const database = `"${rows[0]?.name}"`;
+    await driver.query(`revoke create on database ${database} from public`);
+    await allowDevelopmentServerLog('grant', 'to');
 
-    const result = await applyAsMigrator();
+    await driver.query('set role prisma_migrator');
+    let mayCreateInDatabase: boolean | undefined;
+    let result: Awaited<ReturnType<typeof apply>>;
+    try {
+      const privilege = await driver.query<{ may: boolean }>(
+        "select has_database_privilege(current_database(), 'CREATE') as may",
+      );
+      mayCreateInDatabase = privilege.rows[0]?.may;
+      result = await apply();
+    } finally {
+      await driver.query('reset role');
+      await driver.query(`grant create on database ${database} to public`);
+      await allowDevelopmentServerLog('revoke', 'from');
+    }
 
-    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    expect({
+      mayCreateInDatabase,
+      outcome: result.ok ? result.value.outcome : result.failure,
+    }).toEqual({ mayCreateInDatabase: false, outcome: 'applied' });
     const owners = await driver.query<{ name: string; owner: string }>(
       "select relname as name, relowner::regrole::text as owner from pg_class where relnamespace = 'prisma'::regnamespace and relkind = 'r' order by 1",
     );
