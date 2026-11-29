@@ -157,11 +157,14 @@ One naming constraint applies. Include reducers install into the ORM collection'
 
 ```ts
 // `where` is a member every collection has in 8.0: orm(...) throws ORM.AGGREGATE_OPERATION_RESERVED.
-const refused: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'where' };
+// Both descriptors lower to SQL's sum() so they pass registry assembly; only their names differ.
+const lowerAsSum: SqlAggregateDescriptor['lower'] = ({ expr }) =>
+  FunctionCallExpr.of('sum', expr === undefined ? [] : [expr]);
+const refused: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'where', lower: lowerAsSum };
 
 // Suppose a later 8.x release adds a `percentile` method to collections. An extension that already
 // contributes `percentile` keeps working: its reducer takes the name.
-const kept: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'percentile' };
+const kept: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'percentile', lower: lowerAsSum };
 db.orm.public.User.include('posts', (posts) => posts.percentile('views'));
 ```
 
