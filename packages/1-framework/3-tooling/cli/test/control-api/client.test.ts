@@ -1228,6 +1228,33 @@ describe('ControlClient progress emission', () => {
       }
     });
 
+    it('reports a contract whose storage hash its storage does not give as CONTRACT_VALIDATION_FAILED', async () => {
+      const { mockFamily, mockTarget, mockAdapter } = createMockComponents();
+      const client = createControlClient({
+        family: mockFamily,
+        target: mockTarget,
+        adapter: mockAdapter,
+      });
+      const contract = emittableContract();
+      const placeholder = `a1b2c3d${'0'.repeat(57)}`;
+
+      const rendered = await client.renderContractDts({
+        contract: { ...contract, storage: { ...contract.storage, storageHash: placeholder } },
+        typesModule: TYPES_MODULE,
+      });
+      await client.close();
+
+      expect(rendered).toMatchObject({
+        ok: false,
+        failure: {
+          code: 'CONTRACT_VALIDATION_FAILED',
+          why: expect.stringContaining(
+            `Its storage.storageHash is ${placeholder}, but its storage section hashes to ${contract.storage.storageHash}.`,
+          ),
+        },
+      });
+    });
+
     it('reports a contract the emitter refuses as RENDER_FAILED', async () => {
       const { mockFamily, mockTarget, mockAdapter, mockFamilyInstance } = createMockComponents();
       mockFamilyInstance.deserializeContract = () =>
