@@ -47,13 +47,18 @@ Every published package lives under the single `@prisma` scope. Every other work
 
 ## What an application depends on
 
-One facade, the platform packages that facade names as peer dependencies, and whatever extension packs and library integrations it installs. `prisma orm init` writes those lines. The application declares the platform packages so that it holds one copy of each; its code imports from the facade and the extensions. The one exception is under "Who each package is for" below.
+One facade, the platform packages that facade names as peer dependencies, and whatever extension packs and library integrations it installs. `prisma orm init` writes those lines. The application declares the platform packages so that it holds one copy of each; its code imports from the facade and the extensions, with one exception: a PSL contract that sets a default control policy, described under "Who each package is for" below.
 
-That works only if the facade has a name for everything an application reaches, so it republishes each of them as one of its own entrypoints. Each such entrypoint re-exports the platform package that owns the module, and never copies it: the identity rule under "Why entrypoints, not bundles" governs the facade exactly as it governs a platform package.
+An application can import only from packages it lists, and its code imports only from the facade. So the facade must give every module an application uses a path of its own, and it does so by republishing the module. A republished entrypoint re-exports the platform package that owns the module, and never copies it, so that each module exists once in the application (the identity rule under "Why entrypoints, not bundles").
 
 | What the application reaches for | PostgreSQL facade entrypoint |
 |---|---|
-| the facade's own code: the client (`runtime`, `serverless`, `static`), `config`, `contract-builder`, the assembled control client (`control`), the project setup `init` runs (`init`), the target's and family's descriptors that a config names (`target`, `family`), and the helper a scaffolded migration file imports (`migration`) | `@prisma/orm-postgres/{runtime,serverless,static,config,contract-builder,control,init,target,family,migration}` |
+| the client, in its three forms | `@prisma/orm-postgres/{runtime,serverless,static}` |
+| the config and the contract builder | `.../{config,contract-builder}` |
+| the control client that migration commands use, already wired to the target, adapter and driver | `.../control` |
+| what `prisma orm init` adds to a new project | `.../init` |
+| the target's and the family's descriptor, as each module's default export | `.../{target,family}` |
+| the helper a scaffolded migration file imports | `.../migration` |
 | the types a generated `contract.d.ts` imports | `.../contract-types` |
 | the types that files written by earlier releases import | `.../{contract/types,family-contract/types,target/codec-types,target/operation-types}` |
 | the modules generated migration files import | `.../{target/migration,family/control,target/planner-target-details}` |
@@ -61,7 +66,7 @@ That works only if the facade has a name for everything an application reaches, 
 | column types, codec ids, full-text search, and the target's runtime descriptor | `.../{adapter/column-types,target/codec-ids,target/full-text,target/runtime}` |
 | the on-disk migration format and the Vite plugin | `.../{migration-tools/aggregate,migration-tools/hash,migration-tools/io,migration-tools/spaces,vite-plugin-contract-emit}` |
 
-That is the whole list for PostgreSQL. Each other facade publishes only those of these entrypoints that its database has: for example, only PostgreSQL has `serverless` and `target/full-text`, and the MariaDB facade has no `init`. A few entrypoints exist only on other facades:
+That is the whole list for PostgreSQL. Each other facade publishes only those of these entrypoints that its database has: for example, only PostgreSQL has `serverless` and `target/full-text`, only PostgreSQL and MongoDB have their own `target` and `family`, and the MariaDB facade has no `init`. A few entrypoints exist only on other facades:
 
 | Facade | Also publishes |
 |---|---|
@@ -77,11 +82,11 @@ The facade republishes single entrypoints, never a whole platform package, becau
 
 The package boundary states the audience, so "is this public API?" needs no documentation lookup:
 
-- **App developers** import from the facades and the extensions, and run the `prisma` command. Nothing else appears in application code or in a tutorial's code, with one exception. A PSL contract that sets a default control policy, which says whether Prisma manages a contract's tables by default, is built with `prismaContract` from `@prisma/orm-family-sql` and `postgresCreateNamespace` from `@prisma/orm-target-postgres`, because the facade's `defineConfig` has no option for the policy.
+- **App developers** import from the facades and the extensions, and run the `prisma` command. Nothing else appears in application code or in a tutorial's code, with one exception. A config whose PSL contract sets a default control policy, which says whether Prisma manages the contract's tables by default, passes `defineConfig` a contract source it builds itself: `prismaContract(path, options)` from `@prisma/orm-family-sql`, whose options include `postgresCreateNamespace` from `@prisma/orm-target-postgres` because a source built by hand must supply every PostgreSQL setting `defineConfig` would. `defineConfig` has no option for the policy.
 - **Code inside an application that reaches further into the platform,** such as a codec lookup built by hand, is extension code, wherever it lives. It imports the platform package, as an extension author does.
 - **An application's `package.json`** declares the platform packages its facade names, which `init` writes.
 - **Generated code** imports only from packages the application directly depends on — never from transitive dependencies, which strict package managers refuse to resolve and which the application has no version contract with. The facade's `defineConfig` names the modules generated files import, and the facade republishes them as its own entrypoints: a generated `contract.d.ts` imports `@prisma/orm-postgres/contract-types` ([ADR 324](ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md)).
-- **Extension authors** build against the platform packages (`orm-framework`, the families, the target packages), and name each of them as a peer dependency. So do decomposed installs. Applications reach the same modules through their facade's entrypoints, and the application's own declarations are the only copy, so the extension and the application share one copy of each ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). One extension of ours builds on a facade instead: `@prisma/orm-extension-supabase` wraps the client the PostgreSQL facade builds, so it names `@prisma/orm-postgres` as a peer and imports the parts of that client it reuses from the facade, under names that carry the Early Access level, such as `ea_buildPostgresQueryMembers`. It is the only such extension.
+- **Extension authors** build against the platform packages (`orm-framework`, the families, the target packages), and name each of them as a peer dependency. So do decomposed installs. Applications reach the same modules through their facade's entrypoints, and the copies the application installs are the only ones, so the extension and the application share one copy of each ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). One extension of ours builds on a facade instead: `@prisma/orm-extension-supabase` wraps the client the PostgreSQL facade builds, so it names `@prisma/orm-postgres` as a peer and imports the parts of that client it reuses from the facade, under names that carry the Early Access level, such as `ea_buildPostgresQueryMembers`. It is the only such extension.
 - **Nobody** installs a private workspace package; they are not on npm.
 
 Platform package names are strict and symmetric: `orm-family-sql`, not `orm-sql`. These names are typed by tooling and generated code, not by humans running `npm install`, so regularity beats brevity.
