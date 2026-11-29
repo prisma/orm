@@ -30,7 +30,7 @@ Each slice is one pull request.
 
 - The list of platform paths every facade passes on becomes an explicit list, in `packages/0-shared/publish-surface/src/shells.ts`, matching the audit's "keep" rows. `utils` goes entirely.
 - The examples, docs and skills change every import of a removed path. Code that is an extension (the extension packages of the monorepo example, the in-application extension of the demo) imports the platform package. Application code that turns out to need a removed path is a finding to bring back, not something to work around.
-- Status: merged in prisma/orm#TBD.
+- Status: merged in prisma/orm#31256.
 
 ### 3. The platform packages publish only the paths in the audit, and nothing published is named "internal"
 
