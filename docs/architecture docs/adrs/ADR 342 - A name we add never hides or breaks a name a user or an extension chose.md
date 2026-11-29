@@ -43,7 +43,7 @@ We did not move contributed operations under `using`, the member [ADR 272](ADR%2
 
 ### A user's collection class
 
-A collection class an application registers keeps every member it declares: no reducer is installed over it, and a member we add later to the base class does not replace it, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. That is the case section 5.1 of the compatibility policy accepts for code that implements our interfaces, as Rust does for a trait's new method: a new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
+A collection class an application registers keeps every member it declares: no reducer is installed over it, and a member we add later to the base class does not replace it, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. That is the case the compatibility policy accepts for code that implements our interfaces, as Rust does for a trait's new method: a new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
 
 ### Spaces that two contributions share
 
