@@ -10,9 +10,15 @@ ADR 329 already records that the tool carries its own copy, and the tool's check
 
 The export-reduction work (reducing what the packages export, and renaming paths that contain "internal", before GA) should know what the ParadeDB package imports, because it is the first extension outside this repository. The list is in the new repository's `DEVELOPING.md` after slice 2; it includes `@prisma/orm-framework/utils/internal-error`, `@prisma/orm-framework/utils/structured-error`, `@prisma/orm-family-sql/family/control`, `@prisma/orm-family-sql/relational-core/ast`, `@prisma/orm-family-sql/relational-core/expression` and `@prisma/orm-toolchain/migration-tools/spaces`. Give the list to that work when slice 2 merges.
 
-## Entity-kind schemas from an extension still depend on sharing one copy of arktype
+## Schemas an extension or target hands over that our packages build into their own arktype schema
 
-Found 2026-11-29 in the review of the arktype fix (branch `bot/arktype-second-copy`). The SQL family's `validators.ts` checks an entity-kind entry schema's result with `instanceof`, and Mongo builds contributed fragments into this copy's `type({...})`, which Standard Schema cannot replace. No production code passes an extension's entity kinds today, but `PostgresContractSerializer`'s public constructor accepts them. It matters once an extension outside this repository contributes entity kinds. Record it beside ADR 225 when that work starts.
+Found 2026-11-29 in the review of the arktype fix (branch `bot/arktype-second-copy`). Three places still need one copy of arktype:
+
+- The SQL family's `validators.ts` checks an entity-kind entry schema's result with `instanceof`. No production code passes an extension's entity kinds today, but `PostgresContractSerializer`'s public constructor accepts them.
+- Mongo builds contributed fragments into this copy's `type({...})`.
+- The SQL migration operation reader builds the target's operation-details schema into the family's own arktype schema.
+
+Standard Schema cannot read a schema that has been composed into another, so the last two need a different fix. No extension outside this repository reaches any of them today. It matters once one contributes entity kinds or fragments; record it beside ADR 225 when that work starts.
 
 ## arktype-json should take arktype as a peer dependency
 
@@ -34,11 +40,7 @@ Found in the same review. The rule's preferred case, a PSL contract in `src/cont
 
 Found 2026-11-29 in the review of the new repository's publish workflow, which had the same exposure and was fixed there. The ORM's `.github/workflows/publish.yml` gives `id-token: write` to a job that a hand dispatch can run from any branch, and it builds that branch's code; the check that a real publish runs only from `main` lives in files the branch controls, and the npm trusted publisher names no GitHub environment. The fix: a publish job in a GitHub environment that only `main` may deploy to, named in each package's npm trusted publisher, publishing tarballs packed in an earlier job without the identity. File it as a ticket.
 
-## Schemas from another copy of arktype that our packages build into their own
-
-Found 2026-11-29 in the arktype review. The SQL migration operation reader builds the target's operation-details schema into the family's own arktype schema, and Mongo builds contributed fragments into this copy's `type({...})`. Standard Schema cannot read a schema that has been composed into another, so those still need one copy. No extension outside this repository reaches them today.
-
 ## The framework's check of data-type parameters depends on one copy of arktype
 
-Found the same day. `dataTypeParamsProblem` in `packages/1-framework/1-core/framework-components/src/shared/data-type.ts` tests its result with `instanceof`, and `DataType.params` is typed as this repository's arktype `Type`. With a parameter schema from another copy, refused parameters pass: `renderSqlTypeName(bit, { length: 0 })` returns `bit(0)`, so they reach a migration's DDL. Changing it changes the framework domain, which waits for Will's decision; the proposed change is in the arktype pull request's description.
+Found the same day. `dataTypeParamsProblem` in `packages/1-framework/1-core/framework-components/src/shared/data-type.ts` tests its result with `instanceof`, and `DataType.params` is typed as this repository's arktype `Type`. With a parameter schema from another copy, refused parameters pass: `renderSqlTypeName(bit, { length: 0 })` returns `bit(0)`, so they reach a migration's DDL. Changing it changes the framework domain, so it is a design question to settle with Will before anything is built.
 

@@ -81,9 +81,9 @@ The chain order does not depend on which extensions are installed; the pre-fligh
 
 ### Steps taken together
 
-An extension with versions of its own may have no release for some steps of the chain and a release for a later one. A release candidate cut after the extension's last release is one such step. The extension at its old release names the old Prisma versions, so the project cannot install those steps with it. The `prisma` command-line tool is the same: some steps have no `prisma` version that carries them, and running those steps' `prisma` commands with another release's toolchain writes files in another format. Take those steps, and the later step, together, using the per-step flow's own parts:
+An extension with versions of its own may have no release for some steps of the chain and a release for a later one. A release candidate cut after the extension's last release is one such step. The extension at its old release names the old Prisma versions, so the project cannot install those steps with it. The `prisma` command-line tool is the same: for some steps no `prisma` version fits, and a `prisma` command must run on the toolchain of the packages installed at that time. Take those steps, and the later step, together, using the per-step flow's own parts:
 
-- Do the bump once, to the later step's versions: the first step every extension and `prisma` have a release for.
+- Do the bump once, to the later step's versions: the first later step for which every extension has a release and a `prisma` version fits.
 - Install once, and re-sync the skills.
 - Read and apply the upgrade instructions of every step from the first of them to that later step, in the chain's order, with no install in between.
 - Validate once, after the last of them, then commit. Name every step the commit covers in its message.
@@ -141,7 +141,7 @@ For each `(from, to)` step in the chain:
    chore: upgrade @prisma/orm-* to <to-version>
    ```
 
-   (Or the project's own commit-message convention.) Never squash steps. The user may squash on merge; the in-flight history must be per-step so a failed step is bisectable.
+   (Or the project's own commit-message convention.) Never squash steps, except that [steps taken together](#steps-taken-together) are one commit, which names each of them. The user may squash on merge; the in-flight history must be per-step so a failed step is bisectable.
 
 Then move on to the next step.
 
@@ -157,7 +157,7 @@ Its version numbers are its own, though they look like the ORM's: `prisma@8.0.0-
    - from release 8.0, versions in the `<to>` release as [Version detection](#version-detection) defines it, with any patch number or level suffix. A `8.0.0-rc.N` version does not fit a step to release 8.0: on the day of release 8.0, `latest` may still carry `8.0.0-rc.25`. The tool is meant to stop when its toolchain and the project's packages are on different releases, and within one release the files it writes and reads stay compatible ([ADR 329](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)).
 3. If `latest` does not fit, look through `pnpm view prisma versions --json` for the highest version that fits. Never take a version with `-dev.` in it, which is a development build, and never one whose dependencies name no `@prisma/orm-toolchain`, which is a Prisma 7 version.
 4. Write the version exactly, with no caret or tilde, so that a later `prisma` carrying another release is not installed. This has a cost: an ordinary update with the package manager moves the Prisma packages to a new release and leaves `prisma` carrying the old one. This upgrade flow moves `prisma` at each step. After an update made any other way, choose its version again by these steps.
-5. If no version fits a step, and a later step of the chain has one, take the two together, as [Steps taken together](#steps-taken-together) describes. If no later step has one, the application flow stops the chain at the last step a `prisma` version fits, as step 5 of the pre-flight says. The extension flow, at the last step of its chain, uses the overrides stopgap that its bump step describes instead, because an extension author may need to prepare a release before `prisma` catches up. That is the one difference between the two flows.
+5. If no version fits a step, take it, and every step after it that no version fits either, together with the next step that a `prisma` version fits, as [Steps taken together](#steps-taken-together) describes. A `prisma` command must run on the toolchain of the packages installed at that time, so those steps cannot be installed one by one. If no `prisma` version fits any of the remaining steps, the run is taken together with the last step of the chain. The application flow then stops before installing that run, as step 5 of the pre-flight says, so the chain ends at the last step a `prisma` version fits. The extension flow instead installs it and uses the overrides stopgap that its bump step describes, because an extension author may need to prepare a release before `prisma` catches up. That is the one difference between the two flows.
 
 ## When the chain is done
 

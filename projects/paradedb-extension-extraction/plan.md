@@ -42,7 +42,7 @@ These are listed once here and asked for at the slice that needs them.
 **As built (2026-11-29):** 159 replayed commits, trees identical to this repository's. Decisions made while building:
 
 - The ORM packages are pinned to the development build `8.0.0-rc.25-dev.25`, because `main` (which the source matches) is ahead of `rc.25`. It moves to each release candidate through the upgrade flow once one contains what the source needs (slice 3), and publishes nothing before release 8.0 (see the spec on versions).
-- The published `prisma` CLI depends on its own exact `@prisma/orm-toolchain` and `@prisma/orm-framework`, and with a different ORM version it silently writes the old file format. ADR 329 already records that the tool carries its own copy, and the maturity project proposes the tool's version rules as their own project. Until a `prisma` release matches, `pnpm-workspace.yaml` overrides those two dependencies to the peer version.
+- The published `prisma` CLI depends on its own exact `@prisma/orm-toolchain` and `@prisma/orm-framework`, and with a different ORM version it silently writes the old file format. ADR 329 already records that the tool carries its own copy, and decides the tool's check that it is on the same minor as the application's packages; that check is not built yet (see [deferred.md](deferred.md)). Until a `prisma` release matches, `pnpm-workspace.yaml` overrides those two dependencies to the peer version.
 - The contract's types module is the published `@prisma/orm-postgres/contract-types`; the `#contract-types` shim is gone.
 - Before the first push, every `#N` in the replayed messages names its repository, so it does not link to the new repository's own numbers. Numbers up to 1053 are `prisma/prisma-next` pull requests (where Prisma 8 started), numbers from 29812 are `prisma/orm`, and a number that a message ties to another repository keeps it. Only link text inside Dependabot's release notes is left bare.
 
@@ -79,11 +79,11 @@ These are listed once here and asked for at the slice that needs them.
 
 ## Slice 4 (this repository): keep the framework's coverage without ParadeDB (merged with slice 5 in prisma/orm#31254)
 
-**After this slice:** every framework property that only ParadeDB exercised here is also exercised by a test-only pack. ParadeDB's own checks stay until slice 5, because this repository still publishes the package until then.
+**After this slice:** every framework property that only ParadeDB exercised here is also exercised by a test-only pack. ParadeDB's own checks stayed until slice 5, which merged with this slice in prisma/orm#31254 and removed them.
 
 - **A test-only pack**, `test/integration/test/pack-fixture/` with a short README (like `contract-space-fixture/`), private and not published. It registers one index type with options (the index-type registry, ADR 210, and the PSL `@@index(type: …)` path) and one query operation whose result keeps its methods (the property `fns-parity.test-d.ts` checks only through ParadeDB's `paradeDbProximity`). No contract space: pgvector and PostGIS cover that.
 - **New tests on the pack:** TypeScript narrowing of a pack's index types (a copy of `paradedb-bm25-narrowing.test.ts`); the PSL print round trip of an extension index type with options; `psl-index-type-options.integration.test.ts` moved onto the pack; the "keep the methods of a result" case of `fns-parity.test-d.ts` on the pack.
-- **ParadeDB's rows stay** in the round-trip, `db sign` / `db migrate`, Prisma 7 extension-pack, declaration-emit, expression-registration, rendered-output, alter-type and types-module tests until slice 5.
+- **ParadeDB's rows** in the round-trip, `db sign` / `db migrate`, Prisma 7 extension-pack, declaration-emit, expression-registration, rendered-output, alter-type and types-module tests stayed until slice 5, and were removed in the same pull request, prisma/orm#31254.
 - **Tests that name ParadeDB only as sample data** (`canonicalization.test.ts`, the telemetry tests): another extension's name.
 - **Moved out of this project:** the SQL family's checks of index options and data-type parameters test `result instanceof type.errors`, so a validator from a pack on a second copy of arktype lets invalid values through. The review found the same defect in the arktype-json extension and in the framework's `dataTypeParamsProblem`. It is a bug fix of its own, on branch `bot/arktype-second-copy` with its own pull request; the framework part waits on Will's decision.
 - **Check:** each repointed test fails when the framework code it covers is broken (plant the defect in the index-type registry, not in a widely used package), and passes again when reverted. Run only the touched test files locally; CI runs the rest.
@@ -102,7 +102,7 @@ These are listed once here and asked for at the slice that needs them.
 - Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. This repository's release notes carry one line for ParadeDB users (see `docs/oss/releasing.md`); the new repository's first release says what they install.
 - Checked before deleting: after the replay base `5a526ee8a9`, `main` changed the three folders only by #31251's deletions and a README edit.
 
-**Left for the new repository's first release:** telling ParadeDB users which version to write. Its first version, `8.0.1-ea.0`, sorts above every `8.0.0-rc.N` already on the registry, so update tools offer it.
+**The new repository's first release:** `8.0.1-ea.0`. This repository's 8.0 release notes carry one line telling ParadeDB users to wait for it, and the `prisma-8` skill finds that version and writes it for them. It sorts above every `8.0.0-rc.N` already on the registry, so update tools offer it.
 
 ## Close-out
 
