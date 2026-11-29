@@ -16,7 +16,7 @@ await db.orm.public.Sensor.include('readings', (readings) => readings.median('va
 Two rules keep a later release from changing what a user or an extension already wrote:
 
 1. **Keep the two kinds of name apart where we can.** `db` holds only names we choose. `db.orm` (a contract's namespaces, or its models on a database with one namespace), `db.sql` and `db.enums` hold only names from the contract.
-2. **Where a space is shared, the name already written wins.** A collection's members are one such space: our builder methods sit beside the aggregate operations that packages contribute. Where two kinds of name must share a space, the user's or the extension's name keeps its meaning when we add one, and ours is reached another way or not at all. A collection's `using` member is shared differently: our database targets and extensions both contribute methods to it, and two contributions with one name are refused at start-up (see "Spaces that two contributions share").
+2. **Where a space is shared, the name already written wins.** A collection's members are one such space: our builder methods sit beside the aggregate operations that packages contribute. Where two kinds of name must share a space, the user's or the extension's name keeps its meaning when we add one, and ours is reached another way or not at all. The one exception is a member of a user's own collection class: it keeps its meaning, but if it has the same name as a member we add later, the class can stop compiling (see "A user's collection class"). A collection's `using` member is shared differently: our database targets and extensions both contribute methods to it, and two contributions with one name are refused at start-up (see "Spaces that two contributions share").
 
 ## Why
 
