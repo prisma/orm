@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
-import { computeStorageHash } from '@internal/contract/hashing';
+import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
 import { coreHash, crossRef, profileHash } from '@internal/contract/types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
@@ -81,7 +81,7 @@ const testContract: MongoContract = withItsStorageHash({
   },
   capabilities: {},
   extensions: {},
-  profileHash: profileHash('mongo-sign-test'),
+  profileHash: profileHash(computeProfileHash({ capabilities: {} })),
   meta: {},
 });
 
@@ -206,10 +206,13 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
       const firstSign = await runOnEngine(testSetup, ['db', 'sign', '--json']);
       expect(firstSign.exitCode).toBe(0);
 
+      const capabilities = { mongo: { transactions: true } };
       const updatedContract: MongoContract = {
         ...testContract,
-        profileHash: profileHash('mongo-sign-test-updated'),
+        capabilities,
+        profileHash: profileHash(computeProfileHash({ capabilities })),
       };
+      expect(updatedContract.profileHash).not.toBe(testContract.profileHash);
       writeContractJson(testSetup.testDir, updatedContract);
 
       const secondSign = await runOnEngine(testSetup, ['db', 'sign', '--json']);
