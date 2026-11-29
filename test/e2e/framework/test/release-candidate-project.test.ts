@@ -1,7 +1,7 @@
 /**
  * A project as the last release candidate left it keeps working after this release's upgrade script: the fixtures type-check against this release (the e2e package's typecheck covers them and this file), each project still type-checks once the script has rewritten a copy of it, emit on that copy succeeds with a warning that says what to add, and a client created from the emitted contract warns nothing and runs a query and `transaction()`.
  *
- * The script runs first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
+ * Each copy first goes through the upgrade scripts of the releases since the fixtures' tag, listed in `UPGRADE_SCRIPTS` and found by name whether pending or published; a release whose upgrade changes what the fixtures import adds its script there. The scripts run first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
  *
  * The fixtures under `fixtures/release-candidate/` are copied unchanged from the tag `v8.0.0-rc.25` with `git show v8.0.0-rc.25:<path>`, and must never be emitted again in place:
  *
@@ -14,9 +14,10 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import arktypeJson from '@prisma/orm-extension-arktype-json/runtime';
@@ -41,10 +42,34 @@ const CLI_BIN = resolve(__dirname, '../../../../packages/1-framework/3-tooling/c
 const FIXTURES = resolve(__dirname, 'fixtures/release-candidate');
 const E2E_TSCONFIG = resolve(__dirname, '../tsconfig.json');
 const TSC = createRequire(import.meta.url).resolve('typescript/bin/tsc');
-const FACADE_PATHS_UPGRADE = resolve(
-  __dirname,
-  '../../../../upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
-);
+const REPO_ROOT = resolve(__dirname, '../../../..');
+
+/**
+ * The application script of the upgrade fragment named `fragment`, found by its file name, while
+ * pending or wherever release preparation has published it.
+ */
+function upgradeScript(fragment: string): string {
+  const file = `${fragment}.ts`;
+  const found = [
+    join(REPO_ROOT, 'upgrade-instructions/pending', fragment, 'app'),
+    join(REPO_ROOT, 'skills/prisma-8/upgrading/app'),
+  ]
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((path) => basename(path) === file)
+        .map((path) => join(dir, path)),
+    );
+  if (found.length !== 1) {
+    throw new Error(
+      `expected one ${file} for the upgrade fragment ${fragment}, found ${found.length}`,
+    );
+  }
+  return found[0] ?? '';
+}
+
+/** The application scripts of each release since the fixtures' tag, in order. Add a release's here when it changes what the fixtures import. */
+const UPGRADE_SCRIPTS = ['facade-paths-an-application-uses'].map(upgradeScript);
 // Inside the fixtures package, so the copy resolves its packages and reads its manifest.
 const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
 
@@ -121,7 +146,7 @@ async function upgradedCopyOf(project: (typeof projects)[keyof typeof projects])
   const scratch = await mkdtemp(join(SCRATCH_PARENT, 'release-candidate-'));
   scratchDirs.push(scratch);
   await cp(project.dir, scratch, { recursive: true });
-  await execFileAsync('node', [FACADE_PATHS_UPGRADE, scratch]);
+  for (const script of UPGRADE_SCRIPTS) await execFileAsync('node', [script, scratch]);
   return scratch;
 }
 
