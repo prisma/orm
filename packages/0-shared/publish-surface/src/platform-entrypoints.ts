@@ -1,10 +1,11 @@
-import { publicShells, type ShellDefinition, type ShellName } from './shells';
+import { excludedSubpaths, publicShells, type ShellDefinition, type ShellName } from './shells';
 
 export class ShellMappingError extends Error {}
 
 interface OwningShell {
   readonly shell: ShellName;
   readonly entry: string;
+  readonly subpaths: readonly string[] | undefined;
 }
 
 export function buildOwnerIndex(
@@ -20,7 +21,7 @@ export function buildOwnerIndex(
             'one module may live in only one published package (ADR 242)',
         );
       }
-      index.set(pkg.name, { shell, entry: pkg.entry });
+      index.set(pkg.name, { shell, entry: pkg.entry, subpaths: pkg.subpaths });
     }
   }
   return index;
@@ -28,12 +29,27 @@ export function buildOwnerIndex(
 
 const owners: ReadonlyMap<string, OwningShell> = buildOwnerIndex(publicShells);
 
-export function platformEntrypointOf(specifier: string): { shell: ShellName; id: string } {
+export function platformEntrypointOf(specifier: string): {
+  shell: ShellName;
+  id: string;
+  published: boolean;
+} {
   const [scope, pkg, ...rest] = specifier.split('/');
   const owner = owners.get(`${scope}/${pkg}`);
   if (owner === undefined) {
     throw new ShellMappingError(`${specifier} is not mapped to any published shell`);
   }
-  const tail = [owner.entry, rest.join('/')].filter(Boolean).join('/');
-  return { shell: owner.shell, id: tail === '' ? owner.shell : `${owner.shell}/${tail}` };
+  const subpath = rest.join('/');
+  const tail = [owner.entry, subpath].filter(Boolean).join('/');
+  return {
+    shell: owner.shell,
+    id: tail === '' ? owner.shell : `${owner.shell}/${tail}`,
+    published: isPublishedSubpath(owner, subpath),
+  };
+}
+
+/** Whether the owning shell publishes the package's subpath `subpath` (`''` for the package root). */
+function isPublishedSubpath(owner: OwningShell, subpath: string): boolean {
+  if (excludedSubpaths.some((pattern) => pattern.test(`./${subpath}`))) return false;
+  return owner.subpaths === undefined || owner.subpaths.includes(subpath === '' ? '.' : subpath);
 }

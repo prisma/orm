@@ -163,6 +163,15 @@
   },
   {
     "path": "./contract-ts",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6ff45fb1802af46d",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185)."
+  },
+  {
+    "path": "./contract-ts",
     "export": "typescriptContract",
     "test": "value",
     "kind": "break",
@@ -234,6 +243,15 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6ff45fb1802af46d",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185)."
+  },
+  {
     "path": "./family",
     "export": "MarkerSwapFailure",
     "test": "type",
@@ -244,12 +262,48 @@
   },
   {
     "path": "./family",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f62d658b01919f24",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f62d658b01919f24",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f62d658b01919f24",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
     "export": "MongoControlAdapter",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ae53bb9a0c60dfca",
+    "fingerprint": "d3d6fad2a132773f",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "722de9710fc5a33c",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family",
@@ -257,8 +311,26 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "be4ac030fe0d1685",
+    "fingerprint": "a8de26fcc3f22171",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d3a1e7ac29ea5191",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f273fcf0d7ade919",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family",
@@ -266,7 +338,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e68469288845a8d",
+    "fingerprint": "b9a6b77ec983963c",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -275,8 +347,26 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fefbc14ceb5302a",
+    "fingerprint": "bb733234e2a1e7fe",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "MongoSchemaVerifierBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb733234e2a1e7fe",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "MongoSchemaVerifierBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb733234e2a1e7fe",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family",
@@ -284,7 +374,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "93806fc0729d598f",
+    "fingerprint": "5f55d06272c506d5",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -302,8 +392,17 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4637e69cefeef747",
+    "fingerprint": "943955a5d5a8903a",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "createMongoFamilyInstance",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e870044c0baf4853",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family",
@@ -322,6 +421,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1d8141cf8cdd4ea2",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "43c9f1e1c6e8407b",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family",
@@ -333,6 +441,15 @@
     "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./family",
+    "export": "verifyMongoSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "724f217558191293",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
     "path": "./family/control",
     "export": "MarkerSwapFailure",
     "test": "type",
@@ -347,8 +464,26 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "be4ac030fe0d1685",
+    "fingerprint": "a8de26fcc3f22171",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d3a1e7ac29ea5191",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f273fcf0d7ade919",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family/control",
@@ -365,8 +500,17 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4637e69cefeef747",
+    "fingerprint": "943955a5d5a8903a",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "createMongoFamilyInstance",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e870044c0baf4853",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family/control",
@@ -387,13 +531,31 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./family/control",
+    "export": "mongoFamilyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "43c9f1e1c6e8407b",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
     "path": "./family/control-adapter",
     "export": "MongoControlAdapter",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ae53bb9a0c60dfca",
+    "fingerprint": "d3d6fad2a132773f",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "MongoControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "722de9710fc5a33c",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family/control-adapter",
@@ -401,7 +563,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e68469288845a8d",
+    "fingerprint": "b9a6b77ec983963c",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -410,8 +572,53 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7fefbc14ceb5302a",
+    "fingerprint": "bb733234e2a1e7fe",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoSchemaVerifierBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb733234e2a1e7fe",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "MongoSchemaVerifierBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb733234e2a1e7fe",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f62d658b01919f24",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f62d658b01919f24",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/migration",
+    "export": "Migration",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f62d658b01919f24",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family/pack",
@@ -437,16 +644,25 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "93806fc0729d598f",
+    "fingerprint": "5f55d06272c506d5",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./family/schema-verify",
+    "export": "verifyMongoSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "724f217558191293",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
     "path": "./query-ast",
     "export": "AnyMongoMigrationOperation",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3de7d00c8d8a704c",
+    "fingerprint": "c78db6692c542834",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -455,7 +671,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6fc9af1fe9522114",
+    "fingerprint": "d9aa5f4e24d5d92d",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -464,7 +680,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b02eede67251aff",
+    "fingerprint": "6b907690e76a1130",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -473,7 +689,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "effa502102707142",
+    "fingerprint": "469490dd2fd084be",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -482,7 +698,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3de7d00c8d8a704c",
+    "fingerprint": "c78db6692c542834",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -491,7 +707,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6fc9af1fe9522114",
+    "fingerprint": "d9aa5f4e24d5d92d",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -500,7 +716,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b02eede67251aff",
+    "fingerprint": "6b907690e76a1130",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -509,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "effa502102707142",
+    "fingerprint": "469490dd2fd084be",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -518,8 +734,17 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ea00e0953f6d683",
+    "fingerprint": "3c8e7b35760a679c",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntime",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ecad7e8954d8be79",
+    "reason": "Not a break for code written for 8.0.0-rc.25, which still compiles. prisma/orm#31192 gives RawAggregateCommand optional bypassDocumentValidation and collation properties, and RawDeleteManyCommand an optional collation property and options argument. Both classes are exported from ./query-ast and ./query-ast/execution, and the change only adds optional members. The return type of its prepare method, MongoPreparedFor, is a conditional type that tests the plan's command type against unions of the command classes. TypeScript relates two such conditional types only when the types they test against are identical, and the release's classes and this build's now differ, so the comparison reports a break."
   },
   {
     "path": "./runtime",
@@ -529,6 +754,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4c77d3503c79ba65",
     "reason": "What a statement activity returns (StatementActivity.returns) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoRuntime",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f3fddee26aa84067",
+    "reason": "Not a break for code written for 8.0.0-rc.25. The type check reports a difference in the return type of the runtime's prepare method, MongoPreparedFor: prisma/orm#31192 gives RawAggregateCommand and RawDeleteManyCommand optional members, and TypeScript relates two conditional types only when the types they test against are identical, so the release's prepare type and this build's are not related; code that calls prepare is not affected. prisma/orm#31244 also gives MongoRuntimeOptions an optional log property, as it does the other databases' client options. Options built in a variable that already carried an unrelated log value would no longer compile; docs/Public API Compatibility.md lists adding an optional property as not a break, and the check treats it so for those clients."
   },
   {
     "path": "./schema-ir",
@@ -691,239 +925,5 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "abcab10f10bf9a5a",
     "reason": "The cause of a schema difference's mismatch (NodeMismatchExplanation.cause) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "buildMongoContractFromDefinition",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6ff45fb1802af46d",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185)."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "buildMongoContractFromDefinition",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6ff45fb1802af46d",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185)."
-  },
-  {
-    "path": "./family",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "Migration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "Migration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "MongoControlAdapterDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "722de9710fc5a33c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "MongoControlFamilyInstance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d3a1e7ac29ea5191",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "MongoControlTargetDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f273fcf0d7ade919",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "MongoSchemaVerifierBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "MongoSchemaVerifierBase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "createMongoFamilyInstance",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e870044c0baf4853",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "mongoFamilyDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43c9f1e1c6e8407b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "verifyMongoSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "724f217558191293",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/control",
-    "export": "MongoControlFamilyInstance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d3a1e7ac29ea5191",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/control",
-    "export": "MongoControlTargetDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f273fcf0d7ade919",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/control",
-    "export": "createMongoFamilyInstance",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e870044c0baf4853",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/control",
-    "export": "mongoFamilyDescriptor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43c9f1e1c6e8407b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/control-adapter",
-    "export": "MongoControlAdapterDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "722de9710fc5a33c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/ir",
-    "export": "MongoSchemaVerifierBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/ir",
-    "export": "MongoSchemaVerifierBase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/migration",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/migration",
-    "export": "Migration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/migration",
-    "export": "Migration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family/schema-verify",
-    "export": "verifyMongoSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "724f217558191293",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./runtime",
-    "export": "MongoRuntime",
-    "test": "type",
-    "kind": "allowed",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ecad7e8954d8be79",
-    "reason": "Not a break for code written for 8.0.0-rc.25, which still compiles. prisma/orm#31192 gives RawAggregateCommand optional bypassDocumentValidation and collation properties, and RawDeleteManyCommand an optional collation property and options argument. Both classes are exported from ./query-ast and ./query-ast/execution, and the change only adds optional members. The return type of its prepare method, MongoPreparedFor, is a conditional type that tests the plan's command type against unions of the command classes. TypeScript relates two such conditional types only when the types they test against are identical, and the release's classes and this build's now differ, so the comparison reports a break."
-  },
-  {
-    "path": "./runtime",
-    "export": "createMongoRuntime",
-    "test": "value",
-    "kind": "allowed",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f3fddee26aa84067",
-    "reason": "Not a break for code written for 8.0.0-rc.25. The type check reports a difference in the return type of the runtime's prepare method, MongoPreparedFor: prisma/orm#31192 gives RawAggregateCommand and RawDeleteManyCommand optional members, and TypeScript relates two conditional types only when the types they test against are identical, so the release's prepare type and this build's are not related; code that calls prepare is not affected. prisma/orm#31244 also gives MongoRuntimeOptions an optional log property, as it does the other databases' client options. Options built in a variable that already carried an unrelated log value would no longer compile; docs/Public API Compatibility.md lists adding an optional property as not a break, and the check treats it so for those clients."
   }
 ]

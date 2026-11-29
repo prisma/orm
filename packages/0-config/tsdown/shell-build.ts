@@ -369,7 +369,10 @@ function resolveExportTarget(value: unknown): string | undefined {
   return undefined;
 }
 
-function publicSpecifier(source: string, shellName: ShellName): { shell: ShellName; id: string } {
+function publicSpecifier(
+  source: string,
+  shellName: ShellName,
+): ReturnType<typeof platformEntrypointOf> {
   try {
     return platformEntrypointOf(source);
   } catch (cause) {
@@ -387,6 +390,11 @@ function crossShellRewritePlugin(shellName: ShellName) {
       if (!source.startsWith('@internal/')) return null;
       const target = publicSpecifier(source, shellName);
       if (target.shell === shellName) return null;
+      if (!target.published) {
+        throw new ShellConfigError(
+          `import of ${source} in shell ${shellName} names ${target.id}, which ${target.shell} does not publish`,
+        );
+      }
       return { id: target.id, external: true };
     },
     generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {

@@ -314,7 +314,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/2-authoring/psl-parser',
           name: '@internal/psl-parser',
           entry: 'psl-parser',
-          subpaths: ['.', 'format', 'interpret', 'syntax', 'tokenizer'],
         },
         {
           dir: 'packages/1-framework/2-authoring/psl-printer',

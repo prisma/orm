@@ -21,6 +21,7 @@ import { InternalError } from '@internal/utils/internal-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorConsentUnused,
+  errorPlanAnswerInvalid,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
   STORE_ORIGIN_SNAPSHOT_STEPS,
@@ -1040,33 +1041,33 @@ function checkAnswers(
   );
   const open = answers.findIndex((answer) => answer === undefined);
   if (open !== -1 && !plansAgain) {
-    throw new InternalError(
+    throw errorPlanAnswerInvalid(
       `answerQuestions left "${questions[open]?.question}" open, which it may do only beside a rename or convert answer that plans again.`,
-      { cause: { questions: questions.map(({ subject }) => subject), answers } },
+      { questions: questions.map(({ subject }) => subject), answers },
     );
   }
   if (answers.length !== questions.length) {
     const noun = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-    throw new InternalError(
+    throw errorPlanAnswerInvalid(
       `answerQuestions gave ${noun(answers.length, 'answer')} for ${noun(questions.length, 'question')}; answer each question in order, or throw to refuse.`,
-      { cause: { questions: questions.map(({ subject }) => subject), answers } },
+      { questions: questions.map(({ subject }) => subject), answers },
     );
   }
   questions.forEach((question, index) => {
     const answer = answers[index];
     if (answer === undefined) return;
-    const cause = { cause: { question: question.subject, verbs: question.verbs, answer } };
+    const meta = { question: question.subject, verbs: question.verbs, answer };
     if (!question.verbs.includes(answer.verb)) {
-      throw new InternalError(
+      throw errorPlanAnswerInvalid(
         `answerQuestions answered "${question.question}" with ${answer.verb}, which it does not accept; it accepts ${question.verbs.join(' or ')}.`,
-        cause,
+        meta,
       );
     }
     const rejected = question.validate(answer.verb, answer.text);
     if (rejected !== undefined) {
-      throw new InternalError(
+      throw errorPlanAnswerInvalid(
         `answerQuestions answered "${question.question}" wrongly: ${rejected}`,
-        cause,
+        meta,
       );
     }
   });

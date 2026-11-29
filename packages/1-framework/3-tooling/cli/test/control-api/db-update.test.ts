@@ -857,11 +857,12 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InternalError);
       expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
           'answerQuestions gave 1 answer for 2 questions; answer each question in order, or throw to refuse.',
-        cause: { questions: ['user.nickname', 'user'], answers },
+        meta: { questions: ['user.nickname', 'user'], answers },
       });
       expect(execute).not.toHaveBeenCalled();
     });
@@ -878,14 +879,38 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InternalError);
       expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
           'answerQuestions answered "Disable row-level security on user would widen who can read and write its data." with delete, which it does not accept; it accepts allow.',
-        cause: { question: 'user', verbs: ['allow'], answer: { verb: 'delete', text: 'user' } },
+        meta: { question: 'user', verbs: ['allow'], answer: { verb: 'delete', text: 'user' } },
       });
       expect(execute).not.toHaveBeenCalled();
     });
+
+    it.each(['backfill', 'toString'])(
+      "rejects an answer whose verb %s no question asks with as the caller's error, before applying",
+      async (verb) => {
+        const execute = vi.fn();
+        const error = await executeDbUpdate(
+          applyInputs({
+            migrations: createDestructiveMigrations(execute),
+            answerQuestions: async () => [
+              { verb, text: 'user.nickname' },
+              { verb: 'allow', text: 'user' },
+            ],
+          }),
+        ).catch((caught: unknown) => caught);
+
+        expect(error).not.toBeInstanceOf(InternalError);
+        expect(error).toMatchObject({
+          code: 'MIGRATION.PLAN_ANSWER_INVALID',
+          meta: { question: 'user.nickname', answer: { verb, text: 'user.nickname' } },
+        });
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
 
     it('refuses, without asking, delete and allow statements that answer no question in plan mode', async () => {
       const answerQuestions = vi.fn(noQuestions);

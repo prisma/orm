@@ -928,6 +928,21 @@ export function errorConsentUnused(
   });
 }
 
+/** The answers an `answerQuestions` callback gave do not answer the plan's questions. */
+export function errorPlanAnswerInvalid(
+  summary: string,
+  meta: Readonly<Record<string, unknown>>,
+): ActionableCliError {
+  const fix =
+    "Return one answer per question, in order, each with a verb from the question's verbs and text its validate accepts, or throw to refuse.";
+  return new ActionableCliError('MIGRATION.PLAN_ANSWER_INVALID', summary, {
+    why: 'answerQuestions returned answers that do not fit the questions it was asked.',
+    fix,
+    nextActions: [chooseAction(fix)],
+    meta,
+  });
+}
+
 /**
  * `delete` or `allow` statements given to a programmatic call match no question the plan asks,
  * so they consent to nothing.

@@ -5011,6 +5011,7 @@
 ./psl-parser/tokenizer: interface Token, readonly required property kind: TokenKind
 ./psl-parser/tokenizer: interface Token, readonly required property text: string
 ./psl-parser/tokenizer: type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace' | (string & {})
+./psl-parser/type-alias-base: function blockOfAliasBase(aliasName: string, base: Extract<TypeAliasBase, { readonly kind: '%future added value' | 'block'; }>): BlockSymbol
 ./psl-parser: class Scope, abstract protected required method ownNames(): Iterable<string>
 ./psl-parser: class Scope, abstract required method lookup(name: string): ScopeResolution | undefined
 ./psl-parser: class Scope, constructor(parent: Scope | undefined)

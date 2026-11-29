@@ -94,6 +94,7 @@
     "./psl-parser/interpret": "./dist/psl-parser__interpret.mjs",
     "./psl-parser/syntax": "./dist/psl-parser__syntax.mjs",
     "./psl-parser/tokenizer": "./dist/psl-parser__tokenizer.mjs",
+    "./psl-parser/type-alias-base": "./dist/psl-parser__type-alias-base.mjs",
     "./psl-printer": "./dist/psl-printer.mjs",
     "./target-package-config": "./dist/target-package-config.mjs",
     "./target-package-config/type-declarations": "./dist/target-package-config__type-declarations.mjs",

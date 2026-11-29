@@ -11,6 +11,7 @@ describe('platformEntrypointOf', () => {
     expect(platformEntrypointOf('@internal/sql-contract/types')).toEqual({
       shell: '@prisma/orm-family-sql',
       id: '@prisma/orm-family-sql/contract/types',
+      published: true,
     });
   });
 
@@ -18,6 +19,7 @@ describe('platformEntrypointOf', () => {
     expect(platformEntrypointOf('@internal/postgres/migration')).toEqual({
       shell: '@prisma/orm-postgres',
       id: '@prisma/orm-postgres/migration',
+      published: true,
     });
   });
 
@@ -25,7 +27,19 @@ describe('platformEntrypointOf', () => {
     expect(platformEntrypointOf('@internal/postgres')).toEqual({
       shell: '@prisma/orm-postgres',
       id: '@prisma/orm-postgres',
+      published: true,
     });
+  });
+
+  it('says whether the owning shell publishes the subpath', () => {
+    expect(
+      [
+        '@internal/cli/control-api',
+        '@internal/cli/standalone',
+        '@internal/psl-parser/type-alias-base',
+        '@internal/psl-parser/test',
+      ].map((specifier) => platformEntrypointOf(specifier).published),
+    ).toEqual([true, false, true, false]);
   });
 
   it('refuses a specifier no shell maps', () => {
