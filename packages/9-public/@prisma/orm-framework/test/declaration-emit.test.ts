@@ -43,11 +43,25 @@ function shellNamed(name: string, importedBy: string): ShellName {
   return name as ShellName;
 }
 
-function importedPackages(source: string): string[] {
-  return [
-    ...readFileSync(join(sourcesDir, source), 'utf8').matchAll(/from '(@prisma\/[^/']+)/g),
-  ].map((match) => match[1] ?? '');
+/** The `@prisma/*` packages a file imports, in any form TypeScript reads: an import or export declaration, a side-effect import, an `import('…')` type or a dynamic import. */
+function importedPackages(text: string): string[] {
+  return ts
+    .preProcessFile(text, true, true)
+    .importedFiles.map((file) => file.fileName)
+    .filter((specifier) => specifier.startsWith('@prisma/'))
+    .map((specifier) => specifier.split('/').slice(0, 2).join('/'));
 }
+
+function platformImports(text: string): string[] {
+  return importedPackages(text).filter(
+    (name) => publicShells.get(name as ShellName)?.kind === 'platform',
+  );
+}
+
+const applicationFiles: readonly { readonly name: string; readonly path: string }[] = [
+  ...sources.map((name) => ({ name, path: join(sourcesDir, name) })),
+  { name: 'emitted/contract.d.ts', path: join(emittedPostgisContractDir, 'contract.d.ts') },
+];
 
 function publishedManifest(packed: PackedShell): PublishedManifest {
   return JSON.parse(
@@ -65,15 +79,16 @@ function packApplicationDependencies(outDir: string): {
   const packed = new Map<ShellName, PackedShell>();
   const registry: Record<string, string> = {};
   const pending: ShellName[] = [];
-  for (const source of sources) {
-    for (const imported of importedPackages(source)) {
-      const name = shellNamed(imported, source);
-      if (publicShells.get(name)?.kind === 'platform') {
-        throw new Error(
-          `${source} imports the platform package ${name}; an application imports only facades and extensions (ADR 329)`,
-        );
-      }
-      pending.push(name);
+  for (const file of applicationFiles) {
+    const text = readFileSync(file.path, 'utf8');
+    const refused = platformImports(text);
+    if (refused.length > 0) {
+      throw new Error(
+        `${file.name} imports the platform packages ${refused.join(', ')}; an application imports only facades and extensions (ADR 329)`,
+      );
+    }
+    for (const imported of importedPackages(text)) {
+      pending.push(shellNamed(imported, file.name));
     }
   }
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
@@ -188,7 +203,21 @@ describe('declaration emit of an exported contract, or of rows read through one,
     });
   });
 
-  it('installs with the isolated layout, where the platform packages are reachable only from the packages that name them', () => {
+  it('refuses an application file that imports a platform package, in any import form', () => {
+    const planted = [
+      "import '@prisma/orm-target-postgres/target/pack';",
+      'type C = import("@prisma/orm-framework/contract/types").Contract;',
+      "export const types = () => import('@prisma/orm-family-sql/contract/types');",
+      "import type { ContractInput } from '@prisma/orm-postgres/contract-builder';",
+    ].join('\n');
+    expect(platformImports(planted)).toEqual([
+      '@prisma/orm-target-postgres',
+      '@prisma/orm-framework',
+      '@prisma/orm-family-sql',
+    ]);
+  });
+
+  it("installs with pnpm's isolated layout", () => {
     expect(readFileSync(join(scratch, 'node_modules', '.modules.yaml'), 'utf8')).toMatch(
       /nodeLinker: isolated/,
     );
