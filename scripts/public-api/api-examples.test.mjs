@@ -550,10 +550,10 @@ describe('applyRecords', () => {
     strictEqual(unrecorded.failsRun, true);
   });
 
-  it('fails a record that matches more than one error', () => {
+  it('fails a record that matches more than one error, and says to add the column', () => {
     const { problems } = apply([error(), error({ column: 9 })], [record()]);
     deepStrictEqual(problems, [
-      'the record for a src/a.ts:3 TS2322 matches 2 errors; it must match exactly one.',
+      'the record for a src/a.ts:3 TS2322 matches 2 errors; it must match exactly one. Add "column" to tell them apart.',
     ]);
   });
 
@@ -809,6 +809,46 @@ describe('the record printed for an error', () => {
         true,
       );
     }
+  });
+
+  it('is not printed when the column cannot tell errors on a line apart, and says why', () => {
+    const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
+    for (const columns of [
+      [4, 4],
+      [0, 0],
+    ]) {
+      const twins = {
+        ...report,
+        results: [
+          {
+            app: 'demo',
+            errors: columns.map((column) => ({ ...same, column })),
+            problems: [],
+          },
+        ],
+      };
+      const text = reportText(twins);
+      strictEqual(text.includes('to record it'), false);
+      match(
+        text,
+        /no record printed: 2 errors on this line have this message, and their columns cannot tell them apart/,
+      );
+      strictEqual(reportMarkdown(twins).includes('```json'), false);
+    }
+  });
+
+  it('lists a recorded or removable record with its column', () => {
+    const withColumn = { ...twinRecord(9), reason: 'a deliberate break' };
+    const text = reportText({
+      ...report,
+      recorded: [withColumn],
+      removable: [{ ...withColumn, lastRelease: '0.9.0' }],
+    });
+    strictEqual(text.split('demo src/a.ts:3:9 TS2322').length - 1, 2);
+    strictEqual(
+      reportMarkdown({ ...report, recorded: [withColumn] }).includes('demo src/a.ts:3:9 TS2322'),
+      true,
+    );
   });
 
   it('names the column in the job summary for errors that share a line and a message', () => {
