@@ -1187,7 +1187,7 @@ A SQL ORM terminal method was called on a queryable without an activity source. 
 
 ### ORM.AGGREGATE_OPERATION_RESERVED
 
-A contributed aggregate operation carries a name a collection builder member already owns (`select`, `include`, `where`, `combine`, `aggregate`, …, or a collection instance field). Aggregate operations surface as reducer methods on the ORM collection, in one flat namespace with the query-builder members, so a same-named operation would shadow the member it collides with. Raised at ORM composition (`orm(...)`), where the collection surface is assembled. Rename the contributed operation. Payload: `operation`.
+A contributed aggregate operation carries the name of a member every collection has in Prisma 8.0 (`select`, `include`, `where`, `combine`, `aggregate`, `with`, `fragment`, `using`, …, or a collection instance field). Aggregate operations surface as reducer methods on the ORM collection, beside its members, so a same-named operation would shadow the member. The names are a fixed list: a member added to collections in a later 8.x release is not on it, so an operation of that name is installed, takes the name on the collection, and that member is not reachable there, as a custom collection class's member takes a name from a reducer. Raised at ORM composition (`orm(...)`), where the collection surface is assembled. Rename the contributed operation. Payload: `operation`.
 
 ### ORM.AGGREGATE_PROJECTION_ONLY
 
