@@ -4,7 +4,7 @@
 
 Found 2026-11-29 while building the new repository. `prisma@8.0.0-rc.36` depends on its own exact `@prisma/orm-toolchain` and `@prisma/orm-framework` and runs its commands from that copy. In a project whose ORM packages are a different release candidate or development build, `prisma contract emit` and the migration commands write files in the toolchain copy's format: it wrote `"schemaVersion": "1"` where the project's packages expect `"formatVersion": 1`. All of these are release 8.0, so a check that compares only the major and minor (the check ADR 329 records for the tool) would not catch it.
 
-ADR 329 already records that the tool carries its own copy, and the tool's check that it is on the same minor as the application's packages is decided there. This belongs there: the tool's check has to cover a stored-format difference within one minor, not only a different minor. Until then, the new repository overrides the CLI's two dependencies (see slice 2 and 3 in [plan.md](plan.md)).
+ADR 329 already records that the tool carries its own copy, and the tool's check that it is on the same minor as the application's packages is decided there but not built yet. This belongs there: the tool's check has to cover a stored-format difference within one minor, not only a different minor. Until then, the new repository overrides the CLI's two dependencies (see slice 2 and 3 in [plan.md](plan.md)).
 
 ## The deep entrypoints an outside extension relies on
 

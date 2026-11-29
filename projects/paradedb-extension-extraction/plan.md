@@ -77,7 +77,7 @@ These are listed once here and asked for at the slice that needs them.
 - **The release-day pull request.** Prepare the pull request that moves the peers to `^8.0.1`, removes the CLI overrides and adds the changelog section for `8.0.1-ea.0` before release 8.0, so that publishing it is one step of the release procedure.
 - **Check:** a dry run of `publish.yml` publishes nothing and, before release 8.0, fails only on the refusals that cannot pass before it (no changelog section, development-build peers, CLI overrides), naming each. The first real publish is a hand dispatch from `main` after the release-day change merges, because the version on `main` is already `8.0.1-ea.0`. `compat-dev.yml` passes against today's `dev` build.
 
-## Slice 4 (this repository, in parallel): keep the framework's coverage without ParadeDB
+## Slice 4 (this repository): keep the framework's coverage without ParadeDB (merged with slice 5 in prisma/orm#31254)
 
 **After this slice:** every framework property that only ParadeDB exercised here is also exercised by a test-only pack. ParadeDB's own checks stay until slice 5, because this repository still publishes the package until then.
 
@@ -99,7 +99,7 @@ These are listed once here and asked for at the slice that needs them.
 - Corrects `removed-packages.json`'s reason: the code is now maintained in `prisma/orm-extension-paradedb`.
 - Updates in place the decision records and docs that still described ParadeDB as part of this repository (ADRs 210, 212, 239, 270, the Ecosystem subsystem doc, the migration domain doc, the error reference, the contract-space layout rule). ADRs 312 and 321 name ParadeDB as a pack that exists, which is true, and stay.
 - The layout rule's migrations-only case no longer recommends `emptyContract` for a pack that installs a Postgres extension: ADR 312 says such a pack declares the extension in its own contract.
-- Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. Users get no instructions from this repository, as #31251 decided; the new repository's first release says what they write.
+- Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. This repository's release notes carry one line for ParadeDB users (see `docs/oss/releasing.md`); the new repository's first release says what they install.
 - Checked before deleting: after the replay base `5a526ee8a9`, `main` changed the three folders only by #31251's deletions and a README edit.
 
 **Left for the new repository's first release:** telling ParadeDB users which version to write. Its first version, `8.0.1-ea.0`, sorts above every `8.0.0-rc.N` already on the registry, so update tools offer it.

@@ -157,8 +157,8 @@ The `prisma` command-line tool is not published from this repository. It comes f
 This is the procedure until release 8.0. Each release candidate is one pull request.
 
 1. **Run the [`publish-npm-version`](../../skills-contrib/publish-npm-version/SKILL.md) skill.** It makes a fresh worktree from `origin/main`, runs `pnpm bump-version`, which raises `8.0.0-rc.N` to the next number, and opens a pull request in your name. The pull request has to be yours, and not a workflow's, because CI does not run on a pull request that a workflow opens.
-2. **Let the skill assemble the upgrade guides and draft the release notes.** It gathers the pending upgrade fragments into the application and extension guides and archives the fragments. It then runs the [`draft-release-notes`](../../skills-contrib/draft-release-notes/SKILL.md) skill, which writes `docs/releases/v<version>.md` and the matching `CHANGELOG.md` entry.
-3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `latest`, creates the GitHub Release, marked as a pre-release, and publishes the matching development build. The release notes carry this line, because the ParadeDB extension is published from its own repository and has no release for this candidate: "If you use `@prisma/orm-extension-paradedb`, stay on `8.0.0-rc.25` until its own repository publishes a release that accepts this one; the `prisma-8` skill's upgrade flow then takes you there in one move."
+2. **Let the skill assemble the upgrade guides and draft the release notes.** It gathers the pending upgrade fragments into the application and extension guides and archives the fragments. It then runs the [`draft-release-notes`](../../skills-contrib/draft-release-notes/SKILL.md) skill, which writes `docs/releases/v<version>.md` and the matching `CHANGELOG.md` entry. Add this line to the notes yourself, because the ParadeDB extension is published from its own repository and the drafting skill does not know about it: "If you use `@prisma/orm-extension-paradedb`, stay on `8.0.0-rc.25`. The extension is now published from its own repository, and its first release, `8.0.1-ea.0`, comes after Prisma 8.0; the `prisma-8` skill's upgrade flow then takes you from `rc.25` to 8.0 in one move."
+3. **Review the guides and the notes, and merge.** If new upgrade fragments arrive before the merge, refresh the guides first. The merge publishes the release under `latest`, creates the GitHub Release, marked as a pre-release, and publishes the matching development build.
 
 A version number is used once. If a publish fails part-way and leaves a number on npm, skip that number.
 
@@ -197,7 +197,8 @@ Do the steps in this order.
    - with a database at Early Access, a tilde on every entry: `"@prisma/orm-mysql": "~8.0.1-ea.0"` for the Early Access packages and `"@prisma/orm-framework": "~8.0.1"` for the GA ones, as [the user page](./versioning.md#a-new-minor-below-ga) explains;
    - an Early Access extension in an application with a GA database gets a tilde, `"@prisma/orm-extension-supabase": "~8.0.1-ea.0"`, and the other entries get carets, such as `^8.0.1`;
 
-   - and this line, for users of the ParadeDB extension, which its own repository publishes after this release: "If you use `@prisma/orm-extension-paradedb`, stay on `8.0.0-rc.25` until its own repository publishes a release that accepts this one; the `prisma-8` skill's upgrade flow then takes you there in one move."
+   - and this line, for users of the ParadeDB extension: "If you use `@prisma/orm-extension-paradedb`, stay on `8.0.0-rc.25` until its own repository publishes `8.0.1-ea.0`, which accepts this release; the `prisma-8` skill's upgrade flow then takes you there in one move."
+
    Name the packages that are at Early Access. The notes are where every user learns this. The message of step 8 reaches fewer: npm and pnpm print it, and in our trials Yarn and Bun printed nothing.
 6. **Rewrite the pages that say Prisma 8 is a release candidate.** Search the repository for `release candidate`, `8.0.0-rc`, `8.0.0 final`, `until release 8.0` and `from release 8.0`, ignoring case, and correct every page a user or a contributor reads. Leave these as they are: the old release notes under `docs/releases/`, `CHANGELOG.md`, the upgrade guides under `skills/prisma-8/upgrading/`, the decision records, and this page, which step 10 deals with. The pages below are the main ones; the search finds more, among them the references of the `prisma-8` skill, which ship inside the packages.
 
@@ -230,7 +231,7 @@ Do the steps in this order.
 
    The range matches every `8.0.0-rc.N`, the old-style development builds numbered after a release candidate, such as `8.0.0-rc.25-dev.3`, and no other version. The development builds `8.0.1-dev.N` made before the release stay as they are: they sort below `8.0.1-ea.0`, so no range a user writes for the release accepts them.
 
-9. **Hand the ParadeDB extension to its own repository.** Whoever cuts this release owns this step, and it may take days after the publish; it is done when its last command has run. The package's build and tests run the `prisma` command-line tool's copy of the ORM toolchain, and its peers are `^8.0.1`, so:
+9. **Hand the ParadeDB extension to its own repository.** Whoever cuts release 8.0 owns this step, and it may take days after the publish; it is done when its last command has run. The package's build and tests run the `prisma` command-line tool's copy of the ORM toolchain, and its peers are `^8.0.1`, so:
    - wait for a release of `prisma` whose `@prisma/orm-toolchain` and `@prisma/orm-framework` are `8.0.1` (`pnpm view prisma@<version> dependencies`);
    - in [`prisma/orm-extension-paradedb`](https://github.com/prisma/orm-extension-paradedb), merge the release-day change and publish `8.0.1-ea.0`, as that repository's `CONTRIBUTING.md` describes under "The first release";
    - then mark the package's old release candidates as deprecated, and remove its `dev` tag, which points at an old development build:
@@ -240,12 +241,13 @@ Do the steps in this order.
    npm dist-tag rm @prisma/orm-extension-paradedb dev
    ```
 
-   This repository's release notes carry only the one line of step 5 about ParadeDB; its own repository's release says what its users write.
+   This repository's release notes for 8.0 carry one line about ParadeDB; its own repository's release says what its users write.
 
-10. **In the next pull request, remove this procedure,** except step 9 if it has not run yet: move that step, unchanged, to the top of [Procedure: a release after release 8.0](#procedure-a-release-after-release-80), and remove it there once it has run; and "Procedure: cut the next release candidate" from this page, and the "until release 8.0" half of each of this page's other sections. In the same pull request:
+10. **In the next pull request, remove this procedure,** and "Procedure: cut the next release candidate" from this page, and the "until release 8.0" half of each of this page's other sections. In the same pull request:
     - Remove the expected plan tables in `scripts/fixtures/release-plan/` and the tests in `scripts/release-plan-workspace.test.ts` that compare them. `8.0.1.txt` and `8.1.0.txt` are plans for fixed root versions, and the plan refuses a root version older than the packages' current versions, so `8.0.1.txt` would fail the release pull request for 8.1. `root.txt` is compared only on the release candidates. After release 8.0 the plan for the root version is checked against the committed `package.json` files instead. In [The release plan](#the-release-plan), replace the sentence that says what `scripts/fixtures/release-plan/` holds with one that says this.
     - Remove or rewrite the tests in `scripts/release-plan-workspace.test.ts` that plan or stamp the fixed root version `8.0.1`, for the same reason: the development-build loop, "plans 8.0.1 and 8.1.0 from trees stamped…" and "writes and tags what the printed plans…". Keep `release-plan-packages.test.ts`: it plans from fixed current versions, so it does not break.
     - Remove the two sentences about release 8.0 from steps 1 and 3 of the `publish-npm-version` skill, because one of them links to this procedure.
+    - If step 9 has not run yet, keep it: move it to a section of its own after this page's procedures, titled "Hand the ParadeDB extension to its own repository", and remove that section once its last command has run.
 
 ## Publishing again, or under `beta`
 
