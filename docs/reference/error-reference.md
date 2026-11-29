@@ -27,7 +27,6 @@ Namespaces:
 | `PLAN` | Query plan constraints |
 | `BUDGET` | Query budget violations |
 | `LINT` | Query lint findings |
-| `PARADEDB` | ParadeDB extension: search-function arguments |
 | `POSTGIS` | PostGIS extension: geometry construction and validation |
 | `SUPABASE` | Supabase extension: config wiring and JWT handling |
 
@@ -79,7 +78,7 @@ Reserved: `db verify` needs `db.queryRunnerFactory` in `prisma.config.ts` and it
 
 ### CONFIG.VERSION_MARKER_MISSING
 
-The config module evaluated, but its default export was not created by the current `defineConfig`: a plain object export, a spread copy of a `defineConfig` result, or a config produced by a different `defineConfig` (for example a classic Prisma 7 config file). Raised by the config loader before validation; loading fails outright and every command exits `2` with this error. The fix is to create the config with `defineConfig` (imported from your database package's `/config` entrypoint, for example `@prisma/orm-postgres/config`) and export its return value directly. The path, when known, is carried in `where.path`. Payload: none.
+The config module evaluated, but its default export was not created by `definePrismaConfig`: a plain object export, a bare `defineConfig` result, a spread copy of a `definePrismaConfig` result, or a config produced by a different helper (for example a classic Prisma 7 config file). Raised by the config loader before validation; loading fails outright and every command exits `2` with this error. The fix is to create the config with `definePrismaConfig` from `prisma/config`, nest the ORM settings under its `orm` section (built with `defineConfig` from your database package's `/config` entrypoint, for example `@prisma/orm-postgres/config`), and export its return value directly. The path, when known, is carried in `where.path`. Payload: none.
 
 ## CLI
 
@@ -2274,12 +2273,6 @@ The `lints` middleware found a query that selects all columns, via the builder's
 ### LINT.UPDATE_WITHOUT_WHERE
 
 The `lints` middleware found an UPDATE plan with no WHERE clause and blocks execution to prevent an accidental full-table update. Default severity is error (throws); configurable to warn. Payload: `table`.
-
-## PARADEDB
-
-### PARADEDB.ARGUMENT_INVALID
-
-A ParadeDB search-function helper received an invalid argument: a malformed query object, an out-of-range numeric option, or an option combination the function does not accept. Raised while authoring/lowering the search expression. Payload: `helper`, `argument`, `received`.
 
 ## POSTGIS
 

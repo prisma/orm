@@ -114,8 +114,8 @@ describe('contract builder normalization', () => {
             indexes: [
               constraints.index([cols.description], {
                 name: 'search_idx',
-                type: 'bm25',
-                options: { key_field: 'id' },
+                type: 'custom_am',
+                options: { key_column: 'id' },
               }),
             ],
           })),
@@ -126,12 +126,12 @@ describe('contract builder normalization', () => {
     const indexes = unboundTables(contract.storage)['items']!.indexes;
     expect(indexes).toHaveLength(1);
     expect(indexes[0]).toEqual({
-      name: 'search_idx_da5afa32',
+      name: 'search_idx_25c9e5ba',
       prefix: 'search_idx',
       columns: ['description'],
       unique: false,
-      type: 'bm25',
-      options: { key_field: 'id' },
+      type: 'custom_am',
+      options: { key_column: 'id' },
     });
   });
 

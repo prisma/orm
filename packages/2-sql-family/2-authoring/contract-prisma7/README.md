@@ -13,7 +13,7 @@ Reads a Prisma 7 `schema.prisma` as a Prisma 8 contract source for the SQL famil
 ## Usage
 
 ```ts
-import { definePrismaConfig } from '@prisma/cli-engine';
+import { definePrismaConfig } from 'prisma/config';
 import { defineConfig as ormConfig, postgres18, postgresDriver, prisma7Schema } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({

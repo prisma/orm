@@ -11,8 +11,9 @@ Each index method takes its own set of *storage parameters* — passed as `WITH 
 A pack contributes an index type by declaring it once, alongside an `arktype` validator describing its `options`:
 
 ```ts
-// packages/3-extensions/paradedb/src/types/index-types.ts
-import { defineIndexTypes } from '@internal/sql-contract/index-types';
+// The ParadeDB extension, maintained in its own repository (prisma/orm-extension-paradedb).
+// In this repository, the test-only pack in test/integration/test/pack-fixture/ registers an index type the same way.
+import { defineIndexTypes } from '@prisma/orm-family-sql/contract/index-types';
 import { type } from 'arktype';
 
 export const paradedbIndexTypes = defineIndexTypes().add('bm25', {

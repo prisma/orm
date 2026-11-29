@@ -90,7 +90,7 @@ export function defaultContractEntry(
 
 function configFileImports(configModule: string): readonly ImportRequirement[] {
   return [
-    { moduleSpecifier: '@prisma/cli-engine', symbol: 'definePrismaConfig' },
+    { moduleSpecifier: 'prisma/config', symbol: 'definePrismaConfig' },
     { moduleSpecifier: configModule, symbol: 'defineConfig', alias: 'ormConfig' },
   ];
 }

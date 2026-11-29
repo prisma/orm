@@ -20,7 +20,7 @@ export const contract = defineContract({
 A contract written in the Prisma schema language lists them where the config loads the file, until the schema language has syntax for it:
 
 ```ts
-import { definePrismaConfig } from '@prisma/cli-engine';
+import { definePrismaConfig } from 'prisma/config';
 import { defineConfig as ormConfig, postgres17, postgresDriver } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({

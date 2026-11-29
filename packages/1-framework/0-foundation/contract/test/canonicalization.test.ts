@@ -245,7 +245,7 @@ describe('values the canonicalizer keeps', () => {
           },
         },
         capabilities: { sql: { returning: false }, mongo: {} },
-        extensions: { paradedb: { capabilities: {} } },
+        extensions: { postgis: { capabilities: {} } },
         meta: { flag: false, list: [], map: {} },
       }),
     );
@@ -275,7 +275,7 @@ describe('values the canonicalizer keeps', () => {
         },
       },
       capabilities: { sql: { returning: false }, mongo: {} },
-      extensions: { paradedb: { capabilities: {} } },
+      extensions: { postgis: { capabilities: {} } },
       meta: { flag: false, list: [], map: {} },
     });
   });

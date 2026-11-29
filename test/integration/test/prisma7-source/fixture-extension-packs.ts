@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/control';
-import paradedb from '@internal/extension-paradedb/control';
 import pgvector from '@internal/extension-pgvector/control';
 import postgis from '@internal/extension-postgis/control';
 import sql from '@internal/family-sql/control';
@@ -19,7 +18,7 @@ export const prisma7FixturesDir = join(
   '../../../../packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures',
 );
 
-const extensionPacks = new Map([pgvector, postgis, paradedb].map((pack) => [pack.id, pack]));
+const extensionPacks = new Map([pgvector, postgis].map((pack) => [pack.id, pack]));
 
 /** The path of a Prisma 7 reader fixture's `composed-extensions.json`. */
 export function composedExtensionsPath(fixture: string): string {
