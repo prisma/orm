@@ -103,6 +103,7 @@ export function createMysqlDefineConfig<TargetId extends string>(
         target: components.pack,
         createNamespace: mysqlCreateNamespace,
         enumInferenceCodecs: { text: MYSQL_ENUM_CODEC_ID, int: MYSQL_INT_CODEC_ID },
+        composedExtensionPackRefs: options.extensions ?? [],
       }),
     );
   };
