@@ -759,7 +759,7 @@ describe('the record printed for an error', () => {
 
   it('names the column of each error that shares its line and message with another', () => {
     const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
-    const text = reportText({
+    const twins = {
       ...report,
       results: [
         {
@@ -771,7 +771,9 @@ describe('the record printed for an error', () => {
           problems: [],
         },
       ],
-    });
+    };
+    const text = reportText(twins);
+    const markdown = reportMarkdown(twins);
     const withColumn = (column) =>
       JSON.stringify({
         app: 'demo',
@@ -786,6 +788,8 @@ describe('the record printed for an error', () => {
       });
     strictEqual(text.includes(`to record it: ${withColumn(1)}\n`), true);
     strictEqual(text.includes(`to record it: ${withColumn(9)}\n`), true);
+    strictEqual(markdown.includes(withColumn(1)), true);
+    strictEqual(markdown.includes(withColumn(9)), true);
   });
 
   it('is printed, ready to paste, under each unrecorded error, and not under a recorded one', () => {
