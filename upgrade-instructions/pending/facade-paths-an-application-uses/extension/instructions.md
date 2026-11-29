@@ -132,10 +132,12 @@ Without them, the type check below reports `TS2307 Cannot find module` for paths
 
 When the extension's own code no longer imports the database package, remove it from `peerDependencies`, and keep it under `devDependencies` if the extension's tests run against it. Files Prisma generated for the tests, such as a test's `contract.d.ts`, import the database package and need no change.
 
-An extension whose published code ships a generated contract does not need the database package for it. Point the emitted `contract.d.ts` at a module of the extension's own, as the PostgreSQL extensions pgvector, PostGIS and citext do: name it in the config's contract entry, map that name in `package.json` `imports`, and make the module re-export the platform packages' types. Then re-emit the contract.
+An extension with a generated contract does not need the database package for it. Point the emitted `contract.d.ts` at a module of the extension's own: name it in the config's contract entry, map that name in `package.json` `imports`, and make the module re-export the platform packages' types. Then re-emit the contract. The PostgreSQL extensions pgvector, PostGIS and citext are set up this way in their repository.
 
 ```ts
 // prisma.config.ts
+import { typescriptContract } from '@prisma/orm-family-sql/contract-ts/config-types';
+
 contract: {
   ...typescriptContract(contract, 'src/contract.json'),
   typesModule: '#contract-types',
@@ -166,6 +168,11 @@ export type {
   TypeMaps,
 } from '@prisma/orm-family-sql/contract/types';
 ```
+
+What the extension publishes decides what else it needs:
+
+- If its bundler inlines the contract's types into its built files, as pgvector, PostGIS and citext do, the published package contains no `contract.d.ts` and needs neither the module nor the `imports` entry. Their published `package.json` lists only `dist` in `files` and has no `imports`.
+- If its published files include a `contract.d.ts` that imports `#contract-types`, it must publish the module that name maps to, listed in `files` and built to a `.d.ts` if the source is not shipped, and keep the `imports` entry in its published `package.json`. Otherwise its users' builds fail to resolve the import.
 
 ### Check the result
 
