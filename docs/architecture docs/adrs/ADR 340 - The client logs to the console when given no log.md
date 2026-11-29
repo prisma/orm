@@ -66,7 +66,7 @@ A logger is a diagnostic. A failure inside it says nothing about the application
 
 ## Alternatives considered
 
-- **Drop every event unless `log` is given.** Most clients that log through an option do this by default: Drizzle, Kysely, TypeORM, and Prisma 6's `log` option. But those defaults cover query logging, and the same tools print warnings about misuse or misconfiguration anyway (see Why). With this default, problems the runtime reports only through its log go unreported.
+- **Drop every event unless `log` is given.** Most clients that log through an option do this by default: Drizzle, Kysely, TypeORM, and Prisma 6's `log` option. Other database tools print warnings about misuse or misconfiguration whatever their logging options say (see Why), and the events here are of that kind. With this default, problems the runtime reports only through its log go unreported.
 - **Format each event as one line, such as `prisma:warn <message>`, as Prisma 6 does.** The line loses the event's structured fields, such as the two hashes or the missing capabilities, and its text becomes a second format to keep stable. The event already starts with its `code`.
 - **Print debug events too.** They come once per statement or more.
 - **Hold the default in the framework's runtime core, shared by both families.** It would add to the framework domain for three lines that each family can keep.
