@@ -127,7 +127,17 @@ describe('arktypeJsonColumn toWire/toDataTypeValue agreement', () => {
       (_value: unknown): unknown => {
         throw new Error('schema exploded');
       },
-      { expression: 'unknown', json: {} },
+      {
+        expression: 'unknown',
+        json: {},
+        '~standard': {
+          vendor: 'arktype',
+          version: 1,
+          validate: (): never => {
+            throw new Error('schema exploded');
+          },
+        },
+      },
     );
     const codec = arktypeJsonColumn(throwingSchema as never).codecFactory(SYNTH_CTX);
 

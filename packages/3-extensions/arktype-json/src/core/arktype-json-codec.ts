@@ -29,7 +29,7 @@ import {
 } from '@internal/target-postgres/codec-descriptor';
 import { pgJsonb, pgJsonbEnumRefusal } from '@internal/target-postgres/data-types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { ArkErrors, ark, type Type, type } from 'arktype';
+import { ark, type Type, type } from 'arktype';
 
 /** Codec id for arktype-backed JSON columns. Library-bound, not target-bound. */
 export const ARKTYPE_JSON_CODEC_ID = 'arktype/json@1' as const;
@@ -51,27 +51,50 @@ export type ArktypeJsonTypeParams = {
   readonly jsonIr: object;
 };
 
-type ArktypeSchemaLike = ((value: unknown) => unknown) & {
+type ArktypeSchemaShape = ((value: unknown) => unknown) & {
   readonly expression: string;
   readonly json?: unknown;
+  readonly '~standard'?: unknown;
 };
 
-function isArktypeSchemaLike(value: unknown): value is ArktypeSchemaLike {
-  if (typeof value !== 'function') return false;
-  const expression = (value as { readonly expression?: unknown }).expression;
-  return typeof expression === 'string';
+type ArktypeSchemaLike = ArktypeSchemaShape & {
+  readonly '~standard': StandardSchemaV1.Props<unknown>;
+};
+
+function isArktypeSchemaLike(value: unknown): value is ArktypeSchemaShape {
+  return typeof value === 'function' && typeof Reflect.get(value, 'expression') === 'string';
 }
 
+function hasStandardValidate(schema: ArktypeSchemaShape): schema is ArktypeSchemaLike {
+  const standard = schema['~standard'];
+  return (
+    typeof standard === 'object' &&
+    standard !== null &&
+    typeof Reflect.get(standard, 'validate') === 'function'
+  );
+}
+
+/**
+ * Validates through the Standard Schema interface: the application's schema is built by the application's copy of arktype, which can differ from this package's, so its errors need not be instances of this package's `ArkErrors`.
+ */
 function validateSchema<TInferred>(schema: ArktypeSchemaLike, value: unknown): TInferred {
-  const result = schema(value);
-  if (result instanceof ArkErrors) {
+  const result = schema['~standard'].validate(value);
+  if (result instanceof Promise) {
     throw runtimeError(
       'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
-      `arktype-json schema validation failed (decode): ${result.summary}`,
-      { codecId: ARKTYPE_JSON_CODEC_ID, issues: result.summary },
+      `arktype-json schema validation is asynchronous; the codec requires a synchronous schema (codecId: ${ARKTYPE_JSON_CODEC_ID})`,
+      { codecId: ARKTYPE_JSON_CODEC_ID },
     );
   }
-  return result as TInferred;
+  if (result.issues !== undefined) {
+    const summary = result.issues.map((issue) => issue.message).join('\n');
+    throw runtimeError(
+      'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
+      `arktype-json schema validation failed (decode): ${summary}`,
+      { codecId: ARKTYPE_JSON_CODEC_ID, issues: summary },
+    );
+  }
+  return result.value as TInferred;
 }
 
 function serializeWire<TInferred>(value: TInferred): string {
@@ -127,10 +150,10 @@ function rehydrateSchema(jsonIr: object): ArktypeSchemaLike {
     );
   }
   /* c8 ignore start — defensive: ark.schema either throws (handled above) or returns a callable Type with `expression: string`. The structural guard is kept so a future ark internal change can't silently slip a non-callable past us. */
-  if (!isArktypeSchemaLike(rehydrated)) {
+  if (!isArktypeSchemaLike(rehydrated) || !hasStandardValidate(rehydrated)) {
     throw runtimeError(
       'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
-      `Rehydrated arktype schema does not have the expected callable + 'expression: string' shape (codecId: ${ARKTYPE_JSON_CODEC_ID})`,
+      `Rehydrated arktype schema does not have the expected callable + 'expression: string' + '~standard' shape (codecId: ${ARKTYPE_JSON_CODEC_ID})`,
       { codecId: ARKTYPE_JSON_CODEC_ID, jsonIr },
     );
   }
@@ -240,6 +263,17 @@ export function arktypeJsonColumn<S extends Type<unknown>>(
       'CONTRACT.ARGUMENT_INVALID',
       'arktypeJsonColumn(schema) expects an arktype Type (missing `json` IR).',
       { helperPath: 'arktypeJsonColumn', expected: 'arktype Type', received: typeof jsonIr },
+    );
+  }
+  if (!hasStandardValidate(schema)) {
+    throw runtimeError(
+      'CONTRACT.ARGUMENT_INVALID',
+      'arktypeJsonColumn(schema) expects an arktype Type (missing the `~standard` validator).',
+      {
+        helperPath: 'arktypeJsonColumn',
+        expected: 'arktype Type',
+        received: 'a function without a ~standard validator',
+      },
     );
   }
   const params: ArktypeJsonTypeParams = { expression: schema.expression, jsonIr };
