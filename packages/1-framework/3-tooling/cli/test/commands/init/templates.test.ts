@@ -74,8 +74,8 @@ describe('templates', () => {
       ).toBe(
         [
           "import 'dotenv/config';",
-          "import { definePrismaConfig } from '@prisma/cli-engine';",
           "import { acmeContract, defineConfig as ormConfig } from 'acme-db/config';",
+          "import { definePrismaConfig } from 'prisma/config';",
           '',
           'export default definePrismaConfig({',
           '  orm: ormConfig({',

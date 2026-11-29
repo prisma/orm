@@ -184,7 +184,7 @@ Found by the adoption example (slice 4). Each is outside this project's scope an
 - **Provenance policy refuses `prisma@7.10.0`.** Earlier releases had provenance and 7.10.0 does not, so a `trustPolicy: no-downgrade` workspace needs an exact-version exemption. Worth raising with the Prisma 7 release process.
 - **The guide's `prisma7.config.ts` snippet** (`url: process.env["DATABASE_URL"]`) does not type-check under `exactOptionalPropertyTypes`. Docs fix for prisma/web.
 - **Prisma 8's `temporal.timestamp(onUpdate: now)` failed at write time** (`RUNTIME.ENCODE_FAILED`: the generator yielded an `Instant`, the codec encodes a `PlainDateTime`). Fixed in slice 4.
-- **`orm init` writes `definePrismaConfig` from `@prisma/cli-engine`** while the public docs and the published `prisma` package use `prisma/config`. Not changed here; needs a decision from the CLI owners.
+- **`orm init` wrote `definePrismaConfig` from `@prisma/cli-engine`** while the public docs and the published `prisma` package use `prisma/config`. Fixed separately: `init` now writes `prisma/config` and no longer adds the engine to the project.
 - **Prisma 8's own timestamp presets record two clocks in one row.** `temporal.createdAt()` lowers to a database `now()` default, while `temporal.updatedAt()` lowers to the ORM's UTC generator. In a session whose time zone is not UTC the two write different wall-clock values into the same row, so a row can appear to have been updated before it was created. This is Prisma 8 preset design, not the Prisma 7 source, and it needs a product owner.
 
 ## References

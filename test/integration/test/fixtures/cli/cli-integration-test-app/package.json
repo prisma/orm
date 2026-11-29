@@ -32,7 +32,8 @@
     "@prisma/orm-toolchain": "workspace:8.0.0-rc.25",
     "@types/node": "catalog:",
     "dotenv": "^17.4.2",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "prisma": "workspace:@repo/prisma-bin@8.0.0-rc.25"
   },
   "version": "8.0.0-rc.25"
 }

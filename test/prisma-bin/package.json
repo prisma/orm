@@ -3,14 +3,23 @@
   "version": "8.0.0-rc.25",
   "private": true,
   "type": "module",
-  "description": "The workspace `prisma` command for examples and apps: runs the CLI from the built @prisma/orm-toolchain, so the CLI and the project load one copy of the framework.",
+  "description": "The workspace stand-in for the published `prisma` package, for examples, apps and test projects: its bin runs the CLI from the built @prisma/orm-toolchain, so the CLI and the project load one copy of the framework, and `prisma/config` re-exports definePrismaConfig from the engine, as the published package does.",
   "bin": {
     "prisma": "./bin/prisma.mjs"
+  },
+  "exports": {
+    "./config": {
+      "types": "./config.d.mts",
+      "import": "./config.mjs"
+    },
+    "./bin/prisma.mjs": "./bin/prisma.mjs",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "lint": "biome check . --error-on-warnings"
   },
   "dependencies": {
+    "@prisma/cli-engine": "0.10.4",
     "@prisma/orm-framework": "workspace:8.0.0-rc.25",
     "@prisma/orm-toolchain": "workspace:8.0.0-rc.25"
   }

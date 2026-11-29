@@ -396,8 +396,7 @@ describe('init scaffold', () => {
 
         expect(envelopeOf(run)).toMatchObject({ ok: true });
         expect(run.exitCode).toBe(0);
-        expect(calls[1]?.args).toEqual(['add', '-D', 'prisma@latest']);
-        expect(calls[2]?.args).toEqual(['add', '-D', '@prisma/cli-engine@latest']);
+        expect(calls.slice(1).map((call) => call.args)).toEqual([['add', '-D', 'prisma@latest']]);
       },
       timeouts.coldTransformImport,
     );

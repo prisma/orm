@@ -140,7 +140,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       ]);
       expect(
         installs.flat().filter((arg) => arg === 'pg' || arg.startsWith('@prisma/cli-engine')),
-      ).toEqual(['pg', '@prisma/cli-engine@latest']);
+      ).toEqual(['pg']);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           requiredPeers: [

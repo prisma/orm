@@ -1492,5 +1492,15 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma7-adoption",
+    "file": "prisma.config.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/cli-engine' or its corresponding type declarations.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The example no longer lists @prisma/cli-engine and imports prisma/config instead. A user's project keeps its own engine line until it changes this import, as the config-imports-prisma-config upgrade guide says."
   }
 ]
