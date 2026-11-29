@@ -188,7 +188,9 @@ describe('a SQL runtime whose adapter and driver lack a connection capability', 
       },
     };
 
-    expect(() => runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log })).not.toThrow();
+    expect(() =>
+      runtimeFor({ conn: { interactiveTransactions: true } }, {}, { log }),
+    ).not.toThrow();
   });
 
   describe('given no log', () => {
