@@ -86,7 +86,45 @@ describe('prismaSpaceRunnerFailureError', () => {
     );
   });
 
-  it('leads with the objects a check found, and points to no upgrade instructions, since what to do with them is in the explanation', () => {
+  it("leads with the objects a check of the release candidate's schema found, and points to the upgrade instructions, since that check fails only during an upgrade", () => {
+    const holdsOnlyCheck =
+      'Schema "prisma_contract" must hold nothing but the tables "marker", "ledger" and "contract". Move each other object to a schema of the project\'s own, or drop it, then run the command again.';
+    const failure = migrationRunnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      'Schema "prisma_contract" holds view prisma_contract.report, which Prisma did not create.',
+      {
+        meta: {
+          failingSpace: '_prisma',
+          databaseUnchanged: true,
+          failedCheck: {
+            operationId: '_prisma.rename-release-candidate-schema',
+            phase: 'precheck',
+            description: holdsOnlyCheck,
+          },
+          blockingObjects: [{ kind: 'view', name: 'prisma_contract.report' }],
+        },
+      },
+    );
+
+    const error = prismaSpaceRunnerFailureError(failure);
+
+    expect({
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      nextActions: error.nextActions,
+    }).toEqual({
+      message:
+        'Schema "prisma_contract" holds view prisma_contract.report, which Prisma did not create.',
+      why: `${holdsOnlyCheck} In this database, those objects are view prisma_contract.report.`,
+      fix: `The database is unchanged. Prisma brings the records it keeps for itself up to date before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+      nextActions: [
+        { kind: 'open-url', label: 'Follow the upgrade instructions', url: APP_UPGRADE_GUIDES_URL },
+      ],
+    });
+  });
+
+  it('leads with the objects the check of schema prisma found, and points to no upgrade instructions, since that check fails on a new database too', () => {
     const holdsOnlyCheck =
       'Schema "prisma" must hold nothing but Prisma\'s own tables. Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, then run the command again.';
     const failure = migrationRunnerFailure(

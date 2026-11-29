@@ -5,8 +5,17 @@ import { ActionableCliError, type CliStructuredError } from './cli-errors';
 import { chooseAction } from './next-actions';
 import { listedBlockingObjects } from './runner-failure-advice';
 
+/** The operation that brings a release candidate's database up to date. Its checks fail only during an upgrade, so the upgrade instructions apply to them even when they name the objects they found. */
+const UPGRADE_FROM_A_RELEASE_CANDIDATE = '_prisma.rename-release-candidate-schema';
+
+const followTheUpgradeInstructions = {
+  kind: 'open-url',
+  label: 'Follow the upgrade instructions',
+  url: APP_UPGRADE_GUIDES_URL,
+} as const;
+
 /**
- * A failure of the migrations of the Prisma space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. When the check names objects it found in the database, such as a schema of the project's own, the failure's summary says what it found and the explanation says what to do with them, on a new database as on one being upgraded, so the summary leads and no upgrade instructions are pointed to.
+ * A failure of the migrations of the Prisma space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation, and the upgrade instructions say how to meet it. When the check names objects it found in the database, the failure's summary says what it found and the explanation says what to do with them, so the summary leads. Such a check outside the upgrade from a release candidate, such as the check that schema `prisma` is Prisma's, can fail on a new database, so it points to no upgrade instructions.
  */
 export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): CliStructuredError {
   const state =
@@ -24,6 +33,14 @@ export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): 
       : (failure.why ?? failure.message);
   const common = { meta: failure.meta, docsUrl: docsUrlFor(failure.code), cause: failure };
   if (failedCheck !== undefined && foundObjects) {
+    if (failedCheck.operationId === UPGRADE_FROM_A_RELEASE_CANDIDATE) {
+      return new ActionableCliError(failure.code, failure.message, {
+        why,
+        fix: `${state} Prisma brings the records it keeps for itself up to date before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+        nextActions: [followTheUpgradeInstructions],
+        ...common,
+      });
+    }
     const fix = `${state} Prisma sets up the records it keeps for itself before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again.`;
     return new ActionableCliError(failure.code, failure.message, {
       why,
@@ -43,15 +60,7 @@ export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): 
     {
       why,
       fix,
-      nextActions: [
-        failedCheck !== undefined
-          ? {
-              kind: 'open-url',
-              label: 'Follow the upgrade instructions',
-              url: APP_UPGRADE_GUIDES_URL,
-            }
-          : chooseAction(fix),
-      ],
+      nextActions: [failedCheck !== undefined ? followTheUpgradeInstructions : chooseAction(fix)],
       ...common,
     },
   );
