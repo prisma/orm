@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { packageKinds, packageNumbering } from '@internal/publish-surface/levels';
+import { packageKinds, packageLevels } from '@internal/publish-surface/levels';
 import { platformEntrypointOf } from '@internal/publish-surface/platform-entrypoints';
 import {
   type PublishedManifest,
@@ -501,7 +501,9 @@ function plannedRanges(
   const publishedDir = join(repoRoot, 'packages', '9-public', '@prisma');
   const manifests: PublishedManifest[] = [];
   for (const dir of readdirSync(publishedDir)) {
-    const manifest = readJson(join(publishedDir, dir, 'package.json'));
+    const manifestPath = join(publishedDir, dir, 'package.json');
+    if (!existsSync(manifestPath)) continue;
+    const manifest = readJson(manifestPath);
     if (manifest['private'] === true) continue;
     manifests.push({
       name: stringField(manifest, 'name', dir),
@@ -515,7 +517,7 @@ function plannedRanges(
       planInputFor({
         rootVersion,
         manifests,
-        numbering: packageNumbering,
+        levels: packageLevels,
         kinds: packageKinds(publicShells),
         everGa: new Set(),
       }),

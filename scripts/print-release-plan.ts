@@ -23,5 +23,4 @@ const positional = args.filter(
 const version =
   positional[0] ?? JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8')).version;
 
-const { plan, previous } = planWorkspaceThrough(rootDir, version, everGa);
-process.stdout.write(formatPlanTable(plan, previous));
+process.stdout.write(formatPlanTable(planWorkspaceThrough(rootDir, version, everGa)));

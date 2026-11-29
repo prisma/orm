@@ -2,6 +2,11 @@
 // the unit tests in `set-version-utils.test.ts` can exercise them
 // without running the full publish-time version-stamp pipeline.
 
+import {
+  ignoresLevels,
+  releaseOfRootVersion,
+} from '../packages/0-shared/publish-surface/src/release-plan.ts';
+
 export interface MutablePackageJson {
   name?: string;
   version?: string;
@@ -23,7 +28,6 @@ const DEP_FIELDS = [
 export interface PlanSpecifierRule {
   /** The root version, `-dev.N` included for a development build. */
   readonly rootVersion: string;
-  readonly line: 'release-candidates' | 'levels';
   /** The names of the published packages. */
   readonly published: ReadonlySet<string>;
   /**
@@ -39,16 +43,18 @@ export interface PlanSpecifierRule {
  * A published package's specifier on a package of ours it names is the plan's range, under
  * `peerDependencies` and `devDependencies` alike: `workspace:8.0.0-rc.26` on the release candidates,
  * `workspace:~8.1.0` or `workspace:~8.1.0-preview.0` on the levels line, and pnpm publishes it as
- * written without the protocol. Any other specifier on a published package is the root version on
- * the release candidates, as one version for all wrote it, and `workspace:*` on the levels line,
- * which the local package satisfies whatever its own version. A specifier on a private package,
- * aliased ones included, is the root version, which private packages follow. An alias on a
- * published package is refused.
+ * written without the protocol. Any other specifier on a published package is the root version
+ * on the release candidates and in a development build, where every published package is at it, as
+ * one version for all wrote it; on a release of the levels line it is `workspace:*`, which the local
+ * package satisfies whatever its own version, even when every package happens to be GA. A specifier
+ * on a private package, aliased ones included, is the root version, which private packages follow.
+ * An alias on a published package is refused.
  */
 export function rewriteWorkspaceDepsByPlan(
   packageJson: MutablePackageJson,
   rule: PlanSpecifierRule,
 ): void {
+  const exact = ignoresLevels(releaseOfRootVersion(rule.rootVersion));
   for (const field of DEP_FIELDS) {
     const deps = packageJson[field];
     if (!deps) continue;
@@ -65,7 +71,7 @@ export function rewriteWorkspaceDepsByPlan(
         ? `workspace:${alias}@${rule.rootVersion}`
         : range !== undefined
           ? `workspace:${range}`
-          : rule.published.has(name) && rule.line === 'levels'
+          : rule.published.has(name) && !exact
             ? 'workspace:*'
             : `workspace:${rule.rootVersion}`;
     }
@@ -81,7 +87,6 @@ export function rewriteManifestByPlan(
   packageJson: MutablePackageJson,
   options: {
     readonly version: string;
-    readonly line: PlanSpecifierRule['line'];
     readonly plan: Readonly<
       Record<
         string,
@@ -94,7 +99,6 @@ export function rewriteManifestByPlan(
   packageJson.version = planned?.version ?? options.version;
   rewriteWorkspaceDepsByPlan(packageJson, {
     rootVersion: options.version,
-    line: options.line,
     published: new Set(Object.keys(options.plan)),
     ranges: planned?.ranges,
   });

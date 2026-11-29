@@ -1,4 +1,3 @@
-import paradedb from '@prisma/orm-extension-paradedb/pack';
 import pgvector from '@prisma/orm-extension-pgvector/pack';
 import postgis from '@prisma/orm-extension-postgis/pack';
 import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
@@ -6,7 +5,7 @@ import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres
 export const mixed = defineContract(
   {
     requiredCapabilities: [...postgres18, ...postgresDriver],
-    extensions: { pgvector, postgis, paradedb },
+    extensions: { pgvector, postgis },
   },
   ({ field, model, gen, type }) => {
     const Item = model('Item', {
