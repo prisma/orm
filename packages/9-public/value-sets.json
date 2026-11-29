@@ -670,7 +670,7 @@
       "package": "@prisma/orm-framework",
       "type": "ArgTypeKind",
       "status": "closed",
-      "reason": "The kinds of ArgType, which users receive through InspectableArgType and the signatures in target descriptors. Every argument type is built by a combinator the framework exports, and every reader of a signature, the spec interpreter and the language server among them, handles each kind; a new kind is a new combinator that each reader must handle, so it is added only in a major version."
+      "reason": "The kinds of ArgType, which users receive through InspectableArgType, the signatures in target descriptors, and the AttributeSpec that typeGeneratorAttributeSpec() returns. Every argument type is built by a combinator the framework exports, and every reader of a signature, the spec interpreter and the language server among them, handles each kind; a new kind is a new combinator that each reader must handle, so it is added only in a major version."
     },
     {
       "package": "@prisma/orm-framework",
