@@ -34,11 +34,11 @@ From release 8.0 every path a Prisma package publishes is kept until 9.0. So eac
 - `@prisma/orm-target-<database>`, such as `@prisma/orm-target-postgres`: the target, adapter and driver of one database.
 - `@prisma/orm-toolchain`: the command-line tooling, such as the migration tools.
 
-This guide's script rewrites each import of a removed path. Files Prisma generated, such as `contract.d.ts` and migration files, import nothing that was removed. The extension guide has a script of the same name that sends every import to a platform package; this one sends a few to the database package's own modules.
+This guide's script rewrites each import of a removed path. Files Prisma generated, such as `contract.d.ts` and migration files, import nothing that was removed. The extension guide has a script of the same file name, which sends every import to a platform package; this one sends a few to the database package's own modules. The folder each sits in, `upgrading/app/` or `upgrading/extension/`, tells them apart.
 
 ### Where the guide and its script are
 
-This guide is part of the `prisma-8` skill. The skill ships inside the database package; after you install the new version, `prisma skills sync` copies it into the project's agent skills folder, `.agents/skills/prisma-8/` or `.claude/skills/prisma-8/`. The script sits beside this guide in that copy, for example:
+This guide is part of the `prisma-8` skill. The skill ships inside the database package; after you install the new version, `prisma skills sync` copies it into the agent skills folder of each harness the project uses: `.agents/skills/prisma-8/`, `.claude/skills/prisma-8/`, `.cursor/skills/prisma-8/` or `.windsurf/skills/prisma-8/`. Any one of these copies will do. The script sits beside this guide in that copy, for example:
 
 ```text
 .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts
@@ -50,13 +50,13 @@ The script works on the folder you give it, or on the working directory, and eve
 
 ### Run the script
 
-Commit your work first, so the script's changes can be reviewed and undone with git. Then, from the project root:
+Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script from the folder that holds the skills copy, usually the project root, and give it the folder to work on; `.` is the working directory, which is also the default. With the copy in `.agents/`:
 
 ```sh
-node .agents/skills/prisma-8/upgrading/<guide>/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts
+node .agents/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts .
 ```
 
-where `<guide>` is the folder of this guide, such as `app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26`. The script prints each file it changed. For example:
+With another copy, replace `.agents` with `.claude`, `.cursor` or `.windsurf`. The script prints each file it changed. For example:
 
 ```ts
 // before
@@ -74,7 +74,13 @@ import postgresPack from '@prisma/orm-postgres/target';
 
 #### A mock of a path the script sent to the database package
 
-The script sends an `import` that takes only the default of `target/pack` or `family/pack` (PostgreSQL and MongoDB), only `param` from `relational-core/expression` (PostgreSQL, SQLite, MySQL and MariaDB), or only `isStructuredError` from `utils/structured-error` to the database package's own module. A `vi.mock(…)` or `require.resolve(…)` of the same path is not an `import`, so the script sends it to the platform package, and it no longer names the module the code imports. Change it by hand to the path the import got:
+The script sends three kinds of `import` to the database package's own module:
+
+- one that takes only the default of `target/pack` or `family/pack` (PostgreSQL and MongoDB);
+- one that takes only `param` from `relational-core/expression` (PostgreSQL, SQLite, MySQL and MariaDB);
+- one that takes only `isStructuredError` from `utils/structured-error`.
+
+A `vi.mock(…)` or `require.resolve(…)` of the same path is not an `import`, so the script sends it to the platform package. `vi.mock` replaces the module its path names, and the code now imports a different module, the database package's, which only re-exports the mocked one; whether the test then sees the mock depends on how the test runner treats that re-export. Change the mock by hand to name the same path as its import, so the mock and the import name one module:
 
 ```ts
 // after the script
@@ -93,11 +99,11 @@ grep -rnE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx'
   "(mock|doMock|resolve)\\(['\"\`]@prisma/orm-(target-(postgres|mongo)/target/pack|family-(sql|mongo)/family/pack|family-sql/relational-core/expression|framework/utils/structured-error)['\"\`]" *
 ```
 
-#### Recommended: replace three platform helpers with plain code
+#### Recommended: replace three kinds of platform import
 
-Three kinds of import now name a Prisma platform helper an application does not need. The code builds and runs as it is; replacing them removes a dependency on a Prisma platform helper.
+Three kinds of import now name a Prisma platform module an application does not need: two helpers that become plain code, and a control stack that becomes `create<Database>ControlClient`. The code builds and runs as it is; replacing them removes a dependency on a Prisma platform helper.
 
-A helper from `@prisma/orm-framework/utils/*`: replace `blindCast` on an ORM input with the plain value, which the ORM's inputs accept as a query returns it; `ifDefined` with a spread; and `SimplifyDeep` with the type itself. Nothing changes at run time:
+A helper from `@prisma/orm-framework/utils/*`. Replace `blindCast` on an ORM input with the plain value: an ORM input takes the same type a query returns for that field, such as a string for a `Uuid` id. Replace `ifDefined` with a spread, and `SimplifyDeep` with the type itself. Nothing changes at run time. A `blindCast` that is not on an ORM input stays, and keeps importing from `@prisma/orm-framework/utils/casts`.
 
 ```ts
 // before
@@ -111,22 +117,24 @@ mongo({ contract, url, ...(options.dbName === undefined ? {} : { dbName: options
 type PostsResponse = Awaited<ReturnType<typeof getPosts>>;
 ```
 
-An enum helper from `@prisma/orm-framework/contract/enum-accessor`. Use the enum accessor, `db.enums` on the client (`db.enums.<namespace>` on PostgreSQL) or the `enums` of the static context, such as `mongoStatic({ contract }).enums`. The `has` guard changes behaviour: a value that is not a member is now skipped, where the cast passed it on.
+An enum helper from `@prisma/orm-framework/contract/enum-accessor`. Use the enum accessor: `db.enums` on the client, with the namespace on PostgreSQL, such as `db.enums.public.Priority`, or the `enums` of the static context, such as `mongoStatic({ contract }).enums`.
 
 ```ts
 // before
-type Priority = EnumValues<typeof enums.Priority>;
-setOrderType(blindCast<EnumValues<typeof enums.OrderType>, 'the form emits members'>(value));
+type Priority = EnumValues<typeof db.enums.public.Priority>;
+setOrderType(blindCast<EnumValues<typeof db.enums.public.OrderType>, 'the form emits members'>(value));
 
 // after
-type Priority = (typeof enums.Priority.values)[number];
-if (enums.OrderType.has(value)) setOrderType(value);
+type Priority = (typeof db.enums.public.Priority.values)[number];
+if (db.enums.public.OrderType.has(value)) setOrderType(value);
 ```
+
+The `has` guard changes behaviour: a value that is not a member is now skipped, where the cast passed it on.
 
 A control stack built by hand from `adapter/control`, `driver/control` and `target/control`. The database package's `control` path assembles the same client:
 
 ```ts
-// before
+// after the script
 import { createControlClient } from '@prisma/orm-toolchain/cli/control-api';
 import sql from '@prisma/orm-postgres/family/control';
 import postgres from '@prisma/orm-target-postgres/target/control';
@@ -141,7 +149,7 @@ const client = createControlClient({
   ...(url === undefined ? {} : { connection: url }),
 });
 
-// after
+// after your change
 import { createPostgresControlClient } from '@prisma/orm-postgres/control';
 const url = process.env['DATABASE_URL'];
 const client = createPostgresControlClient(url === undefined ? {} : { connection: url });
@@ -149,13 +157,15 @@ const client = createPostgresControlClient(url === undefined ? {} : { connection
 
 The other databases have `createSqliteControlClient`, `createMysqlControlClient`, `createMariadbControlClient` and `createMongoControlClient`, each from its database package's `control`.
 
-#### Do not replace: the PSL default control policy
+#### Keep: the two imports of a PSL default control policy
 
-A PostgreSQL config that sets a PSL contract's default control policy builds the contract source itself, because the database package's `defineConfig` has no option for the policy. It imports `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider` and, after the script, `postgresCreateNamespace` from `@prisma/orm-target-postgres/target/types`. This is the one platform import you should not replace by hand.
+A PostgreSQL config that sets a PSL contract's default control policy builds the contract source itself, because the database package's `defineConfig` has no option for the policy. It imports `prismaContract` from `@prisma/orm-family-sql/contract-psl/provider` and, after the script, `postgresCreateNamespace` from `@prisma/orm-target-postgres/target/types`. Keep both: they are the two platform imports you should not replace by hand.
 
 ### List the platform packages in `package.json`
 
-The script's imports name platform packages, so the project must list each one it now imports. This command prints the packages the code names:
+A project created before `8.0.0-rc.26` lists none of the platform packages. Apply the `list-the-platform-packages` change in this release's guide first: it adds every platform package the database package names, so after it the search below finds nothing to add. A project that already lists them still needs the search, since an import may now name a platform package it does not list.
+
+The script's imports name platform packages, so the project must list each one it now imports. This command prints the packages the code names; in a monorepo, run it in each project:
 
 ```sh
 grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.jsx' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude-dir='.?*' \
@@ -163,19 +173,16 @@ grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx
   | sed 's/.*://' | sort -u
 ```
 
-Add each one that `package.json` does not list yet to the same field as the database package, usually `dependencies`, with its version:
-
-- On the release candidates, every package has the database package's version, as the `list-the-platform-packages` change in this release's guide says.
-- From release 8.0 each package has its own version: copy the range the installed database package names for that package under `peerDependencies` in `node_modules/@prisma/orm-<database>/package.json`.
+Add each one that `package.json` does not list yet to the same field as the database package, usually `dependencies`, then reinstall. On the release candidates every package has the database package's version, as the `list-the-platform-packages` change in this release's guide says:
 
 ```json
-{
+"dependencies": {
   "@prisma/orm-family-sql": "<version of @prisma/orm-family-sql>",
   "@prisma/orm-framework": "<version of @prisma/orm-framework>"
 }
 ```
 
-A project made by `prisma orm init` in this release already lists them. A project created before `8.0.0-rc.26` lists none of them; apply the `list-the-platform-packages` change in this release's guide first. Without them, the type check below reports `TS2307 Cannot find module` for paths that are published. Then reinstall.
+Without them, the type check below reports `TS2307 Cannot find module` for paths that are published.
 
 ### Check the result
 
@@ -187,13 +194,18 @@ grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx
   | grep -vE ':@prisma/orm-postgres/(adapter/column-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|family|family-contract/types|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|serverless|static|target|target/codec-ids|target/codec-types|target/full-text|target/migration|target/operation-types|target/planner-target-details|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-sqlite/(adapter/codec-types|adapter/column-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|family-contract/types|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|static|target/codec-ids|target/codec-types|target/migration|target/planner-target-details|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-mysql/(adapter/codec-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|define-contract|family-contract/types|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|static|target/codec-ids|target/codec-types|target/migration|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-mariadb/(adapter/codec-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|family-contract/types|family-runtime|family/control|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|static|target/migration|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-mongo/(bson|components/runtime|config|contract-builder|contract-types|contract/types|control|family|family-contract|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm|package.json|query-ast/execution|query-builder|runtime|static|target|target/codec-ids|target/codec-types|target/migration|target/runtime|value|vite-plugin-contract-emit)$'
 ```
 
-Each line it prints is a file, a line and a path that is no longer published. A template literal with `${…}` in it shows as a path that ends at `$`, and a path built from parts shows as its first part. Change each one by the reference below. Then run the type check, such as `tsc --noEmit`: an import of a path that is no longer published fails with `TS2307 Cannot find module`.
+Each line it prints is a file, a line and a path that is no longer published. A template literal with `${…}` in it shows as a path that ends at `$`, and a path built from parts shows as its first part. Change each one by the reference below. Two kinds of line the reference does not cover:
+
+- `@prisma/orm-postgres/adapter/operation-types` in a stored migration snapshot comes from a release before `8.0.0-rc.12`, which removed that path. The script leaves it. Leave it too, or point it at `@prisma/orm-postgres/target/operation-types`.
+- An `@prisma/orm-postgres/internal/…` path, or a `family-runtime/internal/prepared-query` path, belongs to the `postgres-client-parts-early-access-names` change in this release's guide.
+
+Then run the type check, such as `tsc --noEmit`: an import of a path that is no longer published fails with `TS2307 Cannot find module`.
 
 ### Reference
 
 #### The paths that stay
 
-Each database package still publishes these paths, and the script leaves them. The bare `target` and `family`, the database's own pack, exist only on PostgreSQL and MongoDB. MariaDB has no `init`, the module `prisma orm init` loads for a database: its package does not publish one, so the missing `yes` is not a mistake.
+Each database package still publishes these paths, and the script leaves them. The bare `target` and `family` exist only on PostgreSQL and MongoDB: each default-exports a pack, the object that describes the target or the family to the contract builder, `target` the database's and `family` its family's. `package.json` always stays. MariaDB has no `init`, the module `prisma orm init` loads for a database: its package does not publish one, so the missing `yes` is not a mistake.
 
 | Path | PostgreSQL | SQLite | MySQL | MariaDB | MongoDB |
 | --- | --- | --- | --- | --- | --- |
@@ -240,7 +252,15 @@ Each database package still publishes these paths, and the script leaves them. T
 
 #### What the script writes
 
-The first three rows apply to an `import` statement that takes exactly that one name; an import that takes more names, and a `vi.mock` or `require.resolve` of the path, follow the later rows. The script rewrites only a path that release `8.0.0-rc.25` published and this release removes, and leaves every other path, including a path an older release removed. It changes every string that is exactly such a path, in single quotes, double quotes, or backticks with nothing interpolated, wherever it is in the file, and edits nothing else. It cannot rewrite a path built from parts. The paths below are under `@prisma/orm-<database>/`, and each row skips the paths that stay.
+The script:
+
+- rewrites only a path that release `8.0.0-rc.25` published and this change removes. It leaves every other path: one an older release removed, and the `internal/…` paths that the `postgres-client-parts-early-access-names` change in this release's guide removes.
+- changes every string that is exactly such a path, in single quotes, double quotes, or backticks with nothing interpolated, wherever it is in the file, and edits nothing else.
+- cannot rewrite a path built from parts.
+
+The paths below are under `@prisma/orm-<database>/`, and each row skips the paths that stay.
+
+The first three rows apply to an `import` statement that takes exactly that one name. An import that takes more names, and a `vi.mock` or `require.resolve` of the path, follow the later rows.
 
 | Removed path | Its replacement | Example |
 | --- | --- | --- |

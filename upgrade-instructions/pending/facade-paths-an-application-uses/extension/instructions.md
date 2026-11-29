@@ -34,11 +34,11 @@ From release 8.0 every path a Prisma package publishes is kept until 9.0. So eac
 - `@prisma/orm-target-<database>`, such as `@prisma/orm-target-postgres`: the target, adapter and driver of one database.
 - `@prisma/orm-toolchain`: the command-line tooling, such as the migration tools.
 
-This guide's script rewrites each import of a removed path to the platform package. The application guide has a script of the same name that sends a few imports to the database package's own modules instead.
+This guide's script rewrites each import of a removed path to the platform package. The application guide has a script of the same file name, which sends a few imports to the database package's own modules instead. The folder each sits in, `upgrading/app/` or `upgrading/extension/`, tells them apart.
 
 ### Where the guide and its script are
 
-This guide is part of the `prisma-8` skill. The skill ships inside the database package; after you install the new version, `prisma skills sync` copies it into the project's agent skills folder, `.agents/skills/prisma-8/` or `.claude/skills/prisma-8/`. The script sits beside this guide in that copy, for example:
+This guide is part of the `prisma-8` skill. The skill ships inside the database package; after you install the new version, `prisma skills sync` copies it into the agent skills folder of each harness the project uses: `.agents/skills/prisma-8/`, `.claude/skills/prisma-8/`, `.cursor/skills/prisma-8/` or `.windsurf/skills/prisma-8/`. Any one of these copies will do. The script sits beside this guide in that copy, for example:
 
 ```text
 .agents/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts
@@ -50,13 +50,13 @@ The script works on the folder you give it, or on the working directory, and eve
 
 ### Run the script
 
-Commit your work first, so the script's changes can be reviewed and undone with git. Then, from the extension root:
+Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script from the folder that holds the skills copy, usually the extension root, and give it the folder to work on; `.` is the working directory, which is also the default. With the copy in `.agents/`:
 
 ```sh
-node .agents/skills/prisma-8/upgrading/<guide>/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts
+node .agents/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts .
 ```
 
-where `<guide>` is the folder of this guide, such as `extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26`. The script prints each file it changed. For example:
+With another copy, replace `.agents` with `.claude`, `.cursor` or `.windsurf`. The script prints each file it changed. For example:
 
 ```ts
 // before
@@ -74,27 +74,40 @@ import postgresPack from '@prisma/orm-target-postgres/target/pack';
 
 #### Move the paths the database package still publishes
 
-The script leaves a path the database package still publishes. In the extension's own code, change each one by hand to the platform path that owns it, from the reference below. Both names reach the same module, but an extension that names the database package depends on it, and the database package is the application's choice:
+The script leaves a path the database package still publishes. In the extension's own code, change each one by hand to the platform path that owns it, from the reference below. Both names reach the same module, but an extension that names the database package depends on it, and the database package is the application's choice. Move a `vi.mock(…)` or `require.resolve(…)` of the path with its import, so they still name one module:
 
 ```ts
 // before
 import type { Char } from '@prisma/orm-postgres/target/codec-types';
-import type { SqlRuntimeExtensionDescriptor } from '@prisma/orm-postgres/family-runtime';
+import { delegatingRuntime } from '@prisma/orm-postgres/family-runtime';
+vi.mock('@prisma/orm-postgres/family-runtime');
 
 // after
 import type { Char } from '@prisma/orm-target-postgres/target/codec-types';
-import type { SqlRuntimeExtensionDescriptor } from '@prisma/orm-family-sql/runtime';
+import { delegatingRuntime } from '@prisma/orm-family-sql/runtime';
+vi.mock('@prisma/orm-family-sql/runtime');
 ```
 
-Leave the imports of an extension that wraps the database package's own client, as `@prisma/orm-extension-supabase` wraps the client `postgres()` builds: it keeps the database package as a peer dependency and imports the parts it reuses from it.
+This command lists every string in the extension's own code that names the database package, imports and mocks alike:
+
+```sh
+grep -rnE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.jsx' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude-dir='.?*' \
+  "['\"\`]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)['\"\`/]" *
+```
+
+A hit in a file Prisma generated, such as a `contract.d.ts`, stays.
+
+An extension wraps the database package's client when it calls that package's client function, such as `postgres()`, and returns a client built on it, as `@prisma/orm-extension-supabase` does. Such an extension keeps the database package as a peer dependency, and its imports of the database package's own modules stay. The script still rewrites the removed paths in it.
 
 #### Mocks
 
-This script sends a `vi.mock(…)` or `require.resolve(…)` of a removed path to the same platform path as an `import` of it, so the two still agree.
+Nothing to do: this script sends a `vi.mock(…)` or `require.resolve(…)` of a removed path to the same platform path as an `import` of it.
 
 ### List the platform packages in `package.json`
 
-The script's imports name platform packages, so the extension must list each one it now imports. This command prints the packages the code names:
+An extension that does not yet list the platform packages as peer dependencies applies the `list-the-platform-packages` change in this release's guide first. Its search below is still needed afterwards: the script's imports may name a platform package that change did not add.
+
+The script's imports name platform packages, so the extension must list each one it now imports. This command prints the packages the code names; in a monorepo, run it in each package:
 
 ```sh
 grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.jsx' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude-dir='.?*' \
@@ -102,21 +115,22 @@ grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx
   | sed 's/.*://' | sort -u
 ```
 
-Add each one that `package.json` does not list yet to both `peerDependencies` and `devDependencies`: a peer dependency so the extension shares the application's copy, and a development dependency so its own build and tests install it, with its version:
-
-- On the release candidates, every package has the database package's version, as the `list-the-platform-packages` change in this release's guide says.
-- From release 8.0 each package has its own version: copy the range the installed database package names for that package under `peerDependencies` in `node_modules/@prisma/orm-<database>/package.json`.
+Add each one that `package.json` does not list yet to both `peerDependencies`, so the extension shares the application's copy, and `devDependencies`, so its own build and tests install it, then reinstall. On the release candidates every package has the database package's version, as the `list-the-platform-packages` change in this release's guide says:
 
 ```json
-{
+"peerDependencies": {
+  "@prisma/orm-family-sql": "<version of @prisma/orm-family-sql>",
+  "@prisma/orm-framework": "<version of @prisma/orm-framework>"
+},
+"devDependencies": {
   "@prisma/orm-family-sql": "<version of @prisma/orm-family-sql>",
   "@prisma/orm-framework": "<version of @prisma/orm-framework>"
 }
 ```
 
-A project made by `prisma orm init` in this release already lists them. A project created before `8.0.0-rc.26` lists none of them; apply the `list-the-platform-packages` change in this release's guide first. Without them, the type check below reports `TS2307 Cannot find module` for paths that are published.
+Without them, the type check below reports `TS2307 Cannot find module` for paths that are published.
 
-When the extension's own code no longer imports the database package, remove it from `peerDependencies`. Keep it under `devDependencies` if the extension's tests run against it. Files Prisma generated for the tests, such as a `contract.d.ts`, import the database package and need no change. Then reinstall.
+When the extension's own code no longer imports the database package, remove it from `peerDependencies`, and keep it under `devDependencies` if the extension's tests run against it. Files Prisma generated for the tests, such as a test's `contract.d.ts`, import the database package and need no change. An extension whose published code ships a generated contract, a `contract.d.ts` that imports `@prisma/orm-<database>/contract-types`, still needs the database package as a peer dependency, because that published file imports it.
 
 ### Check the result
 
@@ -128,22 +142,19 @@ grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx
   | grep -vE ':@prisma/orm-postgres/(adapter/column-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|family|family-contract/types|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|serverless|static|target|target/codec-ids|target/codec-types|target/full-text|target/migration|target/operation-types|target/planner-target-details|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-sqlite/(adapter/codec-types|adapter/column-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|family-contract/types|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|static|target/codec-ids|target/codec-types|target/migration|target/planner-target-details|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-mysql/(adapter/codec-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|define-contract|family-contract/types|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|static|target/codec-ids|target/codec-types|target/migration|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-mariadb/(adapter/codec-types|builder/runtime|builder/types|components/runtime|config|contract-builder|contract-types|contract/types|control|family-contract/types|family-runtime|family/control|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm-client|package.json|runtime|static|target/migration|target/runtime|vite-plugin-contract-emit)$|:@prisma/orm-mongo/(bson|components/runtime|config|contract-builder|contract-types|contract/types|control|family|family-contract|family-runtime|family/control|init|migration|migration-tools/aggregate|migration-tools/hash|migration-tools/io|migration-tools/spaces|orm|package.json|query-ast/execution|query-builder|runtime|static|target|target/codec-ids|target/codec-types|target/migration|target/runtime|value|vite-plugin-contract-emit)$'
 ```
 
-Each line it prints is a file, a line and a path that is no longer published. A template literal with `${…}` in it shows as a path that ends at `$`, and a path built from parts shows as its first part. Change each one by the reference below. Then run the type check, such as `tsc --noEmit`: an import of a path that is no longer published fails with `TS2307 Cannot find module`.
+Each line it prints is a file, a line and a path that is no longer published. A template literal with `${…}` in it shows as a path that ends at `$`, and a path built from parts shows as its first part. Change each one by the reference below. Two kinds of line the reference does not cover:
 
-To find the imports of the database package left in the extension's own code, for the hand step above:
+- `@prisma/orm-postgres/adapter/operation-types` in a stored migration snapshot comes from a release before `8.0.0-rc.12`, which removed that path. The script leaves it. Leave it too, or point it at `@prisma/orm-postgres/target/operation-types`.
+- An `@prisma/orm-postgres/internal/…` path, or a `family-runtime/internal/prepared-query` path, belongs to the `postgres-client-parts-early-access-names` change in this release's guide.
 
-```sh
-grep -rnE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx' --include='*.js' --include='*.mjs' --include='*.cjs' --include='*.jsx' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude-dir='.?*' \
-  "['\"\`]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)['\"\`/]" *
-```
+Then run the type check, such as `tsc --noEmit`: an import of a path that is no longer published fails with `TS2307 Cannot find module`.
 
-A hit in a file Prisma generated, such as a `contract.d.ts`, stays.
 
 ### Reference
 
 #### The paths that stay
 
-Each database package still publishes these paths, and the script leaves them. The bare `target` and `family`, the database's own pack, exist only on PostgreSQL and MongoDB. MariaDB has no `init`, the module `prisma orm init` loads for a database: its package does not publish one, so the missing `yes` is not a mistake.
+Each database package still publishes these paths, and the script leaves them. The bare `target` and `family` exist only on PostgreSQL and MongoDB: each default-exports a pack, the object that describes the target or the family to the contract builder, `target` the database's and `family` its family's. `package.json` always stays. MariaDB has no `init`, the module `prisma orm init` loads for a database: its package does not publish one, so the missing `yes` is not a mistake.
 
 | Path | PostgreSQL | SQLite | MySQL | MariaDB | MongoDB |
 | --- | --- | --- | --- | --- | --- |
@@ -190,7 +201,13 @@ Each database package still publishes these paths, and the script leaves them. T
 
 #### What the script writes
 
-The script rewrites only a path that release `8.0.0-rc.25` published and this release removes, and leaves every other path, including a path an older release removed. It changes every string that is exactly such a path, in single quotes, double quotes, or backticks with nothing interpolated, wherever it is in the file, and edits nothing else. It cannot rewrite a path built from parts. The paths below are under `@prisma/orm-<database>/`, and each row skips the paths that stay.
+The script:
+
+- rewrites only a path that release `8.0.0-rc.25` published and this change removes. It leaves every other path: one an older release removed, and the `internal/…` paths that the `postgres-client-parts-early-access-names` change in this release's guide removes.
+- changes every string that is exactly such a path, in single quotes, double quotes, or backticks with nothing interpolated, wherever it is in the file, and edits nothing else.
+- cannot rewrite a path built from parts.
+
+The paths below are under `@prisma/orm-<database>/`, and each row skips the paths that stay.
 
 | Removed path | Its replacement | Example |
 | --- | --- | --- |
@@ -223,4 +240,4 @@ A row also covers its folder's own path, with no subpath, where the database pac
 | `components/runtime`, `contract/types` | the same path in `@prisma/orm-framework` |
 | `migration-tools/aggregate`, `migration-tools/hash`, `migration-tools/io`, `migration-tools/spaces`, `vite-plugin-contract-emit` | the same path in `@prisma/orm-toolchain` |
 
-The other paths that stay are the database package's own modules, with no platform owner: `config`, `contract-builder`, `contract-types`, `control`, `define-contract`, `init`, `migration`, `runtime`, `serverless`, `static` and `bson`.
+The other paths that stay are the database package's own modules: `config`, `contract-builder`, `contract-types`, `control`, `define-contract`, `init`, `migration`, `runtime`, `serverless`, `static` and `bson`. Two names in `runtime` have a platform owner: `param` comes from `@prisma/orm-family-sql/relational-core/expression` and `isStructuredError` from `@prisma/orm-framework/utils/structured-error`; import those from there. The rest have none. An extension does not import a database package's own module, unless it wraps that package's client as described above; generated files keep theirs.

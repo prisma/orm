@@ -15,8 +15,9 @@ const AUDIENCE: 'app' | 'extension' = 'app';
 type Facade = 'postgres' | 'sqlite' | 'mysql' | 'mariadb' | 'mongo';
 
 /**
- * The paths each database package published at release 8.0.0-rc.25 and no longer publishes. Only these
- * are rewritten: a path that release did not publish, such as one an older snapshot imports, is left alone.
+ * The paths each database package published at release 8.0.0-rc.25 and this change removes. Only these
+ * are rewritten. A path that release did not publish, such as one an older snapshot imports, is left
+ * alone, and so are the `internal/…` paths the `postgres-client-parts-early-access-names` change removes.
  */
 export const REMOVED: Readonly<Record<Facade, ReadonlySet<string>>> = {
   postgres: new Set([
