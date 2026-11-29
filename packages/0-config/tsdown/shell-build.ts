@@ -383,19 +383,27 @@ function publicSpecifier(
   }
 }
 
+/**
+ * The published specifier a shell imports `source` by when another shell owns it, or `undefined` when the shell bundles it itself. Throws `ShellConfigError` when the owning shell does not publish that path, because the import would fail when the package loads.
+ */
+export function crossShellImportOf(source: string, shellName: ShellName): string | undefined {
+  const target = publicSpecifier(source, shellName);
+  if (target.shell === shellName) return undefined;
+  if (!target.published) {
+    throw new ShellConfigError(
+      `import of ${source} in shell ${shellName} names ${target.id}, which ${target.shell} does not publish`,
+    );
+  }
+  return target.id;
+}
+
 function crossShellRewritePlugin(shellName: ShellName) {
   return {
     name: 'prisma-public-shell-rewrite',
     resolveId(source: string) {
       if (!source.startsWith('@internal/')) return null;
-      const target = publicSpecifier(source, shellName);
-      if (target.shell === shellName) return null;
-      if (!target.published) {
-        throw new ShellConfigError(
-          `import of ${source} in shell ${shellName} names ${target.id}, which ${target.shell} does not publish`,
-        );
-      }
-      return { id: target.id, external: true };
+      const id = crossShellImportOf(source, shellName);
+      return id === undefined ? null : { id, external: true };
     },
     generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {
       for (const [fileName, output] of Object.entries(bundle)) {
@@ -408,19 +416,20 @@ function crossShellRewritePlugin(shellName: ShellName) {
 }
 
 /**
- * The dts bundler leaves inline `import("@internal/...")` type references (copied verbatim from the internal declaration files) in the emitted output, and keeps `declare module "@internal/..."` augmentations verbatim. This rewrites both to published specifiers. Same-shell references become self-references, which TypeScript resolves through the shell's own exports map. An `@internal/` module with no public mapping throws `ShellConfigError`.
+ * The dts bundler leaves inline `import("@internal/...")` type references (copied verbatim from the internal declaration files) in the emitted output, and keeps `declare module "@internal/..."` augmentations verbatim. This rewrites both to published specifiers. Same-shell references become self-references, which TypeScript resolves through the shell's own exports map. An `@internal/` module with no public mapping, or another shell's path that shell does not publish, throws `ShellConfigError`.
  */
 export function rewriteInternalModuleNames(declarations: string, shellName: ShellName): string {
+  const published = (source: string): string =>
+    crossShellImportOf(source, shellName) ?? publicSpecifier(source, shellName).id;
   return declarations
     .replace(
       /import\((["'])(@internal\/[^"')]+)\1\)/g,
-      (_match, quote: string, source: string) =>
-        `import(${quote}${publicSpecifier(source, shellName).id}${quote})`,
+      (_match, quote: string, source: string) => `import(${quote}${published(source)}${quote})`,
     )
     .replace(
       /declare module (["'])(@internal\/[^"']+)\1/g,
       (_match, quote: string, source: string) =>
-        `declare module ${quote}${publicSpecifier(source, shellName).id}${quote}`,
+        `declare module ${quote}${published(source)}${quote}`,
     );
 }
 

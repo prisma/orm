@@ -6,6 +6,7 @@ interface OwningShell {
   readonly shell: ShellName;
   readonly entry: string;
   readonly subpaths: readonly string[] | undefined;
+  readonly published: boolean;
 }
 
 export function buildOwnerIndex(
@@ -21,7 +22,12 @@ export function buildOwnerIndex(
             'one module may live in only one published package (ADR 242)',
         );
       }
-      index.set(pkg.name, { shell, entry: pkg.entry, subpaths: pkg.subpaths });
+      index.set(pkg.name, {
+        shell,
+        entry: pkg.entry,
+        subpaths: pkg.subpaths,
+        published: pkg.published !== false,
+      });
     }
   }
   return index;
@@ -50,6 +56,7 @@ export function platformEntrypointOf(specifier: string): {
 
 /** Whether the owning shell publishes the package's subpath `subpath` (`''` for the package root). */
 function isPublishedSubpath(owner: OwningShell, subpath: string): boolean {
+  if (!owner.published) return false;
   if (excludedSubpaths.some((pattern) => pattern.test(`./${subpath}`))) return false;
   return owner.subpaths === undefined || owner.subpaths.includes(subpath === '' ? '.' : subpath);
 }

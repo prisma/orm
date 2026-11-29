@@ -889,6 +889,44 @@ describe('executeDbUpdate', () => {
       expect(execute).not.toHaveBeenCalled();
     });
 
+    it('rejects an answer callback that leaves a question open with nothing that plans again, before applying', async () => {
+      const execute = vi.fn();
+      const answers = [undefined, { verb: 'allow', text: 'user' }] as const;
+      const error = await executeDbUpdate(
+        applyInputs({
+          migrations: createDestructiveMigrations(execute),
+          answerQuestions: async () => answers,
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).not.toBeInstanceOf(InternalError);
+      expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
+        meta: { questions: ['user.nickname', 'user'], answers },
+      });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects an answer whose text its question does not accept, before applying', async () => {
+      const execute = vi.fn();
+      const error = await executeDbUpdate(
+        applyInputs({
+          migrations: createDestructiveMigrations(execute),
+          answerQuestions: async () => [
+            { verb: 'delete', text: 'user.email' },
+            { verb: 'allow', text: 'user' },
+          ],
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).not.toBeInstanceOf(InternalError);
+      expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
+        meta: { question: 'user.nickname', answer: { verb: 'delete', text: 'user.email' } },
+      });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
     it.each(['backfill', 'toString'])(
       "rejects an answer whose verb %s no question asks with as the caller's error, before applying",
       async (verb) => {

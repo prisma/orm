@@ -38,8 +38,9 @@ describe('platformEntrypointOf', () => {
         '@internal/cli/standalone',
         '@internal/psl-parser/type-alias-base',
         '@internal/psl-parser/test',
+        '@internal/language-server',
       ].map((specifier) => platformEntrypointOf(specifier).published),
-    ).toEqual([true, false, true, false]);
+    ).toEqual([true, false, true, false, false]);
   });
 
   it('refuses a specifier no shell maps', () => {
@@ -61,12 +62,21 @@ describe('buildOwnerIndex', () => {
     const index = buildOwnerIndex(
       new Map<ShellName, ShellDefinition>([
         ['@prisma/orm-framework', shell([{ dir: 'a', name: '@internal/a', entry: 'a' }])],
-        ['@prisma/orm-family-sql', shell([{ dir: 'b', name: '@internal/b', entry: '' }])],
+        [
+          '@prisma/orm-family-sql',
+          shell([
+            { dir: 'b', name: '@internal/b', entry: '' },
+            { dir: 'c', name: '@internal/c', entry: 'c', published: false },
+          ]),
+        ],
       ]),
     );
 
-    expect(index.get('@internal/a')).toEqual({ shell: '@prisma/orm-framework', entry: 'a' });
-    expect(index.get('@internal/b')).toEqual({ shell: '@prisma/orm-family-sql', entry: '' });
+    expect([index.get('@internal/a'), index.get('@internal/b'), index.get('@internal/c')]).toEqual([
+      { shell: '@prisma/orm-framework', entry: 'a', subpaths: undefined, published: true },
+      { shell: '@prisma/orm-family-sql', entry: '', subpaths: undefined, published: true },
+      { shell: '@prisma/orm-family-sql', entry: 'c', subpaths: undefined, published: false },
+    ]);
   });
 
   it('refuses a package claimed by two shells, which would publish it twice', () => {
