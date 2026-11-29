@@ -25,7 +25,7 @@ From 8.0.0 an application upgrades to any later 8.x release with no code changes
 - **Our name hides theirs, or theirs hides ours.** If a user's schema and our method share `db.orm`, whichever wins, the other is unreachable. The user's name winning means our method disappears for that application; our name winning means a release changes what `db.orm.fragment` meant in code already written.
 - **Our name makes theirs fail.** If the client refuses an extension's name that matches one of ours, then adding a name refuses an extension that worked.
 
-Our name never takes precedence in a space we share. If it did, adding it would change the meaning of code already written, which is exactly what the policy forbids.
+Our name never takes precedence in a space we share. One kind of clash is outside this rule: two contributions to the same registry with one name, such as two packages contributing a `using` method of that name, are refused at start-up, as "Spaces that two contributions share" below describes. If it did, adding it would change the meaning of code already written, which is exactly what the policy forbids.
 
 ## What follows
 
