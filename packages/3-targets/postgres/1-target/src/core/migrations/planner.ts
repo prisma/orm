@@ -285,6 +285,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             kind: 'unsupportedOperation',
             summary: reservedSchemaSummary(use),
             why: RESERVED_SCHEMA_WHY,
+            location: { namespaceId: use.namespaceId },
           }),
         ),
       );
