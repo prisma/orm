@@ -14,11 +14,11 @@ import {
   SubqueryExpr,
   TableSource,
 } from '@prisma/orm-family-sql/relational-core/ast';
+import type { JsonValue } from '@prisma/orm-sqlite/adapter/codec-types';
 import { type AsyncIterableResult, defineAnnotation } from '@prisma/orm-sqlite/components/runtime';
 import type { SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';
 import sqlite from '@prisma/orm-sqlite/runtime';
 import { contractFromJson } from '@prisma/orm-sqlite/static';
-import type { JsonValue } from '@prisma/orm-target-sqlite/adapter/codec-types';
 import sqliteAdapter from '@prisma/orm-target-sqlite/adapter/runtime';
 import { expect, expectTypeOf, it, vi } from 'vitest';
 import type { Contract } from './fixtures/generated/contract.d';

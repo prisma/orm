@@ -36,6 +36,7 @@
 (not exported) type UnboundEnums<TContract extends Contract<SqlStorage>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses> = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID]
 (not exported) type UnboundSql<TContract extends Contract<SqlStorage>> = Db<TContract>[typeof UNBOUND_NAMESPACE_ID]
+./adapter/codec-types: everything from @prisma/orm-target-sqlite/adapter/codec-types
 ./adapter/column-types: everything from @prisma/orm-target-sqlite/adapter/column-types
 ./builder/runtime: everything from @prisma/orm-family-sql/builder/runtime
 ./builder/types: everything from @prisma/orm-family-sql/builder/types

@@ -49,6 +49,7 @@
     }
   },
   "exports": {
+    "./adapter/codec-types": "./dist/adapter__codec-types.mjs",
     "./adapter/column-types": "./dist/adapter__column-types.mjs",
     "./builder/runtime": "./dist/builder__runtime.mjs",
     "./builder/types": "./dist/builder__types.mjs",

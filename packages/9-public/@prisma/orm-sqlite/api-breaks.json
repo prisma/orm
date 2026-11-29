@@ -90,15 +90,6 @@
     "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/adapter`, which publishes the same module."
   },
   {
-    "path": "./adapter/codec-types",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-target-sqlite/adapter/codec-types`, which publishes the same module."
-  },
-  {
     "path": "./adapter/control",
     "export": "*",
     "test": "path",
