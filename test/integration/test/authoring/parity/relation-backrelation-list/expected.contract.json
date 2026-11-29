@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
   "roots": {
     "post": {
       "model": "Post",
@@ -165,10 +165,11 @@
             }
           }
         },
-        "id": "public"
+        "id": "public",
+        "kind": "postgres-schema"
       }
     },
-    "storageHash": "6b573f78eceb9294816a08a05d20c8b73cef774ec770966000c8c152c44c4472"
+    "storageHash": "3ce175f610b1c67a5a1437869b644437ef7a66027c7d22e09126c35d23f3470c"
   },
   "capabilities": {
     "postgres": {
