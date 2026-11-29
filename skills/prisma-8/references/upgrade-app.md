@@ -39,9 +39,11 @@ Steps:
    - (b) Upgrade only as far as the last step every extension allows.
    - (c) Remove the extension, and upgrade without it.
 
-Do not skip a step's upgrade instructions, do not install an extension at a release that names another Prisma version, and do not install past the last step every extension allows.
+5. **Check the `prisma` command-line tool.** If the project lists `prisma`, find for each step the `prisma` version that fits it, as [Choosing the `prisma` version](#choosing-the-prisma-version) describes, and treat `prisma` like an extension with versions of its own. A step no `prisma` version fits, while a later step of the chain has one, is taken together with that later step. The chain goes no further than the last step a `prisma` version fits. If that is short of the user's target, tell the user before installing anything, as in step 4: which step has no `prisma` version, and how far the upgrade can go. When the step is to the newest release, a `prisma` version that carries it is normally published within a few days of the ORM, so the user can wait and re-run. For an older step none will come, so the user can only upgrade that far.
 
-If step 1 finds no package to check, skip the pre-flight.
+Do not skip a step's upgrade instructions, do not install an extension at a release that names another Prisma version, and do not install past the last step every extension and `prisma` allow.
+
+If step 1 finds no package to check and the project does not list `prisma`, skip the pre-flight.
 
 ## Role detection
 
@@ -79,14 +81,14 @@ The chain order does not depend on which extensions are installed; the pre-fligh
 
 ### Steps taken together
 
-An extension with versions of its own may have no release for some steps of the chain and a release for a later one. A release candidate cut after the extension's last release is one such step. The extension at its old release names the old Prisma versions, so the project cannot install those steps with it. Take those steps, and the later step, together:
+An extension with versions of its own may have no release for some steps of the chain and a release for a later one. A release candidate cut after the extension's last release is one such step. The extension at its old release names the old Prisma versions, so the project cannot install those steps with it. The `prisma` command-line tool is the same: some steps have no `prisma` version that carries them, and running those steps' `prisma` commands with another release's toolchain writes files in another format. Take those steps, and the later step, together, using the per-step flow's own parts:
 
-1. Bump the Prisma packages, the extensions and `prisma` once, as step 1 of the per-step flow below describes for the later step, the first one every extension has a release for.
-2. Install once, and re-sync the skills.
-3. Apply the upgrade instructions of every step from the first of them to that later step, in the chain's order, as steps 3 and 4 of the per-step flow describe, with no install in between.
-4. Validate once, after the last of them, then commit. Name every step the commit covers in its message.
+- Do the bump once, to the later step's versions: the first step every extension and `prisma` have a release for.
+- Install once, and re-sync the skills.
+- Read and apply the upgrade instructions of every step from the first of them to that later step, in the chain's order, with no install in between.
+- Validate once, after the last of them, then commit. Name every step the commit covers in its message.
 
-If validation fails, report the step whose instructions you applied last, as for any failed step.
+The `prisma` commands that the earlier steps' instructions run, such as `prisma contract emit`, `prisma db sign` and `prisma migration plan`, run on the installed toolchain, which is the later step's. So where an earlier step's guide says what such a command must or must not change, read that against the later step: the command writes the later step's format. If validation fails, report every step taken together, and the change ids whose files the failure names, because the failure can come from any of them.
 
 ## Per-step flow
 
@@ -109,9 +111,9 @@ For each `(from, to)` step in the chain:
 
    **A peer dependency the project does not list.** If the database package at `<to>` lists an `@prisma/orm-*` peer dependency that the project's `package.json` does not have, add it, written as that package's entry for `<to>` would be. The application lists every one of them, so that it has one copy of each. A monorepo whose applications are on different Prisma releases can still get two copies under npm workspaces and under Bun's hoisted linker; keep such applications on one release, or use pnpm, Yarn or Bun's isolated linker.
 
-   **Extensions published by someone else,** and Prisma packages with versions of their own. Set each one to the release the pre-flight noted for this step: the one whose every Prisma entry accepts that package's version at the step. If an extension has no such release and the pre-flight did not take this step together with a later one, halt before this step's install. The project stays at the last step that worked, and the user gets the pre-flight's message for that extension and step.
+   **Extensions published by someone else,** and Prisma packages with versions of their own. Set each one to the release the pre-flight noted for this step: the one whose every Prisma entry accepts that package's version at the step. On the `8.0.0` release candidates, write it exactly. From release 8.0, write it as [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#what-an-application-writes) gives for its level, by the same rules as the entries above: a caret on a GA version beside a GA database package, a tilde otherwise, such as `~8.0.1-ea.0` for a version below GA, and a tilde in place of the caret when `<to>` is not the newest published release. If an extension has no such release and the pre-flight did not take this step together with a later one, halt before this step's install. The project stays at the last step that worked, and the user gets the pre-flight's message for that extension and step.
 
-   **The `prisma` command-line tool.** If the project lists `prisma`, move it too, to a version chosen as [Choosing the `prisma` version](#choosing-the-prisma-version) describes. `prisma` runs the ORM commands from its own copy of the toolchain, and that copy must be on the application's release. If no `prisma` version fits this step, leave `prisma` where it is and go on: move it at the next step that has one. Some old release candidates never had one, and on the day of a release the `prisma` release that carries it is normally a few days behind.
+   **The `prisma` command-line tool.** If the project lists `prisma`, move it too, to a version chosen as [Choosing the `prisma` version](#choosing-the-prisma-version) describes. `prisma` runs the ORM commands from its own copy of the toolchain, and that copy must be on the application's release. The pre-flight has already found the version for this step. A step no `prisma` version fits is taken together with a later one, or is past where the chain stops.
 
    The skill itself ships inside the Prisma packages, so bumping them is what updates it. There is no separate skill package to bump.
 
@@ -155,11 +157,11 @@ Its version numbers are its own, though they look like the ORM's: `prisma@8.0.0-
    - from release 8.0, versions in the `<to>` release as [Version detection](#version-detection) defines it, with any patch number or level suffix. A `8.0.0-rc.N` version does not fit a step to release 8.0: on the day of release 8.0, `latest` may still carry `8.0.0-rc.25`. The tool is meant to stop when its toolchain and the project's packages are on different releases, and within one release the files it writes and reads stay compatible ([ADR 329](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md#the-prisma-command-line-tool)).
 3. If `latest` does not fit, look through `pnpm view prisma versions --json` for the highest version that fits. Never take a version with `-dev.` in it, which is a development build, and never one whose dependencies name no `@prisma/orm-toolchain`, which is a Prisma 7 version.
 4. Write the version exactly, with no caret or tilde, so that a later `prisma` carrying another release is not installed. This has a cost: an ordinary update with the package manager moves the Prisma packages to a new release and leaves `prisma` carrying the old one. This upgrade flow moves `prisma` at each step. After an update made any other way, choose its version again by these steps.
-5. If no version fits, the step keeps the `prisma` it has, as the bump step says.
+5. If no version fits a step, and a later step of the chain has one, take the two together, as [Steps taken together](#steps-taken-together) describes. If no later step has one, the application flow stops the chain at the last step a `prisma` version fits, as step 5 of the pre-flight says. The extension flow, at the last step of its chain, uses the overrides stopgap that its bump step describes instead, because an extension author may need to prepare a release before `prisma` catches up. That is the one difference between the two flows.
 
 ## When the chain is done
 
-Report back to the user: the number of steps applied, the SHAs of the commits you made, and any open follow-ups (e.g. tests that were already red before the upgrade and still are). If the project lists `prisma` and its toolchain is not on the project's release, because no `prisma` version carries that release yet, say so: the user moves `prisma` once one is published, choosing it as [Choosing the `prisma` version](#choosing-the-prisma-version) describes.
+Report back to the user: the number of steps applied, the SHAs of the commits you made, and any open follow-ups (e.g. tests that were already red before the upgrade and still are). If the chain stopped short of the user's target because no `prisma` version carries a later step, say so, and say which step to re-run from once one is published.
 
 ## Failure surfaces
 
