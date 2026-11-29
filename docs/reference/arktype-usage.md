@@ -334,7 +334,7 @@ if (result instanceof type.errors) {
 
 Use `instanceof type.errors` to check for validation errors of a schema your own package defines. This provides proper type narrowing in TypeScript.
 
-The exception is a schema another package hands you, such as an extension's index options or an application's JSON schema. That package can have its own copy of arktype, and its errors are not instances of your copy's `type.errors`, so the check would pass invalid values. Call `schema['~standard'].validate(value)` and read `issues` instead, and refuse a result that is a promise: these validators must answer synchronously. `allows` is no substitute: it skips morphs, so it accepts values the schema refuses.
+The exception is a schema another package hands you, such as an extension's index options or an application's JSON schema. (An extension's data-type parameter schema is the exception: the framework still tests it by class, so it must come from the same copy of arktype; see ADR 254.) That package can have its own copy of arktype, and its errors are not instances of your copy's `type.errors`, so the check would pass invalid values. Call `schema['~standard'].validate(value)` and read `issues` instead, and refuse a result that is a promise: these validators must answer synchronously. `allows` is no substitute: it skips morphs, so it accepts values the schema refuses.
 
 ## Returning Validated Values
 
