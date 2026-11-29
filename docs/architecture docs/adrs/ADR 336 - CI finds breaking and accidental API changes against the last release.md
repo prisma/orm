@@ -218,7 +218,7 @@ Each app under `examples/` imports the published packages by name, and its type 
 
 The apps are taken from the last release's git tag, not from the pull request, because a pull request could change an app to fit its own break. Each app's files are extracted into a folder of its own, linked to the current build, and compiled. The committed contract files are used as they were and never emitted again, because a contract and its generated types must keep working across releases.
 
-The apps assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. Such an error is recorded in `examples/last-release-errors.json`, with its reason. A record matches one error by app, file, line, code and message.
+The apps assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. Such an error is recorded in `examples/last-release-errors.json`, with its reason. A record matches one error by app, file, line, code and message, and by column where two errors share all of those.
 
 ## How an API change is made visible
 

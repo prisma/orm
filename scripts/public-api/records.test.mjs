@@ -36,6 +36,10 @@ describe('validateRecords', () => {
       reason: 'a new optional member',
     };
     deepStrictEqual(validateRecords('examples', [app], 'f'), [app]);
+    deepStrictEqual(validateRecords('examples', [{ ...app, column: 7 }], 'f'), [
+      { ...app, column: 7 },
+    ]);
+    throws(() => validateRecords('examples', [{ ...app, column: '7' }], 'f'), /column must be/);
   });
 
   it('rejects a missing or unknown field, a wrong kind or test, a bad version or fingerprint, and a reason on two lines', () => {

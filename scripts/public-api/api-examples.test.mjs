@@ -360,7 +360,7 @@ describe('checkExamples', () => {
     ]) {
       await rejects(
         withRecords([record], () => check()),
-        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "code", "message", "kind", "lastRelease", "reason" \}/,
+        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "column" \(optional\), "code", "message", "kind", "lastRelease", "reason" \}/,
       );
     }
   });
@@ -557,6 +557,14 @@ describe('applyRecords', () => {
     ]);
   });
 
+  it('covers only the error at the column a record names, of two that share a line and a message', () => {
+    const first = error({ column: 1 });
+    const second = error({ column: 9 });
+    const { problems } = apply([first, second], [record({ column: 9 })]);
+    deepStrictEqual(problems, []);
+    deepStrictEqual([first.failsRun, second.failsRun], [true, false]);
+  });
+
   it('covers an error with no location by line 0', () => {
     const unlocated = error({ file: '(no file)', line: 0, column: 0 });
     const { problems } = apply([unlocated], [record({ file: '(no file)', line: 0 })]);
@@ -749,7 +757,7 @@ describe('the record printed for an error', () => {
     reason: '…',
   };
 
-  it('is not printed for errors a record cannot tell apart, which share a line and a message', () => {
+  it('names the column of each error that shares its line and message with another', () => {
     const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
     const text = reportText({
       ...report,
@@ -764,8 +772,20 @@ describe('the record printed for an error', () => {
         },
       ],
     });
-    strictEqual(text.includes('to record it'), false);
-    match(text, /no record printed: 2 errors on this line have this message/);
+    const withColumn = (column) =>
+      JSON.stringify({
+        app: 'demo',
+        file: 'src/a.ts',
+        line: 3,
+        column,
+        code: 'TS2322',
+        message: 'Same.',
+        kind: 'break',
+        lastRelease: '1.0.0',
+        reason: '…',
+      });
+    strictEqual(text.includes(`to record it: ${withColumn(1)}\n`), true);
+    strictEqual(text.includes(`to record it: ${withColumn(9)}\n`), true);
   });
 
   it('is printed, ready to paste, under each unrecorded error, and not under a recorded one', () => {
