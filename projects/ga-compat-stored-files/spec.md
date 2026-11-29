@@ -36,10 +36,9 @@ Today none of this is guaranteed. Only `contract.json` carries a format version,
 - The check still runs once, before the first use of the database.
 - If the database cannot be reached at all, the user's own query fails with its own error.
 
-### 4. Saved samples
+### 4. Frozen example files
 
-- Tests that the current code reads sample files and database records, computes the same hashes and applies saved migrations, on PostgreSQL and MongoDB.
-- The samples come from a release candidate now. They are arranged so that they are replaced when `8.0.0` is cut, and the steps to replace them are written down beside them.
+- One complete example of each kind of stored file in format version 1, never regenerated, read by that version's parser in a unit test. For a contract, the test also checks that the hashes computed from it are the ones it records.
 
 ### 5. For release-candidate users
 

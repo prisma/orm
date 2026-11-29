@@ -7,7 +7,7 @@ The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream
 1. Format versions.
 2. Hashes. After 1, because both rewrite every committed contract and migration, and the second upgrade script starts from the first one's output.
 3. The runtime marker check. Independent of 1 and 2; built at the same time as 1.
-4. Saved samples. After 2, because the samples must be in the final format with the final hashes.
+4. Frozen example files. After 2 and after the capabilities rename, because both change what a version 1 contract holds.
 
 ## 1. Format versions
 
@@ -54,15 +54,17 @@ The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream
 - A decision record: the check only warns. It supersedes the read-failure paragraph in the record on the marker.
 - The open pull request that retries a failed marker read is closed if it is redundant.
 
-## 4. Saved samples
+## 4. Frozen example files
 
-**What changes for a user.** Nothing. From here a change that stops the current code reading what a release wrote fails a test.
+**What changes for a user.** Nothing. From here a change that stops the current code reading a file of a format version it promises to read fails a unit test.
 
 **How.**
 
-- A sample set per database (PostgreSQL and MongoDB): `contract.json`, snapshots, migrations, ref files, and a dump of the marker and ledger records, written by a release candidate that includes 1 and 2.
-- Tests: the current code reads every file, computes the hashes recorded in them, applies the migrations to an empty database, and reads the saved records.
-- A written procedure, beside the samples, to replace them when `8.0.0` is cut.
+- One complete example of each kind of stored file, in format version 1, exactly as this release writes it: a SQL `contract.json` and a MongoDB `contract.json`, a `migration.json` with its `ops.json`, and a ref file.
+- A unit test per version unit that parses its example and checks the result, and for a contract also that the hashes computed from it are the ones it records.
+- The examples are never regenerated. They sit where `pnpm fixtures:emit` does not reach, and a change that breaks one is a change that breaks users, so the code is fixed, not the example. A later format version adds its own examples beside these.
+
+**Why not saved samples from a release.** The first plan saved a whole project and Prisma's database records from a published release, and ran the CLI against them on a real database. The file half adds nothing a frozen example per version does not. The database half adds nothing once Prisma's own tables are created and brought up to date by the ORM's own migration system: an old database is migrated, not read in an old layout, and the migration system's own tests cover that. The branch `ga-compat-samples` holds the first build and is not merged.
 
 ## Close-out
 
