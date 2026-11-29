@@ -560,4 +560,12 @@ describe('runWorker', () => {
     strictEqual(result.name, '@prisma/huge');
     match(result.problems[0], /^@prisma\/huge: /);
   });
+
+  it('waits for a large reply before the worker ends', async () => {
+    const name = `@prisma/${'n'.repeat(20 * 1024 * 1024)}`;
+    for (let run = 0; run < 3; run++) {
+      const result = await runWorker({ name });
+      strictEqual(result.problems[0].startsWith(`${name}: `), true);
+    }
+  });
 });

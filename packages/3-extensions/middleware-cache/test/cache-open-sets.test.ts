@@ -5,7 +5,7 @@ import { createCacheMiddleware } from '../src/cache-middleware';
 import { makeCall, makeCtx, spyStore } from './middleware-fixtures';
 
 describe('createCacheMiddleware — an ended result of a kind a later release adds', () => {
-  it('stores nothing for a kind without a hyphen, because ClientActivityKind is `${string}-${string}` and so every client kind has one', async () => {
+  it('stores nothing for a kind without a hyphen, because ClientActivityKind requires every client activity kind to contain one', async () => {
     const store = spyStore();
     const mw = createCacheMiddleware({ store });
     const call = makeCall({ cache: cacheAnnotation({}) });

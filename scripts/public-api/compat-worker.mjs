@@ -25,18 +25,25 @@ function runThread(job) {
     workerData: job,
     resourceLimits: { maxOldGenerationSizeMb: HEAP_MB, stackSizeMb: STACK_MB },
   });
-  thread.on('message', (reply) => {
-    process.send(
-      reply.result
+  let replied = false;
+  const reply = (message) => {
+    replied = true;
+    process.send(message, () => process.disconnect());
+  };
+  thread.on('message', (message) => {
+    reply(
+      message.result
         ? {
             result: {
-              ...reply.result,
+              ...message.result,
               maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
             },
           }
-        : reply,
+        : message,
     );
   });
-  thread.on('error', (error) => process.send({ error: describe(job.name, error) }));
-  thread.on('exit', () => process.disconnect());
+  thread.on('error', (error) => reply({ error: describe(job.name, error) }));
+  thread.on('exit', () => {
+    if (!replied) process.disconnect();
+  });
 }
