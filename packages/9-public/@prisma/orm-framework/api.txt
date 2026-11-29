@@ -1300,7 +1300,7 @@
 ./components/control: interface MutationDefaultGeneratorDescriptor
 ./components/control: interface MutationDefaultGeneratorDescriptor, readonly required property id: string
 ./components/control: interface NodeMismatchExplanation
-./components/control: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent' | (string & {})
+./components/control: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent'
 ./components/control: interface NodeMismatchExplanation, readonly required property text: string
 ./components/control: interface OpFactoryCall
 ./components/control: interface OpFactoryCall, readonly required property factoryName: string
@@ -1509,7 +1509,7 @@
 ./components/control: type MigrationSubject = ({ readonly kind: 'enumValue'; } & EnumValueCoordinate) | ({ readonly kind: 'field'; } & FieldCoordinate) | ({ readonly kind: 'model'; } & ModelCoordinate) | ({ readonly kind: 'valueObjectField'; } & ValueObjectFieldCoordinate) | { readonly kind: 'storage'; readonly name: string; }
 ./components/control: type MigrationSubjectJson = ({ readonly kind: 'enumValue'; } & EnumValueCoordinateJson) | ({ readonly kind: 'field'; } & FieldCoordinateJson) | ({ readonly kind: 'model'; } & ModelCoordinateJson) | ({ readonly kind: 'valueObjectField'; } & ValueObjectFieldCoordinateJson) | { readonly kind: 'storage'; readonly name: string; }
 ./components/control: type MismatchCause = MismatchExplanation['cause']
-./components/control: type MismatchExplanation = DatabaseCapabilitiesNotProvidedExplanation | NodeMismatchExplanation
+./components/control: type MismatchExplanation = DatabaseCapabilitiesNotProvidedExplanation | NodeMismatchExplanation | { readonly text: string; readonly cause: '%future added value'; }
 ./components/control: type ResolvedMigrationStatement = ResolvedFieldBackfillStatement | ResolvedFieldConvertStatement | ResolvedRenameStatement | ResolvedValueObjectFieldBackfillStatement | ResolvedVariantConvertStatement
 ./components/control: type ResolvedRenameStatement = ResolvedEnumValueRenameStatement | ResolvedFieldRenameStatement | ResolvedModelRenameStatement | ResolvedNamespaceRenameStatement | ResolvedValueObjectFieldRenameStatement
 ./components/control: type SchemaLabelPartRole = 'detail' | 'keyword' | 'name' | 'title' | (string & {})
@@ -3097,7 +3097,7 @@
 ./components: interface Namespace, readonly required property entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 ./components: interface Namespace, readonly required property kind: string
 ./components: interface NodeMismatchExplanation
-./components: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent' | (string & {})
+./components: interface NodeMismatchExplanation, readonly required property cause: 'differs' | 'possibly-equivalent'
 ./components: interface NodeMismatchExplanation, readonly required property text: string
 ./components: interface NumberClassification
 ./components: interface NumberClassification, readonly required property form: 'number' | 'text'
@@ -3656,7 +3656,7 @@
 ./components: type MigrationSubject = ({ readonly kind: 'enumValue'; } & EnumValueCoordinate) | ({ readonly kind: 'field'; } & FieldCoordinate) | ({ readonly kind: 'model'; } & ModelCoordinate) | ({ readonly kind: 'valueObjectField'; } & ValueObjectFieldCoordinate) | { readonly kind: 'storage'; readonly name: string; }
 ./components: type MigrationSubjectJson = ({ readonly kind: 'enumValue'; } & EnumValueCoordinateJson) | ({ readonly kind: 'field'; } & FieldCoordinateJson) | ({ readonly kind: 'model'; } & ModelCoordinateJson) | ({ readonly kind: 'valueObjectField'; } & ValueObjectFieldCoordinateJson) | { readonly kind: 'storage'; readonly name: string; }
 ./components: type MismatchCause = MismatchExplanation['cause']
-./components: type MismatchExplanation = DatabaseCapabilitiesNotProvidedExplanation | NodeMismatchExplanation
+./components: type MismatchExplanation = DatabaseCapabilitiesNotProvidedExplanation | NodeMismatchExplanation | { readonly text: string; readonly cause: '%future added value'; }
 ./components: type MutationDefaultsOp = 'create' | 'update'
 ./components: type NamespacedEntities<TStorage extends { readonly namespaces: object; }, TBuiltinKinds extends string> = { readonly [Ns in keyof TStorage['namespaces']]: SingleNamespaceView<EntriesOf<TStorage['namespaces'][Ns]>, TBuiltinKinds>; }
 ./components: type NoInputAggregateDescriptor = AggregateDescriptorBase & { readonly input: { readonly kind: 'none'; }; readonly output: NamedAggregateOutput; }
@@ -5552,7 +5552,7 @@
 ./psl-parser: interface UnsupportedAttribute, readonly required property level: 'field' | 'model' | (string & {})
 ./psl-parser: interface UnsupportedAttribute, readonly required property owner: FieldOwner
 ./psl-parser: type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
-./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral' | (string & {})
+./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral'
 ./psl-parser: type AttributeLevel = 'block' | 'field' | 'model'
 ./psl-parser: type AttributeOut<Pos extends readonly PositionalParam<unknown, never>[], Named extends Record<string, Param<unknown, never>>> = Simplify<PosOut<Pos> & NamedOut<Named>>
 ./psl-parser: type BlockAttributeSpecFactory = (ctx: BlockSpecContext) => AttributeSpec<never, BlockAttributeCtx>

@@ -184,11 +184,14 @@ export function planPackages({ version, atTag, inRepository, onRegistry }) {
   };
 }
 
-function runWorker(job) {
+// The job goes over IPC, not the command line: a large package's job is longer than the system
+// allows a command line to be.
+export function runWorker(job) {
   return new Promise((resolveResult) => {
-    const child = fork(join(here, 'compat-worker.mjs'), [JSON.stringify(job)], {
+    const child = fork(join(here, 'compat-worker.mjs'), [], {
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
+    child.send(job);
     let reply;
     let settled = false;
     const settle = (result) => {

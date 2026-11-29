@@ -39,8 +39,10 @@ describe('platformEntrypointOf', () => {
         '@internal/psl-parser/type-alias-base',
         '@internal/psl-parser/test',
         '@internal/language-server',
+        '@internal/cli',
+        '@internal/sql-contract-prisma7',
       ].map((specifier) => platformEntrypointOf(specifier).published),
-    ).toEqual([true, false, true, false, false]);
+    ).toEqual([true, false, true, false, false, true, false]);
   });
 
   it('refuses a specifier no shell maps', () => {

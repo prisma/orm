@@ -668,6 +668,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "ArgTypeKind",
+      "status": "input",
+      "reason": "The kinds of the argument types an attribute spec author builds with the combinators and puts in a spec; the spec interpreter reads them. ArgType, which carries them, is built the same way, so a new kind of argument breaks no author."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "AttributeLevel",
       "status": "input",
       "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
@@ -905,6 +911,12 @@
       "type": "NextAction.kind",
       "status": "closed",
       "reason": "Our errors are handed to @prisma/cli-engine, whose protocol types this set as a closed union, so a value it does not list cannot reach it; a new value arrives only with that protocol, and is made here only in a major version."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "NodeMismatchExplanation.cause",
+      "status": "closed",
+      "reason": "The causes of one kind of explanation. MismatchExplanation, the union users receive, carries a member whose cause is '%future added value', so a cause a later release adds arrives as that member, not as a new value here."
     },
     {
       "package": "@prisma/orm-framework",

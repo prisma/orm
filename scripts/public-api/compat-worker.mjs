@@ -11,7 +11,16 @@ const describe = (name, error) =>
   `${name}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
 
 if (isMainThread) {
-  const job = JSON.parse(process.argv[2]);
+  process.once('message', (job) => runThread(job));
+} else {
+  try {
+    parentPort.postMessage({ result: checkPackage(workerData) });
+  } catch (error) {
+    parentPort.postMessage({ error: describe(workerData.name, error) });
+  }
+}
+
+function runThread(job) {
   const thread = new Worker(new URL(import.meta.url), {
     workerData: job,
     resourceLimits: { maxOldGenerationSizeMb: HEAP_MB, stackSizeMb: STACK_MB },
@@ -29,10 +38,5 @@ if (isMainThread) {
     );
   });
   thread.on('error', (error) => process.send({ error: describe(job.name, error) }));
-} else {
-  try {
-    parentPort.postMessage({ result: checkPackage(workerData) });
-  } catch (error) {
-    parentPort.postMessage({ error: describe(workerData.name, error) });
-  }
+  thread.on('exit', () => process.disconnect());
 }

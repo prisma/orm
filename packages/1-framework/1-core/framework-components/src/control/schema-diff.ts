@@ -43,7 +43,7 @@ export type MismatchCause = MismatchExplanation['cause'];
 export interface NodeMismatchExplanation {
   /** The explanation as text for people. */
   readonly text: string;
-  readonly cause: 'differs' | 'possibly-equivalent' | (string & {});
+  readonly cause: 'differs' | 'possibly-equivalent';
 }
 
 /** A database that does not provide what the contract requires; built only by `databaseCapabilitiesNotProvidedIssue`, so `text` is always rendered from `notProvided`. */
@@ -56,7 +56,8 @@ export interface DatabaseCapabilitiesNotProvidedExplanation {
 
 export type MismatchExplanation =
   | NodeMismatchExplanation
-  | DatabaseCapabilitiesNotProvidedExplanation;
+  | DatabaseCapabilitiesNotProvidedExplanation
+  | { readonly text: string; readonly cause: '%future added value' };
 
 /**
  * The three ways an actual state can fail an expectation: it lacks a node that

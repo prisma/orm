@@ -5,6 +5,7 @@ import type {
   ActivityFinalizedResult,
   ActivityInterceptResult,
   ClientActivity,
+  ClientActivityEnded,
   CrossFamilyMiddleware,
   ExecutionPlan,
 } from '@internal/framework-components/runtime';
@@ -97,6 +98,11 @@ function cacheable(ctx: ActivityContext): boolean {
   return ctx.scope === 'runtime' && !ctx.inTransaction();
 }
 
+/** A client activity's kind contains a hyphen; any other kind is one this middleware does not cache, such as a kind a later release adds. */
+function isClientResult(result: ActivityEndedResult): result is ClientActivityEnded {
+  return result.kind.includes('-');
+}
+
 /** The value a pending miss stores when its activity ends this way, or `undefined` to store nothing. */
 function valueToStore(miss: PendingMiss, result: ActivityEndedResult): CachedValue | undefined {
   if (result.outcome !== 'succeeded') return undefined;
@@ -105,7 +111,7 @@ function valueToStore(miss: PendingMiss, result: ActivityEndedResult): CachedVal
       ? { kind: 'statement-rows', rows: miss.buffer }
       : undefined;
   }
-  if (result.kind === 'transaction' || result.kind === '%future added value') return undefined;
+  if (result.kind === 'transaction' || !isClientResult(result)) return undefined;
   return result.source === 'client' && result.result !== undefined
     ? { kind: 'call-result', result: result.result }
     : undefined;

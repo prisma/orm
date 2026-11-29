@@ -12,6 +12,7 @@ import {
   removedPackageResults,
   reportMarkdown,
   reportText,
+  runWorker,
   selectPackages,
 } from './api-compat.mjs';
 import { REMOVED_PACKAGES_FILE, RecordsError } from './records.mjs';
@@ -547,5 +548,16 @@ describe('main', () => {
       strictEqual(code, 1);
       match(err, /--jobs must be a positive whole number/);
     }
+  });
+});
+
+describe('runWorker', () => {
+  it('hands the worker a job larger than a command line can carry', async () => {
+    const result = await runWorker({
+      name: '@prisma/huge',
+      records: ['x'.repeat(4 * 1024 * 1024)],
+    });
+    strictEqual(result.name, '@prisma/huge');
+    match(result.problems[0], /^@prisma\/huge: /);
   });
 });

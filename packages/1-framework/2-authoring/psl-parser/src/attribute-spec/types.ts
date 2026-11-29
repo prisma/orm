@@ -57,8 +57,7 @@ export type ArgTypeKind =
   | 'referencedFieldRef'
   | 'rejecting'
   | 'str'
-  | 'taggedLiteral'
-  | (string & {});
+  | 'taggedLiteral';
 
 export type ArgTypeContext = 'attribute' | 'field' | 'model';
 
