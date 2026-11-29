@@ -574,5 +574,149 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7b167d551ff29093",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e5a63bbe5627d78",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeRegistration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1f52e5d76e451c83",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "IndexTypeRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d41edc6b89738634",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "createIndexTypeRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fe1eefbcdc75e6c",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "defineIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "19d1a0c3a2f57e09",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "indexTypeRegistryOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "af4744a55c389fca",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract",
+    "export": "validateIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a6c142c4b469bec1",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-type-validation",
+    "export": "validateIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a6c142c4b469bec1",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7b167d551ff29093",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e5a63bbe5627d78",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeRegistration",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1f52e5d76e451c83",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "IndexTypeRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d41edc6b89738634",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "createIndexTypeRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fe1eefbcdc75e6c",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "defineIndexTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "19d1a0c3a2f57e09",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
+  },
+  {
+    "path": "./contract/index-types",
+    "export": "indexTypeRegistryOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "af4744a55c389fca",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   }
 ]

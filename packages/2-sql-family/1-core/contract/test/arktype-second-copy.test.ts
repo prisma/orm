@@ -2,22 +2,18 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createContract } from '@repo/test-utils';
 import { type Type, type } from 'arktype';
 import { type as typeOfSecondCopy } from 'arktype-second-copy';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { col, index, table } from '../src/factories';
 import { validateIndexTypes } from '../src/index-type-validation';
 import { defineIndexTypes, indexTypeRegistryOf } from '../src/index-types';
 import { renderSqlTypeName, resolveWrittenSqlTypes, sqlDataType } from '../src/sql-data-type';
 import type { SqlStorage } from '../src/types';
 
+const keyColumnOptions = typeOfSecondCopy({ '+': 'reject', key_column: 'string' });
+
 /**
- * The published types take this copy's arktype `Type`, and a `Type` from another copy is not assignable to it, so the runtime tests pass the second copy's validators through these casts. The type-level test below pins that.
+ * A data type's parameter schema is typed as this copy's arktype `Type`, which a `Type` from another copy is not assignable to, so the runtime tests pass the second copy's schema through this cast. The type-level test below pins that.
  */
-const keyColumnOptions = typeOfSecondCopy({
-  '+': 'reject',
-  key_column: 'string',
-}) as unknown as Type<{
-  key_column: string;
-}>;
 const lengthParams = typeOfSecondCopy({ 'length?': 'number.integer >= 1' }) as unknown as Type<{
   length?: number;
 }>;
@@ -51,11 +47,8 @@ describe('validators built by a real second copy of arktype', () => {
     expect(keyColumnOptions({}) instanceof type.errors).toBe(false);
   });
 
-  it('are not accepted by the published types, which take this copy’s Type', () => {
-    const options = typeOfSecondCopy({ key_column: 'string' });
+  it('are not accepted as a data type’s parameter schema, which takes this copy’s Type', () => {
     const params = typeOfSecondCopy({ 'length?': 'number' });
-    // @ts-expect-error a Type from another copy of arktype is not assignable to this copy's Type
-    defineIndexTypes().add('x', { options });
     // @ts-expect-error a Type from another copy of arktype is not assignable to this copy's Type
     sqlDataType('t/x', { read: (json) => json, params });
   });
@@ -63,6 +56,21 @@ describe('validators built by a real second copy of arktype', () => {
   describe('as an extension’s index-type options validator', () => {
     const indexTypes = defineIndexTypes().add('fixture_am', { options: keyColumnOptions });
     const registry = indexTypeRegistryOf({ id: 'fixture', indexTypes });
+
+    it('narrows the options the index type takes', () => {
+      expectTypeOf<(typeof indexTypes.IndexTypes)['fixture_am']['options']>().toEqualTypeOf<{
+        key_column: string;
+      }>();
+    });
+
+    it('narrows the options of a validator with a morph to what an author writes', () => {
+      const parsed = defineIndexTypes().add('m', {
+        options: typeOfSecondCopy({ fill: 'string.numeric.parse' }),
+      });
+      expectTypeOf<(typeof parsed.IndexTypes)['m']['options']>().toEqualTypeOf<{
+        fill: string;
+      }>();
+    });
 
     it('accepts valid options', () => {
       expect(() =>
