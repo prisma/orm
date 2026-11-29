@@ -217,7 +217,7 @@ await client.query('DROP SCHEMA IF EXISTS prisma_contract CASCADE');
 
 A test that creates Prisma's tables by hand must create them in `prisma`.
 
-Prisma Studio reads the `ledger` and `contract` tables for its Migrations view. A version of Prisma Studio before 0.36.0 reads them only from `prisma_contract`, so it does not find them once the database has been brought up to date. Use a version of Prisma Studio that reads them from `prisma`, and from `prisma_contract` on a database that has not been brought up to date yet.
+Prisma Studio reads the `ledger` and `contract` tables for its Migrations view. No published version of Prisma Studio reads them from `prisma`: versions before 0.36.0 read them from `prisma_contract`, and 0.36.0 reads them from `_prisma`, a schema no release of Prisma uses. So once the database has been brought up to date, Studio's Migrations view is empty. The first Studio release that reads them from `prisma` is the one published after prisma/studio#1615 merges; use it once it is out. Until then, tell the user the empty Migrations view is expected, and that the records are still in `prisma.ledger` and `prisma.contract`.
 
 ## `rename-a-namespace-named-prisma`
 
