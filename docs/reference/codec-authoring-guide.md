@@ -62,7 +62,7 @@ The PostgreSQL temporal codecs pair a `Temporal`-valued codec with a text one fo
 
 The same three artifacts express the full spectrum: non-parameterized, parameterized with literal preservation, and parameterized with a typed schema.
 
-Case 1 carries the full framework import block; Cases 2 and 3 continue from it and list only the imports each one adds. All three leave out the pack's own helpers, which a real file declares beside them: `parseVector` and the `./data-types` module in Case 2; `ArktypeSchemaLike`, `rehydrateSchema`, `validateSchema`, `serializeWire`, `serializeJson` and `decodeWireValue` in Case 3.
+Case 1 carries the full framework import block; Cases 2 and 3 continue from it and list only the imports each one adds. All three leave out the pack's own helpers, which a real file declares beside them: `parseVector` and the `./data-types` module in Case 2; `ArktypeJsonSchema`, `rehydrateSchema`, `validateSchema`, `serializeWire`, `serializeJson` and `decodeWireValue` in Case 3.
 
 ### Case 1 — Non-parameterized codec (`pg/text@1`)
 
@@ -203,7 +203,7 @@ import type { ColumnSpec } from '@internal/framework-components/codec';
 import { CastExpr } from '@internal/sql-relational-core/ast';
 import { pgJsonb } from '@internal/target-postgres/data-types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { type Type, type } from 'arktype';
+import { type } from 'arktype';
 
 type ArktypeJsonTypeParams = { readonly expression: string; readonly jsonIr: object };
 
@@ -215,7 +215,7 @@ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
 > {
   constructor(
     descriptor: ArktypeJsonDescriptor,
-    private readonly schema: ArktypeSchemaLike,
+    private readonly schema: ArktypeJsonSchema,
   ) { super(descriptor, pgJsonb); }
   async toWire(value: TInferred, _ctx: CodecCallContext) {
     return serializeWire(value);
