@@ -33,6 +33,11 @@ const repoRoot = join(here, '../../../../..');
 const forwardedPaths: ReadonlyArray<{ readonly path: string; readonly forwarded: string }> =
   JSON.parse(readFileSync(join(here, 'fixtures/forwarded-paths.json'), 'utf8'));
 
+/** The text of `fixtures/<path>`, where the test keeps the code it feeds the script and expects back. */
+function fixture(path: string): string {
+  return readFileSync(join(here, 'fixtures', path), 'utf8');
+}
+
 const workDirs: string[] = [];
 
 afterAll(() => {
@@ -164,17 +169,7 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
 });
 
 describe('an import that takes only what a facade’s own module re-exports', () => {
-  const source = [
-    "import postgresPack from '@prisma/orm-postgres/target/pack';",
-    "import sqlFamily from '@prisma/orm-postgres/family/pack';",
-    "import mongoPack from '@prisma/orm-mongo/target/pack';",
-    "import sqlFamilyPack, { sqlTargetTypeConstructors } from '@prisma/orm-postgres/family/pack';",
-    "import type { FullTextDocument } from '@prisma/orm-postgres/target/pack';",
-    "import { param } from '@prisma/orm-mysql/relational-core/expression';",
-    "import { isStructuredError } from '@prisma/orm-postgres/utils/structured-error';",
-    "import { param as p, createRawSql } from '@prisma/orm-sqlite/relational-core/expression';",
-    '',
-  ].join('\n');
+  const source = fixture('own-module/input.ts');
 
   it('names only what each removed path exported', () => {
     expect(namesNotExported(source)).toEqual([]);
@@ -185,19 +180,7 @@ describe('an import that takes only what a facade’s own module re-exports', ()
     run('app', root);
     const rewritten = readFileSync(join(root, 'src/raw.ts'), 'utf8');
 
-    expect(rewritten).toBe(
-      [
-        "import postgresPack from '@prisma/orm-postgres/target';",
-        "import sqlFamily from '@prisma/orm-postgres/family';",
-        "import mongoPack from '@prisma/orm-mongo/target';",
-        "import sqlFamilyPack, { sqlTargetTypeConstructors } from '@prisma/orm-family-sql/family/pack';",
-        "import type { FullTextDocument } from '@prisma/orm-target-postgres/target/pack';",
-        "import { param } from '@prisma/orm-mysql/runtime';",
-        "import { isStructuredError } from '@prisma/orm-postgres/runtime';",
-        "import { param as p, createRawSql } from '@prisma/orm-family-sql/relational-core/expression';",
-        '',
-      ].join('\n'),
-    );
+    expect(rewritten).toBe(fixture('own-module/app.ts'));
     expect(namesNotExported(rewritten)).toEqual([]);
   });
 
@@ -206,39 +189,21 @@ describe('an import that takes only what a facade’s own module re-exports', ()
     run('extension', root);
     const rewritten = readFileSync(join(root, 'src/raw.ts'), 'utf8');
 
-    expect(rewritten).toBe(
-      [
-        "import postgresPack from '@prisma/orm-target-postgres/target/pack';",
-        "import sqlFamily from '@prisma/orm-family-sql/family/pack';",
-        "import mongoPack from '@prisma/orm-target-mongo/target/pack';",
-        "import sqlFamilyPack, { sqlTargetTypeConstructors } from '@prisma/orm-family-sql/family/pack';",
-        "import type { FullTextDocument } from '@prisma/orm-target-postgres/target/pack';",
-        "import { param } from '@prisma/orm-family-sql/relational-core/expression';",
-        "import { isStructuredError } from '@prisma/orm-framework/utils/structured-error';",
-        "import { param as p, createRawSql } from '@prisma/orm-family-sql/relational-core/expression';",
-        '',
-      ].join('\n'),
-    );
+    expect(rewritten).toBe(fixture('own-module/extension.ts'));
     expect(namesNotExported(rewritten)).toEqual([]);
   });
 });
 
 describe('an import after a comment that says "import"', () => {
-  it.each([
-    [
-      "// we import the pack\nimport pack from '@prisma/orm-postgres/target/pack';\n",
-      "// we import the pack\nimport pack from '@prisma/orm-postgres/target';\n",
-    ],
-    [
-      "// we import param for the raw SQL\nimport { param } from '@prisma/orm-mysql/relational-core/expression';\n",
-      "// we import param for the raw SQL\nimport { param } from '@prisma/orm-mysql/runtime';\n",
-    ],
-  ])('still goes to the facade’s own module in an application: %s', (source, expected) => {
-    const root = project({ 'src/commented.ts': source });
-    run('app', root);
+  it.each(['commented-pack', 'commented-param'])(
+    'still goes to the facade’s own module in an application: %s',
+    (name) => {
+      const root = project({ 'src/commented.ts': fixture(`${name}/input.ts`) });
+      run('app', root);
 
-    expect(readFileSync(join(root, 'src/commented.ts'), 'utf8')).toBe(expected);
-  });
+      expect(readFileSync(join(root, 'src/commented.ts'), 'utf8')).toBe(fixture(`${name}/app.ts`));
+    },
+  );
 });
 
 describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
