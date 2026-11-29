@@ -113,7 +113,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "953bfdd6a2a70abb",
-    "reason": "The activity a middleware's hooks receive (Activity, which gains a member whose kind is '%future added value' and has no contentHash, so code that narrows to a client activity must also exclude it) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "772be364233bb73c",
+    "reason": "The activity a middleware's hooks receive (Activity, which gains a member whose kind is '%future added value' and has no contentHash, so code that narrows to a client activity must also exclude it) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. Middleware the client accepts can now receive an activity of a kind a later 8.x release adds (`Activity` gains a member whose kind is `'%future added value'`), so a middleware that switches over activity kinds needs a default branch (ADR 341)."
   }
 ]
