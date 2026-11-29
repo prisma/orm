@@ -156,8 +156,10 @@ const SPECIFIER = /(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A
  * `family`, and `param` or `isStructuredError` alone to `runtime`. Every other import goes to the
  * platform package, which publishes the whole module.
  */
+// The clause holds no further `import`, so a match starts at the statement's own keyword, not at
+// the word in a comment before it.
 const IMPORT =
-  /(import\s+(?:type\s+)?([^'";]*?)\s*from\s*)(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\3/g;
+  /(\bimport\s+(?:type\s+)?((?:(?!\bimport\b)[^'";])*?)\s*from\s*)(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\3/g;
 
 export function ownModuleOf(facade: Facade, subpath: string, clause: string): string | undefined {
   if (AUDIENCE !== 'app') return undefined;

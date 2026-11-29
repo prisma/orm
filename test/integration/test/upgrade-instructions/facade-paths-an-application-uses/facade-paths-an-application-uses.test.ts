@@ -223,6 +223,24 @@ describe('an import that takes only what a facade’s own module re-exports', ()
   });
 });
 
+describe('an import after a comment that says "import"', () => {
+  it.each([
+    [
+      "// we import the pack\nimport pack from '@prisma/orm-postgres/target/pack';\n",
+      "// we import the pack\nimport pack from '@prisma/orm-postgres/target';\n",
+    ],
+    [
+      "// we import param for the raw SQL\nimport { param } from '@prisma/orm-mysql/relational-core/expression';\n",
+      "// we import param for the raw SQL\nimport { param } from '@prisma/orm-mysql/runtime';\n",
+    ],
+  ])('still goes to the facade’s own module in an application: %s', (source, expected) => {
+    const root = project({ 'src/commented.ts': source });
+    run('app', root);
+
+    expect(readFileSync(join(root, 'src/commented.ts'), 'utf8')).toBe(expected);
+  });
+});
+
 describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
   const patterns = detectionPatterns(GUIDE_PATHS[audience], 'facade-paths-an-application-uses');
   const detects = (specifier: string) =>
