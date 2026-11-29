@@ -96,6 +96,8 @@ A release may add features, APIs and framework abstractions at any time. An addi
 
 PSL already satisfies this. It resolves a name in the user's own declarations first, in the enclosing namespace and then in the rest of the schema, and only then among the types the target and extensions provide (`packages/1-framework/2-authoring/psl-parser/src/scope.ts`). A provided type can also be written with a qualified name under its namespace.
 
+The client keeps the two kinds of name apart. An object it exposes holds either only names we choose (`db`, a collection's builder methods) or only names a user or an extension chose (`db.orm`, `db.sql`, `db.enums`, a collection's `using`). So the query-fragment builder is `db.fragment`, not `db.orm.fragment`, and a schema or model named `fragment` cannot hide it. Where an extension's name and ours share a space, the name already written wins: an extension's aggregate operation named like a collection method we add after 8.0 is installed and wins on that client, and `orm()` refuses only the names a collection has in 8.0.
+
 ### 5.2 Changes to existing behaviour
 
 Every change to existing behaviour belongs to one of four classes:
