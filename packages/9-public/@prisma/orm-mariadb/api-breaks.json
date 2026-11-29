@@ -52,5 +52,32 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The internal prepared-query entry is removed; an extension imports ea_preparedStatementQuery, ea_preparedStatementExecute, ea_transactionStart, ea_createTransactionStart and their Ea_ target types from ./family-runtime; its other names (settlementOf, transactionSettlement, wasRefusedBeforeBegin, SettledTransactionTarget, TransactionSettlementState, TransactionStart) are no longer exported."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmClientRootMembers",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed: the ORM client returned by orm() holds only the contract's namespaces or models. `fragment` is a member of the facade's client, `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98274fb2f8699577",
+    "reason": "`fragment` is no longer a member of the ORM client: it is on the facade's client, `db.fragment(...)`, so a model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "MariadbOrm",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3165ef2796d037f8",
+    "reason": "`fragment` is no longer a member of the ORM client: it is on the facade's client, `db.fragment(...)`, so a model named `fragment` no longer hides it."
   }
 ]
