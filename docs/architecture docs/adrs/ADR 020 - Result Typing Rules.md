@@ -156,7 +156,53 @@ await readings.aggregate((aggregate) => ({ bits: aggregate.bitOr('weight') }));
 
 - **Reserved names.** The members a collection has in 8.0 are a committed list, `reservedCollectionMemberNames`. An operation with one of those names is rejected at ORM composition (`orm(...)`) with `ORM.AGGREGATE_OPERATION_RESERVED`: an extension contributing an operation named `where` is refused.
 - **Members added later.** A member added after 8.0 goes on a second list, `collectionMembersExtensionsMayTake`. An operation with its name is installed over it, so an extension that already used the name keeps working, and our new member is not reachable on that client's collections: if a later release adds a `percentile` method, an extension's `percentile` operation still answers `posts.percentile('views')` inside an `include`.
-- **How such a member is written.** It is a method that delegates to a private implementation, which our own code calls, so no reducer can change what our code does. A public field may not go on the second list: by the time reducers are installed it is already the instance's own property, and the installer skips any name the instance owns, so the field would keep the name and the extension's operation would not be installed. That is the break the second list exists to prevent. For example, if a later release adds `median` to collections, the class gains a public `median` that calls a private `#median`, and every call inside our own code uses `#median`. An application whose extension contributes an operation named `median` then gets the extension's operation from `posts.median(...)`, and our code still runs its own.
+- **How such a member is written.** It is a method that delegates to a private implementation, which our own code calls, so no reducer can change what our code does. For example, if a later release adds `median` to collections, the class gains a public `median` that calls a private `#median`, and every call inside our own code uses `#median`; an application whose extension contributes an operation named `median` then gets the extension's operation from `posts.median(...)`, and our code still runs its own. A public field may not go on the second list: by the time reducers are installed it is already the instance's own property, and the installer skips any name the instance owns, so the field would keep the name and the extension's operation would not be installed. That is the break the second list exists to prevent.
+- **Its type.** It is declared as `MemberAnExtensionMayTake`, which gives way to the reducer's signature where an operation takes the name.
+- **The test.** It fails when a listed name stops being a member, when the reserved list gains a name, when a member is on neither list, and when a name on the second list is not a method. Its message tells the author to add a new member to the second list.
+
+**A custom collection's own members take precedence over a reducer.** A collection class an application registers with a client's `collections` option may declare a member whose name an operation also carries.
+
+- **Which member stays.** The constructor installs no reducer for a name that the instance already carries as its own property when it runs, or that a prototype between the instance's class and `CollectionBase` declares, at any depth, so that class member stays in place. This holds even when `CollectionBase` later gains a member of the same name. For example, a `PostCollection` class that declares `headcount()` keeps its own `headcount`, both when an extension contributes an operation named `headcount` and when a later release adds `headcount` to every collection.
+- **What the types check.** `Collection` is `CollectionBase & AggregateIncludeReducers<…>`, so for any contract whose emitted map carries the operation, a subclass member that does not match the reducer's signature is a type error. What passes silently is a member the types never promised.
+- **Why a subclass field is not checked earlier.** Extending the composition-time check to subclasses would not help: a subclass instance field is invisible to a static scan of the class, and is assigned after `super()` has already installed the reducer, so it replaces the reducer anyway.
+
+### Grouping
+
+- With GROUP BY, any projected non-aggregate field must appear in the grouping set or compilation fails
+- Result nullability from aggregates ignores join preservation because aggregates collapse the group
+- Join-induced nullability only matters for inputs to aggregates, not the aggregate's own nullability except as defined above
+
+## Relationship traversal typing rules
+
+For core traversal nodes lowered by adapters:
+
+- **nestArray (1:N and M:N)**
+  - Yields `{ alias: ChildRow[] | null }` by default
+  - If the adapter declares `jsonAggCoalescesEmpty` (or equivalent), and the node sets `coalesceEmpty`, yields `{ alias: ChildRow[] }`
+  - Child `where`, `orderBy`, and `limit` do not affect parent row nullability
+
+- **joinFlat (N:1)**
+  - With `required: false` (LEFT JOIN semantics), projected child fields are `T | null`
+  - With `required: true` (INNER JOIN semantics), projected child fields are `T`
+
+## Aliasing and collisions
+
+- Projection alias names must be unique within a query
+- When selecting the same column under multiple aliases, each alias gets its own type copy
+- Table aliasing does not affect the result field name unless explicitly used as the projection alias
+
+## Adapter refinements
+
+Adapters can narrow types only when they guarantee a specific lowering behavior:
+- Coalesced aggregates may drop `| null`
+- Known scalar function result widths may be refined to narrower branded types via codecs
+- Explicit capabilities must be documented and covered by golden tests
+
+## Examples
+
+### Left join nullability
+
+```typescript
 // user INNER JOIN post
 db.user
   .innerJoin(db.post, (f, fns) => fns.eq(f.user.id, f.post.user_id))
