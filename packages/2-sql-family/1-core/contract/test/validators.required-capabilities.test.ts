@@ -16,8 +16,7 @@ const { requiredCapabilities: _requiredCapabilities, ...contract } = createContr
   },
 });
 
-const WRITTEN_BY_EARLIER_RELEASE =
-  'This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.';
+const WRITTEN_BY_EARLIER_RELEASE = 'This contract was written by an earlier release of Prisma.';
 
 describe('the required capabilities of a stored contract', () => {
   it('are read by the namespace of their provider, in a file of either format version', () => {

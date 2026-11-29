@@ -638,8 +638,7 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
-const WRITTEN_BY_EARLIER_RELEASE =
-  'This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.';
+const WRITTEN_BY_EARLIER_RELEASE = 'This contract was written by an earlier release of Prisma.';
 
 function namespacesNamingNoProvider(value: object): readonly string[] {
   return entriesOf(fieldOf(value, 'requiredCapabilities'))

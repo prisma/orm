@@ -19,8 +19,7 @@ const {
 
 const writtenByEarlierRelease = expect.objectContaining({
   code: 'CONTRACT.VALIDATION_FAILED',
-  message:
-    'This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.',
+  message: 'This contract was written by an earlier release of Prisma.',
 });
 
 describe('the required capabilities of a stored MongoDB contract', () => {

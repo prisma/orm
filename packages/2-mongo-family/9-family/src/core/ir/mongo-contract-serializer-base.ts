@@ -59,8 +59,7 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
   return { ...contract, domain };
 }
 
-const WRITTEN_BY_EARLIER_RELEASE =
-  'This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.';
+const WRITTEN_BY_EARLIER_RELEASE = 'This contract was written by an earlier release of Prisma.';
 
 const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
 

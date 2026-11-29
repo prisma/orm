@@ -9,8 +9,7 @@ describe('a contract emitted by an earlier Prisma version', () => {
     expect(() => contractFromJson(staleContractJson)).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',
-        message:
-          'This contract was written by an earlier release of Prisma. Run the `contract-hash-inputs` upgrade script on the project, then `prisma contract emit`.',
+        message: 'This contract was written by an earlier release of Prisma.',
       }),
     );
   });
