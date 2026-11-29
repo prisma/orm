@@ -8,11 +8,11 @@ changes:
       matches:
         - '(?<![\w$])(?:OrmClientRootMembers|SqliteOrm|MysqlOrm)(?![\w$])'
         - '(?<![\w$.])orm\('
-        - '\.fragment\(\s*\{'
+        - '\.fragment\(\s*[^\s()]'
         - '(?<![\w$])orm\.fragment\('
   - id: aggregate-operation-names-after-8-0
     summary: |
-      Additive: `orm()` refuses a contributed aggregate operation with `ORM.AGGREGATE_OPERATION_RESERVED` only when its name is one of the members a collection has in Prisma 8.0. An operation named like a member added to collections later is installed, and its reducer takes the name on the collection, in the types and at run time.
+      Additive: `orm()` refuses a contributed aggregate operation with `ORM.AGGREGATE_OPERATION_RESERVED` only when its name is one of the members a collection has in Prisma 8.0. An operation named like a member added later to the base collection class is installed, and its reducer takes the name on the collection, in the types and at run time. It never takes a name from a member that a user's own collection class declares.
 ---
 
 # The ORM client holds only the contract's namespaces
@@ -38,4 +38,4 @@ A facade or client that offers `orm` offers `fragment` beside it:
 
 ## `aggregate-operation-names-after-8-0`
 
-An extension that contributes an aggregate operation keeps working when a later 8.x release adds a member to collections with the same name. `orm()` refuses an operation only when its name is one a collection has in Prisma 8.0, such as `where`, `with`, `fragment` or `using`. For any other name the reducer is installed and takes the name on the collection: the collection type has the reducer's signature for it, and the new member is not reachable on that client's collections.
+An extension that contributes an aggregate operation keeps working when a later 8.x release adds a member to collections with the same name. `orm()` refuses an operation only when its name is one a collection has in Prisma 8.0, such as `where`, `with`, `fragment` or `using`. For a name that a member added later to the base collection class has, the reducer is installed and takes the name on the collection: the collection type has the reducer's signature for it, and the new member is not reachable on that client's collections. A member that a user's own collection class declares, at any depth, always keeps its name, and the operation gets no reducer on that class's collections.
