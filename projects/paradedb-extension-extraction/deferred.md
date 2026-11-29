@@ -24,7 +24,9 @@ Found 2026-11-29 while building the new repository's tests. Through `defineConfi
 
 ## Declaration emit fails for a `defineContract` contract when pnpm installs the ORM from the registry
 
-Found the same day. With `declaration: true`, any exported `defineContract` contract gets TS2742 ("the inferred type … cannot be named without a reference to `.pnpm/…`; this is likely not portable") when pnpm installed the ORM packages from the registry, even with no extension. The modules involved include `@prisma/orm-framework/contract/types`, `@prisma/orm-target-postgres/target/codec-types` and `temporal-spec`. This repository's end-to-end declaration-emit test uses workspace links, so it does not see it. It likely affects every pnpm application that emits declarations for its contract file. File it as a ticket with the reproduction from the new repository (`DEVELOPING.md`, "Gaps in the published packages").
+Found the same day. With `declaration: true`, any exported `defineContract` contract gets TS2742 ("the inferred type … cannot be named without a reference to `.pnpm/…`; this is likely not portable") when pnpm installed the ORM packages from the registry, even with no extension. The modules involved include `@prisma/orm-framework/contract/types`, `@prisma/orm-target-postgres/target/codec-types` and `temporal-spec`. The repository's declaration-emit test used workspace links, so it did not see it.
+
+Fixed in the pull request that added `test/integration/test/packaging/declaration-emit.test.ts`, which installs the packed packages with pnpm into an application shaped as ADR 329 describes. Each SQL facade's `contract-builder` entry now re-exports the types an inferred contract names, and a Mongo contract names its packs by exported interfaces. Once a release contains it, the new repository's `scripts/check-application.mjs` should require that declaration emit passes, and its `DEVELOPING.md` entry can go.
 
 ## The upgrade skill assumes every Prisma package is published from this repository
 
