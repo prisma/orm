@@ -59,6 +59,8 @@ describe('the SQLite init contribution', () => {
     expect(text).not.toMatch(/\{\{\w+\}\}/);
     expect(text).toContain('This project is set up for SQLite.');
     expect(text).toContain('DATABASE_URL="./dev.db"');
+    expect(text).toContain("import { definePrismaConfig } from 'prisma/config';");
+    expect(text).not.toContain('cli-engine');
     expect(text).toContain("import { db } from './src/prisma/db';");
     expect(text).toContain('db.orm.User');
     expect(text).toContain(contribution.contractSample(mode));

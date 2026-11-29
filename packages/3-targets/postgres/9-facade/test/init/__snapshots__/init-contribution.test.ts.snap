@@ -108,7 +108,7 @@ If you use a framework like Next.js or Vite, the Prisma ORM plugin will do this 
 \`\`\`typescript
 import 'dotenv/config';
 import { defineConfig as ormConfig, postgres18, postgresDriver } from '@internal/postgres/config';
-import { definePrismaConfig } from '@prisma/cli-engine';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -272,7 +272,7 @@ If you use a framework like Next.js or Vite, the Prisma ORM plugin will do this 
 \`\`\`typescript
 import 'dotenv/config';
 import { defineConfig as ormConfig } from '@internal/postgres/config';
-import { definePrismaConfig } from '@prisma/cli-engine';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: ormConfig({

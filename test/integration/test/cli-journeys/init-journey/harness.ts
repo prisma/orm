@@ -28,6 +28,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { join, resolve } from 'pathe';
+import { writePrismaStandin } from '../../utils/prisma-standin';
 
 const execFileAsync = promisify(execFile);
 
@@ -473,13 +474,12 @@ function rewritePackageJsonForTarballs(dir: string, cell: CellId, tarballs: Pack
   const facadeTarball = requireTarball(tarballs, facade);
 
   // `@prisma/orm-toolchain` is what the project's `prisma` command
-  // (`PROJECT_CLI_FILE`) runs the CLI from. `@prisma/cli-engine` is the
-  // scaffolded prisma.config.ts's definePrismaConfig import, installed from the registry exactly as
-  // `init`'s own install would. Must be an engine that has that export
-  // (0.2.0+), and should track what the workspace pins.
+  // (`PROJECT_CLI_FILE`) runs the CLI from. `prisma` is a stand-in for the
+  // published package, which brings the engine and answers the scaffolded
+  // config's `prisma/config` import; the project lists no engine of its own.
   pkg.devDependencies = {
     ...(pkg.devDependencies ?? {}),
-    '@prisma/cli-engine': '0.9.0',
+    prisma: writePrismaStandin(dir),
     '@prisma/orm-toolchain': `file:${requireTarball(tarballs, '@prisma/orm-toolchain')}`,
     '@types/node': '^24.10.4',
     typescript: '^5.9.3',

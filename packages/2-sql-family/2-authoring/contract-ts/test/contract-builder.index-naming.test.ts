@@ -123,7 +123,7 @@ describe('index naming at TS lowering', () => {
           }).sql(({ cols, constraints }) => ({
             table: 'doc',
             indexes: [
-              constraints.index([cols.body], { type: 'bm25', options: { key_field: 'id' } }),
+              constraints.index([cols.body], { type: 'custom_am', options: { key_column: 'id' } }),
             ],
           })),
         },
@@ -132,12 +132,12 @@ describe('index naming at TS lowering', () => {
 
     expect(unboundTables(contract.storage)['doc']!.indexes).toEqual([
       {
-        name: 'doc_body_idx_a755c485',
+        name: 'doc_body_idx_f0f5b680',
         prefix: 'doc_body_idx',
         columns: ['body'],
         unique: false,
-        type: 'bm25',
-        options: { key_field: 'id' },
+        type: 'custom_am',
+        options: { key_column: 'id' },
       },
     ]);
   });

@@ -14,7 +14,8 @@
     "@types/node": "catalog:",
     "dotenv": "^17.4.2",
     "mongodb": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "prisma": "workspace:@repo/prisma-bin@8.0.0-rc.25"
   },
   "version": "8.0.0-rc.25"
 }

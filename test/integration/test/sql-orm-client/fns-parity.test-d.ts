@@ -1,4 +1,3 @@
-import type { QueryOperationTypes as ParadeDbOperations } from '@internal/extension-paradedb/operation-types';
 import type { QueryOperationTypes as PgvectorOperations } from '@internal/extension-pgvector/operation-types';
 import type { QueryOperationTypes as PostgisOperations } from '@internal/extension-postgis/operation-types';
 import type { ExtractCodecTypes, QueryOperationTypesBase } from '@internal/sql-contract/types';
@@ -6,6 +5,7 @@ import type { Orderable, OrmFunctionsOf } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import type { QueryOperationTypes as PostgresOperations } from '@internal/target-postgres/operation-types';
 import { describe, expectTypeOf, test } from 'vitest';
+import type { FixtureQueryOperationTypes as FixtureOperations } from '../pack-fixture/pack';
 import type { Contract } from '../sql-builder/fixtures/generated/contract';
 
 type CT = ExtractCodecTypes<Contract>;
@@ -85,12 +85,12 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
     expectTypeOf<Mismatches<PgvectorOperations<CT>>>().toEqualTypeOf<never>();
   });
 
-  test('for ParadeDB', () => {
-    expectTypeOf<Mismatches<ParadeDbOperations<CT>>>().toEqualTypeOf<never>();
-  });
-
   test('for PostGIS', () => {
     expectTypeOf<Mismatches<PostgisOperations<CT>>>().toEqualTypeOf<never>();
+  });
+
+  test('for the test-only pack', () => {
+    expectTypeOf<Mismatches<FixtureOperations<CT>>>().toEqualTypeOf<never>();
   });
 
   test('for an operation with one to four overloads', () => {
@@ -115,8 +115,8 @@ describe('the ORM fns keep the signatures of every registered operation', () => 
 
   test('and keep the methods of a result', () => {
     expectTypeOf<
-      ReturnType<OrmFunctionsOf<CT, ParadeDbOperations<CT>>['paradeDbProximity']>
-    >().toHaveProperty('within');
+      ReturnType<OrmFunctionsOf<CT, FixtureOperations<CT>>['fixtureChain']>
+    >().toHaveProperty('and');
   });
 
   test('except the type parameters of a generic operation, which take their constraints', () => {
