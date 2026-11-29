@@ -98,9 +98,11 @@ function cacheable(ctx: ActivityContext): boolean {
   return ctx.scope === 'runtime' && !ctx.inTransaction();
 }
 
-/** A client activity's kind contains a hyphen; any other kind is one this middleware does not cache, such as a kind a later release adds. */
-function isClientResult(result: ActivityEndedResult): result is ClientActivityEnded {
-  return result.kind.includes('-');
+/** The client activity kinds whose results the middleware caches: the ORM's calls. Any other kind, one a later release adds included, is neither served nor stored. */
+const CACHED_CLIENT_KINDS: ReadonlySet<string> = new Set(['orm-call']);
+
+function isCachedClientResult(result: ActivityEndedResult): result is ClientActivityEnded {
+  return CACHED_CLIENT_KINDS.has(result.kind);
 }
 
 /** The value a pending miss stores when its activity ends this way, or `undefined` to store nothing. */
@@ -111,7 +113,7 @@ function valueToStore(miss: PendingMiss, result: ActivityEndedResult): CachedVal
       ? { kind: 'statement-rows', rows: miss.buffer }
       : undefined;
   }
-  if (result.kind === 'transaction' || !isClientResult(result)) return undefined;
+  if (!isCachedClientResult(result)) return undefined;
   return result.source === 'client' && result.result !== undefined
     ? { kind: 'call-result', result: result.result }
     : undefined;
@@ -127,9 +129,10 @@ function valueToStore(miss: PendingMiss, result: ActivityEndedResult): CachedVal
  *
  * - A statement whose plan carries the annotation, such as an annotated SQL builder query. Its key
  *   is the annotation's `key`, else `deriveKey(exec, ctx)`; its value is the raw rows.
- * - A client activity that carries the annotation, such as an annotated ORM read. Its key is the
- *   annotation's `key`, else `await activity.contentHash()`; its value is the result the client
- *   ended the activity with. It is served as a whole, so a hit sends no statement.
+ * - An ORM call (`orm-call`) that carries the annotation, such as an annotated ORM read. Its key is
+ *   the annotation's `key`, else `await activity.contentHash()`; its value is the result the client
+ *   ended the activity with. It is served as a whole, so a hit sends no statement. A client activity
+ *   of any other kind is neither served nor stored.
  *
  * The middleware tags each stored value `statement-rows` or `call-result` and serves `statement-rows` only to a statement and `call-result` only to a client activity; under the same key, a value with the other tag is a miss, and the read stores its own value in its place. A key therefore belongs to one query and one terminal method: an ORM call served another method's result under a shared key fails with `ORM.INTERCEPTED_RESULT_INVALID` or returns the wrong shape.
  *
@@ -199,7 +202,7 @@ export function createCacheMiddleware<TMeta = unknown>(
     activity: ClientActivity,
     ctx: ActivityContext,
   ): Promise<ActivityInterceptResult | undefined> {
-    if (!cacheable(ctx)) {
+    if (!cacheable(ctx) || !CACHED_CLIENT_KINDS.has(activity.kind)) {
       return undefined;
     }
     const annotation = cacheAnnotation.read(activity);
