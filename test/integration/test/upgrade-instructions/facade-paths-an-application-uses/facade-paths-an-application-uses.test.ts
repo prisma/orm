@@ -206,16 +206,35 @@ describe('an import after a comment that says "import"', () => {
   );
 });
 
+describe.each(AUDIENCES)(
+  'the %s script, given a template literal with no substitution',
+  (audience) => {
+    it('rewrites it as it rewrites a quoted specifier', () => {
+      const root = project({ 'src/dynamic.ts': fixture('template-literal/input.txt') });
+
+      expect(run(audience, root)).toBe('src/dynamic.ts\n');
+      expect(readFileSync(join(root, 'src/dynamic.ts'), 'utf8')).toBe(
+        fixture('template-literal/output.txt'),
+      );
+    });
+  },
+);
+
 describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
   const patterns = detectionPatterns(GUIDE_PATHS[audience], 'facade-paths-an-application-uses');
-  const detects = (specifier: string) =>
+  const detectsQuoted = (specifier: string) =>
     patterns.some((pattern) => pattern.test(`import * as m from '${specifier}';`));
+  const detectsTemplate = (specifier: string) =>
+    patterns.some((pattern) => pattern.test(`await import(\`${specifier}\`);`));
+  const detects = (specifier: string) => detectsQuoted(specifier) && detectsTemplate(specifier);
+  const detectsEither = (specifier: string) =>
+    detectsQuoted(specifier) || detectsTemplate(specifier);
 
-  it('matches every removed facade path', () => {
+  it('matches every removed facade path, quoted or in a template literal', () => {
     expect(forwardedPaths.map(({ path }) => path).filter((path) => !detects(path))).toEqual([]);
   });
 
-  it('matches no path a facade still publishes', () => {
-    expect(keptPaths.filter(detects)).toEqual([]);
+  it('matches no path a facade still publishes, in either form', () => {
+    expect(keptPaths.filter(detectsEither)).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const AUDIENCE: 'app' | 'extension' = 'app';
 
@@ -147,7 +148,8 @@ export function replacementOf(facade: Facade, subpath: string): string | undefin
   }
 }
 
-const SPECIFIER = /(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\1/g;
+const SPECIFIER =
+  /(['"`])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\1/g;
 
 /**
  * In an application, an import that takes only what one of the database package's own modules
@@ -159,7 +161,7 @@ const SPECIFIER = /(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A
 // The clause holds no further `import`, so a match starts at the statement's own keyword, not at
 // the word in a comment before it.
 const IMPORT =
-  /(\bimport\s+(?:type\s+)?((?:(?!\bimport\b)[^'";])*?)\s*from\s*)(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\3/g;
+  /(\bimport\s+(?:type\s+)?((?:(?!\bimport\b)[^'"`;])*?)\s*from\s*)(['"`])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\3/g;
 
 export function ownModuleOf(facade: Facade, subpath: string, clause: string): string | undefined {
   if (AUDIENCE !== 'app') return undefined;
@@ -220,4 +222,5 @@ function main(): void {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)
+  main();
