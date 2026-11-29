@@ -61,20 +61,26 @@ That works only if the facade has a name for everything an application reaches, 
 
 Each of those is a re-export of the platform package that owns the module, never a copy — the identity rule below governs the facade exactly as it governs a platform shell. Where the facade's own wiring already owns a name, the republished surface takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
 
-The facade also has to name the types that an application's own declarations mention. An application that exports its contract and builds with `declaration: true` asks TypeScript to write the contract's inferred type into a `.d.ts` file:
-
-```ts
-import { defineContract } from '@prisma/orm-postgres/contract-builder';
-
-export const contract = defineContract(/* … */);
-// the emitted .d.ts names Contract, ColumnDefault, Temporal and other types from the platform packages
-```
-
-TypeScript can write a reference to a type only through a module the application can import: one the file imports, or one that re-exports the type. Under pnpm's isolated layout the platform packages, and `temporal-spec` behind `temporal-polyfill`, are reachable from the facade only through `node_modules/.pnpm/…` paths, so a type named from them fails with TS2742 ("cannot be named without a reference to … This is likely not portable"). So each facade's `contract-builder` entrypoint re-exports, as types, every type that the result of its `defineContract` names. Where a contract carries a whole value, such as Mongo's family and target packs, the owning package declares an interface for it and the facade re-exports that interface, so the declaration names it instead of writing its structure out. A test in `@prisma/orm-framework` installs the packed packages with pnpm into an application that lists what this section says, and emits declarations for a contract of each shape; it fails when a re-export is missing.
-
 A republished package brings its whole subpath surface, so the list is what applications reach and no more. Two platform surfaces stay out: the toolchain's migration-tooling package (`@prisma/orm-toolchain/migration-tools`) and the target's driver (`@prisma/orm-target-postgres/driver`). Their consumers are extension packs and migration-tooling harnesses, which build against the platform packages anyway, and republishing them would add dozens of subpaths that no application imports.
 
 The facade's own `/migration` entrypoint in the table above is not that surface. It is the facade's own wiring — the small helper a scaffolded migration file imports — and it does not republish the toolchain's migration tooling.
+
+The facade also has to name the types that an application's declarations mention. An application that exports its contract and builds with `declaration: true` asks TypeScript to write the contract's inferred type into a `.d.ts` file, and that type names types declared in the platform packages and in `temporal-spec`. With the facade's re-exports, the emitted file names each of them through the entrypoint the contract file imports:
+
+```ts
+// src/contract.ts
+import { defineContract } from '@prisma/orm-postgres/contract-builder';
+export const contract = defineContract(/* … */);
+
+// src/contract.d.ts, emitted by TypeScript
+… import("@prisma/orm-postgres/contract-builder").JsonValue …
+```
+
+TypeScript writes a reference to a type only through a path it has already resolved from the application. It reached the platform packages by following the facade's own imports, so under pnpm's isolated layout the only path it knows runs through `node_modules/.pnpm/…`. The application lists those packages but never imports them, so TypeScript does not use the application's own links to them, and it stops with TS2742 ("cannot be named without a reference to … This is likely not portable"). It succeeds when a module the file imports re-exports the type. So each facade's `contract-builder` entrypoint re-exports, as types, every type that the result of its `defineContract` names.
+
+For a SQL facade that includes every type in the target's codec and operation maps, such as `PgInterval` and `FullTextRankOptions`, even in a contract that uses neither: a SQL contract's type writes those maps out in full, because the SQL family computes them from the definition, so giving the maps a name does not help. A new codec output type or operation argument type in a target is therefore a new re-export. A Mongo contract's type includes the family and target packs themselves, so each pack's package exports an interface for its pack (`MongoFamilyPack`, `MongoTargetPack`), the facade re-exports those, and the declaration names the packs instead of writing out their structure.
+
+[`declaration-emit.test.ts`](../../../packages/9-public/@prisma/orm-framework/test/declaration-emit.test.ts) checks this. Like the other tests in that package, it packs the published packages and installs them with pnpm, here into an application that lists what this section says. It emits declarations for a contract of each facade, for contracts that use the Postgres extensions, and for rows read through an emitted contract, and fails when a type one of those names cannot be named.
 
 The `prisma-next` command arrives the same way. A package manager puts only a package's *direct* dependencies on `PATH`, so the toolchain's bin is not runnable from an install that reaches the toolchain transitively. Each facade therefore declares its own `prisma-next` bin: a one-line launcher that runs the toolchain's single published copy of the program.
 
