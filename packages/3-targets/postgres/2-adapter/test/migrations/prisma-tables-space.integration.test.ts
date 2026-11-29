@@ -939,7 +939,7 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
       message:
         'Table "prisma_contract"."marker" has column note, which Prisma did not create and does not keep.',
       why: expect.stringContaining(
-        'ALTER TABLE "prisma_contract"."marker" DROP COLUMN <column>, then run the command again.',
+        'ALTER TABLE "prisma_contract"."marker" DROP COLUMN <column>, then run the command again. This command found such columns there.',
       ),
       meta: {
         databaseUnchanged: true,
