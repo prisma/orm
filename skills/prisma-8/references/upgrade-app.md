@@ -19,11 +19,13 @@ Before changing any code, work out how far the chain can go. The application can
 
 When the lines disagree, npm refuses the install if the packages that disagree are ones the application lists itself. pnpm, Yarn and Bun install anyway and print a peer dependency warning, so a successful install does not prove that the versions match.
 
-This pre-flight covers only extensions published by someone else. Every `@prisma/orm-*` package is published from the Prisma repository at every release: `@prisma/orm-extension-pgvector`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth`, for example. It moves to `<to>` together with the database package in the bump step below, so it does not limit how far the application can go.
+**Which packages are published at every release.** Only the packages published from the Prisma ORM repository, [`prisma/orm`](https://github.com/prisma/orm), are published at every release. They are the folders under [`packages/9-public/@prisma/`](https://github.com/prisma/orm/tree/main/packages/9-public/@prisma) on its `main` branch, such as `@prisma/orm-extension-pgvector`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth`. Each of them moves to `<to>` together with the database package in the bump step below, so it does not limit how far the application can go.
+
+Every other package is published when its maintainer chooses, with versions of its own, even when its name starts with `@prisma/orm-`. That includes a package Prisma publishes from another repository, and a package that used to be published from `prisma/orm` and has moved: [`packages/9-public/removed-packages.json`](https://github.com/prisma/orm/blob/main/packages/9-public/removed-packages.json) lists those, with the reason for each. Its newest version need not be in the release the application moves to: a version `8.0.1-ea.0` that accepts `^8.0.1` works on release 8.3. So treat such a package as an extension published by someone else, which this pre-flight covers. Never derive its version from `<to>`, which can name a version that was never published.
 
 Steps:
 
-1. **Read `prisma.config.ts`** (or its TS-discoverable equivalent at the project root) and enumerate the list of extension packages it imports. Each `extensions: [...]` entry corresponds to an installed npm package. Leave out every `@prisma/orm-*` package.
+1. **Read `prisma.config.ts`** (or its TS-discoverable equivalent at the project root) and enumerate the list of extension packages it imports. Each `extensions: [...]` entry corresponds to an installed npm package. Add any other package in the project's `package.json` that names an `@prisma/orm-*` package as a peer dependency, such as a library integration. Leave out the packages published at every release, as described above.
 2. **For each extension**, read its installed `package.json` from `node_modules/<extension-package-name>/package.json` and find every `@prisma/orm-*` entry under `dependencies`, `peerDependencies`, or `optionalDependencies` (`@prisma/orm-framework`, `@prisma/orm-family-sql` or `@prisma/orm-family-mongo`, `@prisma/orm-toolchain`, and a `@prisma/orm-target-*` package). Until release 8.0, by construction those entries are exact-version pins (e.g. `"8.0.0-rc.11"`), set when the extension author last ran their own upgrade.
 3. **Find each extension's releases.** List its published versions with `pnpm view <extension> versions --json`. For each version, read the `@prisma/orm-*` entries it lists under `dependencies`, `peerDependencies` and `optionalDependencies`, as in step 2: `pnpm view <extension>@<version> dependencies peerDependencies optionalDependencies --json`. Then, for each step in the chain below, work out the version each of those Prisma packages has at that step, as the bump step of the per-step flow defines it:
    - on the `8.0.0` release candidates, it is `<to>` itself;
@@ -79,9 +81,9 @@ For each `(from, to)` step in the chain:
 1. **Bump the app's Prisma packages.** Change these entries in the project's `package.json`, under both `dependencies` and `devDependencies`:
    - the database package, such as `@prisma/orm-postgres`;
    - the platform packages that the database package lists as peer dependencies;
-   - every extension or library integration published from the Prisma repository: `@prisma/orm-extension-*`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth`.
+   - every extension or library integration that is [published at every release](#pre-flight--extension-compatibility), such as `@prisma/orm-extension-pgvector`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth`.
 
-   Each of these is published at every release and lists the other Prisma packages at that release, so one that is left behind disagrees with the rest.
+   Each of these is published at every release and lists the other Prisma packages at that release, so one that is left behind disagrees with the rest. A package whose name starts with `@prisma/orm-` but that is not published at every release is not in this list. It moves as an extension published by someone else, below.
 
    **What to write, on the `8.0.0` release candidates.** Rewrite every entry to the exact `<to>` version, with no caret and no tilde. All entries move to the same version.
 
@@ -93,7 +95,7 @@ For each `(from, to)` step in the chain:
 
    **A peer dependency the project does not list.** If the database package at `<to>` lists an `@prisma/orm-*` peer dependency that the project's `package.json` does not have, add it, written as that package's entry for `<to>` would be. The application lists every one of them, so that it has one copy of each. A monorepo whose applications are on different Prisma releases can still get two copies under npm workspaces and under Bun's hoisted linker; keep such applications on one release, or use pnpm, Yarn or Bun's isolated linker.
 
-   **Extensions published by someone else.** Set each one to the release the pre-flight noted for this step: the one whose every Prisma entry accepts that package's version at the step. If an extension has no such release, halt before this step's install. The project stays at the last step that worked, and the user gets the pre-flight's message for that extension and step.
+   **Extensions published by someone else,** and Prisma packages not published at every release. Set each one to the release the pre-flight noted for this step: the one whose every Prisma entry accepts that package's version at the step. If an extension has no such release, halt before this step's install. The project stays at the last step that worked, and the user gets the pre-flight's message for that extension and step.
 
    The skill itself ships inside the Prisma packages, so bumping them is what updates it. There is no separate skill package to bump.
 

@@ -54,7 +54,7 @@ This flow assumes you are an **external extension author**: your extension lives
 For each `(from, to)` step in the chain:
 
 1. **Bump `@prisma/orm-*` deps.** What to write depends on the release:
-   - **On the `8.0.0` release candidates,** rewrite every `@prisma/orm-*` entry in the extension's `package.json` to the exact `<to>` version, such as `"8.0.0-rc.11"`: no caret, no tilde, no range, and no `workspace:` specifier. The exact-pin rule below says why. All entries move to the same version. That includes another extension published from the Prisma repository, such as `@prisma/orm-extension-pgvector`: every `@prisma/orm-*` package is published at every release, and each lists the others at that release's version.
+   - **On the `8.0.0` release candidates,** rewrite every `@prisma/orm-*` entry in the extension's `package.json` to the exact `<to>` version, such as `"8.0.0-rc.11"`: no caret, no tilde, no range, and no `workspace:` specifier. The exact-pin rule below says why. All entries move to the same version. That includes another extension [published at every release](upgrade-app.md#pre-flight--extension-compatibility), such as `@prisma/orm-extension-pgvector`: each of those lists the others at that release's version.
    - **From release 8.0,** the two sections of `package.json` differ.
      - Under `peerDependencies`, write the ranges that [the last section](#from-release-80-number-your-package-and-declare-ranges) gives. They say which releases your package accepts, and a caret there need not change at every step.
      - Under `devDependencies`, write each package's first version in the `<to>` release, so that your build and tests run against `<to>`: `8.2.0` for a GA package at the step to release 8.2, whatever the peer range says. Put a tilde in front of every one, such as `~8.2.0` or `~8.2.0-ea.0`. A tilde stays within `<to>` and still takes its fixes. A caret would let the install take a later release, whose instructions have not been applied, and would let a GA package move ahead of a package below GA that the tests use.
@@ -63,6 +63,23 @@ For each `(from, to)` step in the chain:
    - A package that the extension's shipped code imports belongs under `peerDependencies`, and again under `devDependencies`.
    - A package that only the extension's tests use, such as a database package the tests run against, belongs under `devDependencies` alone.
    - Move any entry that is still under `dependencies` or `optionalDependencies`. An extension written for an earlier release had the framework, the family and the toolchain as ordinary dependencies.
+
+   **A package not published at every release.** Only the packages listed under [`packages/9-public/@prisma/`](https://github.com/prisma/orm/tree/main/packages/9-public/@prisma) in the Prisma ORM repository are published at every release. Another package your extension uses, such as an extension published by someone else, has versions of its own, even when its name starts with `@prisma/orm-`. That includes a package Prisma publishes from another repository, and one that moved out of the ORM repository, which [`packages/9-public/removed-packages.json`](https://github.com/prisma/orm/blob/main/packages/9-public/removed-packages.json) lists. Do not write `<to>`, or a version derived from it, for such a package: that version may never be published. Find its release that accepts this step's Prisma versions, as step 3 of the [application pre-flight](upgrade-app.md#pre-flight--extension-compatibility) does, and write that release's version. If it has none, halt before this step's install and tell the user which package has no release for which Prisma version.
+
+   **The `prisma` command-line tool.** If the extension lists `prisma` under `devDependencies`, to run `prisma orm` commands in its build or tests, choose its version too. `prisma` is published from another repository, [`prisma/prisma-cli`](https://github.com/prisma/prisma-cli), with version numbers of its own. Each version depends on one exact version of `@prisma/orm-toolchain` and of `@prisma/orm-framework`, and runs the ORM commands from that copy, not from the copy your extension lists. So your tests exercise the toolchain the `prisma` version brings. Choose the `prisma` version whose two entries are the versions this step installs: on the `8.0.0` release candidates, `<to>`; from release 8.0, the versions your `devDependencies` resolve to in `<to>`. `pnpm view prisma versions --json` lists the versions, and `pnpm view prisma@<version> dependencies` shows the two entries of one. Write that version exactly, with no caret or tilde, so a later `prisma` that brings another release's toolchain is not installed.
+
+   If no `prisma` version has them yet, which is normal on the day of a release, because `prisma` is published after the ORM, keep the newest `prisma` version and make it use this step's versions with pnpm overrides:
+
+   ```json
+   "pnpm": {
+     "overrides": {
+       "prisma>@prisma/orm-toolchain": "<version this step installs>",
+       "prisma>@prisma/orm-framework": "<version this step installs>"
+     }
+   }
+   ```
+
+   (or the `overrides` key of `pnpm-workspace.yaml`, or your package manager's equivalent). The overrides run `prisma` with a toolchain it was not released with, so they are a stopgap. Do not publish a release of your extension built while they are in place. Once a `prisma` version with this step's versions is published, move `prisma` to it, remove the overrides, and run the install and validation again.
 
    The skill itself ships inside the Prisma packages, so bumping them is what updates it. There is no separate skill package to bump.
 
@@ -73,10 +90,10 @@ For each `(from, to)` step in the chain:
    - every such peer dependency must also be under `devDependencies`;
    - none may be under `dependencies` or `optionalDependencies`.
 
-   A development dependency with no peer entry is one that only the tests use, and passes. This prints any entry that breaks the rule, and exits 1:
+   A development dependency with no peer entry is one that only the tests use, and passes. A package that is not published at every release keeps the version the bump step chose; name each one after `<to>` so the check skips it. This prints any entry that breaks the rule, and exits 1:
 
    ```bash
-   node -e 'const p=require("./package.json");const to=process.argv[1];const ours=(n)=>n.startsWith("@prisma/orm-");const bad=[];for(const f of ["dependencies","optionalDependencies"])for(const n of Object.keys(p[f]??{}))if(ours(n))bad.push(f+": "+n+" belongs in peerDependencies, or in devDependencies alone if only tests use it");for(const f of ["peerDependencies","devDependencies"])for(const [n,v] of Object.entries(p[f]??{}))if(ours(n)&&v!==to)bad.push(f+": "+n+"@"+v);for(const n of Object.keys(p.peerDependencies??{}))if(ours(n)&&!(n in (p.devDependencies??{})))bad.push("devDependencies: "+n+" is missing");if(bad.length){console.error(bad.join("\n"));process.exit(1)}' <to>
+   node -e 'const p=require("./package.json");const [to,...own]=process.argv.slice(1);const ours=(n)=>n.startsWith("@prisma/orm-")&&!own.includes(n);const bad=[];for(const f of ["dependencies","optionalDependencies"])for(const n of Object.keys(p[f]??{}))if(ours(n))bad.push(f+": "+n+" belongs in peerDependencies, or in devDependencies alone if only tests use it");for(const f of ["peerDependencies","devDependencies"])for(const [n,v] of Object.entries(p[f]??{}))if(ours(n)&&v!==to)bad.push(f+": "+n+"@"+v);for(const n of Object.keys(p.peerDependencies??{}))if(ours(n)&&!(n in (p.devDependencies??{})))bad.push("devDependencies: "+n+" is missing");if(bad.length){console.error(bad.join("\n"));process.exit(1)}' <to> [<package not published at every release> ...]
    ```
 
    If it fails, the bump step did not rewrite every entry. Fix the entries it printed and run it again before going on.
@@ -111,7 +128,7 @@ Move on to the next step. Repeat.
 
 This rule holds until release 8.0, while every Prisma 8 package is published as `8.0.0-rc.N`. From release 8.0, ranges replace it; see [the last section](#from-release-80-number-your-package-and-declare-ranges).
 
-A Prisma 8 extension names every `@prisma/orm-*` package its shipped code uses, another extension published from the Prisma repository included, as a **peer dependency** at a single **exact** version (no `^`, no `~`, no range, no wildcard, no `workspace:` specifier in the published `package.json`), and lists the same packages under `devDependencies` at that version, so its own build and tests install them. A package of ours that only its tests use is a development dependency alone, at that version. None of them is an ordinary dependency. All of those entries share the same version. The pin advances after each successful upgrade step, release-candidate steps included.
+A Prisma 8 extension names every `@prisma/orm-*` package its shipped code uses, another extension published from the Prisma repository included, as a **peer dependency** at a single **exact** version (no `^`, no `~`, no range, no wildcard, no `workspace:` specifier in the published `package.json`), and lists the same packages under `devDependencies` at that version, so its own build and tests install them. A package of ours that only its tests use is a development dependency alone, at that version. None of them is an ordinary dependency. All of those entries share the same version. A package that is not published at every release is the exception: it has versions of its own, and the bump step says which one to write. The pin advances after each successful upgrade step, release-candidate steps included.
 
 The version is the one the application's database package (`@prisma/orm-postgres`, `@prisma/orm-mongo`, …) uses.
 
