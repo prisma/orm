@@ -86,6 +86,43 @@ describe('prismaSpaceRunnerFailureError', () => {
     );
   });
 
+  it('leads with the objects a check found, and points to no upgrade instructions, since what to do with them is in the explanation', () => {
+    const holdsOnlyCheck =
+      'Schema "prisma" must hold nothing but Prisma\'s own tables. Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, then run the command again.';
+    const failure = migrationRunnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      'Schema "prisma" holds table prisma.widgets, which Prisma did not create.',
+      {
+        meta: {
+          failingSpace: '_prisma',
+          databaseUnchanged: true,
+          failedCheck: {
+            operationId: '_prisma.check-schema-holds-only-prisma-tables',
+            phase: 'precheck',
+            description: holdsOnlyCheck,
+          },
+          blockingObjects: [{ kind: 'table', name: 'prisma.widgets' }],
+        },
+      },
+    );
+    const fix =
+      'The database is unchanged. Prisma sets up the records it keeps for itself before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again.';
+
+    const error = prismaSpaceRunnerFailureError(failure);
+
+    expect({
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      nextActions: error.nextActions,
+    }).toEqual({
+      message: 'Schema "prisma" holds table prisma.widgets, which Prisma did not create.',
+      why: `${holdsOnlyCheck} In this database, those objects are table prisma.widgets.`,
+      fix,
+      nextActions: [{ kind: 'user-choice', label: fix }],
+    });
+  });
+
   it('names no check when none failed', () => {
     const failure = migrationRunnerFailure(
       'MIGRATION.EXECUTION_FAILED',

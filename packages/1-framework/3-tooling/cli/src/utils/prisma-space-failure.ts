@@ -6,7 +6,7 @@ import { chooseAction } from './next-actions';
 import { listedBlockingObjects } from './runner-failure-advice';
 
 /**
- * A failure of the migrations of the Prisma space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation.
+ * A failure of the migrations of the Prisma space, which every command that changes a database applies first. Those migrations are Prisma's, so none of the advice for a user's own migration fits. Each of their checks states a requirement for the user, so a failed check's description is the explanation. When the check names objects it found in the database, such as a schema of the project's own, the failure's summary says what it found and the explanation says what to do with them, on a new database as on one being upgraded, so the summary leads and no upgrade instructions are pointed to.
  */
 export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): CliStructuredError {
   const state =
@@ -14,10 +14,24 @@ export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): 
       ? 'The operations that ran before the failure stay applied.'
       : 'The database is unchanged.';
   const { failedCheck, blockingObjects } = failure.meta;
-  const inTheWay =
-    blockingObjects === undefined || blockingObjects.length === 0
-      ? ''
-      : ` In this database, those objects are ${listedBlockingObjects(blockingObjects)}.`;
+  const foundObjects = blockingObjects !== undefined && blockingObjects.length > 0;
+  const inTheWay = foundObjects
+    ? ` In this database, those objects are ${listedBlockingObjects(blockingObjects)}.`
+    : '';
+  const why =
+    failedCheck !== undefined
+      ? `${failedCheck.description}${inTheWay}`
+      : (failure.why ?? failure.message);
+  const common = { meta: failure.meta, docsUrl: docsUrlFor(failure.code), cause: failure };
+  if (failedCheck !== undefined && foundObjects) {
+    const fix = `${state} Prisma sets up the records it keeps for itself before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again.`;
+    return new ActionableCliError(failure.code, failure.message, {
+      why,
+      fix,
+      nextActions: [chooseAction(fix)],
+      ...common,
+    });
+  }
   const next =
     failedCheck !== undefined
       ? `stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`
@@ -27,10 +41,7 @@ export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): 
     failure.code,
     'The records Prisma keeps for itself in this database could not be brought up to date',
     {
-      why:
-        failedCheck !== undefined
-          ? `${failedCheck.description}${inTheWay}`
-          : (failure.why ?? failure.message),
+      why,
       fix,
       nextActions: [
         failedCheck !== undefined
@@ -41,9 +52,7 @@ export function prismaSpaceRunnerFailureError(failure: MigrationRunnerFailure): 
             }
           : chooseAction(fix),
       ],
-      meta: failure.meta,
-      docsUrl: docsUrlFor(failure.code),
-      cause: failure,
+      ...common,
     },
   );
 }

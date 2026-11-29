@@ -465,6 +465,61 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
+  describe("db init on a new database that has a schema of the project's own named prisma", () => {
+    const db = useDevDatabase();
+
+    it(
+      'stops, says what it found there and what to do, points to no upgrade instructions, and changes nothing',
+      async () => {
+        const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
+        expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
+        await sql(db.connectionString, 'CREATE SCHEMA prisma');
+        await sql(
+          db.connectionString,
+          'CREATE TABLE prisma.users (id int PRIMARY KEY, email text)',
+        );
+        await sql(
+          db.connectionString,
+          'CREATE VIEW prisma.emails AS SELECT email FROM prisma.users',
+        );
+
+        const init = await runDbInit(ctx);
+        const output = `${init.stdout}${init.stderr}`;
+
+        expect(init.exitCode).not.toBe(0);
+        expect({
+          summary: output.includes(
+            'Schema "prisma" holds table prisma.users and view prisma.emails, which Prisma did not create.',
+          ),
+          explanation: output.includes(
+            'Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>',
+          ),
+          objects: output.includes(
+            'In this database, those objects are table prisma.users and view prisma.emails.',
+          ),
+          upgradeFraming: output.includes('could not be brought up to date'),
+          upgradeInstructions: output.includes(UPGRADE_INSTRUCTIONS),
+          schemas: await schemas(db.connectionString),
+          tables: (
+            await sql(
+              db.connectionString,
+              "SELECT table_name FROM information_schema.tables WHERE table_schema = 'prisma' ORDER BY 1",
+            )
+          ).rows,
+        }).toEqual({
+          summary: true,
+          explanation: true,
+          objects: true,
+          upgradeFraming: false,
+          upgradeInstructions: false,
+          schemas: ['prisma'],
+          tables: [{ table_name: 'emails' }, { table_name: 'users' }],
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
   describe('db init on a database a release candidate set up', () => {
     const db = useDevDatabase();
 
