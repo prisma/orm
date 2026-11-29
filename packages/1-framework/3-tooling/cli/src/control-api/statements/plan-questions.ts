@@ -50,30 +50,23 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 }
 
 /** A verb a plan question accepts. */
-export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb | (string & {});
-
-const ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, AnswerVerb> = new Map<
-  PlanQuestionVerb,
-  AnswerVerb
->([
-  ['rename', { plans: 'rename' }],
-  ['convert', { plans: 'convert' }],
-  ['delete', { consents: 'delete' }],
-  ['allow', { consents: 'allow' }],
-]);
+export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb;
 
 /** What an answer's verb does: plan again with a statement, or consent to the plan. */
 export type AnswerVerb =
   | { readonly plans: 'rename' | 'convert' }
   | { readonly consents: ConsentVerb };
 
-/** What an answer's verb does. Answers are checked against their questions first, so a verb this release does not ask with is a bug. */
+/** What an answer's verb does. */
 export function answerVerbOf(verb: PlanQuestionVerb): AnswerVerb {
-  const known = ANSWER_VERBS.get(verb);
-  if (known === undefined) {
-    throw new InternalError(`answerQuestions answered with the verb "${verb}".`);
+  switch (verb) {
+    case 'rename':
+    case 'convert':
+      return { plans: verb };
+    case 'delete':
+    case 'allow':
+      return { consents: verb };
   }
-  return known;
 }
 
 /**

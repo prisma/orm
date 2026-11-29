@@ -19,9 +19,9 @@ import type {
   ResolvedAttribute,
   SymbolTable,
   TypeAlias,
-  TypeAliasBase,
 } from '@internal/psl-parser';
 import {
+  blockOfAliasBase,
   contributedTypeAliasOf,
   diagnosticSource,
   resolveTypeAliases,
@@ -34,7 +34,6 @@ import type {
   AuthoredColumnDefault,
   EnumTypeHandle,
 } from '@internal/sql-contract-ts/contract-builder';
-import { InternalError } from '@internal/utils/internal-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { formatDbAttributeMigrationMessage } from './psl-attribute-parsing';
 import {
@@ -90,15 +89,6 @@ function describeUnsupportedSqlAliasAttribute(
   return attribute.name.startsWith('db.')
     ? formatDbAttributeMigrationMessage(attribute, renamedTypeConstructors)
     : undefined;
-}
-
-/** The block a type alias's base names, once its other kinds are handled; a base of a kind its own release cannot produce is a bug. */
-export function blockOfAliasBase(
-  aliasName: string,
-  base: Extract<TypeAliasBase, { readonly kind: 'block' | '%future added value' }>,
-): BlockSymbol {
-  if (base.kind === 'block') return base.symbol;
-  throw new InternalError(`Type alias "${aliasName}" has a base of kind "${base.kind}".`);
 }
 
 function aliasDescriptor(

@@ -735,8 +735,8 @@
     {
       "package": "@prisma/orm-framework",
       "type": "ContractSourceFormat",
-      "status": "input",
-      "reason": "Users choose a contract source's format in config and in init; our code reads it."
+      "status": "closed",
+      "reason": "The contract source languages Prisma reads, PSL and TypeScript, which init passes to every target's init contribution. A new language needs every target to write a starter in it, so it is made only in a major version."
     },
     {
       "package": "@prisma/orm-framework",
@@ -753,8 +753,8 @@
     {
       "package": "@prisma/orm-framework",
       "type": "ControlPolicy",
-      "status": "input",
-      "reason": "Users declare a storage object's control policy in the contract source; the verifier reads it to grade what it finds."
+      "status": "closed",
+      "reason": "A storage object's control policy as the contract stores it, which effectiveControlPolicy() and governingControlPolicy() return. A new policy changes the stored contract's format, which is made only in a major version."
     },
     {
       "package": "@prisma/orm-framework",
@@ -795,8 +795,8 @@
     {
       "package": "@prisma/orm-framework",
       "type": "Direction",
-      "status": "closed",
-      "reason": "The four directions on a grid."
+      "status": "input",
+      "reason": "Users pass it to nonTriviaSibling() and skipTriviaToken() to say which way to walk the syntax tree."
     },
     {
       "package": "@prisma/orm-framework",
@@ -927,26 +927,26 @@
     {
       "package": "@prisma/orm-framework",
       "type": "PslAttributeArgument",
-      "status": "input",
-      "reason": "A target builds the PSL document it read from a database and hands it to the PSL printer, which reads it; inferPslContract() returns that document for the printer."
+      "status": "closed",
+      "reason": "Part of the PSL document a target builds from a database and inferPslContract() returns; it is a syntax-tree union, which ADR 341 closes because the printer, and every reader of the document, handles each kind."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "PslAttributeTarget",
-      "status": "input",
-      "reason": "A target builds the PSL document it read from a database and hands it to the PSL printer, which reads it; inferPslContract() returns that document for the printer."
+      "status": "closed",
+      "reason": "Part of the PSL document a target builds from a database and inferPslContract() returns; it is a syntax-tree union, which ADR 341 closes because the printer, and every reader of the document, handles each kind."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "PslDefaultFunctionValue.name",
-      "status": "input",
-      "reason": "A target builds the PSL document it read from a database and hands it to the PSL printer, which reads it; inferPslContract() returns that document for the printer."
+      "status": "closed",
+      "reason": "Part of the PSL document a target builds from a database and inferPslContract() returns; it is a syntax-tree union, which ADR 341 closes because the printer, and every reader of the document, handles each kind."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "PslDefaultValue",
-      "status": "input",
-      "reason": "A target builds the PSL document it read from a database and hands it to the PSL printer, which reads it; inferPslContract() returns that document for the printer."
+      "status": "closed",
+      "reason": "Part of the PSL document a target builds from a database and inferPslContract() returns; it is a syntax-tree union, which ADR 341 closes because the printer, and every reader of the document, handles each kind."
     },
     {
       "package": "@prisma/orm-framework",
@@ -980,6 +980,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "StatementActivity.returns",
+      "status": "closed",
+      "reason": "query() sends a statement for its rows and execute() for its statistics; there is no third way to send one. StatementEnded's members, told apart by returns, follow it."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "StoredFileKind",
       "status": "closed",
       "reason": "The files Prisma writes into a repository with a format version: a contract, a migration and a ref. A new kind is a new kind of stored file, which is a major change."
@@ -1000,7 +1006,7 @@
       "package": "@prisma/orm-framework",
       "type": "StructuredErrorOptions.severity",
       "status": "input",
-      "reason": "An option passed to structuredError(), which reads it. The severity users receive, StructuredError.severity, is open."
+      "reason": "An option passed to structuredError(), which reads it. The severity users receive, StructuredError.severity, is closed with it, because it must match the command-line tool's protocol."
     },
     {
       "package": "@prisma/orm-framework",
@@ -1029,14 +1035,14 @@
     {
       "package": "@prisma/orm-framework",
       "type": "WrittenForm",
-      "status": "input",
-      "reason": "The syntaxes a position admits, which admittedForms() builds and the framework's wording functions read; a family only passes them on."
+      "status": "closed",
+      "reason": "The syntaxes a contract source writes a value in; a new one is a change to PSL's grammar and to every reader of written values, so it is made only in a major version."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "WrittenValue",
-      "status": "input",
-      "reason": "A family builds it from what a contract source wrote and passes it to the framework's cast rule, which reads it."
+      "status": "closed",
+      "reason": "The syntaxes a contract source writes a value in; a new one is a change to PSL's grammar and to every reader of written values, so it is made only in a major version."
     },
     {
       "package": "@prisma/orm-postgres",
@@ -1154,33 +1160,39 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "ContractEntryInput",
+      "type": "ConfigSection",
       "status": "input",
-      "reason": "What users ask init to write as the contract entry; init reads it."
+      "reason": "Command authors pass sections to loadConfigForSections() and requireConfigSections(), where a misspelt section would silently skip its diagnostics; a diagnostic hands one back only after it was asked for."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "ContractEntryInput",
+      "status": "closed",
+      "reason": "The contract entries init asks a target's init contribution to write: a starter in a contract source language, or a Prisma 7 schema to read. Every target writes each kind, so a new kind is made only in a major version."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbInitOptions.mode",
       "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling. The mode a result reports, DbInitSuccess.mode, is open."
+      "reason": "An option users pass to us; our code reads it. The mode the result repeats, DbInitSuccess.mode, is closed, so a new mode is made only in a major version."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbInitSuccess.mode",
-      "status": "input",
-      "reason": "Repeats the mode the caller passed in DbInitOptions.mode, so a caller receives only a mode it passed."
+      "status": "closed",
+      "reason": "Repeats the mode the caller passed in the options; a new mode is added to the options and this result together, and is made only in a major version."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbUpdateOptions.mode",
       "status": "input",
-      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling. The mode a result reports, DbUpdateSuccess.mode, is open."
+      "reason": "An option users pass to us; our code reads it. The mode the result repeats, DbUpdateSuccess.mode, is closed, so a new mode is made only in a major version."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbUpdateSuccess.mode",
-      "status": "input",
-      "reason": "Repeats the mode the caller passed in DbUpdateOptions.mode, so a caller receives only a mode it passed."
+      "status": "closed",
+      "reason": "Repeats the mode the caller passed in the options; a new mode is added to the options and this result together, and is made only in a major version."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1208,21 +1220,15 @@
     },
     {
       "package": "@prisma/orm-toolchain",
-      "type": "MigrationPlanArgument",
+      "type": "PlanQuestionVerb",
       "status": "input",
-      "reason": "What a caller says a plan starts from; the planning functions read it."
+      "reason": "The verb an answer gives, which the caller's prompt writes and checkAnswers() reads; a prompt receives the verbs it may answer with in PlanQuestion.verbs."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "PrismaVitePluginOptions.logLevel",
       "status": "input",
       "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "ScaffoldRuntime",
-      "status": "input",
-      "reason": "Users pass it to shebangLineFor(), which reads it; detectScaffoldRuntime() returns one of the runtimes that function reads."
     },
     {
       "package": "@prisma/orm-toolchain",

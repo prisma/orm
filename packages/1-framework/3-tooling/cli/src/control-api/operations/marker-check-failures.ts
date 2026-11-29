@@ -1,0 +1,62 @@
+import type { MarkerCheckResult } from '@internal/migration-tools/aggregate';
+import { InternalError } from '@internal/utils/internal-error';
+import { CliStructuredError } from '../../utils/cli-errors';
+
+/** The error `db verify` reports for the marker checks that failed, or `null` when none did. */
+export function mapMarkerCheckFailures(
+  appSpaceId: string,
+  section: {
+    readonly perSpace: ReadonlyMap<string, MarkerCheckResult>;
+    readonly orphanMarkers: readonly { readonly spaceId: string; readonly row: unknown }[];
+  },
+  migrationsDir: string,
+): CliStructuredError | null {
+  const violations: Array<{
+    kind: string;
+    spaceId: string;
+    remediation: string;
+  }> = [];
+  for (const [spaceId, result] of section.perSpace) {
+    if (result.kind === 'ok' || result.kind === 'absent') continue;
+    if (result.kind === 'hashMismatch') {
+      violations.push({
+        kind: 'hashMismatch',
+        spaceId,
+        remediation:
+          spaceId === appSpaceId
+            ? 'Run `{bin} db update` to advance the marker, or roll the database back to the recorded hash.'
+            : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the marker, or remove the conflicting marker row.`,
+      });
+      continue;
+    }
+    if (result.kind === 'missingInvariants') {
+      violations.push({
+        kind: 'invariantsMismatch',
+        spaceId,
+        remediation: `Re-apply the migrations under \`${migrationsDir}/${spaceId}/\` so the marker carries invariants: ${result.missing.join(', ')}.`,
+      });
+      continue;
+    }
+    const later: '%future added value' = result.kind;
+    throw new InternalError(`The marker check gave a result of kind "${later}".`);
+  }
+  for (const orphan of section.orphanMarkers) {
+    violations.push({
+      kind: 'orphanMarker',
+      spaceId: orphan.spaceId,
+      remediation: `Add the corresponding extension to \`extensions\` in \`prisma.config.ts\`, or delete the orphan marker row for "${orphan.spaceId}".`,
+    });
+  }
+  if (violations.length === 0) return null;
+  const lines = violations.map((v) => `- [${v.kind}] ${v.spaceId}: ${v.remediation}`);
+  const summary =
+    violations.length === 1
+      ? 'Contract-space verifier found a violation'
+      : `Contract-space verifier found violations (${violations.length})`;
+  return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
+    why: `The on-disk \`${migrationsDir}/\` directory, the \`extensions\` declaration, and the live database marker rows are not in agreement.\n${lines.join('\n')}`,
+    fix: violations[0]?.remediation ?? 'Review and reconcile the violations listed above.',
+    docsUrl: 'https://pris.ly/contract-spaces',
+    meta: { violations },
+  });
+}

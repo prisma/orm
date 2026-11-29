@@ -25,7 +25,10 @@ import {
   errorTargetMigrationNotSupported,
   errorUnexpected,
 } from '@internal/errors/control';
-import type { RefResolutionError } from '@internal/migration-tools/ref-resolution';
+import type {
+  RefResolutionError,
+  RefResolutionNotFound,
+} from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -1249,13 +1252,21 @@ export function errorAmbiguousMigrationRef(
   );
 }
 
+function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
+  switch (grammar) {
+    case 'contract':
+      return 'Provide a valid contract hash, ref name, or migration directory name.';
+    case 'migration':
+      return 'Provide a valid migration directory name or migration hash.';
+    default:
+      return `Provide a valid ${grammar} reference.`;
+  }
+}
+
 export function mapRefResolutionError(error: RefResolutionError): ActionableCliError {
   switch (error.kind) {
     case 'not-found': {
-      const fix =
-        error.grammar === 'contract'
-          ? 'Provide a valid contract hash, ref name, or migration directory name.'
-          : 'Provide a valid migration directory name or migration hash.';
+      const fix = refNotFoundFix(error.grammar);
       return new ActionableCliError(
         'MIGRATION.REF_NOT_FOUND',
         `Not a known ${error.grammar} reference: "${error.input}"`,

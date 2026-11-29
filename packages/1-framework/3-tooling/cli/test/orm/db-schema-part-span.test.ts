@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partSpan } from '../../src/orm/db/schema';
+import { partSpan } from '../../src/orm/db/schema-part-span';
 
 describe('partSpan', () => {
   it('tones a part by its role', () => {

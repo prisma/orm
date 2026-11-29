@@ -46,6 +46,21 @@ describe('the advice for a type change whose cast failed', () => {
     );
   });
 
+  it('words a cast failure of a reason a later release adds without naming a cause', () => {
+    const advice = migrateError(
+      {
+        ...runnerFailed,
+        failedTypeChange: { field: 'User.age', by: 'cast', reason: 'timedOut' },
+        failedMigration: { directory: `${PROJECT}/migrations/app/20261012T1041_lossy`, from: FROM },
+      },
+      FROM_PROJECT,
+    ).fix;
+
+    expect(advice).toMatch(
+      /^The database's cast of field "User\.age" to its new type failed\. `migrations\/app\/20261012T1041_lossy\/migration\.ts` changes field "User\.age" with the database's cast, which failed: replace that cast with your own conversion/,
+    );
+  });
+
   it('says the failed migration casts the field with a cast the database does not have, when it has none', () => {
     const advice = migrateError(
       {

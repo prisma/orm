@@ -20,6 +20,7 @@ import { compareCodeUnits } from './api-lines.mjs';
 
 export const DECLARATIONS_FILE = 'packages/9-public/value-sets.json';
 export const STATUSES = ['closed', 'input', 'type-parameter'];
+const DECLARATION_KEYS = ['package', 'type', 'status', 'reason'];
 
 const LIST_FILE = 'api.txt';
 const LINE_PREFIX = /^(?:(\.[^:]*): |\(not exported\) )(?:deprecated: )?/;
@@ -281,6 +282,13 @@ export function checkValueSets(lists, declarations) {
       continue;
     }
     declared.add(key);
+    const unknownKey = Object.keys(declaration).find((name) => !DECLARATION_KEYS.includes(name));
+    if (unknownKey !== undefined) {
+      problems.push(
+        `${key}: the declaration has the key "${unknownKey}", which is not one of ${DECLARATION_KEYS.join(', ')}, in ${DECLARATIONS_FILE}`,
+      );
+      continue;
+    }
     if (!STATUSES.includes(declaration.status)) {
       problems.push(
         `${key}: status "${declaration.status}" is not one of ${STATUSES.join(', ')}, in ${DECLARATIONS_FILE}`,

@@ -50,9 +50,14 @@ export interface FailedMigrationOnDisk {
 /** What a runner failure says of a type change that failed: who converted the values, and how it failed. */
 export function failedTypeChangeText(change: FailedTypeChangeReport): string {
   if (change.by === 'cast') {
-    return change.reason === 'noCast'
-      ? `The database has no cast from the old type of field "${change.field}" to its new type.`
-      : `A value of field "${change.field}" cannot be converted to its new type by the database's cast.`;
+    switch (change.reason) {
+      case 'noCast':
+        return `The database has no cast from the old type of field "${change.field}" to its new type.`;
+      case 'value':
+        return `A value of field "${change.field}" cannot be converted to its new type by the database's cast.`;
+      default:
+        return `The database's cast of field "${change.field}" to its new type failed.`;
+    }
   }
   switch (change.reason) {
     case 'value':
@@ -538,15 +543,22 @@ function migrateFailedTypeChangeAdvice(
   const deleted = `\`${statementFlag({ verb: 'delete', text: change.field })}\``;
   return [
     editFileAction(
-      `${changeText} ${file} changes field "${change.field}" ${
-        change.reason === 'noCast'
-          ? 'with a cast the database does not have between these types: replace it'
-          : "with the database's cast, which met a value it cannot cast: replace that cast"
-      } with your own conversion of the values there, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+      `${changeText} ${file} changes field "${change.field}" ${castReplacement(change.reason)} with your own conversion of the values there, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
     ),
     ...changeValueAdvice(change, dbMigrateAgain(invocation)),
     replan('Delete', [convert], failedMigration, deleted),
   ];
+}
+
+function castReplacement(reason: FailedTypeChangeReport['reason']): string {
+  switch (reason) {
+    case 'noCast':
+      return 'with a cast the database does not have between these types: replace it';
+    case 'value':
+      return "with the database's cast, which met a value it cannot cast: replace that cast";
+    default:
+      return "with the database's cast, which failed: replace that cast";
+  }
 }
 
 function migrateRowsWithoutValueAdvice(

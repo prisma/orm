@@ -1928,7 +1928,7 @@
 ./components/runtime: interface StartActivity<K extends ClientActivityKind = ClientActivityKind>
 ./components/runtime: interface StatementActivity, readonly required property kind: 'statement'
 ./components/runtime: interface StatementActivity, readonly required property plan: TPlan
-./components/runtime: interface StatementActivity, readonly required property returns: 'rows' | 'stats' | (string & {})
+./components/runtime: interface StatementActivity, readonly required property returns: 'rows' | 'stats'
 ./components/runtime: interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase
 ./components/runtime: interface StatementActivityRun, readonly required property activity: StatementActivity
 ./components/runtime: interface StatementActivityRun, readonly required property ctx: TContext
@@ -3485,7 +3485,7 @@
 ./components: interface StartActivity<K extends ClientActivityKind = ClientActivityKind>
 ./components: interface StatementActivity, readonly required property kind: 'statement'
 ./components: interface StatementActivity, readonly required property plan: TPlan
-./components: interface StatementActivity, readonly required property returns: 'rows' | 'stats' | (string & {})
+./components: interface StatementActivity, readonly required property returns: 'rows' | 'stats'
 ./components: interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase
 ./components: interface StatementActivityRun, readonly required property activity: StatementActivity
 ./components: interface StatementActivityRun, readonly required property ctx: TContext
@@ -5023,6 +5023,7 @@
 ./psl-parser: export type abstract class Scope
 ./psl-parser: function assembleAttributeSpecs(contributions: AssembledAuthoringContributions): AssembledAttributeSpecs
 ./psl-parser: function blockAttribute<const Pos extends readonly PositionalParam<unknown, BlockAttributeCtx>[] = readonly [], const Named extends Record<string, Param<unknown, BlockAttributeCtx>> = Record<never, never>>(name: string, config: BlockAttributeConfig<Pos, Named>): AttributeSpec<AttributeOut<Pos, Named>, BlockAttributeCtx>
+./psl-parser: function blockOfAliasBase(aliasName: string, base: Extract<TypeAliasBase, { readonly kind: '%future added value' | 'block'; }>): BlockSymbol
 ./psl-parser: function blockSpecContext(input: { readonly symbols: SymbolTable; readonly dataTypes: DataTypeSupport; }): BlockSpecContext
 ./psl-parser: function blockSpecFactoryOf(descriptor: AuthoringPslBlockDescriptor): BlockSpecFactory
 ./psl-parser: function bool(): BoolArgType<AttributeCtx>

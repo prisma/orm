@@ -158,7 +158,7 @@ test('activityEnded narrows its result by kind and by returns', () => {
     name: 'narrowing',
     async activityEnded(activity, result) {
       if (activity.kind === 'statement') {
-        expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats' | (string & {})>();
+        expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats'>();
         assertType<PlanMeta>(activity.plan.meta);
       }
       if (result.kind === 'transaction') {

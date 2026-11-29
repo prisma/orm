@@ -329,11 +329,20 @@ describe('checkValueSets', () => {
   it('fails on a declaration with no reason or an unknown status', () => {
     const problems = checkValueSets(lists, [
       { ...closedDirection, reason: '' },
-      { ...closedDirection, type: 'Unmarked', status: 'shut' },
+      { ...closedDirection, type: 'Unmarked', status: 'pending' },
     ]);
     deepStrictEqual(problems.length, 2);
     match(problems[0], /Direction: the declaration needs a reason/);
-    match(problems[1], /Unmarked: status "shut" is not one of/);
+    match(problems[1], /Unmarked: status "pending" is not one of closed, input, type-parameter/);
+  });
+
+  it('fails on a declaration with a key the format does not have', () => {
+    const problems = checkValueSets(lists, [
+      { ...closedDirection, recommended: 'open' },
+      { ...closedDirection, type: 'Unmarked' },
+    ]);
+    deepStrictEqual(problems.length, 1);
+    match(problems[0], /Direction: the declaration has the key "recommended"/);
   });
 
   it('fails on two entries for one set', () => {

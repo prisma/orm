@@ -22,7 +22,7 @@ export interface ActivityBase {
 /** One statement sent to the database: `query()` sends it for its rows, `execute()` for its statistics. */
 export interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase {
   readonly kind: 'statement';
-  readonly returns: 'rows' | 'stats' | (string & {});
+  readonly returns: 'rows' | 'stats';
   /** The plan the caller sent. */
   readonly plan: TPlan;
 }

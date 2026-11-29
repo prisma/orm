@@ -25,8 +25,7 @@ export type ConfigSection =
   | 'db'
   | 'contract'
   | 'migrations'
-  | 'formatter'
-  | (string & {});
+  | 'formatter';
 
 const CONFIG_SECTIONS = [
   'family',

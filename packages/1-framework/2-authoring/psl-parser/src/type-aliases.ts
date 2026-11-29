@@ -8,6 +8,7 @@ import {
 } from '@internal/framework-components/authoring';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
+import { InternalError } from '@internal/utils/internal-error';
 import type { TypeAttributeSpecContext } from './attribute-spec/spec-context';
 import { type Binder, contributedTypeOf, type Resolution, typeReferenceNode } from './binder';
 import {
@@ -52,6 +53,15 @@ export type TypeAliasBase =
     }
   | { readonly kind: 'block'; readonly symbol: BlockSymbol }
   | { readonly kind: '%future added value' };
+
+/** The block a type alias's base names, once its other kinds are handled; a base of a kind its own release cannot produce is a bug. */
+export function blockOfAliasBase(
+  aliasName: string,
+  base: Extract<TypeAliasBase, { readonly kind: 'block' | '%future added value' }>,
+): BlockSymbol {
+  if (base.kind === 'block') return base.symbol;
+  throw new InternalError(`Type alias "${aliasName}" has a base of kind "${base.kind}".`);
+}
 
 /** A `types {}` declaration read as a type alias: its base, one level deep, and the attributes its fields take. */
 export interface TypeAlias {

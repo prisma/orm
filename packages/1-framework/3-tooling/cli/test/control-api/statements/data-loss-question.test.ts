@@ -289,6 +289,12 @@ describe('consentDescription', () => {
       consentDescription('delete', age, 'User.age', 'drop'),
     ]).toEqual(['accept lossy type change of field "User.age"', 'delete field "User.age"']);
   });
+
+  it('reads a loss of a kind a later release adds as the cautious one, a delete', () => {
+    expect(consentDescription('delete', age, 'User.age', 'truncation')).toBe(
+      'delete field "User.age"',
+    );
+  });
 });
 
 describe('dataLossQuestion with advice from the target', () => {

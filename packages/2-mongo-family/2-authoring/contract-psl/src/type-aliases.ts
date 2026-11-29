@@ -19,7 +19,7 @@ import type { GeneratorFunctionRegistry } from '@internal/framework-components/c
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
 import {
   type Binder,
-  type BlockSymbol,
+  blockOfAliasBase,
   type ContributedTypeAlias,
   contributedTypeAliasOf,
   type DiagnosticSource,
@@ -33,7 +33,6 @@ import {
   resolveTypeAliases,
   type SymbolTable,
   type TypeAlias,
-  type TypeAliasBase,
   type TypeAttributeSpecContext,
   typeAliasSpecContext,
   typeAttributeSubjectLabel,
@@ -47,7 +46,7 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { isInternalError } from '@internal/utils/internal-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -203,15 +202,6 @@ export function lowerGeneratorAttribute(input: {
     ...diagnosticSource(input.sources, input.attribute.node.syntax).at(call.span),
   });
   return undefined;
-}
-
-/** The block a type alias's base names, once its other kinds are handled; a base of a kind its own release cannot produce is a bug. */
-export function blockOfAliasBase(
-  aliasName: string,
-  base: Extract<TypeAliasBase, { readonly kind: 'block' | '%future added value' }>,
-): BlockSymbol {
-  if (base.kind === 'block') return base.symbol;
-  throw new InternalError(`Type alias "${aliasName}" has a base of kind "${base.kind}".`);
 }
 
 function aliasType(

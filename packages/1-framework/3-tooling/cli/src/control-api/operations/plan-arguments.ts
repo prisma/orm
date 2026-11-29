@@ -36,7 +36,8 @@ export type MigrationPlanArgument =
       readonly reason: string;
       readonly candidates: readonly string[];
     }
-  | { readonly kind: 'none'; readonly reason: string };
+  | { readonly kind: 'none'; readonly reason: string }
+  | { readonly kind: '%future added value' };
 
 /** What `--to` can be: the target is never left for the user to choose. */
 export type MigrationPlanTargetArgument = Exclude<

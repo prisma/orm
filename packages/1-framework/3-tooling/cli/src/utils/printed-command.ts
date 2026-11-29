@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import {
@@ -7,7 +8,6 @@ import {
   type MigrationPlanTargetArgument,
   migrationPlanFromForStatements,
   noMarkerReplayText,
-  type RunnablePlanArgument,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { chooseAction, runCommandAction } from './next-actions';
@@ -133,7 +133,7 @@ export function cliCommand(
 /** A `migration plan` that starts at `from`, as advice prints it; `from` resolves as printed. */
 export function printedPlanCommand(
   invocation: CliInvocation | undefined,
-  from: RunnablePlanArgument,
+  from: WrittenPlanArgument,
   flags: readonly string[],
 ): string {
   return cliCommand(invocation, 'migration plan', [...argumentWords('--from', from), ...flags]);
@@ -364,6 +364,10 @@ function targetText(to: MigrationPlanTargetArgument): string {
       return 'the emitted contract';
     case 'none':
       return 'the contract the run moves it to';
+    default: {
+      const later: '%future added value' = to.kind;
+      throw new InternalError(`A plan target of kind "${later}" has no wording.`);
+    }
   }
 }
 
@@ -439,8 +443,20 @@ export function planAction(label: string, plan: PrintedPlan): NextAction {
   }
 }
 
-function argumentWords(flag: string, argument: RunnablePlanArgument): readonly string[] {
-  return argument.kind === 'reference' ? [flag, shellQuoted(argument.reference)] : [];
+/** A plan argument that names where a plan starts or ends, written as flags. */
+type WrittenPlanArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous' | 'none' }>;
+
+function argumentWords(flag: string, argument: WrittenPlanArgument): readonly string[] {
+  switch (argument.kind) {
+    case 'reference':
+      return [flag, shellQuoted(argument.reference)];
+    case 'default':
+      return [];
+    default: {
+      const later: '%future added value' = argument.kind;
+      throw new InternalError(`A plan argument of kind "${later}" has no flags.`);
+    }
+  }
 }
 
 /**
