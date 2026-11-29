@@ -84,11 +84,7 @@ function isArktypeJsonSchema(value: unknown): value is ArktypeJsonSchema {
 
 /** A promise from any realm, or another thenable: `instanceof Promise` is false for a promise made in another `node:vm` context. */
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === 'object' || typeof value === 'function') &&
-    value !== null &&
-    typeof Reflect.get(value, 'then') === 'function'
-  );
+  return typeof propertyOf(value, 'then') === 'function';
 }
 
 /** Handles the rejection of a result that is refused for being asynchronous, so it cannot surface as an unhandled rejection. */
