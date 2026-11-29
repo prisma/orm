@@ -49,13 +49,13 @@ Every published package lives under the single `@prisma` scope. Every other work
 
 One facade, the platform packages that facade names as peer dependencies, and whatever extension packs and library integrations it installs. `prisma orm init` writes those lines. The application declares the platform packages so that it holds one copy of each; its code imports from the facade and the extensions, with one exception: a PSL contract that sets a default control policy, described under "Who each package is for" below.
 
-An application can import only from packages it lists, and its code imports only from the facade. So the facade must give every module an application uses a path of its own, and it does so by republishing the module. A republished entrypoint re-exports the platform package that owns the module, and never copies it, so that each module exists once in the application (the identity rule under "Why entrypoints, not bundles").
+An application should import only from packages it lists, because strict package managers refuse anything else, and its code imports only from the facade. So the facade must give every module an application uses a path of its own, and it does so by republishing the module. A republished entrypoint re-exports the platform package that owns the module, and never copies it, so that each module exists once in the application (the identity rule under "Why entrypoints, not bundles").
 
 | What the application reaches for | PostgreSQL facade entrypoint |
 |---|---|
 | the client, in its three forms | `@prisma/orm-postgres/{runtime,serverless,static}` |
 | the config and the contract builder | `.../{config,contract-builder}` |
-| the control client that migration commands use, already wired to the target, adapter and driver | `.../control` |
+| a control client for running migrations and other control operations from code, already wired to the target, adapter and driver | `.../control` |
 | what `prisma orm init` adds to a new project | `.../init` |
 | the target's and the family's descriptor, as each module's default export | `.../{target,family}` |
 | the helper a scaffolded migration file imports | `.../migration` |
@@ -72,7 +72,7 @@ That is the whole list for PostgreSQL. Each other facade publishes only those of
 |---|---|
 | `@prisma/orm-sqlite`, `@prisma/orm-mariadb` | `adapter/codec-types`, which `contract.d.ts` files from earlier releases import |
 | `@prisma/orm-mysql` | `adapter/codec-types`, for the same reason, and `define-contract` |
-| `@prisma/orm-mongo` | its own query modules (`bson`, `orm`, `query-builder`, `query-ast/execution`, `value`) and the `family-contract` root |
+| `@prisma/orm-mongo` | its own `bson` module, the MongoDB family's query modules (`orm`, `query-builder`, `query-ast/execution`, `value`), and the `family-contract` root |
 
 Each facade's full list is the `exports` field of its `package.json`. Where the facade's own code already owns a name, a republished entrypoint takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
 
