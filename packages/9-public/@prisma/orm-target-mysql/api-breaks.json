@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "945de355ad9a5113",
+    "fingerprint": "a48cd9b61250f760",
     "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ba75e23d47b39c57",
+    "fingerprint": "b22da564aa48970e",
     "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "945de355ad9a5113",
+    "fingerprint": "a48cd9b61250f760",
     "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
   },
   {
@@ -77,7 +77,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ba75e23d47b39c57",
+    "fingerprint": "b22da564aa48970e",
     "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
   },
   {
@@ -95,7 +95,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4c81cddc972fc276",
+    "fingerprint": "437778285339921e",
     "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
   },
   {

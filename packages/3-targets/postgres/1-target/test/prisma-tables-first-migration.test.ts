@@ -4,7 +4,7 @@ import metadata from '../migrations/20261126T1200_create_prisma_tables/migration
   type: 'json',
 };
 import ops from '../migrations/20261126T1200_create_prisma_tables/ops.json' with { type: 'json' };
-import endContract from '../migrations/snapshots/5807887e31e02b4ff9bd120ad0ac274610400ae9d7819564d209b835b763a177/contract.json' with {
+import endContract from '../migrations/snapshots/6b72b5b46b9916d76d5e9c433950e3d0fc266c048b3274bf5cd8a7345171b758/contract.json' with {
   type: 'json',
 };
 

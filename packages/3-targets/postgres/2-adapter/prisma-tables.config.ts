@@ -23,6 +23,7 @@ export default definePrismaConfig({
     contract: {
       ...prismaContract('../1-target/src/contract.prisma', {
         output: '../1-target/src/contract.json',
+        capabilities: { sql: { scalarList: true } },
         target: postgres,
         createNamespace: postgresCreateNamespace,
       }),
