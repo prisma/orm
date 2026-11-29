@@ -220,19 +220,25 @@ describe.each(AUDIENCES)(
   },
 );
 
-describe.each(AUDIENCES)('the %s script’s list of kept paths', (audience) => {
-  it('is exactly what each facade publishes', async () => {
-    const { KEPT }: { KEPT: Readonly<Record<string, ReadonlySet<string>>> } = await import(
+describe.each(AUDIENCES)('the %s script’s list of removed paths', (audience) => {
+  it('is exactly the paths the last release published that each facade no longer publishes', async () => {
+    const { REMOVED }: { REMOVED: Readonly<Record<string, ReadonlySet<string>>> } = await import(
       join(repoRoot, SCRIPT_PATHS[audience])
     );
-    const published = (facade: string) =>
-      publishedPaths(`@prisma/orm-${facade}`).map((path) =>
-        path.slice(`@prisma/orm-${facade}/`.length),
-      );
+    const listed = FACADES.flatMap((facade) =>
+      [...(REMOVED[facade] ?? [])].map((subpath) => `@prisma/orm-${facade}/${subpath}`),
+    );
 
-    expect(
-      Object.fromEntries(FACADES.map((facade) => [facade, [...(KEPT[facade] ?? [])].sort()])),
-    ).toEqual(Object.fromEntries(FACADES.map((facade) => [facade, published(facade).sort()])));
+    expect(listed.sort()).toEqual(forwardedPaths.map(({ path }) => path).sort());
+    expect(listed.filter((path) => keptPaths.includes(path))).toEqual([]);
+  });
+
+  it('leaves a path the last release did not publish', () => {
+    const absent = fixture('absent-from-last-release/input.ts');
+    const root = project({ 'src/snapshot.ts': absent });
+
+    expect(run(audience, root)).toBe('');
+    expect(readFileSync(join(root, 'src/snapshot.ts'), 'utf8')).toBe(absent);
   });
 });
 
