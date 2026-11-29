@@ -64,8 +64,6 @@ describe('Prisma 6 reader parity with Prisma 8 Mongo PSL', () => {
     expect(prisma6.storage.storageHash).not.toBe(prisma8.storage.storageHash);
     expect(prisma6.storage.storageHash).toBe(
       computeStorageHash({
-        target: 'mongo',
-        targetFamily: 'mongo',
         storage: prisma8WithoutValidators,
         normalizeStorage: normalizeMongoStorage,
       }),

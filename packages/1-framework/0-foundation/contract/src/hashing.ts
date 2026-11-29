@@ -34,18 +34,13 @@ function sha256(content: string): string {
 
 const storageAsGiven: NormalizeStorage = (storage) => storage;
 
-function hashSection(
-  input: { readonly target: string; readonly targetFamily: string } & Record<string, unknown>,
-  normalizeStorage: NormalizeStorage,
-): string {
+function hashSection(input: Record<string, unknown>, normalizeStorage: NormalizeStorage): string {
   const asJson = castAs<Record<string, unknown>>(JSON.parse(JSON.stringify(input)));
   const canonical = canonicalizeSections(asJson, normalizeStorage);
   return sha256(JSON.stringify(canonical, null, 2));
 }
 
 export type ComputeStorageHashArgs = {
-  target: string;
-  targetFamily: string;
   storage: Record<string, unknown>;
   /** The family's normal form of `storage`, the same function the family writes `storage` with. */
   readonly normalizeStorage: NormalizeStorage;
@@ -53,46 +48,38 @@ export type ComputeStorageHashArgs = {
 
 export function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string> {
   return blindCast<StorageHashBase<string>, 'sha256 digest of canonicalized storage'>(
-    hashSection(
-      {
-        targetFamily: args.targetFamily,
-        target: args.target,
-        storage: omitNamespaceKindsForHash(args.storage),
-      },
-      args.normalizeStorage,
-    ),
+    hashSection({ storage: omitNamespaceKindsForHash(args.storage) }, args.normalizeStorage),
   );
 }
 
 export function computeExecutionHash(args: {
-  target: string;
-  targetFamily: string;
   execution: Record<string, unknown>;
 }): ExecutionHashBase<string> {
   return blindCast<ExecutionHashBase<string>, 'sha256 digest of canonicalized execution'>(
-    hashSection(
-      {
-        targetFamily: args.targetFamily,
-        target: args.target,
-        execution: args.execution,
-      },
-      storageAsGiven,
-    ),
+    hashSection({ execution: args.execution }, storageAsGiven),
+  );
+}
+
+/** The capabilities that are on: a flag that is `false` means the same as an absent one. */
+function capabilitiesThatAreOn(
+  capabilities: Record<string, Record<string, boolean>>,
+): Record<string, Record<string, true>> {
+  return Object.fromEntries(
+    Object.entries(capabilities).flatMap(([namespace, flags]) => {
+      const on = Object.keys(flags).filter((flag) => flags[flag] === true);
+      return on.length === 0
+        ? []
+        : [[namespace, Object.fromEntries(on.map((flag) => [flag, true]))]];
+    }),
   );
 }
 
 export function computeProfileHash(args: {
-  target: string;
-  targetFamily: string;
   requiredCapabilities: Record<string, Record<string, boolean>>;
 }): ProfileHashBase<string> {
   return blindCast<ProfileHashBase<string>, 'sha256 digest of canonicalized profile'>(
     hashSection(
-      {
-        targetFamily: args.targetFamily,
-        target: args.target,
-        requiredCapabilities: args.requiredCapabilities,
-      },
+      { requiredCapabilities: capabilitiesThatAreOn(args.requiredCapabilities) },
       storageAsGiven,
     ),
   );
@@ -102,14 +89,13 @@ export function computeProfileHash(args: {
  * The sections of a saved `contract.json` that its hashes cover. The `storageHash` and `executionHash` it stores are ignored.
  */
 export interface HashedContractSections {
-  readonly target: string;
-  readonly targetFamily: string;
   readonly storage: Record<string, unknown>;
   readonly requiredCapabilities: Record<string, Record<string, boolean>>;
   readonly execution?: Record<string, unknown>;
 }
 
-export interface ExpectedContractHashes {
+/** One saved contract and the hashes the hash rules must give it. */
+export interface SavedContractHashes {
   readonly name: string;
   readonly contract: HashedContractSections;
   readonly storageHash: string;
@@ -118,7 +104,7 @@ export interface ExpectedContractHashes {
 }
 
 export interface AssertContractHashesOptions {
-  readonly contracts: readonly ExpectedContractHashes[];
+  readonly contracts: readonly SavedContractHashes[];
   /** The family's normal form of `storage`. */
   readonly normalizeStorage: NormalizeStorage;
 }
@@ -147,7 +133,7 @@ export function assertContractHashes(options: AssertContractHashesOptions): void
 }
 
 function contractHashDifferences(
-  expected: ExpectedContractHashes,
+  expected: SavedContractHashes,
   options: AssertContractHashesOptions,
 ): string[] {
   const { contract } = expected;
@@ -161,8 +147,6 @@ function contractHashDifferences(
   compare(
     'storage',
     computeStorageHash({
-      target: contract.target,
-      targetFamily: contract.targetFamily,
       storage,
       normalizeStorage: options.normalizeStorage,
     }),
@@ -170,11 +154,7 @@ function contractHashDifferences(
   );
   compare(
     'profile',
-    computeProfileHash({
-      target: contract.target,
-      targetFamily: contract.targetFamily,
-      requiredCapabilities: contract.requiredCapabilities,
-    }),
+    computeProfileHash({ requiredCapabilities: contract.requiredCapabilities }),
     expected.profileHash,
   );
   if (contract.execution === undefined) {
@@ -186,11 +166,7 @@ function contractHashDifferences(
     return differences;
   }
   const { executionHash: _storedExecutionHash, ...execution } = contract.execution;
-  const executionHash = computeExecutionHash({
-    target: contract.target,
-    targetFamily: contract.targetFamily,
-    execution,
-  });
+  const executionHash = computeExecutionHash({ execution });
   if (expected.executionHash === undefined) {
     differences.push(`the execution hash is ${executionHash}, but no execution hash was expected.`);
   } else {

@@ -16,10 +16,10 @@ import type {
 } from '@prisma/orm-mysql/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'830c1f9f99482cc314ddb14721e47c4de93723363e9ac7bab71519db37917560'>;
+  StorageHashBase<'51b96fc3f3cec922ebb38d9868ec0ff63b9dbe3c6339193b8edd3c329266019f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'e8a0c7a096ef907a198ffd173965ca08808d17af0827e0ee6df69088c5454e5b'>;
+  ProfileHashBase<'cb30990c2aaf11fdd6b7c1e1962d3be8e70174f2f3da97c6eb5a4753a6f60e38'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;

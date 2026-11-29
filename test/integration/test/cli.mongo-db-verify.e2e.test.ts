@@ -1,10 +1,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { computeStorageHash } from '@internal/contract/hashing';
 import { coreHash, crossRef, profileHash } from '@internal/contract/types';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import { MongoCollection, type MongoContract, MongoIndex } from '@internal/mongo-contract';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -14,7 +16,17 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 
 const controlAdapter = new MongoControlAdapterImpl();
 
-const testContract: MongoContract = {
+/** The contract with the storage hash its storage gives, as `contract emit` writes it. */
+function withItsStorageHash(contract: MongoContract): MongoContract {
+  const written = new MongoContractSerializer().serializeContract(contract) as {
+    readonly storage: Record<string, unknown>;
+  };
+  const { storageHash: _placeholder, ...storage } = written.storage;
+  const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeMongoStorage });
+  return { ...contract, storage: { ...contract.storage, storageHash: coreHash(storageHash) } };
+}
+
+const testContract: MongoContract = withItsStorageHash({
   target: 'mongo',
   targetFamily: 'mongo',
   roots: { users: crossRef('User') },
@@ -65,13 +77,13 @@ const testContract: MongoContract = {
         },
       },
     },
-    storageHash: coreHash('mongo-verify-test'),
+    storageHash: coreHash(''),
   },
   requiredCapabilities: {},
   extensions: {},
   profileHash: profileHash('mongo-verify-test'),
   meta: {},
-};
+});
 
 function writeContractJson(testDir: string, contract: MongoContract): void {
   const outputDir = resolve(testDir, 'output');

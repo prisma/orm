@@ -30,7 +30,7 @@ import {
   type TargetPackage,
 } from '../commands/init/target-packages';
 import { chooseAction } from '../utils/next-actions';
-import { ENGINE_PACKAGE, installProjectDependencies } from './init-packages';
+import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import {
   installedManifests,
   type RequiredPeer,
@@ -119,12 +119,6 @@ export interface PreparedTargetPackage {
   readonly added: PackagesAdded | undefined;
   readonly warnings: readonly string[];
 }
-
-/**
- * Packages init installs another way, left out of the facade's required peers: the engine,
- * which the CLI installs as a development dependency at the version `prisma` names.
- */
-const INSTALLED_ELSEWHERE: ReadonlySet<string> = new Set([ENGINE_PACKAGE]);
 
 /** Installs the facade with `dotenv` and the drivers the list names, then loads its init contribution. */
 export type PrepareTargetPackage = (target: TargetPackage) => Promise<PreparedTargetPackage>;
@@ -216,7 +210,7 @@ export function createTargetPackagePreparation(ctx: {
       read: manifests.read,
       installedVersion: manifests.installedVersion,
       facadeLine: declaredBefore.has(packageName) ? 'keep' : installsTarget ? 'write' : 'report',
-      installedElsewhere: INSTALLED_ELSEWHERE,
+      providedByCli: PROVIDED_BY_CLI,
       declared: () => declaredPackages(ctx.cwd),
       install: ctx.install
         ? (specifiers) =>

@@ -18,10 +18,10 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'fe0a449a1b2761d21173fa268ddb1d8419ff9bce3c903d42fdb899dd649addaf'>;
+  StorageHashBase<'0bdabe5efcfcc3f3c1d11c2f1a72372996d5c0533006d48c76fd43f3f0db1e5d'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67'>;
+  ProfileHashBase<'e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5'>;
 
 export type CodecTypes = MongoCodecTypes;
 

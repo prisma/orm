@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "33f2ca043d1cb90fc7b22448bc0db1ec781b436d82e5a692ee090d9b8ecb97b7",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "comment": {
       "model": "Comment",
@@ -516,7 +516,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e7d6bf6c2625d1fe039201d58e1ddb90761b013bd34d3cf1193789794edf3f82"
+    "storageHash": "de1c7f85783ec731134017961de12baf67c92d93ef31228c3ae77e9faf0adce7"
   },
   "requiredCapabilities": {
     "conn": {

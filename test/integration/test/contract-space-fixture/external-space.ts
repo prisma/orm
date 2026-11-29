@@ -42,8 +42,6 @@ const storageBody = {
 };
 
 export const TEST_EXTERNAL_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: storageBody,
   normalizeStorage: normalizeSqlStorage,
 });

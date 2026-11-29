@@ -312,8 +312,6 @@ describe('PostgresSchema — native_enum entries', () => {
 describe('PostgresSchema — native_enum affects storageHash', () => {
   function hashWithNativeEnum(members: readonly string[]): string {
     return computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       normalizeStorage: normalizeSqlStorage,
       storage: {
         namespaces: {
@@ -339,8 +337,6 @@ describe('PostgresSchema — native_enum affects storageHash', () => {
 
   it('a native_enum-bearing namespace hashes differently than an otherwise-identical enum-free one', () => {
     const withEnum = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       normalizeStorage: normalizeSqlStorage,
       storage: {
         namespaces: {
@@ -357,8 +353,6 @@ describe('PostgresSchema — native_enum affects storageHash', () => {
       },
     });
     const withoutEnum = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       normalizeStorage: normalizeSqlStorage,
       storage: {
         namespaces: {

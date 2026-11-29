@@ -107,11 +107,6 @@ export const prisma7PostgresBinding = {
         importName: 'postgis',
         importPath: '@prisma/orm-extension-postgis/control',
       },
-      pg_search: {
-        id: 'paradedb',
-        importName: 'paradedb',
-        importPath: '@prisma/orm-extension-paradedb/control',
-      },
       citext: {
         id: 'citext',
         importName: 'citext',

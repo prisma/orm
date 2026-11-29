@@ -47,8 +47,13 @@ export function emptyWorkDir(): string {
 
 /** A copy of the `before` or `after` fixture, or of one of its projects, in a new temporary directory. */
 export function copyFixture(side: Side, project = ''): string {
+  return copyDirectory(join(fixturesDir, side, project));
+}
+
+/** A copy of `dir` in a new temporary directory. */
+export function copyDirectory(dir: string): string {
   const root = emptyWorkDir();
-  cpSync(join(fixturesDir, side, project), root, { recursive: true });
+  cpSync(dir, root, { recursive: true });
   return root;
 }
 

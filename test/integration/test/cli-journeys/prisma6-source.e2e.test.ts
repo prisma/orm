@@ -150,14 +150,14 @@ withTempDir(({ createTempDir }) => {
           indexes: [
             {
               kind: 'mongo-index',
-              name: 'User_email_key',
+              name: 'User_email_idx',
               keys: [{ field: 'email', direction: 1 }],
-              unique: true,
             },
             {
               kind: 'mongo-index',
-              name: 'User_email_idx',
+              name: 'User_email_key',
               keys: [{ field: 'email', direction: 1 }],
+              unique: true,
             },
           ],
         },
@@ -254,11 +254,12 @@ withTempDir(({ createTempDir }) => {
       const names = async (collection: string) =>
         (await client.db(dbName).collection(collection).listIndexes().toArray())
           .map((index) => [index['name'], index['key'], index['unique'] === true])
-          .filter(([name]) => name !== '_id_');
+          .filter(([name]) => name !== '_id_')
+          .sort(([a], [b]) => (String(a) < String(b) ? -1 : 1));
       expect({ User: await names('User'), Post: await names('Post') }).toEqual({
         User: [
-          ['User_email_key', { email: 1 }, true],
           ['User_email_idx', { email: 1 }, false],
+          ['User_email_key', { email: 1 }, true],
         ],
         Post: [['Post_authorId_idx', { authorId: 1 }, false]],
       });

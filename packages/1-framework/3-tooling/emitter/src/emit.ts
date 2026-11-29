@@ -100,8 +100,6 @@ function requireWrittenStorageToHashTo(
     'canonicalizeContractToObject writes the contract storage section as an object'
   >(canonicalized['storage']);
   const writtenHash = computeStorageHash({
-    target: contract.target,
-    targetFamily: contract.targetFamily,
     storage: writtenStorage,
     normalizeStorage: options.normalizeStorage,
   });

@@ -17,10 +17,10 @@ import type {
 } from '@internal/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8675eda8d735eb74c4415da2b62fa9506ca9c7850d34835b888efbcdd1a2131e'>;
+  StorageHashBase<'de648b48ee2b3effab60699b3accb6b5613b421c6d9b77b9e8081ef1b0d50974'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'2f7f887af352a9e46fe62f212b3dcd99a1e2e34c626f7a4a7eeece358d28e4c5'>;
+  ProfileHashBase<'830b0f0c13991a685378fe3498dac3f9fe11efaa98a47362490f17a6b4c20dac'>;
 
 export type CodecTypes = SqliteTypes;
 export type LaneCodecTypes = CodecTypes;

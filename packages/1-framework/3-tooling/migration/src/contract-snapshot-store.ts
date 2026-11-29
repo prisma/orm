@@ -11,6 +11,7 @@ import {
   errorContractSnapshotContentMismatch,
   errorContractSnapshotHashMismatch,
   errorContractSnapshotMissing,
+  errorContractSnapshotReplaceFailed,
   errorInvalidJson,
   MigrationToolsError,
 } from './errors';
@@ -67,12 +68,10 @@ export function createSnapshotContentVerifier(
   return {
     assertSnapshotContentMatches(contractJson, storageHash, jsonPath) {
       const record = blindCast<
-        { target?: unknown; targetFamily?: unknown; storage?: unknown },
-        'contractJson is unknown JSON; only the identity fields the hash covers are read here'
+        { storage?: unknown },
+        'contractJson is unknown JSON; only the storage the hash covers is read here'
       >(contractJson ?? {});
       const computedHash = recomputePublishedStorageHash({
-        target: record.target,
-        targetFamily: record.targetFamily,
         storage: record.storage,
         normalizeStorage,
       });
@@ -164,10 +163,14 @@ export function contractSnapshotFiles(input: ContractSnapshotInput): {
   };
 }
 
+/**
+ * Writes the snapshot of a contract under its storage hash. The hash identifies only the contract's `storage`, so a snapshot already in the store may hold other sections (target, capabilities, profile hash) that differ from `input`. By default such a snapshot is kept; with `whenPresent: 'replace'` it is replaced when its `contract.json` differs from the one `input` gives, for a snapshot whose current content the caller owns, such as an extension's head contract.
+ */
 export async function writeContractSnapshot(
   migrationsDir: string,
   storageHash: string,
   input: ContractSnapshotInput,
+  options: { readonly whenPresent?: 'keep' | 'replace' } = {},
 ): Promise<{ readonly written: boolean; readonly dir: string }> {
   const dir = contractSnapshotDir(migrationsDir, storageHash);
   const contractJson = convertContractDocument(input.contractJson);
@@ -187,18 +190,17 @@ export async function writeContractSnapshot(
     );
   }
 
+  const files = contractSnapshotFiles({ ...input, contractJson });
   if (await hasContractSnapshot(migrationsDir, storageHash)) {
-    return { written: false, dir };
+    if (options.whenPresent !== 'replace' || (await holdsContract(dir, files.contractJson))) {
+      return { written: false, dir };
+    }
+    await replaceSnapshotDirectory(migrationsDir, storageHash, files);
+    return { written: true, dir };
   }
 
-  const snapshotsDir = join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME);
-  const tmpDir = join(
-    snapshotsDir,
-    `.tmp-${storageHashHex(storageHash)}-${Date.now()}-${randomBytes(4).toString('hex')}`,
-  );
+  const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
   await mkdir(tmpDir, { recursive: true });
-
-  const files = contractSnapshotFiles({ ...input, contractJson });
 
   try {
     await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
@@ -213,6 +215,65 @@ export async function writeContractSnapshot(
   }
 
   return { written: true, dir };
+}
+
+function temporarySnapshotDir(migrationsDir: string, storageHash: string, kind: string): string {
+  return join(
+    migrationsDir,
+    CONTRACT_SNAPSHOTS_DIRNAME,
+    `.${kind}-${storageHashHex(storageHash)}-${Date.now()}-${randomBytes(4).toString('hex')}`,
+  );
+}
+
+/** Whether the snapshot in `dir` holds `contractJson`. Its `contract.d.ts` is rendered from that JSON, so it is not compared. */
+async function holdsContract(dir: string, contractJson: string): Promise<boolean> {
+  const onDisk = await readFile(join(dir, CONTRACT_JSON_FILE), 'utf-8').catch(() => undefined);
+  return onDisk === contractJson;
+}
+
+/**
+ * Writes the new files beside the old snapshot, then moves the old snapshot aside and the new one into place. A reader never sees a partly written snapshot, but between the two renames there is a short moment when no snapshot is present under the hash, and a reader then reports it missing.
+ *
+ * If another writer puts a snapshot under the hash in that moment, its snapshot is kept, as a first write keeps one that lands first. If the new snapshot cannot be moved into place, the old one is moved back; if that fails too, the error names where the old snapshot is. Removing the old snapshot once the new one is in place is best effort.
+ */
+async function replaceSnapshotDirectory(
+  migrationsDir: string,
+  storageHash: string,
+  files: ReturnType<typeof contractSnapshotFiles>,
+): Promise<void> {
+  const dir = contractSnapshotDir(migrationsDir, storageHash);
+  const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
+  const oldDir = temporarySnapshotDir(migrationsDir, storageHash, 'old');
+  await mkdir(tmpDir, { recursive: true });
+  try {
+    await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
+    await writeFile(join(tmpDir, CONTRACT_DTS_FILE), files.contractDts);
+    await rename(dir, oldDir);
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true });
+    throw error;
+  }
+  try {
+    await rename(tmpDir, dir);
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true });
+    if (hasErrnoCode(error, 'EEXIST') || hasErrnoCode(error, 'ENOTEMPTY')) {
+      await rm(oldDir, { recursive: true, force: true }).catch(() => undefined);
+      return;
+    }
+    try {
+      await rename(oldDir, dir);
+    } catch {
+      throw errorContractSnapshotReplaceFailed({
+        storageHash,
+        dir,
+        previousDir: oldDir,
+        cause: error,
+      });
+    }
+    throw error;
+  }
+  await rm(oldDir, { recursive: true, force: true }).catch(() => undefined);
 }
 
 /**

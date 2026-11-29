@@ -194,8 +194,6 @@ function buildConformanceContract(): PostgresContract {
   const storage = new SqlStorage({
     namespaces,
     storageHash: computeStorageHash({
-      target,
-      targetFamily,
       storage: { namespaces },
       normalizeStorage: normalizeSqlStorage,
     }),
@@ -209,7 +207,7 @@ function buildConformanceContract(): PostgresContract {
     storage,
     requiredCapabilities: {},
     extensions: {},
-    profileHash: computeProfileHash({ target, targetFamily, requiredCapabilities: {} }),
+    profileHash: computeProfileHash({ requiredCapabilities: {} }),
     meta: {},
   };
 }

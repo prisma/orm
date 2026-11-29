@@ -51,8 +51,6 @@ const fixtureStorageBody = {
 };
 
 const FIXTURE_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: fixtureHashBody,
   normalizeStorage: normalizeSqlStorage,
 });

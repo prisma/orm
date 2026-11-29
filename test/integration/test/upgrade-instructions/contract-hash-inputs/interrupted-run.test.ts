@@ -1,5 +1,7 @@
+import { join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
+  copyDirectory,
   copyFixture,
   copyInto,
   editFile,
@@ -14,7 +16,7 @@ afterAll(removeWorkDirs);
 
 const STOPPED = 70;
 const OLD_HEAD = '6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
-const NEW_HEAD = 'ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb';
+const NEW_HEAD = '11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c';
 const BACKFILL = 'mongo-app/migrations/app/20260513T0508_backfill_product_status';
 const MONGO_EARLIER_SNAPSHOT = 'fb3df4c4899adcd423e9b75164870cef1be789fe6871a24b7fda64e707f324ad';
 
@@ -112,6 +114,28 @@ describe('a run stopped before it renames a MongoDB snapshot an earlier upgrade 
     const root = copyFixture('before', 'mongo-app');
     edit(root);
     expect(runScriptStoppedBefore(root, '^rename .*/snapshots/[0-9a-f]{64}$').status).toBe(STOPPED);
+    expect({ status: runScript(root).status, tree: readTree(root) }).toEqual({
+      status: 0,
+      tree: readTree(reference),
+    });
+  });
+});
+
+describe('a run stopped after it rewrote the snapshot of a contract 8.0.0-rc.25 wrote with a value as an empty object', () => {
+  const releaseCandidate = join(
+    import.meta.dirname,
+    '../../release-candidate-projects/fixtures/8.0.0-rc.25/postgres-emptied-value',
+  );
+  const reference = copyDirectory(releaseCandidate);
+  const referenceRun = runScript(reference);
+
+  it.each([
+    { before: 'a migration.ts', pattern: String.raw`^rename .*/migration\.ts$` },
+    { before: 'the snapshot directory rename', pattern: '^rename .*/snapshots/[0-9a-f]{64}$' },
+  ])('before $before is finished by the next run', ({ pattern }) => {
+    expect(referenceRun.status).toBe(0);
+    const root = copyDirectory(releaseCandidate);
+    expect(runScriptStoppedBefore(root, pattern).status).toBe(STOPPED);
     expect({ status: runScript(root).status, tree: readTree(root) }).toEqual({
       status: 0,
       tree: readTree(reference),

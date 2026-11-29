@@ -20,10 +20,10 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'d2c19e6a88b5b89e23e8ce4863844d40813bcf7712509e631d7cd29d405af27b'>;
+  StorageHashBase<'ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'ef4a7f29971e977a8a5c9e16e420c98e87312626ee5fc285f10baa8a6827a4dd'>;
+  ProfileHashBase<'79d15bb0c4823f7cd389ebd5908da31801ee7e0bded9550941d83da5fc6a771c'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;

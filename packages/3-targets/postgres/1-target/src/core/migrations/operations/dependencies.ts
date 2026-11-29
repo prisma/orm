@@ -130,7 +130,7 @@ export async function setExtensionSchema(
  * (postcheck-pre-satisfied) without firing the precheck.
  *
  * Use this for hand-rolled baseline migrations in contract-space
- * extension packages (e.g. `extension-pgvector`, `extension-paradedb`).
+ * extension packages (e.g. `extension-pgvector`, `extension-postgis`).
  */
 export async function installExtension(
   options: {

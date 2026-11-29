@@ -1,5 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { computeStorageHash } from '@internal/contract/hashing';
+import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { dirname, join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -25,9 +25,9 @@ const NOTHING_CHANGED =
 const POSTGRES_HEAD_SNAPSHOT =
   'postgres-app/migrations/snapshots/6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
 const REMOVED_HASH = '6c26c85a74b9429d6bb929df0c3e5035352fdb4cc2ee0e711a7a215e490041b1';
-const REMOVED_HASH_NEW_VALUE = 'ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb';
+const REMOVED_HASH_NEW_VALUE = '11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c';
 const BACKFILL_HASH = '5b423686089e2ada5ece2b224849ac73ce6b998fb062e88217d2f30a1a567748';
-const BACKFILL_HASH_NEW_VALUE = '248955e3f438997c7f6b35efe2fa7e91462dc40845aa0f75451616f0af4b702b';
+const BACKFILL_HASH_NEW_VALUE = '6c0c974784b070271cae54683fc95499c97d6849232277132cae63db1eec76f5';
 const MONGO_CONTRACT = 'mongo-app/src/contract.json';
 const POSTGRES_CONTRACT = 'src/prisma/contract.json';
 const MONGO_STORAGE_HASH = '1c73a5a88943362a9b01f6476e85fddc574031accb9ada12be61e9da24fe0fd8';
@@ -62,16 +62,16 @@ describe('an application and an extension with hashes under the old rules', () =
 
   it('reports each renamed snapshot directory and each replaced hash', () => {
     expect(run.stdout).toContain(
-      `  ${POSTGRES_HEAD_SNAPSHOT} -> ff745362b097d2c6a45dac30c7679674557f0d02bf9e8de489f29fa83c773deb\n`,
+      `  ${POSTGRES_HEAD_SNAPSHOT} -> 11d8bb15862216302d4507f3328116615725228d53158a18554b07434c96644c\n`,
     );
     expect(run.stdout).toContain(
       'Profile hashes (old -> new):\n' +
-        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> b0f7f586b9805016f9e9be2a4815a7ce4ecb7673f7ac25a8060770d04ea29b67\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 5c3c1d134e95315b0a3cec25a8e23b4444f03568a1dd2e713996b5ee0dc0c0b2\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 8911cb4150a908351bde989a12b2e81e3f33edbe98c468c1fc6980b862a2bf37\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> ec56a46bc4de112e9655e4fa4d04f8b026ae7b3c33d529f9a456f8391efc7f6d\n' +
-        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> ef4a7f29971e977a8a5c9e16e420c98e87312626ee5fc285f10baa8a6827a4dd\n',
+        '  251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3 -> e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 4b5aa3379720510e7f612b54282f9afc2c808018d58516a55e5abdaa473012b3\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> 79d15bb0c4823f7cd389ebd5908da31801ee7e0bded9550941d83da5fc6a771c\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> a4195611ac77243f496320afeb7ffb1d68c0e2b546161368047d499a124c2cff\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> d2787d1f9cb55d58e8eda782e0886c89a839f99db4da0c77340d396f3ce65e2c\n' +
+        '  3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2 -> e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5\n',
     );
   });
 
@@ -491,10 +491,10 @@ describe("an application's copy of an extension's migrations, which has no snaps
 
 describe("an application whose snapshot store already holds the extension's contract at its new hash, written by `prisma contract emit`", () => {
   const OLD = 'e4ab7d4329212a72d8e440fd7bf95a03e5c861e1d304dce1025b0fcaa1910d15';
-  const NEW = 'd2c19e6a88b5b89e23e8ce4863844d40813bcf7712509e631d7cd29d405af27b';
-  const PROFILE = 'ef4a7f29971e977a8a5c9e16e420c98e87312626ee5fc285f10baa8a6827a4dd';
+  const NEW = 'ef0dfdfe01e7b138787218693f30ecd01f3152890ea31a60c5b2d92b7b3f48dd';
+  const PROFILE = '79d15bb0c4823f7cd389ebd5908da31801ee7e0bded9550941d83da5fc6a771c';
   const PROFILE_WITHOUT_NEWER_CAPABILITIES =
-    'ec56a46bc4de112e9655e4fa4d04f8b026ae7b3c33d529f9a456f8391efc7f6d';
+    '4b5aa3379720510e7f612b54282f9afc2c808018d58516a55e5abdaa473012b3';
   const withoutNewerCapabilities = (text: string) =>
     text
       .replace('"insertOnConflictTarget":true,', '')
@@ -600,13 +600,33 @@ describe('a snapshot directory with the new name whose contract gives another st
   });
 });
 
+describe('a contract listing a capability that is off', () => {
+  it('gets the profile hash this release computes, which leaves the capability out', () => {
+    const root = copyFixture('before', 'postgres-app');
+    const contract = 'src/prisma/contract.json';
+    editFile(root, contract, (text) =>
+      text.replace(
+        '"capabilities": {\n    "postgres": {\n',
+        '"capabilities": {\n    "postgres": {\n      "aaOff": false,\n',
+      ),
+    );
+    const run = runScript(root);
+    const upgraded = JSON.parse(readFileSync(join(root, contract), 'utf8'));
+    expect({ status: run.status, profileHash: upgraded.profileHash }).toEqual({
+      status: 0,
+      profileHash: computeProfileHash({
+        requiredCapabilities: upgraded.requiredCapabilities,
+      }),
+    });
+    expect(upgraded.requiredCapabilities.db.aaOff).toBe(false);
+  });
+});
+
 function mongoStorageHashOf(path: string, which: 'content' | 'stored' = 'content'): string {
   const contract = JSON.parse(readFileSync(path, 'utf8'));
   const { storageHash, ...storage } = contract.storage;
   if (which === 'stored') return storageHash;
   return computeStorageHash({
-    target: contract.target,
-    targetFamily: contract.targetFamily,
     storage,
     normalizeStorage: normalizeMongoStorage,
   });

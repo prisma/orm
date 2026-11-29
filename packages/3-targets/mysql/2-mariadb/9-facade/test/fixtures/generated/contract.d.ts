@@ -16,10 +16,10 @@ import type {
 } from '@internal/mariadb/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'80adf21b93f914ac642ac9894d480c41403cca7d5e38c9dc2379796c918d1467'>;
+  StorageHashBase<'747829400a56bd19d6adad66b1c6fef0593f650b96a9198e024ae8e97416092b'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'8eb93137a259f4540e030cf788760e6385091309372411df675088d562ce7a07'>;
+  ProfileHashBase<'24cb44283a4e5ad52d58d5e630844955849310e24a7f8ddc1e3bf7adbaff5d95'>;
 
 export type CodecTypes = MariadbTypes;
 export type LaneCodecTypes = CodecTypes;

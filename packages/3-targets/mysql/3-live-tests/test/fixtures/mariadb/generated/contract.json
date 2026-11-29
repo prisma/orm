@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mariadb",
-  "profileHash": "8eb93137a259f4540e030cf788760e6385091309372411df675088d562ce7a07",
+  "profileHash": "24cb44283a4e5ad52d58d5e630844955849310e24a7f8ddc1e3bf7adbaff5d95",
   "roots": {
     "Account": {
       "model": "Account",
@@ -1680,7 +1680,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "6e8a33a70cfc173ca9ca45838ca12ee27a4ffc462a7fce4dc84d8c2d78d979c9"
+    "storageHash": "c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c"
   },
   "requiredCapabilities": {
     "conn": {

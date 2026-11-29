@@ -2,9 +2,9 @@
   "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
-  "profileHash": "cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "storage": {
-    "storageHash": "103bfcd5ba155e67f0ddeda73386902ed2d02739e50a86f46ce85f94ebafbb7b",
+    "storageHash": "9d7dd0bb3294a7273ba8d6aa0efd94bc884d45b2e978438c6d2ac124adf5505b",
     "namespaces": {
       "public": {
         "id": "public",

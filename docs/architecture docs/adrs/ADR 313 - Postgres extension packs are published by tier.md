@@ -27,7 +27,7 @@ Where a Postgres extension's pack is published depends on which of three tiers t
 | --- | --- | --- |
 | A contrib module PostgreSQL marks trusted | one entrypoint group of `@prisma/orm-postgres-contrib`: `/citext/control`, `/citext/runtime`, … | `citext`, `hstore`, `ltree`, `pg_trgm` |
 | Any other contrib module | one entrypoint group of a second package for those modules, created when the first one gets a pack | `postgres_fdw`, `pg_stat_statements` |
-| A third-party extension | a package of its own | `@prisma/orm-extension-pgvector`, `-postgis`, `-paradedb` |
+| A third-party extension | a package of its own | `@prisma/orm-extension-pgvector`, `-postgis` |
 
 Each pack keeps its own internal package under `packages/3-extensions/`; the tier decides only where it reaches npm.
 

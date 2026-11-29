@@ -253,10 +253,10 @@
     }
   },
   "requiredCapabilities": {},
-  "profileHash": "cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "29ae96a1e05ac7e0c184df89ee0e52fdcebbedb1e66fdf13df0ae2aeca0a51a2",
+    "storageHash": "f95025868a43e8add6420b05866185643c363b771d67b3e2b2a06f7a9941353b",
     "namespaces": {
       "public": {
         "id": "public",

@@ -18,11 +18,11 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'83e9738f55e7183422364adec9c39c36340d0bb5d324cbcbd901ef817bc00be8'>;
+  StorageHashBase<'6617d9e21c2f32eafefa62dad3199a05970e5d6d57817ff3d2f94294f90cdfe8'>;
 export type ExecutionHash =
-  ExecutionHashBase<'f48b03fac0b8e69283b2cc06e0276af938e7ebf6e70a9667c2ee8f62ea779acb'>;
+  ExecutionHashBase<'d78cc974880dd8dc1ed2143317e4483ed625da2b22cdee10e322ca67cca9446d'>;
 export type ProfileHash =
-  ProfileHashBase<'33f2ca043d1cb90fc7b22448bc0db1ec781b436d82e5a692ee090d9b8ecb97b7'>;
+  ProfileHashBase<'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "33f2ca043d1cb90fc7b22448bc0db1ec781b436d82e5a692ee090d9b8ecb97b7",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "alice": {
       "model": "Alice",
@@ -307,7 +307,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "52d8dbb9af744aa4c0815d9860933e9803846414d6a49d53c5395e70b245af40"
+    "storageHash": "6b47970494f3f57e37cafbc1314c9b0ea8acd6ed7240a1fe3472f1658d359319"
   },
   "requiredCapabilities": {
     "conn": {

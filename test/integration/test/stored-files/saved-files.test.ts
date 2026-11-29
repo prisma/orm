@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { canonicalizeContractToObject } from '@internal/contract/hashing';
+import type { Contract } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
+import type { ContractSerializer } from '@internal/framework-components/control';
 import { deserializeMongoOps } from '@internal/target-mongo/control';
 import { MysqlContractSerializer } from '@internal/target-mysql/runtime';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -10,20 +13,54 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = join(import.meta.dirname, '../../../..');
 
-const contractReaders: Readonly<Record<string, (json: unknown) => unknown>> = {
-  postgres: (json) => new PostgresContractSerializer().deserializeContract(json),
-  sqlite: (json) => new SqliteContractSerializer().deserializeContract(json),
-  mysql: (json) => new MysqlContractSerializer().deserializeContract(json),
-  mariadb: (json) => new MysqlContractSerializer().deserializeContract(json),
-  mongo: (json) => new MongoContractSerializer().deserializeContract(json),
+interface ContractReader {
+  read(json: unknown): unknown;
+  /** The `contract.json` content `prisma contract emit` writes for the contract read from `json`, without `_generated`. */
+  writeAgain(json: unknown): Record<string, unknown>;
+}
+
+function readerOf<TContract extends Contract>(
+  serializer: ContractSerializer<TContract>,
+): ContractReader {
+  return {
+    read: (json) => serializer.deserializeContract(json),
+    writeAgain: (json) => {
+      const contract = serializer.deserializeContract(json);
+      return canonicalizeContractToObject(contract, {
+        serializeContract: () => serializer.serializeContract(contract),
+        normalizeStorage: serializer.normalizeStorage,
+      });
+    },
+  };
+}
+
+const contractReaders: Readonly<Record<string, ContractReader>> = {
+  postgres: readerOf(new PostgresContractSerializer()),
+  sqlite: readerOf(new SqliteContractSerializer()),
+  mysql: readerOf(new MysqlContractSerializer()),
+  mariadb: readerOf(new MysqlContractSerializer()),
+  mongo: readerOf(new MongoContractSerializer()),
 };
+
+/** The text `prisma contract emit` writes for the contract read from `text`. */
+function writtenAgain(text: string): string | undefined {
+  const json = JSON.parse(text);
+  const reader = contractReaders[String(Reflect.get(Object(json), 'target'))];
+  if (reader === undefined) return undefined;
+  const generated = Reflect.get(Object(json), '_generated');
+  return JSON.stringify(
+    { ...reader.writeAgain(json), ...(generated === undefined ? {} : { _generated: generated }) },
+    null,
+    2,
+  );
+}
 
 const upgrade = 'test/integration/test/upgrade-instructions';
 const snapshotFiles = (hashes: readonly string[]) =>
   hashes.map((hash) => `migrations/snapshots/${hash}/contract.json`);
 const telemetrySnapshots = snapshotFiles([
-  '293361018b39f7c997459413d43e9b68895a39d39cffa42200f831f7e77c717a',
-  '63d3e6e892a4f2d8a1cbd6887aad9111841663597f16f92a1bd5e4f6069785c1',
+  'c362aaaae16293f5176500fddf88b9f7b9e44755cf853f235b682e9a1ccd4eaf',
+  'f8cf5ef0c56e27d5cb0245a1f69c315ae41e90e54e5db7c2ac38eca8f5affd6c',
 ]);
 const telemetrySnapshotsBeforeTheHashScript = snapshotFiles([
   '269d0430c7c70fa502e75feb52d9219c0339daa041c6cc9fb4ecb5ad8d0373b6',
@@ -94,6 +131,10 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     'postgres-app/migrations/snapshots/',
     'mongo-app/src/',
     'mongo-app/migrations/snapshots/',
+    'postgres-emptied-value/src/',
+    'postgres-emptied-value/migrations/snapshots/',
+    'postgres-emptied-value-and-policy/src/',
+    'postgres-emptied-value-and-policy/migrations/snapshots/',
   ].map((dir) => ({
     path: `test/integration/test/release-candidate-projects/fixtures/8.0.0-rc.25/${dir}`,
     why: 'the contracts 8.0.0-rc.25 wrote, kept as it wrote them: this release refuses them until the contract hash script renames their capabilities',
@@ -161,18 +202,62 @@ const mongoOpsFiles = savedFiles('ops.json').filter((file) => {
     : family === 'mongo';
 });
 
+/** Emitted contracts kept as an earlier release wrote them, each with the reason. */
+const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why: string }[] = [
+  {
+    path: 'packages/3-targets/postgres/9-facade/test/fixtures/emitted-before-capabilities-by-version/',
+    why: 'a contract as a release before the capability lists by database version emitted it',
+  },
+  {
+    path: 'packages/9-public/@prisma/orm-better-auth/test/fixtures/release-candidate/',
+    why: 'a contract a release candidate emitted',
+  },
+  {
+    path: 'test/e2e/framework/test/fixtures/release-candidate/',
+    why: 'contracts a release candidate emitted',
+  },
+  {
+    path: 'test/integration/test/date-time-defaults/_fixture-before-canonical-form/',
+    why: 'a contract as a release before the family normal form emitted it',
+  },
+  {
+    path: 'test/integration/test/release-candidate-projects/fixtures/',
+    why: 'projects as release candidates wrote them',
+  },
+];
+
+/** The saved contracts `prisma contract emit` wrote with this release. Snapshots are written by the snapshot store, in another layout. */
+const emittedFiles = contractFiles.filter(
+  (file) =>
+    !file.includes('/snapshots/') &&
+    !writtenByAnEarlierRelease.some(({ path }) => file.startsWith(path)) &&
+    readFileSync(join(repoRoot, file), 'utf8').includes('"_generated"'),
+);
+
 describe('the stored files saved in the repository', () => {
   it(`include ${contractFiles.length} contract.json files, each of which its target reads`, () => {
     const refused = contractFiles.flatMap((file) => {
       const json = readJson(file);
       const target = String(Reflect.get(Object(json), 'target'));
-      const read = contractReaders[target];
+      const reader = contractReaders[target];
       const reason =
-        read === undefined ? `no reader for target "${target}"` : refusalOf(() => read(json));
+        reader === undefined
+          ? `no reader for target "${target}"`
+          : refusalOf(() => reader.read(json));
       return reason === undefined ? [] : [`${file}: ${reason}`];
     });
     expect(refused).toEqual([]);
     expect(contractFiles.length).toBeGreaterThan(300);
+  });
+
+  it(`include ${emittedFiles.length} contract.json files that prisma contract emit wrote with this release, each of which reads and is written again byte for byte`, () => {
+    const emitted = emittedFiles;
+    const changed = emitted.filter((file) => {
+      const text = readFileSync(join(repoRoot, file), 'utf8');
+      return writtenAgain(text) !== text.replace(/\n$/, '');
+    });
+    expect(changed).toEqual([]);
+    expect(emitted.length).toBeGreaterThan(100);
   });
 
   it(`include ${mongoOpsFiles.length} MongoDB ops.json files, each of which the MongoDB reader reads`, () => {

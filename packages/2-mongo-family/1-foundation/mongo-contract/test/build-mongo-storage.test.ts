@@ -43,8 +43,6 @@ describe('buildMongoStorage', () => {
     const entries = storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries;
     expect(storage.storageHash).toBe(
       computeStorageHash({
-        target: 'mongo',
-        targetFamily: 'mongo',
         storage: {
           namespaces: {
             [UNBOUND_NAMESPACE_ID]: {

@@ -20,8 +20,6 @@ const index = (extra: Record<string, unknown> = {}) => ({
 
 const hashOf = (storage: Record<string, unknown>): string =>
   computeStorageHash({
-    target: 'mongo',
-    targetFamily: 'mongo',
     storage,
     normalizeStorage: normalizeMongoStorage,
   });

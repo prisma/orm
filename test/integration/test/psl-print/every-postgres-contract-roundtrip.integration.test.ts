@@ -6,8 +6,6 @@ import arktypeJsonControl from '@internal/extension-arktype-json/control';
 import arktypeJsonPack from '@internal/extension-arktype-json/pack';
 import citextControl from '@internal/extension-citext/control';
 import citextPack from '@internal/extension-citext/pack';
-import paradedbControl from '@internal/extension-paradedb/control';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import postgisControl from '@internal/extension-postgis/control';
@@ -41,7 +39,6 @@ const [slugidDefaultsPack] = slugidExtensions;
 const extensionPacks: ReadonlyMap<string, ExtensionPack> = new Map<string, ExtensionPack>([
   ['arktype-json', { control: arktypeJsonControl, packRef: arktypeJsonPack }],
   ['citext', { control: citextControl, packRef: citextPack }],
-  ['paradedb', { control: paradedbControl, packRef: paradedbPack }],
   ['pgvector', { control: pgvectorControl, packRef: pgvectorPack }],
   ['postgis', { control: postgisControl, packRef: postgisPack }],
   ['supabase', { control: supabasePack, packRef: supabasePack }],

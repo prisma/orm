@@ -52,8 +52,6 @@ const storageBody = {
  * framework would compute for any real Mongo extension.
  */
 export const MONGO_TEST_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: storageBody,
   normalizeStorage: normalizeMongoStorage,
 });

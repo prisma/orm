@@ -23,10 +23,10 @@ import type {
 } from '@internal/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'0b9d23238b60d4cc22403da8f4ba0fe53638b9c3cf125f8e07313fd0494a0520'>;
+  StorageHashBase<'3567bcb0f3158c2ccc8a3fd82744b776f2f3e6096ff70e4f15c5fbfcf07174ed'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'3c0f256359c2936617129e3a93647a6d38c483f6ce0a2bc614ed6a55ea07fb16'>;
+  ProfileHashBase<'7d8bc487e4415b75ecda4a5917110bcc3a748360c860e4e72622188e3b8ae5cc'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -314,14 +314,10 @@ type ContractBase = Omit<
   };
   readonly requiredCapabilities: {
     readonly db: {
-      readonly distinctOn: true;
-      readonly jsonAgg: true;
-      readonly lateral: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly returning: true;
       readonly defaultInInsert: true;
-      readonly enums: true;
+      readonly distinctOn: true;
+      readonly lateral: true;
+      readonly returning: true;
       readonly scalarList: true;
     };
   };

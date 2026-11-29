@@ -231,11 +231,9 @@ withTempDir(({ createTempDir }) => {
           readonly requiredCapabilities: Record<string, Record<string, boolean>>;
           readonly profileHash: string;
         };
-        expect(Object.keys(contract.requiredCapabilities).sort()).toEqual(['postgres', 'sql']);
+        expect(Object.keys(contract.requiredCapabilities).sort()).toEqual(['conn', 'db']);
         expect(contract.profileHash).toBe(
           computeProfileHash({
-            target: contract.target,
-            targetFamily: contract.targetFamily,
             requiredCapabilities: contract.requiredCapabilities,
           }),
         );

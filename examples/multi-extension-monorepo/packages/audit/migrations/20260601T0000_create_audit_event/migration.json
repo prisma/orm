@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "from": null,
-  "to": "a78f4666e0ce078c5ecc67b7b04350c33058008caced8bd6808b2cdc08c43e45",
+  "to": "34384df24e029562d96040ada8f025268c526e7660ce48913cc4683c3e851cb7",
   "providedInvariants": ["audit:create-audit_event-v1"],
   "createdAt": "2026-05-09T04:24:04.431Z",
-  "migrationHash": "4bdc1464d96e02e40ed764adef690b84bc28d071ac2b4416c27da818bc788503"
+  "migrationHash": "c43899abad094ad3794dce6a1f67e419a1dc89777967851ff8cb737ba20e8239"
 }

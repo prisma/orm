@@ -104,8 +104,6 @@ function buildExtensionWithPublicTable(
   });
 
   const hash = computeStorageHash({
-    target: TARGET,
-    targetFamily: TARGET_FAMILY,
     storage: {
       namespaces: { public: { id: 'public', entries: { table: { [tableName]: table } } } },
     },

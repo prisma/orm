@@ -74,7 +74,7 @@ export default definePrismaConfig({
 });
 ```
 
-`prisma/config` is the published `prisma` package re-exporting `definePrismaConfig` from `@prisma/cli-engine`. Contributors working inside this repository import it from `@prisma/cli-engine` directly and the facade from `@internal/mongo/config`; the forms are the same functions. The Prisma 8 CLI does not load `.env` by itself, hence the `dotenv/config` import.
+`prisma/config` is the published `prisma` package re-exporting `definePrismaConfig` from `@prisma/cli-engine`. Inside this repository, the workspace stand-in for the published package, `@repo/prisma-bin`, exports the same `prisma/config`. Most example apps have not been moved to list the stand-in as `prisma` yet, so they still import `definePrismaConfig` from `@prisma/cli-engine`; an example that lists the stand-in as `prisma` imports `prisma/config`. Contributors import the facade from `@internal/mongo/config`; the forms are the same functions. The Prisma 8 CLI does not load `.env` by itself, hence the `dotenv/config` import.
 
 What the project needs around that file:
 

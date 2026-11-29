@@ -30,8 +30,6 @@ describe('PostgresContractSerializer normal form of storage', () => {
   it("covers a restrictive policy's permissive: false in the hash", () => {
     const hashOf = (storage: unknown) =>
       computeStorageHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         storage: blindCast<Record<string, unknown>, 'test storage literal'>(storage),
         normalizeStorage: normalizeSqlStorage,
       });
@@ -54,8 +52,6 @@ describe('PostgresContractSerializer normal form of storage', () => {
 
   it('snapshot verification recomputes the emit-time hash for a restrictive-policy contract', () => {
     const emitHash = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       storage: STORAGE_WITH_RESTRICTIVE_POLICY,
       normalizeStorage: normalizeSqlStorage,
     });
@@ -105,8 +101,6 @@ describe('PostgresContractSerializer normal form of storage', () => {
       },
     };
     const hash = computeStorageHash({
-      target: 'postgres',
-      targetFamily: 'sql',
       storage,
       normalizeStorage: normalizeSqlStorage,
     });
@@ -132,8 +126,6 @@ describe('PostgresContractSerializer normal form of storage', () => {
     const { storageHash: _stored, ...writtenStorage } = written;
     expect(
       computeStorageHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         storage: writtenStorage,
         normalizeStorage: normalizeSqlStorage,
       }),

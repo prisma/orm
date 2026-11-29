@@ -172,8 +172,6 @@ function buildConformanceContract(): SqliteContract {
   const storage = new SqlStorage({
     namespaces,
     storageHash: computeStorageHash({
-      target,
-      targetFamily,
       storage: { namespaces },
       normalizeStorage: normalizeSqlStorage,
     }),
@@ -187,7 +185,7 @@ function buildConformanceContract(): SqliteContract {
     storage,
     requiredCapabilities: {},
     extensions: {},
-    profileHash: computeProfileHash({ target, targetFamily, requiredCapabilities: {} }),
+    profileHash: computeProfileHash({ requiredCapabilities: {} }),
     meta: {},
   };
 }

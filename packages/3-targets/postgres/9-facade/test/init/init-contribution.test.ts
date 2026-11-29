@@ -199,7 +199,7 @@ describe('templates', () => {
   describe('the quick references show the config init writes', () => {
     const configImports = [
       `import { defineConfig as ormConfig, postgres${POSTGRES_NEWEST_VERSION}, postgresDriver } from '@internal/postgres/config';`,
-      "import { definePrismaConfig } from '@prisma/cli-engine';",
+      "import { definePrismaConfig } from 'prisma/config';",
     ].join('\n');
 
     it.each(['psl', 'typescript'] as const)('for a %s starter', (mode) => {

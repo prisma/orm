@@ -89,10 +89,10 @@
   },
   "extensions": {},
   "requiredCapabilities": {},
-  "profileHash": "cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "53e968405c19f65f14de4f132cbe66443167b2d233d1017f19838dbc130e2f24",
+    "storageHash": "3b4ad1a78bfb1b687fc2098682ae1336cc0f6c4acc11424f99330116f6b3587e",
     "namespaces": {
       "public": {
         "id": "public",

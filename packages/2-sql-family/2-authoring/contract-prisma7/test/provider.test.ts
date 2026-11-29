@@ -120,8 +120,6 @@ describe('prisma7Contract', () => {
     ).toEqual({
       requiredCapabilities: context.capabilities,
       profileHash: computeProfileHash({
-        target: 'postgres',
-        targetFamily: 'sql',
         requiredCapabilities: context.capabilities,
       }),
     });

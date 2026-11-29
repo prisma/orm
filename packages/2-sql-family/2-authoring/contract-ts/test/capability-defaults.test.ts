@@ -168,8 +168,8 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
     expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({
-      bare: 'cc89e0dd937941081070a874f13302df24d25676095cd7fc067769de61cccb48',
-      decorated: 'cf0dfd96a1824b25dc3024847c558ffb5fc9d88e1a0aa1b7734cecd18945e97e',
+      bare: 'e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5',
+      decorated: '2aec7248386a0160261cbfd1a4badce789c43a9d53988798c8ec924b7f33c791',
     });
   });
 });

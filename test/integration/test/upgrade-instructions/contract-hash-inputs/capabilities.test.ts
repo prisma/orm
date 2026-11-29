@@ -23,12 +23,8 @@ const POSTGRES_CONTRACT = 'src/prisma/contract.json';
 
 type Matrix = Record<string, Record<string, boolean>>;
 
-function profileHashOf(contract: { target: string; targetFamily: string }, required: Matrix) {
-  return computeProfileHash({
-    target: contract.target,
-    targetFamily: contract.targetFamily,
-    requiredCapabilities: required,
-  });
+function profileHashOf(required: Matrix) {
+  return computeProfileHash({ requiredCapabilities: required });
 }
 
 describe('a PostgreSQL contract that lists interactive transactions under sql', () => {
@@ -51,7 +47,7 @@ describe('a PostgreSQL contract that lists interactive transactions under sql', 
       status: 0,
       conn: { interactiveTransactions: true },
       interactiveTransactionsOfTheDatabase: undefined,
-      profileHash: profileHashOf(contract, contract.requiredCapabilities),
+      profileHash: profileHashOf(contract.requiredCapabilities),
     });
   });
 
@@ -101,21 +97,16 @@ function contractOfTarget(target: string, capabilities: Matrix, required: Matrix
   const { requiredCapabilities: _requiredCapabilities, ...rest } = emitted;
   const { storageHash: _storageHash, ...storage } = emitted.storage;
   const { executionHash: _executionHash, ...execution } = emitted.execution;
-  const targeted = { target, targetFamily: emitted.targetFamily };
   return JSON.stringify(
     {
       ...rest,
       target,
-      profileHash: profileHashOf(targeted, required),
+      profileHash: profileHashOf(required),
       storage: {
         ...storage,
-        storageHash: computeStorageHash({
-          ...targeted,
-          storage,
-          normalizeStorage: normalizeSqlStorage,
-        }),
+        storageHash: computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage }),
       },
-      execution: { ...execution, executionHash: computeExecutionHash({ ...targeted, execution }) },
+      execution: { ...execution, executionHash: computeExecutionHash({ execution }) },
       capabilities,
     },
     null,
@@ -179,7 +170,7 @@ describe.each([
       stderr: '',
       capabilities: undefined,
       requiredCapabilities: required,
-      profileHash: profileHashOf(contract, required),
+      profileHash: profileHashOf(required),
     });
   });
 });

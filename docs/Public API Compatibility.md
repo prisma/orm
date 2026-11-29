@@ -7,11 +7,13 @@ CI checks every pull request for changes that would break code written against t
 | What you see fail | Job | What it checks |
 | --- | --- | --- |
 | [`api.txt` is out of date](#apitxt-is-out-of-date) | `Lint` (`pnpm api:check`) | Each published package's committed `api.txt` matches the build |
+| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input, a type parameter or pending |
 | [The description does not name a change](#the-description-does-not-name-a-change) | `API changes named` | A pull request that changes an `api.txt` names each changed export in its description, with a reason |
 | [A break against the last release](#a-break-against-the-last-release) | `API compatibility` (`pnpm api:compat`) | Code written against the last release still compiles against the build |
 | [The last release's example apps fail](#the-last-releases-example-apps-fail) | `API compatibility` (`pnpm api:compat:examples`) | The example apps, as they were at the last release, compile against the build |
+| [An error code is no longer in the published code](#an-error-code-is-no-longer-in-the-published-code) | `API compatibility` (`pnpm api:compat:error-codes`) | Every error code that appears in the last release's published code still appears in the build's |
 
-Each of them fails the job. The last release is the newest release tag at or below the version in the root `package.json` of the branch your pull request merges into, not whatever the registry tags as `latest`. Each package is compared with its version at that release's tag, read from its `package.json` there. From release 8.0 a package's version can differ from the root version: at tag `v8.0.1` an Early Access package is `8.0.1-ea.0`, and ParadeDB keeps a version of its own. The report names the package's version beside it where it differs. A break is allowed only when you [record it](#recording-a-break-you-mean) as deliberate. A check that could not compare at all, for example because the registry was unreachable, also fails.
+Each of them fails the job. The last release is the newest release tag at or below the version in the root `package.json` of the branch your pull request merges into, not whatever the registry tags as `latest`. Each package is compared with its version at that release's tag, read from its `package.json` there. From release 8.0 a package's version can differ from the root version: at tag `v8.0.1` an Early Access package is `8.0.1-ea.0`. The report names the package's version beside it where it differs. A break is allowed only when you [record it](#recording-a-break-you-mean) as deliberate. A check that could not compare at all, for example because the registry was unreachable, also fails.
 
 ## `api.txt` is out of date
 
@@ -160,6 +162,37 @@ Keep the `typeof` annotation on a constant. Without it, TypeScript writes out th
 
 A level on a member, such as a method named `preview_run` on a class, is not read: the member is checked like its class. Its break is permitted, so record it as `allowed`.
 
+## Sets of values
+
+An exported type that lists the values of something is a set of values: a union of error codes, a union of objects told apart by a literal `kind`, or a property whose type is written as such a union. Each set is one of four kinds:
+
+- **Open:** we may add a value in any 8.x release. Its type carries a catch-all member, so a user's `never` exhaustiveness check does not compile and a new value falls to their default branch.
+- **Closed:** it changes only in a major version.
+- **Input:** users only pass its values to us, such as an option or a codec's `jsonType`. Adding a value never breaks them, and a catch-all member would remove their spelling check, so it stays a plain union.
+- **Type parameter:** it keys other types, such as the built-in kinds that key a contract view's entries. It stays a plain union.
+
+Which way the values flow decides the kind. A set users receive from us and may switch over is open or closed: error and refusal codes are open, and so is any set an extension can add to.
+
+The catch-all member of an open set:
+
+- A union of strings gets `(string & {})`, which keeps the named values in editor completion.
+- A union of codes under a prefix gets a template with an unbounded placeholder, such as `` (`MIGRATION.${string}` & {}) ``.
+- A union of numbers gets `(number & {})`.
+- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working.
+
+Limits of the object sentinel:
+
+- It carries only the members every kind has, such as `key`, so code that reads them still compiles.
+- It suits a union users only receive. On a union users also pass in, it lets them pass a value that cannot exist.
+- It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
+- Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
+
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of four statuses: `closed`, `input`, `type-parameter` or `pending`.
+
+- `pending` is allowed only for a set in the framework domain (`packages/1-framework`) while we agree whether this work may change it. It carries the status we recommend in `recommended`.
+- `pending` fails once the root `package.json` version is not a prerelease, so release 8.0, which is published as `8.0.1`, cannot be cut with one.
+- The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
+
 ## Recording a break you mean
 
 A deliberate break needs a reason a user would accept, and the release notes must name it.
@@ -201,6 +234,34 @@ The apps' type tests assert exact types, so they also fail on a change that is s
 
 A record matches one error by app, file, line, code and message. Unlike a break record it has no fingerprint, so it keeps matching while the error's place and text stay the same. If the message changes, the record matches nothing, which fails the job, and the job prints a new record to replace it.
 
+## An error code is no longer in the published code
+
+Users match on error codes such as `ORM.ARGUMENT_INVALID`, so a code that disappears breaks their handling of it without any compile error. `pnpm api:compat:error-codes` collects the codes written as text in the JavaScript of each package's `dist` folder: for the last release, from its tarballs on the registry, and for your build, from each package folder. A code that appears in the release's published code and not in your build's fails the job:
+
+```text
+api:compat:error-codes: 421 error codes appear in the published code of the last release 8.1.0, and 420 in this build's; a code that no longer appears fails unless recorded in packages/9-public/removed-error-codes.json
+  no longer appears  DRIVER.PREPARE_FAILED (@prisma/orm-family-sql)
+    to record it: {"code":"DRIVER.PREPARE_FAILED","lastRelease":"8.1.0","replacedBy":null,"reason":"…"}
+```
+
+The check finds a code wherever its text appears, which includes places that only compare a code, such as a `case 'MIGRATION.REF_NOT_RESOLVABLE':` in the command-line tool. So if you delete the place that raises a code while a comparison with it remains, the check still passes. Codes form one space across all packages, so a code that moves from one package to another passes too.
+
+Within a major version, removing or renaming a code is a breaking change, which the [compatibility policy](oss/versioning.md#what-stays-compatible) does not allow. If you did not mean to remove the code, put it back. The record exists for a deliberate break, as `api-breaks.json` does: before release 8.0.0, or in a new major version. To record one, copy the printed record into `packages/9-public/removed-error-codes.json`, a JSON array, and replace the `…` in `reason` with why. Set `replacedBy` to the code that takes its place, or leave it `null` when no code replaces it. Name the code in your description's `## API changes` section, as the `API changes named` job requires, and in the release notes.
+
+A record fails the job when:
+
+- the build's published code still contains its code;
+- the last release's published code does not contain its code;
+- its `replacedBy` names a code that does not appear in the build's published code;
+- another record is for the same code;
+- its `lastRelease` is later than the last release.
+
+A record made against an earlier release no longer applies; the job lists it as removable, and you delete it.
+
+When `packages/9-public/removed-packages.json` records a package as removed, the job does not read that package's codes, so they need no records of their own. A code that another package still contains is checked as usual.
+
+To run it yourself, run `pnpm build`, then `pnpm api:compat:error-codes`. It downloads one tarball per package, and needs no install.
+
 ## What the checks do not see
 
-The checks compare declarations, so a reviewer is the only check for behaviour: runtime results, error codes, command output and file formats. They also miss a break inside an undecided comparison, a result type no example app uses, and a few kinds of type change. The full list is in the decision record, under "What the checks do not see".
+The checks compare declarations, and which error codes appear in the published code, so a reviewer is the only check for other behaviour: runtime results, which failure raises which code, command output and file formats. They also miss a break inside an undecided comparison, a result type no example app uses, and a few kinds of type change. The full list is in the decision record, under "What the checks do not see".

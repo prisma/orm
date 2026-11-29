@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Gives every stored contract hash in a project the value this release computes. A contract's storage, profile and execution hashes used to cover a stand-in contract: the section, plus `schemaVersion: "1"` and blank `profileHash`, `roots`, `domain`, `extensions`, `meta` and `capabilities`. They now cover only the target, the family and their own section. The canonicalization also used to leave out every `false`, empty list and empty object outside a list of kept paths; it now leaves out no value except the defaults each family names in its storage, so a value such as a restrictive policy's `permissive: false`, which the file kept and the hash left out, is now in the hash. Each family also orders the storage lists whose order has no meaning, by name and then by content: a SQL table's checks, foreign keys, indexes and uniques, and a MongoDB collection's indexes. So two contracts that list them in another order now have one storage hash.
+ * Gives every stored contract hash in a project the value this release computes. A contract's storage, profile and execution hashes used to cover a stand-in contract: the section, plus `schemaVersion: "1"` and blank `profileHash`, `roots`, `domain`, `extensions`, `meta` and `capabilities`. They now cover only their own section: `{ storage }`, `{ requiredCapabilities }` (the capabilities that are on) and `{ execution }`, without the target or the family. The canonicalization also used to leave out every `false`, empty list and empty object outside a list of kept paths; it now leaves out no value except the defaults each family names in its storage, so a value such as a restrictive policy's `permissive: false`, which the file kept and the hash left out, is now in the hash. Each family also orders the storage lists whose order has no meaning, by name and then by content: a SQL table's checks, foreign keys, indexes and uniques, and a MongoDB collection's indexes. So two contracts that list them in another order now have one storage hash.
  *
  * It also gives every contract the name and the keys this release reads for the capabilities it requires. A contract stored them as `capabilities`, each key in the namespace of its vocabulary: `sql.` for a key the SQL targets share and `postgres.` for PostgreSQL's own. It now stores them as `requiredCapabilities`, each key in the namespace of who provides it: `conn.interactiveTransactions` for the connection, and `db.` for every other key, which the database provides. A PostgreSQL contract also loses the nine keys the release candidates wrote that nothing reads: `postgres.jsonAgg`, `postgres.lateral`, `postgres.limit`, `postgres.orderBy`, `postgres.returning`, `postgres.paradedb/bm25`, `postgres.pgvector.cosine`, `postgres.postgis.geometry` and `sql.enums`; and any contract loses the keys in a namespace other than `sql` and `postgres`, such as one an extension declared, which nothing reads either. The profile hash then covers the renamed list. In `contract.d.ts` the script renames the type of the list too, when it finds it just before `extensions`. A snapshot cannot be emitted again, so this script is the only thing that rewrites one; this release refuses a contract that still has `capabilities`.
  *
@@ -282,6 +282,17 @@ function withoutNamespaceKinds(storage: JsonRecord): JsonRecord {
   return { ...storage, namespaces: stripped };
 }
 
+/** The capabilities the new rule's profile hash covers: a flag that is `false` means the same as an absent one. */
+function capabilitiesThatAreOn(capabilities: JsonRecord): JsonRecord {
+  const on: JsonRecord = {};
+  for (const [namespace, flags] of Object.entries(capabilities)) {
+    if (!isRecord(flags)) continue;
+    const kept = without(flags, (_flag, value) => value !== true);
+    if (Object.keys(kept).length > 0) defineOwn(on, namespace, kept);
+  }
+  return on;
+}
+
 /** The capabilities the old rule's profile hash covered: none for SQL, the contract's own for MongoDB. */
 function oldProfileCapabilities(contract: ContractSections): JsonRecord {
   return contract.family === 'sql' ? {} : contract.storedCapabilities;
@@ -321,6 +332,53 @@ function oldHash(contract: ContractSections, section: JsonRecord, hooks: Hooks):
     if (value !== undefined) ordered[key] = value;
   }
   return sha256(JSON.stringify(ordered, null, 2));
+}
+
+/**
+ * The required fields of the PostgreSQL entity kinds that can hold a `false`, `[]` or `{}`: a policy's `roles` and `permissive`, and a native enum's `members`. The earlier release's PostgreSQL serializer kept every required field of an entity kind in the file, and its hash left them out like any other such value.
+ */
+const WRITTEN_BUT_NOT_HASHED: readonly PathPattern[] = [
+  ['storage', 'namespaces', '*', 'entries', 'policy', '*', ['roles', 'permissive']],
+  ['storage', 'namespaces', '*', 'entries', 'native_enum', '*', 'members'],
+];
+
+function isWrittenButNotHashed(path: readonly string[]): boolean {
+  return WRITTEN_BUT_NOT_HASHED.some((pattern) => matchesPath(path, pattern));
+}
+
+/**
+ * The old rule as the earlier release applied it when it wrote a file. It left out each `false`, `[]` and `{}` once, so a value that held only such values, such as an index's `options: { fastupdate: false }`, was hashed and written as `{}`. Read back, the old rule leaves that `{}` out too, which gives another hash; the hash the release stored is the one of the section as written, without the fields it wrote but did not hash.
+ */
+function oldHashAsWritten(contract: ContractSections, section: JsonRecord, hooks: Hooks): string {
+  const sectionKeys = Object.keys(section);
+  return oldHash(contract, section, {
+    ...hooks,
+    preserveEmpty: (path) =>
+      (sectionKeys.includes(path[0] ?? '') && !isWrittenButNotHashed(path)) ||
+      (hooks.preserveEmpty?.(path) ?? false),
+  });
+}
+
+/**
+ * The old hash of each kind the contract stores: by the old rule, or by the old rule as the earlier release applied it when it wrote the file. A snapshot named by its storage hash as written keeps that name until the script renames its directory, after it has rewritten the stored hash, so a run that stopped in between is finished by the next.
+ */
+function storedOldHashes(
+  sections: ContractSections,
+  stored: StoredHashes,
+  snapshotHash: string | undefined,
+): HashSet {
+  const profileSection = { capabilities: oldProfileCapabilities(sections) };
+  const byRule = contractHashes(sections, oldHash, profileSection);
+  const asWritten = contractHashes(sections, oldHashAsWritten, profileSection);
+  const hashes: { [kind in HashKind]?: string } = {};
+  for (const kind of ['storage', 'profile', 'execution'] as const) {
+    const isAsWritten =
+      (stored[kind] !== byRule[kind] && stored[kind] === asWritten[kind]) ||
+      (kind === 'storage' && snapshotHash !== undefined && snapshotHash === asWritten[kind]);
+    const hash = isAsWritten ? asWritten[kind] : byRule[kind];
+    if (hash !== undefined) hashes[kind] = hash;
+  }
+  return hashes;
 }
 
 // ---------------------------------------------------------------------------
@@ -556,14 +614,27 @@ const NEW_NORMAL_STORAGE: Record<Family, Normalize> = {
   mongo: normalStorageWith(mongoEntries),
 };
 
-/** The hash rule from this release: the target, the family and the section, with no value left out but the defaults the family names in its storage. The profile hash covers the contract's own required capabilities in every family. */
+/** The hash rule from this release: the section alone, under its own key, with no value left out but the defaults the family names in its storage. The profile hash covers the contract's own required capabilities that are on, in every family. */
 function newHash(contract: ContractSections, section: JsonRecord): string {
   const storage = section['storage'];
   const normal = isRecord(storage)
     ? { ...section, storage: NEW_NORMAL_STORAGE[contract.family](storage) }
     : section;
-  const input = { targetFamily: contract.family, target: contract.target, ...normal };
-  return sha256(JSON.stringify(sortKeys(input), null, 2));
+  return sha256(JSON.stringify(sortKeys(normal), null, 2));
+}
+
+/**
+ * The new storage hash of the contract as the earlier release wrote it from the same source: each `false`, `[]` and `{}` it left out once, but the ones it kept. Databases that release migrated were built from that contract, so this is the hash they are at.
+ */
+function newStorageHashAsTheEarlierReleaseWrote(contract: ContractSections): string {
+  const preserveEmpty = PRESERVE_EMPTY[contract.family];
+  const written = omitDefaults(
+    { storage: contract.storage },
+    [],
+    (path) => isWrittenButNotHashed(path) || preserveEmpty(path),
+  );
+  const storage = isRecord(written) && isRecord(written['storage']) ? written['storage'] : {};
+  return newHash(contract, { storage: withoutNamespaceKinds(storage) });
 }
 
 function contractHashes(
@@ -1118,6 +1189,8 @@ interface ContractPlan {
   readonly oldHashes: HashSet;
   readonly newHashes: HashSet;
   readonly snapshotHash: string | undefined;
+  /** The new storage hash of the contract the earlier release wrote from the same source. */
+  readonly earlierReleaseStorageHash: string;
   /** The hash a MongoDB snapshot is named by when an earlier upgrade step rewrote its content and kept the hash. */
   readonly keptStorageHash: string | undefined;
 }
@@ -1205,14 +1278,12 @@ function planContract(
     checks.stops.push(`${shown}: ${sections}`);
     return undefined;
   }
-  const oldHashes = contractHashes(sections, oldHash, {
-    capabilities: oldProfileCapabilities(sections),
-  });
-  const newHashes = contractHashes(sections, newHash, {
-    requiredCapabilities: sections.requiredCapabilities,
-  });
   const stored = storedHashes(file.value);
   const snapshotHash = snapshotDirectoryHash(file.path);
+  const oldHashes = storedOldHashes(sections, stored, snapshotHash);
+  const newHashes = contractHashes(sections, newHash, {
+    requiredCapabilities: capabilitiesThatAreOn(sections.requiredCapabilities),
+  });
   const kept = keptStorageHash(
     sections.family,
     snapshotHash,
@@ -1257,7 +1328,28 @@ function planContract(
     return undefined;
   }
   if (stale.length > 0) checks.notes.push(`${shown} (${stale.join(' and ')})`);
-  return { file, sections, oldHashes, newHashes, snapshotHash, keptStorageHash: kept };
+  return {
+    file,
+    sections,
+    oldHashes,
+    newHashes,
+    snapshotHash,
+    earlierReleaseStorageHash: newStorageHashAsTheEarlierReleaseWrote(sections),
+    keptStorageHash: kept,
+  };
+}
+
+/**
+ * Whether `prisma contract emit` wrote the contract with this release: it is not a snapshot, it has the `_generated` block that `prisma contract emit` writes, and it stores the new hash its content gives, not the old one. Its old hash is the one the earlier release computed for the same source. When the source holds a value the earlier release left out, its new hash differs from the new hash of the contract that release wrote, which is the one migrations and databases are at, whether or not a snapshot of it is left.
+ */
+function isEmittedByThisRelease(plan: ContractPlan, kind: HashKind): boolean {
+  const to = plan.newHashes[kind];
+  return (
+    plan.snapshotHash === undefined &&
+    Object.hasOwn(plan.file.value, '_generated') &&
+    to !== plan.oldHashes[kind] &&
+    storedHashes(plan.file.value)[kind] === to
+  );
 }
 
 /** Every storage hash a migration's `from` or `to`, a ref, or a snapshot's directory name or stored hash names. */
@@ -1408,6 +1500,8 @@ interface Plan {
   readonly removals: string[];
   readonly notes: string[];
   readonly kept: string[];
+  /** Contracts `prisma contract emit` wrote with this release before the script ran, whose old hash a snapshot maps to another new hash. */
+  readonly emitted: string[];
   readonly merged: string[];
   /** Old snapshot directories removed because `prisma contract emit` already wrote their contract under its new storage hash. */
   readonly superseded: string[];
@@ -1445,16 +1539,28 @@ function main(args: readonly string[]): number {
   }
   const hashes = new HashMap();
   const kept: string[] = [];
+  const emittedFirst: { plan: ContractPlan; from: string; to: string }[] = [];
   for (const plan of contracts) {
     for (const kind of ['storage', 'profile', 'execution'] as const) {
       const from = plan.oldHashes[kind];
       const to = plan.newHashes[kind];
-      if (from !== undefined && to !== undefined) hashes.add(kind, from, to, stops);
+      if (from === undefined || to === undefined) continue;
+      if (!isEmittedByThisRelease(plan, kind)) hashes.add(kind, from, to, stops);
+      else if (kind === 'storage') emittedFirst.push({ plan, from, to });
     }
     const to = plan.newHashes.storage;
     if (plan.keptStorageHash === undefined || to === undefined) continue;
     hashes.add('storage', plan.keptStorageHash, to, stops);
     kept.push(`${shown(plan.file.path)} (${plan.keptStorageHash} -> ${to})`);
+  }
+  const emitted: string[] = [];
+  for (const { plan, from, to } of emittedFirst) {
+    const known = hashes.all.get(from);
+    const databases = known ?? plan.earlierReleaseStorageHash;
+    if (known === undefined) hashes.add('storage', from, databases, stops);
+    hashes.newValues.add(to);
+    if (databases !== to)
+      emitted.push(`${shown(plan.file.path)} (${to}; without the value, ${databases})`);
   }
   if (stops.length > 0) return refuse(stops);
 
@@ -1464,6 +1570,7 @@ function main(args: readonly string[]): number {
     removals: [],
     notes: checks.notes,
     kept,
+    emitted,
     merged: [],
     superseded: [],
     renamedCapabilities: [],
@@ -1753,6 +1860,11 @@ function report(
     lines.push(
       'MongoDB snapshots whose content an earlier upgrade step rewrote without changing their storage hash. They now have the storage hash their content gives, and so does every file that names them:',
       ...plan.kept.map((note) => `  ${note}`),
+    );
+  if (plan.emitted.length > 0)
+    lines.push(
+      'Contracts `prisma contract emit` already wrote with this release, left as they are. The contract source holds a value the earlier release left out of `contract.json`, so the databases were built without it. Each line gives the emitted storage hash, then the new storage hash of the contract without the value, which every migration, ref and snapshot that named the old hash now names. The upgrade instructions say what to do, under "When the emitted contract gets a different storage hash":',
+      ...plan.emitted.map((note) => `  ${note}`),
     );
   if (plan.notes.length > 0)
     lines.push(

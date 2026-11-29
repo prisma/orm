@@ -8,12 +8,12 @@ import {
   primaryKey,
   sql,
 } from '@prisma/orm-mysql/migration';
-import type { Contract as End } from '../../snapshots/830c1f9f99482cc314ddb14721e47c4de93723363e9ac7bab71519db37917560/contract';
-import endContract from '../../snapshots/830c1f9f99482cc314ddb14721e47c4de93723363e9ac7bab71519db37917560/contract.json' with {
+import type { Contract as End } from '../../snapshots/51b96fc3f3cec922ebb38d9868ec0ff63b9dbe3c6339193b8edd3c329266019f/contract';
+import endContract from '../../snapshots/51b96fc3f3cec922ebb38d9868ec0ff63b9dbe3c6339193b8edd3c329266019f/contract.json' with {
   type: 'json',
 };
-import type { Contract as Start } from '../../snapshots/4820625c0b0682fb9498c8ddb6fae0972c9d995485a3224ab19503bccd614085/contract';
-import startContract from '../../snapshots/4820625c0b0682fb9498c8ddb6fae0972c9d995485a3224ab19503bccd614085/contract.json' with {
+import type { Contract as Start } from '../../snapshots/747829400a56bd19d6adad66b1c6fef0593f650b96a9198e024ae8e97416092b/contract';
+import startContract from '../../snapshots/747829400a56bd19d6adad66b1c6fef0593f650b96a9198e024ae8e97416092b/contract.json' with {
   type: 'json',
 };
 

@@ -5,22 +5,21 @@
 
 ## At a glance
 
-A contract's storage hash is the SHA-256 of a text built from three things: the target, the family and the `storage` section. Two owners build that text. The family puts `storage` into its normal form, and the framework sorts the keys and prints the result.
+**The decision: each database family puts its part of a contract into one normal form, leaving out only the defaults it names, and the framework only sorts and encodes the result.** A contract's storage hash is the SHA-256 of a text built from its `storage` section alone. This record says how that text is built, and who owns each step.
 
-Take this `storage` of a PostgreSQL contract, written as plain JSON:
+In `storage`, each namespace (a PostgreSQL schema, for example) has an `entries` object keyed by the kind of entry, such as `table`, and each kind holds its entries by name. Take this `storage` of a PostgreSQL contract, as the SQL family's authoring code builds it, before it adds the storage hash and writes the contract:
 
 ```json
 {
   "namespaces": {
     "public": {
       "id": "public",
-      "kind": "postgres-schema",
       "entries": {
         "table": {
           "post": {
             "columns": {
               "id": { "dataType": "pg/int4", "codecId": "pg/int4@1", "nullable": false, "many": false },
-              "title": { "dataType": "pg/text", "codecId": "pg/text@1", "nullable": false }
+              "title": { "dataType": "pg/text", "codecId": "pg/text@1", "nullable": false, "many": false }
             },
             "uniques": [],
             "indexes": [
@@ -90,105 +89,101 @@ The text that is hashed:
         "id": "public"
       }
     }
-  },
-  "target": "postgres",
-  "targetFamily": "sql"
+  }
 }
 ```
 
-Its SHA-256, the storage hash, is `3ef79977a23b8d2e85d96a9cea92d84254c32dab74f1bc282daa13a5affb050d`.
+Its SHA-256, the storage hash, is `bf6a6ad7ab8cac59472414a963184835e65f2f4d15a951f282e86781d5f04aa9`.
 
-The SQL family left out the column's `"many": false`, because the family defines an absent `many` to mean the same. It kept `"fastupdate": false`, because that value belongs to the index type and the family does not know what it means. It also kept `"unique": false`, `"uniques": []` and `"foreignKeys": []`, which it does not name as defaults. The framework removed the namespace's `kind`, sorted every key, and printed the result with a two-space indent. The text has no trailing newline.
+Two owners turned the first into the second:
+
+- **The SQL family put `storage` into its normal form.** It left out each column's `"many": false`, because the family defines an absent `many` to mean the same. It kept `"fastupdate": false`: that value belongs to the GIN index type, and the family does not know what it means. It also kept `"unique": false`, `"uniques": []` and `"foreignKeys": []`, which it does not name as defaults.
+- **The framework sorted every key and printed the result** with a two-space indent and no trailing newline.
 
 ## Decision
 
-Canonicalization is split between two owners.
+**A family owns the normal form of its own content; the framework only sorts and encodes.**
 
-- **The framework sorts and encodes.** It does not know what any field means. It reorders no list, and it leaves out no value except the two below.
-- **Each family owns the normal form of its own content.** A family supplies one function, `normalizeStorage`, which leaves out the fields that family defines as defaults and orders the lists whose order means nothing to the database.
+- Each family supplies one function, `normalizeStorage`. It leaves out the fields the family defines as defaults, orders the lists whose order means nothing to the database, and keeps everything else as given.
+- The framework does not know what any field means. It reorders no list and leaves out no value, apart from each namespace's `kind` (below).
+- The family's function is applied both when a contract is written and whenever its storage hash is computed or checked. So `contract.json` holds the normal form, and the hash covers what the written `storage` holds.
 
-The framework applies the family's function to `storage` both when it writes a contract and when it computes or checks a storage hash. A value is therefore in the hash input exactly when it is in the written `storage`, with two exceptions that hold in every family: the section's own `storageHash`, and each namespace's `kind` ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). Both are written in the file and are not hashed.
-
-Which sections each hash covers, and the rule that none of this changes within a major version, are in ADR 332. This record says how a section becomes the text that is hashed and the file that is written.
+Which sections each hash covers, and the rule that none of this changes within a major version, are in [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
 
 ## Why
 
-Prisma records the hashes in a project's files and in its databases, and compares them to decide whether a database matches a contract and whether two migrations connect. Two properties follow.
+The same contract must always give the same text, whether it was written in TypeScript or in the Prisma schema language, on any machine. And two contracts that mean different things must never give the same text. Both depend on getting defaults right, and a value's shape does not say whether it is a default.
 
-- **The same contract must always give the same text.** A contract written in TypeScript and the same contract written in the Prisma schema language must hash the same, on any machine. That needs a fixed key order, a fixed encoding and one form for every default.
-- **Two contracts that require different databases must never give the same text,** and a written contract must hold every value its author wrote whose absence would mean something else.
+`false` on a column's `many` means "not a list", which is also what an absent `many` means: leaving it out loses nothing. `false` in a PostgreSQL index's options, as in `{ "fastupdate": false }`, is a setting the user chose; an absent `fastupdate` means the server's default, `true`. A rule that left out every `false` and empty value, without knowing which is which, gets the second case wrong:
 
-A value's shape does not say whether it is a default. `false` on a column's `many` means "not a list", which is also what an absent `many` means. `false` inside a PostgreSQL index's options, as in `{ "fastupdate": false }`, is a setting the user chose. Only the family knows the first, and only the user knows the second. So a value may be left out only by the owner who knows that the absent field and the value mean the same, and that owner names the field.
+- the index's options are written as `{}`, so the user's setting is lost from the file and the database;
+- a MongoDB partial filter `{ "isAdmin": false }` becomes `{}`, a filter that matches every document;
+- two column types whose parameters differ only by such a value share a storage hash.
 
-## The rules
+Only the family knows what its own absent fields mean, so only the family leaves fields out, and it names each one. Data the family carries but does not own, such as a column type's parameters (a codec's) or an index type's options (a target's or an extension's), is kept exactly as written. The cost of that is accepted: two ways of writing the same setting there, such as no options and `{ "fastupdate": true }`, give two storage hashes, so a user who switches between them gets a migration that changes no setting. For an index whose name is derived from its content ([ADR 234](ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md)), that migration renames or rebuilds the index. It never makes two different contracts share a hash.
 
-### What the framework does
+## The computation
 
-- **Keys.** Every object's keys are sorted by UTF-16 code unit, at every depth, and printed in that order. The one exception is keys that are array indexes (a non-negative integer in its shortest form, below 2³² − 1, such as `"0"` or `"10"`): they come first, in ascending numeric order, as JavaScript orders an object's keys. A table named `2024` or a column named `1` has such a key.
-- **Arrays.** Every array keeps the order it is given in.
-- **The two fields left out.** Before hashing `storage`, each caller removes the section's `storageHash`, and the framework removes each namespace's `kind`. `computeStorageHash` takes the storage without its `storageHash`.
-- **Encoding.** The result is printed by `JSON.stringify` with a two-space indent. Numbers, booleans, `null` and string escapes are as `JSON.stringify` prints them. The indent is part of the rule: the same JSON printed without it has a different hash.
-- **Hash.** SHA-256 of that text as UTF-8, written as lowercase hexadecimal with no prefix. Nothing in a hash names the rules that produced it; [ADR 234](ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md) gives the same reasoning for wire names.
+To compute a storage hash:
 
-A hash is computed from parsed sections, never from the bytes of a file. A check of a stored contract parses the file, removes `storage.storageHash`, and hashes the section again.
+1. Take the `storage` section and remove its `storageHash`, since a hash cannot cover itself.
+2. Remove each namespace's `kind`, such as `postgres-schema`. The file holds it, but the contract the authoring code builds and hashes does not carry it, so a hash of the file must leave it out to match. Within a target, the namespace's `id` decides it.
+3. Apply the family's `normalizeStorage`.
+4. Put the result under its key: `{ storage }`. The key keeps the hash of an empty `storage` apart from that of an empty `requiredCapabilities` or `execution`; the target and the family are not in the input ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why).
+5. Sort every key by UTF-16 code unit, at every depth. Keys that are array indexes (a non-negative integer below 2³² − 1 in its shortest form, such as `"10"` but not `"01"`) come first, in numeric order, as JavaScript orders them: `{ "b": 1, "10": 2, "2": 3 }` prints as `"2"`, `"10"`, `"b"`. Arrays keep their order.
+6. Print it with `JSON.stringify(value, null, 2)`. The indent is part of the rule.
+7. Take the SHA-256 of that text as UTF-8, in lowercase hexadecimal.
 
-### What a family does
+The profile hash follows steps 4 to 7 with `requiredCapabilities` in place of `storage`, leaving out each capability flag that is off; the execution hash does the same with `execution`, after removing its own `executionHash`. A hash is always computed from the sections, never from a file's bytes.
 
-In `storage`, each namespace has an `entries` object keyed by the kind of entry (`table`, `collection`, `valueObject`, `valueSet`, and kinds a target or an extension pack adds), and each kind holds its entries by name. A value object is a structured type stored inside a row or document; a value set is a named list of allowed values, such as an enum's.
+`normalizeStorage` receives each namespace's `kind` when the contract is written, and not when the hash is computed, so it must not depend on `kind`. It must not change its input, and applying it to its own output must change nothing, because it runs again on the parsed file whenever the hash is checked. A target uses its family's function.
 
-A family's normal form does two things to `storage`.
+## What each family leaves out
 
-**It leaves out the family's own defaults.** A family leaves out a field only where the family itself defines the absent field and the value to mean the same, and it names each such field.
+Each family names its defaults here. In `storage`, a namespace holds its entries by kind (`table`, `collection`, `valueObject`, `valueSet` and kinds a target or extension adds); a value object is a structured type stored inside a row or document; a value set is a named list of allowed values, such as an enum's; `typeParams` are a type's parameters, such as a `varchar`'s length; `storage.types` holds named column types.
 
-| Family | Left out |
+| SQL family | MongoDB family |
 | --- | --- |
-| SQL | `many: false` on a column or on a value object's field; a table's empty `checks`; an index's empty `columns` or empty `options`; a foreign key's `index` of `true` or `false` (a flag the family reads as absent; an `index` object is kept), and its `onDelete` or `onUpdate` of `noAction`; an empty `typeParams` on a column, on a value object field's type, on a member of its union type, or on an entry of `storage.types`; an empty map of entries of a kind other than `table` |
-| MongoDB | a collection's empty `indexes`; an index's `unique` or `sparse` of `false`; a collation's `caseLevel` or `numericOrdering` of `false`; an empty `required` or `properties` anywhere in a collection validator's `jsonSchema`, including its sub-schemas; `many: false` on a value object's field; an empty `typeParams` on a value object field's type or on a member of its union type; an empty map of entries of a kind other than `collection` |
+| `many: false` on a column or a value object's field | `many: false` on a value object's field |
+| An empty `typeParams` on a column, a value object field's type or one member of its union, or an entry of `storage.types` | An empty `typeParams` on a value object field's type or one member of its union |
+| A table's empty `checks`; an index's empty `columns` or empty `options` | A collection's empty `indexes`; an index's `unique` or `sparse` of `false` |
+| A foreign key's `onDelete` or `onUpdate` of `noAction` | A collation's `caseLevel` or `numericOrdering` of `false` |
+| An empty map of entries of any kind other than `table` | An empty map of entries of any kind other than `collection` |
+| A foreign key's obsolete `index` flag, `true` or `false`, which releases of Prisma 8's predecessor project wrote and the family reads as absent | An empty `required` or `properties` keyword anywhere in a collection validator's `jsonSchema`, including its sub-schemas; a field of that name inside `properties` is kept |
 
-`nullable` is always written ([ADR 172](ADR%20172%20-%20Contract%20domain-storage%20separation.md)). A MongoDB collation's `backwards` and `normalization` are always kept, because the server's default for them depends on the locale.
+`nullable` is always written. A MongoDB collation's `backwards` and `normalization` are always kept, because the server's default for them depends on the locale.
 
-**It orders the lists whose order means nothing to the database.** The SQL family orders a table's `checks`, `foreignKeys`, `indexes` and `uniques`; the MongoDB family orders a collection's `indexes`. Both order them the same way: by `name`, compared by UTF-16 code unit, with a missing name read as the empty string, so unnamed entries come first; entries with equal names are then ordered by their content, printed as compact JSON with sorted keys (with the same rule for keys that are array indexes) and compared the same way. Reordering these lists in the contract source changes no hash. Lists whose order has meaning keep it: the columns of a composite key, the keys of a MongoDB index, the members of a value set.
+Each family also sorts the lists whose order means nothing: a SQL table's `checks`, `foreignKeys`, `indexes` and `uniques`, and a MongoDB collection's `indexes`. They are sorted after the defaults are left out, by `name` (an entry with none counts as the empty string), then by content printed as compact JSON with sorted keys. So `[{ "name": "b_idx" }, { "columns": ["x"] }, { "name": "a_idx" }]` is hashed as the unnamed index, then `a_idx`, then `b_idx`. Lists whose order has meaning keep it: a composite key's columns, a MongoDB index's keys, a value set's members.
 
-**Everything else is kept exactly as given.** That includes the contents of data a family carries without owning: a type's parameters, an index's options, a MongoDB partial filter expression, a generator's parameters, the members of a value set, and every field of an entry that a target or an extension pack defines. A `false`, `[]` or `{}` inside any of these stays. Only the empty containers the table names, an empty `typeParams` and an empty index `options`, are left out as a whole.
+A family built outside this repository names its defaults in its own documentation, sorts its unordered lists and keeps that order for the major version, and holds its output fixed with the test in ADR 332. A target or extension that defines an entry kind does not name defaults: it gives each field one form, so that the field is required, or its constructor always writes the default, or always leaves the field out when it holds the default.
 
-A family supplies the function as `normalizeStorage` on its contract serializer (`ContractSerializer.normalizeStorage`). A target's serializer inherits it from its family's and does not replace it.
+## The written files
 
-Two sections outside `storage` follow the same idea. A family leaves its own defaults out of the `domain` section when it writes it, for example a model field's `many: false`; `domain` is in no hash. A capability flag that is off is left out by the code that builds the capability list, so `capabilities` holds only flags that are on.
+- **`contract.json`** is printed with a two-space indent and no trailing newline. Its top-level keys come in a fixed order, starting with the format version, the family, the target and the profile hash (`TOP_LEVEL_ORDER` in `packages/1-framework/0-foundation/contract/src/canonicalization.ts`; a new top-level section is added both there and to the sections `canonicalizeContractToObject` writes, in the same file, or it is left out of the file). Every key below the top level is sorted, apart from the `_generated` notice the emitter appends.
+- **A snapshot's copy** under `migrations/snapshots/<storage hash>/` is compact JSON with every key sorted and a trailing newline.
 
-### What an author of an entry kind does
+Neither file's bytes are hashed. The top-level `meta` section is for tooling and is in no hash.
 
-Only a family names defaults. So the author of an entry kind, in a target or an extension pack, gives each of its fields one form: the field is required, or its constructor stores the default in one way only. Otherwise a value written out and the same value left out are one meaning with two storage hashes, and that cannot be corrected within a major version.
+## Who computes and who checks
 
-### The written files
+- The family's authoring code computes the storage hash when it builds the contract.
+- The emitter writes it, and refuses to write a `storage` that does not hash to it. That catches a normal form whose second application changes its first result, and a hash computed some other way.
+- Reading a snapshot, and loading an extension that ships its own migrations, hash the stored `storage` again and refuse a mismatch with the hash it is stored under.
 
-Prisma writes a contract in two forms. Neither is a hash input.
-
-- **The emitted `contract.json`** is printed with a two-space indent and no trailing newline. Its top-level keys are in a fixed order that puts the format version, the family, the target and the profile hash first; the storage and execution hashes are keys inside their own sections. Every key below the top level is sorted. The emitter then appends a `_generated` notice, whose keys are not sorted. The order is `TOP_LEVEL_ORDER` in `packages/1-framework/0-foundation/contract/src/canonicalization.ts`; a new top-level section is added both there and to the sections `canonicalizeContractToObject` writes, in the same file.
-- **A snapshot's copy**, under `migrations/snapshots/<storage hash>/`, is compact JSON with every key sorted and a trailing newline.
-
-`meta` is for tooling. It does not change what a contract means and is in no hash.
-
-### Who computes and who checks
-
-- The family's authoring code computes the storage hash when it builds the contract. A test fixture may state the hash instead.
-- The emitter writes it, and refuses to write a `storage` section that does not hash to it.
-- A reader of a snapshot, and the check of the contract an extension package ships, hash the stored `storage` again and refuse a mismatch.
-
-Every function that computes or checks a storage hash takes the normal form as a required argument, and Prisma passes the family's function at each of these places: the family's own code imports it, and the CLI takes it from the target's contract serializer. The framework cannot tell which function it is given. A family that has nothing to normalise passes a function that returns the storage unchanged; the profile and execution hashes are computed that way.
+Every function that computes or checks a storage hash takes the family's `normalizeStorage` as a required argument.
 
 ## Consequences
 
 - A contract written in TypeScript and the same contract written in the Prisma schema language give the same file and the same hashes.
-- A family that forgets to name a default writes the default into every contract. That is visible in the file and in review, and it is harmless to the hash as long as the family always writes it. The opposite mistake, leaving out a value that is not a default, is the one that makes two contracts share a hash, and it is possible only through a rule a family writes on purpose.
-- An author of a type, an extension pack or a target can rely on Prisma to keep a `false`, `[]` or `{}` that appears inside the data they own.
-- The rules, and each family's output for a given contract, do not change within a major version (ADR 332). A family may reorganise its normal form's code, but it must give the same output. Each family's test, `hash-rules.fixed-answers.test.ts`, holds saved contracts to literal hashes, including a pair that differ only in having every named default written out or left out, and every ordered list out of order or in order (ADR 332).
+- A family that does not name one of its defaults keeps that field as given. That is safe only if its authoring code always writes the field the same way; written out in one contract and left out in another, one meaning gets two hashes.
+- Leaving out a value that is not a default is the mistake that makes two contracts share a hash, and it is possible only through a rule a family writes on purpose.
+- The normal form is part of the rules ADR 332 freezes. A family may reorganize its code, but for the same `storage` it must give the same output, so it cannot start leaving out a field existing contracts already write. A field added for a new feature may have its default left out from the start. Each family's `hash-rules.fixed-answers.test.ts` holds a contract with every named default written out and every sorted list out of order, and one with them left out and in order, to the same hash.
 
 ## Alternatives considered
 
-- **Have the framework leave out every `false`, empty array and empty object, and let each family list the paths where they are kept.** Rejected. The framework cannot know which of those values are defaults, so every value that is not one would have to be found and listed. Where the list is incomplete, the value is lost from the file and from the hash: an index's options `{ "fastupdate": false }` would be written as `{}`, a MongoDB partial filter `{ "isAdmin": false }` would become a filter that matches every document, and two types whose parameters differ only by such a value would share a storage hash.
-- **Require that `false` and empty always mean absent inside data a family does not own.** Rejected. It puts a convention nothing checks on authors outside this repository, and a violation gives two different contracts one hash.
-- **Hand the framework content that each family has already normalised, with no function.** Rejected. A storage hash is also computed where no written file exists and checked against files read back, and every such place would have to remember to normalise first. With one required function, writing and hashing use the same normal form.
-- **Compact JSON, with no whitespace, as the hash input.** Rejected. Either encoding would serve. The indented form is the one the hashes are computed with, and changing it would change every hash, which cannot happen within a major version.
-- **Strict RFC 8785 (JSON Canonicalization Scheme).** Rejected. It fixes the encoding but says nothing about defaults or list order, which are where two forms of one contract come from.
-- **A binary canonical format such as Protobuf or CBOR.** Rejected. A contract is read and reviewed by people and by tools that expect JSON.
-- **Leave the order of the lists a family orders in the hash.** Rejected. Reordering two relations in a model would change the storage hash and ask for a migration that does nothing.
+- **Have the framework leave out every `false`, empty array and empty object, and let each family list the paths where they are kept.** Rejected for the reasons under "Why": the framework cannot know which values are defaults, and every path left off the list loses a value from the file and the hash.
+- **Require that `false` and empty always mean absent inside data a family does not own.** Rejected: a convention nothing checks, put on authors outside this repository, where a violation gives two different contracts one hash.
+- **Hand the framework content each family has already normalized, with no function.** Rejected: a storage hash is also computed where no written file exists and checked against files read back, and every such place would have to remember to normalize first.
+- **Compact JSON, or RFC 8785 (JSON Canonicalization Scheme), as the encoding.** Rejected: either would serve, but both print with no whitespace, and RFC 8785 does not put array-index keys first, so adopting either now would change every hash. Defaults and list order would still be the family's job.
+- **A binary canonical format such as Protobuf or CBOR.** Rejected: a contract is read and reviewed by people and by tools that expect JSON.
+- **Keep the order of a table's indexes, uniques, foreign keys and checks in the hash.** Rejected: reordering two relations in a model reorders their foreign keys, which would change the storage hash and ask for a migration that does nothing.

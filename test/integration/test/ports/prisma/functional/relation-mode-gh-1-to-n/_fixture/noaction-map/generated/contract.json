@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "33f2ca043d1cb90fc7b22448bc0db1ec781b436d82e5a692ee090d9b8ecb97b7",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "PostOneToMany_AtAtMap": {
       "model": "PostOneToMany",
@@ -318,7 +318,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "20bbeed3b61600d817573c86194e122b27c85436a1a638ecf564cf1cad22237f"
+    "storageHash": "b28b9ae6f47092997d73d2073434487f082867597a92c4f346a7f6b7190bfff3"
   },
   "requiredCapabilities": {
     "conn": {

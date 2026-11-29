@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "bdd1074545bd9784eb2a5a01a35e6b64a12dd9a4fc04b38bca78499ab1b64783",
+  "profileHash": "5a57a7853888f090898f8dcfb6e1d6c2c65cad6a6c858492c7f7cb43a253d351",
   "roots": {
     "t": {
       "model": "T",
@@ -82,7 +82,7 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "ef001a917572669b81f16c13aac6f54c3c173afc38511f1fb9a57315c5ee075e"
+    "storageHash": "b5c947ff219d931f9e91bbbfd44041504a45599f730f7038d14767273d06ff39"
   },
   "requiredCapabilities": {
     "conn": {
