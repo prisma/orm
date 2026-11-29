@@ -238,12 +238,12 @@ describe('loadProjectConfig', () => {
       join(projectDir, 'prisma.config.mjs'),
       validConfigSource({
         extensionsLiteral:
-          "[{ kind: 'extension', id: 'pgvector', familyId: 'sql', targetId: 'postgres', version: '0.0.1', create: () => ({}) }, { kind: 'extension', id: 'paradedb', familyId: 'sql', targetId: 'postgres', version: '0.0.1', create: () => ({}) }]",
+          "[{ kind: 'extension', id: 'pgvector', familyId: 'sql', targetId: 'postgres', version: '0.0.1', create: () => ({}) }, { kind: 'extension', id: 'postgis', familyId: 'sql', targetId: 'postgres', version: '0.0.1', create: () => ({}) }]",
       }),
     );
     expect(await loadProjectConfig(projectDir)).toEqual({
       databaseTarget: 'postgres',
-      extensions: ['pgvector', 'paradedb'],
+      extensions: ['pgvector', 'postgis'],
     });
   });
 

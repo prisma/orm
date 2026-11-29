@@ -1,14 +1,4 @@
-/**
- * End-to-end TS narrowing for the paradedb bm25 index type.
- *
- * Verifies that when a contract attaches `paradedbPack` via the
- * `defineContract({...}, ({ model }) => ...)` factory form, the
- * `constraints.index({ type: 'bm25', options: ... })` call site narrows
- * `options` against the registered shape and rejects unregistered types
- * and bad option shapes at compile time.
- */
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import {
   defineContract,
   field,
@@ -17,13 +7,14 @@ import {
   postgresDriver,
 } from '@internal/postgres/contract-builder';
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { fixturePack } from '../pack-fixture/pack';
 
-describe('paradedb bm25 narrowing in TS authoring DSL', () => {
-  it('typechecks and accepts a well-formed bm25 index via the helpers factory', () => {
+describe("an extension pack's index type in the TS authoring DSL", () => {
+  it('typechecks and accepts a well-formed index of the type via the helpers factory', () => {
     const contract = defineContract(
       {
         requiredCapabilities: [...postgres18, ...postgresDriver],
-        extensions: { paradedb: paradedbPack },
+        extensions: { fixture: fixturePack },
       },
       ({ model: helperModel, field: helperField }) => {
         const Doc = helperModel('Doc', {
@@ -35,9 +26,9 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
           table: 'doc',
           indexes: [
             constraints.index([cols.body], {
-              type: 'bm25',
-              options: { key_field: 'id' },
-              name: 'doc_body_bm25_idx',
+              type: 'fixture_am',
+              options: { key_column: 'id' },
+              name: 'doc_body_fixture_idx',
             }),
           ],
         }));
@@ -49,19 +40,19 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
     expect(indexes).toHaveLength(1);
     expect(indexes[0]).toMatchObject({
       columns: ['body'],
-      name: 'doc_body_bm25_idx_a755c485',
-      prefix: 'doc_body_bm25_idx',
-      type: 'bm25',
-      options: { key_field: 'id' },
+      name: 'doc_body_fixture_idx_b178743a',
+      prefix: 'doc_body_fixture_idx',
+      type: 'fixture_am',
+      options: { key_column: 'id' },
     });
   });
 
-  it('rejects a bm25 index with an unknown options key at compile time', () => {
+  it('rejects an index of the type with an unknown options key at compile time', () => {
     expect(() =>
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { paradedb: paradedbPack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -73,9 +64,9 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
             table: 'doc',
             indexes: [
               constraints.index([cols.body], {
-                type: 'bm25',
-                // @ts-expect-error — bm25 options is { key_field: string } in strict mode; unknown_key is rejected
-                options: { key_field: 'id', unknown_key: 'x' },
+                type: 'fixture_am',
+                // @ts-expect-error — the options are { key_column: string } in strict mode; unknown_key is rejected
+                options: { key_column: 'id', unknown_key: 'x' },
               }),
             ],
           }));
@@ -85,12 +76,12 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
     ).toThrow(/unknown_key/);
   });
 
-  it('rejects a bm25 index missing the required key_field at compile time', () => {
+  it('rejects an index of the type missing its required option at compile time', () => {
     expect(() =>
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { paradedb: paradedbPack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -102,8 +93,8 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
             table: 'doc',
             indexes: [
               constraints.index([cols.body], {
-                type: 'bm25',
-                // @ts-expect-error — bm25 options requires key_field
+                type: 'fixture_am',
+                // @ts-expect-error — the options require key_column
                 options: {},
               }),
             ],
@@ -111,7 +102,7 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
           return { models: { Doc } };
         },
       ),
-    ).toThrow(/key_field/);
+    ).toThrow(/key_column/);
   });
 
   it('rejects an unregistered index type at compile time', () => {
@@ -119,7 +110,7 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { paradedb: paradedbPack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -131,9 +122,9 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
             table: 'doc',
             indexes: [
               constraints.index([cols.body], {
-                // @ts-expect-error — only 'bm25' is registered when paradedb is attached; 'made-up' is not
+                // @ts-expect-error — only 'fixture_am' is registered by the attached pack; 'made-up' is not
                 type: 'made-up',
-                options: { key_field: 'id' },
+                options: { key_column: 'id' },
               }),
             ],
           }));
@@ -148,7 +139,7 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
       defineContract(
         {
           requiredCapabilities: [...postgres18, ...postgresDriver],
-          extensions: { paradedb: paradedbPack },
+          extensions: { fixture: fixturePack },
         },
         ({ model: helperModel, field: helperField }) => {
           const Doc = helperModel('Doc', {
@@ -161,7 +152,7 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
             indexes: [
               // @ts-expect-error — providing options without a type is a compile error when packs contribute index types
               constraints.index([cols.body], {
-                options: { key_field: 'id' },
+                options: { key_column: 'id' },
               }),
             ],
           }));
@@ -210,7 +201,7 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
     defineContract(
       {
         requiredCapabilities: [...postgres18, ...postgresDriver],
-        extensions: { paradedb: paradedbPack },
+        extensions: { fixture: fixturePack },
       },
       ({ model: helperModel, field: helperField }) => {
         const Doc = helperModel('Doc', {
@@ -220,7 +211,7 @@ describe('paradedb bm25 narrowing in TS authoring DSL', () => {
           },
         });
         expectTypeOf<typeof Doc.__indexTypes>().toMatchTypeOf<{
-          readonly bm25: { readonly options: { readonly key_field: string } };
+          readonly fixture_am: { readonly options: { readonly key_column: string } };
         }>();
         return {
           models: {

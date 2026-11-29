@@ -306,14 +306,14 @@ model Post {
       familyId: 'sql',
       targetId: 'postgres',
       version: '0.0.1',
-      indexTypes: defineIndexTypes().add('bm25', { options: type('object') }),
+      indexTypes: defineIndexTypes().add('custom_am', { options: type('object') }),
     } as const;
 
     const pslContract = interpretSqlContract(
       `model User {
   id    Int    @id
   email String
-  @@index(expression: sql\`eql_v3.eq_term(email)\`, where: sql\`(deleted_at IS NULL)\`, unique: true, name: "users_email_eq", type: "bm25", options: {})
+  @@index(expression: sql\`eql_v3.eq_term(email)\`, where: sql\`(deleted_at IS NULL)\`, unique: true, name: "users_email_eq", type: "custom_am", options: {})
   @@map("user")
 }
 `,
@@ -356,7 +356,7 @@ model Post {
                 where: sql`(deleted_at IS NULL)`,
                 unique: true,
                 name: 'users_email_eq',
-                type: 'bm25',
+                type: 'custom_am',
                 options: {},
               }),
             ],
@@ -371,12 +371,12 @@ model Post {
       .table?.['user']?.indexes;
     expect(pslIndexes).toEqual([
       {
-        name: 'users_email_eq_afd32a8f',
+        name: 'users_email_eq_73e4415d',
         prefix: 'users_email_eq',
         expression: 'eql_v3.eq_term(email)',
         where: '(deleted_at IS NULL)',
         unique: true,
-        type: 'bm25',
+        type: 'custom_am',
         options: {},
       },
     ]);

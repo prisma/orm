@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import paradedb from '@internal/extension-paradedb/control';
 import pgvector from '@internal/extension-pgvector/control';
 import postgis from '@internal/extension-postgis/control';
 import { dirname, join } from 'pathe';
@@ -10,7 +9,7 @@ export const prisma7FixturesDir = join(
   '../../../../packages/2-sql-family/2-authoring/contract-prisma7/test/fixtures',
 );
 
-const extensionPacks = new Map([pgvector, postgis, paradedb].map((pack) => [pack.id, pack]));
+const extensionPacks = new Map([pgvector, postgis].map((pack) => [pack.id, pack]));
 
 /** The extension packs a Prisma 7 reader fixture's `composed-extensions.json` lists, for the stack to compose. */
 export function fixtureExtensionPacks(fixture: string) {

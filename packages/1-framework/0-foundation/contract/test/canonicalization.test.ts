@@ -548,8 +548,8 @@ describe('default omission', () => {
   });
 
   it('preserves empty extension namespace entries', () => {
-    const result = canonicalizeContractToObject(minimal({ extensions: { paradedb: {} } }));
-    expect(drill(result, 'extensions')['paradedb']).toEqual({});
+    const result = canonicalizeContractToObject(minimal({ extensions: { postgis: {} } }));
+    expect(drill(result, 'extensions')['postgis']).toEqual({});
   });
 
   it('preserves empty per-namespace table entries when shouldPreserveEmpty hook provided', () => {
