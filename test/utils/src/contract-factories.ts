@@ -1,4 +1,4 @@
-import type { PreserveEmptyPredicate, StorageSort } from '@internal/contract/hashing';
+import type { NormalizeStorage } from '@internal/contract/hashing';
 import {
   computeExecutionHash,
   computeProfileHash,
@@ -34,8 +34,7 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
   execution?: Omit<ExecutionSection, 'executionHash'>;
   profileHash?: ProfileHashBase<string>;
   meta?: Record<string, unknown>;
-  shouldPreserveEmpty?: PreserveEmptyPredicate;
-  sortStorage?: StorageSort;
+  normalizeStorage?: NormalizeStorage;
 };
 
 const DUMMY_HASH = coreHash('test');
@@ -90,17 +89,13 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
   );
 
   const storageHash = computeStorageHash({
-    target,
-    targetFamily,
     storage: rawStorage as Record<string, unknown>,
-    ...ifDefined('shouldPreserveEmpty', overrides.shouldPreserveEmpty),
-    ...ifDefined('sortStorage', overrides.sortStorage),
+    normalizeStorage: overrides.normalizeStorage ?? ((storage) => storage),
   });
 
   const storage = Object.assign(new InMemoryStorage(), rawStorage, { storageHash }) as TStorage;
 
-  const computedProfileHash =
-    overrides.profileHash ?? computeProfileHash({ target, targetFamily, capabilities });
+  const computedProfileHash = overrides.profileHash ?? computeProfileHash({ capabilities });
 
   return {
     target,
@@ -122,8 +117,6 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
           execution: {
             ...overrides.execution,
             executionHash: computeExecutionHash({
-              target,
-              targetFamily,
               execution: overrides.execution,
             }),
           },

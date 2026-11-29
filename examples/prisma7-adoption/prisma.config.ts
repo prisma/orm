@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import { definePrismaConfig } from '@prisma/cli-engine';
 import {
   defineConfig as definePostgresConfig,
   postgres18,
@@ -7,6 +6,7 @@ import {
   prisma7Schema,
 } from '@prisma/orm-postgres/config';
 import citext from '@prisma/orm-postgres-contrib/citext/control';
+import { definePrismaConfig } from 'prisma/config';
 
 export default definePrismaConfig({
   orm: definePostgresConfig({

@@ -105,7 +105,7 @@ No other word, such as "experimental" or "unstable", is used for something that 
 
 ### Release number
 
-The first two parts of a version, which every package of one release shares. Release `8.3` publishes every package at `8.3`, and the last part of the version belongs to each package: `8.3.1` for one, `8.3.0-ea.2` for another. `@prisma/orm-extension-paradedb` is the one package with version numbers of its own. See [Versions and support](oss/versioning.md#version-numbers).
+The first two parts of a version, which every package of one release shares. Release `8.3` publishes every package at `8.3`, and the last part of the version belongs to each package: `8.3.1` for one, `8.3.0-ea.2` for another. See [Versions and support](oss/versioning.md#version-numbers).
 
 ### Root version
 
@@ -337,7 +337,7 @@ Divergence between contract and database. Taxonomy includes marker-level (missin
 
 ### Storage Hash
 
-The deterministic hash over a contract's storage-affecting parts (`targetFamily`, `target`, `storage`, and the fixed entry `"schemaVersion": "1"`). The identity of a *contract* in the migration graph; when the CLI says "hash" without qualification, this is what it means. Formerly `coreHash`.
+The deterministic hash over a contract's `storage` section. The identity of a *contract* in the migration graph; when the CLI says "hash" without qualification, this is what it means. Formerly `coreHash`.
 
 ### Migration Hash
 

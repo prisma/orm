@@ -18,10 +18,10 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d21d62bad0c6f37a80ff22bff4936a8336d4a20cb2361cec4342553b0fbd8af0'>;
+  StorageHashBase<'77430f485b31f7da5ffa4435fd25cc0f50d402497740e2603465b538ca170bdc'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef'>;
 
 export type CodecTypes = MongoCodecTypes;
 

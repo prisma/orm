@@ -3,15 +3,13 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { packageKinds, packageNumbering } from '../packages/0-shared/publish-surface/src/levels.ts';
-import { hasOwnVersion } from '../packages/0-shared/publish-surface/src/release-plan.ts';
+import { packageKinds, packageLevels } from '../packages/0-shared/publish-surface/src/levels.ts';
 import { publicShells } from '../packages/0-shared/publish-surface/src/shells.ts';
 
 const PUBLISHED_DIR = 'packages/9-public/@prisma';
 
 /** The sentence a published package's README opens its level note with, for its declared level. */
 function levelSentence(level) {
-  if (hasOwnVersion(level)) return '**Maturity level: none; this package has its own version.**';
   const words = {
     ga: 'Generally Available',
     rc: 'Release Candidate',
@@ -29,7 +27,7 @@ function levelSentenceErrors() {
     const manifestPath = join(PUBLISHED_DIR, dir, 'package.json');
     if (!existsSync(manifestPath)) continue;
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    const level = packageNumbering.get(manifest.name);
+    const level = packageLevels.get(manifest.name);
     if (manifest.private === true || level === undefined) continue;
     const readmePath = join(PUBLISHED_DIR, dir, 'README.md');
     const readme = existsSync(readmePath) ? readFileSync(readmePath, 'utf8') : '';
@@ -64,17 +62,17 @@ function installCommandErrors(block) {
       version,
     }));
     const facade = specs.find(({ name }) => kinds[name] === 'facade')?.name ?? beside;
-    const facadeLevel = facade === undefined ? undefined : packageNumbering.get(facade);
+    const facadeLevel = facade === undefined ? undefined : packageLevels.get(facade);
     for (const { name, operator, version } of specs) {
-      const level = packageNumbering.get(name);
-      if (level === undefined || hasOwnVersion(level)) continue;
+      const level = packageLevels.get(name);
+      if (level === undefined) continue;
       const suffix = /-(ea|preview|rc)\.0$/.exec(version)?.[1];
       if (level === 'ga' ? version.includes('-') : suffix !== level) {
         found.push(
           `${name}@${operator}${version} does not match its level, ${level}: ${level === 'ga' ? 'a GA package has no suffix' : `write -${level}.0`}`,
         );
       }
-      if (facadeLevel === undefined || hasOwnVersion(facadeLevel)) continue;
+      if (facadeLevel === undefined) continue;
       const expected = facadeLevel === 'ga' && level === 'ga' ? '^' : '~';
       if (operator !== expected) {
         found.push(

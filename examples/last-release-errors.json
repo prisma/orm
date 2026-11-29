@@ -1,0 +1,12 @@
+[
+  {
+    "app": "prisma7-adoption",
+    "file": "prisma.config.ts",
+    "line": 2,
+    "code": "TS2307",
+    "message": "Cannot find module '@prisma/cli-engine' or its corresponding type declarations.",
+    "kind": "allowed",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The example no longer lists @prisma/cli-engine and imports prisma/config instead. A user's project keeps its own engine line until it changes this import, as the config-imports-prisma-config upgrade guide says."
+  }
+]

@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-27
 **Domain:** Guardrails & CI
-**Related:** [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md) (which packages are published), [Versioning](../../oss/versioning.md) (the compatibility promise, maturity levels, and how a release is versioned), [Public API compatibility checks](../../Public%20API%20Compatibility.md) (the contributor guide)
+**Related:** [ADR 341 — A set of values that may grow is open, and its type says so](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) (which sets may gain a value, checked by `pnpm api:sets`), [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md) (which packages are published), [Versioning](../../oss/versioning.md) (the compatibility promise, maturity levels, and how a release is versioned), [Public API compatibility checks](../../Public%20API%20Compatibility.md) (the contributor guide)
 
 ---
 
@@ -56,7 +56,7 @@ CI checks every pull request for changes that would break code written against t
 
 Four rules complete the decision:
 
-- **The last release** is the newest release tag at or below the version in the root `package.json` of the branch the pull request merges into. Development builds do not count, and the registry's `latest` tag is not consulted.
+- **The last release** is the newest release tag at or below the version in the root `package.json` of the branch the pull request merges into. Development builds do not count, and the registry's `latest` tag is not consulted. Each package is compared with its version at the release's tag, read from its `package.json` there. From release 8.0 that version can differ from the root version: it shows the package's maturity level, as in `8.0.1-ea.0`. Before it publishes a release, and on every dry run of one, the publish workflow refuses if the committed versions differ from the ones it is about to publish, so the version at a release's tag is the version on the registry. A manual publish under any other registry tag, such as `beta`, skips that check. When no tag for its version exists yet, it creates one, which the job reads like any other. The release procedures never publish that way, and they say never to publish under `beta` while a release has no tag.
 - **A break fails unless it is recorded as deliberate,** with a reason, in a file beside the package. The record stops applying when the export changes again.
 - **An API whose name carries a maturity level may break.** A break in an export named `ea_…`, `preview_…` or `rc_…` is listed and never fails, with one exception described under [Names that carry a level](#names-that-carry-a-level).
 - **A check that could not compare fails.** A registry that cannot be reached, or a package that cannot be read, must not look like a pass.
@@ -185,7 +185,7 @@ A check like this can pass because it compared nothing. Three safeguards prevent
 
 A database's package, such as `@prisma/orm-postgres`, re-exports most of what it offers from the packages it is built on (`export … from '@prisma/orm-family-sql/orm-client'`). The job's report calls these forwarded names. A forwarded name is only checked to still exist (`exists`). Its type is compared once, in the package that declares it.
 
-This relies on every package being released at one version, as every release candidate is. From release 8.0 the [versioning policy](../../oss/versioning.md#version-numbers) gives each package its own version and maturity level. If `@prisma/orm-postgres` and `@prisma/orm-family-sql` were at different versions or levels, a break in `Collection` would be judged by the family package's release, not by that of the package the user imports it from. Giving packages their own versions means making this rule, and the lookup of the last release, work per package.
+This relies on every package being compared at one tag, which holds because all packages are released together. From release 8.0 the [versioning policy](../../oss/versioning.md#version-numbers) gives each package a version that shows its maturity level, but the versions all come from the same tag. If one package were ever released alone, a break in `Collection` would be judged by the family package's last release, not by that of the package the user imports it from, and this rule would have to work per package.
 
 ### Names that carry a level
 
@@ -247,7 +247,8 @@ Reviewers, people and agents, then judge what CI cannot: whether each addition i
 
 ## What the checks do not see
 
-- **Behaviour.** Runtime behaviour, error codes, command output and file formats.
+- **Behaviour.** Runtime behaviour, command output and file formats.
+- **Which failure raises an error code.** A separate check, `pnpm api:compat:error-codes`, which enforces the rule in [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md#adoption-and-freeze-scope) that a dotted code leaves only with a record, sees only that each code that appears in the last release's published JavaScript still appears in the build's. A package recorded in `removed-packages.json` covers its codes, so a code that only such a package had may disappear without a record of its own. It finds a code wherever its text is, including places that only compare a code, such as a `case` in the command-line tool. So a code that is no longer raised, but is still compared somewhere, passes.
 - **Undecided comparisons.** A break inside a comparison TypeScript cannot settle is not seen. These are mostly generic builders and clients. The example apps cover their result types, as far as the apps use them.
 - **Result types the example apps do not use.**
 - **Two gaps in the example-app check.** An app that the pull request deletes is skipped. And each app is compiled with the third-party dependencies the pull request installs, not those of the last release.

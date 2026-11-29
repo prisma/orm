@@ -13,11 +13,11 @@
 (not exported) type JwtSecretOption = { readonly jwtSecret: string; readonly jwksUrl?: never; }
 (not exported) type OrmClient<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = ReturnType<typeof orm<TContract, TCollections>>
 (not exported) type ParameterizedOutputTypeFunctions = ParameterizedOutputTypesForTypeParams
-(not exported) type ProfileHash = ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>
+(not exported) type ProfileHash = ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>
 (not exported) type QueryOperationTypes_2 = QueryOperationTypes<CodecTypes_2>
 (not exported) type StorageColumnInputTypes = ColumnTypesFromStorage<ContractBase['storage'], CodecTypes_2, ParameterizedOutputTypeFunctions, ColumnTypeOverrides, 'input'>
 (not exported) type StorageColumnTypes = ColumnTypesFromStorage<ContractBase['storage'], CodecTypes_2, ParameterizedOutputTypeFunctions, ColumnTypeOverrides, 'output'>
-(not exported) type StorageHash = StorageHashBase<'110ad99e1e466691bdb0a4349a17365561e76ad017f58beb272f4496b05b8e9e'>
+(not exported) type StorageHash = StorageHashBase<'ba1278c831abc67bcdfe94cd7516ad01c6d53f88a7f02110ea2539c19be984b5'>
 (not exported) type SupabaseBinding = Exclude<PostgresBinding, { readonly kind: 'pgClient'; }>
 (not exported) type SupabaseBindingOptions = Omit<PostgresBindingOptions, 'binding' | 'pg'> & { readonly binding?: SupabaseBinding; readonly pg?: Pool; }
 (not exported) type SupabaseRole = (typeof SupabaseRole)['values'][number]
@@ -33,14 +33,14 @@
 ./pack: function supabasePackWith(options?: { contractOverride?: unknown; }): SqlControlExtensionDescriptor<'postgres'>
 ./runtime: class SupabaseRuntimeImpl, required method forRole(binding: SupabaseRoleBinding): SupabaseRoleScope & ActivitySourceTarget
 ./runtime: class SupabaseRuntimeImpl, required method openRoleSession(binding: SupabaseRoleBinding): Promise<RoleSession>
-./runtime: class SupabaseRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends PostgresRuntimeImpl<TContract>
+./runtime: class SupabaseRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends Ea_PostgresRuntimeImpl<TContract>
 ./runtime: export IsolationLevel from @prisma/orm-postgres/runtime
 ./runtime: export default = const supabaseRuntimeDescriptor: SqlRuntimeExtensionDescriptor<'postgres'>
 ./runtime: function supabase<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: SupabaseOptions<TContract, TCollections> & SupabaseStackProvides<TContract>): Promise<SupabaseDb<TContract, TCollections>>
 ./runtime: interface RoleBoundDb, readonly required property enums: NamespacedEnums<TContract>
 ./runtime: interface RoleBoundDb, readonly required property nativeEnums: NamespacedNativeEnums<TContract>
 ./runtime: interface RoleBoundDb, required method transaction<R>(fn: PostgresTransactionCallback<TContract, TCollections, R>, options?: PostgresTransactionOptions): Promise<R>
-./runtime: interface RoleBoundDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, PreparedStatementQueryTarget, PreparedStatementExecuteTarget
+./runtime: interface RoleBoundDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PostgresQueryMembers<TContract, TCollections>, Ea_PreparedStatementQueryTarget, Ea_PreparedStatementExecuteTarget
 ./runtime: interface RoleSession extends RuntimeConnection
 ./runtime: interface SupabaseDb, readonly required property context: ExecutionContext<TContract>
 ./runtime: interface SupabaseDb, readonly required property stack: SqlExecutionStackWithDriver<SupabaseTargetId>
@@ -59,7 +59,7 @@
 ./runtime: interface SupabaseRoleBinding
 ./runtime: interface SupabaseRoleBinding, readonly optional property claims?: Record<string, unknown>
 ./runtime: interface SupabaseRoleBinding, readonly required property role: SupabaseRole
-./runtime: interface SupabaseRoleScope extends RuntimeQueryable, PreparedStatementQueryTarget, PreparedStatementExecuteTarget
+./runtime: interface SupabaseRoleScope extends RuntimeQueryable, Ea_PreparedStatementQueryTarget, Ea_PreparedStatementExecuteTarget
 ./runtime: interface SupabaseRoleScope, required method connection(): Promise<RoleSession>
 ./runtime: interface SupabaseRuntime extends PostgresRuntime
 ./runtime: interface SupabaseRuntime, required method forRole(binding: SupabaseRoleBinding): SupabaseRoleScope

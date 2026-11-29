@@ -19,96 +19,84 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "title": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/string@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "count": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/int64Number@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "ratio": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/double@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "published": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/bool@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "postedAt": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/date@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "views": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/int64@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "price": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/decimal128@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "thumbnail": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/binary@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "meta": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/json@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "authorId": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "note": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/string@1"
                 },
-                "nullable": true,
-                "many": false
+                "nullable": true
               }
             },
             "relations": {},
@@ -160,10 +148,10 @@
   },
   "capabilities": {},
   "extensions": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "dd22a5221b155cd435b52d49dd4a066c207d083079a291c2340674f70d8e067a",
+    "storageHash": "c103378fa91af273b72cd52827a1090d8bda1b9a5786bf590b8d80392fec872a",
     "namespaces": {
       "__unbound__": {
         "id": "__unbound__",

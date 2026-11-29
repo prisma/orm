@@ -835,30 +835,6 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-options.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-transaction-members.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-validate-contract.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-targets/postgres/9-facade/src/exports/internal-static-context.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
       "glob": "packages/3-targets/postgres/9-facade/src/exports/contract-types.ts",
       "domain": "extensions",
       "layer": "adapters",
@@ -2069,54 +2045,6 @@
       "domain": "extensions",
       "layer": "adapters",
       "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/core/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/types/**",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/control.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "migration"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/index-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/pack.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/runtime.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "runtime"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/exports/operation-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
-    },
-    {
-      "glob": "packages/3-extensions/paradedb/src/contract-types.ts",
-      "domain": "extensions",
-      "layer": "adapters",
-      "plane": "shared"
     },
     {
       "glob": "packages/3-extensions/pgvector/src/core/**",

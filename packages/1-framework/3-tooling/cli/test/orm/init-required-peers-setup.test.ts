@@ -65,7 +65,7 @@ function forSetup(
 ) {
   return requiredPeersForSetup({
     cwd: projectDir,
-    installedElsewhere: new Set(),
+    providedByCli: new Set(),
     signal: never,
     readPublished: read,
   });
@@ -203,7 +203,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     const firstRead = REGISTRY_LOOKUP_TIMEOUT_MILLIS * 0.6;
     const list = requiredPeersForSetup({
       cwd: projectDir,
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       signal: never,
       readPublished: slowRead({
         '@prisma/orm-mongo': firstRead,
@@ -223,7 +223,7 @@ describe('the shared time limit and cancelling of the registry reads', () => {
     const command = new AbortController();
     const list = requiredPeersForSetup({
       cwd: projectDir,
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       signal: command.signal,
       readPublished: slowRead({}),
     })('@prisma/orm-mongo');
@@ -244,7 +244,7 @@ describe('whether a package the project lists is at the version asked for', () =
     return resolveRequiredPeers({
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map([['@prisma/orm-framework', line]]),
       installedVersion: () => installed,
       install: undefined,
@@ -290,7 +290,7 @@ describe('whether a package the project lists is at the version asked for', () =
     const resolved = await resolveRequiredPeers({
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map([['@prisma/orm-framework', '^8.0.0-rc.26']]),
       installedVersion: () => '8.0.0-rc.27',
       install: undefined,
@@ -347,7 +347,7 @@ describe('a package installed at a version other than the one asked for', () => 
     const resolved = await resolveRequiredPeers({
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map(),
       installedVersion: () => undefined,
       install: async (specifiers) => {
@@ -400,7 +400,7 @@ describe('the packages init installs in a round', () => {
     const resolved = await resolveRequiredPeers({
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map(),
       installedVersion: () => undefined,
       install: async (specifiers) => {
@@ -448,7 +448,7 @@ describe('the lines init writes for each line of releases', () => {
     const resolved = await resolveRequiredPeers({
       packageName: '@prisma/orm-mysql',
       facadeLine,
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map(Object.entries(declared)),
       installedVersion: () => undefined,
       install: async (specifiers) => {
@@ -626,7 +626,7 @@ describe('a required version written with a v prefix', () => {
     const resolved = await resolveRequiredPeers({
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map([['@prisma/orm-framework', VERSION]]),
       installedVersion: () => VERSION,
       install: undefined,
@@ -648,7 +648,7 @@ describe('a required peer that is not a Prisma ORM package, listed at another ex
     const resolved = await resolveRequiredPeers({
       packageName: '@prisma/orm-postgres',
       facadeLine: 'report',
-      installedElsewhere: new Set(),
+      providedByCli: new Set(),
       declared: () => new Map([['left-pad', '1.2.0']]),
       installedVersion: () => '1.2.0',
       install: async () => undefined,
