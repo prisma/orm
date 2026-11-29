@@ -14,8 +14,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e274f912bf21757",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+    "fingerprint": "e37b09a4f7d6a966",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it. The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
   },
   {
     "path": "./runtime",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f08cd533fe9bf2ae",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+    "fingerprint": "971ac194d802258b",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it. The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
   },
   {
     "path": "./runtime",
@@ -32,8 +32,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f14bd83e69f396e4",
-    "reason": "The Supabase contract's capabilities are the ones it requires; the `postgres` flags this release retired, such as `jsonAgg`, are gone (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+    "fingerprint": "a2548ae04983d711",
+    "reason": "The Supabase contract's capabilities are the ones it requires; the `postgres` flags this release retired, such as `jsonAgg`, are gone (prisma/orm#31218). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it. The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
   },
   {
     "path": "./runtime",
@@ -73,38 +73,11 @@
   },
   {
     "path": "./runtime",
-    "export": "ServiceRoleDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a6d7c5668130548c",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "963d992aa6179baa",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
-  },
-  {
-    "path": "./runtime",
     "export": "SupabaseExtensionContract",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6c7c059f284f8164",
     "reason": "The Supabase contract's capabilities are the ones it requires; the `postgres` flags this release retired, such as `jsonAgg`, are gone (prisma/orm#31218). Its storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
-  },
-  {
-    "path": "./runtime",
-    "export": "SupabaseInternalDb",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b7e2d00160015326",
-    "reason": "The Supabase contract's capabilities are the ones it requires; the `postgres` flags this release retired, such as `jsonAgg`, are gone (prisma/orm#31218). The Supabase contract's storage and profile hash literals also take the values this release's hash rules give the same contract (ADR 332)."
   }
 ]
