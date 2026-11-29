@@ -112,10 +112,7 @@ describe('runContractSpaceSeedPhase', () => {
     expect(record.newMigrationDirs).toEqual([]);
   });
 
-  it('leaves the store snapshot untouched (write-if-absent) when descriptor hash matches on-disk head', async () => {
-    // Pre-write the store entry at HASH_A. The seed phase re-emits
-    // `refs/head.json` unconditionally, but the store's write-if-absent
-    // semantics mean an already-populated hash directory is left as-is.
+  it('leaves the store snapshot untouched when it already holds the descriptor contract', async () => {
     await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
       contract: makeContract(HASH_A, { v: 1 }),
       contractDts: '// first write\n',
@@ -141,6 +138,37 @@ describe('runContractSpaceSeedPhase', () => {
       'utf-8',
     );
     expect(dts).toBe('/* first write */\n');
+  });
+
+  it('reports action=updated, listing the snapshot, when only the head snapshot differs from the descriptor', async () => {
+    await emitContractSpaceArtifacts(migrationsDir, 'cipherstash', {
+      contract: makeContract(HASH_A, { target: 'mysql' }),
+      contractDts: '\n',
+      headRef: { hash: HASH_A, invariants: [] },
+    });
+
+    const out = await runContractSpaceSeedPhase({
+      migrationsDir,
+      extensions: [
+        {
+          id: 'cipherstash',
+          contractSpace: {
+            contractJson: makeContract(HASH_A, { target: 'mariadb' }),
+            headRef: { hash: HASH_A, invariants: [] },
+            migrations: [],
+          },
+        },
+      ],
+    });
+
+    expect(out.seeded).toMatchObject([
+      {
+        action: 'updated',
+        priorHash: HASH_A,
+        newHash: HASH_A,
+        writtenPaths: [contractSnapshotDir(migrationsDir, HASH_A)],
+      },
+    ]);
   });
 
   it('reports action=updated when descriptor hash differs from on-disk head', async () => {

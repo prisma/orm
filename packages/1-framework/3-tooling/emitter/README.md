@@ -103,15 +103,8 @@ flowchart TD
 
 **Known limitation**: The SQL emitter provides its own `generateModelsType` that derives field codecs from storage table columns (since SQL `model.fields.codecId` is not populated at authoring time). This means the shared `generateModelsType` utility is only used by Mongo. A future change to populate `model.fields.codecId` at authoring time would eliminate this override.
 
-### Hashing (`hashing.ts`)
-- `computeStorageHash`: SHA-256 of schema structure (models, storage, relations)
-- `computeExecutionHash`: SHA-256 of execution defaults
-- `computeProfileHash`: SHA-256 of capabilities and adapter pins
-
-### Canonicalization (`canonicalization.ts`)
-- `canonicalizeContract`: Normalizes contract into stable JSON string for hashing
-- Excludes `_generated` metadata field from canonicalization to ensure determinism
-- Sorts object keys, omits default values, and orders top-level fields consistently
+### Hashing and canonicalization
+The emitter computes no hash and canonicalizes no contract itself: it calls `@internal/contract/hashing`. The storage hash covers `storage` in the family's normal form, the profile hash the capabilities that are on, and the execution hash `execution` ([ADR 332](../../../../docs/architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). [ADR 010](../../../../docs/architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md) gives how `contract.json` and the hash input are printed.
 
 **Note**: Extension pack descriptor wiring happens in the CLI/family layer. The emitter only sees the resulting type import arrays.
 
