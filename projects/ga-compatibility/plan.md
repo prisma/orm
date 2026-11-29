@@ -121,6 +121,11 @@ Outside this stream, and blocking projects 2 and 3: capabilities by database ver
 
 **Decided on 2026-11-28.** TML-3977, which makes the check compare each package with its own last release, is not needed for GA. We release all packages in sync today. If that policy changes, it changes after GA, and the check changes with it.
 
+**Found on 2026-11-29, can follow GA.**
+
+- "API compatibility" is not a required check on `main`, so the merge queue let two pull requests through that each passed alone and broke the check together: prisma/orm#31244 changed `MongoRuntimeOptions`, which made the `createMongoRuntime` record from #31192 stale. #31252 renews the record. Making the check required stops this; that changes CI for everyone, so it waits for Will.
+- Nothing refuses two `api-breaks.json` records for the same export and test. `main` already has such pairs, such as `./runtime` `PostgresRuntimeImpl` in `@prisma/orm-postgres`, where an older record that matches nothing sits next to the one in use. That makes merges like the one above harder to read. A check that reports a record matching no current export as removable, or refuses a duplicate, would catch it. Found by niamh-86.
+
 ### 5. Prevent new error codes, built-in names and builder methods from breaking user code
 
 **Purpose.** A release may add features at any time, and an addition must not affect an application that does not use it. In three places today an addition would break existing code. Two of the fixes change published types, so they cannot wait until after `8.0.0`.
