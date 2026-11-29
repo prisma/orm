@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'pathe';
+import { basename, dirname, join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import { detectionPatterns } from '../guide-detections';
 
@@ -219,6 +219,41 @@ describe.each(AUDIENCES)(
     });
   },
 );
+
+describe.each(AUDIENCES)('the %s script’s list of kept paths', (audience) => {
+  it('is exactly what each facade publishes', async () => {
+    const { KEPT }: { KEPT: Readonly<Record<string, ReadonlySet<string>>> } = await import(
+      join(repoRoot, SCRIPT_PATHS[audience])
+    );
+    const published = (facade: string) =>
+      publishedPaths(`@prisma/orm-${facade}`).map((path) =>
+        path.slice(`@prisma/orm-${facade}/`.length),
+      );
+
+    expect(
+      Object.fromEntries(FACADES.map((facade) => [facade, [...(KEPT[facade] ?? [])].sort()])),
+    ).toEqual(Object.fromEntries(FACADES.map((facade) => [facade, published(facade).sort()])));
+  });
+});
+
+describe.each(AUDIENCES)('the %s script, run through a symbolic link', (audience) => {
+  it('still rewrites the project', () => {
+    const script = join(repoRoot, SCRIPT_PATHS[audience]);
+    const links = mkdtempSync(join(tmpdir(), 'facade-paths-link-'));
+    workDirs.push(links);
+    symlinkSync(dirname(script), join(links, 'scripts'));
+    const [removed] = forwardedPaths;
+    if (removed === undefined) throw new Error('the fixture lists no removed path');
+    const root = project({ 'src/a.ts': importsOf([removed.path]) });
+
+    const result = spawnSync(process.execPath, [join(links, 'scripts', basename(script)), root], {
+      encoding: 'utf8',
+    });
+
+    expect(result.stdout).toBe('src/a.ts\n');
+    expect(readFileSync(join(root, 'src/a.ts'), 'utf8')).toBe(importsOf([removed.forwarded]));
+  });
+});
 
 describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
   const patterns = detectionPatterns(GUIDE_PATHS[audience], 'facade-paths-an-application-uses');

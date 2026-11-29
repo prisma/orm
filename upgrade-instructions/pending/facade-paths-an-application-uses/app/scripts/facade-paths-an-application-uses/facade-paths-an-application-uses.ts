@@ -6,7 +6,7 @@
  *
  * The project root defaults to the working directory. The script walks it, skipping `node_modules`, `dist`, `build` and directories whose name starts with a dot, and rewrites the module specifiers in each `.ts`, `.mts`, `.cts`, `.tsx`, `.js`, `.mjs`, `.cjs` and `.jsx` file in place. It changes nothing else in a file, prints each file it changed, and a second run changes nothing.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -26,7 +26,6 @@ const SQL_KEPT = [
   'family-contract/types',
   'family/control',
   'family-runtime',
-  'init',
   'migration',
   'migration-tools/aggregate',
   'migration-tools/hash',
@@ -40,9 +39,11 @@ const SQL_KEPT = [
   'vite-plugin-contract-emit',
 ];
 
-const KEPT: Readonly<Record<Facade, ReadonlySet<string>>> = {
+/** The paths each database package still publishes. */
+export const KEPT: Readonly<Record<Facade, ReadonlySet<string>>> = {
   postgres: new Set([
     ...SQL_KEPT,
+    'init',
     'adapter/column-types',
     'family',
     'serverless',
@@ -55,6 +56,7 @@ const KEPT: Readonly<Record<Facade, ReadonlySet<string>>> = {
   ]),
   sqlite: new Set([
     ...SQL_KEPT,
+    'init',
     'adapter/codec-types',
     'adapter/column-types',
     'target/codec-ids',
@@ -63,6 +65,7 @@ const KEPT: Readonly<Record<Facade, ReadonlySet<string>>> = {
   ]),
   mysql: new Set([
     ...SQL_KEPT,
+    'init',
     'adapter/codec-types',
     'define-contract',
     'target/codec-ids',
@@ -222,5 +225,9 @@ function main(): void {
   }
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)
+// Node names the module by its real path, so a script reached through a symbolic link compares that.
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+)
   main();

@@ -36,7 +36,7 @@ The platform packages are the packages a database package is built from. Each re
 - `@prisma/orm-target-<database>`, such as `@prisma/orm-target-postgres` or `@prisma/orm-target-mariadb`: the target, adapter and driver of one database.
 - `@prisma/orm-toolchain`: the CLI's tooling, such as the migration tools.
 
-A project made by `prisma orm init` already lists them in `package.json`, beside its database package. If yours does not list one that an import now names, add it at the same version as your database package, then reinstall.
+A project made by `prisma orm init` in this release lists them in `package.json`, beside its database package. A project created before `8.0.0-rc.26` does not: the change `list-the-platform-packages` of this same release, in the guide from `upgrade-instructions/pending/platform-packages-as-peers/`, tells it to add each one, at the same version as the database package. If your `package.json` lacks them, apply that change first. Otherwise the imports this script writes name packages your project does not list, and the type check at the end reports `TS2307 Cannot find module` for paths that are published.
 
 ### What the script writes
 
