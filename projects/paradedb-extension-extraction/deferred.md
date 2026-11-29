@@ -34,3 +34,7 @@ Found 2026-11-29 in the review of the deletion. The `prisma-8` skill's applicati
 
 Found in the same review. The rule's preferred case, a PSL contract in `src/contract.prisma`, had ParadeDB as its only example. Supabase, the one remaining PSL contract space, keeps its contract in `src/contract/`, which the rule forbids. Settle Supabase's layout, or the rule, in their own change.
 
+## The ORM's publish job can be run from any branch
+
+Found 2026-11-29 in the review of the new repository's publish workflow, which had the same exposure and was fixed there. The ORM's `.github/workflows/publish.yml` gives `id-token: write` to a job that a hand dispatch can run from any branch, and it builds that branch's code; the check that a real publish runs only from `main` lives in files the branch controls, and the npm trusted publisher names no GitHub environment. The fix: a publish job in a GitHub environment that only `main` may deploy to, named in each package's npm trusted publisher, publishing tarballs packed in an earlier job without the identity. File it as a ticket.
+

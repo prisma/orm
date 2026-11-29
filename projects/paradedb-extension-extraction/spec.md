@@ -41,7 +41,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 - **The npm name stays `@prisma/orm-extension-paradedb`.** Prisma still publishes it, and the published-surface record (ADR 242) and the extension-tier record (ADR 313) name a third-party extension that Prisma publishes `@prisma/orm-extension-<name>`, in a package of its own. Keeping the name means no application changes an import. If the ParadeDB team takes it over and publishes it themselves, the community-package record (ADR 308) gives `@paradedb/prisma-orm`; renaming is their call at that time.
 - **The repository is `prisma/orm-extension-paradedb`.** No document sets a convention for repository names, so the repository takes the name of the one package it publishes. A GitHub transfer to the ParadeDB org later keeps the history and redirects the old URL.
-- **The version line continues at `0.18.0`, published from the new repository.** ADR 330 already gave this package its own numbers, starting at `0.18.0`, and that number belongs to the new repository now. Its first publish accepts the ORM release that is current when it is ready: the exact release candidate before release 8.0, or `^8.0.1` after it.
+- **The first version is `8.0.1-ea.0`, published from the new repository right after ORM release 8.0, with peers `^8.0.1` (decided 2026-11-29).** It follows ADR 330's convention for packages outside this repository: the major and minor of the first ORM release it works with, and a level suffix, Early Access, since nothing about it has been promised yet. It sorts above every `8.0.0-rc.N` and development build already on the registry, so update tools offer it. `0.18.0`, the earlier plan, sorts below all of them, so no user's range, update tool or skill run would ever reach it.
 - **The package is hand-written and imports only `@prisma/orm-*` packages**, listed as peer dependencies, the way the library-integration record (ADR 328) does it for Better Auth. Today's split into an internal source package and a generated shell exists only because of this repository's build; outside it, one package is simpler.
 - **The repository keeps its git history.** The three folders have stable paths in this repository's history, so their history can be carried across.
 
@@ -80,7 +80,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 ## Done when
 
-- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
+- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@8.0.1-ea.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
 - Its CI runs every check listed above, its database tests run against a pinned `paradedb/paradedb` image and fail when they cannot connect, and its scheduled run against the ORM's `dev` packages is green.
 - This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation no longer describes ParadeDB as part of this repository. Its CI is green with the framework tests moved to the test-only pack.
 

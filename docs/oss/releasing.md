@@ -187,7 +187,7 @@ Do the steps in this order.
 
 1. **Check what will be published.** Run `node scripts/print-release-plan.ts 8.0.1`. It prints a table with one row per package: its level, its version, its npm tag, and the ranges it writes on our other packages. That table is what the release publishes. No package has had a GA version yet, so the command needs no `--ever-ga` option.
 2. **Be sure of every level, because GA cannot be taken back.** A package published as GA stays GA for all of Prisma 8: the release plan refuses to lower it. The levels in `levels.ts` are the ones decided so far. If the maintainers decide that one is wrong, change it in a pull request of its own, as [Changing a package's level](#changing-a-packages-level) describes, and merge that first. Then run step 1 again.
-3. **`@prisma/orm-extension-paradedb` is not in the table of step 1,** because it is no longer published from this repository.
+3. **`@prisma/orm-extension-paradedb` is not in the table of step 1,** because it is no longer published from this repository. Its own repository, [`prisma/orm-extension-paradedb`](https://github.com/prisma/orm-extension-paradedb), publishes its first version, `8.0.1-ea.0`, right after this release, by the steps in that repository's `CONTRIBUTING.md` ("Making a release"). Two things from this side must be ready for it: a release of the `prisma` command-line tool whose `@prisma/orm-toolchain` and `@prisma/orm-framework` are `8.0.1`, because that repository's tests run the tool's copy; and this release published, because its peers are `^8.0.1`. Tell that repository's maintainers the day of the release, so that its release notes and these say the same.
 
 **The release pull request**
 
@@ -228,6 +228,8 @@ Do the steps in this order.
    ```
 
    The range matches every `8.0.0-rc.N`, the old-style development builds numbered after a release candidate, such as `8.0.0-rc.25-dev.3`, and no other version. The development builds `8.0.1-dev.N` made before the release stay as they are: they sort below `8.0.1-ea.0`, so no range a user writes for the release accepts them.
+
+   Run it for `@prisma/orm-extension-paradedb` too, though it is not in the table, with its own message, once its repository has published `8.0.1-ea.0`: `npm deprecate "@prisma/orm-extension-paradedb@>=8.0.0-rc.0 <8.0.0" "This release candidate is no longer maintained. The ParadeDB extension is now published from https://github.com/prisma/orm-extension-paradedb, whose release notes say what to write in package.json."` Then move its `dev` tag, which still points at an old-style development build, to the new version: `npm dist-tag add @prisma/orm-extension-paradedb@8.0.1-ea.0 dev`.
 
 9. **In the next pull request, remove this procedure** and "Procedure: cut the next release candidate" from this page, and the "until release 8.0" half of each of this page's other sections. In the same pull request:
    - Remove the expected plan tables in `scripts/fixtures/release-plan/` and the tests in `scripts/release-plan-workspace.test.ts` that compare them. `8.0.1.txt` and `8.1.0.txt` are plans for fixed root versions, and the plan refuses a root version older than the packages' current versions, so `8.0.1.txt` would fail the release pull request for 8.1. `root.txt` is compared only on the release candidates. After release 8.0 the plan for the root version is checked against the committed `package.json` files instead. In [The release plan](#the-release-plan), replace the sentence that says what `scripts/fixtures/release-plan/` holds with one that says this.
