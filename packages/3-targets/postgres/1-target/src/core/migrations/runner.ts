@@ -73,6 +73,8 @@ import {
 } from './schema-contents';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 
+const LOCK_NOT_AVAILABLE = '55P03';
+
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
   readonly executedOperations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
@@ -118,7 +120,7 @@ interface PlanPosition {
  * runs: connection exceptions, transaction rollbacks, resources, operator intervention, system and
  * internal errors.
  */
-const NOT_THE_STEPS_SQL = ['08', '40', '53', '57', '58', 'XX'];
+const NOT_THE_STEPS_SQL = ['08', '40', '53', '55', '57', '58', 'XX'];
 
 /**
  * The type change a failed step carries out. For the database's cast, a data exception (class 22)
@@ -147,6 +149,34 @@ function failedTypeChangeOf(
   }
   const reason = sqlState === '42846' ? 'noCast' : sqlState.startsWith('22') ? 'value' : undefined;
   return reason === undefined ? undefined : { field, by: 'cast', reason, operationIndex };
+}
+
+function lockTimeoutFailure(
+  error: SqlQueryError,
+  context?: {
+    readonly operation?: SqlMigrationPlanOperation<PostgresPlanTargetDetails>;
+    readonly step?: SqlMigrationPlanOperationStep;
+  },
+): ReturnType<typeof runnerFailure> {
+  const details = context?.operation?.target.details;
+  const table = error.table ?? (details?.objectType === 'table' ? details.name : details?.table);
+  const operationId = context?.operation?.id;
+  const stepDescription = context?.step?.description;
+  const message =
+    operationId === undefined
+      ? 'The migration could not acquire a PostgreSQL lock.'
+      : `Operation ${operationId} could not acquire a PostgreSQL lock: ${stepDescription ?? 'migration statement'}`;
+
+  return runnerFailure('MIGRATION.LOCK_TIMEOUT', message, {
+    why: `${error.message} Resolve the conflicting transaction, then retry the migration.`,
+    meta: {
+      sqlState: error.sqlState,
+      ...ifDefined('operationId', operationId),
+      ...ifDefined('stepDescription', stepDescription),
+      ...ifDefined('sql', context?.step?.sql),
+      ...ifDefined('table', table),
+    },
+  });
 }
 
 /** Sets `lc_monetary` for the rest of the current transaction only; {@link CONTROL_PLANE_LC_MONETARY} says why the runner sets it. */
@@ -205,6 +235,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     await this.readMoneyLiteralsInCents(driver);
     await this.acquireLock(driver);
+    await this.setDefaultLockTimeout(driver);
     const ensureResult = await this.ensureControlTables(driver, options.destinationContract);
     if (!ensureResult.ok) return ensureResult;
     const existingMarker = await this.family.readMarker({ driver, space });
@@ -298,6 +329,9 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       result = await this.executeSpaces(driver, perSpaceOptions, options.expectedDatabasePolicies);
     } catch (error) {
       await this.rollbackAfterFailure(driver);
+      if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+        return notOk(withDatabaseUnchanged(lockTimeoutFailure(error).failure, true));
+      }
       throw error;
     }
     if (!result.ok) {
@@ -333,6 +367,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     if (!capabilitiesCheck.ok) return capabilitiesCheck;
     if (expectedDatabasePolicies !== undefined) {
       await this.acquireLock(driver);
+      await this.setDefaultLockTimeout(driver);
       const policiesCheck = await checkDatabasePoliciesHeld(
         this.family,
         driver,
@@ -424,6 +459,11 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
         executedOperations.push(operation);
         operationsExecuted += 1;
+      } catch (error) {
+        if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+          return lockTimeoutFailure(error, { operation });
+        }
+        throw error;
       } finally {
         options.callbacks?.onOperationComplete?.(operation);
       }
@@ -456,7 +496,15 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     plan: PlanPosition,
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
     for (const step of steps) {
-      const result = await driver.query(step.sql, step.params ?? []);
+      let result: { readonly rows: Record<string, unknown>[] };
+      try {
+        result = await driver.query(step.sql, step.params ?? []);
+      } catch (error) {
+        if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+          return lockTimeoutFailure(error, { operation, step });
+        }
+        throw error;
+      }
       if (!this.stepResultIsTrue(result.rows)) {
         const code =
           phase === 'precheck' ? 'MIGRATION.PRECHECK_FAILED' : 'MIGRATION.POSTCHECK_FAILED';
@@ -612,6 +660,9 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           );
         }
         if (SqlQueryError.is(error)) {
+          if (error.sqlState === LOCK_NOT_AVAILABLE) {
+            return lockTimeoutFailure(error, { operation, step });
+          }
           const failingCheck =
             error.sqlState === CHECK_VIOLATION
               ? rowsFailingCheckOf({
@@ -664,6 +715,22 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       }
     }
     return okVoid();
+  }
+
+  private async setDefaultLockTimeout(
+    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
+  ): Promise<void> {
+    await driver.query(
+      `SELECT set_config(
+        'lock_timeout',
+        CASE
+          WHEN (SELECT source FROM pg_settings WHERE name = 'lock_timeout') = 'default'
+            THEN '5s'
+          ELSE current_setting('lock_timeout')
+        END,
+        true
+      )`,
+    );
   }
 
   private stepResultIsTrue(rows: readonly Record<string, unknown>[]): boolean {
