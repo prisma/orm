@@ -126,10 +126,10 @@ Without `log`, the runtime logs to the console: errors to `console.error` and wa
 
 `verifyMarker: false` turns off the marker check and its warnings.
 
-`db.orm` offers `fragment` beside the models, unless a model is named `fragment`. A fragment is a reusable query step:
+`db.fragment` makes a fragment, a reusable query step. It needs no database connection. `db.orm` holds only the models, so a model may be named `fragment`:
 
 ```ts
-const titled = db.orm.fragment({ title: { codecId: 'sqlite/text@1', nullable: false } }, (rows) =>
+const titled = db.fragment({ title: { codecId: 'sqlite/text@1', nullable: false } }, (rows) =>
   rows.where((r) => r.title.eq('Hello')),
 );
 await db.orm.Post.with(titled).all();
@@ -156,7 +156,7 @@ Import `{ IsolationLevel }` from `@prisma/orm-sqlite/runtime`. `SqliteTransactio
 
 Callback options also accept `timeout` defaults and overrides independently of isolation. Local `undefined` inherits; `null` disables an inherited deadline. Synchronous SQLite calls can delay deadline observation. See [callback timeouts](../../../../docs/reference/transaction-options.md#timeout).
 
-`db.transaction(async (tx) => ...)` commits when the callback returns and rolls back when it throws. `tx` offers the client's query members, with the same types: `sql`, `orm` (with the client's custom collection classes and `fragment`), `raw`, `prepare`, `query`, `execute`, `toSql` and `enums`. Every statement they send runs inside the transaction. `tx` has no `close`, `[Symbol.asyncDispose]` or `runtime()`. `tx.transaction(async (inner) => ...)` runs the callback in a savepoint, and `inner` has the same type and members as `tx`, to any depth. When the callback throws, the work since the savepoint is rolled back, the call rejects with the same error and `tx` can be used again. The type is `SqliteTransactionContext<Contract>`.
+`db.transaction(async (tx) => ...)` commits when the callback returns and rolls back when it throws. `tx` offers the client's query members, with the same types: `sql`, `orm` (with the client's custom collection classes), `raw`, `prepare`, `fragment`, `query`, `execute`, `toSql` and `enums`. Every statement they send runs inside the transaction. `tx` has no `close`, `[Symbol.asyncDispose]` or `runtime()`. `tx.transaction(async (inner) => ...)` runs the callback in a savepoint, and `inner` has the same type and members as `tx`, to any depth. When the callback throws, the work since the savepoint is rolled back, the call rejects with the same error and `tx` can be used again. The type is `SqliteTransactionContext<Contract>`.
 
 ```ts
 await db.transaction(async (tx) => {

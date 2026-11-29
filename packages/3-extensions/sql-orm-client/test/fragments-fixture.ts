@@ -1,5 +1,6 @@
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { Collection } from '../src/collection';
+import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
 import type { Contract } from './fixtures/soft-delete/generated/contract';
 import contractJson from './fixtures/soft-delete/generated/contract.json' with { type: 'json' };
@@ -20,5 +21,5 @@ export function createFragmentsOrm() {
   const runtime = createMockRuntime();
   const db = orm({ runtime, context, collections: { Post: SoftPostCollection } });
   const plain = orm({ runtime, context });
-  return { runtime, client: db, db: db.public, plain: plain.public };
+  return { runtime, client: fragmentMember<Contract>(), db: db.public, plain: plain.public };
 }

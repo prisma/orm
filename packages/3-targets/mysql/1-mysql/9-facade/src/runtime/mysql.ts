@@ -14,8 +14,9 @@ import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
+  type FragmentMember,
+  fragmentMember,
   type NoCollectionClasses,
-  type OrmClientRootMembers,
   orm as ormBuilder,
   type PreparedFrom,
   type PrepareMember,
@@ -76,27 +77,21 @@ type UnboundOrm<
   TCollections extends CollectionClasses,
 > = OrmClient<TContract, TCollections>[typeof UNBOUND_NAMESPACE_ID];
 
-/** The models of MySQL's single namespace, and `fragment` unless a model is named `fragment`. */
+/** The models of MySQL's single namespace. */
 export type MysqlOrm<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
-> = 'fragment' extends keyof UnboundOrm<TContract, TCollections>
-  ? UnboundOrm<TContract, TCollections>
-  : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>;
+> = UnboundOrm<TContract, TCollections>;
 
 function mysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses>(
   orm: OrmClient<TContract, TCollections>,
 ): MysqlOrm<TContract, TCollections> {
   const namespace = orm[UNBOUND_NAMESPACE_ID];
   assertDefined(namespace, 'the unbound namespace always exists on a mysql builder output');
-  const withFragment: object =
-    Reflect.get(namespace, 'fragment') === undefined
-      ? Object.create(namespace, { fragment: { value: Reflect.get(orm, 'fragment') } })
-      : namespace;
   return blindCast<
     MysqlOrm<TContract, TCollections>,
     'OrmClient<TContract> indexed by a literal key widens NsId to string; Collection is invariant in NsId via row/mutation-input types, so the indexed-access type cannot be proven to match the literal-keyed OrmNamespace without this cast'
-  >(withFragment);
+  >(namespace);
 }
 
 /** The query members of a MySQL client, which its transactions offer with the same types. */
@@ -104,6 +99,7 @@ export interface MysqlQueryMembers<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends PrepareMember<TContract>,
+    FragmentMember<TContract>,
     RuntimeScope,
     ToSqlMember {
   readonly sql: UnboundSql<TContract>;
@@ -196,6 +192,7 @@ function buildMysqlTransactionMembers<
     prepare(declaration, callback) {
       return prepareQuery(prepareRuntime, declaration, callback);
     },
+    ...fragmentMember<TContract>(),
   };
 }
 
@@ -287,6 +284,7 @@ export function createMysqlClient<
       raw: rawSqlTag,
       enums,
       toSql,
+      fragment,
     }: MysqlStaticContext<TContract> = buildMysqlStaticContext<TContract, TargetId>(
       contract,
       context,
@@ -410,6 +408,7 @@ export function createMysqlClient<
       enums,
       raw: rawSqlTag,
       toSql,
+      fragment,
       context,
       contract,
       stack,

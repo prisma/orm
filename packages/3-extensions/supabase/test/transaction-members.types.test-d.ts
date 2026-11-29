@@ -33,11 +33,13 @@ test('each query member of a transaction has the type it has on the role-bound c
   expectTypeOf<Tx['query']>().toEqualTypeOf<Client['query']>();
   expectTypeOf<Tx['execute']>().toEqualTypeOf<Client['execute']>();
   expectTypeOf<Tx['toSql']>().toEqualTypeOf<Client['toSql']>();
+  expectTypeOf<Tx['fragment']>().toEqualTypeOf<Client['fragment']>();
   expectTypeOf<Tx['orm']['public']['Profile']['named']>().toBeFunction();
 });
 
-test('query, execute and toSql have the types a postgres client has', () => {
+test('query, execute, toSql and fragment have the types a postgres client has', () => {
   type Postgres = PostgresClient<Contract, Classes>;
+  expectTypeOf<Client['fragment']>().toEqualTypeOf<Postgres['fragment']>();
   expectTypeOf<Client['query']>().toEqualTypeOf<Postgres['query']>();
   expectTypeOf<Client['execute']>().toEqualTypeOf<Postgres['execute']>();
   expectTypeOf<Client['toSql']>().toEqualTypeOf<Postgres['toSql']>();

@@ -15,7 +15,16 @@ type Connection = Awaited<ReturnType<Serverless['connect']>>;
 
 test('the serverless client has the static members and connect', () => {
   expectTypeOf<keyof Serverless>().toEqualTypeOf<
-    'sql' | 'raw' | 'enums' | 'nativeEnums' | 'toSql' | 'context' | 'contract' | 'stack' | 'connect'
+    | 'sql'
+    | 'raw'
+    | 'enums'
+    | 'nativeEnums'
+    | 'toSql'
+    | 'fragment'
+    | 'context'
+    | 'contract'
+    | 'stack'
+    | 'connect'
   >();
 });
 

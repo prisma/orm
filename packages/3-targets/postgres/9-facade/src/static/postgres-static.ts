@@ -4,6 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import { createRawLane, sql } from '@internal/sql-builder/runtime';
 import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { type FragmentMember, fragmentMember } from '@internal/sql-orm-client';
 import type {
   ExecutionContext,
   SqlExecutionStack,
@@ -21,7 +22,9 @@ import { buildNamespacedNativeEnums, type NamespacedNativeEnums } from '../runti
 import type { PostgresTargetId } from '../runtime/postgres-target-id';
 import { validatePostgresContract } from './contract-from-json';
 
-export interface PostgresStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember {
+export interface PostgresStaticContext<TContract extends Contract<SqlStorage>>
+  extends ToSqlMember,
+    FragmentMember<TContract> {
   readonly context: ExecutionContext<TContract>;
   readonly contract: TContract;
   readonly enums: NamespacedEnums<TContract>;
@@ -55,12 +58,13 @@ export function buildPostgresStaticContext<TContract extends Contract<SqlStorage
     sql: sqlDb,
     raw,
     toSql: createToSql(stack, contract),
+    ...fragmentMember<TContract>(),
   };
 }
 
 /**
- * The query surfaces of a Postgres client without a driver: `sql`, `raw`, `enums`, `nativeEnums`
- * and `toSql`. Use it where loading `pg` is not wanted, for example in browser code that reads
+ * The query surfaces of a Postgres client without a driver: `sql`, `raw`, `enums`, `nativeEnums`,
+ * `toSql` and `fragment`. Use it where loading `pg` is not wanted, for example in browser code that reads
  * enums.
  *
  * @example

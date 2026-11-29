@@ -58,7 +58,7 @@ import postgres, {
   type PostgresTransactionOptions,
 } from '../src/exports/runtime';
 import postgresServerless from '../src/exports/serverless';
-import { contractFromJson } from '../src/exports/static';
+import postgresStatic, { contractFromJson } from '../src/exports/static';
 
 class PostCollection extends Collection<Contract, 'Post'> {
   titled(title: string) {
@@ -371,6 +371,44 @@ describe('a transaction on a serverless connection', () => {
     await db.transaction(useEveryMember);
 
     expect(recorded.statements).toEqual(onOneConnection(everyStatementInTheTransaction));
+  });
+});
+
+describe('fragment', () => {
+  it('is one function on every client, connection and transaction, and on the static entry', async () => {
+    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const serverless = postgresServerless({ contract, verifyMarker: false, collections });
+    await using connection = await serverless.connect({ url });
+    const inTransactions = await db.transaction(async (tx) => [
+      tx.fragment,
+      await tx.transaction(async (nested) => nested.fragment),
+    ]);
+    const onConnectionTransaction = await connection.transaction(async (tx) => tx.fragment);
+
+    const others = [
+      serverless.fragment,
+      connection.fragment,
+      onConnectionTransaction,
+      postgresStatic({ contract }).fragment,
+      ...inTransactions,
+    ];
+    expect(typeof db.fragment).toBe('function');
+    expect(others.filter((fragment) => fragment !== db.fragment)).toEqual([]);
+    expect(Reflect.get(db.orm, 'fragment')).toBeUndefined();
+    await db.close();
+  });
+
+  it('applies a fragment made on the client to a collection inside a transaction', async () => {
+    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const titled = db.fragment({ title: { codecId: 'pg/text@1', nullable: false } }, (rows) =>
+      rows.where((r) => r.title.eq('Hello')),
+    );
+    recorded.statements.length = 0;
+
+    await db.transaction((tx) => tx.orm.public.Post.with(titled).all());
+
+    expect(recorded.statements.map(({ text }) => text)).toEqual(['BEGIN', selectTitled, 'COMMIT']);
+    await db.close();
   });
 });
 

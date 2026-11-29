@@ -11,6 +11,7 @@ import type { Filtered, Ordered } from '../src/collection-types';
 import type {
   DeclaredField,
   DeclaredFieldsFragmentFieldsCheck,
+  FragmentMember,
   MissingDeclaredFieldsFragmentFields,
 } from '../src/fragments';
 import type { orm } from '../src/orm';
@@ -52,9 +53,11 @@ const titled = (term: string) =>
 declare const tasks: Collection<PolyContract, 'Task'>;
 declare const anyModel: Collection<Contract, string>;
 declare const flag: boolean;
-declare const polyClient: ReturnType<typeof orm<PolyContract>>;
+declare const polyClient: FragmentMember<PolyContract>;
+declare const softDeleteOrm: ReturnType<typeof orm<Contract>>;
 declare const fragmentNamespaceClient: ReturnType<typeof orm<FragmentNamespaceContract>>;
 declare const scopeNamespaceClient: ReturnType<typeof orm<ScopeNamespaceContract>>;
+declare const scopeNamespaceFragments: FragmentMember<ScopeNamespaceContract>;
 
 class LivePostCollection extends Collection<Contract, 'Post'> {
   live() {
@@ -245,7 +248,13 @@ describe('client.fragment', () => {
     );
   });
 
-  test('a contract with a namespace named fragment has no fragment method', () => {
+  test('the ORM client holds only the namespaces, not fragment', () => {
+    expectTypeOf(softDeleteOrm).toHaveProperty('public');
+    // @ts-expect-error fragment is a member of the facade client, not of the ORM client
+    softDeleteOrm.fragment;
+  });
+
+  test('a contract with a namespace named fragment gives the ORM client the namespace', () => {
     expectTypeOf(fragmentNamespaceClient.fragment).toHaveProperty('Audit');
     // @ts-expect-error fragment is the namespace, not the method
     fragmentNamespaceClient.fragment(
@@ -254,9 +263,9 @@ describe('client.fragment', () => {
     );
   });
 
-  test('a contract with a namespace named scope keeps the fragment method', () => {
+  test('a fragment applies to a collection of a namespace named scope', () => {
     expectTypeOf(scopeNamespaceClient.scope).toHaveProperty('Audit');
-    const titled = scopeNamespaceClient.fragment(
+    const titled = scopeNamespaceFragments.fragment(
       { title: { codecId: 'pg/text@1', nullable: false } },
       (rows) => rows.where((r) => r.title.eq('x')),
     );

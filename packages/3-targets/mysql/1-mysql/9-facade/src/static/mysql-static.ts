@@ -5,6 +5,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createRawLane, sql } from '@internal/sql-builder/runtime';
 import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { type FragmentMember, fragmentMember } from '@internal/sql-orm-client';
 import type {
   ExecutionContext,
   SqlExecutionStack,
@@ -28,7 +29,9 @@ type UnboundSql<TContract extends Contract<SqlStorage>> =
 type UnboundEnums<TContract extends Contract<SqlStorage>> =
   NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID];
 
-export interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember {
+export interface MysqlStaticContext<TContract extends Contract<SqlStorage>>
+  extends ToSqlMember,
+    FragmentMember<TContract> {
   readonly context: ExecutionContext<TContract>;
   readonly contract: TContract;
   readonly enums: UnboundEnums<TContract>;
@@ -58,7 +61,15 @@ export function buildMysqlStaticContext<
     ),
   )[UNBOUND_NAMESPACE_ID];
   assertDefined(enums, 'the unbound namespace always exists on a mysql builder output');
-  return { context, contract, enums, sql: sqlDb, raw, toSql: createToSql(stack, contract) };
+  return {
+    context,
+    contract,
+    enums,
+    sql: sqlDb,
+    raw,
+    toSql: createToSql(stack, contract),
+    ...fragmentMember<TContract>(),
+  };
 }
 
 /** The components the static context of MySQL, or of a target that extends it, is built from. */

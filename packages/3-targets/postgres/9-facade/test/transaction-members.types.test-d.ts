@@ -20,7 +20,14 @@ test('each query member of a transaction has the type it has on the client', () 
   expectTypeOf<Tx['orm']>().toEqualTypeOf<Client['orm']>();
   expectTypeOf<Tx['raw']>().toEqualTypeOf<Client['raw']>();
   expectTypeOf<Tx['prepare']>().toEqualTypeOf<Client['prepare']>();
+  expectTypeOf<Tx['fragment']>().toEqualTypeOf<Client['fragment']>();
   expectTypeOf<Tx['orm']['public']['Post']['titled']>().toBeFunction();
+});
+
+test('fragment has one type on a client, a serverless connection and a transaction, and is not on orm', () => {
+  expectTypeOf<Connection['fragment']>().toEqualTypeOf<Client['fragment']>();
+  expectTypeOf<Client['orm']>().not.toHaveProperty('fragment');
+  expectTypeOf<Tx['orm']>().not.toHaveProperty('fragment');
 });
 
 test('query and execute have one type on a client, a serverless connection and a transaction', () => {

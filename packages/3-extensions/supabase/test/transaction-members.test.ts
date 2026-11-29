@@ -409,6 +409,35 @@ describe('a transaction on a supabase role-bound client', () => {
     );
   });
 
+  it('offers fragment on every role-bound client, its transactions and the Supabase root', async () => {
+    const db = await supabase({
+      contract,
+      url: 'postgres://localhost/db',
+      verifyMarker: false,
+      jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
+    });
+    const anon = db.asAnon();
+    const service = db.asServiceRole();
+    const titled = anon.fragment({ username: { codecId: 'pg/text@1', nullable: false } }, (rows) =>
+      rows.where((r) => r.username.eq('ada')),
+    );
+    const fromTransactions = await anon.transaction(async (tx) => [
+      tx.fragment,
+      await tx.transaction(async (nested) => nested.fragment),
+    ]);
+    await anon.orm.public.Profile.with(titled).select('id').all();
+    await db.close();
+
+    expect(
+      [service.fragment, service.supabase.fragment, ...fromTransactions].filter(
+        (fragment) => fragment !== anon.fragment,
+      ),
+    ).toEqual([]);
+    expect(recorded.statements.at(-3)?.text).toBe(
+      'SELECT "profile"."id" AS "id" FROM "public"."profile" WHERE "profile"."username" = $1',
+    );
+  });
+
   it('prepares a statement on a role-bound client that runs under its role', async () => {
     const db = await supabase({
       contract,

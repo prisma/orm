@@ -117,6 +117,7 @@ export default function postgres<
     enums,
     nativeEnums,
     toSql,
+    fragment,
   } = buildPostgresStaticContext<TContract>(contract, context, stack);
 
   let runtimeInstance: Runtime | undefined;
@@ -215,6 +216,7 @@ export default function postgres<
     nativeEnums,
     raw: rawSqlTag,
     toSql,
+    fragment,
     context,
     contract,
     stack,

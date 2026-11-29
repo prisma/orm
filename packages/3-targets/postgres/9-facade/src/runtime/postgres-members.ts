@@ -4,6 +4,8 @@ import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import {
   type CollectionClasses,
+  type FragmentMember,
+  fragmentMember,
   type NoCollectionClasses,
   orm as ormBuilder,
   type PreparedFrom,
@@ -49,6 +51,7 @@ export interface PostgresQueryMembers<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > extends PrepareMember<TContract>,
+    FragmentMember<TContract>,
     RuntimeScope,
     ToSqlMember {
   readonly sql: Db<TContract>;
@@ -111,6 +114,7 @@ export function buildPostgresQueryMembers<
     prepare(declaration, callback) {
       return prepareQuery(prepareRuntime, declaration, callback);
     },
+    ...fragmentMember<TContract>(),
   };
 }
 

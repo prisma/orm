@@ -190,17 +190,17 @@ describe('a prepared ORM read on a sqlite transaction', () => {
   });
 });
 
-describe('the sqlite ORM', () => {
-  it('offers fragment on db.orm and tx.orm', async () => {
+describe('the sqlite fragment member', () => {
+  it('offers fragment on db and tx', async () => {
     const db = sqlite({ contract, path, verifyMarker: false });
-    const titledHello = db.orm.fragment(
+    const titledHello = db.fragment(
       { title: { codecId: 'sqlite/text@1', nullable: false } },
       (rows) => rows.where((r) => r.title.eq('Hello')),
     );
 
     const fromClient = await db.orm.Post.with(titledHello).select('id').all();
     const fromTransaction = await db.transaction(async (tx) => {
-      const titledOther = tx.orm.fragment(
+      const titledOther = tx.fragment(
         { title: { codecId: 'sqlite/text@1', nullable: false } },
         (rows) => rows.where((r) => r.title.eq('Other')),
       );

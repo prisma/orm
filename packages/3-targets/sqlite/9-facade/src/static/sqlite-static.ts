@@ -5,6 +5,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createRawLane, sql } from '@internal/sql-builder/runtime';
 import type { Db, RawLane } from '@internal/sql-builder/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { type FragmentMember, fragmentMember } from '@internal/sql-orm-client';
 import type {
   ExecutionContext,
   SqlExecutionStack,
@@ -27,7 +28,9 @@ type UnboundSql<TContract extends Contract<SqlStorage>> =
 type UnboundEnums<TContract extends Contract<SqlStorage>> =
   NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID];
 
-export interface SqliteStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember {
+export interface SqliteStaticContext<TContract extends Contract<SqlStorage>>
+  extends ToSqlMember,
+    FragmentMember<TContract> {
   readonly context: ExecutionContext<TContract>;
   readonly contract: TContract;
   readonly enums: UnboundEnums<TContract>;
@@ -54,11 +57,19 @@ export function buildSqliteStaticContext<TContract extends Contract<SqlStorage>>
     ),
   )[UNBOUND_NAMESPACE_ID];
   assertDefined(enums, 'the unbound namespace always exists on a sqlite builder output');
-  return { context, contract, enums, sql: sqlDb, raw, toSql: createToSql(stack, contract) };
+  return {
+    context,
+    contract,
+    enums,
+    sql: sqlDb,
+    raw,
+    toSql: createToSql(stack, contract),
+    ...fragmentMember<TContract>(),
+  };
 }
 
 /**
- * The query surfaces of a SQLite client without a driver: `sql`, `raw`, `enums` and `toSql`. Use
+ * The query surfaces of a SQLite client without a driver: `sql`, `raw`, `enums`, `toSql` and `fragment`. Use
  * it where loading `node:sqlite` is not wanted.
  *
  * @example

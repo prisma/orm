@@ -14,25 +14,27 @@ const withFragmentModel = defineContract({}, ({ field, model, gen, type }) => ({
   },
 }));
 
-describe('the sqlite ORM fragment member', () => {
-  it('is not an enumerable key of db.orm or tx.orm, which enumerate as the namespace does', async () => {
+describe('a model named fragment', () => {
+  it('is the collection db.orm.fragment, and db.fragment is still the fragment member', () => {
+    const db = sqlite({ contract: withFragmentModel });
+
+    expect(db.orm.fragment).toBeInstanceOf(Collection);
+    expectTypeOf(db.orm.fragment).toHaveProperty('all');
+    expect(typeof db.fragment).toBe('function');
+    expectTypeOf(db.fragment).toBeFunction();
+  });
+});
+
+describe('db.orm and tx.orm', () => {
+  it('enumerate as the namespace does', async () => {
     const db = sqlite({ contract: contractFromJson<Contract>(contractJson), path: ':memory:' });
     const namespace = orm({ runtime: db.runtime(), context: db.context }).__unbound__;
     const txKeys = await db.transaction(async (tx) => Object.keys(tx.orm));
     await db.close();
 
-    expect(Object.keys(db.orm)).not.toContain('fragment');
-    expect(txKeys).not.toContain('fragment');
     expect({ db: Object.keys(db.orm), tx: txKeys }).toEqual({
       db: Object.keys(namespace ?? {}),
       tx: Object.keys(namespace ?? {}),
     });
-  });
-
-  it('gives way to a model named fragment, at run time and in the type', () => {
-    const db = sqlite({ contract: withFragmentModel });
-
-    expect(db.orm.fragment).toBeInstanceOf(Collection);
-    expectTypeOf(db.orm.fragment).toHaveProperty('all');
   });
 });

@@ -31,7 +31,7 @@ describe('the namespaces of a TypeScript contract', () => {
       keyof (typeof contract.domain.namespaces)['auth']['models']
     >().toEqualTypeOf<'Session'>();
     expectTypeOf<keyof typeof contract.storage.namespaces>().toEqualTypeOf<'public' | 'auth'>();
-    expectTypeOf<keyof typeof client.orm>().toEqualTypeOf<'auth' | 'fragment'>();
+    expectTypeOf<keyof typeof client.orm>().toEqualTypeOf<'auth'>();
     expect({
       domain: domainModels(contract.domain.namespaces),
       storage: Object.keys(contract.storage.namespaces),

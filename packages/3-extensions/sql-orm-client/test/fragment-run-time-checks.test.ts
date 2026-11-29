@@ -3,6 +3,7 @@ import { field } from '@internal/sql-contract-ts/contract-builder';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
+import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
 import type { Contract as FragmentNamespaceContract } from './fixtures/fragment-namespace/generated/contract';
 import fragmentNamespaceJson from './fixtures/fragment-namespace/generated/contract.json' with {
@@ -86,8 +87,9 @@ describe('a fragment for any model checks what it is given and what its body ret
       runtime: createMockRuntime(),
       context: buildTestContextFromContract(contract),
     });
-    const bySeverity = client.fragment({ severity: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.severity.eq('high')),
+    const bySeverity = fragmentMember<PolyContract>().fragment(
+      { severity: field.column(textColumn) },
+      (rows) => rows.where((r) => r.severity.eq('high')),
     );
     const tasks = client.public.Task;
     for (const collection of [tasks, tasks.variant('bug')]) {
@@ -350,6 +352,20 @@ describe('update and delete change the row first() returns', () => {
   });
 });
 
+describe('the ORM client', () => {
+  it('holds only the contract namespaces, and no fragment', () => {
+    const { client } = createFragmentsOrm();
+    const ormClient = orm({
+      runtime: createMockRuntime(),
+      context: buildTestContextFromContract(
+        new PostgresContractSerializer().deserializeContract<PolyContract>(polyContractJson),
+      ),
+    });
+    expect(Reflect.get(ormClient, 'fragment')).toBeUndefined();
+    expect(typeof client.fragment).toBe('function');
+  });
+});
+
 describe('a contract with a namespace named fragment', () => {
   const contract = new PostgresContractSerializer().deserializeContract<FragmentNamespaceContract>(
     fragmentNamespaceJson,
@@ -359,8 +375,7 @@ describe('a contract with a namespace named fragment', () => {
     context: buildTestContextFromContract(contract),
   });
 
-  it('keeps the namespace under the name fragment, in place of the client method', () => {
-    expect(typeof client.fragment).toBe('object');
+  it('gives the ORM client the namespace under the name fragment', () => {
     expect(client.fragment.Audit.modelName).toBe('Audit');
     expect(typeof client.fragment.Audit.fragment).toBe('function');
     expect(client.public.Post.modelName).toBe('Post');
@@ -376,10 +391,11 @@ describe('a contract with a namespace named scope', () => {
     context: buildTestContextFromContract(contract),
   });
 
-  it('keeps both the namespace and the fragment method', () => {
+  it('gives the ORM client the namespace, and a fragment applies to its collections', () => {
     expect(client.scope.Audit.modelName).toBe('Audit');
-    const titled = client.fragment({ title: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.title.eq('x')),
+    const titled = fragmentMember<ScopeNamespaceContract>().fragment(
+      { title: field.column(textColumn) },
+      (rows) => rows.where((r) => r.title.eq('x')),
     );
     expect(client.public.Post.with(titled).state.filters).toHaveLength(1);
   });
