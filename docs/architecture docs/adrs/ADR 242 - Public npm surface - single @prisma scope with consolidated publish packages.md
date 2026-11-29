@@ -51,14 +51,17 @@ One facade, the platform packages that facade names as peer dependencies, and wh
 
 That works only if the facade has a name for everything an application reaches, so it republishes each of them as one of its own entrypoints:
 
-| What the application reaches for | Facade entrypoint |
+| What the application reaches for | PostgreSQL facade entrypoint |
 |---|---|
-| its own wiring: client, config, contract builder, migrations | `@prisma/orm-postgres/{runtime,config,contract-builder,migration}` |
-| the types generated files import | `.../{contract/types,family-contract/types,target/codec-types,target/operation-types}` |
-| the modules generated migration files import | `.../{target/migration,family/control,target/planner-target-details}` |
+| its own wiring: client, config, contract builder, control client, serverless and static clients, `init`, the target and family packs | `@prisma/orm-postgres/{runtime,config,contract-builder,control,serverless,static,init,target,family}` |
+| the types a generated `contract.d.ts` imports | `.../contract-types` |
+| the types files written by earlier releases import | `.../{contract/types,family-contract/types,target/codec-types,target/operation-types}` |
+| the modules generated migration files import | `.../{migration,target/migration,family/control,target/planner-target-details}` |
 | the family's runtime and query surfaces | `.../{family-runtime,orm-client,builder/runtime,builder/types,components/runtime}` |
 | column types, codec ids, full-text search and the contract serializer | `.../{adapter/column-types,target/codec-ids,target/full-text,target/runtime}` |
 | the on-disk migration format and the Vite plugin | `.../{migration-tools/aggregate,migration-tools/hash,migration-tools/io,migration-tools/spaces,vite-plugin-contract-emit}` |
+
+That is the whole list for PostgreSQL. The other facades publish the same list for their database, plus any path that a file written by an earlier release of that facade imports: the MySQL, MariaDB and SQLite facades keep `adapter/codec-types` for that reason.
 
 Each of those is a re-export of the platform package that owns the module, never a copy — the identity rule below governs the facade exactly as it governs a platform shell. Where the facade's own wiring already owns a name, the republished surface takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
 
@@ -72,8 +75,8 @@ The `prisma-next` command arrives the same way. A package manager puts only a pa
 
 The package boundary states the audience, so "is this public API?" needs no documentation lookup:
 
-- **App developers** import from the facades and the extensions, and run the `prisma-next` bin. Nothing else appears in application code or in a tutorial's code. An application's `package.json` also declares the platform packages its facade names, which `init` writes.
-- **Generated code** imports only from packages the application directly depends on — never from transitive dependencies, which strict package managers refuse to resolve and which the application has no version contract with. The facade re-exports the contract surfaces as its own entrypoints (`@prisma/orm-postgres/contract/types`, `@prisma/orm-postgres/components/runtime`), and the emitter picks the import root by reading the application's own manifest: a project that depends on a facade is emitted against that facade, one that depends on the platform packages is emitted against those, and one that depends on neither keeps the names it already had. Nothing configures this, because the manifest already states it and a separate setting could only disagree with what is installed.
+- **App developers** import from the facades and the extensions, and run the `prisma-next` bin. Nothing else appears in application code or in a tutorial's code, with one exception: a PSL contract with a default control policy is built with `prismaContract` from `@prisma/orm-family-sql` and `postgresCreateNamespace` from `@prisma/orm-target-postgres`, because the facade's `defineConfig` has no option for the policy. Application code that reaches further into the platform, such as a codec lookup built by hand, is extension code and imports the platform package, as an extension author does. An application's `package.json` also declares the platform packages its facade names, which `init` writes.
+- **Generated code** imports only from packages the application directly depends on — never from transitive dependencies, which strict package managers refuse to resolve and which the application has no version contract with. The facade re-exports the contract surfaces as its own entrypoints (a generated `contract.d.ts` imports `@prisma/orm-postgres/contract-types`), and the emitter picks the import root by reading the application's own manifest: a project that depends on a facade is emitted against that facade, one that depends on the platform packages is emitted against those, and one that depends on neither keeps the names it already had. Nothing configures this, because the manifest already states it and a separate setting could only disagree with what is installed.
 - **Extension authors** build against the platform packages (`orm-framework`, the families, the target packages), and name each of them as a peer dependency. So do decomposed installs. Applications reach the same modules through their facade's entrypoints, and the application's own declarations are the only copy, so the extension and the application share one copy of each ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). One extension of ours builds on a facade instead: `@prisma/orm-extension-supabase` wraps the client the PostgreSQL facade builds, so it names `@prisma/orm-postgres` as a peer and imports the parts of that client it reuses from the facade, under names that carry the Early Access level, such as `ea_buildPostgresQueryMembers`. It is the only such extension.
 - **Nobody** installs a private workspace package; they are not on npm.
 
