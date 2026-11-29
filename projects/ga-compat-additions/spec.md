@@ -79,5 +79,5 @@ ADR 336 decided how the API check sees a new required member on an interface use
 ## Done when
 
 - Each requirement is built, merged, and covered by a test that fails without it.
-- The name rule is written in a decision record, ADRs 020, 259 and 272 are updated to it, and section 5.1 of the stream spec states the client half of it.
+- The name rule is written in a decision record (ADR 342), ADRs 020 and 259 are updated to it, and section 5.1 of the stream spec states the client half of it.
 - The stream plan shows project 5 done.

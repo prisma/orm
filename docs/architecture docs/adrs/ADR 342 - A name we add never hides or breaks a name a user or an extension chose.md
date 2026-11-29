@@ -15,12 +15,12 @@ await db.orm.public.Sensor.include('readings', (readings) => readings.median('va
 
 Two rules keep a later release from changing what a user or an extension already wrote:
 
-1. **Keep the two kinds of name apart.** An object the client exposes holds either only names we choose or only names a user or an extension chose. `db` and a collection's own builder methods hold ours. `db.orm` (a contract's namespaces, or its models on a database with one namespace), `db.sql`, `db.enums` and a collection's `using` member hold theirs.
-2. **Where a space is shared, the name already written wins.** Where two kinds of name must share a space, the user's or the extension's name keeps its meaning when we add one, and ours is reached another way or not at all.
+1. **Keep the two kinds of name apart where we can.** `db` holds only names we choose. `db.orm` (a contract's namespaces, or its models on a database with one namespace), `db.sql` and `db.enums` hold only names from the contract.
+2. **Where a space is shared, the name already written wins.** A collection's members are one such space: our builder methods sit beside the aggregate operations that packages contribute. A collection's `using` member is another: our database targets and extensions both contribute methods there. Where two kinds of name must share a space, the user's or the extension's name keeps its meaning when we add one, and ours is reached another way or not at all.
 
 ## Why
 
-From 8.0.0 an application upgrades within 8.x with no code changes ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) covers the same promise for sets of values). Adding a name can break code without removing anything, in two ways:
+From 8.0.0 an application upgrades to any later 8.x release with no code changes ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) covers the same promise for sets of values). Adding a name can break code without removing anything, in two ways:
 
 - **Our name hides theirs, or theirs hides ours.** If a user's schema and our method share `db.orm`, whichever wins, the other is unreachable. The user's name winning means our method disappears for that application; our name winning means a release changes what `db.orm.fragment` meant in code already written.
 - **Our name makes theirs fail.** If the client refuses an extension's name that matches one of ours, then adding a name refuses an extension that worked.
@@ -43,7 +43,7 @@ We did not move contributed operations under `using`, the member [ADR 272](ADR%2
 
 ### A user's collection class
 
-A collection class an application registers keeps every member it declares: no reducer is installed over it, and a member we add later to the base class does not replace it, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. That is the case the compatibility policy accepts for code that implements our interfaces, as Rust does for a trait's new method: a new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
+A collection class an application registers keeps every member it declares: no reducer is installed over it, and a member we add later to the base class does not replace it, because the user's class overrides it. If the user's member has the same name as one we add later, their class can stop compiling: always when the types differ, and also when they match, because a member an extension may take is declared as a property and a user's method cannot override a property. That is the case the compatibility policy accepts for code that implements our interfaces, as Rust does for a trait's new method: a new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
 
 ### Spaces that two contributions share
 
@@ -62,6 +62,6 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 ## Alternatives considered
 
 - **Our name wins.** Rejected: a release would change what code already written refers to.
-- **Refuse a clash at start-up, as before.** Rejected: adding a name would make a working application throw.
+- **Refuse a clash at start-up.** Rejected: adding a name would make a working application throw.
 - **Prefix our own names**, as Prisma 6's client did with `$transaction`. Rejected: `db` already holds only our names, so a prefix there protects nothing, and inside `db.orm` it only makes a clash less likely.
 - **Move contributed aggregate operations under `using`.** Rejected: it changes every extension's call sites, and the fixed list is enough to keep additions from breaking anyone.
