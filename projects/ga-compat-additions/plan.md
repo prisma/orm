@@ -7,7 +7,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | Slice | State | Pull request |
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
-| 1b. Open and closed sets in the framework domain | Merged | (this pull request); sets on types that are not exported moved to 1c |
+| 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
 | 1c. Sets on types that are not exported | Not started; must be done before 8.0. 65 sets in 8 packages, listed in [unexported-sets.md](unexported-sets.md); about 10 are received by users and may grow, such as the database targets' error codes | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
