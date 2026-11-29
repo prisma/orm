@@ -41,6 +41,15 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3049b7077329f581",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5b69b9fd186cb667",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
   },
@@ -59,8 +68,53 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5cd69f7de588ba9d",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteQueryMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1d9194910954ea45",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5e4959203118d7a2",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "00838adfef3fae1b",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteRuntimeImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "00838adfef3fae1b",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteStaticMembers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "209e18f287e13d46",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
     "path": "./runtime",
@@ -77,8 +131,26 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9b2f7caf3c554743",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqliteTransactionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d6400a757728a1fd",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). The rule that a name we add never hides a user's also moves `fragment` from the ORM client to the facade's client: `db.orm.fragment(...)` is now `db.fragment(...)`, so a namespace or model named `fragment` no longer hides it."
+  },
+  {
+    "path": "./static",
+    "export": "SqliteStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d32beb7504441c7e",
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
     "path": "./static",

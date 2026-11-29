@@ -6,10 +6,11 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 | Slice | State | Pull request |
 | --- | --- | --- |
-| 1. Open and closed sets | Not started | |
+| 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
+| 1b. Open and closed sets in the framework domain | Built; in review | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
-| 3. The name rule | Merged | (this pull request) |
-| 4. Interfaces users implement | Not started | |
+| 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
+| 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
 
 ## Slices
 
@@ -21,6 +22,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - List closed sets, with reasons, in a file the check reads. Expected closed sets: maturity levels, `CodecTrait` (ADR 214 relies on it staying closed), the SQL aggregate alphabet `AggregateFn` (ADR 020).
 - Add a check, run in CI beside the API check, that fails on an exported set that is neither open nor listed closed. Its test plants an unmarked set and sees it fail.
 - Record the type changes in each package's `api-breaks.json`.
+- Before the cut of 8.0, `packages/9-public/value-sets.json` has no entry with status `pending`. This is item 22 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
 
 ### 2. Error codes do not disappear
 
