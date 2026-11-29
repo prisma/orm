@@ -1868,7 +1868,7 @@ describe('@@index parameter matrix diagnostics', () => {
       `model Doc {
   id Int @id
   body String
-  @@index([body], options: { key_field: "id" })
+  @@index([body], options: { key_column: "id" })
 }`,
       { code: 'PSL_INVALID_ATTRIBUTE_SYNTAX' },
     );

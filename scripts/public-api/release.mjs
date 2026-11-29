@@ -1,14 +1,19 @@
 // The release rules both checks against the last release share: which release is the last one,
-// how versions are ordered, and which exports are exempt.
+// which version each package was published at in it, how versions are ordered, which exports
+// are exempt, and how the registry is read.
 //
-// The last release follows docs/oss/versioning.md: the root package.json `version` on a ref is the
-// version published from it, and every package carries it. So the last release is the version at
-// the pull request's base, or, while a release bump has merged and its tag is not yet pushed, the
-// newest release tag below it. Dev builds (`-dev.`) are not releases. The registry is not asked
-// for its `latest`, which a yanked release or a rewritten dist-tag would move; it is asked only
-// whether each package was published at that version.
+// The last release follows docs/oss/versioning.md: the root package.json `version` on a ref names
+// the release published from it. So the last release is the version at the pull request's base,
+// or, while a release bump has merged and its tag is not yet pushed, the newest release tag below
+// it. Dev builds (`-dev.`) are not releases. From release 8.0 a package's version can differ from
+// the release's: it shows the package's maturity level (`8.0.1-ea.0`), or the package has a version
+// of its own. The release bump writes each package's version into its package.json, so the version a
+// package was published at is the one in its package.json at the release's tag. The registry is
+// not asked for its `latest`, which a yanked release or a rewritten dist-tag would move; it is
+// asked only whether each package was published at that version, and for its tarball.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const REGISTRY = 'https://registry.npmjs.org';
 const IDENTIFIERS = '[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*';
@@ -131,38 +136,87 @@ export async function lastRelease({
   return { version, tag: `v${version}`, base, baseVersion };
 }
 
+const discardBody = (response) => response.body?.cancel().catch(() => {});
+
 const describeError = (error) =>
   error?.cause?.message
     ? `${error.message} (${error.cause.message})`
     : String(error?.message ?? error);
 
-// The registry's abbreviated metadata of a package, or undefined when it has none. A request that
-// fails to reach the registry is tried again; an answer that is an error is not.
-export async function fetchPackument(
-  name,
-  { fetchImpl = fetch, attempts = NETWORK_ATTEMPTS, retryDelayMs = 2000 } = {},
+// A request to the registry, read by `read`, or undefined when the registry has nothing there. It
+// is tried again, after a wait that grows with each attempt, when it does not reach the registry,
+// when the registry answers with a server error or asks it to slow down (429), or when the answer
+// breaks off while it is read.
+async function requestRegistry(
+  url,
+  { what = url, read, init, fetchImpl = fetch, attempts = NETWORK_ATTEMPTS, retryDelayMs = 2000 },
 ) {
   let failure;
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    if (attempt > 1) await sleep(retryDelayMs * (attempt - 1));
     let response;
     try {
-      response = await fetchImpl(`${REGISTRY}/${name.replace('/', '%2f')}`, {
-        headers: { accept: 'application/vnd.npm.install-v1+json' },
-      });
+      response = await fetchImpl(url, init);
+      if (response.ok) return await read(response);
     } catch (error) {
       failure = describeError(error);
-      if (attempt < attempts) await sleep(retryDelayMs * attempt);
       continue;
     }
+    await discardBody(response);
     if (response.status === 404) return undefined;
-    if (response.ok) return await response.json();
-    throw new LastReleaseError(
-      `could not read ${name} from the registry: it answered ${response.status}`,
-    );
+    if (response.status < 500 && response.status !== 429) {
+      throw new LastReleaseError(
+        `could not read ${what} from the registry: it answered ${response.status}`,
+      );
+    }
+    failure = `it answered ${response.status}`;
   }
   throw new LastReleaseError(
-    `could not read ${name} from the registry after ${attempts} attempts: ${failure}`,
+    `could not read ${what} from the registry after ${attempts} attempts: ${failure}`,
   );
+}
+
+// The registry's abbreviated metadata of a package, or undefined when it has none.
+export function fetchPackument(name, options = {}) {
+  return requestRegistry(`${REGISTRY}/${name.replace('/', '%2f')}`, {
+    ...options,
+    what: name,
+    read: (response) => response.json(),
+    init: { headers: { accept: 'application/vnd.npm.install-v1+json' } },
+  });
+}
+
+// The published tarball of a package at a version, checked against the integrity the registry
+// lists, or undefined when the registry has no such version.
+export async function fetchReleaseTarball(
+  name,
+  version,
+  { packument = fetchPackument, ...options } = {},
+) {
+  const dist = (await packument(name))?.versions?.[version]?.dist;
+  if (dist === undefined) return undefined;
+  const tarball = String(dist.tarball);
+  if (!tarball.startsWith(`${REGISTRY}/`)) {
+    throw new LastReleaseError(`${name}@${version}: the tarball ${tarball} is not on the registry`);
+  }
+  const integrity = /^(sha1|sha256|sha384|sha512)-(\S+)/.exec(String(dist.integrity ?? ''));
+  if (integrity === null) {
+    throw new LastReleaseError(
+      `${name}@${version}: the registry lists no integrity for its tarball`,
+    );
+  }
+  const bytes = await requestRegistry(tarball, {
+    ...options,
+    read: async (response) => Buffer.from(await response.arrayBuffer()),
+  });
+  if (bytes === undefined) {
+    throw new LastReleaseError(`${name}@${version}: the registry has no tarball at ${tarball}`);
+  }
+  const [, algorithm, expected] = integrity;
+  if (createHash(algorithm).update(bytes).digest('base64') !== expected) {
+    throw new LastReleaseError(`${name}@${version}: the tarball does not match its integrity`);
+  }
+  return bytes;
 }
 
 export async function isReleased(name, version, packument = fetchPackument) {
@@ -188,10 +242,21 @@ export function fetchReleaseTag(tag, root) {
   }
 }
 
-// The names of the published packages at the release's tag, from their package.json files.
+// The published packages at the release's tag, each with the version it was published at, from
+// their package.json files.
 export function packagesAtTag(tag, root) {
   const files = git(['ls-tree', '-r', '--name-only', tag, '--', 'packages/9-public/@prisma'], root)
     .split('\n')
     .filter((file) => /^packages\/9-public\/@prisma\/[^/]+\/package\.json$/.test(file));
-  return files.map((file) => JSON.parse(git(['show', `${tag}:${file}`], root)).name).sort();
+  return files
+    .map((file) => {
+      const { name, version } = JSON.parse(git(['show', `${tag}:${file}`], root));
+      if (typeof version !== 'string' || !isVersion(version)) {
+        throw new LastReleaseError(
+          `${file} at ${tag} has no valid version (${JSON.stringify(version)})`,
+        );
+      }
+      return { name, version };
+    })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

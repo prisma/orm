@@ -349,6 +349,8 @@
 (not exported) interface TemporaryColumnValue, readonly required property column: string
 (not exported) interface TemporaryColumnValue, readonly required property table: string
 (not exported) interface TemporaryColumnValue, readonly required property value: string
+(not exported) interface TransactionStart
+(not exported) interface TransactionStart, required property refusedBeforeBegin: boolean
 (not exported) interface WithAlias, required method as<Alias extends string>(newAlias: Alias): JoinSource<RowType, Alias>
 (not exported) interface WithAlias<RowType extends Record<string, ScopeField>>
 (not exported) interface WithBuild, required method build(): SqlQueryPlan<ResolveRow<RowType, QC['codecTypes'], QC['resolvedColumnOutputTypes']>>
@@ -1501,7 +1503,7 @@
 ./contract-ts/contract-builder: type ManyOptions = { readonly elementsNullable: false; } | { readonly elementsNullable: true; }
 ./contract-ts/contract-builder: type MergeEnums<ScaffoldEnums extends Record<string, EnumTypeHandle>, FactoryEnums extends Record<string, EnumTypeHandle>> = LiteralEnums<ScaffoldEnums> & LiteralEnums<FactoryEnums>
 ./contract-ts/contract-builder: type ModelLike = { readonly stageOne: { readonly modelName?: string; readonly namespace?: string | undefined; readonly fields: Record<string, ScalarFieldBuilder>; readonly relations: Record<string, RelationBuilder<RelationState>>; }; readonly __attributes: ModelAttributesSpec | undefined; readonly __sql: SqlStageSpec | undefined; readonly __duplicateNames: undefined; buildAttributesSpec(): ModelAttributesSpec | undefined; buildSqlSpec(): SqlStageSpec | undefined; }
-./contract-ts/contract-builder: type SharedTableRefusal<ForeignKey> = { readonly kind: 'defaultedForeignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; } | { readonly kind: 'foreignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; readonly other: string; readonly otherIsBase: boolean; readonly otherDeclaresOne: boolean; } | { readonly kind: 'index'; readonly variant: string; readonly index: IndexNode; readonly namedDifferentlyBy: string | undefined; } | { readonly kind: 'unique'; readonly variant: string; readonly unique: UniqueConstraintNode; }
+./contract-ts/contract-builder: type SharedTableRefusal<ForeignKey> = { readonly kind: '%future added value'; readonly variant: string; } | { readonly kind: 'defaultedForeignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; } | { readonly kind: 'foreignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; readonly other: string; readonly otherIsBase: boolean; readonly otherDeclaresOne: boolean; } | { readonly kind: 'index'; readonly variant: string; readonly index: IndexNode; readonly namedDifferentlyBy: string | undefined; } | { readonly kind: 'unique'; readonly variant: string; readonly unique: UniqueConstraintNode; }
 ./contract-ts/contract-builder: type SqlNamespaceFactory = (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts/contract-builder: type TargetFieldRef<ModelName extends string = string, FieldName extends string = string, TSpaceId extends string = string> = { readonly kind: 'targetFieldRef'; readonly source: TargetFieldRefSource; readonly modelName: ModelName; readonly fieldName: FieldName; readonly spaceId?: TSpaceId extends '<self>' ? never : TSpaceId; readonly namespaceId?: string; readonly tableName?: string; readonly columnName?: string; }
 ./contract-ts: class ContractModelBuilder, constructor(stageOne: { readonly modelName?: ModelName; readonly namespace?: Namespace; readonly fields: Fields; readonly relations: Relations; }, attributesFactory?: StageInput<AttributeContext<Fields>, AttributesSpec> | undefined, sqlFactory?: StageInput<SqlContext<Fields, IndexTypes>, SqlSpec> | undefined, spaceId?: TSpaceId | undefined, tableName?: string | undefined)
@@ -1740,13 +1742,12 @@
 ./contract-ts: type ManyOptions = { readonly elementsNullable: false; } | { readonly elementsNullable: true; }
 ./contract-ts: type MergeEnums<ScaffoldEnums extends Record<string, EnumTypeHandle>, FactoryEnums extends Record<string, EnumTypeHandle>> = LiteralEnums<ScaffoldEnums> & LiteralEnums<FactoryEnums>
 ./contract-ts: type ModelLike = { readonly stageOne: { readonly modelName?: string; readonly namespace?: string | undefined; readonly fields: Record<string, ScalarFieldBuilder>; readonly relations: Record<string, RelationBuilder<RelationState>>; }; readonly __attributes: ModelAttributesSpec | undefined; readonly __sql: SqlStageSpec | undefined; readonly __duplicateNames: undefined; buildAttributesSpec(): ModelAttributesSpec | undefined; buildSqlSpec(): SqlStageSpec | undefined; }
-./contract-ts: type SharedTableRefusal<ForeignKey> = { readonly kind: 'defaultedForeignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; } | { readonly kind: 'foreignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; readonly other: string; readonly otherIsBase: boolean; readonly otherDeclaresOne: boolean; } | { readonly kind: 'index'; readonly variant: string; readonly index: IndexNode; readonly namedDifferentlyBy: string | undefined; } | { readonly kind: 'unique'; readonly variant: string; readonly unique: UniqueConstraintNode; }
+./contract-ts: type SharedTableRefusal<ForeignKey> = { readonly kind: '%future added value'; readonly variant: string; } | { readonly kind: 'defaultedForeignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; } | { readonly kind: 'foreignKey'; readonly variant: string; readonly foreignKey: ForeignKey; readonly columns: readonly string[]; readonly other: string; readonly otherIsBase: boolean; readonly otherDeclaresOne: boolean; } | { readonly kind: 'index'; readonly variant: string; readonly index: IndexNode; readonly namedDifferentlyBy: string | undefined; } | { readonly kind: 'unique'; readonly variant: string; readonly unique: UniqueConstraintNode; }
 ./contract-ts: type SqlNamespaceFactory = (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts: type TargetFieldRef<ModelName extends string = string, FieldName extends string = string, TSpaceId extends string = string> = { readonly kind: 'targetFieldRef'; readonly source: TargetFieldRefSource; readonly modelName: ModelName; readonly fieldName: FieldName; readonly spaceId?: TSpaceId extends '<self>' ? never : TSpaceId; readonly namespaceId?: string; readonly tableName?: string; readonly columnName?: string; }
 ./contract-ts: type TypeScriptContractFromPathOptions = (ConfigTarget & TypeScriptContractSpecifierOptions) | (ConfigTarget & { readonly defaultControlPolicy?: never; readonly createNamespace?: never; })
 ./contract/authored-check-naming: function lowerAuthoredCheck(tableName: string, authored: AuthoredCheckInput, warnings?: AuthoringWarningSink): CheckConstraintInput
 ./contract/authored-check-naming: type AuthoredCheckInput = { readonly expression: string; readonly map: string | undefined; readonly name: string | undefined; }
-./contract/canonicalization-hooks: const sqlContractCanonicalizationHooks: { readonly shouldPreserveEmpty: PreserveEmptyPredicate; readonly sortStorage: StorageSort; }
 ./contract/capability-messages: function capabilityKeysText(capabilities: readonly string[]): string
 ./contract/capability-messages: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
 ./contract/check-expressions: function discriminatorValueSet(baseModelName: string, discriminatorField: string, variantValues: readonly string[]): { readonly name: string; readonly values: readonly string[]; }
@@ -1942,6 +1943,8 @@
 ./contract/index-types: interface IndexTypeRegistry, required method has(typeLiteral: string): boolean
 ./contract/index-types: interface IndexTypeRegistry, required method register(entry: IndexTypeEntry): void
 ./contract/index-types: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
+./contract/normal-form: const normalizeSqlStorage: NormalizeStorage
+./contract/normal-form: function normalizeSqlDomain(domain: unknown): unknown
 ./contract/referential-action-sql: const REFERENTIAL_ACTION_SQL: Record<ReferentialAction, string>
 ./contract/resolve-storage-table: function resolveStorageTable(storage: SqlStorage, tableName: string, namespaceId?: string): ResolvedStorageTable | undefined
 ./contract/resolve-storage-table: interface ResolvedStorageTable
@@ -2328,7 +2331,7 @@
 ./contract: const StorageTableSchema: ObjectType<{ columns: { [x: string]: { dataType: string; codecId: string; nullable: boolean; many?: false | { elementNullable: boolean; }; typeParams?: Record<string, unknown>; default?: ColumnDefaultFunction | ColumnDefaultLiteral; control?: "external" | "managed" | "observed" | "tolerated"; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }; }; uniques: readonly UniqueConstraintInput[]; indexes: readonly { name: string; unique: boolean; prefix?: string; columns?: readonly string[]; expression?: string; where?: string; type?: string; options?: Record<string, unknown>; }[]; foreignKeys: readonly ForeignKeyInput[]; primaryKey?: PrimaryKeyInput; control?: "external" | "managed" | "observed" | "tolerated"; checks?: readonly { name: string; expression: string; prefix?: string; }[]; }, {}>
 ./contract: const StorageValueSetSchema: ObjectType<{ kind: "valueSet"; values: readonly (Record<string, unknown> | boolean | null | number | string | unknown[])[]; }, {}>
 ./contract: const generatedIdColumnAliases: { readonly UuidString: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 36 characters, the column a UUID is stored in as text."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 36; }; }; }; }; readonly Ulid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 26 characters, the column a ULID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 26; }; }; }; }; readonly Nanoid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 21 characters, the column a nanoid of the default size is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 21; }; }; }; }; readonly Cuid2: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 24 characters, the column a CUID2 is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 24; }; }; }; }; readonly Ksuid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 27 characters, the column a KSUID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 27; }; }; }; }; }
-./contract: const sqlContractCanonicalizationHooks: { readonly shouldPreserveEmpty: PreserveEmptyPredicate; readonly sortStorage: StorageSort; }
+./contract: const normalizeSqlStorage: NormalizeStorage
 ./contract: const sqlExpressionAuthoringEntry: DataTypeAuthoringEntry
 ./contract: const sqlExpressionDataType: DataType
 ./contract: const sqlExpressionRegistration: SqlExpressionRegistration
@@ -2390,6 +2393,7 @@
 ./contract: function model(tableName: string, fields: Record<string, SqlModelFieldStorage>, relations?: Record<string, unknown>, namespaceId?: string): { storage: SqlModelStorage; fields: Record<string, { readonly nullable: boolean; readonly type: ScalarFieldType; readonly many: false; }>; relations: Record<string, unknown>; }
 ./contract: function nameIsCatalogText<Params extends SqlTypeParams>(type: SqlDataType<Params>): boolean
 ./contract: function nonEmptyTypeParams(typeParams: Record<string, unknown> | undefined): Record<string, unknown> | undefined
+./contract: function normalizeSqlDomain(domain: unknown): unknown
 ./contract: function pk(...columns: readonly string[]): PrimaryKey
 ./contract: function printSqlExpressionLiteral(text: string): string
 ./contract: function providesEntityHandleLowering(authoring: unknown): authoring is SqlEntityHandleLoweringContribution
@@ -3271,7 +3275,7 @@
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
 ./family/control: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
 ./family/control: type DocumentPlace = readonly string[]
-./family/control: type FieldEvent = 'added' | 'altered' | 'dropped'
+./family/control: type FieldEvent = 'added' | 'altered' | 'dropped' | (string & {})
 ./family/control: type FieldStorageEffect = { readonly kind: 'renameColumn'; readonly table: ModelTable; readonly from: string; readonly to: string; } | { readonly kind: 'unchanged'; }
 ./family/control: type JsonPathStep = { readonly kind: 'member'; readonly name: string; } | { readonly kind: 'wildcard'; }
 ./family/control: type ModelStorageEffect = { readonly kind: 'moveNamespace'; readonly from: ModelTable; readonly to: ModelTable; } | { readonly kind: 'renameTable'; readonly rename: TableRename; } | { readonly kind: 'unchanged'; }
@@ -3282,10 +3286,10 @@
 ./family/control: type SameName = (left: string, right: string) => boolean
 ./family/control: type SqlDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: Contract<SqlStorage>; readonly schema: SqlSchemaIRNode; }) => DatabaseCapabilitiesNotProvided | undefined
 ./family/control: type SqlDefaultFunctionName = 'autoincrement' | 'now'
-./family/control: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.PRISMA_TABLES_MISSING' | 'MIGRATION.SCHEMA_VERIFY_FAILED'
+./family/control: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | (`MIGRATION.${string}` & {})
 ./family/control: type SqlMigrationRunnerResult = Result<SqlMigrationRunnerSuccessValue, SqlMigrationRunnerFailure>
 ./family/control: type SqlOperationsReader<TTargetDetails> = (operations: readonly unknown[], location?: SqlOperationsLocation) => readonly SqlMigrationPlanOperation<TTargetDetails>[]
-./family/control: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation'
+./family/control: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation' | (string & {})
 ./family/control: type SqlPlannerResult<TTargetDetails> = SqlPlannerFailureResult | SqlPlannerSuccessResult<TTargetDetails>
 ./family/control: type SqlQuotingRules = readonly SqlQuote[]
 ./family/control: type SqlSchemaDiffFn = (input: SqlSchemaDiffInput) => SqlSchemaDiffResult
@@ -3293,7 +3297,7 @@
 ./family/control: type StatementOperations = { readonly kind: 'planned'; readonly operationIndexes: readonly number[]; } | { readonly kind: 'plannedWithDiff'; }
 ./family/control: type StoredEnumValue = number | string
 ./family/control: type StoredRewrite = StoredKeyFill | StoredKeyRewrite | StoredValueRewrite | VariantRowRewrite
-./family/control: type UnnamedFieldFill = 'refuse' | 'temporaryValue'
+./family/control: type UnnamedFieldFill = 'refuse' | 'temporaryValue' | (string & {})
 ./family/diff: function arraysEqual(a: readonly string[], b: readonly string[]): boolean
 ./family/diff: function classifyDiffSubjectGranularity(issue: SchemaDiffIssue, granularityOf: (nodeKind: string) => DiffSubjectGranularity): DiffSubjectGranularity | undefined
 ./family/diff: function classifySqlDiffIssue(issue: SchemaDiffIssue, granularityOf: (nodeKind: string) => DiffSubjectGranularity): VerifierIssueCategory
@@ -3340,11 +3344,9 @@
 ./family/ir: class SqlContractSerializerBase, protected required method printContractV1(contract: TContract): JsonObject
 ./family/ir: class SqlContractSerializerBase, protected required method serializeJsonObject(value: unknown): JsonObject
 ./family/ir: class SqlContractSerializerBase, protected required method serializeNamespaceEntries(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Record<string, Record<string, JsonObject>>
+./family/ir: class SqlContractSerializerBase, readonly required property normalizeStorage: NormalizeStorage
 ./family/ir: class SqlContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
 ./family/ir: class SqlContractSerializerBase, required method serializeContract(contract: TContract): JsonObject
-./family/ir: class SqlContractSerializerBase, required property hashCanonicalizationHooks: { readonly shouldPreserveEmpty: PreserveEmptyPredicate; readonly sortStorage: StorageSort; }
-./family/ir: class SqlContractSerializerBase, required property shouldPreserveEmpty: PreserveEmptyPredicate
-./family/ir: class SqlContractSerializerBase, required property sortStorage: StorageSort
 ./family/ir: class SqlSchemaVerifierBase, abstract protected required method verifyCommonSqlSchema(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family/ir: class SqlSchemaVerifierBase, abstract protected required method verifyTargetExtensions(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family/ir: class SqlSchemaVerifierBase, required method verifySchema(options: SchemaVerifyOptions<TContract, TSchema>): SchemaVerifyResult
@@ -3395,7 +3397,7 @@
 ./family/psl-build: type ColumnTypeOf = (tableName: string, columnName: string) => PslTypeCall
 ./family/psl-build: type ColumnTypeReadsDefault = (tableName: string, column: SqlColumnIR, type: PslTypeCall) => Promise<boolean>
 ./family/psl-build: type DefaultMappingResult = { readonly attribute: string; }
-./family/psl-build: type GeneratorCallRefusal = { readonly kind: 'no-function' | 'on-list'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'reads-back-differently'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; readonly text: string; readonly readBack: ExecutionMutationDefaultValue | undefined; readonly refusedBecause: string | undefined; }
+./family/psl-build: type GeneratorCallRefusal = { readonly kind: '%future added value'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'no-function' | 'on-list'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'reads-back-differently'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; readonly text: string; readonly readBack: ExecutionMutationDefaultValue | undefined; readonly refusedBecause: string | undefined; }
 ./family/psl-build: type GeneratorCallsResult = { readonly ok: false; readonly refusal: GeneratorCallRefusal; } | { readonly ok: true; readonly calls: readonly PhaseCallText[]; }
 ./family/psl-build: type InferredTypeConstructors = ReadonlyMap<string, InferredTypeConstructor>
 ./family/psl-infer: function buildChildRelationField(fieldName: string, parentModelName: string, fk: SqlForeignKeyIR, optional: boolean, relationName?: string, hostTable?: SqlTableIR): RelationField
@@ -3443,11 +3445,9 @@
 ./family: class SqlContractSerializerBase, protected required method printContractV1(contract: TContract): JsonObject
 ./family: class SqlContractSerializerBase, protected required method serializeJsonObject(value: unknown): JsonObject
 ./family: class SqlContractSerializerBase, protected required method serializeNamespaceEntries(entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Record<string, Record<string, JsonObject>>
+./family: class SqlContractSerializerBase, readonly required property normalizeStorage: NormalizeStorage
 ./family: class SqlContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
 ./family: class SqlContractSerializerBase, required method serializeContract(contract: TContract): JsonObject
-./family: class SqlContractSerializerBase, required property hashCanonicalizationHooks: { readonly shouldPreserveEmpty: PreserveEmptyPredicate; readonly sortStorage: StorageSort; }
-./family: class SqlContractSerializerBase, required property shouldPreserveEmpty: PreserveEmptyPredicate
-./family: class SqlContractSerializerBase, required property sortStorage: StorageSort
 ./family: class SqlSchemaVerifierBase, abstract protected required method verifyCommonSqlSchema(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family: class SqlSchemaVerifierBase, abstract protected required method verifyTargetExtensions(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family: class SqlSchemaVerifierBase, required method verifySchema(options: SchemaVerifyOptions<TContract, TSchema>): SchemaVerifyResult
@@ -4107,9 +4107,9 @@
 ./family: type DefaultMappingResult = { readonly attribute: string; }
 ./family: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
 ./family: type DocumentPlace = readonly string[]
-./family: type FieldEvent = 'added' | 'altered' | 'dropped'
+./family: type FieldEvent = 'added' | 'altered' | 'dropped' | (string & {})
 ./family: type FieldStorageEffect = { readonly kind: 'renameColumn'; readonly table: ModelTable; readonly from: string; readonly to: string; } | { readonly kind: 'unchanged'; }
-./family: type GeneratorCallRefusal = { readonly kind: 'no-function' | 'on-list'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'reads-back-differently'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; readonly text: string; readonly readBack: ExecutionMutationDefaultValue | undefined; readonly refusedBecause: string | undefined; }
+./family: type GeneratorCallRefusal = { readonly kind: '%future added value'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'no-function' | 'on-list'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; } | { readonly kind: 'reads-back-differently'; readonly phase: GeneratorPhase; readonly generator: ExecutionMutationDefaultValue; readonly text: string; readonly readBack: ExecutionMutationDefaultValue | undefined; readonly refusedBecause: string | undefined; }
 ./family: type GeneratorCallsResult = { readonly ok: false; readonly refusal: GeneratorCallRefusal; } | { readonly ok: true; readonly calls: readonly PhaseCallText[]; }
 ./family: type InferredRelations = { readonly relationsByTable: ReadonlyMap<string, readonly RelationField[]>; }
 ./family: type InferredTypeConstructors = ReadonlyMap<string, InferredTypeConstructor>
@@ -4124,10 +4124,10 @@
 ./family: type SqlDatabaseCapabilitiesNotProvidedFn = (input: { readonly contract: Contract<SqlStorage>; readonly schema: SqlSchemaIRNode; }) => DatabaseCapabilitiesNotProvided | undefined
 ./family: type SqlDefaultFunctionName = 'autoincrement' | 'now'
 ./family: type SqlEntityHydrationFactory = (entry: unknown) => unknown
-./family: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.PRISMA_TABLES_MISSING' | 'MIGRATION.SCHEMA_VERIFY_FAILED'
+./family: type SqlMigrationRunnerErrorCode = 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED' | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH' | 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.FOREIGN_KEY_VIOLATION' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | (`MIGRATION.${string}` & {})
 ./family: type SqlMigrationRunnerResult = Result<SqlMigrationRunnerSuccessValue, SqlMigrationRunnerFailure>
 ./family: type SqlOperationsReader<TTargetDetails> = (operations: readonly unknown[], location?: SqlOperationsLocation) => readonly SqlMigrationPlanOperation<TTargetDetails>[]
-./family: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation'
+./family: type SqlPlannerConflictKind = 'controlPolicySuppressedCall' | 'foreignKeyConflict' | 'indexIncompatible' | 'missingButNonAdditive' | 'nullabilityConflict' | 'rlsPolicyIncompatible' | 'statementRefused' | 'tableNameCaseChanged' | 'typeMismatch' | 'unsupportedOperation' | (string & {})
 ./family: type SqlPlannerResult<TTargetDetails> = SqlPlannerFailureResult | SqlPlannerSuccessResult<TTargetDetails>
 ./family: type SqlQuotingRules = readonly SqlQuote[]
 ./family: type SqlSchemaDiffFn = (input: SqlSchemaDiffInput) => SqlSchemaDiffResult
@@ -4135,7 +4135,7 @@
 ./family: type StatementOperations = { readonly kind: 'planned'; readonly operationIndexes: readonly number[]; } | { readonly kind: 'plannedWithDiff'; }
 ./family: type StoredEnumValue = number | string
 ./family: type StoredRewrite = StoredKeyFill | StoredKeyRewrite | StoredValueRewrite | VariantRowRewrite
-./family: type UnnamedFieldFill = 'refuse' | 'temporaryValue'
+./family: type UnnamedFieldFill = 'refuse' | 'temporaryValue' | (string & {})
 ./operations: function createSqlOperationRegistry(): SqlOperationRegistry
 ./operations: interface SqlLoweringSpec
 ./operations: interface SqlLoweringSpec, readonly required property targetFamily: 'sql'
@@ -5140,7 +5140,7 @@
 ./relational-core/ast: type JoinOnExpr = AnyExpression | EqColJoinOn
 ./relational-core/ast: type JsonObjectEntry = { readonly key: string; readonly value: AnyJsonValueProjection; }
 ./relational-core/ast: type LimitOffsetValue = AnyExpression | number
-./relational-core/ast: type LockConflict = 'aggregate' | 'distinct' | 'distinctOn' | 'groupBy' | 'having' | 'include' | 'includeRefinement' | 'mutation' | 'subquery'
+./relational-core/ast: type LockConflict = 'aggregate' | 'distinct' | 'distinctOn' | 'groupBy' | 'having' | 'include' | 'includeRefinement' | 'mutation' | 'subquery' | (string & {})
 ./relational-core/ast: type LockOptionCapabilities = typeof lockOptionCapabilities
 ./relational-core/ast: type LockStrength = 'forKeyShare' | 'forNoKeyUpdate' | 'forShare' | 'forUpdate'
 ./relational-core/ast: type LockStrengthCapabilities = typeof lockStrengthCapabilities
@@ -5148,7 +5148,7 @@
 ./relational-core/ast: type LockWaitPolicy = 'nowait' | 'skipLocked'
 ./relational-core/ast: type LoweredParam = { readonly kind: 'bind'; readonly name: string; } | { readonly kind: 'literal'; readonly value: unknown; }
 ./relational-core/ast: type Lowerer<Ast = unknown, TContract = unknown, TBody = LoweredStatement> = (ast: Ast, context: LowererContext<TContract>) => TBody
-./relational-core/ast: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
+./relational-core/ast: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
 ./relational-core/ast: type OrderByNulls = 'first' | 'last'
 ./relational-core/ast: type ProjectionExpr = AnyExpression
 ./relational-core/ast: type RawPart = AnyExpression | DeleteAst | InsertAst | SelectAst | UpdateAst | string
@@ -6306,7 +6306,7 @@
 ./relational-core: type JoinOnExpr = AnyExpression | EqColJoinOn
 ./relational-core: type JsonObjectEntry = { readonly key: string; readonly value: AnyJsonValueProjection; }
 ./relational-core: type LimitOffsetValue = AnyExpression | number
-./relational-core: type LockConflict = 'aggregate' | 'distinct' | 'distinctOn' | 'groupBy' | 'having' | 'include' | 'includeRefinement' | 'mutation' | 'subquery'
+./relational-core: type LockConflict = 'aggregate' | 'distinct' | 'distinctOn' | 'groupBy' | 'having' | 'include' | 'includeRefinement' | 'mutation' | 'subquery' | (string & {})
 ./relational-core: type LockOptionCapabilities = typeof lockOptionCapabilities
 ./relational-core: type LockStrength = 'forKeyShare' | 'forNoKeyUpdate' | 'forShare' | 'forUpdate'
 ./relational-core: type LockStrengthCapabilities = typeof lockStrengthCapabilities
@@ -6314,7 +6314,7 @@
 ./relational-core: type LockWaitPolicy = 'nowait' | 'skipLocked'
 ./relational-core: type LoweredParam = { readonly kind: 'bind'; readonly name: string; } | { readonly kind: 'literal'; readonly value: unknown; }
 ./relational-core: type Lowerer<Ast = unknown, TContract = unknown, TBody = LoweredStatement> = (ast: Ast, context: LowererContext<TContract>) => TBody
-./relational-core: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
+./relational-core: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
 ./relational-core: type Meta<T extends { [META]: unknown; }> = T[typeof META]
 ./relational-core: type NoReservedRowColumn = { readonly __proto__?: 'A raw row spec cannot declare a __proto__ column: alias the column in SQL and declare the alias instead'; }
 ./relational-core: type OperationTypeSignature = { readonly args: ReadonlyArray<@prisma/orm-framework.ParamSpec>; readonly returns: @prisma/orm-framework.ParamSpec; readonly lowering: SqlLoweringSpec; readonly capabilities?: ReadonlyArray<string>; }
@@ -6345,29 +6345,6 @@
 ./relational-core: type TraitExpression<Traits extends readonly string[], Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecExpression<CodecIdsWithTrait<CT, Traits>, Nullable, CT>
 ./relational-core: type WhereArg = AnyExpression | ToWhereExpr
 ./relational-core: type WindowFn = 'dense_rank' | 'rank' | 'row_number'
-./runtime/internal/prepared-query: const preparedStatementExecute: unique symbol
-./runtime/internal/prepared-query: const preparedStatementQuery: unique symbol
-./runtime/internal/prepared-query: const transactionSettlement: unique symbol
-./runtime/internal/prepared-query: const transactionStart: unique symbol
-./runtime/internal/prepared-query: function createTransactionStart(): TransactionStart
-./runtime/internal/prepared-query: function settlementOf(transaction: object): TransactionSettlementState | undefined
-./runtime/internal/prepared-query: function wasRefusedBeforeBegin(connection: object): boolean
-./runtime/internal/prepared-query: interface PreparedStatementExecuteTarget extends RuntimeScope
-./runtime/internal/prepared-query: interface PreparedStatementExecuteTarget, required method [preparedStatementExecute]<Params>(statement: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
-./runtime/internal/prepared-query: interface PreparedStatementQueryTarget extends RuntimeScope
-./runtime/internal/prepared-query: interface PreparedStatementQueryTarget, required method [preparedStatementQuery]<Params, Row>(statement: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
-./runtime/internal/prepared-query: interface SettledTransactionTarget
-./runtime/internal/prepared-query: interface SettledTransactionTarget, readonly required property [transactionSettlement]: TransactionSettlementState
-./runtime/internal/prepared-query: interface TransactionSettlementState
-./runtime/internal/prepared-query: interface TransactionSettlementState, readonly required property closed: boolean
-./runtime/internal/prepared-query: interface TransactionSettlementState, readonly required property committed: boolean
-./runtime/internal/prepared-query: interface TransactionSettlementState, readonly required property rolledBack: boolean
-./runtime/internal/prepared-query: interface TransactionSettlementState, required method abandon(): Promise<void>
-./runtime/internal/prepared-query: interface TransactionSettlementState, required method logDroppedError(error: unknown): void
-./runtime/internal/prepared-query: interface TransactionStart
-./runtime/internal/prepared-query: interface TransactionStart, required property refusedBeforeBegin: boolean
-./runtime/internal/prepared-query: interface TransactionStartTarget
-./runtime/internal/prepared-query: interface TransactionStartTarget, readonly required property [transactionStart]: TransactionStart
 ./runtime: abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware> implements Runtime
 ./runtime: class PreparedExecutionImpl, constructor(internals: PreparedStatementInternals)
 ./runtime: class PreparedExecutionImpl, readonly required property ast: AnyQueryAst
@@ -6389,9 +6366,9 @@
 ./runtime: class PreparedStatementImpl<Params, Row> implements PreparedStatement<Params, Row>, PreparedStatementInternals
 ./runtime: class SqlRuntimeBase, constructor(options: RuntimeOptions<TContract>)
 ./runtime: class SqlRuntimeBase, protected required method acquireRawConnection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<SqlConnection>
-./runtime: class SqlRuntimeBase, protected required method beginTransactionOn(connection: SqlConnection, owner: TransactionStartTarget, parent: ActivityParent | undefined, options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
-./runtime: class SqlRuntimeBase, protected required method connectionActivitySource(connection: SqlConnection, owner: () => TransactionStartTarget): ActivitySource
-./runtime: class SqlRuntimeBase, protected required method connectionRoute(connection: SqlConnection, owner: TransactionStartTarget): ActivityRoute
+./runtime: class SqlRuntimeBase, protected required method beginTransactionOn(connection: SqlConnection, owner: Ea_TransactionStartTarget, parent: ActivityParent | undefined, options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
+./runtime: class SqlRuntimeBase, protected required method connectionActivitySource(connection: SqlConnection, owner: () => Ea_TransactionStartTarget): ActivitySource
+./runtime: class SqlRuntimeBase, protected required method connectionRoute(connection: SqlConnection, owner: Ea_TransactionStartTarget): ActivityRoute
 ./runtime: class SqlRuntimeBase, protected required method executeStatisticsAgainstQueryable(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, queryable: SqlQueryable, options?: ActivityExecuteOptions): Promise<SqlStatementStats>
 ./runtime: class SqlRuntimeBase, protected required method getListDecoder(): ListDecoder
 ./runtime: class SqlRuntimeBase, protected required method lower(plan: SqlQueryPlan, ctx: SqlCodecCallContext): Promise<SqlExecutionPlan>
@@ -6404,8 +6381,8 @@
 ./runtime: class SqlRuntimeBase, protected required method runPreparedQueryAgainstQueryable<P, Row>(ps: PreparedStatementImpl<P, Row>, userParams: unknown, queryable: SqlQueryable, options?: ActivityExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, protected required method startActivityOnRoute<K extends ClientActivityKind>(route: ActivityRoute, activity: StartActivity<K>, parent: ActivityParent | undefined): Promise<ActivityHandle<K>>
 ./runtime: class SqlRuntimeBase, readonly required property [activitySource]: ActivitySource
-./runtime: class SqlRuntimeBase, required method [preparedStatementExecute]<Params>(ps: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
-./runtime: class SqlRuntimeBase, required method [preparedStatementQuery]<Params, Row>(ps: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./runtime: class SqlRuntimeBase, required method [ea_preparedStatementExecute]<Params>(ps: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
+./runtime: class SqlRuntimeBase, required method [ea_preparedStatementQuery]<Params, Row>(ps: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, required method close(): Promise<void>
 ./runtime: class SqlRuntimeBase, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<RuntimeConnection>
 ./runtime: class SqlRuntimeBase, required method execute(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
@@ -6413,6 +6390,9 @@
 ./runtime: class SqlRuntimeBase, required method query<Row>(plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: class SqlRuntimeBase, required method telemetry(): RuntimeTelemetryEvent | null
 ./runtime: const activitySource: unique symbol
+./runtime: const ea_preparedStatementExecute: unique symbol
+./runtime: const ea_preparedStatementQuery: unique symbol
+./runtime: const ea_transactionStart: unique symbol
 ./runtime: export type Activity from @prisma/orm-framework/components/runtime
 ./runtime: export type ActivityEndedResult from @prisma/orm-framework/components/runtime
 ./runtime: export type ActivityFinalizedResult from @prisma/orm-framework/components/runtime
@@ -6442,6 +6422,7 @@
 ./runtime: function delegatingActivitySource(target: () => RuntimeScope): ActivitySource
 ./runtime: function delegatingRuntime(getRuntime: () => Runtime): DelegatingRuntime
 ./runtime: function deriveParamMetadata(ast: AnyQueryAst): readonly ParamMetadata[]
+./runtime: function ea_createTransactionStart(): TransactionStart
 ./runtime: function encodeParamsWithMetadata(values: readonly unknown[], metadata: readonly ParamMetadata[], ctx: SqlCodecCallContext, contractCodecs?: ContractCodecRegistry): Promise<readonly unknown[]>
 ./runtime: function extractCodecIds(contract: Contract<SqlStorage>): Set<string>
 ./runtime: function findActivitySource(target: RuntimeScope): ActivitySource | undefined
@@ -6467,7 +6448,7 @@
 ./runtime: interface ActivityHandle<K extends ClientActivityKind> extends RuntimeQueryable, ActivitySource, ActivitySourceTarget
 ./runtime: interface ActivityRoute
 ./runtime: interface ActivityRoute, readonly required property runtimeWork: boolean
-./runtime: interface ActivityRoute, readonly required property scope: 'connection' | 'runtime' | 'transaction'
+./runtime: interface ActivityRoute, readonly required property scope: ActivityContext['scope']
 ./runtime: interface ActivityRoute, readonly required property transaction: <R>(parent: ActivityParent, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions) => Promise<R>
 ./runtime: interface ActivityRoute, required method execute(plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>, options: ActivityExecuteOptions): Promise<SqlStatementStats>
 ./runtime: interface ActivityRoute, required method parent(): ActivityParent | undefined
@@ -6489,7 +6470,13 @@
 ./runtime: interface BudgetsOptions, readonly optional property severities?: { readonly rowCount?: 'error' | 'warn'; readonly latency?: 'error' | 'warn'; }
 ./runtime: interface BudgetsOptions, readonly optional property tableRows?: Record<string, number>
 ./runtime: interface ConnectionProvider
-./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'> & Partial<TransactionStartTarget>>
+./runtime: interface ConnectionProvider, required method connection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<Pick<RuntimeConnection, 'destroy' | 'release' | 'transaction'> & Partial<Ea_TransactionStartTarget>>
+./runtime: interface Ea_PreparedStatementExecuteTarget extends RuntimeScope
+./runtime: interface Ea_PreparedStatementExecuteTarget, required method [ea_preparedStatementExecute]<Params>(statement: PreparedExecution<Params>, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
+./runtime: interface Ea_PreparedStatementQueryTarget extends RuntimeScope
+./runtime: interface Ea_PreparedStatementQueryTarget, required method [ea_preparedStatementQuery]<Params, Row>(statement: PreparedStatement<Params, Row>, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./runtime: interface Ea_TransactionStartTarget
+./runtime: interface Ea_TransactionStartTarget, readonly required property [ea_transactionStart]: TransactionStart
 ./runtime: interface ExecutionContext, readonly optional property collectionMethods?: ReadonlyArray<CollectionMethodContribution>
 ./runtime: interface ExecutionContext, readonly optional property rawCodecInferer?: RawCodecInferer
 ./runtime: interface ExecutionContext, readonly required property aggregateDescriptors: SqlAggregateDescriptorRegistry
@@ -6610,7 +6597,7 @@
 ./runtime: type DelegatingRuntime = Pick<Runtime, 'connection' | 'execute' | 'prepare' | 'query'> & ActivitySourceTarget
 ./runtime: type HashablePlan = BoundPreparedStatement | SqlExecutionPlan | SqlQueryPlan
 ./runtime: type InteractiveTransactionsListed<TContract extends Contract<SqlStorage>, RetiredCapabilities = undefined> = NoneMissing<InteractiveTransactionsNotListed<TContract['capabilities'], RetiredCapabilities>, '`transaction()` is unavailable: your contract declares no dependency on `', '`'>
-./runtime: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-release'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
+./runtime: type MarkerReadResult = { readonly kind: 'absent'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractMarkerRecord; }
 ./runtime: type ParamSpec<CT extends CodecTypesBase = CodecTypesBase> = (keyof CT & string) | { readonly codecId: keyof CT & string; readonly typeParams?: JsonValue; readonly nullable?: boolean; }
 ./runtime: type ParamsFromDeclaration<D, CT extends CodecTypesBase> = { readonly [K in keyof D]: CodecValue<DeclaredCodecId<D[K]>, DeclaredNullable<D[K]>, CT>; }
 ./runtime: type PrepareCallback<D, Row> = (params: BindSiteParams<D>) => SqlQueryPlan<Row>
@@ -6620,7 +6607,7 @@
 ./runtime: type SqlRuntimeAdapterInstance<TTargetId extends string = string> = RuntimeAdapterInstance<'sql', TTargetId> & Adapter<AnyQueryAst, Contract<SqlStorage>, LoweredStatement>
 ./runtime: type SqlRuntimeDriverInstance<TTargetId extends string = string> = RuntimeDriverInstance<'sql', TTargetId> & SqlDriver<unknown>
 ./runtime: type StackProvides<TContract extends Contract<SqlStorage>, Stack extends StackDescriptors> = NoneMissing<CapabilitiesNotProvided<TContract['capabilities'], Stack['target']['databaseCapabilities'], Stack['adapter']['capabilities'], Stack['driver']['capabilities'], Stack['target']['retiredCapabilities']>, '', " is required by the contract but not provided by this client's connection">
-./runtime: type TelemetryOutcome = 'runtime-error' | 'success'
+./runtime: type TelemetryOutcome = 'runtime-error' | 'success' | (string & {})
 ./runtime: type VerifyMarkerOption = 'onFirstUse' | false
 ./schema-ir/naming: const CHECK_KINDS: readonly CheckKind[]
 ./schema-ir/naming: const WIRE_NAME_PREFIX_MAX_BYTES = 54
@@ -6867,7 +6854,7 @@
 ./schema-ir/types: interface SqlUniqueIRInput, readonly optional property dependsOn?: readonly SchemaNodeRef[]
 ./schema-ir/types: interface SqlUniqueIRInput, readonly optional property name?: string
 ./schema-ir/types: interface SqlUniqueIRInput, readonly required property columns: readonly string[]
-./schema-ir/types: type RelationalSchemaNodeKind = (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
+./schema-ir/types: type RelationalSchemaNodeKind = (string & {}) | (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
 ./schema-ir/types: type SqlAnnotations = { readonly [namespace: string]: unknown; }
 ./schema-ir/types: type SqlColumnType = Pick<SqlColumnIR, 'catalogText' | 'many' | 'reportedType' | 'storedType' | 'storedTypeParams'>
 ./schema-ir/types: type SqlDefaultValue = DataTypeValue | readonly (DataTypeValue | null)[]
@@ -7090,7 +7077,7 @@
 ./schema-ir: interface SqlUniqueIRInput, readonly optional property dependsOn?: readonly SchemaNodeRef[]
 ./schema-ir: interface SqlUniqueIRInput, readonly optional property name?: string
 ./schema-ir: interface SqlUniqueIRInput, readonly required property columns: readonly string[]
-./schema-ir: type RelationalSchemaNodeKind = (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
+./schema-ir: type RelationalSchemaNodeKind = (string & {}) | (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
 ./schema-ir: type SqlAnnotations = { readonly [namespace: string]: unknown; }
 ./schema-ir: type SqlColumnType = Pick<SqlColumnIR, 'catalogText' | 'many' | 'reportedType' | 'storedType' | 'storedTypeParams'>
 ./schema-ir: type SqlDefaultValue = DataTypeValue | readonly (DataTypeValue | null)[]

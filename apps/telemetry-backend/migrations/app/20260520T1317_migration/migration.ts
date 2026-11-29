@@ -11,7 +11,7 @@ export default class M extends Migration {
   override describe() {
     return {
       from: null,
-      to: '2c0677a6b6e5b60bb328a78d882483d8a00804e00c1e05fba259ff8304882558',
+      to: 'c362aaaae16293f5176500fddf88b9f7b9e44755cf853f235b682e9a1ccd4eaf',
     };
   }
 

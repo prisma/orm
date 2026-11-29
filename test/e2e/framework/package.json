@@ -25,7 +25,6 @@
   },
   "dependencies": {
     "@prisma/orm-extension-arktype-json": "workspace:8.0.0-rc.25",
-    "@prisma/orm-extension-paradedb": "workspace:8.0.0-rc.25",
     "@prisma/orm-extension-pgvector": "workspace:8.0.0-rc.25",
     "@prisma/orm-extension-postgis": "workspace:8.0.0-rc.25",
     "@prisma/orm-family-mongo": "workspace:8.0.0-rc.25",

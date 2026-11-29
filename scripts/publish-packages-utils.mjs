@@ -4,11 +4,8 @@
  * `pnpm publish` subprocesses.
  */
 
-import {
-  hasOwnVersion,
-  parseVersion,
-} from '../packages/0-shared/publish-surface/src/release-plan.ts';
-import { numberingOf, planWorkspace, releaseOfRootVersion } from './release-plan-workspace.ts';
+import { parseVersion } from '../packages/0-shared/publish-surface/src/release-plan.ts';
+import { levelOf, planWorkspace, releaseOfRootVersion } from './release-plan-workspace.ts';
 
 /**
  * npm's error wording when republishing a version number that already
@@ -109,25 +106,9 @@ export function releaseTagsFor({ rootDir, rootVersion, names, publishedVersions 
   const { line } = releaseOfRootVersion(rootVersion);
   const everGa = new Set(
     line === 'levels'
-      ? names.filter((name) => numberingOf(name) !== 'ga' && wasEverGa(publishedVersions(name)))
+      ? names.filter((name) => levelOf(name) !== 'ga' && wasEverGa(publishedVersions(name)))
       : [],
   );
   const plan = planWorkspace(rootDir, rootVersion, everGa);
   return new Map(Object.entries(plan).map(([name, planned]) => [name, planned.tag]));
-}
-
-/**
- * The packages with their own version whose version is already on the
- * registry. Such a package keeps its version until it gets a fix, so at most
- * releases there is nothing new of it to publish; it is skipped and reported,
- * not published and refused. A dry run skips nothing, so every package goes
- * through `pnpm publish --dry-run` and its checks. On the release candidates
- * every version is new, and nothing is read from the registry.
- */
-export function ownVersionsAlreadyPublished({ dryRun, rootVersion, packages, publishedVersions }) {
-  if (dryRun || releaseOfRootVersion(rootVersion).line === 'release-candidates') return [];
-  return packages
-    .filter(({ name }) => hasOwnVersion(numberingOf(name)))
-    .filter(({ name, version }) => publishedVersions(name).includes(version))
-    .map(({ name }) => name);
 }

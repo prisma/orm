@@ -80,6 +80,15 @@ function installFakePrisma7(version = '7.4.1'): void {
 }
 
 /**
+ * What installing `prisma@latest` does to the stub: it replaces the Prisma 7 package, so the
+ * project resolves `prisma` to the workspace stand-in for the Prisma 8 package, whose
+ * `prisma/config` the config init wrote imports.
+ */
+function installPrisma8(): void {
+  rmSync(join(projectDir, 'node_modules/prisma'), { recursive: true, force: true });
+}
+
+/**
  * The fixture keeps its manifest as `package.json.fixture`: a `package.json`
  * declaring Prisma 7 inside the workspace would become a workspace package
  * and put Prisma 7 in the lockfile.
@@ -412,6 +421,10 @@ describe('the Prisma 7 scaffold', () => {
         expect(hashTree(join(projectDir, 'prisma'))).toBe(before);
         expect(readProjectFile('prisma7.config.ts')).toContain("from '@prisma/prisma7/config'");
         expect(readProjectFile('prisma.config.ts')).toContain('prisma7Schema(');
+        expect(readProjectFile('prisma.config.ts')).toContain(
+          "import { definePrismaConfig } from 'prisma/config';",
+        );
+        expect(readProjectFile('prisma.config.ts')).not.toContain('@prisma/prisma7/config');
         expect(existsSync(join(projectDir, 'src/prisma/db.ts'))).toBe(true);
         expect(readManifestScripts()['migrate']).toBe('prisma7 migrate dev');
         expect(run.presented?.presentation.next).toContainEqual(
@@ -470,6 +483,7 @@ describe('the Prisma 7 scaffold', () => {
         });
         const prismaBefore = hashTree(join(projectDir, 'prisma'));
         const prisma7Config = readProjectFile('prisma7.config.ts');
+        installPrisma8();
 
         const run = await harness().run(
           ['orm', 'init', ...FROM_PRISMA7, '--confirm', token, '--confirm', token, ...SKIP_INSTALL],
