@@ -7,7 +7,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | Slice | State | Pull request |
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | In review | prisma/orm#31246 |
-| 1b. Open and closed sets in the framework domain | Waits for agreement to change that domain; the framework sets are listed `pending` with a recommended status | |
+| 1b. Open and closed sets in the framework domain | Built; in review. Each of the 144 sets is open (65), closed (39), an input (38) or a type parameter (2); none is `pending` | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Proposal with Will | |
 | 4. Interfaces users implement | Not started | |
