@@ -1,0 +1,104 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { createContract } from '@repo/test-utils';
+import { type Type, type } from 'arktype';
+import { type as typeOfSecondCopy } from 'arktype-second-copy';
+import { describe, expect, it } from 'vitest';
+import { col, index, table } from '../src/factories';
+import { validateIndexTypes } from '../src/index-type-validation';
+import { defineIndexTypes, indexTypeRegistryOf } from '../src/index-types';
+import { resolveWrittenSqlTypes, sqlDataType } from '../src/sql-data-type';
+import type { SqlStorage } from '../src/types';
+
+/**
+ * The published types take this copy's arktype `Type`, and a `Type` from another copy is not assignable to it, so the runtime tests pass the second copy's validators through these casts. The type-level test below pins that.
+ */
+const keyColumnOptions = typeOfSecondCopy({
+  '+': 'reject',
+  key_column: 'string',
+}) as unknown as Type<{
+  key_column: string;
+}>;
+const lengthParams = typeOfSecondCopy({ 'length?': 'number.integer >= 1' }) as unknown as Type<{
+  length?: number;
+}>;
+
+function contractWithIndex(options: Record<string, unknown>) {
+  return createContract<SqlStorage>({
+    storage: {
+      namespaces: {
+        [UNBOUND_NAMESPACE_ID]: {
+          id: UNBOUND_NAMESPACE_ID,
+          kind: 'test-sql-namespace',
+          entries: {
+            table: {
+              doc: table(
+                { id: col('pg/int4', 'pg/int4@1'), body: col('pg/text', 'pg/text@1') },
+                {
+                  pk: { columns: ['id'] },
+                  indexes: [index('doc_body_idx', ['body'], { type: 'fixture_am', options })],
+                },
+              ),
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+describe('validators built by a real second copy of arktype', () => {
+  it('are a second copy: their errors are not this copy’s class', () => {
+    expect(keyColumnOptions({}) instanceof type.errors).toBe(false);
+  });
+
+  it('are not accepted by the published types, which take this copy’s Type', () => {
+    const options = typeOfSecondCopy({ key_column: 'string' });
+    const params = typeOfSecondCopy({ 'length?': 'number' });
+    // @ts-expect-error a Type from another copy of arktype is not assignable to this copy's Type
+    defineIndexTypes().add('x', { options });
+    // @ts-expect-error a Type from another copy of arktype is not assignable to this copy's Type
+    sqlDataType('t/x', { read: (json) => json, params });
+  });
+
+  describe('as an extension’s index-type options validator', () => {
+    const indexTypes = defineIndexTypes().add('fixture_am', { options: keyColumnOptions });
+    const registry = indexTypeRegistryOf({ id: 'fixture', indexTypes });
+
+    it('accepts valid options', () => {
+      expect(() =>
+        validateIndexTypes(contractWithIndex({ key_column: 'id' }), registry, () => []),
+      ).not.toThrow();
+    });
+
+    it('refuses invalid options with the validator’s message', () => {
+      expect(() =>
+        validateIndexTypes(contractWithIndex({ wrong_key: 'id' }), registry, () => []),
+      ).toThrow(
+        `Namespace "${UNBOUND_NAMESPACE_ID}" table "doc" index "doc_body_idx" has invalid options for type "fixture_am": key_column must be a string (was missing)\nwrong_key must be removed`,
+      );
+    });
+  });
+
+  describe('as an extension’s data-type parameter schema', () => {
+    const bit = sqlDataType('t/bit', {
+      read: (json) => json,
+      params: lengthParams,
+      texts: [
+        { text: 'bit', written: true },
+        { text: 'bit({length})', written: true, catalog: true },
+      ],
+      normalize: (given) => ({ ...given, length: Math.max(given.length ?? 1, 1) }),
+    });
+
+    it('keeps refused parameters as written in their normal form', () => {
+      expect(bit.sql.normalize({ length: 0 })).toEqual({ length: 0 });
+    });
+
+    it('reads no type from a text whose parameters it refuses, and reads one it accepts', () => {
+      expect({
+        refused: resolveWrittenSqlTypes('bit(0)', [bit]),
+        accepted: resolveWrittenSqlTypes('bit(3)', [bit]).map(({ typeParams }) => typeParams),
+      }).toEqual({ refused: [], accepted: [{ length: 3 }] });
+    });
+  });
+});
