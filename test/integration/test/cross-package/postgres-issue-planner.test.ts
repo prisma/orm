@@ -537,10 +537,10 @@ describe('planIssues', () => {
               indexes: [
                 {
                   columns: ['body'],
-                  name: 'doc_body_bm25_idx',
+                  name: 'doc_body_custom_idx',
                   unique: false,
-                  type: 'bm25',
-                  options: { key_field: 'id' },
+                  type: 'custom_am',
+                  options: { key_column: 'id' },
                 },
               ],
               foreignKeys: [],
@@ -556,9 +556,9 @@ describe('planIssues', () => {
       expect(result.value.calls[0]).toMatchObject({
         factoryName: 'createIndex',
         tableName: 'doc',
-        indexName: 'doc_body_bm25_idx',
-        indexType: 'bm25',
-        options: { key_field: 'id' },
+        indexName: 'doc_body_custom_idx',
+        indexType: 'custom_am',
+        options: { key_column: 'id' },
       });
     });
 

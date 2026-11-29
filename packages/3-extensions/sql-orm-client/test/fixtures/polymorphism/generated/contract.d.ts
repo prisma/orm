@@ -20,10 +20,10 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'5e1e59007251086853ee4ed0aafbb7c0a1153034d8c68e9d58c19e7c693cdbf9'>;
+  StorageHashBase<'fdd8fb80fe2b0241688b261428bd1dd86dbce5d7bf208805d96c5985f4f6909a'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -790,11 +790,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'task_labels';
-                    readonly columns: readonly ['task_id'];
+                    readonly columns: readonly ['label_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'tasks';
+                    readonly tableName: 'labels';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -802,11 +802,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'task_labels';
-                    readonly columns: readonly ['label_id'];
+                    readonly columns: readonly ['task_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'labels';
+                    readonly tableName: 'tasks';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -894,6 +894,18 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'tasks';
+                    readonly columns: readonly ['bug_assignee_person_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'people';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'tasks';
                     readonly columns: readonly ['project_id'];
                   };
                   readonly target: {
@@ -919,18 +931,6 @@ type ContractBase = Omit<
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'tasks';
                     readonly columns: readonly ['pinned_by_id'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'people';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'tasks';
-                    readonly columns: readonly ['bug_assignee_person_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;

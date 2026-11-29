@@ -15,10 +15,10 @@ describe('defineIndexTypes builder', () => {
   });
 
   it('add() yields a new builder with the entry appended', () => {
-    const optionsValidator = type({ key_field: 'string' });
-    const builder = defineIndexTypes().add('bm25', { options: optionsValidator });
+    const optionsValidator = type({ key_column: 'string' });
+    const builder = defineIndexTypes().add('custom_am', { options: optionsValidator });
     expect(builder.entries).toHaveLength(1);
-    expect(builder.entries[0]?.type).toBe('bm25');
+    expect(builder.entries[0]?.type).toBe('custom_am');
     expect(builder.entries[0]?.options).toBe(optionsValidator);
   });
 
@@ -152,15 +152,15 @@ describe('indexTypeRegistryOf', () => {
     it('is accepted from an extension pack that declares its own name as the access method', () => {
       const registry = indexTypeRegistryOf({ id: 'target' }, [
         {
-          id: 'bm25-pack',
-          indexTypes: defineIndexTypes().add('bm25', {
+          id: 'custom-am-pack',
+          indexTypes: defineIndexTypes().add('custom_am', {
             options: type('object'),
-            accessMethod: 'bm25',
+            accessMethod: 'custom_am',
           }),
         },
       ]);
 
-      expect(registry.has('bm25')).toBe(true);
+      expect(registry.has('custom_am')).toBe(true);
     });
   });
 });

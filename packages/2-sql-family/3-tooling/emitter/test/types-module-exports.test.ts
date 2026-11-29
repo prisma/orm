@@ -9,7 +9,6 @@ const REPO_ROOT = join(import.meta.dirname, '../../../../..');
 
 const HAND_WRITTEN_TYPES_MODULES = [
   'packages/3-extensions/citext/src/contract-types.ts',
-  'packages/3-extensions/paradedb/src/contract-types.ts',
   'packages/3-extensions/pgvector/src/contract-types.ts',
   'packages/3-extensions/postgis/src/contract-types.ts',
   'packages/3-extensions/supabase/src/contract/contract-types.ts',

@@ -573,7 +573,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/canonicalization-hooks`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the module is renamed `normal-form` (ADR 010); import `@prisma/orm-family-sql/contract/normal-form`, where `normalizeSqlStorage` replaces `sqlContractCanonicalizationHooks`."
   },
   {
     "path": "./family-contract/check-expressions",
@@ -1312,5 +1312,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards this path; import `param` from `./runtime`, which re-exports it, and any other name from `@prisma/orm-family-sql/relational-core/expression`."
+  },
+  {
+    "path": "./runtime",
+    "export": "PostgresRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2270ba1eefa4d059",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

@@ -339,7 +339,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-mongo/contract/canonicalization-hooks`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the module is renamed `normal-form` (ADR 010); import `@prisma/orm-family-mongo/contract/normal-form`, where `normalizeMongoStorage` replaces `mongoContractCanonicalizationHooks`."
   },
   {
     "path": "./family-contract/data-type",

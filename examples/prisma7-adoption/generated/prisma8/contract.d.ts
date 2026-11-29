@@ -19,11 +19,11 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'504f70472e4d50e1f0c634058f6e4ef9966d34c019e7778b58c0f35d2091b1cb'>;
+  StorageHashBase<'6742e609caa7235d8f471771bef7e031e8711c5bd48cb4ff3b0e7069fb88f848'>;
 export type ExecutionHash =
-  ExecutionHashBase<'9a5883a46a0f8f232598bc988951650620bebba27bb6d25c01513cb5e3fd94b9'>;
+  ExecutionHashBase<'ca1db206ab948980eb4c846b0b2f2d095ac266f988fc0a5039aa7a1b40945695'>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
 
 export type CodecTypes = PgTypes & CitextTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -577,11 +577,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: '_PostToTag';
-                    readonly columns: readonly ['A'];
+                    readonly columns: readonly ['B'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'Post';
+                    readonly tableName: 'Tag';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -589,11 +589,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: '_PostToTag';
-                    readonly columns: readonly ['B'];
+                    readonly columns: readonly ['A'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'Tag';
+                    readonly tableName: 'Post';
                     readonly columns: readonly ['id'];
                   };
                 },

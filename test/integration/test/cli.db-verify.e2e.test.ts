@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { computeStorageHash } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { seedTestMarker } from '@internal/sql-runtime/test/utils';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
@@ -22,6 +24,15 @@ const fixtureSubdir = 'db-verify';
 /** Verification found drift or a marker finding; the check itself completed. */
 const FINDINGS_EXIT_CODE = 4;
 
+/** The contract document with the storage hash its storage gives, as `contract emit` writes it. */
+function withItsStorageHash<T extends { readonly storage: Record<string, unknown> }>(
+  document: T,
+): T {
+  const { storageHash: _placeholder, ...storage } = document.storage;
+  const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage });
+  return { ...document, storage: { ...document.storage, storageHash } };
+}
+
 function createTestContract(
   tables: Record<
     string,
@@ -31,12 +42,12 @@ function createTestContract(
     }
   >,
 ) {
-  return {
+  return withItsStorageHash({
     formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     storage: {
-      storageHash: 'test',
+      storageHash: '',
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {
           id: UNBOUND_NAMESPACE_ID,
@@ -94,7 +105,7 @@ function createTestContract(
     capabilities: {},
     meta: {},
     profileHash: 'test',
-  };
+  });
 }
 
 async function emitContract(

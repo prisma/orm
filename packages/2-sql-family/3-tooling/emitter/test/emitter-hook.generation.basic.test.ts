@@ -831,7 +831,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 name: 'search_idx',
                 options: {
                   keyField: 'id',
@@ -852,7 +852,7 @@ describe('sql-target-family-hook', () => {
     });
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
-    expect(types).toContain('readonly type: "bm25"');
+    expect(types).toContain('readonly type: "custom_am"');
     expect(types).toContain('readonly keyField: "id"');
     expect(types).toContain('readonly name: "search_idx"');
     expect(types).toContain('readonly column: "description"');
@@ -876,7 +876,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 options: {
                   keyField: 'id',
                   fields: [
@@ -916,7 +916,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['description'],
-                type: 'bm25',
+                type: 'custom_am',
                 options: {
                   keyField: 'id',
                   'min-token-size': 2,

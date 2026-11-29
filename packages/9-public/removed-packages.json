@@ -2,6 +2,6 @@
   {
     "package": "@prisma/orm-extension-paradedb",
     "lastRelease": "8.0.0-rc.25",
-    "reason": "ParadeDB support is a proof of concept and is no longer published; its code stays in the repository as an internal package."
+    "reason": "ParadeDB support is no longer published from this repository; it is maintained in its own repository, prisma/orm-extension-paradedb."
   }
 ]

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Changes each import of a path the database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) no longer publish to the path that publishes the same module. A database package forwarded these paths from the platform packages; the platform package still publishes each of them, under its own name. An extension builds on the platform packages, so every path, `target/pack` and `family/pack` included, becomes the platform package's.
+ * Changes each import of a path the database packages (`@prisma/orm-postgres`, `@prisma/orm-sqlite`, `@prisma/orm-mysql`, `@prisma/orm-mariadb`, `@prisma/orm-mongo`) no longer publish to the path that publishes the same module. A database package forwarded these paths from the platform packages; the platform package still publishes each of them, under its own name. The one module renamed since, the families' `contract/canonicalization-hooks`, is now `contract/normal-form`. An extension builds on the platform packages, so every path, `target/pack` and `family/pack` included, becomes the platform package's.
  *
  * Usage: node facade-paths-an-application-uses.ts [project-root]
  *
@@ -572,7 +572,7 @@ export function replacementOf(facade: Facade, subpath: string): string | undefin
     case 'utils':
       return `@prisma/orm-framework/${entry}${tail}`;
     case 'family-contract':
-      return `${familyPackage(facade)}/contract${tail}`;
+      return `${familyPackage(facade)}/contract${tail === '/canonicalization-hooks' ? '/normal-form' : tail}`;
     case 'family':
       return `${familyPackage(facade)}/family${tail}`;
     case 'builder':

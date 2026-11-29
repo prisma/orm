@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
   "roots": {
     "class": {
       "model": "Class",
@@ -263,25 +263,6 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "studentClass_studentId_idx_bf255322"
-                  },
-                  "source": {
-                    "columns": [
-                      "studentId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "studentClass"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "student"
-                  }
-                },
-                {
-                  "index": {
                     "name": "studentClass_classId_idx_0089e5e7"
                   },
                   "source": {
@@ -297,6 +278,25 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "class"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "studentClass_studentId_idx_bf255322"
+                  },
+                  "source": {
+                    "columns": [
+                      "studentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "studentClass"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "student"
                   }
                 }
               ],
@@ -331,10 +331,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "0788eda86f953a113c1a5fd46d077253cc0317cc8748e5c280d62a5ec501fd9a"
+    "storageHash": "2c45a9aa752025a07e94d4f021aa3b06a19361bf4839061aedf76c534ebe49c8"
   },
   "execution": {
-    "executionHash": "510d7bf4e64d82f2b6e2a84c6491b6b14aadc171643d2b9d69d0e2f1a85148af",
+    "executionHash": "808551bf4a3702571b620e85151da6d9b5839277ba1e52bf7894a830f026f8f4",
     "mutations": {
       "defaults": [
         {

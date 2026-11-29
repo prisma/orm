@@ -46,7 +46,7 @@ Each facade passes the platform packages on under its own name, whole: every pat
 ## Outside this repository
 
 - The control plane's four imports (`adapter/control`, `driver/control`, `target/control`, `driver/runtime`) change to `@prisma/orm-postgres/control`'s `createPostgresControlClient`, or to the platform packages. A pull request in prisma/pdp-control-plane, merged before this slice is released.
-- Composer's import of `family-contract/canonicalization-hooks` changes to `@prisma/orm-family-sql/contract/canonicalization-hooks`, which Composer's extension pack is allowed to use as an extension author. A pull request in prisma/composer, merged before this slice is released.
+- Composer's import of `family-contract/canonicalization-hooks` changes to `@prisma/orm-family-sql/contract/normal-form`, which Composer's extension pack is allowed to use as an extension author. The SQL family renamed the module in this release (prisma/orm#31203), and `normalizeSqlStorage` replaces `sqlContractCanonicalizationHooks`. A pull request in prisma/composer, merged before this slice is released.
 - Tickets: Composer is TML-3992, the control plane TML-3993.
 
 ## Done when

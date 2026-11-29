@@ -173,7 +173,7 @@
   },
   {
     "path": "@prisma/orm-postgres/family-contract/canonicalization-hooks",
-    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+    "forwarded": "@prisma/orm-family-sql/contract/normal-form"
   },
   {
     "path": "@prisma/orm-postgres/family-contract/check-expressions",
@@ -677,7 +677,7 @@
   },
   {
     "path": "@prisma/orm-sqlite/family-contract/canonicalization-hooks",
-    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+    "forwarded": "@prisma/orm-family-sql/contract/normal-form"
   },
   {
     "path": "@prisma/orm-sqlite/family-contract/check-expressions",
@@ -1121,7 +1121,7 @@
   },
   {
     "path": "@prisma/orm-mysql/family-contract/canonicalization-hooks",
-    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+    "forwarded": "@prisma/orm-family-sql/contract/normal-form"
   },
   {
     "path": "@prisma/orm-mysql/family-contract/check-expressions",
@@ -1557,7 +1557,7 @@
   },
   {
     "path": "@prisma/orm-mariadb/family-contract/canonicalization-hooks",
-    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+    "forwarded": "@prisma/orm-family-sql/contract/normal-form"
   },
   {
     "path": "@prisma/orm-mariadb/family-contract/check-expressions",
@@ -1917,7 +1917,7 @@
   },
   {
     "path": "@prisma/orm-mongo/family-contract/canonicalization-hooks",
-    "forwarded": "@prisma/orm-family-mongo/contract/canonicalization-hooks"
+    "forwarded": "@prisma/orm-family-mongo/contract/normal-form"
   },
   {
     "path": "@prisma/orm-mongo/family-contract/data-type",

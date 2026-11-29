@@ -39,7 +39,6 @@ const NAMESPACES = [
   'SUPABASE',
   'POSTGIS',
   'PGVECTOR',
-  'PARADEDB',
   'TESTKIT',
 ];
 
