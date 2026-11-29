@@ -59,6 +59,41 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
   return { ...contract, domain };
 }
 
+const WRITTEN_BY_EARLIER_RELEASE =
+  'This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.';
+
+const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
+
+function namespacesNamingNoProvider(json: object): readonly string[] {
+  const required: unknown = Reflect.get(json, 'requiredCapabilities');
+  if (typeof required !== 'object' || required === null) return [];
+  return Object.keys(required).filter((namespace) => !CAPABILITY_PROVIDERS.includes(namespace));
+}
+
+function namespacesNamingNoProviderMessage(namespaces: readonly string[]): string {
+  const listed = namespaces.map((namespace) => `\`${namespace}\``);
+  const text =
+    listed.length <= 1 ? listed.join('') : `${listed.slice(0, -1).join(', ')} and ${listed.at(-1)}`;
+  const [use, name] =
+    namespaces.length === 1 ? ['the namespace', 'names'] : ['the namespaces', 'name'];
+  return `This contract's required capabilities use ${use} ${text}, which ${name} no provider. A capability key starts with \`db.\` for a capability the database provides, or \`conn.\` for one the connection provides.`;
+}
+
+/** Refuses required capabilities this release cannot read: stored as `capabilities` by an earlier release, or in a namespace that names no provider. */
+function assertRequiredCapabilitiesReadable(json: unknown): void {
+  if (typeof json !== 'object' || json === null) return;
+  if (Object.hasOwn(json, 'capabilities')) {
+    throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
+  }
+  const unknownNamespaces = namespacesNamingNoProvider(json);
+  if (unknownNamespaces.length > 0) {
+    throw structuredError(
+      'CONTRACT.VALIDATION_FAILED',
+      namespacesNamingNoProviderMessage(unknownNamespaces),
+    );
+  }
+}
+
 /**
  * Mongo family `ContractSerializer` abstract base. Owns the family-shared
  * deserialization pipeline:
@@ -158,7 +193,7 @@ export abstract class MongoContractSerializerBase<TContract>
    * `storage.namespaces[namespaceId].entries.collection[collectionName]` (each value is a
    * `MongoCollection`, with nested `MongoIndex` / `MongoValidator` /
    * `MongoCollectionOptions` constructed by the `MongoCollection` constructor).
-   * The rest of the contract envelope (models, capabilities, …)
+   * The rest of the contract envelope (models, required capabilities, …)
    * remains in plain-JSON form; those IR layers are handled by sibling
    * subsystems and don't sit behind this SPI.
    */
@@ -170,6 +205,7 @@ export abstract class MongoContractSerializerBase<TContract>
         `Contract structural validation failed: ${removedKeys.join('; ')}`,
       );
     }
+    assertRequiredCapabilitiesReadable(json);
     const schema = this.contractSchema ?? MongoContractSchema;
     const parsed = schema(json);
     if (parsed instanceof arktypeType.errors) {

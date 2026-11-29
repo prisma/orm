@@ -2,12 +2,12 @@ export type { PostgresConfigOptions, PostgresContractEntry } from '../config/def
 export { defineConfig } from '../config/define-config';
 export { type Prisma7SchemaOptions, prisma7Schema } from '../config/prisma7-schema';
 export {
-  type PostgresContractCapabilities,
+  type PostgresRequiredCapabilities,
   postgres15,
   postgres16,
   postgres17,
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
   type RequiredCapabilities,
 } from '../contract/contract-capabilities';

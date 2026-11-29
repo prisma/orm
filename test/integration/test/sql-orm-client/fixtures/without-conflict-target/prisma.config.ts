@@ -6,7 +6,7 @@ export default definePrismaConfig({
     contract: {
       path: './contract.prisma',
       requiredCapabilities: postgres18.filter(
-        (capability) => capability !== 'sql.insertOnConflictTarget',
+        (capability) => capability !== 'db.insertOnConflictTarget',
       ),
     },
     output: 'generated',

@@ -155,7 +155,7 @@ function buildMultiNamespaceRuntimeContract(): Contract<SqlStorage> {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   } as unknown as Contract<SqlStorage>;

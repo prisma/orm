@@ -85,7 +85,7 @@ function contractConfigFromEntry(entry: UntypedEntry, output: string): ContractC
     );
   }
   const where = `beside the contract path '${entry.path}' in the config`;
-  const capabilities = requiredCapabilitiesFor(
+  const requiredCapabilities = requiredCapabilitiesFor(
     entry.requiredCapabilities === undefined
       ? defaultRequiredCapabilities
       : entry.requiredCapabilities,
@@ -96,7 +96,7 @@ function contractConfigFromEntry(entry: UntypedEntry, output: string): ContractC
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
     enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-    capabilities,
+    requiredCapabilities,
   });
   return warnWhenRequiredCapabilitiesDefaulted(
     config,

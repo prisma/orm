@@ -188,14 +188,14 @@ describe('a read with includes, one query per relation', () => {
     const context = buildTestContextFromContract(
       defineContractWithTables({ Author: AuthorWithNotes, Note }, []),
     );
-    const sql = context.contract.capabilities['sql'] ?? {};
+    const db = context.contract.requiredCapabilities['db'] ?? {};
     const perRelation = {
       ...context,
       contract: {
         ...context.contract,
-        capabilities: {
-          ...context.contract.capabilities,
-          sql: { ...sql, outerReferencesInDerivedTables: false },
+        requiredCapabilities: {
+          ...context.contract.requiredCapabilities,
+          db: { ...db, outerReferencesInDerivedTables: false },
         },
       },
     };

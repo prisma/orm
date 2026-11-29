@@ -56,7 +56,7 @@ const contract = blindCast<
       },
     },
   },
-  capabilities: { sql: { returning: true } },
+  requiredCapabilities: { db: { returning: true } },
   extensions: {},
 });
 

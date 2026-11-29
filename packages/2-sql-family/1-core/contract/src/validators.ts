@@ -30,6 +30,8 @@ import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type Type, type } from 'arktype';
+import { capabilityKeysText } from './capability-messages';
+import { CONNECTION, DATABASE, isCapabilityProvider } from './capability-providers';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
 import { sameColumns, startsWithColumns } from './index-equivalence';
@@ -570,7 +572,7 @@ export function createSqlContractSchema(
     targetFamily: "'sql'",
     'coreHash?': 'string',
     profileHash: 'string',
-    'capabilities?': 'Record<string, Record<string, boolean>>',
+    'requiredCapabilities?': 'Record<string, Record<string, boolean>>',
     'extensions?': 'Record<string, unknown>',
     'meta?': ContractMetaSchema,
     'defaultControlPolicy?': ControlPolicySchema,
@@ -636,6 +638,21 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
+const WRITTEN_BY_EARLIER_RELEASE =
+  'This contract was written by an earlier release of Prisma, whose list of the capabilities a contract requires this release cannot read. This release stores it as `requiredCapabilities`, with each key prefixed by who provides it, `db.` for the database or `conn.` for the connection. Run the `contract-hash-inputs` upgrade script on the project, which rewrites the emitted contract and every migration snapshot, then emit the contract again with `prisma contract emit`.';
+
+function namespacesNamingNoProvider(value: object): readonly string[] {
+  return entriesOf(fieldOf(value, 'requiredCapabilities'))
+    .map(([namespace]) => namespace)
+    .filter((namespace) => !isCapabilityProvider(namespace));
+}
+
+function namespacesNamingNoProviderMessage(namespaces: readonly string[]): string {
+  const [use, name] =
+    namespaces.length === 1 ? ['the namespace', 'names'] : ['the namespaces', 'name'];
+  return `This contract's required capabilities use ${use} ${capabilityKeysText(namespaces)}, which ${name} no provider. A capability key starts with \`${DATABASE}.\` for a capability the database provides, or \`${CONNECTION}.\` for one the connection provides.`;
+}
+
 /**
  * Structural arktype validation of an SQL contract envelope. Internal
  * helper for {@link validateSqlContractFully} — exposed only inside
@@ -665,6 +682,17 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
   if (preStructuralProblems.length > 0) {
     throw new ContractValidationError(
       `Contract structural validation failed: ${preStructuralProblems.join('; ')}`,
+      'structural',
+    );
+  }
+
+  if (Object.hasOwn(value, 'capabilities')) {
+    throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
+  }
+  const unknownNamespaces = namespacesNamingNoProvider(value);
+  if (unknownNamespaces.length > 0) {
+    throw new ContractValidationError(
+      namespacesNamingNoProviderMessage(unknownNamespaces),
       'structural',
     );
   }

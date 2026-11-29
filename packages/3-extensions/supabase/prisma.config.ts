@@ -3,8 +3,8 @@ import { defineConfig as ormConfig } from '@internal/cli/config-types';
 import sql from '@internal/family-sql/control';
 import {
   postgres15,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -18,7 +18,7 @@ export default definePrismaConfig({
     adapter: postgresAdapter,
     contract: {
       ...prismaContract('src/contract/contract.prisma', {
-        capabilities: postgresContractCapabilities([...postgres15, ...postgresDriver]),
+        requiredCapabilities: postgresRequiredCapabilities([...postgres15, ...postgresDriver]),
         target: postgres,
         createNamespace: postgresCreateNamespace,
         defaultControlPolicy: 'external',

@@ -124,7 +124,10 @@ describe('ports/prisma/functional/issues-TML-1664-invalid-enum-value-error', () 
         ) as PortContract;
         const contract = {
           ...base,
-          capabilities: { ...base.capabilities, returning: { enabled: true } },
+          requiredCapabilities: {
+            ...base.requiredCapabilities,
+            db: { ...base.requiredCapabilities['db'], returning: true },
+          },
         } as PortContract;
 
         const db = postgres({ contract, url: connectionString, verifyMarker: false });

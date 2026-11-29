@@ -15,8 +15,9 @@
 // them. Such an error, or one a deliberate break causes, is recorded in
 // examples/last-release-errors.json, which records.mjs describes. The tag's files never change, so
 // a record names its error by app, file, line, code and message, the message as the report prints
-// it, with `import("…")` qualifiers left out. Each record must match exactly one error (line 0 for
-// an error with no location); one that matches none fails the run.
+// it, with `import("…")` qualifiers left out. Where two errors share all of those, the record also
+// names the column. Each record must match exactly one error (line 0 for an error with no
+// location); one that matches none fails the run.
 //
 // An error that is not recorded fails the run. Needs network access to the
 // origin remote, for the release tags.
@@ -304,11 +305,14 @@ const recordMatches = (record, app, error) =>
   record.app === app &&
   record.file === error.file &&
   record.line === error.line &&
+  (record.column === undefined || record.column === error.column) &&
   record.code === error.code &&
   normaliseMessage(record.message) === error.message;
 
-const recordLabel = (record) =>
-  `the record for ${record.app} ${record.file}:${record.line} ${record.code}`;
+const place = ({ file, line, column }) =>
+  `${file}:${line}${column === undefined ? '' : `:${column}`}`;
+
+const recordLabel = (record) => `the record for ${record.app} ${place(record)} ${record.code}`;
 
 // Marks each error a record of this release covers. Records of apps that were not checked are
 // left alone; records of earlier releases are listed as removable.
@@ -367,8 +371,8 @@ const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 const describeError = ({ file, line, column, code, message }) =>
   `${file}(${line},${column}): ${code} ${message}`;
 
-const describeRecord = ({ app, file, line, code, lastRelease: last, reason }) =>
-  `${app} ${file}:${line} ${code} (last release ${last}): ${reason}`;
+const describeRecord = (record) =>
+  `${record.app} ${place(record)} ${record.code} (last release ${record.lastRelease}): ${record.reason}`;
 
 const sameMessage = (errors, error) =>
   errors.filter(
@@ -379,11 +383,13 @@ const sameMessage = (errors, error) =>
       other.message === error.message,
   ).length;
 
-// The record that would accept an error, ready to paste with its kind and reason.
-const recordOf = (app, { file, line, code, message }, lastRelease) => ({
+// The record that would accept an error, ready to paste with its kind and reason. It names the
+// column only when another error has the same line and message.
+const recordOf = (app, errors, { file, line, column, code, message }, lastRelease) => ({
   app,
   file,
   line,
+  ...(sameMessage(errors, { file, line, code, message }) > 1 ? { column } : {}),
   code,
   message,
   kind: 'break',
@@ -425,11 +431,8 @@ export function reportText(report) {
       for (const error of errors) {
         lines.push(`    ${describeError(error)}${recordedLabel(error)}`);
         if (error.recorded === undefined) {
-          const twins = sameMessage(result.errors, error);
           lines.push(
-            twins > 1
-              ? `      no record printed: ${twins} errors on this line have this message, so a record cannot tell them apart`
-              : `      to record it: ${JSON.stringify(recordOf(result.app, error, report.version))}`,
+            `      to record it: ${JSON.stringify(recordOf(result.app, result.errors, error, report.version))}`,
           );
         }
       }
@@ -495,16 +498,16 @@ export function reportMarkdown(report, { maxBytes } = {}) {
         : []),
     ]);
     items.push(...result.problems.map((problem) => `- problem: ${cell(problem)}`));
-    const unrecorded = result.errors.filter(
-      (error) => error.recorded === undefined && sameMessage(result.errors, error) === 1,
-    );
+    const unrecorded = result.errors.filter((error) => error.recorded === undefined);
     if (unrecorded.length > 0) {
       items.push(
         '',
         `To accept these errors, add to \`${EXAMPLES_FILE}\`, with the kind and the reason:`,
         '',
         '```json',
-        ...unrecorded.map((error) => JSON.stringify(recordOf(result.app, error, report.version))),
+        ...unrecorded.map((error) =>
+          JSON.stringify(recordOf(result.app, result.errors, error, report.version)),
+        ),
         '```',
       );
     }

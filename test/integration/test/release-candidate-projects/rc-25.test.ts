@@ -31,6 +31,8 @@ interface Project {
   readonly deserializeContract: (json: unknown) => Contract;
   readonly writtenHashes: Readonly<Record<string, Readonly<Record<string, string | null>>>>;
   readonly writtenTypeScriptHashes: Readonly<Record<string, readonly string[]>>;
+  /** The namespaces of the contract's required capabilities after the upgrade script. */
+  readonly requiredNamespaces: readonly string[];
 }
 
 const postgres = new PostgresContractSerializer();
@@ -42,6 +44,7 @@ const projects: readonly Project[] = [
     contract: 'src/prisma/contract.json',
     normalizeStorage: normalizeSqlStorage,
     deserializeContract: (json) => postgres.deserializeContract(json),
+    requiredNamespaces: ['db'],
     writtenHashes: {
       'src/prisma/contract.json': {
         storageHash: '2086eab7650a25284216465448157b277b4996ca09fc9fddd3c1591fed4fb2aa',
@@ -109,6 +112,7 @@ const projects: readonly Project[] = [
     contract: 'src/contract.json',
     normalizeStorage: normalizeMongoStorage,
     deserializeContract: (json) => mongo.deserializeContract(json),
+    requiredNamespaces: [],
     writtenHashes: {
       'src/contract.json': {
         storageHash: 'b036dd0e7c135036292da82f8cd40937d3e210159f4dc43b3a96b48fe50a72e5',
@@ -257,11 +261,18 @@ describe.each(projects)('the $name project, as the 8.0.0-rc.25 CLI wrote it', (p
     expect(recorded).toEqual(project.writtenTypeScriptHashes);
   });
 
-  it('has a contract this release deserializes', () => {
-    const storage = readJson(project.contract)['storage'] as { storageHash: string };
-    expect(project.deserializeContract(readJson(project.contract)).storage.storageHash).toBe(
-      storage.storageHash,
-    );
+  it('has a contract and snapshots this release refuses, naming the upgrade script', () => {
+    for (const file of [
+      project.contract,
+      ...snapshots.map((hash) => `migrations/snapshots/${hash}/contract.json`),
+    ]) {
+      expect(() => project.deserializeContract(readJson(file))).toThrowError(
+        expect.objectContaining({
+          code: 'CONTRACT.VALIDATION_FAILED',
+          message: expect.stringContaining('Run the `contract-hash-inputs` upgrade script'),
+        }) as unknown as Error,
+      );
+    }
   });
 
   it('has migrations whose migrationHash verifies and whose ends are snapshots', async () => {
@@ -333,10 +344,25 @@ describe.each(projects)(
       expect(contracts.slice(1).map((contract) => contract.storageHash)).toEqual(snapshots);
     });
 
-    it('has a contract this release deserializes', () => {
-      expect(project.deserializeContract(readJson(project.contract)).storage.storageHash).toBe(
-        expectedHashes(project.contract).storageHash,
-      );
+    it('has a contract and snapshots in format version 0 that this release deserializes, their capabilities renamed and keyed by provider', () => {
+      for (const file of [
+        project.contract,
+        ...snapshots.map((hash) => `migrations/snapshots/${hash}/contract.json`),
+      ]) {
+        const json = readJson(file);
+        const contract = project.deserializeContract(json);
+        expect({
+          schemaVersion: json['schemaVersion'],
+          capabilities: 'capabilities' in json,
+          namespaces: Object.keys(contract.requiredCapabilities),
+          storageHash: contract.storage.storageHash,
+        }).toEqual({
+          schemaVersion: '1',
+          capabilities: false,
+          namespaces: project.requiredNamespaces,
+          storageHash: expectedHashes(file).storageHash,
+        });
+      }
     });
 
     it('has snapshots the snapshot store reads with their content verified', async () => {

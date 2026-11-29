@@ -157,7 +157,7 @@ function tasksContract(
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

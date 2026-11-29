@@ -31,12 +31,12 @@ export interface Prisma7SchemaOptions {
 export function prisma7Schema(schemaPath: string, options?: Prisma7SchemaOptions): ContractConfig {
   const listed = options?.requiredCapabilities;
   const where = `in the options of prisma7Schema('${schemaPath}')`;
-  const capabilities = requiredCapabilitiesFor(
+  const requiredCapabilities = requiredCapabilitiesFor(
     listed === undefined ? defaultRequiredCapabilities : listed,
     where,
   );
   return warnWhenRequiredCapabilitiesDefaulted(
-    prisma7Contract(schemaPath, { binding: prisma7PostgresBinding, capabilities }),
+    prisma7Contract(schemaPath, { binding: prisma7PostgresBinding, requiredCapabilities }),
     asTheContractEntry(new Prisma7SchemaContractEntry(schemaPath), schemaPath, ['prisma7Schema']),
     () => listed === undefined,
   );

@@ -15,8 +15,8 @@ import {
 } from '@internal/framework-components/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { printPsl } from '@internal/psl-printer';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -105,7 +105,7 @@ export async function readPsl(
     const path = join(directory, 'contract.prisma');
     writeFileSync(path, text);
     const result = await prismaContract(path, {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
@@ -138,7 +138,7 @@ export function printAndReadBack(
 export function serializedWithoutCapabilities(contract: Contract<SqlStorage>): unknown {
   const serializer = new PostgresContractSerializer();
   const {
-    capabilities: _capabilities,
+    requiredCapabilities: _capabilities,
     profileHash: _profileHash,
     ...authored
   } = JSON.parse(

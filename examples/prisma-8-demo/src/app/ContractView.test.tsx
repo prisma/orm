@@ -60,8 +60,10 @@ function buildContract(overrides?: Partial<Contract>): Contract {
         },
       },
     },
-    capabilities: {
-      sql: { returning: true },
+    requiredCapabilities: {
+      db: {
+        returning: true,
+      },
     },
     extensions: {
       pgvector: {},
@@ -81,7 +83,7 @@ describe('ContractView', () => {
     expect(screen.getByText('Tables')).toBeDefined();
     expect(screen.getByText('Capabilities')).toBeDefined();
     expect(screen.getByText('Extensions')).toBeDefined();
-    expect(screen.getByText('sql/returning')).toBeDefined();
+    expect(screen.getByText('db/returning')).toBeDefined();
     expect(screen.getByText('pgvector')).toBeDefined();
   });
 
