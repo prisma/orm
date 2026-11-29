@@ -57,7 +57,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 - **This repository's release.** The release plan, `levels.ts`, the publish script and their test fixtures know about the package's own version. All of that goes. The release procedure already covers both cases: "If the package has been removed from this repository by then, it is not in the table, and the notes say who publishes it now."
 - **The framework's own tests.** ParadeDB is the only extension that registers an index type (ADR 210). Integration and end-to-end tests here use it for that, and for the contract-space, PSL and declaration-emit paths. Each such test either moves to the new repository (when it tests ParadeDB) or moves to a test-only pack here (when it tests the framework).
-- **The Prisma 7 adoption path.** `prisma7-binding.ts` maps a Prisma 7 `pg_search` extension to `@prisma/orm-extension-paradedb/control` by import path. The package still exists under that name, so the mapping stays.
+- **The Prisma 7 adoption path.** prisma/orm#31251 removed the mapping of a Prisma 7 `pg_search` extension to this package; Prisma 7's `pg_search` is now read as a plain database extension.
 - **The `prisma-8` skill.** Its upgrade flows treat this package as one with its own version that Prisma publishes from this repository. They change to "published from its own repository". The ParadeDB-specific usage guidance moves with the package.
 - **The docs site (`prisma/web`).** The ParadeDB pages are hidden. They change only to say where the package is maintained, and only if they are published.
 - **npm.** Publishing from the new repository needs a trusted publisher configured on npm for this package. Only a Prisma npm admin can do this.
@@ -72,17 +72,17 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 ## Shape between slices
 
-- This repository stops publishing the package in the same pull request that deletes it. The new repository publishes when its CI and release machinery are done.
-- The replay ended at this repository's commit `5a526ee8a9`; `main` changed none of the three folders between then and the deletion.
+- prisma/orm#31251 stopped publishing the package from this repository; the deletion of its source and tests followed in its own pull request. The new repository publishes when its CI and release machinery are done.
+- The replay ended at this repository's commit `5a526ee8a9`. After it, `main` changed the three folders only by #31251's deletions and a README edit, so no code needed carrying over.
 - The test-only index-type pack lands here before ParadeDB is removed, so the framework's coverage of the index-type registry never lapses.
-- While this repository publishes the package, its tests of ParadeDB stay here. They are removed in the same pull request that stops publishing it, by which time the new repository runs the same checks.
+- Between this repository's deletion and the new repository's first green CI run, nothing runs ParadeDB's tests. The removal-first decision accepts that gap.
 - The new repository never publishes a version that names an ORM development build.
 
 ## Done when
 
 - `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
 - Its CI runs every check listed above, its database tests run against a pinned `paradedb/paradedb` image and fail when they cannot connect, and its scheduled run against the ORM's `dev` packages is green.
-- This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation and the `prisma-8` skill describe the package as published from its own repository. Its CI is green with the framework tests moved to the test-only pack.
+- This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation no longer describes ParadeDB as part of this repository. Its CI is green with the framework tests moved to the test-only pack.
 
 ## References
 

@@ -11,7 +11,7 @@
 
 - **Nothing changes for an application.** Same package name, same entrypoints; only the version line (`^0.18.0`), which the release procedure already announces.
 - **An outside author's position.** The new repository may use only what npm has. A gap is worked around in the package and written down, never closed by importing from this repository.
-- **Never two publishers, never none.** This repository publishes with every release candidate. The handover happens inside the release-8.0 procedure, so the new repository's first publish is the next one users need.
+- **Removal first.** The first design avoided any gap between this repository stopping and the new one starting. On 2026-11-29 we chose to delete ParadeDB here first, because carrying it was the main cost; until the new repository publishes, no new version is published.
 
 ## Alternatives considered
 
