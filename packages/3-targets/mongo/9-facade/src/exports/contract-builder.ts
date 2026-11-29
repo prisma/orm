@@ -1,3 +1,4 @@
+export type { MongoFamilyPack } from '@internal/family-mongo/pack';
 export type {
   ContractFactory,
   ContractInput,
@@ -18,10 +19,7 @@ export {
   rel,
   valueObject,
 } from '@internal/mongo-contract-ts/contract-builder';
-export {
-  defineContract,
-  type MongoFamilyPack,
-  type MongoTargetPack,
-} from '../contract/define-contract';
+export type { MongoTargetPack } from '@internal/target-mongo/pack';
+export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';
 export { field, gen, type } from '../contract/field';
