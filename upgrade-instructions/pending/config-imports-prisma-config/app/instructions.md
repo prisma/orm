@@ -23,7 +23,7 @@ Do this in each project whose `package.json` lists the `prisma` package, the one
    - Keep the line in a Yarn project whose `.yarnrc.yml` sets `nmHoistingLimits: dependencies`. Yarn then keeps the engine inside `node_modules/prisma`, where the toolchain cannot find it.
    - Otherwise remove the line from `devDependencies` (or `dependencies`), then install.
 
-   A line you keep names the exact version `@prisma/orm-toolchain` gives for `@prisma/cli-engine` in its `peerDependencies`. Any other version makes npm refuse to install (`ERESOLVE`).
+   A line you keep names the exact version `@prisma/orm-toolchain` gives for `@prisma/cli-engine` in its `peerDependencies`. Any other version makes npm refuse to install (`ERESOLVE`). If you change the version, install afterwards.
 
 ```ts
 // prisma.config.ts, before
