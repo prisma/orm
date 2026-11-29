@@ -45,7 +45,7 @@ Each slice is one pull request.
 - prisma/prisma-cli: a ticket for the GA release of `@prisma/cli-engine` with the compatibility promise for `definePrismaConfig` and the config types.
 - The control plane: its four imports change to `@prisma/orm-postgres/control`; a ticket or pull request in step with slice 2.
 - Composer: its one import changes; a ticket or pull request in step with slice 2.
-- Status: not started.
+- Status: tickets filed: `@prisma/cli-engine` TML-3986, the control plane TML-3993, Composer TML-3992. Each must merge before its product upgrades to the release that carries slice 2.
 
 ### 5. Names inside the kept platform paths (scope to agree)
 
@@ -67,3 +67,4 @@ Each slice is one pull request.
 
 - The capabilities session is renaming `capabilities` to `requiredCapabilities` in `contract.json`, and the own-tables session is renaming the marker to signatures across exported names. Each slice checks with them before it changes an export they change.
 - Slices 2 and 3 both edit `shells.ts`, so they go one after the other.
+- A PSL contract with a default control policy needs `prismaContract` from the SQL family and `postgresCreateNamespace` from the PostgreSQL target, so its config names two platform packages, which application code otherwise never does. An option on the facade's `defineConfig` for the policy would remove both; it belongs with the work on database change policies.

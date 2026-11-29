@@ -30,10 +30,22 @@ Each facade passes the platform packages on under its own name, whole: every pat
 - `driver/runtime`: the control plane imports `suppressIdleConnectionErrors` from it. If an application needs that function to run on a serverless platform, the facade keeps a way to reach it (the framework also exports it); otherwise the control plane changes.
 - `components/ir`, `components/control`, `contract/enum-accessor`, `relational-core/ast`, `relational-core/aggregate-descriptor-registry`: imported by the examples' tests and their in-application extension. Each is either an extension author's import (it moves to the platform package) or an application's (it is kept).
 
+## Decided while building (2026-11-29)
+
+- **`driver/runtime` goes.** An application does not need `suppressIdleConnectionErrors`: the driver and `postgres()` already apply it to every pool and client they are given. The control plane imports it from `@prisma/orm-framework/utils/suppress-idle-connection-errors` if it still needs it.
+- **The five paths the examples' tests import all go.** `components/ir`, `components/control`, `relational-core/ast` and `relational-core/aggregate-descriptor-registry` are what an extension author imports, so the tests import the platform packages. `contract/enum-accessor` had one application use, the `EnumValues<…>` type, and `(typeof x.values)[number]` gives the same type.
+- **`relational-core/expression` goes, and each SQL facade's `runtime` exports `param`.** The raw SQL examples for MySQL and MariaDB need `param` to give a value its codec. The path would have forwarded 54 names to give them that one.
+- **Each facade's `runtime` exports `isStructuredError`.** Applications are told to recognise a Prisma error with it, and with `utils` gone they had no facade path for it.
+- **The audit was wrong in two places.** `adapter/codec-types` on MySQL and MariaDB and the MongoDB `family-contract` root stay, because migration snapshots written by earlier releases import them. SQLite's `components/control`, `schema-ir/types` and `target/data-types` go: the census counted a test harness as a generated file because its path contains `/migrations/`. The census and the audit are corrected.
+- **Projects left by 8.0.0-rc.25 run the upgrade script first.** The end-to-end test that checks those projects keep working copies each one, runs this step's upgrade script on the copy, then emits. Their config files import removed paths, because the PostgreSQL README taught them at rc.25. The emitted contract types and the contract sources are still type-checked unchanged.
+- **The README's PSL config with a default control policy imports `postgresCreateNamespace` from `@prisma/orm-target-postgres`.** The same block already imported `prismaContract` from the SQL family. The real fix is a `defaultControlPolicy` option on `defineConfig`; see the plan.
+- **The API check can record identical errors.** The last release's demo had eight errors with the same line, code and message, which the check could not record, so example-error records take an optional `count`.
+
 ## Outside this repository
 
 - The control plane's four imports (`adapter/control`, `driver/control`, `target/control`, `driver/runtime`) change to `@prisma/orm-postgres/control`'s `createPostgresControlClient`, or to the platform packages. A pull request in prisma/pdp-control-plane, merged before this slice is released.
 - Composer's import of `family-contract/canonicalization-hooks` changes to `@prisma/orm-family-sql/contract/canonicalization-hooks`, which Composer's extension pack is allowed to use as an extension author. A pull request in prisma/composer, merged before this slice is released.
+- Tickets: Composer is TML-3992, the control plane TML-3993.
 
 ## Done when
 
