@@ -97,7 +97,7 @@ grep -rnE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx'
 
 A hit in a file Prisma generated, such as a `contract.d.ts`, stays.
 
-An extension wraps the database package's client when it calls that package's client function, such as `postgres()`, and returns a client built on it, as `@prisma/orm-extension-supabase` does. Such an extension keeps the database package as a peer dependency, and its imports of the database package's own modules stay. The script still rewrites the removed paths in it.
+An extension wraps the database package's client when it builds its own client from the database package's Early Access parts, the names that start with `ea_` or `Ea_`, as `@prisma/orm-extension-supabase` does: it takes `ea_buildPostgresQueryMembers`, `ea_connectWithBinding` and others from `@prisma/orm-postgres/runtime`, and `ea_buildPostgresStaticContext` and `ea_validatePostgresContract` from `@prisma/orm-postgres/static`. Such an extension keeps the database package as a peer dependency, and its imports of those parts stay. The script still rewrites the removed paths in it.
 
 #### Mocks
 
@@ -130,7 +130,42 @@ Add each one that `package.json` does not list yet to both `peerDependencies`, s
 
 Without them, the type check below reports `TS2307 Cannot find module` for paths that are published.
 
-When the extension's own code no longer imports the database package, remove it from `peerDependencies`, and keep it under `devDependencies` if the extension's tests run against it. Files Prisma generated for the tests, such as a test's `contract.d.ts`, import the database package and need no change. An extension whose published code ships a generated contract, a `contract.d.ts` that imports `@prisma/orm-<database>/contract-types`, still needs the database package as a peer dependency, because that published file imports it.
+When the extension's own code no longer imports the database package, remove it from `peerDependencies`, and keep it under `devDependencies` if the extension's tests run against it. Files Prisma generated for the tests, such as a test's `contract.d.ts`, import the database package and need no change.
+
+An extension whose published code ships a generated contract does not need the database package for it. Point the emitted `contract.d.ts` at a module of the extension's own, as the PostgreSQL extensions pgvector, PostGIS and citext do: name it in the config's contract entry, map that name in `package.json` `imports`, and make the module re-export the platform packages' types. Then re-emit the contract.
+
+```ts
+// prisma.config.ts
+contract: {
+  ...typescriptContract(contract, 'src/contract.json'),
+  typesModule: '#contract-types',
+},
+```
+
+```json
+"imports": {
+  "#contract-types": "./src/contract-types.ts"
+}
+```
+
+```ts
+// src/contract-types.ts
+export type {
+  Contract,
+  ExecutionHashBase,
+  FieldTypesFromDomain,
+  NamespaceId,
+  ProfileHashBase,
+  StorageHashBase,
+  ValueObjectTypesFromStorage,
+} from '@prisma/orm-framework/contract/types';
+export type {
+  ColumnTypesFromStorage,
+  ContractWithTypeMaps,
+  RelationKeys,
+  TypeMaps,
+} from '@prisma/orm-family-sql/contract/types';
+```
 
 ### Check the result
 
@@ -239,5 +274,25 @@ A row also covers its folder's own path, with no subpath, where the database pac
 | `orm`, `query-builder`, `query-ast/execution`, `value` (MongoDB) | the same path in `@prisma/orm-family-mongo` |
 | `components/runtime`, `contract/types` | the same path in `@prisma/orm-framework` |
 | `migration-tools/aggregate`, `migration-tools/hash`, `migration-tools/io`, `migration-tools/spaces`, `vite-plugin-contract-emit` | the same path in `@prisma/orm-toolchain` |
+| `migration` | `@prisma/orm-target-<database>/target/migration`; on MariaDB, `@prisma/orm-target-mysql/target/migration`, with `Migration` from `@prisma/orm-target-mariadb/target/migration` |
 
-The other paths that stay are the database package's own modules: `config`, `contract-builder`, `contract-types`, `control`, `define-contract`, `init`, `migration`, `runtime`, `serverless`, `static` and `bson`. Two names in `runtime` have a platform owner: `param` comes from `@prisma/orm-family-sql/relational-core/expression` and `isStructuredError` from `@prisma/orm-framework/utils/structured-error`; import those from there. The rest have none. An extension does not import a database package's own module, unless it wraps that package's client as described above; generated files keep theirs.
+The other paths that stay are the database package's own modules: `config`, `contract-builder`, `contract-types`, `control`, `define-contract`, `init`, `runtime`, `serverless`, `static` and `bson`.
+
+`runtime` also re-exports a few names from the platform packages. Import each from its owner:
+
+| Database | Name in `runtime` | Its platform owner |
+| --- | --- | --- |
+| PostgreSQL | `param` | `@prisma/orm-family-sql/relational-core/expression` |
+| PostgreSQL | `InteractiveTransactionsCapability` | `@prisma/orm-family-sql/runtime` |
+| PostgreSQL | `PostgresFullTextMethods` | `@prisma/orm-target-postgres/target/full-text` |
+| PostgreSQL | `IsolationLevel` | `postgresIsolationLevels` from `@prisma/orm-target-postgres/target/runtime` |
+| SQLite | `param` | `@prisma/orm-family-sql/relational-core/expression` |
+| SQLite | `IsolationLevel` | `sqliteIsolationLevels` from `@prisma/orm-target-sqlite/target/runtime` |
+| MySQL | `param` | `@prisma/orm-family-sql/relational-core/expression` |
+| MySQL | `MysqlPoolOptions` | `@prisma/orm-target-mysql/driver/runtime` |
+| MySQL | `IsolationLevel` | `mysqlIsolationLevels` from `@prisma/orm-target-mysql/target/runtime` |
+| MariaDB | `param`, `IsolationLevel`, `MariadbPoolOptions` | the MySQL owners above, `MariadbPoolOptions` being `MysqlPoolOptions`; MariaDB's `runtime` takes them from `@prisma/orm-mysql/runtime` |
+| MongoDB | `MongoBinding` | `@prisma/orm-target-mongo/driver/runtime` |
+| every database | `isStructuredError` | `@prisma/orm-framework/utils/structured-error` |
+
+The rest of `runtime` is the database package's own, with no platform owner. An extension does not import a database package's own module, unless it wraps that package's client as described above.

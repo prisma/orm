@@ -197,7 +197,7 @@ grep -rnoE --include='*.ts' --include='*.mts' --include='*.cts' --include='*.tsx
 Each line it prints is a file, a line and a path that is no longer published. A template literal with `${…}` in it shows as a path that ends at `$`, and a path built from parts shows as its first part. Change each one by the reference below. Two kinds of line the reference does not cover:
 
 - `@prisma/orm-postgres/adapter/operation-types` in a stored migration snapshot comes from a release before `8.0.0-rc.12`, which removed that path. The script leaves it. Leave it too, or point it at `@prisma/orm-postgres/target/operation-types`.
-- An `@prisma/orm-postgres/internal/…` path, or a `family-runtime/internal/prepared-query` path, belongs to the `postgres-client-parts-early-access-names` change in this release's guide.
+- An `@prisma/orm-postgres/internal/…` path, or a `family-runtime/internal/prepared-query` path, named internals that were there only for the Supabase extension, and another change removes them. An application has no replacement for them; the extension guide's `postgres-client-parts-early-access-names` change lists the Early Access names that replace them for an extension.
 
 Then run the type check, such as `tsc --noEmit`: an import of a path that is no longer published fails with `TS2307 Cannot find module`.
 
@@ -254,7 +254,7 @@ Each database package still publishes these paths, and the script leaves them. T
 
 The script:
 
-- rewrites only a path that release `8.0.0-rc.25` published and this change removes. It leaves every other path: one an older release removed, and the `internal/…` paths that the `postgres-client-parts-early-access-names` change in this release's guide removes.
+- rewrites only a path that release `8.0.0-rc.25` published and this change removes. It leaves every other path: one an older release removed, and the `internal/…` paths that the `postgres-client-parts-early-access-names` change in this release's extension guide removes.
 - changes every string that is exactly such a path, in single quotes, double quotes, or backticks with nothing interpolated, wherever it is in the file, and edits nothing else.
 - cannot rewrite a path built from parts.
 
