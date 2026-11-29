@@ -1,0 +1,2046 @@
+[
+  {
+    "path": "@prisma/orm-postgres/adapter",
+    "forwarded": "@prisma/orm-target-postgres/adapter"
+  },
+  {
+    "path": "@prisma/orm-postgres/adapter/adapter",
+    "forwarded": "@prisma/orm-target-postgres/adapter/adapter"
+  },
+  {
+    "path": "@prisma/orm-postgres/adapter/control",
+    "forwarded": "@prisma/orm-target-postgres/adapter/control"
+  },
+  {
+    "path": "@prisma/orm-postgres/adapter/runtime",
+    "forwarded": "@prisma/orm-target-postgres/adapter/runtime"
+  },
+  {
+    "path": "@prisma/orm-postgres/adapter/sql-renderer",
+    "forwarded": "@prisma/orm-target-postgres/adapter/sql-renderer"
+  },
+  {
+    "path": "@prisma/orm-postgres/adapter/types",
+    "forwarded": "@prisma/orm-target-postgres/adapter/types"
+  },
+  {
+    "path": "@prisma/orm-postgres/builder",
+    "forwarded": "@prisma/orm-family-sql/builder"
+  },
+  {
+    "path": "@prisma/orm-postgres/components",
+    "forwarded": "@prisma/orm-framework/components"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/authoring",
+    "forwarded": "@prisma/orm-framework/components/authoring"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/codec",
+    "forwarded": "@prisma/orm-framework/components/codec"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/components",
+    "forwarded": "@prisma/orm-framework/components/components"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/control",
+    "forwarded": "@prisma/orm-framework/components/control"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/emission",
+    "forwarded": "@prisma/orm-framework/components/emission"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/execution",
+    "forwarded": "@prisma/orm-framework/components/execution"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/ir",
+    "forwarded": "@prisma/orm-framework/components/ir"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/psl-ast",
+    "forwarded": "@prisma/orm-framework/components/psl-ast"
+  },
+  {
+    "path": "@prisma/orm-postgres/components/utils",
+    "forwarded": "@prisma/orm-framework/components/utils"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract",
+    "forwarded": "@prisma/orm-framework/contract"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/apply-specifier-default-control-policy",
+    "forwarded": "@prisma/orm-framework/contract/apply-specifier-default-control-policy"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/contract-validation-error",
+    "forwarded": "@prisma/orm-framework/contract/contract-validation-error"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/default-namespace",
+    "forwarded": "@prisma/orm-framework/contract/default-namespace"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/enum-accessor",
+    "forwarded": "@prisma/orm-framework/contract/enum-accessor"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/hashing",
+    "forwarded": "@prisma/orm-framework/contract/hashing"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/hashing-utils",
+    "forwarded": "@prisma/orm-framework/contract/hashing-utils"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/is-plain-record",
+    "forwarded": "@prisma/orm-framework/contract/is-plain-record"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/resolve-domain-model",
+    "forwarded": "@prisma/orm-framework/contract/resolve-domain-model"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/validate-domain",
+    "forwarded": "@prisma/orm-framework/contract/validate-domain"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/validate-once",
+    "forwarded": "@prisma/orm-framework/contract/validate-once"
+  },
+  {
+    "path": "@prisma/orm-postgres/contract/validate-storage",
+    "forwarded": "@prisma/orm-framework/contract/validate-storage"
+  },
+  {
+    "path": "@prisma/orm-postgres/driver",
+    "forwarded": "@prisma/orm-target-postgres/driver"
+  },
+  {
+    "path": "@prisma/orm-postgres/driver/control",
+    "forwarded": "@prisma/orm-target-postgres/driver/control"
+  },
+  {
+    "path": "@prisma/orm-postgres/driver/runtime",
+    "forwarded": "@prisma/orm-target-postgres/driver/runtime"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/control-adapter",
+    "forwarded": "@prisma/orm-family-sql/family/control-adapter"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/diff",
+    "forwarded": "@prisma/orm-family-sql/family/diff"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/ir",
+    "forwarded": "@prisma/orm-family-sql/family/ir"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/migration",
+    "forwarded": "@prisma/orm-family-sql/family/migration"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/pack",
+    "forwarded": "@prisma/orm-family-sql/family/pack"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/psl-build",
+    "forwarded": "@prisma/orm-family-sql/family/psl-build"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/psl-infer",
+    "forwarded": "@prisma/orm-family-sql/family/psl-infer"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/runtime",
+    "forwarded": "@prisma/orm-family-sql/family/runtime"
+  },
+  {
+    "path": "@prisma/orm-postgres/family/verify",
+    "forwarded": "@prisma/orm-family-sql/family/verify"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract",
+    "forwarded": "@prisma/orm-family-sql/contract"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/authored-check-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/authored-check-naming"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/canonicalization-hooks",
+    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/check-expressions",
+    "forwarded": "@prisma/orm-family-sql/contract/check-expressions"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/codec-json-type",
+    "forwarded": "@prisma/orm-family-sql/contract/codec-json-type"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/contract-view",
+    "forwarded": "@prisma/orm-family-sql/contract/contract-view"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/data-type",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/data-type-support",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type-support"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/entity-handle-lowering-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-handle-lowering-hook"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/entity-kinds",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-kinds"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/factories",
+    "forwarded": "@prisma/orm-family-sql/contract/factories"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/foreign-key-materialization",
+    "forwarded": "@prisma/orm-family-sql/contract/foreign-key-materialization"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/generated-id-column-aliases",
+    "forwarded": "@prisma/orm-family-sql/contract/generated-id-column-aliases"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/index-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/index-naming"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/index-type-validation",
+    "forwarded": "@prisma/orm-family-sql/contract/index-type-validation"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/index-types",
+    "forwarded": "@prisma/orm-family-sql/contract/index-types"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/referential-action-sql",
+    "forwarded": "@prisma/orm-family-sql/contract/referential-action-sql"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/resolve-storage-table",
+    "forwarded": "@prisma/orm-family-sql/contract/resolve-storage-table"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/sql-expression",
+    "forwarded": "@prisma/orm-family-sql/contract/sql-expression"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/validators",
+    "forwarded": "@prisma/orm-family-sql/contract/validators"
+  },
+  {
+    "path": "@prisma/orm-postgres/family-contract/value-set-derivation-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/value-set-derivation-hook"
+  },
+  {
+    "path": "@prisma/orm-postgres/migration-tools/contract-snapshot-store",
+    "forwarded": "@prisma/orm-toolchain/migration-tools/contract-snapshot-store"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core",
+    "forwarded": "@prisma/orm-family-sql/relational-core"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/aggregate-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/ast",
+    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/codec-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/collection-methods",
+    "forwarded": "@prisma/orm-family-sql/relational-core/collection-methods"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/contract-free",
+    "forwarded": "@prisma/orm-family-sql/relational-core/contract-free"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/functions",
+    "forwarded": "@prisma/orm-family-sql/relational-core/functions"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/index-reference",
+    "forwarded": "@prisma/orm-family-sql/relational-core/index-reference"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/middleware",
+    "forwarded": "@prisma/orm-family-sql/relational-core/middleware"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/plan",
+    "forwarded": "@prisma/orm-family-sql/relational-core/plan"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/query-lane-context",
+    "forwarded": "@prisma/orm-family-sql/relational-core/query-lane-context"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/types",
+    "forwarded": "@prisma/orm-family-sql/relational-core/types"
+  },
+  {
+    "path": "@prisma/orm-postgres/schema-ir/types",
+    "forwarded": "@prisma/orm-family-sql/schema-ir/types"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/aggregates",
+    "forwarded": "@prisma/orm-target-postgres/target/aggregates"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/codec-descriptor",
+    "forwarded": "@prisma/orm-target-postgres/target/codec-descriptor"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/codecs",
+    "forwarded": "@prisma/orm-target-postgres/target/codecs"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/contract-free",
+    "forwarded": "@prisma/orm-target-postgres/target/contract-free"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/control",
+    "forwarded": "@prisma/orm-target-postgres/target/control"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/data-transform",
+    "forwarded": "@prisma/orm-target-postgres/target/data-transform"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/data-types",
+    "forwarded": "@prisma/orm-target-postgres/target/data-types"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/ddl",
+    "forwarded": "@prisma/orm-target-postgres/target/ddl"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/default-normalizer",
+    "forwarded": "@prisma/orm-target-postgres/target/default-normalizer"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/diff-database-schema",
+    "forwarded": "@prisma/orm-target-postgres/target/diff-database-schema"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/errors",
+    "forwarded": "@prisma/orm-target-postgres/target/errors"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/full-text-index-authoring",
+    "forwarded": "@prisma/orm-target-postgres/target/full-text-index-authoring"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/issue-planner",
+    "forwarded": "@prisma/orm-target-postgres/target/issue-planner"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/marker-lock",
+    "forwarded": "@prisma/orm-target-postgres/target/marker-lock"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/native-type-normalizer",
+    "forwarded": "@prisma/orm-target-postgres/target/native-type-normalizer"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/op-factory-call",
+    "forwarded": "@prisma/orm-target-postgres/target/op-factory-call"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/pack",
+    "forwarded": "@prisma/orm-target-postgres/target/pack"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/planner",
+    "forwarded": "@prisma/orm-target-postgres/target/planner"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/planner-ddl-builders",
+    "forwarded": "@prisma/orm-target-postgres/target/planner-ddl-builders"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/planner-identity-values",
+    "forwarded": "@prisma/orm-target-postgres/target/planner-identity-values"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/planner-produced-postgres-migration",
+    "forwarded": "@prisma/orm-target-postgres/target/planner-produced-postgres-migration"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/planner-schema-lookup",
+    "forwarded": "@prisma/orm-target-postgres/target/planner-schema-lookup"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/planner-sql-checks",
+    "forwarded": "@prisma/orm-target-postgres/target/planner-sql-checks"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/render-ops",
+    "forwarded": "@prisma/orm-target-postgres/target/render-ops"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/render-typescript",
+    "forwarded": "@prisma/orm-target-postgres/target/render-typescript"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/rls-canonicalize",
+    "forwarded": "@prisma/orm-target-postgres/target/rls-canonicalize"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/schema-ir-annotations",
+    "forwarded": "@prisma/orm-target-postgres/target/schema-ir-annotations"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/server-version",
+    "forwarded": "@prisma/orm-target-postgres/target/server-version"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/sql-utils",
+    "forwarded": "@prisma/orm-target-postgres/target/sql-utils"
+  },
+  {
+    "path": "@prisma/orm-postgres/target/types",
+    "forwarded": "@prisma/orm-target-postgres/target/types"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils",
+    "forwarded": "@prisma/orm-framework/utils"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/abortable",
+    "forwarded": "@prisma/orm-framework/utils/abortable"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/array-equal",
+    "forwarded": "@prisma/orm-framework/utils/array-equal"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/assertions",
+    "forwarded": "@prisma/orm-framework/utils/assertions"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/canonical-stringify",
+    "forwarded": "@prisma/orm-framework/utils/canonical-stringify"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/casts",
+    "forwarded": "@prisma/orm-framework/utils/casts"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/defined",
+    "forwarded": "@prisma/orm-framework/utils/defined"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/guards",
+    "forwarded": "@prisma/orm-framework/utils/guards"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/hash-content",
+    "forwarded": "@prisma/orm-framework/utils/hash-content"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/internal-error",
+    "forwarded": "@prisma/orm-framework/utils/internal-error"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/json",
+    "forwarded": "@prisma/orm-framework/utils/json"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/promise",
+    "forwarded": "@prisma/orm-framework/utils/promise"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/redact-db-url",
+    "forwarded": "@prisma/orm-framework/utils/redact-db-url"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/result",
+    "forwarded": "@prisma/orm-framework/utils/result"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/simplify-deep",
+    "forwarded": "@prisma/orm-framework/utils/simplify-deep"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/structured-error",
+    "forwarded": "@prisma/orm-framework/utils/structured-error"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/suppress-idle-connection-errors",
+    "forwarded": "@prisma/orm-framework/utils/suppress-idle-connection-errors"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/text",
+    "forwarded": "@prisma/orm-framework/utils/text"
+  },
+  {
+    "path": "@prisma/orm-postgres/utils/types",
+    "forwarded": "@prisma/orm-framework/utils/types"
+  },
+  {
+    "path": "@prisma/orm-postgres/relational-core/expression",
+    "forwarded": "@prisma/orm-family-sql/relational-core/expression"
+  },
+  {
+    "path": "@prisma/orm-sqlite/adapter",
+    "forwarded": "@prisma/orm-target-sqlite/adapter"
+  },
+  {
+    "path": "@prisma/orm-sqlite/adapter/adapter",
+    "forwarded": "@prisma/orm-target-sqlite/adapter/adapter"
+  },
+  {
+    "path": "@prisma/orm-sqlite/adapter/control",
+    "forwarded": "@prisma/orm-target-sqlite/adapter/control"
+  },
+  {
+    "path": "@prisma/orm-sqlite/adapter/runtime",
+    "forwarded": "@prisma/orm-target-sqlite/adapter/runtime"
+  },
+  {
+    "path": "@prisma/orm-sqlite/adapter/sql-renderer",
+    "forwarded": "@prisma/orm-target-sqlite/adapter/sql-renderer"
+  },
+  {
+    "path": "@prisma/orm-sqlite/adapter/types",
+    "forwarded": "@prisma/orm-target-sqlite/adapter/types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/builder",
+    "forwarded": "@prisma/orm-family-sql/builder"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components",
+    "forwarded": "@prisma/orm-framework/components"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/authoring",
+    "forwarded": "@prisma/orm-framework/components/authoring"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/codec",
+    "forwarded": "@prisma/orm-framework/components/codec"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/components",
+    "forwarded": "@prisma/orm-framework/components/components"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/control",
+    "forwarded": "@prisma/orm-framework/components/control"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/emission",
+    "forwarded": "@prisma/orm-framework/components/emission"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/execution",
+    "forwarded": "@prisma/orm-framework/components/execution"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/ir",
+    "forwarded": "@prisma/orm-framework/components/ir"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/psl-ast",
+    "forwarded": "@prisma/orm-framework/components/psl-ast"
+  },
+  {
+    "path": "@prisma/orm-sqlite/components/utils",
+    "forwarded": "@prisma/orm-framework/components/utils"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract",
+    "forwarded": "@prisma/orm-framework/contract"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/apply-specifier-default-control-policy",
+    "forwarded": "@prisma/orm-framework/contract/apply-specifier-default-control-policy"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/contract-validation-error",
+    "forwarded": "@prisma/orm-framework/contract/contract-validation-error"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/default-namespace",
+    "forwarded": "@prisma/orm-framework/contract/default-namespace"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/enum-accessor",
+    "forwarded": "@prisma/orm-framework/contract/enum-accessor"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/hashing",
+    "forwarded": "@prisma/orm-framework/contract/hashing"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/hashing-utils",
+    "forwarded": "@prisma/orm-framework/contract/hashing-utils"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/is-plain-record",
+    "forwarded": "@prisma/orm-framework/contract/is-plain-record"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/resolve-domain-model",
+    "forwarded": "@prisma/orm-framework/contract/resolve-domain-model"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/validate-domain",
+    "forwarded": "@prisma/orm-framework/contract/validate-domain"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/validate-once",
+    "forwarded": "@prisma/orm-framework/contract/validate-once"
+  },
+  {
+    "path": "@prisma/orm-sqlite/contract/validate-storage",
+    "forwarded": "@prisma/orm-framework/contract/validate-storage"
+  },
+  {
+    "path": "@prisma/orm-sqlite/driver",
+    "forwarded": "@prisma/orm-target-sqlite/driver"
+  },
+  {
+    "path": "@prisma/orm-sqlite/driver/control",
+    "forwarded": "@prisma/orm-target-sqlite/driver/control"
+  },
+  {
+    "path": "@prisma/orm-sqlite/driver/runtime",
+    "forwarded": "@prisma/orm-target-sqlite/driver/runtime"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/control-adapter",
+    "forwarded": "@prisma/orm-family-sql/family/control-adapter"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/diff",
+    "forwarded": "@prisma/orm-family-sql/family/diff"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/ir",
+    "forwarded": "@prisma/orm-family-sql/family/ir"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/migration",
+    "forwarded": "@prisma/orm-family-sql/family/migration"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/pack",
+    "forwarded": "@prisma/orm-family-sql/family/pack"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/psl-build",
+    "forwarded": "@prisma/orm-family-sql/family/psl-build"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/psl-infer",
+    "forwarded": "@prisma/orm-family-sql/family/psl-infer"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/runtime",
+    "forwarded": "@prisma/orm-family-sql/family/runtime"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family/verify",
+    "forwarded": "@prisma/orm-family-sql/family/verify"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract",
+    "forwarded": "@prisma/orm-family-sql/contract"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/authored-check-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/authored-check-naming"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/canonicalization-hooks",
+    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/check-expressions",
+    "forwarded": "@prisma/orm-family-sql/contract/check-expressions"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/codec-json-type",
+    "forwarded": "@prisma/orm-family-sql/contract/codec-json-type"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/contract-view",
+    "forwarded": "@prisma/orm-family-sql/contract/contract-view"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/data-type",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/data-type-support",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type-support"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/entity-handle-lowering-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-handle-lowering-hook"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/entity-kinds",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-kinds"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/factories",
+    "forwarded": "@prisma/orm-family-sql/contract/factories"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/foreign-key-materialization",
+    "forwarded": "@prisma/orm-family-sql/contract/foreign-key-materialization"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/generated-id-column-aliases",
+    "forwarded": "@prisma/orm-family-sql/contract/generated-id-column-aliases"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/index-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/index-naming"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/index-type-validation",
+    "forwarded": "@prisma/orm-family-sql/contract/index-type-validation"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/index-types",
+    "forwarded": "@prisma/orm-family-sql/contract/index-types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/referential-action-sql",
+    "forwarded": "@prisma/orm-family-sql/contract/referential-action-sql"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/resolve-storage-table",
+    "forwarded": "@prisma/orm-family-sql/contract/resolve-storage-table"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/sql-expression",
+    "forwarded": "@prisma/orm-family-sql/contract/sql-expression"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/validators",
+    "forwarded": "@prisma/orm-family-sql/contract/validators"
+  },
+  {
+    "path": "@prisma/orm-sqlite/family-contract/value-set-derivation-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/value-set-derivation-hook"
+  },
+  {
+    "path": "@prisma/orm-sqlite/migration-tools/contract-snapshot-store",
+    "forwarded": "@prisma/orm-toolchain/migration-tools/contract-snapshot-store"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core",
+    "forwarded": "@prisma/orm-family-sql/relational-core"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/aggregate-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/ast",
+    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/codec-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/collection-methods",
+    "forwarded": "@prisma/orm-family-sql/relational-core/collection-methods"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/contract-free",
+    "forwarded": "@prisma/orm-family-sql/relational-core/contract-free"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/functions",
+    "forwarded": "@prisma/orm-family-sql/relational-core/functions"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/index-reference",
+    "forwarded": "@prisma/orm-family-sql/relational-core/index-reference"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/middleware",
+    "forwarded": "@prisma/orm-family-sql/relational-core/middleware"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/plan",
+    "forwarded": "@prisma/orm-family-sql/relational-core/plan"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/query-lane-context",
+    "forwarded": "@prisma/orm-family-sql/relational-core/query-lane-context"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/types",
+    "forwarded": "@prisma/orm-family-sql/relational-core/types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/schema-ir/types",
+    "forwarded": "@prisma/orm-family-sql/schema-ir/types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/aggregates",
+    "forwarded": "@prisma/orm-target-sqlite/target/aggregates"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/codec-descriptor",
+    "forwarded": "@prisma/orm-target-sqlite/target/codec-descriptor"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/codecs",
+    "forwarded": "@prisma/orm-target-sqlite/target/codecs"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/contract-free",
+    "forwarded": "@prisma/orm-target-sqlite/target/contract-free"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/control",
+    "forwarded": "@prisma/orm-target-sqlite/target/control"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/control-tables",
+    "forwarded": "@prisma/orm-target-sqlite/target/control-tables"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/data-types",
+    "forwarded": "@prisma/orm-target-sqlite/target/data-types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/ddl",
+    "forwarded": "@prisma/orm-target-sqlite/target/ddl"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/default-normalizer",
+    "forwarded": "@prisma/orm-target-sqlite/target/default-normalizer"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/op-factory-call",
+    "forwarded": "@prisma/orm-target-sqlite/target/op-factory-call"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/pack",
+    "forwarded": "@prisma/orm-target-sqlite/target/pack"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/planner",
+    "forwarded": "@prisma/orm-target-sqlite/target/planner"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/planner-produced-sqlite-migration",
+    "forwarded": "@prisma/orm-target-sqlite/target/planner-produced-sqlite-migration"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/render-ops",
+    "forwarded": "@prisma/orm-target-sqlite/target/render-ops"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/sql-utils",
+    "forwarded": "@prisma/orm-target-sqlite/target/sql-utils"
+  },
+  {
+    "path": "@prisma/orm-sqlite/target/types",
+    "forwarded": "@prisma/orm-target-sqlite/target/types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils",
+    "forwarded": "@prisma/orm-framework/utils"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/abortable",
+    "forwarded": "@prisma/orm-framework/utils/abortable"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/array-equal",
+    "forwarded": "@prisma/orm-framework/utils/array-equal"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/assertions",
+    "forwarded": "@prisma/orm-framework/utils/assertions"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/canonical-stringify",
+    "forwarded": "@prisma/orm-framework/utils/canonical-stringify"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/casts",
+    "forwarded": "@prisma/orm-framework/utils/casts"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/defined",
+    "forwarded": "@prisma/orm-framework/utils/defined"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/guards",
+    "forwarded": "@prisma/orm-framework/utils/guards"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/hash-content",
+    "forwarded": "@prisma/orm-framework/utils/hash-content"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/internal-error",
+    "forwarded": "@prisma/orm-framework/utils/internal-error"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/json",
+    "forwarded": "@prisma/orm-framework/utils/json"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/promise",
+    "forwarded": "@prisma/orm-framework/utils/promise"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/redact-db-url",
+    "forwarded": "@prisma/orm-framework/utils/redact-db-url"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/result",
+    "forwarded": "@prisma/orm-framework/utils/result"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/simplify-deep",
+    "forwarded": "@prisma/orm-framework/utils/simplify-deep"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/structured-error",
+    "forwarded": "@prisma/orm-framework/utils/structured-error"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/suppress-idle-connection-errors",
+    "forwarded": "@prisma/orm-framework/utils/suppress-idle-connection-errors"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/text",
+    "forwarded": "@prisma/orm-framework/utils/text"
+  },
+  {
+    "path": "@prisma/orm-sqlite/utils/types",
+    "forwarded": "@prisma/orm-framework/utils/types"
+  },
+  {
+    "path": "@prisma/orm-sqlite/relational-core/expression",
+    "forwarded": "@prisma/orm-family-sql/relational-core/expression"
+  },
+  {
+    "path": "@prisma/orm-mysql/adapter",
+    "forwarded": "@prisma/orm-target-mysql/adapter"
+  },
+  {
+    "path": "@prisma/orm-mysql/adapter/adapter",
+    "forwarded": "@prisma/orm-target-mysql/adapter/adapter"
+  },
+  {
+    "path": "@prisma/orm-mysql/adapter/control",
+    "forwarded": "@prisma/orm-target-mysql/adapter/control"
+  },
+  {
+    "path": "@prisma/orm-mysql/adapter/runtime",
+    "forwarded": "@prisma/orm-target-mysql/adapter/runtime"
+  },
+  {
+    "path": "@prisma/orm-mysql/adapter/sql-renderer",
+    "forwarded": "@prisma/orm-target-mysql/adapter/sql-renderer"
+  },
+  {
+    "path": "@prisma/orm-mysql/builder",
+    "forwarded": "@prisma/orm-family-sql/builder"
+  },
+  {
+    "path": "@prisma/orm-mysql/components",
+    "forwarded": "@prisma/orm-framework/components"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/authoring",
+    "forwarded": "@prisma/orm-framework/components/authoring"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/codec",
+    "forwarded": "@prisma/orm-framework/components/codec"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/components",
+    "forwarded": "@prisma/orm-framework/components/components"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/control",
+    "forwarded": "@prisma/orm-framework/components/control"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/emission",
+    "forwarded": "@prisma/orm-framework/components/emission"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/execution",
+    "forwarded": "@prisma/orm-framework/components/execution"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/ir",
+    "forwarded": "@prisma/orm-framework/components/ir"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/psl-ast",
+    "forwarded": "@prisma/orm-framework/components/psl-ast"
+  },
+  {
+    "path": "@prisma/orm-mysql/components/utils",
+    "forwarded": "@prisma/orm-framework/components/utils"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract",
+    "forwarded": "@prisma/orm-framework/contract"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/apply-specifier-default-control-policy",
+    "forwarded": "@prisma/orm-framework/contract/apply-specifier-default-control-policy"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/contract-validation-error",
+    "forwarded": "@prisma/orm-framework/contract/contract-validation-error"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/default-namespace",
+    "forwarded": "@prisma/orm-framework/contract/default-namespace"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/enum-accessor",
+    "forwarded": "@prisma/orm-framework/contract/enum-accessor"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/hashing",
+    "forwarded": "@prisma/orm-framework/contract/hashing"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/hashing-utils",
+    "forwarded": "@prisma/orm-framework/contract/hashing-utils"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/is-plain-record",
+    "forwarded": "@prisma/orm-framework/contract/is-plain-record"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/resolve-domain-model",
+    "forwarded": "@prisma/orm-framework/contract/resolve-domain-model"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/validate-domain",
+    "forwarded": "@prisma/orm-framework/contract/validate-domain"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/validate-once",
+    "forwarded": "@prisma/orm-framework/contract/validate-once"
+  },
+  {
+    "path": "@prisma/orm-mysql/contract/validate-storage",
+    "forwarded": "@prisma/orm-framework/contract/validate-storage"
+  },
+  {
+    "path": "@prisma/orm-mysql/driver",
+    "forwarded": "@prisma/orm-target-mysql/driver"
+  },
+  {
+    "path": "@prisma/orm-mysql/driver/control",
+    "forwarded": "@prisma/orm-target-mysql/driver/control"
+  },
+  {
+    "path": "@prisma/orm-mysql/driver/runtime",
+    "forwarded": "@prisma/orm-target-mysql/driver/runtime"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/control-adapter",
+    "forwarded": "@prisma/orm-family-sql/family/control-adapter"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/diff",
+    "forwarded": "@prisma/orm-family-sql/family/diff"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/ir",
+    "forwarded": "@prisma/orm-family-sql/family/ir"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/migration",
+    "forwarded": "@prisma/orm-family-sql/family/migration"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/pack",
+    "forwarded": "@prisma/orm-family-sql/family/pack"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/psl-build",
+    "forwarded": "@prisma/orm-family-sql/family/psl-build"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/psl-infer",
+    "forwarded": "@prisma/orm-family-sql/family/psl-infer"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/runtime",
+    "forwarded": "@prisma/orm-family-sql/family/runtime"
+  },
+  {
+    "path": "@prisma/orm-mysql/family/verify",
+    "forwarded": "@prisma/orm-family-sql/family/verify"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract",
+    "forwarded": "@prisma/orm-family-sql/contract"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/authored-check-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/authored-check-naming"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/canonicalization-hooks",
+    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/check-expressions",
+    "forwarded": "@prisma/orm-family-sql/contract/check-expressions"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/codec-json-type",
+    "forwarded": "@prisma/orm-family-sql/contract/codec-json-type"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/contract-view",
+    "forwarded": "@prisma/orm-family-sql/contract/contract-view"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/data-type",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/data-type-support",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type-support"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/entity-handle-lowering-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-handle-lowering-hook"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/entity-kinds",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-kinds"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/factories",
+    "forwarded": "@prisma/orm-family-sql/contract/factories"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/foreign-key-materialization",
+    "forwarded": "@prisma/orm-family-sql/contract/foreign-key-materialization"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/generated-id-column-aliases",
+    "forwarded": "@prisma/orm-family-sql/contract/generated-id-column-aliases"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/index-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/index-naming"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/index-type-validation",
+    "forwarded": "@prisma/orm-family-sql/contract/index-type-validation"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/index-types",
+    "forwarded": "@prisma/orm-family-sql/contract/index-types"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/referential-action-sql",
+    "forwarded": "@prisma/orm-family-sql/contract/referential-action-sql"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/resolve-storage-table",
+    "forwarded": "@prisma/orm-family-sql/contract/resolve-storage-table"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/sql-expression",
+    "forwarded": "@prisma/orm-family-sql/contract/sql-expression"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/validators",
+    "forwarded": "@prisma/orm-family-sql/contract/validators"
+  },
+  {
+    "path": "@prisma/orm-mysql/family-contract/value-set-derivation-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/value-set-derivation-hook"
+  },
+  {
+    "path": "@prisma/orm-mysql/migration-tools/contract-snapshot-store",
+    "forwarded": "@prisma/orm-toolchain/migration-tools/contract-snapshot-store"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core",
+    "forwarded": "@prisma/orm-family-sql/relational-core"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/aggregate-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/ast",
+    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/codec-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/collection-methods",
+    "forwarded": "@prisma/orm-family-sql/relational-core/collection-methods"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/contract-free",
+    "forwarded": "@prisma/orm-family-sql/relational-core/contract-free"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/functions",
+    "forwarded": "@prisma/orm-family-sql/relational-core/functions"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/index-reference",
+    "forwarded": "@prisma/orm-family-sql/relational-core/index-reference"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/middleware",
+    "forwarded": "@prisma/orm-family-sql/relational-core/middleware"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/plan",
+    "forwarded": "@prisma/orm-family-sql/relational-core/plan"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/query-lane-context",
+    "forwarded": "@prisma/orm-family-sql/relational-core/query-lane-context"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/types",
+    "forwarded": "@prisma/orm-family-sql/relational-core/types"
+  },
+  {
+    "path": "@prisma/orm-mysql/schema-ir/types",
+    "forwarded": "@prisma/orm-family-sql/schema-ir/types"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/aggregates",
+    "forwarded": "@prisma/orm-target-mysql/target/aggregates"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/codec-descriptor",
+    "forwarded": "@prisma/orm-target-mysql/target/codec-descriptor"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/codecs",
+    "forwarded": "@prisma/orm-target-mysql/target/codecs"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/contract-free",
+    "forwarded": "@prisma/orm-target-mysql/target/contract-free"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/control",
+    "forwarded": "@prisma/orm-target-mysql/target/control"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/control-tables",
+    "forwarded": "@prisma/orm-target-mysql/target/control-tables"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/data-types",
+    "forwarded": "@prisma/orm-target-mysql/target/data-types"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/ddl",
+    "forwarded": "@prisma/orm-target-mysql/target/ddl"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/default-normalizer",
+    "forwarded": "@prisma/orm-target-mysql/target/default-normalizer"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/descriptor-meta-runtime",
+    "forwarded": "@prisma/orm-target-mysql/target/descriptor-meta-runtime"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/errors",
+    "forwarded": "@prisma/orm-target-mysql/target/errors"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/marker-lock",
+    "forwarded": "@prisma/orm-target-mysql/target/marker-lock"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/pack",
+    "forwarded": "@prisma/orm-target-mysql/target/pack"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/sql-utils",
+    "forwarded": "@prisma/orm-target-mysql/target/sql-utils"
+  },
+  {
+    "path": "@prisma/orm-mysql/target/types",
+    "forwarded": "@prisma/orm-target-mysql/target/types"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils",
+    "forwarded": "@prisma/orm-framework/utils"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/abortable",
+    "forwarded": "@prisma/orm-framework/utils/abortable"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/array-equal",
+    "forwarded": "@prisma/orm-framework/utils/array-equal"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/assertions",
+    "forwarded": "@prisma/orm-framework/utils/assertions"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/canonical-stringify",
+    "forwarded": "@prisma/orm-framework/utils/canonical-stringify"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/casts",
+    "forwarded": "@prisma/orm-framework/utils/casts"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/defined",
+    "forwarded": "@prisma/orm-framework/utils/defined"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/guards",
+    "forwarded": "@prisma/orm-framework/utils/guards"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/hash-content",
+    "forwarded": "@prisma/orm-framework/utils/hash-content"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/internal-error",
+    "forwarded": "@prisma/orm-framework/utils/internal-error"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/json",
+    "forwarded": "@prisma/orm-framework/utils/json"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/promise",
+    "forwarded": "@prisma/orm-framework/utils/promise"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/redact-db-url",
+    "forwarded": "@prisma/orm-framework/utils/redact-db-url"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/result",
+    "forwarded": "@prisma/orm-framework/utils/result"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/simplify-deep",
+    "forwarded": "@prisma/orm-framework/utils/simplify-deep"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/structured-error",
+    "forwarded": "@prisma/orm-framework/utils/structured-error"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/suppress-idle-connection-errors",
+    "forwarded": "@prisma/orm-framework/utils/suppress-idle-connection-errors"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/text",
+    "forwarded": "@prisma/orm-framework/utils/text"
+  },
+  {
+    "path": "@prisma/orm-mysql/utils/types",
+    "forwarded": "@prisma/orm-framework/utils/types"
+  },
+  {
+    "path": "@prisma/orm-mysql/relational-core/expression",
+    "forwarded": "@prisma/orm-family-sql/relational-core/expression"
+  },
+  {
+    "path": "@prisma/orm-mariadb/adapter",
+    "forwarded": "@prisma/orm-target-mariadb/adapter"
+  },
+  {
+    "path": "@prisma/orm-mariadb/adapter/adapter",
+    "forwarded": "@prisma/orm-target-mariadb/adapter/adapter"
+  },
+  {
+    "path": "@prisma/orm-mariadb/adapter/control",
+    "forwarded": "@prisma/orm-target-mariadb/adapter/control"
+  },
+  {
+    "path": "@prisma/orm-mariadb/adapter/runtime",
+    "forwarded": "@prisma/orm-target-mariadb/adapter/runtime"
+  },
+  {
+    "path": "@prisma/orm-mariadb/builder",
+    "forwarded": "@prisma/orm-family-sql/builder"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components",
+    "forwarded": "@prisma/orm-framework/components"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/authoring",
+    "forwarded": "@prisma/orm-framework/components/authoring"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/codec",
+    "forwarded": "@prisma/orm-framework/components/codec"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/components",
+    "forwarded": "@prisma/orm-framework/components/components"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/control",
+    "forwarded": "@prisma/orm-framework/components/control"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/emission",
+    "forwarded": "@prisma/orm-framework/components/emission"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/execution",
+    "forwarded": "@prisma/orm-framework/components/execution"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/ir",
+    "forwarded": "@prisma/orm-framework/components/ir"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/psl-ast",
+    "forwarded": "@prisma/orm-framework/components/psl-ast"
+  },
+  {
+    "path": "@prisma/orm-mariadb/components/utils",
+    "forwarded": "@prisma/orm-framework/components/utils"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract",
+    "forwarded": "@prisma/orm-framework/contract"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/apply-specifier-default-control-policy",
+    "forwarded": "@prisma/orm-framework/contract/apply-specifier-default-control-policy"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/contract-validation-error",
+    "forwarded": "@prisma/orm-framework/contract/contract-validation-error"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/default-namespace",
+    "forwarded": "@prisma/orm-framework/contract/default-namespace"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/enum-accessor",
+    "forwarded": "@prisma/orm-framework/contract/enum-accessor"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/hashing",
+    "forwarded": "@prisma/orm-framework/contract/hashing"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/hashing-utils",
+    "forwarded": "@prisma/orm-framework/contract/hashing-utils"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/is-plain-record",
+    "forwarded": "@prisma/orm-framework/contract/is-plain-record"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/resolve-domain-model",
+    "forwarded": "@prisma/orm-framework/contract/resolve-domain-model"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/validate-domain",
+    "forwarded": "@prisma/orm-framework/contract/validate-domain"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/validate-once",
+    "forwarded": "@prisma/orm-framework/contract/validate-once"
+  },
+  {
+    "path": "@prisma/orm-mariadb/contract/validate-storage",
+    "forwarded": "@prisma/orm-framework/contract/validate-storage"
+  },
+  {
+    "path": "@prisma/orm-mariadb/driver",
+    "forwarded": "@prisma/orm-target-mariadb/driver"
+  },
+  {
+    "path": "@prisma/orm-mariadb/driver/control",
+    "forwarded": "@prisma/orm-target-mariadb/driver/control"
+  },
+  {
+    "path": "@prisma/orm-mariadb/driver/runtime",
+    "forwarded": "@prisma/orm-target-mariadb/driver/runtime"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/control-adapter",
+    "forwarded": "@prisma/orm-family-sql/family/control-adapter"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/diff",
+    "forwarded": "@prisma/orm-family-sql/family/diff"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/ir",
+    "forwarded": "@prisma/orm-family-sql/family/ir"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/migration",
+    "forwarded": "@prisma/orm-family-sql/family/migration"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/pack",
+    "forwarded": "@prisma/orm-family-sql/family/pack"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/psl-build",
+    "forwarded": "@prisma/orm-family-sql/family/psl-build"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/psl-infer",
+    "forwarded": "@prisma/orm-family-sql/family/psl-infer"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/runtime",
+    "forwarded": "@prisma/orm-family-sql/family/runtime"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family/verify",
+    "forwarded": "@prisma/orm-family-sql/family/verify"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract",
+    "forwarded": "@prisma/orm-family-sql/contract"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/authored-check-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/authored-check-naming"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/canonicalization-hooks",
+    "forwarded": "@prisma/orm-family-sql/contract/canonicalization-hooks"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/check-expressions",
+    "forwarded": "@prisma/orm-family-sql/contract/check-expressions"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/codec-json-type",
+    "forwarded": "@prisma/orm-family-sql/contract/codec-json-type"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/contract-view",
+    "forwarded": "@prisma/orm-family-sql/contract/contract-view"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/data-type",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/data-type-support",
+    "forwarded": "@prisma/orm-family-sql/contract/data-type-support"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/entity-handle-lowering-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-handle-lowering-hook"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/entity-kinds",
+    "forwarded": "@prisma/orm-family-sql/contract/entity-kinds"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/factories",
+    "forwarded": "@prisma/orm-family-sql/contract/factories"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/foreign-key-materialization",
+    "forwarded": "@prisma/orm-family-sql/contract/foreign-key-materialization"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/generated-id-column-aliases",
+    "forwarded": "@prisma/orm-family-sql/contract/generated-id-column-aliases"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/index-naming",
+    "forwarded": "@prisma/orm-family-sql/contract/index-naming"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/index-type-validation",
+    "forwarded": "@prisma/orm-family-sql/contract/index-type-validation"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/index-types",
+    "forwarded": "@prisma/orm-family-sql/contract/index-types"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/referential-action-sql",
+    "forwarded": "@prisma/orm-family-sql/contract/referential-action-sql"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/resolve-storage-table",
+    "forwarded": "@prisma/orm-family-sql/contract/resolve-storage-table"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/sql-expression",
+    "forwarded": "@prisma/orm-family-sql/contract/sql-expression"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/validators",
+    "forwarded": "@prisma/orm-family-sql/contract/validators"
+  },
+  {
+    "path": "@prisma/orm-mariadb/family-contract/value-set-derivation-hook",
+    "forwarded": "@prisma/orm-family-sql/contract/value-set-derivation-hook"
+  },
+  {
+    "path": "@prisma/orm-mariadb/migration-tools/contract-snapshot-store",
+    "forwarded": "@prisma/orm-toolchain/migration-tools/contract-snapshot-store"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core",
+    "forwarded": "@prisma/orm-family-sql/relational-core"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/aggregate-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/ast",
+    "forwarded": "@prisma/orm-family-sql/relational-core/ast"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/codec-descriptor-registry",
+    "forwarded": "@prisma/orm-family-sql/relational-core/codec-descriptor-registry"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/collection-methods",
+    "forwarded": "@prisma/orm-family-sql/relational-core/collection-methods"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/contract-free",
+    "forwarded": "@prisma/orm-family-sql/relational-core/contract-free"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/functions",
+    "forwarded": "@prisma/orm-family-sql/relational-core/functions"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/index-reference",
+    "forwarded": "@prisma/orm-family-sql/relational-core/index-reference"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/middleware",
+    "forwarded": "@prisma/orm-family-sql/relational-core/middleware"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/plan",
+    "forwarded": "@prisma/orm-family-sql/relational-core/plan"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/query-lane-context",
+    "forwarded": "@prisma/orm-family-sql/relational-core/query-lane-context"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/types",
+    "forwarded": "@prisma/orm-family-sql/relational-core/types"
+  },
+  {
+    "path": "@prisma/orm-mariadb/schema-ir/types",
+    "forwarded": "@prisma/orm-family-sql/schema-ir/types"
+  },
+  {
+    "path": "@prisma/orm-mariadb/target/control",
+    "forwarded": "@prisma/orm-target-mariadb/target/control"
+  },
+  {
+    "path": "@prisma/orm-mariadb/target/descriptor-meta-runtime",
+    "forwarded": "@prisma/orm-target-mariadb/target/descriptor-meta-runtime"
+  },
+  {
+    "path": "@prisma/orm-mariadb/target/pack",
+    "forwarded": "@prisma/orm-target-mariadb/target/pack"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils",
+    "forwarded": "@prisma/orm-framework/utils"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/abortable",
+    "forwarded": "@prisma/orm-framework/utils/abortable"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/array-equal",
+    "forwarded": "@prisma/orm-framework/utils/array-equal"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/assertions",
+    "forwarded": "@prisma/orm-framework/utils/assertions"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/canonical-stringify",
+    "forwarded": "@prisma/orm-framework/utils/canonical-stringify"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/casts",
+    "forwarded": "@prisma/orm-framework/utils/casts"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/defined",
+    "forwarded": "@prisma/orm-framework/utils/defined"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/guards",
+    "forwarded": "@prisma/orm-framework/utils/guards"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/hash-content",
+    "forwarded": "@prisma/orm-framework/utils/hash-content"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/internal-error",
+    "forwarded": "@prisma/orm-framework/utils/internal-error"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/json",
+    "forwarded": "@prisma/orm-framework/utils/json"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/promise",
+    "forwarded": "@prisma/orm-framework/utils/promise"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/redact-db-url",
+    "forwarded": "@prisma/orm-framework/utils/redact-db-url"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/result",
+    "forwarded": "@prisma/orm-framework/utils/result"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/simplify-deep",
+    "forwarded": "@prisma/orm-framework/utils/simplify-deep"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/structured-error",
+    "forwarded": "@prisma/orm-framework/utils/structured-error"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/suppress-idle-connection-errors",
+    "forwarded": "@prisma/orm-framework/utils/suppress-idle-connection-errors"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/text",
+    "forwarded": "@prisma/orm-framework/utils/text"
+  },
+  {
+    "path": "@prisma/orm-mariadb/utils/types",
+    "forwarded": "@prisma/orm-framework/utils/types"
+  },
+  {
+    "path": "@prisma/orm-mariadb/relational-core/expression",
+    "forwarded": "@prisma/orm-family-sql/relational-core/expression"
+  },
+  {
+    "path": "@prisma/orm-mongo/adapter",
+    "forwarded": "@prisma/orm-target-mongo/adapter"
+  },
+  {
+    "path": "@prisma/orm-mongo/adapter/control",
+    "forwarded": "@prisma/orm-target-mongo/adapter/control"
+  },
+  {
+    "path": "@prisma/orm-mongo/adapter/runtime",
+    "forwarded": "@prisma/orm-target-mongo/adapter/runtime"
+  },
+  {
+    "path": "@prisma/orm-mongo/components",
+    "forwarded": "@prisma/orm-framework/components"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/authoring",
+    "forwarded": "@prisma/orm-framework/components/authoring"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/codec",
+    "forwarded": "@prisma/orm-framework/components/codec"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/components",
+    "forwarded": "@prisma/orm-framework/components/components"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/control",
+    "forwarded": "@prisma/orm-framework/components/control"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/emission",
+    "forwarded": "@prisma/orm-framework/components/emission"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/execution",
+    "forwarded": "@prisma/orm-framework/components/execution"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/ir",
+    "forwarded": "@prisma/orm-framework/components/ir"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/psl-ast",
+    "forwarded": "@prisma/orm-framework/components/psl-ast"
+  },
+  {
+    "path": "@prisma/orm-mongo/components/utils",
+    "forwarded": "@prisma/orm-framework/components/utils"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract",
+    "forwarded": "@prisma/orm-framework/contract"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/apply-specifier-default-control-policy",
+    "forwarded": "@prisma/orm-framework/contract/apply-specifier-default-control-policy"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/contract-validation-error",
+    "forwarded": "@prisma/orm-framework/contract/contract-validation-error"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/default-namespace",
+    "forwarded": "@prisma/orm-framework/contract/default-namespace"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/enum-accessor",
+    "forwarded": "@prisma/orm-framework/contract/enum-accessor"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/hashing",
+    "forwarded": "@prisma/orm-framework/contract/hashing"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/hashing-utils",
+    "forwarded": "@prisma/orm-framework/contract/hashing-utils"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/is-plain-record",
+    "forwarded": "@prisma/orm-framework/contract/is-plain-record"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/resolve-domain-model",
+    "forwarded": "@prisma/orm-framework/contract/resolve-domain-model"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/validate-domain",
+    "forwarded": "@prisma/orm-framework/contract/validate-domain"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/validate-once",
+    "forwarded": "@prisma/orm-framework/contract/validate-once"
+  },
+  {
+    "path": "@prisma/orm-mongo/contract/validate-storage",
+    "forwarded": "@prisma/orm-framework/contract/validate-storage"
+  },
+  {
+    "path": "@prisma/orm-mongo/driver",
+    "forwarded": "@prisma/orm-target-mongo/driver"
+  },
+  {
+    "path": "@prisma/orm-mongo/driver/control",
+    "forwarded": "@prisma/orm-target-mongo/driver/control"
+  },
+  {
+    "path": "@prisma/orm-mongo/driver/runtime",
+    "forwarded": "@prisma/orm-target-mongo/driver/runtime"
+  },
+  {
+    "path": "@prisma/orm-mongo/family/control-adapter",
+    "forwarded": "@prisma/orm-family-mongo/family/control-adapter"
+  },
+  {
+    "path": "@prisma/orm-mongo/family/ir",
+    "forwarded": "@prisma/orm-family-mongo/family/ir"
+  },
+  {
+    "path": "@prisma/orm-mongo/family/migration",
+    "forwarded": "@prisma/orm-family-mongo/family/migration"
+  },
+  {
+    "path": "@prisma/orm-mongo/family/pack",
+    "forwarded": "@prisma/orm-family-mongo/family/pack"
+  },
+  {
+    "path": "@prisma/orm-mongo/family/runtime",
+    "forwarded": "@prisma/orm-family-mongo/family/runtime"
+  },
+  {
+    "path": "@prisma/orm-mongo/family/schema-verify",
+    "forwarded": "@prisma/orm-family-mongo/family/schema-verify"
+  },
+  {
+    "path": "@prisma/orm-mongo/family-contract/canonicalization-hooks",
+    "forwarded": "@prisma/orm-family-mongo/contract/canonicalization-hooks"
+  },
+  {
+    "path": "@prisma/orm-mongo/family-contract/data-type",
+    "forwarded": "@prisma/orm-family-mongo/contract/data-type"
+  },
+  {
+    "path": "@prisma/orm-mongo/family-contract/entity-kinds",
+    "forwarded": "@prisma/orm-family-mongo/contract/entity-kinds"
+  },
+  {
+    "path": "@prisma/orm-mongo/migration-tools/contract-snapshot-store",
+    "forwarded": "@prisma/orm-toolchain/migration-tools/contract-snapshot-store"
+  },
+  {
+    "path": "@prisma/orm-mongo/query-ast",
+    "forwarded": "@prisma/orm-family-mongo/query-ast"
+  },
+  {
+    "path": "@prisma/orm-mongo/query-ast/control",
+    "forwarded": "@prisma/orm-family-mongo/query-ast/control"
+  },
+  {
+    "path": "@prisma/orm-mongo/query-builder/contract-free",
+    "forwarded": "@prisma/orm-family-mongo/query-builder/contract-free"
+  },
+  {
+    "path": "@prisma/orm-mongo/target/codecs",
+    "forwarded": "@prisma/orm-target-mongo/target/codecs"
+  },
+  {
+    "path": "@prisma/orm-mongo/target/control",
+    "forwarded": "@prisma/orm-target-mongo/target/control"
+  },
+  {
+    "path": "@prisma/orm-mongo/target/data-types",
+    "forwarded": "@prisma/orm-target-mongo/target/data-types"
+  },
+  {
+    "path": "@prisma/orm-mongo/target/pack",
+    "forwarded": "@prisma/orm-target-mongo/target/pack"
+  },
+  {
+    "path": "@prisma/orm-mongo/target/server-version",
+    "forwarded": "@prisma/orm-target-mongo/target/server-version"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils",
+    "forwarded": "@prisma/orm-framework/utils"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/abortable",
+    "forwarded": "@prisma/orm-framework/utils/abortable"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/array-equal",
+    "forwarded": "@prisma/orm-framework/utils/array-equal"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/assertions",
+    "forwarded": "@prisma/orm-framework/utils/assertions"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/canonical-stringify",
+    "forwarded": "@prisma/orm-framework/utils/canonical-stringify"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/casts",
+    "forwarded": "@prisma/orm-framework/utils/casts"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/defined",
+    "forwarded": "@prisma/orm-framework/utils/defined"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/guards",
+    "forwarded": "@prisma/orm-framework/utils/guards"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/hash-content",
+    "forwarded": "@prisma/orm-framework/utils/hash-content"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/internal-error",
+    "forwarded": "@prisma/orm-framework/utils/internal-error"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/json",
+    "forwarded": "@prisma/orm-framework/utils/json"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/promise",
+    "forwarded": "@prisma/orm-framework/utils/promise"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/redact-db-url",
+    "forwarded": "@prisma/orm-framework/utils/redact-db-url"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/result",
+    "forwarded": "@prisma/orm-framework/utils/result"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/simplify-deep",
+    "forwarded": "@prisma/orm-framework/utils/simplify-deep"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/structured-error",
+    "forwarded": "@prisma/orm-framework/utils/structured-error"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/suppress-idle-connection-errors",
+    "forwarded": "@prisma/orm-framework/utils/suppress-idle-connection-errors"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/text",
+    "forwarded": "@prisma/orm-framework/utils/text"
+  },
+  {
+    "path": "@prisma/orm-mongo/utils/types",
+    "forwarded": "@prisma/orm-framework/utils/types"
+  },
+  {
+    "path": "@prisma/orm-mongo/value/mongodb-types",
+    "forwarded": "@prisma/orm-family-mongo/value/mongodb-types"
+  }
+]

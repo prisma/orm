@@ -54,6 +54,7 @@ const KEPT: Readonly<Record<Facade, ReadonlySet<string>>> = {
   ]),
   sqlite: new Set([
     ...SQL_KEPT,
+    'adapter/codec-types',
     'adapter/column-types',
     'target/codec-ids',
     'target/codec-types',
@@ -119,9 +120,6 @@ export function replacementOf(facade: Facade, subpath: string): string | undefin
   if (KEPT[facade].has(subpath)) return undefined;
   const [entry = '', ...rest] = subpath.split('/');
   const tail = rest.length === 0 ? '' : `/${rest.join('/')}`;
-  if (AUDIENCE === 'app' && FACADES_WITH_OWN_PACKS.has(facade) && tail === '/pack') {
-    if (entry === 'target' || entry === 'family') return `@prisma/orm-${facade}/${entry}`;
-  }
   switch (entry) {
     case 'adapter':
     case 'driver':
@@ -152,28 +150,41 @@ export function replacementOf(facade: Facade, subpath: string): string | undefin
 const SPECIFIER = /(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\1/g;
 
 /**
- * In an application, an import of only `param` or only `isStructuredError` becomes an import from
- * the database package's own `runtime`, which re-exports each of them.
+ * In an application, an import that takes only what one of the database package's own modules
+ * re-exports goes to that module: the default alone from `target/pack` or `family/pack` (PostgreSQL
+ * and MongoDB, whose `target` and `family` export the pack as their default) to `target` or
+ * `family`, and `param` or `isStructuredError` alone to `runtime`. Every other import goes to the
+ * platform package, which publishes the whole module.
  */
-const RUNTIME_NAME =
-  /(import\s*\{\s*(?:param|isStructuredError)\s*\}\s*from\s*)(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/(relational-core\/expression|utils\/structured-error)\2/g;
+const IMPORT =
+  /(import\s+(?:type\s+)?([^'";]*?)\s*from\s*)(['"])@prisma\/orm-(postgres|sqlite|mysql|mariadb|mongo)\/([A-Za-z0-9_./-]+)\3/g;
 
-function runtimeImports(source: string): string {
-  if (AUDIENCE !== 'app') return source;
+export function ownModuleOf(facade: Facade, subpath: string, clause: string): string | undefined {
+  if (AUDIENCE !== 'app') return undefined;
+  const taken = clause.trim();
+  if (/^[\w$]+$/.test(taken) && FACADES_WITH_OWN_PACKS.has(facade)) {
+    if (subpath === 'target/pack') return 'target';
+    if (subpath === 'family/pack') return 'family';
+  }
+  const name = /^\{\s*([\w$]+)\s*,?\s*\}$/.exec(taken)?.[1];
+  if (name === 'param' && subpath === 'relational-core/expression' && facade !== 'mongo')
+    return 'runtime';
+  if (name === 'isStructuredError' && subpath === 'utils/structured-error') return 'runtime';
+  return undefined;
+}
+
+function ownModuleImports(source: string): string {
   return source.replace(
-    RUNTIME_NAME,
-    (whole, head: string, quote: string, facade: Facade, subpath: string) => {
-      const name = /\{\s*(\w+)/.exec(head)?.[1];
-      const fits =
-        (name === 'param' && subpath === 'relational-core/expression' && facade !== 'mongo') ||
-        (name === 'isStructuredError' && subpath === 'utils/structured-error');
-      return fits ? `${head}${quote}@prisma/orm-${facade}/runtime${quote}` : whole;
+    IMPORT,
+    (whole, head: string, clause: string, quote: string, facade: Facade, subpath: string) => {
+      const own = ownModuleOf(facade, subpath, clause);
+      return own === undefined ? whole : `${head}${quote}@prisma/orm-${facade}/${own}${quote}`;
     },
   );
 }
 
 export function rewrite(source: string): string {
-  return runtimeImports(source).replace(
+  return ownModuleImports(source).replace(
     SPECIFIER,
     (whole, quote: string, facade: Facade, subpath: string) => {
       const replacement = replacementOf(facade, subpath);

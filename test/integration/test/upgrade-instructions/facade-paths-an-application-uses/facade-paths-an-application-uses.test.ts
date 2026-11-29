@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
+import { detectionPatterns } from '../guide-detections';
 
 const SCRIPT_PATHS = {
   app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
@@ -11,33 +12,103 @@ const SCRIPT_PATHS = {
     'upgrade-instructions/pending/facade-paths-an-application-uses/extension/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
 } as const;
 
+const GUIDE_PATHS = {
+  app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/instructions.md',
+  extension:
+    'upgrade-instructions/pending/facade-paths-an-application-uses/extension/instructions.md',
+} as const;
+
 type Audience = keyof typeof SCRIPT_PATHS;
+const AUDIENCES: readonly Audience[] = ['app', 'extension'];
+const FACADES = ['postgres', 'sqlite', 'mysql', 'mariadb', 'mongo'] as const;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../../..');
-const removedPaths: readonly string[] = JSON.parse(
-  readFileSync(join(here, 'fixtures/removed-paths.json'), 'utf8'),
-);
+
+/**
+ * Each removed facade path and the module it forwarded, read from the
+ * `./<path>: everything from <module>` lines of the facades' `api.txt` at the
+ * commit before the facades stopped forwarding them.
+ */
+const forwardedPaths: ReadonlyArray<{ readonly path: string; readonly forwarded: string }> =
+  JSON.parse(readFileSync(join(here, 'fixtures/forwarded-paths.json'), 'utf8'));
+
 const workDirs: string[] = [];
 
 afterAll(() => {
   for (const dir of workDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function publishedPaths(packageName: string): ReadonlySet<string> {
+function packageOf(specifier: string): string {
+  const [scope = '', name = ''] = specifier.split('/');
+  return `${scope}/${name}`;
+}
+
+function subpathOf(specifier: string): string {
+  const tail = specifier.slice(packageOf(specifier).length);
+  return tail === '' ? '.' : `.${tail}`;
+}
+
+function publishedPaths(packageName: string): readonly string[] {
   const manifest: { exports?: Record<string, unknown> } = JSON.parse(
     readFileSync(join(repoRoot, 'packages/9-public', packageName, 'package.json'), 'utf8'),
   );
-  return new Set(
-    Object.keys(manifest.exports ?? {}).map((subpath) =>
-      subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`,
-    ),
+  return Object.keys(manifest.exports ?? {})
+    .filter((subpath) => subpath !== './package.json')
+    .map((subpath) => (subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`));
+}
+
+const keptPaths = FACADES.flatMap((facade) => publishedPaths(`@prisma/orm-${facade}`));
+
+const DECLARED_NAME =
+  /^(?:export\s+)?(?:type\s+)?(?:abstract\s+)?(?:class|function|const|let|type|interface|enum|namespace)\s+([\w$]+)/;
+
+/** The names `specifier` exports, read from its package's `api.txt`. */
+function exportedNames(specifier: string): ReadonlySet<string> {
+  const apiFile = join(repoRoot, 'packages/9-public', packageOf(specifier), 'api.txt');
+  const prefix = `${subpathOf(specifier)}: `;
+  const names = new Set<string>();
+  for (const line of readFileSync(apiFile, 'utf8').split('\n')) {
+    if (!line.startsWith(prefix)) continue;
+    const rest = line.slice(prefix.length);
+    const everything = /^everything from (\S+)$/.exec(rest)?.[1];
+    if (everything !== undefined) {
+      for (const name of exportedNames(everything)) names.add(name);
+      continue;
+    }
+    if (rest.startsWith('export default')) names.add('default');
+    const reexported = /^export\s+(?:type\s+)?(?:class\s+)?([\w$]+)\s+from\s/.exec(rest)?.[1];
+    const name = reexported ?? DECLARED_NAME.exec(rest)?.[1];
+    if (name !== undefined) names.add(name);
+  }
+  return names;
+}
+
+/** Each import in `source`, with the names it takes and the module it names. */
+function importsIn(source: string): Array<{ readonly names: string[]; readonly from: string }> {
+  return [...source.matchAll(/import\s+(?:type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/g)].map(
+    (match) => {
+      const clause = match[1] ?? '';
+      const named = /\{([^}]*)\}/.exec(clause)?.[1] ?? '';
+      return {
+        names: [
+          ...(/^[\w$]+/.test(clause) ? ['default'] : []),
+          ...[...named.matchAll(/([\w$]+)(?:\s+as\s+[\w$]+)?/g)].map((name) => name[1] ?? ''),
+        ],
+        from: match[2] ?? '',
+      };
+    },
   );
 }
 
-function isPublished(specifier: string): boolean {
-  const [scope = '', name = ''] = specifier.split('/');
-  return publishedPaths(`${scope}/${name}`).has(specifier);
+const forwardedModule = new Map(forwardedPaths.map(({ path, forwarded }) => [path, forwarded]));
+
+/** The names an import takes that its module does not export; a removed path exports what it forwarded. */
+function namesNotExported(source: string): string[] {
+  return importsIn(source).flatMap(({ names, from }) => {
+    const exported = exportedNames(forwardedModule.get(from) ?? from);
+    return names.filter((name) => !exported.has(name)).map((name) => `${from}: ${name}`);
+  });
 }
 
 function importsOf(specifiers: readonly string[]): string {
@@ -67,105 +138,101 @@ function run(audience: Audience, root: string): string {
   return result.stdout;
 }
 
-describe.each(Object.keys(SCRIPT_PATHS) as Audience[])('the %s script', (audience) => {
-  it('changes every removed facade path to a path that is published', () => {
-    const root = project({ 'src/imports.ts': importsOf(removedPaths) });
+describe.each(AUDIENCES)('the %s script', (audience) => {
+  it('changes every removed facade path to the module the facade forwarded, and a second run changes nothing', () => {
+    const root = project({ 'src/imports.ts': importsOf(forwardedPaths.map(({ path }) => path)) });
 
     expect(run(audience, root)).toBe('src/imports.ts\n');
+    const rewritten = readFileSync(join(root, 'src/imports.ts'), 'utf8');
+    expect(specifiersIn(rewritten)).toEqual(forwardedPaths.map(({ forwarded }) => forwarded));
 
-    const rewritten = specifiersIn(readFileSync(join(root, 'src/imports.ts'), 'utf8'));
-    expect(rewritten).toHaveLength(removedPaths.length);
-    expect(rewritten.filter((specifier) => !isPublished(specifier))).toEqual([]);
+    expect(run(audience, root)).toBe('');
+    expect(readFileSync(join(root, 'src/imports.ts'), 'utf8')).toBe(rewritten);
   });
 
-  it('leaves every path a facade still publishes, and a second run changes nothing', () => {
-    const kept = ['postgres', 'sqlite', 'mysql', 'mariadb', 'mongo'].flatMap((facade) => [
-      ...publishedPaths(`@prisma/orm-${facade}`),
-    ]);
-    const source = importsOf(kept.filter((specifier) => !specifier.endsWith('/package.json')));
+  it('leaves every path a facade still publishes', () => {
+    const removed = importsOf(forwardedPaths.map(({ path }) => path));
     const root = project({
-      'src/kept.ts': source,
-      'node_modules/x/index.ts': importsOf(removedPaths),
+      'src/kept.ts': importsOf(keptPaths),
+      'node_modules/x/index.ts': removed,
     });
 
     expect(run(audience, root)).toBe('');
-    expect(readFileSync(join(root, 'src/kept.ts'), 'utf8')).toBe(source);
-    expect(readFileSync(join(root, 'node_modules/x/index.ts'), 'utf8')).toBe(
-      importsOf(removedPaths),
-    );
+    expect(readFileSync(join(root, 'src/kept.ts'), 'utf8')).toBe(importsOf(keptPaths));
+    expect(readFileSync(join(root, 'node_modules/x/index.ts'), 'utf8')).toBe(removed);
   });
 });
 
-describe('where a pack import goes', () => {
+describe('an import that takes only what a facade’s own module re-exports', () => {
   const source = [
     "import postgresPack from '@prisma/orm-postgres/target/pack';",
-    'import sqlFamily from "@prisma/orm-postgres/family/pack";',
+    "import sqlFamily from '@prisma/orm-postgres/family/pack';",
     "import mongoPack from '@prisma/orm-mongo/target/pack';",
-    '',
-  ].join('\n');
-
-  it('is the facade’s own pack in an application', () => {
-    const root = project({ 'prisma.config.ts': source });
-    run('app', root);
-
-    expect(readFileSync(join(root, 'prisma.config.ts'), 'utf8')).toBe(
-      [
-        "import postgresPack from '@prisma/orm-postgres/target';",
-        'import sqlFamily from "@prisma/orm-postgres/family";',
-        "import mongoPack from '@prisma/orm-mongo/target';",
-        '',
-      ].join('\n'),
-    );
-  });
-
-  it('is the platform package’s pack in an extension', () => {
-    const root = project({ 'src/pack.ts': source });
-    run('extension', root);
-
-    expect(readFileSync(join(root, 'src/pack.ts'), 'utf8')).toBe(
-      [
-        "import postgresPack from '@prisma/orm-target-postgres/target/pack';",
-        'import sqlFamily from "@prisma/orm-family-sql/family/pack";',
-        "import mongoPack from '@prisma/orm-target-mongo/target/pack';",
-        '',
-      ].join('\n'),
-    );
-  });
-});
-
-describe('an import of a name a facade’s runtime re-exports', () => {
-  const source = [
+    "import sqlFamilyPack, { sqlTargetTypeConstructors } from '@prisma/orm-postgres/family/pack';",
+    "import type { FullTextDocument } from '@prisma/orm-postgres/target/pack';",
     "import { param } from '@prisma/orm-mysql/relational-core/expression';",
     "import { isStructuredError } from '@prisma/orm-postgres/utils/structured-error';",
     "import { param as p, createRawSql } from '@prisma/orm-sqlite/relational-core/expression';",
     '',
   ].join('\n');
 
-  it('goes to the facade’s runtime in an application when it imports only that name', () => {
+  it('names only what each removed path exported', () => {
+    expect(namesNotExported(source)).toEqual([]);
+  });
+
+  it('goes to that module in an application, and every other import to the platform package', () => {
     const root = project({ 'src/raw.ts': source });
     run('app', root);
+    const rewritten = readFileSync(join(root, 'src/raw.ts'), 'utf8');
 
-    expect(readFileSync(join(root, 'src/raw.ts'), 'utf8')).toBe(
+    expect(rewritten).toBe(
       [
+        "import postgresPack from '@prisma/orm-postgres/target';",
+        "import sqlFamily from '@prisma/orm-postgres/family';",
+        "import mongoPack from '@prisma/orm-mongo/target';",
+        "import sqlFamilyPack, { sqlTargetTypeConstructors } from '@prisma/orm-family-sql/family/pack';",
+        "import type { FullTextDocument } from '@prisma/orm-target-postgres/target/pack';",
         "import { param } from '@prisma/orm-mysql/runtime';",
         "import { isStructuredError } from '@prisma/orm-postgres/runtime';",
         "import { param as p, createRawSql } from '@prisma/orm-family-sql/relational-core/expression';",
         '',
       ].join('\n'),
     );
+    expect(namesNotExported(rewritten)).toEqual([]);
   });
 
   it('goes to the platform package in an extension', () => {
     const root = project({ 'src/raw.ts': source });
     run('extension', root);
+    const rewritten = readFileSync(join(root, 'src/raw.ts'), 'utf8');
 
-    expect(readFileSync(join(root, 'src/raw.ts'), 'utf8')).toBe(
+    expect(rewritten).toBe(
       [
+        "import postgresPack from '@prisma/orm-target-postgres/target/pack';",
+        "import sqlFamily from '@prisma/orm-family-sql/family/pack';",
+        "import mongoPack from '@prisma/orm-target-mongo/target/pack';",
+        "import sqlFamilyPack, { sqlTargetTypeConstructors } from '@prisma/orm-family-sql/family/pack';",
+        "import type { FullTextDocument } from '@prisma/orm-target-postgres/target/pack';",
         "import { param } from '@prisma/orm-family-sql/relational-core/expression';",
         "import { isStructuredError } from '@prisma/orm-framework/utils/structured-error';",
         "import { param as p, createRawSql } from '@prisma/orm-family-sql/relational-core/expression';",
         '',
       ].join('\n'),
     );
+    expect(namesNotExported(rewritten)).toEqual([]);
+  });
+});
+
+describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
+  const patterns = detectionPatterns(GUIDE_PATHS[audience], 'facade-paths-an-application-uses');
+  const detects = (specifier: string) =>
+    patterns.some((pattern) => pattern.test(`import * as m from '${specifier}';`));
+
+  it('matches every removed facade path', () => {
+    expect(forwardedPaths.map(({ path }) => path).filter((path) => !detects(path))).toEqual([]);
+  });
+
+  it('matches no path a facade still publishes', () => {
+    expect(keptPaths.filter(detects)).toEqual([]);
   });
 });

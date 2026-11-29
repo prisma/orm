@@ -9,8 +9,15 @@ changes:
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(utils|driver|schema-ir)(/[A-Za-z0-9_./-]*)?['\"]"
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(adapter|builder|components|contract|relational-core|query-ast)['\"]"
         - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb)/family-contract['\"]"
-        - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(adapter/(?!column-types['\"]|codec-types['\"])|builder/(?!runtime['\"]|types['\"])|components/(?!runtime['\"])|contract/(?!types['\"])|family-contract/(?!types['\"])|family/(?!control['\"])|relational-core/|migration-tools/(?!aggregate['\"]|hash['\"]|io['\"]|spaces['\"])|query-ast/(?!execution['\"])|query-builder/|value/)"
-        - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/target/(?!codec-ids['\"]|codec-types['\"]|full-text['\"]|migration['\"]|operation-types['\"]|planner-target-details['\"]|runtime['\"])"
+        - "['\"]@prisma/orm-(postgres|sqlite|mysql|mariadb|mongo)/(builder/(?!runtime['\"]|types['\"])|components/(?!runtime['\"])|contract/(?!types['\"])|family-contract/(?!types['\"])|family/(?!control['\"])|relational-core/|migration-tools/(?!aggregate['\"]|hash['\"]|io['\"]|spaces['\"])|query-ast/(?!execution['\"])|query-builder/|value/)"
+        - "['\"]@prisma/orm-postgres/adapter/(?!column-types['\"])"
+        - "['\"]@prisma/orm-sqlite/adapter/(?!codec-types['\"]|column-types['\"])"
+        - "['\"]@prisma/orm-(mysql|mariadb)/adapter/(?!codec-types['\"])"
+        - "['\"]@prisma/orm-mongo/adapter/"
+        - "['\"]@prisma/orm-postgres/target/(?!codec-ids['\"]|codec-types['\"]|full-text['\"]|migration['\"]|operation-types['\"]|planner-target-details['\"]|runtime['\"])"
+        - "['\"]@prisma/orm-sqlite/target/(?!codec-ids['\"]|codec-types['\"]|migration['\"]|planner-target-details['\"]|runtime['\"])"
+        - "['\"]@prisma/orm-(mysql|mongo)/target/(?!codec-ids['\"]|codec-types['\"]|migration['\"]|runtime['\"])"
+        - "['\"]@prisma/orm-mariadb/target/(?!migration['\"]|runtime['\"])"
     script: ./scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts
 ---
 
