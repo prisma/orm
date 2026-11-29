@@ -1248,9 +1248,7 @@ describe('ControlClient progress emission', () => {
         ok: false,
         failure: {
           code: 'CONTRACT_VALIDATION_FAILED',
-          why: expect.stringContaining(
-            `Its storage.storageHash is ${placeholder}, but its storage section hashes to ${contract.storage.storageHash}.`,
-          ),
+          storageHashMismatch: { recorded: placeholder, computed: contract.storage.storageHash },
         },
       });
     });

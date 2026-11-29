@@ -695,6 +695,7 @@
 ./cli/control-api: interface RefAdvancementFields, readonly required property plannedAdvanceRef: null | { readonly name: string; readonly hash: string; }
 ./cli/control-api: interface RenderContractDtsFailure
 ./cli/control-api: interface RenderContractDtsFailure, readonly optional property cause?: unknown
+./cli/control-api: interface RenderContractDtsFailure, readonly optional property storageHashMismatch?: { readonly recorded: string; readonly computed: string; }
 ./cli/control-api: interface RenderContractDtsFailure, readonly required property code: RenderContractDtsFailureCode
 ./cli/control-api: interface RenderContractDtsFailure, readonly required property summary: string
 ./cli/control-api: interface RenderContractDtsFailure, readonly required property why: string | undefined

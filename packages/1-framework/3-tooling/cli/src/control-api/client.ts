@@ -778,12 +778,13 @@ class ControlClientImpl implements ControlClient {
         cause: error,
       });
     }
-    const storageHashRefusal = this.storageHashThatStorageDoesNotGive(document, contract);
-    if (storageHashRefusal !== undefined) {
+    const storageHashMismatch = this.storageHashMismatchOf(document, contract);
+    if (storageHashMismatch !== undefined) {
       return notOk({
         code: 'CONTRACT_VALIDATION_FAILED',
         summary: 'Contract validation failed',
-        why: storageHashRefusal,
+        why: `The recorded storage hash ${storageHashMismatch.recorded} is not the hash its storage gives, ${storageHashMismatch.computed}.`,
+        storageHashMismatch,
       });
     }
 
@@ -800,14 +801,14 @@ class ControlClientImpl implements ControlClient {
     }
   }
 
-  /** Why a contract read from a file cannot be rendered: its stored storage hash is not the hash its `storage` gives, because the file was edited, holds a placeholder, or was written by another release's hash rules. */
-  private storageHashThatStorageDoesNotGive(
+  /** The recorded and computed storage hash of a contract read from a file, when its storage does not give the hash it records: the file was edited, holds a placeholder, or was written by another release's hash rules. */
+  private storageHashMismatchOf(
     document: unknown,
     contract: Contract,
-  ): string | undefined {
+  ): { readonly recorded: string; readonly computed: string } | undefined {
     if (contract.storage === undefined) return undefined;
-    const stored = contract.storage.storageHash;
-    const { storageHash: _stored, ...storage } =
+    const recorded = contract.storage.storageHash;
+    const { storageHash: _recorded, ...storage } =
       blindCast<
         { readonly storage?: Record<string, unknown> },
         'the document is the contract JSON the family has just deserialized, so its storage is an object'
@@ -816,8 +817,7 @@ class ControlClientImpl implements ControlClient {
       storage,
       normalizeStorage: this.options.target.contractSerializer.normalizeStorage,
     });
-    if (computed === stored) return undefined;
-    return `Its storage.storageHash is ${stored}, but its storage section hashes to ${computed}. The file was edited, holds a made-up hash, or was written by an earlier release's hash rules; emit the contract again with \`{bin} contract emit\`, or follow the upgrade instructions of each release since the one that wrote it.`;
+    return computed === recorded ? undefined : { recorded, computed };
   }
 
   private emitArtifacts(
