@@ -1,13 +1,13 @@
 /**
  * Arktype-json codec (TML-2357).
  *
- * Spec § Case 3: method-level generic over `S extends Type<unknown>`. The schema's TypeScript-level inferred type `S['infer']` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives the shape:
+ * Spec § Case 3: method-level generic over `S extends ArktypeJsonSchema`. The schema's TypeScript-level inferred type `StandardSchemaV1.InferOutput<S>` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives the shape:
  *
  * 1. {@link ArktypeJsonCodecClass} extends {@link CodecImpl} and is generic over `TInferred` — the application-level JS type the schema validates to. The constructor takes both the descriptor (for `id` proxy) and the rehydrated arktype `Type` (closure-captured so the wire and value methods can validate through it). 2. {@link ArktypeJsonDescriptor} extends {@link CodecDescriptorImpl} over {@link
  * ArktypeJsonTypeParams}. Factory rehydrates the schema from `params.jsonIr` and returns `(ctx) => new ArktypeJsonCodecClass<unknown>(this, schema)` — `S` is erased to `unknown` because the descriptor only sees IR. The runtime path through `descriptor.factory(params)` always exists (e.g. for `family.deserializeContract` re-materialization); it just loses the typed inferred shape. 3. {@link arktypeJsonColumn} is the column-author
- * surface with the method-level generic over `S extends Type<unknown>`. It bypasses `descriptor.factory` because `S` is only available here, instead constructing the typed codec directly so `S['infer']` flows through `codecFactory`'s return into the column site's resolved output type. Eager serialization at this call site captures `expression` (for the emit-path renderer) and `jsonIr` (for runtime rehydration).
+ * surface with the method-level generic over `S extends ArktypeJsonSchema`. It bypasses `descriptor.factory` because `S` is only available here, instead constructing the typed codec directly so `StandardSchemaV1.InferOutput<S>` flows through `codecFactory`'s return into the column site's resolved output type. Eager serialization at this call site captures `expression` (for the emit-path renderer) and `jsonIr` (for runtime rehydration).
  *
- * `satisfies ColumnHelperFor<ArktypeJsonDescriptor>` (coarse) is applied — the typeParams shape is verified. `ColumnHelperForStrict` is intentionally skipped: the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<S['infer']>`, and `Codec`'s `TInput` is invariant (used contravariantly in `toWire`, covariantly in `fromWire` and `fromDataTypeValue`). Strict
+ * `satisfies ColumnHelperFor<ArktypeJsonDescriptor>` (coarse) is applied — the typeParams shape is verified. `ColumnHelperForStrict` is intentionally skipped: the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`, and `Codec`'s `TInput` is invariant (used contravariantly in `toWire`, covariantly in `fromWire` and `fromDataTypeValue`). Strict
  * assignment fails by design; the explicit `expectTypeOf` tests in `test/arktype-json-codec.types.test-d.ts` cover the literal-preservation property the strict variant would otherwise enforce.
  */
 
@@ -29,7 +29,7 @@ import {
 } from '@internal/target-postgres/codec-descriptor';
 import { pgJsonb, pgJsonbEnumRefusal } from '@internal/target-postgres/data-types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { ark, type Type, type } from 'arktype';
+import { ark, type } from 'arktype';
 
 /** Codec id for arktype-backed JSON columns. Library-bound, not target-bound. */
 export const ARKTYPE_JSON_CODEC_ID = 'arktype/json@1' as const;
@@ -51,33 +51,41 @@ export type ArktypeJsonTypeParams = {
   readonly jsonIr: object;
 };
 
-type ArktypeSchemaShape = ((value: unknown) => unknown) & {
+/**
+ * An arktype `Type` as this package reads it: its Standard Schema validator, its `expression` and its `json` IR. Typed by shape so that a `Type` built by any copy of arktype is accepted.
+ */
+type ArktypeJsonSchema = StandardSchemaV1<unknown, unknown> & {
   readonly expression: string;
-  readonly json?: unknown;
-  readonly '~standard'?: unknown;
+  readonly json: object;
 };
 
-type ArktypeSchemaLike = ArktypeSchemaShape & {
-  readonly '~standard': StandardSchemaV1.Props<unknown>;
-};
-
-function isArktypeSchemaLike(value: unknown): value is ArktypeSchemaShape {
-  return typeof value === 'function' && typeof Reflect.get(value, 'expression') === 'string';
+function propertyOf(value: unknown, key: string): unknown {
+  return (typeof value === 'object' || typeof value === 'function') && value !== null
+    ? Reflect.get(value, key)
+    : undefined;
 }
 
-function hasStandardValidate(schema: ArktypeSchemaShape): schema is ArktypeSchemaLike {
-  const standard = schema['~standard'];
-  return (
-    typeof standard === 'object' &&
-    standard !== null &&
-    typeof Reflect.get(standard, 'validate') === 'function'
-  );
+function hasExpression(value: unknown): boolean {
+  return typeof propertyOf(value, 'expression') === 'string';
+}
+
+function hasJsonIr(value: unknown): boolean {
+  const json = propertyOf(value, 'json');
+  return typeof json === 'object' && json !== null;
+}
+
+function hasStandardValidate(value: unknown): boolean {
+  return typeof propertyOf(propertyOf(value, '~standard'), 'validate') === 'function';
+}
+
+function isArktypeJsonSchema(value: unknown): value is ArktypeJsonSchema {
+  return hasExpression(value) && hasJsonIr(value) && hasStandardValidate(value);
 }
 
 /**
  * Validates through the Standard Schema interface: the application's schema is built by the application's copy of arktype, which can differ from this package's, so its errors need not be instances of this package's `ArkErrors`.
  */
-function validateSchema<TInferred>(schema: ArktypeSchemaLike, value: unknown): TInferred {
+function validateSchema<TInferred>(schema: ArktypeJsonSchema, value: unknown): TInferred {
   const result = schema['~standard'].validate(value);
   if (result instanceof Promise) {
     throw runtimeError(
@@ -131,13 +139,13 @@ function serializeJson<TInferred>(value: TInferred): JsonValue {
 }
 
 function decodeWireValue<TInferred>(
-  schema: ArktypeSchemaLike,
+  schema: ArktypeJsonSchema,
   wire: string | JsonValue,
 ): TInferred {
   return validateSchema<TInferred>(schema, typeof wire === 'string' ? JSON.parse(wire) : wire);
 }
 
-function rehydrateSchema(jsonIr: object): ArktypeSchemaLike {
+function rehydrateSchema(jsonIr: object): ArktypeJsonSchema {
   let rehydrated: unknown;
   try {
     rehydrated = ark.schema(jsonIr);
@@ -149,11 +157,11 @@ function rehydrateSchema(jsonIr: object): ArktypeSchemaLike {
       { codecId: ARKTYPE_JSON_CODEC_ID, jsonIr },
     );
   }
-  /* c8 ignore start — defensive: ark.schema either throws (handled above) or returns a callable Type with `expression: string`. The structural guard is kept so a future ark internal change can't silently slip a non-callable past us. */
-  if (!isArktypeSchemaLike(rehydrated) || !hasStandardValidate(rehydrated)) {
+  /* c8 ignore start — defensive: ark.schema either throws (handled above) or returns a Type with `expression`, `json` and `~standard`. The guard is kept so a future ark internal change can't silently slip another value past us. */
+  if (!isArktypeJsonSchema(rehydrated)) {
     throw runtimeError(
       'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
-      `Rehydrated arktype schema does not have the expected callable + 'expression: string' + '~standard' shape (codecId: ${ARKTYPE_JSON_CODEC_ID})`,
+      `Rehydrated arktype schema does not have the expected 'expression: string' + 'json' + '~standard' shape (codecId: ${ARKTYPE_JSON_CODEC_ID})`,
       { codecId: ARKTYPE_JSON_CODEC_ID, jsonIr },
     );
   }
@@ -174,7 +182,7 @@ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
 > {
   constructor(
     descriptor: ArktypeJsonDescriptor,
-    private readonly schema: ArktypeSchemaLike,
+    private readonly schema: ArktypeJsonSchema,
   ) {
     super(descriptor, pgJsonb);
   }
@@ -239,30 +247,31 @@ export class ArktypeJsonDescriptor extends PostgresCodecDescriptor<ArktypeJsonTy
 export const arktypeJsonDescriptor = new ArktypeJsonDescriptor();
 
 /**
- * Per-codec column helper for `arktype/json@1`. Method-level generic over `S extends Type<unknown>` so the column site preserves the schema's inferred TS type in the resolved codec (`ArktypeJsonCodecClass<S['infer']>`). Bypasses `descriptor.factory` because `S` is only available at the column-author site; constructs the typed codec directly with the closure-captured schema.
+ * Per-codec column helper for `arktype/json@1`. Method-level generic over `S extends ArktypeJsonSchema` so the column site preserves the schema's inferred TS type in the resolved codec (`ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`). Bypasses `descriptor.factory` because `S` is only available at the column-author site; constructs the typed codec directly with the closure-captured schema.
  *
  * Eager serialization at this call site captures `expression` (for the emit-path renderer) and `jsonIr` (for runtime rehydration via the descriptor's factory).
  *
  * @throws `CONTRACT.ARGUMENT_INVALID` if the schema doesn't expose `expression` and `json` fields (i.e. is not an arktype `Type`). Validates the schema shape at the call site so configuration errors surface during contract authoring, not at runtime.
  */
-export function arktypeJsonColumn<S extends Type<unknown>>(
+export function arktypeJsonColumn<S extends ArktypeJsonSchema>(
   schema: S,
-): ColumnSpec<ArktypeJsonCodecClass<S['infer']>, ArktypeJsonTypeParams> {
-  if (!isArktypeSchemaLike(schema)) {
+): ColumnSpec<ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>, ArktypeJsonTypeParams> {
+  if (!hasExpression(schema)) {
     throw runtimeError(
       'CONTRACT.ARGUMENT_INVALID',
-      typeof schema !== 'function'
-        ? 'arktypeJsonColumn(schema) expects a callable arktype Type.'
-        : 'arktypeJsonColumn(schema) expects an arktype Type (missing `expression: string`).',
+      'arktypeJsonColumn(schema) expects an arktype Type (missing `expression: string`).',
       { helperPath: 'arktypeJsonColumn', expected: 'arktype Type', received: typeof schema },
     );
   }
-  const jsonIr: unknown = schema.json;
-  if (jsonIr === null || typeof jsonIr !== 'object') {
+  if (!hasJsonIr(schema)) {
     throw runtimeError(
       'CONTRACT.ARGUMENT_INVALID',
       'arktypeJsonColumn(schema) expects an arktype Type (missing `json` IR).',
-      { helperPath: 'arktypeJsonColumn', expected: 'arktype Type', received: typeof jsonIr },
+      {
+        helperPath: 'arktypeJsonColumn',
+        expected: 'arktype Type',
+        received: typeof propertyOf(schema, 'json'),
+      },
     );
   }
   if (!hasStandardValidate(schema)) {
@@ -272,21 +281,21 @@ export function arktypeJsonColumn<S extends Type<unknown>>(
       {
         helperPath: 'arktypeJsonColumn',
         expected: 'arktype Type',
-        received: 'a function without a ~standard validator',
+        received: 'a value without a ~standard validator',
       },
     );
   }
-  const params: ArktypeJsonTypeParams = { expression: schema.expression, jsonIr };
+  const params: ArktypeJsonTypeParams = { expression: schema.expression, jsonIr: schema.json };
   return column(
     (_ctx: CodecInstanceContext) =>
-      new ArktypeJsonCodecClass<S['infer']>(arktypeJsonDescriptor, schema),
+      new ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>(arktypeJsonDescriptor, schema),
     arktypeJsonDescriptor.codecId,
     params,
   );
 }
 
 arktypeJsonColumn satisfies ColumnHelperFor<ArktypeJsonDescriptor>;
-// Note: `ColumnHelperForStrict` is intentionally not applied — `Codec` is invariant in `TInput` (`toWire` contravariant, `fromWire` covariant), so `ArktypeJsonCodecClass<S['infer']>` is not assignable to `ArktypeJsonCodecClass<unknown>` (the descriptor.factory return). `expectTypeOf` tests cover the literal-preservation property strict satisfies would otherwise enforce.
+// Note: `ColumnHelperForStrict` is intentionally not applied — `Codec` is invariant in `TInput` (`toWire` contravariant, `fromWire` covariant), so `ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>` is not assignable to `ArktypeJsonCodecClass<unknown>` (the descriptor.factory return). `expectTypeOf` tests cover the literal-preservation property strict satisfies would otherwise enforce.
 
 /**
  * Codec instance returned by `arktypeJsonColumn(schema).codecFactory(ctx)` and by `arktypeJsonDescriptor.factory(typeParams)(ctx)`. The `TInferred` slot carries the arktype schema's inferred output type at the column-author site; descriptor-side factories erase to `unknown`.

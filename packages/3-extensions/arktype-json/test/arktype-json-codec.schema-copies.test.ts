@@ -2,8 +2,9 @@ import type { CodecInstanceContext } from '@internal/framework-components/codec'
 import type { SqlCodecCallContext } from '@internal/sql-relational-core/ast';
 import { fromAnotherArktypeCopy } from '@repo/test-utils/another-arktype-copy';
 import { type Type, type } from 'arktype';
-import { describe, expect, it } from 'vitest';
-import { arktypeJsonColumn } from '../src/core/arktype-json-codec';
+import { type as typeOfSecondCopy } from 'arktype-second-copy';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { type ArktypeJsonCodecClass, arktypeJsonColumn } from '../src/core/arktype-json-codec';
 
 const SYNTH_CTX: CodecInstanceContext = { name: '<arktype-json-schema-copies-test>' };
 const CALL_CTX: SqlCodecCallContext = {};
@@ -53,6 +54,54 @@ describe.each(copies)('arktypeJsonColumn with a schema built by %s', (_copy, fro
   });
 });
 
+describe('arktypeJsonColumn with a schema built by a real second copy of arktype', () => {
+  const secondCopyPriceSchema = typeOfSecondCopy({
+    name: 'string',
+    price: typeOfSecondCopy('string.numeric.parse').to('number > 0'),
+  });
+
+  it('is a second copy: its errors are not this copy’s class', () => {
+    expect(secondCopyPriceSchema({}) instanceof type.errors).toBe(false);
+  });
+
+  it('types the codec by the schema’s output', () => {
+    expectTypeOf(arktypeJsonColumn(secondCopyPriceSchema).codecFactory).returns.toEqualTypeOf<
+      ArktypeJsonCodecClass<{ name: string; price: number }>
+    >();
+  });
+
+  it('decodes to what the schema’s morphs return', async () => {
+    const codec = arktypeJsonColumn(secondCopyPriceSchema).codecFactory(SYNTH_CTX);
+    expect(await codec.fromWire({ name: 'Widget', price: '12' }, CALL_CTX)).toEqual({
+      name: 'Widget',
+      price: 12,
+    });
+  });
+
+  it('refuses a payload the schema refuses, with its message', async () => {
+    const codec = arktypeJsonColumn(secondCopyPriceSchema).codecFactory(SYNTH_CTX);
+    await expect(codec.fromWire({ name: 'Widget', price: '-3' }, CALL_CTX)).rejects.toMatchObject({
+      code: 'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
+      message: 'arktype-json schema validation failed (decode): price must be positive (was -3)',
+    });
+  });
+});
+
+describe('arktypeJsonColumn with a schema given as its members alone', () => {
+  it('decodes through the schema’s Standard Schema validator without calling the schema', async () => {
+    const members = {
+      expression: productSchema.expression,
+      json: productSchema.json,
+      '~standard': productSchema['~standard'],
+    };
+    const codec = arktypeJsonColumn(members).codecFactory(SYNTH_CTX);
+    expect(await codec.fromWire({ name: 'Widget', price: 10 }, CALL_CTX)).toEqual({
+      name: 'Widget',
+      price: 10,
+    });
+  });
+});
+
 describe('arktypeJsonColumn with a schema whose Standard Schema validator is missing or asynchronous', () => {
   it('refuses a schema without one', () => {
     const fake = Object.assign(() => undefined, { expression: 'object', json: {} });
@@ -64,7 +113,7 @@ describe('arktypeJsonColumn with a schema whose Standard Schema validator is mis
         details: {
           helperPath: 'arktypeJsonColumn',
           expected: 'arktype Type',
-          received: 'a function without a ~standard validator',
+          received: 'a value without a ~standard validator',
         },
       }),
     );
