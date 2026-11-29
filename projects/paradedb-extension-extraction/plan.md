@@ -16,7 +16,7 @@ These are listed once here and asked for at the slice that needs them.
 - Slice 1: create `prisma/orm-extension-paradedb` (public) if the bot cannot, and give the bot push access and `@prisma/ORM-TS-Maintain` admin.
 - Slice 2: turn on branch protection for `main` with the required checks, the DCO app, auto-merge and squash merges.
 - Slice 3: on npm, add a trusted publisher for `@prisma/orm-extension-paradedb`: repository `prisma/orm-extension-paradedb`, workflow `publish.yml`. Keep the old publisher (this repository) until slice 5 merges, then remove it.
-- Slice 5: approve the first real publish.
+- After ORM release 8.0: approve the first real publish. Now: the new repository's one-time setup in its `DEVELOPING.md` (the `npm-publish` environment, npm trusted publisher, removing the `prisma/orm` trusted publisher, two-factor publishing with tokens disallowed).
 
 ## Slice 1: the repository, with history, building on its own
 
@@ -32,7 +32,7 @@ These are listed once here and asked for at the slice that needs them.
   - `@internal/utils/*` → `@prisma/orm-framework/utils/*`
   - `@internal/migration-tools/spaces` → `@prisma/orm-toolchain/migration-tools/spaces`
   - `@internal/contract/types`, `@internal/target-postgres/codec-types`, `@internal/target-postgres/operation-types` (type-only): find the published entrypoint for each; if a type is not published, carry a local substitute and record the gap in `DEVELOPING.md`.
-- **Manifest.** `@prisma/orm-*` packages as peer dependencies at one exact `8.0.0-rc.N` (the current one) and again as development dependencies. Version `0.18.0`. `repository` pointing at the new repository with its `directory`. `license: Apache-2.0`. The optional TypeScript peer. The `prisma-orm-extension` keyword (ADR 308 says this package lacks it as "a proof of concept"; ADR 330 retired that label, so it gets the keyword like every other extension).
+- **Manifest.** `@prisma/orm-*` packages as peer dependencies at one exact `8.0.0-rc.N` (the current one) and again as development dependencies. Version `8.0.1-ea.0` (decided after slice 1; it was `0.18.0` at first). `repository` pointing at the new repository with its `directory`. `license: Apache-2.0`. The optional TypeScript peer. The `prisma-orm-extension` keyword (ADR 308 says this package lacks it as "a proof of concept"; ADR 330 retired that label, so it gets the keyword like every other extension).
 - **Root files copied from this repository and cut down:** `.tool-versions` (Node 24.22.0, mise), `packageManager` pinned pnpm, `pnpm-workspace.yaml` with a catalog, `tsconfig.base.json`, `biome.jsonc` (with the plugins that apply: no bare casts), `vitest.config.ts`, `.gitignore`, `.gitattributes`, `.husky/` with the commit sign-off check and lint-staged, `LICENSE`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CONTRIBUTING.md` (DCO, how to run tests, how to upgrade to a new ORM release), `README.md` (the user guide, from today's package README and the hidden docs-site page), `DEVELOPING.md` (layout, the published-entrypoint rule, recorded gaps), `CHANGELOG.md`.
 - **Agent guidance:** `AGENTS.md` and `CLAUDE.md` for this repository, and the rules from `.agents/rules/` that apply to one package (tests, casts, arktype, imports, comments, sign-off). No copies of rules that are about this repository's layering.
 - **Check:** clean clone, `pnpm install --frozen-lockfile`, build, typecheck, lint. `git log --follow` on a source file shows its history from this repository.
@@ -66,7 +66,7 @@ These are listed once here and asked for at the slice that needs them.
 **After this slice:** the new repository can publish, proven by a dry run, and a scheduled run tells it when the ORM's `main` breaks it.
 
 - **`publish.yml`.** Runs on a push to `main` that changes the package's `version`, and by hand with `dry-run` on by default. npm trusted publishing (`id-token: write`, no token), `--provenance`, tag `latest`, a git tag `v<version>` and a GitHub release with the changelog section. Refuses to publish when the version is already on npm, when the changelog has no section for it, or when the tarball check fails.
-- **Versioning.** The package's own `version` in `package.json`, raised by hand in the pull request that should release, with `8.0.1-ea.0` first (see the spec). The convention in ADR 330 for packages outside this repository is a recommendation; this package keeps the `0.x` line that ADR 330 and the release procedure already announce.
+- **Versioning.** The package's own `version` in `package.json`, raised by hand in the pull request that should release, with `8.0.1-ea.0` first (see the spec). It follows ADR 330's convention for packages outside this repository.
 - **Publish guards:** refuse a manifest whose `@prisma/orm-*` entries name a `-dev.` version, and refuse while any `overrides` entry for the `prisma` CLI is present.
 - **The CLI's version for an extension author.** `skills/prisma-8/references/upgrade-extension.md` (in this repository) has no step for choosing the `prisma` CLI's version. Add one, from what this repository learns.
 - **`compat-dev.yml`.** Nightly, and by hand: install the newest `@prisma/orm-*` under the `dev` tag over the declared versions, build, typecheck, run all tests. On failure, open or update one issue in the new repository.
@@ -100,7 +100,7 @@ These are listed once here and asked for at the slice that needs them.
 - Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. Users get no instructions from this repository, as #31251 decided; the new repository's first release says what they write.
 - Checked before deleting: after the replay base `5a526ee8a9`, `main` changed the three folders only by #31251's deletions and a README edit.
 
-**Left for the new repository's first release:** telling ParadeDB users which version to write. Its first version should sort above the `8.0.0-rc.N` versions already on the registry, or say plainly that users must change their entry by hand.
+**Left for the new repository's first release:** telling ParadeDB users which version to write. Its first version, `8.0.1-ea.0`, sorts above every `8.0.0-rc.N` already on the registry, so update tools offer it.
 
 ## Close-out
 

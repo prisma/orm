@@ -55,10 +55,10 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 ## Place in the larger world
 
-- **This repository's release.** The release plan, `levels.ts`, the publish script and their test fixtures know about the package's own version. All of that goes. The release procedure already covers both cases: "If the package has been removed from this repository by then, it is not in the table, and the notes say who publishes it now."
+- **This repository's release.** prisma/orm#31251 removed the package's own-version entry, the release plan's handling of it and the publish script's skip. The release-8.0 procedure (`docs/oss/releasing.md`, step 9) hands the package to its own repository after the publish.
 - **The framework's own tests.** ParadeDB is the only extension that registers an index type (ADR 210). Integration and end-to-end tests here use it for that, and for the contract-space, PSL and declaration-emit paths. Each such test either moves to the new repository (when it tests ParadeDB) or moves to a test-only pack here (when it tests the framework).
 - **The Prisma 7 adoption path.** prisma/orm#31251 removed the mapping of a Prisma 7 `pg_search` extension to this package; Prisma 7's `pg_search` is now read as a plain database extension.
-- **The `prisma-8` skill.** prisma/orm#31251 removed ParadeDB from it. Its upgrade flows still assume every `@prisma/orm-*` package is published from this repository at every release (see [deferred.md](deferred.md)).
+- **The `prisma-8` skill.** prisma/orm#31251 removed ParadeDB from it. Its upgrade flows treat a Prisma package published from another repository like an extension published by someone else, and tell an extension author how to choose the `prisma` CLI's version.
 - **The docs site (`prisma/web`).** The ParadeDB pages are hidden. They change only to say where the package is maintained, and only if they are published.
 - **npm.** Publishing from the new repository needs a trusted publisher configured on npm for this package. Only a Prisma npm admin can do this.
 
@@ -82,6 +82,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 - `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@8.0.1-ea.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
 - Its CI runs every check listed above, its database tests run against a pinned `paradedb/paradedb` image and fail when they cannot connect, and its scheduled run against the ORM's `dev` packages is green.
+- npm lists only `prisma/orm-extension-paradedb`'s `publish.yml` as trusted publisher of the package; the one that named `prisma/orm` is removed.
 - This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation no longer describes ParadeDB as part of this repository. Its CI is green with the framework tests moved to the test-only pack.
 
 ## References
