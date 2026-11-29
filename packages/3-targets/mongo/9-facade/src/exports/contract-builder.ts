@@ -18,6 +18,10 @@ export {
   rel,
   valueObject,
 } from '@internal/mongo-contract-ts/contract-builder';
-export { defineContract } from '../contract/define-contract';
+export {
+  defineContract,
+  type MongoFamilyPack,
+  type MongoTargetPack,
+} from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';
 export { field, gen, type } from '../contract/field';

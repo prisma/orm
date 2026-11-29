@@ -9,8 +9,14 @@ import type {
 import { buildBoundContract } from '@internal/mongo-contract-ts/contract-builder';
 import mongoTargetPack from '@internal/target-mongo/pack';
 
-type MongoFamilyPack = typeof mongoFamilyPack;
-type MongoTargetPack = typeof mongoTargetPack;
+type MongoFamilyPackType = typeof mongoFamilyPack;
+type MongoTargetPackType = typeof mongoTargetPack;
+
+/** The Mongo family pack, as a contract's type names it. */
+export interface MongoFamilyPack extends MongoFamilyPackType {}
+
+/** The Mongo target pack, as a contract's type names it. */
+export interface MongoTargetPack extends MongoTargetPackType {}
 
 type MongoExtensionPacks = Record<string, ExtensionPackRef<'mongo', string>>;
 type ExtensionsConstraint = MongoExtensionPacks | undefined;
