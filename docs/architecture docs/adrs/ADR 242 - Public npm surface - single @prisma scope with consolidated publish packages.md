@@ -61,6 +61,17 @@ That works only if the facade has a name for everything an application reaches, 
 
 Each of those is a re-export of the platform package that owns the module, never a copy — the identity rule below governs the facade exactly as it governs a platform shell. Where the facade's own wiring already owns a name, the republished surface takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
 
+The facade also has to name the types that an application's own declarations mention. An application that exports its contract and builds with `declaration: true` asks TypeScript to write the contract's inferred type into a `.d.ts` file:
+
+```ts
+import { defineContract } from '@prisma/orm-postgres/contract-builder';
+
+export const contract = defineContract(/* … */);
+// the emitted .d.ts names Contract, ColumnDefault, Temporal and other types from the platform packages
+```
+
+TypeScript can write a reference to a type only through a module the application can import: one the file imports, or one that re-exports the type. Under pnpm's isolated layout the platform packages, and `temporal-spec` behind `temporal-polyfill`, are reachable from the facade only through `node_modules/.pnpm/…` paths, so a type named from them fails with TS2742 ("cannot be named without a reference to … This is likely not portable"). So each facade's `contract-builder` entrypoint re-exports, as types, every type that the result of its `defineContract` names. Where a contract carries a whole value, such as Mongo's family and target packs, the owning package declares an interface for it and the facade re-exports that interface, so the declaration names it instead of writing its structure out. A test in `@prisma/orm-framework` installs the packed packages with pnpm into an application that lists what this section says, and emits declarations for a contract of each shape; it fails when a re-export is missing.
+
 A republished package brings its whole subpath surface, so the list is what applications reach and no more. Two platform surfaces stay out: the toolchain's migration-tooling package (`@prisma/orm-toolchain/migration-tools`) and the target's driver (`@prisma/orm-target-postgres/driver`). Their consumers are extension packs and migration-tooling harnesses, which build against the platform packages anyway, and republishing them would add dozens of subpaths that no application imports.
 
 The facade's own `/migration` entrypoint in the table above is not that surface. It is the facade's own wiring — the small helper a scaffolded migration file imports — and it does not republish the toolchain's migration tooling.
