@@ -2779,16 +2779,18 @@ const reservedCollectionMembers = [
 ] as const;
 
 /**
- * The members every collection has in Prisma 8.0. A contributed aggregate operation may not take one of these names. A member added to collections later is not on the list: an operation of its name takes the name on a collection, as a custom collection class's member takes it from a reducer, so adding the member breaks no extension.
+ * The members every collection has in Prisma 8.0. A contributed aggregate operation may not take one of these names. The list never grows: a name on it refuses every extension that uses it.
  */
 export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
 );
 
-type CollectionMembersAnOperationMayTake = Exclude<
-  keyof CollectionBase<Contract<SqlStorage>, string, unknown, CollectionTypeState> & string,
-  (typeof reservedCollectionMembers)[number] | '_row'
->;
+/**
+ * The members added to collections after Prisma 8.0. A contributed aggregate operation of one of these names is installed and takes the name on the collection, as a custom collection class's member takes it from a reducer, so adding the member breaks no extension.
+ */
+export const collectionMembersAddedAfter8_0 = [] as const satisfies readonly string[];
+
+type CollectionMembersAnOperationMayTake = (typeof collectionMembersAddedAfter8_0)[number];
 
 /**
  * The public collection surface: the chainable builder and terminal methods

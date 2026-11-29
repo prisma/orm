@@ -3,11 +3,60 @@ import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-co
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it } from 'vitest';
-import { Collection, reservedCollectionMemberNames } from '../src/collection';
+import {
+  Collection,
+  collectionMembersAddedAfter8_0,
+  reservedCollectionMemberNames,
+} from '../src/collection';
 import { orm } from '../src/orm';
 import { createMockRuntime, emptyTableState, getTestContext, type TestContract } from './helpers';
 
-const membersAnExtensionMayTake: readonly string[] = [];
+const namesReservedIn8_0 = [
+  'aggregate',
+  'all',
+  'combine',
+  'constructor',
+  'create',
+  'createAll',
+  'createAndCount',
+  'cursor',
+  'delete',
+  'deleteAll',
+  'deleteAndCount',
+  'distinct',
+  'distinctOn',
+  'first',
+  'firstOrThrow',
+  'forKeyShare',
+  'forNoKeyUpdate',
+  'forShare',
+  'forUpdate',
+  'fragment',
+  'groupBy',
+  'include',
+  'limit',
+  'offset',
+  'orderBy',
+  'prepared',
+  'select',
+  'update',
+  'updateAll',
+  'updateAndCount',
+  'upsert',
+  'using',
+  'variant',
+  'where',
+  'whereUnique',
+  'with',
+  'ctx',
+  'contract',
+  'modelName',
+  'tableName',
+  'namespaceId',
+  'state',
+  'registry',
+  'includeRefinementMode',
+];
 
 function contextWith(
   descriptors: readonly SqlAggregateDescriptor[],
@@ -50,25 +99,66 @@ function withMemberAddedLater<R>(name: string, member: () => unknown, run: () =>
   }
 }
 
+function membersOf(collection: object): string[] {
+  return [
+    ...Object.getOwnPropertyNames(Collection.prototype),
+    ...Object.getOwnPropertyNames(collection),
+  ];
+}
+
 describe('the names reserved for collection members', () => {
+  it('are exactly the members collections have in 8.0, so no name is added or moved to them', () => {
+    expect([...reservedCollectionMemberNames].sort()).toEqual([...namesReservedIn8_0].sort());
+  });
+
   it('are all still members of a collection', () => {
     const posts = liveCollection(contextWith([]));
 
     expect([...reservedCollectionMemberNames].filter((name) => !(name in posts))).toEqual([]);
   });
+});
 
-  it('cover every member of a collection, or the member is one an extension may take', () => {
+describe('the members added to collections after 8.0', () => {
+  it('are all members of a collection', () => {
     const posts = liveCollection(contextWith([]));
-    const members = [
-      ...Object.getOwnPropertyNames(Collection.prototype),
-      ...Object.getOwnPropertyNames(posts),
-    ];
-    const unlisted = members.filter((name) => !reservedCollectionMemberNames.has(name));
+    const added: readonly string[] = collectionMembersAddedAfter8_0;
+
+    expect(added.filter((name) => !(name in posts))).toEqual([]);
+  });
+
+  it('are not reserved', () => {
+    const added: readonly string[] = collectionMembersAddedAfter8_0;
+
+    expect(added.filter((name) => reservedCollectionMemberNames.has(name))).toEqual([]);
+  });
+});
+
+describe('every member of a collection', () => {
+  it('is reserved in 8.0 or listed as added after 8.0', () => {
+    const added: readonly string[] = collectionMembersAddedAfter8_0;
+    const unlisted = membersOf(liveCollection(contextWith([]))).filter(
+      (name) => !reservedCollectionMemberNames.has(name) && !added.includes(name),
+    );
 
     expect(
       unlisted,
-      'These collection members are not reserved, so a contributed aggregate operation of the same name takes the name on the collection and the member is not reachable there. Check that our code never calls it through a collection, then list it in membersAnExtensionMayTake.',
-    ).toEqual(membersAnExtensionMayTake);
+      'Add each new collection member to collectionMembersAddedAfter8_0, never to the reserved names. A contributed aggregate operation of that name then takes the name on that client, and the new member is not reachable there, so our code must not call it through a collection.',
+    ).toEqual([]);
+  });
+
+  it('on neither list is reported', () => {
+    const unlisted = withMemberAddedLater(
+      'addedLater',
+      () => 'ours',
+      () => {
+        const added: readonly string[] = collectionMembersAddedAfter8_0;
+        return membersOf(liveCollection(contextWith([]))).filter(
+          (name) => !reservedCollectionMemberNames.has(name) && !added.includes(name),
+        );
+      },
+    );
+
+    expect(unlisted).toEqual(['addedLater']);
   });
 });
 
