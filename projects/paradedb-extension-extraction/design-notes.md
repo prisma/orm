@@ -9,7 +9,7 @@
 
 ## Principles
 
-- **Nothing changes for an application.** Same package name, same entrypoints; only the version line (`^0.18.0`), which the release procedure already announces.
+- **Nothing changes in an application's code.** Same package name, same entrypoints. Only the version it installs changes, once the new repository publishes.
 - **An outside author's position.** The new repository may use only what npm has. A gap is worked around in the package and written down, never closed by importing from this repository.
 - **Removal first.** The first design avoided any gap between this repository stopping and the new one starting. On 2026-11-29 we chose to delete ParadeDB here first, because carrying it was the main cost; until the new repository publishes, no new version is published.
 
@@ -19,4 +19,4 @@
 - **Rename the package now to `@paradedb/prisma-orm`** (ADR 308's name for a package the ParadeDB team publishes). We do not own that scope, and every application would change its imports twice if the handover takes a different shape. The publisher renames it if they want to.
 - **Keep the internal-source-plus-shell split in the new repository.** The split exists so that this repository can publish one module from exactly one package. With one package, the split is only cost.
 - **Keep ParadeDB in this repository's test dependencies, from npm, for the framework tests.** The framework's tests would then depend on a package released from another repository, which is released after the framework changes. A framework change that breaks it would fail here only after a ParadeDB release. A test-only pack keeps the coverage in the same pull request as the change.
-- **Version it on the release number (`8.0.x`), as ADR 330 recommends for packages outside this repository.** ADR 330 already gives this package `0.18.0`, and the release notes and the `prisma-8` skill tell users so. Changing it now would contradict what users are told, for no gain while Prisma publishes it.
+- **Version it on the release number (`8.0.x`), as ADR 330 recommends for packages outside this repository.** Open: the first plan kept `0.18.0` because the release notes and the `prisma-8` skill announced it, and #31251 removed those announcements. The new repository decides its first version before it publishes; a version that sorts above the `8.0.0-rc.N` versions already on the registry would let users' existing ranges reach it.

@@ -58,7 +58,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 - **This repository's release.** The release plan, `levels.ts`, the publish script and their test fixtures know about the package's own version. All of that goes. The release procedure already covers both cases: "If the package has been removed from this repository by then, it is not in the table, and the notes say who publishes it now."
 - **The framework's own tests.** ParadeDB is the only extension that registers an index type (ADR 210). Integration and end-to-end tests here use it for that, and for the contract-space, PSL and declaration-emit paths. Each such test either moves to the new repository (when it tests ParadeDB) or moves to a test-only pack here (when it tests the framework).
 - **The Prisma 7 adoption path.** prisma/orm#31251 removed the mapping of a Prisma 7 `pg_search` extension to this package; Prisma 7's `pg_search` is now read as a plain database extension.
-- **The `prisma-8` skill.** Its upgrade flows treat this package as one with its own version that Prisma publishes from this repository. They change to "published from its own repository". The ParadeDB-specific usage guidance moves with the package.
+- **The `prisma-8` skill.** prisma/orm#31251 removed ParadeDB from it. Its upgrade flows still assume every `@prisma/orm-*` package is published from this repository at every release (see [deferred.md](deferred.md)).
 - **The docs site (`prisma/web`).** The ParadeDB pages are hidden. They change only to say where the package is maintained, and only if they are published.
 - **npm.** Publishing from the new repository needs a trusted publisher configured on npm for this package. Only a Prisma npm admin can do this.
 
@@ -68,7 +68,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 - **A test that cannot reach its database fails with a message on how to start one.** It never skips. Today the demo's database test skips in CI, so nothing checks the extension against a real `pg_search`.
 - **The new repository finds out early when the ORM breaks it.** A scheduled CI run builds and tests it against the ORM's `dev` packages, published on every push to `main`, beside the run against the versions it declares.
 - **The new repository follows the `prisma-8` skill's extension-upgrade flow** to move to each new ORM release, as any outside extension author would. Where the flow fails it, the flow is fixed here.
-- **The removal comes first (decided 2026-11-29).** This repository's main need is to stop carrying ParadeDB, so it is deleted here now, before the new repository publishes. The cost is a gap: release candidates cut in between ship no ParadeDB release, and an application that uses ParadeDB stays on the ORM release it is on until the new repository publishes one that accepts a later release. A pending upgrade fragment tells the upgrade flow and the release notes so.
+- **The removal comes first (decided 2026-11-29).** This repository's main need is to stop carrying ParadeDB, so it is deleted here now, before the new repository publishes. The cost is a gap: release candidates cut in between ship no ParadeDB release, and an application that uses ParadeDB stays on the ORM release it is on until the new repository publishes one that accepts a later release. This repository gives those users no instructions (#31251's decision); the new repository's first release tells them what to install.
 
 ## Shape between slices
 

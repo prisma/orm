@@ -2,7 +2,7 @@
 
 **Spec:** [spec.md](spec.md). **Design notes:** [design-notes.md](design-notes.md).
 
-Five slices. Slices 1 to 3 build the new repository. Slice 4 lands here and can run beside them. Slice 5 lands here last, after the new repository has published.
+Five slices. Slices 1 to 3 build the new repository. Slice 4 and slice 5 land here, and slice 5, the removal, went first (see the spec, "The removal comes first").
 
 ```text
 4 test-only pack (here) ──► 5 removal here (done first)
@@ -49,7 +49,7 @@ These are listed once here and asked for at the slice that needs them.
 **After this slice:** every pull request in the new repository runs the full set of checks, including tests against a real ParadeDB database.
 
 - **Unit tests.** The four test files move with the package. The ones that import internal modules (`migration-tools/constants`, `/hash`, `/migration-graph`, `sql-contract/canonicalization-hooks`, `sql-operations`) are rewritten against published entrypoints, or the assertion is rewritten to go through what a user can call.
-- **Tests that move here from this repository**, because they test ParadeDB rather than the framework. Each is copied here in this slice and deleted there in slice 5: `paradedb-bm25-narrowing.test.ts`; the ParadeDB case of `fns-parity.test-d.ts`; the declaration-emit case (`sources/paradedb.ts`, and ParadeDB in `sources/mixed.ts`); the PSL print round trip of the package's and the demo's contracts; the Prisma 7 check that the `pg_search` binding names this package's real `/control` export and space id; the check of the contract's types module (now: `contract.d.ts` typechecks against `@prisma/orm-postgres/contract-types` without `skipLibCheck`); and the `db sign` / `db migrate` journey for `pg_search`, here against the real ParadeDB image rather than PGlite.
+- **Tests that move here from this repository**, because they test ParadeDB rather than the framework. Each is copied here in this slice and deleted there in slice 5: `paradedb-bm25-narrowing.test.ts`; the ParadeDB case of `fns-parity.test-d.ts`; the declaration-emit case (`sources/paradedb.ts`, and ParadeDB in `sources/mixed.ts`); the PSL print round trip of the package's and the demo's contracts; the check of the contract's types module (now: `contract.d.ts` typechecks against `@prisma/orm-postgres/contract-types` without `skipLibCheck`); and the `db sign` / `db migrate` journey for `pg_search`, here against the real ParadeDB image rather than PGlite.
 - **The space id `paradedb` is a promise to applications:** it names their `migrations/paradedb/` folder. A test pins it. (The ORM's Prisma 7 binding no longer refers to it, since prisma/orm#31251.)
 - **Checks that keep "only what npm has" true:** a lint that refuses `@internal/*` and `@repo/*` imports anywhere; a manifest check that every `@prisma/orm-*` peer is exact (until 8.0) and matches its development dependency; a check that each `overrides` entry for the `prisma` CLI equals the peer version, and fails once it is redundant.
 - **Deep entrypoints.** `DEVELOPING.md` lists every `@prisma/orm-*` subpath the package imports, so the export-reduction work in this repository can see what an outside extension relies on (several, such as `@prisma/orm-framework/utils/internal-error`, may be renamed before GA). The list goes to that work at the same time (see [deferred.md](deferred.md)).
@@ -95,7 +95,7 @@ These are listed once here and asked for at the slice that needs them.
 - Deletes `packages/3-extensions/paradedb` and its entries in `architecture.config.json`, `scripts/list-error-codes.mjs` and the test packages' manifests.
 - Deletes ParadeDB's tests here (the new repository runs them; slice 2) and its rows in the framework tests, whose coverage the test-only pack keeps (slice 4).
 - Corrects `removed-packages.json`'s reason: the code is now maintained in `prisma/orm-extension-paradedb`.
-- Updates in place the decision records and docs that still described ParadeDB as part of this repository (ADRs 210, 212, 239, 270, the Ecosystem subsystem doc, the migration domain doc, the error reference, the contract-space layout rule) and the root README. ADRs 312 and 321 name ParadeDB as a pack that exists, which is true, and stay.
+- Updates in place the decision records and docs that still described ParadeDB as part of this repository (ADRs 210, 212, 239, 270, the Ecosystem subsystem doc, the migration domain doc, the error reference, the contract-space layout rule). ADRs 312 and 321 name ParadeDB as a pack that exists, which is true, and stay.
 - The layout rule's migrations-only case no longer recommends `emptyContract` for a pack that installs a Postgres extension: ADR 312 says such a pack declares the extension in its own contract.
 - Adds a no-op extension upgrade declaration, which the upgrade-coverage check requires for a change under `packages/3-extensions/`. Users get no instructions from this repository, as #31251 decided; the new repository's first release says what they write.
 - Checked before deleting: after the replay base `5a526ee8a9`, `main` changed the three folders only by #31251's deletions and a README edit.

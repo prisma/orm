@@ -25,3 +25,12 @@ Found 2026-11-29 while building the new repository's tests. Through `defineConfi
 ## Declaration emit fails for a `defineContract` contract when pnpm installs the ORM from the registry
 
 Found the same day. With `declaration: true`, any exported `defineContract` contract gets TS2742 ("the inferred type … cannot be named without a reference to `.pnpm/…`; this is likely not portable") when pnpm installed the ORM packages from the registry, even with no extension. The modules involved include `@prisma/orm-framework/contract/types`, `@prisma/orm-target-postgres/target/codec-types` and `temporal-spec`. This repository's end-to-end declaration-emit test uses workspace links, so it does not see it. It likely affects every pnpm application that emits declarations for its contract file. File it as a ticket with the reproduction from the new repository (`DEVELOPING.md`, "Gaps in the published packages").
+
+## The upgrade skill assumes every Prisma package is published from this repository
+
+Found 2026-11-29 in the review of the deletion. The `prisma-8` skill's application pre-flight and extension version bump treat every `@prisma/orm-*` package as published from this repository at every release. Once the new repository publishes ParadeDB, the pre-flight will skip it and the extension bump will write a version that does not exist. A fix belongs in the skill, in this repository, when the new repository publishes.
+
+## The contract-space layout rule has no PSL example in this repository
+
+Found in the same review. The rule's preferred case, a PSL contract in `src/contract.prisma`, had ParadeDB as its only example. Supabase, the one remaining PSL contract space, keeps its contract in `src/contract/`, which the rule forbids. Settle Supabase's layout, or the rule, in their own change.
+
