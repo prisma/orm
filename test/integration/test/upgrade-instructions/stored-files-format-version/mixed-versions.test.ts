@@ -51,6 +51,20 @@ function afterContractHashScript(root: string): string {
   return root;
 }
 
+/** How many of the project's stored files name their format version, and how many do not. */
+function formatVersions(root: string) {
+  const stored = Object.entries(readTree(root)).filter(
+    ([path]) =>
+      (path.includes('/src/') && path.endsWith('/contract.json')) ||
+      (path.includes('/migrations/') &&
+        (path.endsWith('/contract.json') ||
+          path.endsWith('/migration.json') ||
+          (path.includes('/refs/') && path.endsWith('.json')))),
+  );
+  const named = stored.filter(([, text]) => Object.hasOwn(JSON.parse(text), 'formatVersion'));
+  return { named: named.length, unnamed: stored.length - named.length };
+}
+
 async function loaded(root: string) {
   const serializer = new PostgresContractSerializer();
   const migrationsDir = join(root, 'app/migrations');
@@ -84,6 +98,22 @@ describe.each(Object.entries(projects))('a project %s', (_name, project) => {
 });
 
 describe('after the contract hash script', () => {
+  it('leaves each file in the format version it had, so the projects below still differ in format version', () => {
+    const counts = (root: string) => {
+      const { named, unnamed } = formatVersions(root);
+      return { named: named > 0, unnamed: unnamed > 0 };
+    };
+    expect({
+      releaseCandidate: counts(afterContractHashScript(copyFixture('before'))),
+      mixed: counts(afterContractHashScript(mixedProject())),
+      upgraded: counts(afterContractHashScript(copyFixture('after'))),
+    }).toEqual({
+      releaseCandidate: { named: false, unnamed: true },
+      mixed: { named: true, unnamed: true },
+      upgraded: { named: true, unnamed: false },
+    });
+  });
+
   it('a project whose every file a release candidate wrote loads as the same project as one whose every file the format script upgraded', async () => {
     expect(await loaded(afterContractHashScript(copyFixture('before')))).toEqual(
       await loaded(afterContractHashScript(copyFixture('after'))),
