@@ -2,7 +2,7 @@ import { createSqlOperationsReader } from '@internal/family-sql/control';
 import { type } from 'arktype';
 import { TableDependentsJson } from './dependent-objects';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
-import { SchemaContentsJson, UnexpectedObjectsJson } from './schema-contents';
+import { SchemaContentsJson, SchemaHoldsOnlyJson } from './schema-contents';
 
 export const PostgresTargetDetailsJson = type({
   '+': 'reject',
@@ -18,6 +18,6 @@ export const readPostgresOperations = createSqlOperationsReader<PostgresPlanTarg
   stepMeta: type({
     'schemaContents?': SchemaContentsJson,
     'tableDependents?': TableDependentsJson,
-    'unexpectedObjects?': UnexpectedObjectsJson,
+    'schemaHoldsOnly?': SchemaHoldsOnlyJson,
   }),
 });

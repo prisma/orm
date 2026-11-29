@@ -81,23 +81,87 @@ export function schemaObjectsSummary(schema: string, objects: readonly BlockingO
   return `Schema "${schema}" still holds ${namedObjects(objects)}, so it cannot be dropped.`;
 }
 
-/** What a step's `meta.unexpectedObjects` holds in an `ops.json`: a schema, and the query that lists, as `kind` and `name`, the objects in it the step does not expect. */
-export const UnexpectedObjectsJson = type({
+const ExpectedColumnJson = type({
   '+': 'reject',
-  schema: 'string',
-  sql: 'string',
-  params: 'unknown[]',
+  name: 'string',
+  type: 'string',
+  notNull: 'boolean',
 });
 
-const UnexpectedObjectsMeta = type({ unexpectedObjects: UnexpectedObjectsJson });
+const ExpectedTableJson = type({
+  '+': 'reject',
+  name: 'string',
+  columns: ExpectedColumnJson.array(),
+});
 
-/** The query that names the objects a step finds in a schema it expects to hold only certain objects; the runner runs it when the step fails. */
-export function unexpectedObjectsOf(
+/** What a step's `meta.schemaHoldsOnly` holds in an `ops.json`: a schema, and the tables it may hold, each with exactly its columns, as `format_type` writes their types. */
+export const SchemaHoldsOnlyJson = type({
+  '+': 'reject',
+  schema: 'string',
+  tables: ExpectedTableJson.array(),
+});
+
+export type SchemaHoldsOnly = typeof SchemaHoldsOnlyJson.infer;
+
+const SchemaHoldsOnlyMeta = type({ schemaHoldsOnly: SchemaHoldsOnlyJson });
+
+/** The schema a step checks holds only certain tables, from its meta; when the check fails, the runner names the other objects in it. */
+export function schemaHoldsOnlyOf(
   step: SqlMigrationPlanOperationStep,
-): typeof UnexpectedObjectsJson.infer | undefined {
-  const meta = UnexpectedObjectsMeta(step.meta ?? {});
-  return meta instanceof type.errors ? undefined : meta.unexpectedObjects;
+): SchemaHoldsOnly | undefined {
+  const meta = SchemaHoldsOnlyMeta(step.meta ?? {});
+  return meta instanceof type.errors ? undefined : meta.schemaHoldsOnly;
 }
+
+/** The parameters of {@link UNEXPECTED_SCHEMA_OBJECTS_SQL} for what a step's meta says the schema may hold. */
+export function unexpectedSchemaObjectsParams(holdsOnly: SchemaHoldsOnly): readonly string[] {
+  return [
+    holdsOnly.schema,
+    JSON.stringify(
+      holdsOnly.tables.flatMap((table) =>
+        table.columns.map((column) => ({
+          table: table.name,
+          column: column.name,
+          type: column.type,
+          notNull: column.notNull,
+        })),
+      ),
+    ),
+  ];
+}
+
+/**
+ * The objects in schema `$1` other than the tables `$2` lists, each with exactly its columns, as the kind and the schema-qualified name PostgreSQL's `pg_identify_object` gives them. It lists what depends on the schema, as the check that a schema is empty does, so it finds every kind of object. A sequence a table in the schema owns, such as the one behind a `bigserial` column, belongs to that table and is not listed, nor are indexes and constraints. Reads only the catalogues, so the role's privileges hide nothing.
+ */
+export const UNEXPECTED_SCHEMA_OBJECTS_SQL = `WITH "expected" AS (
+  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e("table" text, "column" text, "type" text, "notNull" boolean)
+), "own" AS (
+  SELECT c.oid FROM pg_catalog.pg_class c
+  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'
+    AND c.relname::text IN (SELECT "table" FROM "expected")
+    AND NOT EXISTS (
+      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull
+       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+       EXCEPT
+       SELECT "column", "type", "notNull" FROM "expected" WHERE "table" = c.relname::text)
+      UNION ALL
+      (SELECT "column", "type", "notNull" FROM "expected" WHERE "table" = c.relname::text
+       EXCEPT
+       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull
+       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)
+    )
+), "owned sequence" AS (
+  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid
+  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass
+    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)
+)
+SELECT o.type AS "kind", o.identity AS "name"
+FROM pg_catalog.pg_depend d
+CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, d.objsubid) o
+WHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'
+  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass
+    AND d.objid IN (SELECT oid FROM "own" UNION ALL SELECT oid FROM "owned sequence"))
+ORDER BY 1, 2`;
 
 /** What a runner failure says of the objects in a schema that Prisma did not create there. */
 export function unexpectedObjectsSummary(

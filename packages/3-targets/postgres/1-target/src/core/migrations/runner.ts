@@ -81,9 +81,11 @@ import {
   SCHEMA_OBJECTS_SQL,
   schemaBlockingObjects,
   schemaContentsOf,
+  schemaHoldsOnlyOf,
   schemaObjectsSummary,
-  unexpectedObjectsOf,
+  UNEXPECTED_SCHEMA_OBJECTS_SQL,
   unexpectedObjectsSummary,
+  unexpectedSchemaObjectsParams,
 } from './schema-contents';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
 
@@ -521,15 +523,20 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
             },
           });
         }
-        const unexpected = unexpectedObjectsOf(step);
+        const holdsOnly = schemaHoldsOnlyOf(step);
         const unexpectedObjects =
-          unexpected === undefined
+          holdsOnly === undefined
             ? []
-            : (await driver.query<BlockingObject>(unexpected.sql, unexpected.params)).rows;
-        if (unexpected !== undefined && unexpectedObjects.length > 0) {
+            : (
+                await driver.query<BlockingObject>(
+                  UNEXPECTED_SCHEMA_OBJECTS_SQL,
+                  unexpectedSchemaObjectsParams(holdsOnly),
+                )
+              ).rows;
+        if (holdsOnly !== undefined && unexpectedObjects.length > 0) {
           return runnerFailure(
             code,
-            unexpectedObjectsSummary(unexpected.schema, unexpectedObjects),
+            unexpectedObjectsSummary(holdsOnly.schema, unexpectedObjects),
             {
               why: failed,
               meta: {

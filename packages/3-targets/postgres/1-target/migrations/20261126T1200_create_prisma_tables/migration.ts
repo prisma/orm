@@ -185,27 +185,39 @@ const absentOrRowSecurityHidesNoRow = `SELECT ${rowSecurityHidesNoRow('$1', '$2'
 const mayCreateInDatabase = `SELECT ${isSuperuser}
   OR has_database_privilege(current_database(), 'CREATE') AS "result"`;
 
-/** The tables that may be in `prisma`, each in the one form Prisma gives it: its own tables in the form this migration creates, and the release candidates' marker, which a rename has brought into `prisma` before its rows are moved. */
+/** The tables that may be in `prisma` while it is not yet Prisma's, each in the one form Prisma gives it: its own tables in the form this migration creates, and the release candidates' marker, which a rename has brought into `prisma` before its rows are moved. */
 const tablesPrismaKeepsInItsSchema: readonly TableForm<TableName | ReleaseCandidateTableName>[] = [
   ...tables,
   releaseCandidateMarker,
 ];
 
-const expectedColumnsJson = JSON.stringify(
-  tablesPrismaKeepsInItsSchema.flatMap((table) =>
-    table.columns.map((column) => ({
-      table: table.name,
-      column: column.name,
-      type: column.type,
-      notNull: column.notNull,
-    })),
-  ),
-);
+/** What a step's meta says a schema may hold, so the runner can name every other object in it when the check fails. */
+function schemaHoldsOnly(schema: string, forms: readonly TableForm<string>[]) {
+  return {
+    schemaHoldsOnly: {
+      schema,
+      tables: forms.map((table) => ({ name: table.name, columns: table.columns })),
+    },
+  };
+}
+
+function expectedColumnsJson(forms: readonly TableForm<string>[]): string {
+  return JSON.stringify(
+    forms.flatMap((table) =>
+      table.columns.map((column) => ({
+        table: table.name,
+        column: column.name,
+        type: column.type,
+        notNull: column.notNull,
+      })),
+    ),
+  );
+}
 
 /**
- * The objects in schema `$1` other than the tables `$2` lists, each with exactly its columns, as the kind and the schema-qualified name PostgreSQL's `pg_identify_object` gives them. It lists what depends on the schema, as the check that a schema is empty does, so it finds every kind of object. A sequence a table in the schema owns, such as the one behind a `bigserial` column, belongs to that table and is not listed, nor are indexes and constraints. Reads only the catalogues, so the role's privileges hide nothing.
+ * The objects in schema `$1` other than the tables `$2` lists, each with exactly its columns. It lists what depends on the schema, as the check that a schema is empty does, so it finds every kind of object. A sequence a table in the schema owns, such as the one behind a `bigserial` column, belongs to that table and is not listed, nor are indexes and constraints. Reads only the catalogues, so the role's privileges hide nothing.
  */
-const objectsPrismaDidNotCreate = `WITH "expected" AS (
+const objectsNotExpected = `WITH "expected" AS (
   SELECT * FROM jsonb_to_recordset($2::jsonb) AS e("table" text, "column" text, "type" text, "notNull" boolean)
 ), "own" AS (
   SELECT c.oid FROM pg_catalog.pg_class c
@@ -227,18 +239,32 @@ const objectsPrismaDidNotCreate = `WITH "expected" AS (
   WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass
     AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)
 )
-SELECT o.type AS "kind", o.identity AS "name"
+SELECT 1
 FROM pg_catalog.pg_depend d
-CROSS JOIN LATERAL pg_catalog.pg_identify_object(d.classid, d.objid, d.objsubid) o
 WHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'
   AND NOT (d.classid = 'pg_catalog.pg_class'::regclass
-    AND d.objid IN (SELECT oid FROM "own" UNION ALL SELECT oid FROM "owned sequence"))
-ORDER BY 1, 2`;
+    AND d.objid IN (SELECT oid FROM "own" UNION ALL SELECT oid FROM "owned sequence"))`;
 
-/** `ALTER SCHEMA … OWNER` and `DROP SCHEMA` need the privileges of the schema's owner. A schema that holds anything passes, since the check before this one found only Prisma's own tables in it. */
-const absentNotEmptyOrHasSchemaOwnerPrivileges = `SELECT ${isSuperuser} OR NOT EXISTS (
+/**
+ * Whether schema `$1` holds Prisma's `signatures` table with the columns every release of this major reads. A later release of this major may add columns and tables to schema `prisma`, and this migration runs again when a command cannot see the Prisma space's row, so it takes such a schema as Prisma's in any later form and leaves each table's form to the checks of its columns.
+ */
+const holdsPrismaSignatures = `EXISTS (
+  SELECT 1 FROM pg_catalog.pg_class c
+  WHERE c.relnamespace = to_regnamespace($1) AND c.relname = 'signatures' AND c.relkind = 'r'
+    AND (
+      SELECT count(*) FROM pg_catalog.pg_attribute a
+      WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+        AND (a.attname::text, format_type(a.atttypid, a.atttypmod)) IN (
+          ('space', 'text'), ('core_hash', 'text'), ('profile_hash', 'text'), ('invariants', 'text[]')
+        )
+    ) = 4
+)`;
+
+/** Creating a table in a schema needs the USAGE and CREATE privileges on it, which the schema's owner, a superuser or a role granted them has. A schema that holds anything passes, since the check before this one found only Prisma's own tables in it, and so does any `prisma` while the release candidates' schema exists, whose rename checks what it needs itself. */
+const absentNotEmptyOrMayCreateIn = `SELECT to_regnamespace($2) IS NOT NULL OR NOT EXISTS (
   SELECT 1 FROM pg_namespace n
-  WHERE n.nspname = $1 AND NOT pg_has_role(current_user, n.nspowner, 'USAGE')
+  WHERE n.nspname = $1
+    AND NOT (has_schema_privilege(n.oid, 'USAGE') AND has_schema_privilege(n.oid, 'CREATE'))
     AND NOT EXISTS (
       SELECT 1 FROM pg_depend
       WHERE refclassid = 'pg_namespace'::regclass AND refobjid = n.oid AND deptype = 'n'
@@ -338,21 +364,15 @@ export default class M extends Migration {
         target: { id: 'postgres' },
         precheck: [
           {
-            description: `Schema "${SCHEMA}" must hold nothing but Prisma's own tables, each in the form Prisma gives it, because this release keeps its own tables in "${SCHEMA}" and never mixes them with a project's own objects. A schema "${SCHEMA}" that holds anything else is the project's own. Rename it with ALTER SCHEMA "${SCHEMA}" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again. This command found objects there that Prisma did not create.`,
-            sql: `SELECT NOT EXISTS (${objectsPrismaDidNotCreate}) AS "result"`,
-            params: [SCHEMA, expectedColumnsJson],
-            meta: {
-              unexpectedObjects: {
-                schema: SCHEMA,
-                sql: objectsPrismaDidNotCreate,
-                params: [SCHEMA, expectedColumnsJson],
-              },
-            },
+            description: `Schema "${SCHEMA}" must hold nothing but Prisma's own tables, because this release keeps its own tables in "${SCHEMA}" and never mixes them with a project's own objects. A schema "${SCHEMA}" that holds anything else, and has no table "signatures" of Prisma's, is the project's own. Rename it with ALTER SCHEMA "${SCHEMA}" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again. This command found objects there that Prisma did not create.`,
+            sql: `SELECT ${holdsPrismaSignatures} OR NOT EXISTS (${objectsNotExpected}) AS "result"`,
+            params: [SCHEMA, expectedColumnsJson(tablesPrismaKeepsInItsSchema)],
+            meta: schemaHoldsOnly(SCHEMA, tablesPrismaKeepsInItsSchema),
           },
           {
-            description: `The role that runs this command must have the privileges of the role that owns schema "${SCHEMA}" while the schema is empty, because Prisma takes an empty "${SCHEMA}" as its own and keeps its tables there, and a schema another role owns stays that role's. Give the empty schema to the migrating role with ALTER SCHEMA "${SCHEMA}" OWNER TO <migrating role>, or drop it with DROP SCHEMA "${SCHEMA}", then run the command again.`,
-            sql: absentNotEmptyOrHasSchemaOwnerPrivileges,
-            params: [SCHEMA],
+            description: `The role that runs this command must have the USAGE and CREATE privileges on schema "${SCHEMA}" while the schema is empty, because Prisma creates its own tables in an empty "${SCHEMA}". Grant them with GRANT USAGE, CREATE ON SCHEMA "${SCHEMA}" TO <migrating role>, or drop the schema with DROP SCHEMA "${SCHEMA}", then run the command again.`,
+            sql: absentNotEmptyOrMayCreateIn,
+            params: [SCHEMA, RELEASE_CANDIDATE_SCHEMA],
           },
         ],
         execute: [],
@@ -368,6 +388,12 @@ export default class M extends Migration {
             description: `Schema "${SCHEMA}" must be empty while schema "${RELEASE_CANDIDATE_SCHEMA}" exists. This release keeps Prisma's own tables in "${SCHEMA}", and "${RELEASE_CANDIDATE_SCHEMA}" holds the tables a release candidate of Prisma 8 created, so Prisma drops an empty "${SCHEMA}" and renames "${RELEASE_CANDIDATE_SCHEMA}" to it, and does not choose between them when "${SCHEMA}" holds anything. Follow the upgrade instructions before dropping either schema.`,
             sql: schemaAbsentOrEmpty,
             params: [SCHEMA],
+          },
+          {
+            description: `Schema "${RELEASE_CANDIDATE_SCHEMA}" must hold nothing but the tables the release candidates of Prisma 8 created there, because Prisma renames it to "${SCHEMA}", which holds only Prisma's own tables. Move each other object to a schema of the project's own, for a view with ALTER VIEW "${RELEASE_CANDIDATE_SCHEMA}".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.`,
+            sql: `SELECT NOT EXISTS (${objectsNotExpected}) AS "result"`,
+            params: [RELEASE_CANDIDATE_SCHEMA, expectedColumnsJson(releaseCandidateTables)],
+            meta: schemaHoldsOnly(RELEASE_CANDIDATE_SCHEMA, releaseCandidateTables),
           },
           {
             description: `The role that runs this command must have the privileges of the role that owns schema "${SCHEMA}", because Prisma drops the empty "${SCHEMA}" before it renames schema "${RELEASE_CANDIDATE_SCHEMA}" to "${SCHEMA}", and dropping a schema needs them. Give the empty schema to the migrating role with ALTER SCHEMA "${SCHEMA}" OWNER TO <migrating role>, or drop it with DROP SCHEMA "${SCHEMA}".`,

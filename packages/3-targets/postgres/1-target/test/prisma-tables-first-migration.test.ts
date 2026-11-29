@@ -7,6 +7,10 @@ import ops from '../migrations/20261126T1200_create_prisma_tables/ops.json' with
 import endContract from '../migrations/snapshots/ffe352b12b9e36e3acb15e011720fa8789fbab43f10f618cbe23881ad9e672d3/contract.json' with {
   type: 'json',
 };
+import {
+  type SchemaHoldsOnly,
+  unexpectedSchemaObjectsParams,
+} from '../src/core/migrations/schema-contents';
 
 interface ContractColumn {
   readonly dataType: string;
@@ -169,39 +173,58 @@ describe("the first migration of the Postgres target's _prisma space", () => {
     });
   });
 
-  it("accepts in schema prisma only its own tables, each with exactly the columns its end contract describes, and the release candidates' marker", () => {
-    const check = ops.find((op) => op.id === '_prisma.check-schema-holds-only-prisma-tables') as
-      | {
-          readonly precheck: readonly {
-            readonly params: readonly unknown[];
-            readonly meta?: {
-              readonly unexpectedObjects?: { readonly params: readonly unknown[] };
-            };
-          }[];
-        }
+  interface HoldsOnlyCheck {
+    readonly description: string;
+    readonly params: readonly unknown[];
+    readonly meta?: { readonly schemaHoldsOnly?: SchemaHoldsOnly };
+  }
+
+  function holdsOnlyCheck(operationId: string, schema: string): HoldsOnlyCheck | undefined {
+    const operation = ops.find((op) => op.id === operationId) as
+      | { readonly precheck: readonly HoldsOnlyCheck[] }
       | undefined;
-    const [holdsOnlyPrismaTables] = check?.precheck ?? [];
-    const expected = JSON.parse(String(holdsOnlyPrismaTables?.params[1])) as readonly {
-      readonly table: string;
-      readonly column: string;
-      readonly type: string;
-      readonly notNull: boolean;
-    }[];
-    const columnsOf = (table: string) =>
-      expected
-        .filter((column) => column.table === table)
-        .map(({ column, type, notNull }) => ({ name: column, type, notNull }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+    return operation?.precheck.find((step) => step.meta?.schemaHoldsOnly?.schema === schema);
+  }
+
+  function columnsByTable(check: HoldsOnlyCheck | undefined) {
+    return Object.fromEntries(
+      (check?.meta?.schemaHoldsOnly?.tables ?? []).map((table) => [
+        table.name,
+        [...table.columns].sort((a, b) => a.name.localeCompare(b.name)),
+      ]),
+    );
+  }
+
+  it("accepts in schema prisma only its own tables, each with exactly the columns its end contract describes, and the release candidates' marker, and names the others from data its meta holds", () => {
+    const check = holdsOnlyCheck('_prisma.check-schema-holds-only-prisma-tables', 'prisma');
+    const holdsOnly = check?.meta?.schemaHoldsOnly;
     expect({
-      tables: [...new Set(expected.map((column) => column.table))].sort(),
-      ...Object.fromEntries(tableNames.map((table) => [table, columnsOf(table)])),
-      marker: columnsOf('marker'),
-      listsWithTheSameParams: holdsOnlyPrismaTables?.meta?.unexpectedObjects?.params,
+      columns: columnsByTable(check),
+      listsWithTheCheckParams:
+        holdsOnly === undefined ? undefined : unexpectedSchemaObjectsParams(holdsOnly),
     }).toEqual({
-      tables: ['config', 'contract', 'ledger', 'marker', 'signatures'],
-      ...Object.fromEntries(tableNames.map((table) => [table, endContractColumns(table)])),
-      marker: releaseCandidateMarkerColumns,
-      listsWithTheSameParams: holdsOnlyPrismaTables?.params,
+      columns: {
+        ...Object.fromEntries(tableNames.map((table) => [table, endContractColumns(table)])),
+        marker: releaseCandidateMarkerColumns,
+      },
+      listsWithTheCheckParams: check?.params,
+    });
+  });
+
+  it("accepts in schema prisma_contract only the release candidates' tables before it renames it", () => {
+    const check = holdsOnlyCheck('_prisma.rename-release-candidate-schema', 'prisma_contract');
+    const holdsOnly = check?.meta?.schemaHoldsOnly;
+    expect({
+      columns: columnsByTable(check),
+      listsWithTheCheckParams:
+        holdsOnly === undefined ? undefined : unexpectedSchemaObjectsParams(holdsOnly),
+    }).toEqual({
+      columns: {
+        marker: releaseCandidateMarkerColumns,
+        ledger: endContractColumns('ledger'),
+        contract: endContractColumns('contract'),
+      },
+      listsWithTheCheckParams: check?.params,
     });
   });
 

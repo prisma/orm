@@ -824,6 +824,68 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(await tablesIn('prisma')).toEqual(['config']);
   });
 
+  it("names a sequence and a type of the project's own in prisma", {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma');
+    await driver.query('create sequence prisma.counter');
+    await driver.query("create type prisma.mood as enum ('calm')");
+
+    expect(await failureMessage()).toBe(
+      'Schema "prisma" holds sequence prisma.counter and type prisma.mood, which Prisma did not create.',
+    );
+  });
+
+  it('runs again on the tables of a later release of Prisma 8, which has added a column and a table', {
+    timeout: testTimeout,
+  }, async () => {
+    await apply();
+    await driver.query('alter table prisma.ledger add column applied_by text');
+    await driver.query('alter table prisma.signatures add column signed_by text');
+    await driver.query('create table prisma.later (id bigserial primary key)');
+    await driver.query("delete from prisma.signatures where space = '_prisma'");
+
+    const result = await apply();
+
+    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    expect(await tablesIn('prisma')).toEqual([
+      'config',
+      'contract',
+      'later',
+      'ledger',
+      'signatures',
+    ]);
+  });
+
+  it("stops, naming them, when the release candidate's schema holds objects of the project's own", {
+    timeout: testTimeout,
+  }, async () => {
+    await createReleaseCandidateTables();
+    await driver.query(
+      'create view prisma_contract.migrations_by_space as select space, count(*) from prisma_contract.ledger group by space',
+    );
+    await driver.query('create table prisma_contract.notes (id int)');
+
+    const result = await apply();
+
+    expect(result.ok ? result.value : result.failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Schema "prisma_contract" holds table prisma_contract.notes and view prisma_contract.migrations_by_space, which Prisma did not create.',
+      meta: {
+        databaseUnchanged: true,
+        failedCheck: { operationId: '_prisma.rename-release-candidate-schema' },
+      },
+    });
+    expect({
+      schemas: await schemas(),
+      tables: await tablesIn('prisma_contract'),
+    }).toEqual({
+      schemas: ['prisma_contract'],
+      tables: ['contract', 'ledger', 'marker', 'migrations_by_space', 'notes'],
+    });
+  });
+
   it('names a table in prisma that the role that runs the command may not see', {
     timeout: testTimeout,
   }, async () => {
@@ -844,7 +906,27 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     expect(await tablesIn('prisma')).toEqual(['config', 'contract', 'ledger', 'signatures']);
   });
 
-  it('stops, saying what it needs, when an empty prisma is owned by another role', {
+  it('keeps its tables in an empty prisma another role owns, when the role may use it and create in it', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver.query('create schema prisma authorization prisma_rc_owner');
+    await driver.query('grant usage, create on schema prisma to prisma_migrator');
+
+    const result = await applyAsMigrator();
+
+    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    const owners = await driver.query<{ name: string; owner: string }>(
+      "select relname as name, relowner::regrole::text as owner from pg_class where relnamespace = 'prisma'::regnamespace and relkind = 'r' order by 1",
+    );
+    expect(owners.rows).toEqual(
+      ['config', 'contract', 'ledger', 'signatures'].map((name) => ({
+        name,
+        owner: 'prisma_migrator',
+      })),
+    );
+  });
+
+  it('stops, saying what it needs, when the role may not create in an empty prisma', {
     timeout: testTimeout,
   }, async () => {
     await driver.query('create schema prisma authorization prisma_rc_owner');
@@ -852,9 +934,10 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     const message = await failureMessageAs('prisma_migrator');
 
     expect(message).toContain(
-      'The role that runs this command must have the privileges of the role that owns schema "prisma" while the schema is empty',
+      'The role that runs this command must have the USAGE and CREATE privileges on schema "prisma" while the schema is empty',
     );
-    expect(message).toContain('ALTER SCHEMA "prisma" OWNER TO <migrating role>');
+    expect(message).toContain('GRANT USAGE, CREATE ON SCHEMA "prisma" TO <migrating role>');
+    expect(message).not.toContain('OWNER TO');
     expect({ schemas: await schemas(), tables: await tablesIn('prisma') }).toEqual({
       schemas: ['prisma'],
       tables: [],
