@@ -195,7 +195,7 @@
 ./runtime: interface SqliteQueryMembers, readonly required property orm: SqliteOrm<TContract, TCollections>
 ./runtime: interface SqliteQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface SqliteQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface SqliteQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface SqliteQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface SqliteRuntime extends Runtime
 ./runtime: interface SqliteStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<SqliteTargetId>
 ./runtime: interface SqliteStaticMembers<TContract extends Contract<SqlStorage>> extends SqliteStaticContext<TContract>
@@ -207,7 +207,7 @@
 ./runtime: interface SqliteTransactionOptions, readonly optional property timeout?: null | number | undefined
 ./runtime: type SqliteBindingInput = { readonly path: string; }
 ./runtime: type SqliteOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = SqliteOptionsBase & { readonly contract: TContract; readonly collections?: TCollections; readonly path?: string; }
-./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = 'fragment' extends keyof UnboundOrm<TContract, TCollections> ? UnboundOrm<TContract, TCollections> : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>
+./runtime: type SqliteOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type SqliteTargetId = 'sqlite'
 ./schema-ir/types: everything from @prisma/orm-family-sql/schema-ir/types
 ./static: export default = function sqliteStatic<TContract extends Contract<SqlStorage>>(options: { readonly contract: TContract; readonly extensions?: readonly SqlRuntimeExtensionDescriptor<SqliteTargetId>[]; }): SqliteStaticContext<TContract>
@@ -217,7 +217,7 @@
 ./static: interface SqliteStaticContext, readonly required property enums: UnboundEnums<TContract>
 ./static: interface SqliteStaticContext, readonly required property raw: RawLane<TContract>
 ./static: interface SqliteStaticContext, readonly required property sql: UnboundSql<TContract>
-./static: interface SqliteStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember
+./static: interface SqliteStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./target/aggregates: everything from @prisma/orm-target-sqlite/target/aggregates
 ./target/codec-descriptor: everything from @prisma/orm-target-sqlite/target/codec-descriptor
 ./target/codec-ids: everything from @prisma/orm-target-sqlite/target/codec-ids

@@ -348,7 +348,7 @@
 ./runtime: interface PostgresQueryMembers, readonly required property orm: OrmClient<TContract, TCollections>
 ./runtime: interface PostgresQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface PostgresQueryMembers, readonly required property sql: Db<TContract>
-./runtime: interface PostgresQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface PostgresQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface PostgresRuntime extends Runtime
 ./runtime: interface PostgresTransactionContext, readonly required property enums: NamespacedEnums<TContract>
 ./runtime: interface PostgresTransactionContext, readonly required property nativeEnums: NamespacedNativeEnums<TContract>
@@ -385,7 +385,7 @@
 ./static: interface PostgresStaticContext, readonly required property nativeEnums: NamespacedNativeEnums<TContract>
 ./static: interface PostgresStaticContext, readonly required property raw: RawLane<TContract>
 ./static: interface PostgresStaticContext, readonly required property sql: Db<TContract>
-./static: interface PostgresStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember
+./static: interface PostgresStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./target/aggregates: everything from @prisma/orm-target-postgres/target/aggregates
 ./target/codec-descriptor: everything from @prisma/orm-target-postgres/target/codec-descriptor
 ./target/codec-ids: everything from @prisma/orm-target-postgres/target/codec-ids

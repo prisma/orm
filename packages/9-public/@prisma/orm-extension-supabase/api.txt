@@ -50,7 +50,7 @@
 ./runtime: interface SupabaseDb, required method asUser(jwt: string): Promise<RoleBoundDb<TContract, TCollections>>
 ./runtime: interface SupabaseDb, required method close(): Promise<void>
 ./runtime: interface SupabaseDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>
-./runtime: interface SupabaseInternalDb extends ToSqlMember
+./runtime: interface SupabaseInternalDb extends ToSqlMember, FragmentMember<SupabaseExtensionContract>
 ./runtime: interface SupabaseInternalDb, readonly required property nativeEnums: NamespacedNativeEnums<SupabaseExtensionContract>
 ./runtime: interface SupabaseInternalDb, readonly required property orm: OrmClient<SupabaseExtensionContract>
 ./runtime: interface SupabaseInternalDb, readonly required property sql: Db<SupabaseExtensionContract>

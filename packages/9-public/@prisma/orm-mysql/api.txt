@@ -215,7 +215,7 @@
 ./runtime: interface MysqlQueryMembers, readonly required property orm: MysqlOrm<TContract, TCollections>
 ./runtime: interface MysqlQueryMembers, readonly required property raw: RawLane<TContract>
 ./runtime: interface MysqlQueryMembers, readonly required property sql: UnboundSql<TContract>
-./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, RuntimeScope, ToSqlMember
+./runtime: interface MysqlQueryMembers<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> extends PrepareMember<TContract>, FragmentMember<TContract>, RuntimeScope, ToSqlMember
 ./runtime: interface MysqlRuntime extends Runtime
 ./runtime: interface MysqlStaticMembers, readonly required property stack: SqlExecutionStackWithDriver<TargetId>
 ./runtime: interface MysqlStaticMembers<TContract extends Contract<SqlStorage>, TargetId extends string = MysqlTargetId> extends MysqlStaticContext<TContract>
@@ -228,7 +228,7 @@
 ./runtime: type MysqlBindingInput = { readonly url: string; }
 ./runtime: type MysqlClientFactory<TargetId extends string> = <TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>(options: MysqlOptions<TContract, TCollections, TargetId>) => MysqlClient<TContract, TCollections, TargetId>
 ./runtime: type MysqlOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses, TargetId extends string = MysqlTargetId> = MysqlOptionsBase<TargetId> & { readonly contract: TContract; readonly collections?: TCollections; readonly url?: string; }
-./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = 'fragment' extends keyof UnboundOrm<TContract, TCollections> ? UnboundOrm<TContract, TCollections> : UnboundOrm<TContract, TCollections> & OrmClientRootMembers<TContract>
+./runtime: type MysqlOrm<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = UnboundOrm<TContract, TCollections>
 ./runtime: type MysqlTargetId = 'mysql'
 ./schema-ir/types: everything from @prisma/orm-family-sql/schema-ir/types
 ./static: export default = const mysqlStatic: MysqlStaticFactory<'mysql'>
@@ -245,7 +245,7 @@
 ./static: interface MysqlStaticContext, readonly required property enums: UnboundEnums<TContract>
 ./static: interface MysqlStaticContext, readonly required property raw: RawLane<TContract>
 ./static: interface MysqlStaticContext, readonly required property sql: UnboundSql<TContract>
-./static: interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember
+./static: interface MysqlStaticContext<TContract extends Contract<SqlStorage>> extends ToSqlMember, FragmentMember<TContract>
 ./static: interface MysqlStaticEntry, readonly required property contractFromJson: MysqlContractValidation['contractFromJson']
 ./static: interface MysqlStaticEntry, readonly required property staticContext: MysqlStaticFactory<TargetId>
 ./static: interface MysqlStaticEntry<TargetId extends string>
