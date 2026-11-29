@@ -376,7 +376,7 @@
         "params": ["prisma"]
       },
       {
-        "description": "Schema \"prisma_contract\" must hold nothing but the tables \"marker\", \"ledger\" and \"contract\" that the release candidates of Prisma 8 created there, with their sequences, indexes and constraints, because Prisma renames it to \"prisma\", which holds only Prisma's own tables. Those three tables hold Prisma's records and are kept whatever columns a project added to them, so do not drop them. Move each other object to a schema of the project's own, for a view with ALTER VIEW \"prisma_contract\".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.",
+        "description": "Schema \"prisma_contract\" must hold nothing but the tables \"marker\", \"ledger\" and \"contract\" that the release candidates of Prisma 8 created there, with their sequences, indexes and constraints, because Prisma renames it to \"prisma\", which holds only Prisma's own tables. Those three tables hold Prisma's records, so do not drop them; \"ledger\" and \"contract\" are kept whatever columns a project added to them, and Prisma moves the rows of \"marker\" and drops it. Move each other object to a schema of the project's own, for a view with ALTER VIEW \"prisma_contract\".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.",
         "sql": "SELECT NOT EXISTS (WITH \"expected\" AS (\n  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e(\"table\" text, \"column\" text, \"type\" text, \"notNull\" boolean)\n), \"own\" AS (\n  SELECT c.oid FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'\n    AND c.relname::text IN (SELECT \"table\" FROM \"expected\")\n    AND (EXISTS (SELECT 1 FROM \"expected\" WHERE \"table\" = c.relname::text AND \"column\" IS NULL) OR NOT EXISTS (\n      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n       EXCEPT\n       SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text)\n      UNION ALL\n      (SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text\n       EXCEPT\n       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)\n    ))\n), \"owned sequence\" AS (\n  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid\n  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass\n    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)\n)\nSELECT 1\nFROM pg_catalog.pg_depend d\nWHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'\n  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass\n    AND d.objid IN (SELECT oid FROM \"own\" UNION ALL SELECT oid FROM \"owned sequence\"))) AS \"result\"",
         "params": [
           "prisma_contract",
@@ -395,6 +395,32 @@
               {
                 "name": "contract"
               }
+            ]
+          }
+        }
+      },
+      {
+        "description": "Table \"prisma_contract\".\"marker\", which the release candidates of Prisma 8 created, must have no columns but theirs, \"space\", \"core_hash\", \"profile_hash\", \"contract_json\", \"canonical_version\", \"updated_at\", \"app_tag\", \"meta\", \"invariants\", because Prisma copies its rows into \"prisma\".\"signatures\" and \"prisma\".\"config\", which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, for example with CREATE TABLE <table> AS SELECT \"space\", <column> FROM \"prisma_contract\".\"marker\", drop the column with ALTER TABLE \"prisma_contract\".\"marker\" DROP COLUMN <column>, then run the command again.",
+        "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM pg_catalog.pg_attribute a\n  JOIN pg_catalog.pg_class c ON c.oid = a.attrelid\n  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace\n  WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped\n    AND a.attname::text NOT IN (SELECT jsonb_array_elements_text($3::jsonb))\n) AS \"result\"",
+        "params": [
+          "prisma_contract",
+          "marker",
+          "[\"space\",\"core_hash\",\"profile_hash\",\"contract_json\",\"canonical_version\",\"updated_at\",\"app_tag\",\"meta\",\"invariants\"]"
+        ],
+        "meta": {
+          "tableHoldsOnlyColumns": {
+            "schema": "prisma_contract",
+            "table": "marker",
+            "columns": [
+              "space",
+              "core_hash",
+              "profile_hash",
+              "contract_json",
+              "canonical_version",
+              "updated_at",
+              "app_tag",
+              "meta",
+              "invariants"
             ]
           }
         }

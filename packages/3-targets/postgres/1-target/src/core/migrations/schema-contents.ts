@@ -42,7 +42,7 @@ export const SCHEMA_OBJECTS_SQL = `SELECT kind, name FROM (
 
 const NAMED_OBJECTS = 10;
 
-function listed(items: readonly string[]): string {
+export function listed(items: readonly string[]): string {
   if (items.length === 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }

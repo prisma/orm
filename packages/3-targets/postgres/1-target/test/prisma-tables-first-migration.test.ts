@@ -11,6 +11,10 @@ import {
   type SchemaHoldsOnly,
   unexpectedSchemaObjectsParams,
 } from '../src/core/migrations/schema-contents';
+import {
+  type TableHoldsOnlyColumns,
+  unexpectedColumnsParams,
+} from '../src/core/migrations/table-columns';
 
 interface ContractColumn {
   readonly dataType: string;
@@ -222,6 +226,29 @@ describe("the first migration of the Postgres target's _prisma space", () => {
         holdsOnly === undefined ? undefined : unexpectedSchemaObjectsParams(holdsOnly),
     }).toEqual({
       columns: { marker: 'any form', ledger: 'any form', contract: 'any form' },
+      listsWithTheCheckParams: check?.params,
+    });
+  });
+
+  it("refuses, before it renames prisma_contract, a column a project added to the release candidates' marker, which it drops, and names the column from data its meta holds", () => {
+    const rename = ops.find((op) => op.id === '_prisma.rename-release-candidate-schema') as
+      | {
+          readonly precheck: readonly {
+            readonly params: readonly unknown[];
+            readonly meta?: { readonly tableHoldsOnlyColumns?: TableHoldsOnlyColumns };
+          }[];
+        }
+      | undefined;
+    const check = rename?.precheck.find((step) => step.meta?.tableHoldsOnlyColumns !== undefined);
+    const columnsOnly = check?.meta?.tableHoldsOnlyColumns;
+    expect({
+      table: columnsOnly && { schema: columnsOnly.schema, table: columnsOnly.table },
+      columns: [...(columnsOnly?.columns ?? [])].sort(),
+      listsWithTheCheckParams:
+        columnsOnly === undefined ? undefined : unexpectedColumnsParams(columnsOnly),
+    }).toEqual({
+      table: { schema: 'prisma_contract', table: 'marker' },
+      columns: releaseCandidateMarkerColumns.map(({ name }) => name),
       listsWithTheCheckParams: check?.params,
     });
   });

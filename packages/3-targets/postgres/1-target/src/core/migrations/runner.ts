@@ -88,6 +88,13 @@ import {
   unexpectedSchemaObjectsParams,
 } from './schema-contents';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
+import {
+  tableHoldsOnlyColumnsOf,
+  UNEXPECTED_COLUMNS_SQL,
+  type UnexpectedColumn,
+  unexpectedColumnsParams,
+  unexpectedColumnsSummary,
+} from './table-columns';
 
 /** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a schema reserved for Prisma's own tables; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
 function ensureNoSpaceDeclaresReservedSchema(
@@ -567,6 +574,25 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
             meta: {
               failedCheck: { operationId: operation.id, phase, description: step.description },
               blockingObjects: dependents,
+            },
+          });
+        }
+        const columnsOnly = tableHoldsOnlyColumnsOf(step);
+        const unexpectedColumns =
+          columnsOnly === undefined
+            ? []
+            : (
+                await driver.query<UnexpectedColumn>(
+                  UNEXPECTED_COLUMNS_SQL,
+                  unexpectedColumnsParams(columnsOnly),
+                )
+              ).rows;
+        if (columnsOnly !== undefined && unexpectedColumns.length > 0) {
+          return runnerFailure(code, unexpectedColumnsSummary(columnsOnly, unexpectedColumns), {
+            why: failed,
+            meta: {
+              failedCheck: { operationId: operation.id, phase, description: step.description },
+              blockingObjects: unexpectedColumns.map(({ kind, name }) => ({ kind, name })),
             },
           });
         }

@@ -925,6 +925,40 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     });
   });
 
+  it("stops, naming the column, and changes nothing when the project added a column holding data to the release candidate's marker, which Prisma drops once its rows are moved", {
+    timeout: testTimeout,
+  }, async () => {
+    await createReleaseCandidateTables();
+    await driver.query('alter table prisma_contract.marker add column note text');
+    await driver.query("update prisma_contract.marker set note = 'kept by the project'");
+
+    const result = await apply();
+
+    expect(result.ok ? result.value : result.failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Table "prisma_contract"."marker" has column note, which Prisma did not create and does not keep.',
+      why: expect.stringContaining(
+        'ALTER TABLE "prisma_contract"."marker" DROP COLUMN <column>, then run the command again.',
+      ),
+      meta: {
+        databaseUnchanged: true,
+        failedCheck: { operationId: '_prisma.rename-release-candidate-schema' },
+        blockingObjects: [{ kind: 'table column', name: 'prisma_contract.marker.note' }],
+      },
+    });
+    const notes = await driver.query<{ note: string }>('select note from prisma_contract.marker');
+    expect({
+      schemas: await schemas(),
+      tables: await tablesIn('prisma_contract'),
+      notes: notes.rows,
+    }).toEqual({
+      schemas: ['prisma_contract'],
+      tables: ['contract', 'ledger', 'marker'],
+      notes: [{ note: 'kept by the project' }],
+    });
+  });
+
   it('names a table in prisma that the role that runs the command may not see', {
     timeout: testTimeout,
   }, async () => {

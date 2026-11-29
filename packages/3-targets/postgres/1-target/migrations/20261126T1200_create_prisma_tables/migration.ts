@@ -197,10 +197,21 @@ interface AllowedTable {
   readonly columns?: readonly ExpectedColumn[];
 }
 
-/** The release candidates' tables in `prisma_contract` in any form, since a project may have added a column to one, which the checks of their columns accept. */
+/** The release candidates' tables in `prisma_contract` in any form, since a project may have added a column to one, which the checks of their columns accept. A column added to `marker` is refused by a check of its own, since this migration drops `marker`. */
 const releaseCandidateTablesInAnyForm: readonly AllowedTable[] = releaseCandidateTables.map(
   ({ name }) => ({ name }),
 );
+
+/** `$1`.`$2` has no column besides those the JSON array `$3` names, or does not exist. Reads only the catalogues, like the checks of columns. */
+const absentOrHasOnlyColumns = `SELECT NOT EXISTS (
+  SELECT 1 FROM pg_catalog.pg_attribute a
+  JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped
+    AND a.attname::text NOT IN (SELECT jsonb_array_elements_text($3::jsonb))
+) AS "result"`;
+
+const releaseCandidateMarkerColumns = releaseCandidateMarker.columns.map(({ name }) => name);
 
 /** What a step's meta says a schema may hold, so the runner can name every other object in it when the check fails. */
 function schemaHoldsOnly(schema: string, allowed: readonly AllowedTable[]) {
@@ -407,13 +418,29 @@ export default class M extends Migration {
             params: [SCHEMA],
           },
           {
-            description: `Schema "${RELEASE_CANDIDATE_SCHEMA}" must hold nothing but the tables "marker", "ledger" and "contract" that the release candidates of Prisma 8 created there, with their sequences, indexes and constraints, because Prisma renames it to "${SCHEMA}", which holds only Prisma's own tables. Those three tables hold Prisma's records and are kept whatever columns a project added to them, so do not drop them. Move each other object to a schema of the project's own, for a view with ALTER VIEW "${RELEASE_CANDIDATE_SCHEMA}".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.`,
+            description: `Schema "${RELEASE_CANDIDATE_SCHEMA}" must hold nothing but the tables "marker", "ledger" and "contract" that the release candidates of Prisma 8 created there, with their sequences, indexes and constraints, because Prisma renames it to "${SCHEMA}", which holds only Prisma's own tables. Those three tables hold Prisma's records, so do not drop them; "ledger" and "contract" are kept whatever columns a project added to them, and Prisma moves the rows of "marker" and drops it. Move each other object to a schema of the project's own, for a view with ALTER VIEW "${RELEASE_CANDIDATE_SCHEMA}".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.`,
             sql: `SELECT NOT EXISTS (${objectsNotExpected}) AS "result"`,
             params: [
               RELEASE_CANDIDATE_SCHEMA,
               expectedColumnsJson(releaseCandidateTablesInAnyForm),
             ],
             meta: schemaHoldsOnly(RELEASE_CANDIDATE_SCHEMA, releaseCandidateTablesInAnyForm),
+          },
+          {
+            description: `Table ${qualified('marker', RELEASE_CANDIDATE_SCHEMA)}, which the release candidates of Prisma 8 created, must have no columns but theirs, ${releaseCandidateMarkerColumns.map((name) => `"${name}"`).join(', ')}, because Prisma copies its rows into ${qualified('signatures')} and ${qualified('config')}, which keep only some of those columns, and then drops it, so the data in any other column would be lost. Copy the data of each other column to a table of the project's own, for example with CREATE TABLE <table> AS SELECT "space", <column> FROM ${qualified('marker', RELEASE_CANDIDATE_SCHEMA)}, drop the column with ALTER TABLE ${qualified('marker', RELEASE_CANDIDATE_SCHEMA)} DROP COLUMN <column>, then run the command again.`,
+            sql: absentOrHasOnlyColumns,
+            params: [
+              RELEASE_CANDIDATE_SCHEMA,
+              'marker',
+              JSON.stringify(releaseCandidateMarkerColumns),
+            ],
+            meta: {
+              tableHoldsOnlyColumns: {
+                schema: RELEASE_CANDIDATE_SCHEMA,
+                table: 'marker',
+                columns: releaseCandidateMarkerColumns,
+              },
+            },
           },
           {
             description: `The role that runs this command must have the privileges of the role that owns schema "${SCHEMA}", because Prisma drops the empty "${SCHEMA}" before it renames schema "${RELEASE_CANDIDATE_SCHEMA}" to "${SCHEMA}", and dropping a schema needs them. Give the empty schema to the migrating role with ALTER SCHEMA "${SCHEMA}" OWNER TO <migrating role>, or drop it with DROP SCHEMA "${SCHEMA}".`,

@@ -3,6 +3,7 @@ import { type } from 'arktype';
 import { TableDependentsJson } from './dependent-objects';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { SchemaContentsJson, SchemaHoldsOnlyJson } from './schema-contents';
+import { TableHoldsOnlyColumnsJson } from './table-columns';
 
 export const PostgresTargetDetailsJson = type({
   '+': 'reject',
@@ -19,5 +20,6 @@ export const readPostgresOperations = createSqlOperationsReader<PostgresPlanTarg
     'schemaContents?': SchemaContentsJson,
     'tableDependents?': TableDependentsJson,
     'schemaHoldsOnly?': SchemaHoldsOnlyJson,
+    'tableHoldsOnlyColumns?': TableHoldsOnlyColumnsJson,
   }),
 });
