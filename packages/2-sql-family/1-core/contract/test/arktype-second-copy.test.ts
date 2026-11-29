@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { col, index, table } from '../src/factories';
 import { validateIndexTypes } from '../src/index-type-validation';
 import { defineIndexTypes, indexTypeRegistryOf } from '../src/index-types';
-import { resolveWrittenSqlTypes, sqlDataType } from '../src/sql-data-type';
+import { renderSqlTypeName, resolveWrittenSqlTypes, sqlDataType } from '../src/sql-data-type';
 import type { SqlStorage } from '../src/types';
 
 /**
@@ -99,6 +99,27 @@ describe('validators built by a real second copy of arktype', () => {
         refused: resolveWrittenSqlTypes('bit(0)', [bit]),
         accepted: resolveWrittenSqlTypes('bit(3)', [bit]).map(({ typeParams }) => typeParams),
       }).toEqual({ refused: [], accepted: [{ length: 3 }] });
+    });
+
+    it('is refused when built by this copy, which the framework’s parameter check recognises', () => {
+      const thisCopyBit = sqlDataType('t/bit', {
+        read: (json) => json,
+        params: type({ 'length?': 'number.integer >= 1' }),
+        texts: [
+          { text: 'bit', written: true },
+          { text: 'bit({length})', written: true, catalog: true },
+        ],
+        normalize: (given) => ({ ...given, length: Math.max(given.length ?? 1, 1) }),
+      });
+      expect(() => renderSqlTypeName(thisCopyBit, { length: 0 })).toThrow(
+        expect.objectContaining({ code: 'CONTRACT.TYPE_PARAMS_INVALID' }),
+      );
+    });
+
+    it.fails('refuses parameters a second copy’s schema refuses (not yet: the framework’s check tests the class of its errors)', () => {
+      expect(() => renderSqlTypeName(bit, { length: 0 })).toThrow(
+        expect.objectContaining({ code: 'CONTRACT.TYPE_PARAMS_INVALID' }),
+      );
     });
   });
 });
