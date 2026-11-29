@@ -80,7 +80,7 @@ A saved copy of a contract is named by its storage hash, so it identifies only i
         name: 'a table with every kind of index',
         contract: savedContract, // a parsed contract.json the target emitted
         storageHash: '1f5b83bc…', // 64 lowercase hexadecimal digits
-        profileHash: '40bfa4c8…',
+        profileHash: 'f4faf93e…',
         executionHash: '5fef4d20…',
       },
     ],

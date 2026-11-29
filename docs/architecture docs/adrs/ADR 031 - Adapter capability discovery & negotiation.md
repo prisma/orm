@@ -76,7 +76,7 @@ defineContract({
 
 ### Profile hash
 
-- `profileHash` is contract-derived from declared capability keys/variants and optional adapter pins.
+- `profileHash` is derived from the contract alone: the capabilities it lists in `requiredCapabilities` that are on ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). No adapter pin enters it.
 - Included in artifacts and in the database marker; Plans may carry it in `meta` for diagnostics.
 - Used to enforce equality with the marker at runtime; caches may key on `(sqlFingerprint, coreHash, profileHash)` for clarity.
 

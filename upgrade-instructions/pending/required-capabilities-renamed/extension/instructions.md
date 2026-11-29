@@ -36,7 +36,7 @@ Change code that reads the list:
 | `contract.capabilities.sql.returning` | `contract.requiredCapabilities.db.returning` |
 | `contract.capabilities.postgres.distinctOn` | `contract.requiredCapabilities.db.distinctOn` |
 | `contract.capabilities.sql.interactiveTransactions` | `contract.requiredCapabilities.conn.interactiveTransactions` |
-| `computeProfileHash({ target, targetFamily, capabilities })` | `computeProfileHash({ target, targetFamily, requiredCapabilities })` |
+| `computeProfileHash({ target, targetFamily, capabilities })` | `computeProfileHash({ requiredCapabilities })`, which no longer takes `target` or `targetFamily` (the `contract-hash-inputs` step) |
 
 A contract built by hand, not emitted, such as a JSON object in a test, renames its field and its keys the same way:
 

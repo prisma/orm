@@ -5,7 +5,7 @@ This glossary defines key terms related to Prisma 8's extensions, packs, and cap
 ## Core Concepts
 
 ### Data Contract
-A canonical, verifiable JSON artifact that describes an application's data model, relationships, invariants, and policies. The data contract serves as a binding agreement between the application and database, and declares **required capabilities** under `contract.capabilities`. Serialized as `contract.json` and includes `storageHash`, optional `executionHash`, and optional `profileHash`.
+A canonical, verifiable JSON artifact that describes an application's data model, relationships, invariants, and policies. The data contract serves as a binding agreement between the application and database, and declares **required capabilities** under `contract.requiredCapabilities`. Serialized as `contract.json` and includes `storageHash`, optional `executionHash`, and optional `profileHash`.
 
 ### StorageHash
 A SHA-256 hash of the meaningful storage components (storage layout and related structural inputs) that represent the schema’s storage contract. Changes to schema structure that require migrations affect the `storageHash`. Used for contract verification and migration planning.
