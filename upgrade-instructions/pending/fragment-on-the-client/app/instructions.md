@@ -7,6 +7,7 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
       matches:
         - '\.fragment\(\s*\{'
+        - '(?<![\w$])orm\.fragment\('
 ---
 
 # A fragment for any model is made on the client
@@ -22,12 +23,12 @@ changes:
 | `const { orm } = db; orm.fragment(fields, body)` | `const { fragment } = db; fragment(fields, body)` |
 | `orm({ runtime, context }).fragment(fields, body)` | `fragmentMember<Contract>().fragment(fields, body)`, with `fragmentMember` from `@prisma/orm-postgres/orm-client` (or the `orm-client` entry of the database's package) |
 
-In each file the detection matches, find each call `X.fragment({ ... }, body)` whose first argument is an object of field declarations:
+In each file the detection matches, find each call `X.fragment(fields, body)` whose first argument is field declarations, written in place as an object or held in a variable:
 
 - If `X` is `db.orm` or `tx.orm`, or another expression that ends in `.orm`, remove `.orm`.
 - If `X` is a variable holding `db.orm`, call `fragment` on the client the variable came from.
 - If `X` is the client `orm()` returned, replace `X.fragment` with `fragmentMember<Contract>().fragment`, where `Contract` is the contract type `orm()` was given, and import `fragmentMember` from the `orm-client` entry the file imports `orm` from.
 
-Leave calls on a collection, such as `db.orm.public.Post.fragment((posts) => ...)`, unchanged: their argument is a function, not an object.
+Leave calls on a collection, such as `db.orm.public.Post.fragment((posts) => ...)`, unchanged: they take one argument, a function.
 
 On SQLite, MySQL and MariaDB, a model named `fragment` was hidden: `db.orm.fragment` was the method. It is now the model's collection.

@@ -5,13 +5,13 @@ import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-
 import { describe, expect, it } from 'vitest';
 import {
   Collection,
-  collectionMembersAddedAfter8_0,
+  collectionMembersExtensionsMayTake,
   reservedCollectionMemberNames,
 } from '../src/collection';
 import { orm } from '../src/orm';
 import { createMockRuntime, emptyTableState, getTestContext, type TestContract } from './helpers';
 
-const namesReservedIn8_0 = [
+const namesReservedIn80 = [
   'aggregate',
   'all',
   'combine',
@@ -108,7 +108,7 @@ function membersOf(collection: object): string[] {
 
 describe('the names reserved for collection members', () => {
   it('are exactly the members collections have in 8.0, so no name is added or moved to them', () => {
-    expect([...reservedCollectionMemberNames].sort()).toEqual([...namesReservedIn8_0].sort());
+    expect([...reservedCollectionMemberNames].sort()).toEqual([...namesReservedIn80].sort());
   });
 
   it('are all still members of a collection', () => {
@@ -118,31 +118,62 @@ describe('the names reserved for collection members', () => {
   });
 });
 
-describe('the members added to collections after 8.0', () => {
+function namesThatAreNotMethodsOfTheClass(
+  names: readonly string[],
+  collection: object,
+): readonly string[] {
+  return names.filter(
+    (name) =>
+      Object.hasOwn(collection, name) ||
+      typeof Object.getOwnPropertyDescriptor(Collection.prototype, name)?.value !== 'function',
+  );
+}
+
+describe('the members an extension may take', () => {
   it('are all members of a collection', () => {
     const posts = liveCollection(contextWith([]));
-    const added: readonly string[] = collectionMembersAddedAfter8_0;
+    const mayTake: readonly string[] = collectionMembersExtensionsMayTake;
 
-    expect(added.filter((name) => !(name in posts))).toEqual([]);
+    expect(mayTake.filter((name) => !(name in posts))).toEqual([]);
   });
 
   it('are not reserved', () => {
-    const added: readonly string[] = collectionMembersAddedAfter8_0;
+    const mayTake: readonly string[] = collectionMembersExtensionsMayTake;
 
-    expect(added.filter((name) => reservedCollectionMemberNames.has(name))).toEqual([]);
+    expect(mayTake.filter((name) => reservedCollectionMemberNames.has(name))).toEqual([]);
+  });
+
+  it('are all methods of the class, never instance fields a reducer would overwrite', () => {
+    const posts = liveCollection(contextWith([]));
+
+    expect(namesThatAreNotMethodsOfTheClass(collectionMembersExtensionsMayTake, posts)).toEqual([]);
+  });
+
+  it('refuse an instance field', () => {
+    const posts = liveCollection(contextWith([]));
+    Object.defineProperty(posts, 'addedField', { value: 1, enumerable: true });
+
+    expect(namesThatAreNotMethodsOfTheClass(['addedField'], posts)).toEqual(['addedField']);
+    expect(
+      withMemberAddedLater(
+        'addedLater',
+        () => 'ours',
+        () => namesThatAreNotMethodsOfTheClass(['addedLater'], posts),
+      ),
+    ).toEqual([]);
   });
 });
 
 describe('every member of a collection', () => {
-  it('is reserved in 8.0 or listed as added after 8.0', () => {
-    const added: readonly string[] = collectionMembersAddedAfter8_0;
+  it('is reserved or listed as one an extension may take', () => {
+    const added: readonly string[] = collectionMembersExtensionsMayTake;
     const unlisted = membersOf(liveCollection(contextWith([]))).filter(
       (name) => !reservedCollectionMemberNames.has(name) && !added.includes(name),
     );
 
     expect(
       unlisted,
-      'Add each new collection member to collectionMembersAddedAfter8_0, never to the reserved names. A contributed aggregate operation of that name then takes the name on that client, and the new member is not reachable there, so our code must not call it through a collection.',
+      'Add each new collection member to collectionMembersExtensionsMayTake, never to the reserved names. A contributed aggregate operation of that name then takes the name on that client, and the new member is not reachable there. Make the member a method that delegates to a #private implementation, and call the private one from our code; keep new state in #private fields.',
     ).toEqual([]);
   });
 
@@ -151,7 +182,7 @@ describe('every member of a collection', () => {
       'addedLater',
       () => 'ours',
       () => {
-        const added: readonly string[] = collectionMembersAddedAfter8_0;
+        const added: readonly string[] = collectionMembersExtensionsMayTake;
         return membersOf(liveCollection(contextWith([]))).filter(
           (name) => !reservedCollectionMemberNames.has(name) && !added.includes(name),
         );
@@ -185,6 +216,40 @@ describe('a contributed aggregate operation', () => {
     expect(Object.hasOwn(posts, 'addedLater')).toBe(true);
     expect(typeof member).toBe('function');
     expect(member).not.toBe(ours);
+  });
+
+  it('named like an Object.prototype member is installed and takes the name', () => {
+    const posts = orm({
+      runtime: createMockRuntime(),
+      context: contextWith([operationNamed('valueOf')]),
+    }).public.Post;
+
+    expect(Object.hasOwn(posts, 'valueOf')).toBe(true);
+    expect(Reflect.get(posts, 'valueOf')).not.toBe(Object.prototype.valueOf);
+  });
+
+  it('gives way to a custom class member when the base gains a member of that name later', () => {
+    class PostCollection extends Collection<TestContract, 'Post'> {
+      addedLater() {
+        return 'custom';
+      }
+    }
+    class FeaturedPostCollection extends PostCollection {}
+    const results = withMemberAddedLater(
+      'addedLater',
+      () => 'ours',
+      () =>
+        [PostCollection, FeaturedPostCollection].map((Post) => {
+          const posts = orm({
+            runtime: createMockRuntime(),
+            context: contextWith([operationNamed('addedLater')]),
+            collections: { Post },
+          }).public.Post;
+          return Reflect.apply(Reflect.get(posts, 'addedLater'), posts, []);
+        }),
+    );
+
+    expect(results).toEqual(['custom', 'custom']);
   });
 
   it('gives way to a member a custom collection class declares', () => {

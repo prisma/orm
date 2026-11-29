@@ -2,13 +2,14 @@
 changes:
   - id: fragment-on-the-client
     summary: |
-      The ORM client that `orm()` returns no longer has a `fragment` member: it holds only the contract's namespaces. `OrmClientRootMembers` is replaced by `FragmentMember`, and `fragmentMember<Contract>()` returns the member. The facade clients offer `fragment` themselves (`db.fragment`, `tx.fragment`, the static entry), and `SqliteOrm` and `MysqlOrm` are now only the namespace's models. A facade or client that offers `orm` adds `...fragmentMember<Contract>()` to its static members and to its transactions' members. The detection matches a file that names `OrmClientRootMembers`, `SqliteOrm` or `MysqlOrm`, calls `orm(`, or calls `fragment` with field declarations.
+      The ORM client that `orm()` returns no longer has a `fragment` member: it holds only the contract's namespaces. `OrmClientRootMembers` is replaced by `FragmentMember`, and `fragmentMember<Contract>()` returns the member. The facade clients offer `fragment` themselves (`db.fragment`, `tx.fragment`, the static entry), and `SqliteOrm` and `MysqlOrm` are now only the namespace's models. A facade or client that offers `orm` adds `...fragmentMember<Contract>()` to its static members and to its transactions' members. The detection matches a file that names `OrmClientRootMembers`, `SqliteOrm` or `MysqlOrm`, calls `orm(`, or calls `fragment` on an ORM client or with field declarations.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
         - '(?<![\w$])(?:OrmClientRootMembers|SqliteOrm|MysqlOrm)(?![\w$])'
         - '(?<![\w$.])orm\('
         - '\.fragment\(\s*\{'
+        - '(?<![\w$])orm\.fragment\('
   - id: aggregate-operation-names-after-8-0
     summary: |
       Additive: `orm()` refuses a contributed aggregate operation with `ORM.AGGREGATE_OPERATION_RESERVED` only when its name is one of the members a collection has in Prisma 8.0. An operation named like a member added to collections later is installed, and its reducer takes the name on the collection, in the types and at run time.

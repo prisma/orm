@@ -1,4 +1,6 @@
+import { Collection } from '@internal/sql-orm-client';
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { defineContract } from '../../src/exports/contract-builder';
 import mysql, { type MysqlClient, type MysqlTransactionContext } from '../../src/exports/runtime';
 import mysqlStatic, { contractFromJson } from '../../src/exports/static';
 import type { Contract } from '../fixtures/generated/contract.d';
@@ -32,5 +34,21 @@ describe('the fragment member of a MySQL client', () => {
     expect(db.toSql(db.orm.User.with(firstByEmail).select('id').prepared.all().plan).sql).toBe(
       'SELECT `User`.`id` AS `id` FROM `User` ORDER BY `User`.`email` ASC LIMIT 1',
     );
+  });
+});
+
+describe('a MySQL model named fragment', () => {
+  it('is the collection db.orm.fragment, beside db.fragment', () => {
+    const db = mysql({
+      contract: defineContract({}, ({ field, model, type }) => ({
+        models: {
+          fragment: model('fragment', { fields: { id: field.column(type.Int()).id() } }),
+        },
+      })),
+    });
+
+    expect(db.orm.fragment).toBeInstanceOf(Collection);
+    expectTypeOf(db.orm.fragment).toHaveProperty('all');
+    expect(typeof db.fragment).toBe('function');
   });
 });

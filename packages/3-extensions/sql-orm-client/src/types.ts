@@ -1213,6 +1213,20 @@ export type AggregateIncludeReducers<
         >;
       };
 
+/**
+ * The type of a collection member added after Prisma 8.0, declared as a property of `CollectionBase` with `Signature`. Where the contract's aggregate map has an operation named `Name`, it is `unknown`, so the collection type, which intersects the class with {@link AggregateIncludeReducers}, has the reducer's signature alone, as at run time.
+ */
+export type MemberAnExtensionMayTake<
+  TContract extends Contract<SqlStorage>,
+  Name extends string,
+  Signature,
+> =
+  string extends AggregateOperationNames<TContract>
+    ? Signature
+    : Name extends AggregateOperationNames<TContract>
+      ? unknown
+      : Signature;
+
 export type HavingComparisonMethods<T, CodecId extends string = never> = Pick<
   ComparisonMethods<T, 'equality' | 'order', CodecId>,
   'eq' | 'neq' | 'gt' | 'lt' | 'gte' | 'lte'
