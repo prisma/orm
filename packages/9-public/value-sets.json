@@ -736,7 +736,7 @@
       "package": "@prisma/orm-framework",
       "type": "ContractSourceFormat",
       "status": "closed",
-      "reason": "The contract source languages Prisma reads, PSL and TypeScript, which init passes to every target's init contribution. A new language needs every target to write a starter in it, so it is made only in a major version."
+      "reason": "A target's init contribution receives it, in the methods that write a starter and a sample, and lists the languages it offers in authoringModes, which init checks against these two. A new contract source language is our own change to init and to every contribution that offers it, made only in a major version."
     },
     {
       "package": "@prisma/orm-framework",
@@ -1162,13 +1162,13 @@
       "package": "@prisma/orm-toolchain",
       "type": "ConfigSection",
       "status": "input",
-      "reason": "Command authors pass sections to loadConfigForSections() and requireConfigSections(), where a misspelt section would silently skip its diagnostics; a diagnostic hands one back only after it was asked for."
+      "reason": "Command authors pass sections to loadConfigForSections() and requireConfigSections(), where a misspelt section would silently skip its diagnostics. No exported property hands the set out typed: a diagnostic carries its section in the untyped meta.section, which a caller reads by narrowing with isConfigSection()."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "ContractEntryInput",
       "status": "closed",
-      "reason": "The contract entries init asks a target's init contribution to write: a starter in a contract source language, or a Prisma 7 schema to read. Every target writes each kind, so a new kind is made only in a major version."
+      "reason": "A target's init contribution receives it in contractEntry() when it implements that method; init passes prisma7-schema only when the target's config module exports prisma7Schema. A new kind of entry is our own change to init and to every contribution that writes entries, made only in a major version."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1217,12 +1217,6 @@
       "type": "InitProbeResult",
       "status": "input",
       "reason": "A target's init contribution returns it from probe(); the init command reads it, and users do not receive it."
-    },
-    {
-      "package": "@prisma/orm-toolchain",
-      "type": "PlanQuestionVerb",
-      "status": "input",
-      "reason": "The verb an answer gives, which the caller's prompt writes and checkAnswers() reads; a prompt receives the verbs it may answer with in PlanQuestion.verbs."
     },
     {
       "package": "@prisma/orm-toolchain",

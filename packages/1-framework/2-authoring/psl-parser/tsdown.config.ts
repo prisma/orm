@@ -8,5 +8,6 @@ export default defineConfig({
     'src/exports/format.ts',
     'src/exports/interpret.ts',
     'src/exports/test.ts',
+    'src/exports/type-alias-base.ts',
   ],
 });

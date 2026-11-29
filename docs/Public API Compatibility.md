@@ -173,6 +173,15 @@ An exported type that lists the values of something is a set of values: a union 
 
 Which way the values flow decides the kind. A set users receive from us and may switch over is open or closed: error and refusal codes are open, and so is any set an extension can add to.
 
+A set that flows both ways, written by a target, an extension or the application and received by someone outside our packages who may switch over it, is open. The writer loses the compiler's check of its spelling; that is the accepted cost, and we do not export a second, closed type for the writer.
+
+A set users receive is closed, not open, when one of these holds:
+
+- It is complete by construction: no value can be added without changing what the set describes, such as the ways a to-one relation's nullability can contradict itself.
+- It is read from a stored format, such as a migration's change strategy: the format is versioned, and a new value is a new format version.
+- It must match the command-line tool's protocol, such as an error's severity: the protocol's types are closed, and a new value changes both sides.
+- Its values are fixed outside the release, or a new value is our own change that every reader must handle, made only in a major.
+
 The catch-all member of an open set:
 
 - A union of strings gets `(string & {})`, which keeps the named values in editor completion.
@@ -187,7 +196,12 @@ Limits of the object sentinel:
 - It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
 - Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
 
-`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on:
+
+- an entry that names no exported set;
+- an entry that names an open set;
+- two entries for one set;
+- an entry with a key other than `package`, `type`, `status` and `reason`.
 
 ## Recording a break you mean
 

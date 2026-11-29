@@ -19,7 +19,6 @@ import type { GeneratorFunctionRegistry } from '@internal/framework-components/c
 import type { ControlMutationDefaultRegistry } from '@internal/framework-components/control';
 import {
   type Binder,
-  blockOfAliasBase,
   type ContributedTypeAlias,
   contributedTypeAliasOf,
   type DiagnosticSource,
@@ -45,6 +44,7 @@ import {
   mapPslHelperArgs,
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
+import { blockOfAliasBase } from '@internal/psl-parser/type-alias-base';
 import { ifDefined } from '@internal/utils/defined';
 import { isInternalError } from '@internal/utils/internal-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';

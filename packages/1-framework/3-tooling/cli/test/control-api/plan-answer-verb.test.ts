@@ -10,4 +10,11 @@ describe('answerVerbOf', () => {
       { consents: 'allow' },
     ]);
   });
+
+  it.each(['backfill', 'constructor', 'toString'])(
+    'treats the verb %s, which no question of this release asks with, as a bug',
+    (verb) => {
+      expect(() => answerVerbOf(verb)).toThrow(`answerQuestions answered with the verb "${verb}".`);
+    },
+  );
 });

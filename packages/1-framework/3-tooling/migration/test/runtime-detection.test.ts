@@ -46,4 +46,8 @@ describe('shebangLineFor', () => {
   it('emits the deno shebang with run -A', () => {
     expect(shebangLineFor('deno')).toBe('#!/usr/bin/env -S deno run -A');
   });
+
+  it('runs a runtime it has no shebang of its own for by its name', () => {
+    expect(shebangLineFor('workerd')).toBe('#!/usr/bin/env -S workerd');
+  });
 });

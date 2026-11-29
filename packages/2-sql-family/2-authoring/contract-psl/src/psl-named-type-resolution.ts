@@ -21,7 +21,6 @@ import type {
   TypeAlias,
 } from '@internal/psl-parser';
 import {
-  blockOfAliasBase,
   contributedTypeAliasOf,
   diagnosticSource,
   resolveTypeAliases,
@@ -29,6 +28,7 @@ import {
 } from '@internal/psl-parser';
 import { instantiatePslTypeChoice } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
+import { blockOfAliasBase } from '@internal/psl-parser/type-alias-base';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
 import type {
   AuthoredColumnDefault,

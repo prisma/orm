@@ -5023,7 +5023,6 @@
 ./psl-parser: export type abstract class Scope
 ./psl-parser: function assembleAttributeSpecs(contributions: AssembledAuthoringContributions): AssembledAttributeSpecs
 ./psl-parser: function blockAttribute<const Pos extends readonly PositionalParam<unknown, BlockAttributeCtx>[] = readonly [], const Named extends Record<string, Param<unknown, BlockAttributeCtx>> = Record<never, never>>(name: string, config: BlockAttributeConfig<Pos, Named>): AttributeSpec<AttributeOut<Pos, Named>, BlockAttributeCtx>
-./psl-parser: function blockOfAliasBase(aliasName: string, base: Extract<TypeAliasBase, { readonly kind: '%future added value' | 'block'; }>): BlockSymbol
 ./psl-parser: function blockSpecContext(input: { readonly symbols: SymbolTable; readonly dataTypes: DataTypeSupport; }): BlockSpecContext
 ./psl-parser: function blockSpecFactoryOf(descriptor: AuthoringPslBlockDescriptor): BlockSpecFactory
 ./psl-parser: function bool(): BoolArgType<AttributeCtx>

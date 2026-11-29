@@ -238,7 +238,6 @@ export { buildSymbolTable } from '../symbol-table';
 export { isPslIdentifier } from '../tokenizer';
 export type { ContributedTypeAlias, TypeAlias, TypeAliasBase } from '../type-aliases';
 export {
-  blockOfAliasBase,
   contributedTypeAliasOf,
   refuseRepeatedTypeAliasAttributes,
   resolveTypeAliases,

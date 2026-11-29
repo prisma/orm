@@ -48,6 +48,7 @@
     "./syntax": "./dist/syntax.mjs",
     "./test": "./dist/test.mjs",
     "./tokenizer": "./dist/tokenizer.mjs",
+    "./type-alias-base": "./dist/type-alias-base.mjs",
     "./package.json": "./package.json"
   },
   "engines": {
