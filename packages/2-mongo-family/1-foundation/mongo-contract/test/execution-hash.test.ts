@@ -18,13 +18,13 @@ function mongoExecution(overrides?: { readonly field?: string; readonly onUpdate
 }
 
 function hashOf(execution: Record<string, unknown>): string {
-  return computeExecutionHash({ target: 'mongo', targetFamily: 'mongo', execution });
+  return computeExecutionHash({ execution });
 }
 
 describe('computeExecutionHash over a Mongo execution section', () => {
   it('hashes a fixed section to a fixed value', () => {
     expect(hashOf(mongoExecution())).toBe(
-      'f84b1eeee7c7c1c4ceeb98277516a2189072e6c86e21d90d20492b5743f79b65',
+      '695761ab9ffedf9c659c8839c5e2cb8ef9ceedc46a8ec8970d3bc49f82b4e462',
     );
   });
 

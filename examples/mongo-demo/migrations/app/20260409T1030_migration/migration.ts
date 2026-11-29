@@ -1,6 +1,6 @@
 import { createIndex, Migration, MigrationCLI } from '@prisma/orm-mongo/target/migration';
-import type { Contract as End } from '../../snapshots/3055d5ffb87a65023bf2809ae55770f7be848d798989bff1a9613474898dcd95/contract';
-import endContract from '../../snapshots/3055d5ffb87a65023bf2809ae55770f7be848d798989bff1a9613474898dcd95/contract.json' with {
+import type { Contract as End } from '../../snapshots/9aa1a5fe704228da567d38e08c76dff82ac62cea8dfa0d38f7664fd0bbf333d7/contract';
+import endContract from '../../snapshots/9aa1a5fe704228da567d38e08c76dff82ac62cea8dfa0d38f7664fd0bbf333d7/contract.json' with {
   type: 'json',
 };
 

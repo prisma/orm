@@ -16,10 +16,10 @@ import type {
 } from '@internal/mysql/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'05a4f049dd6bd181383e0bf9f8d5213a41064fe51bfcefa7b69b84d3872d431e'>;
+  StorageHashBase<'c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'5212eb1a1220f2d24de13f4efadd4c703f3a1098a5f57e09da0dc26ebb7201d0'>;
+  ProfileHashBase<'cac36eaa236ecaf6ef97f94f55dff4f961c92b9a6f3df109dc84798dedcd37c9'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;

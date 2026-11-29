@@ -18,11 +18,11 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'0788eda86f953a113c1a5fd46d077253cc0317cc8748e5c280d62a5ec501fd9a'>;
+  StorageHashBase<'2c45a9aa752025a07e94d4f021aa3b06a19361bf4839061aedf76c534ebe49c8'>;
 export type ExecutionHash =
-  ExecutionHashBase<'510d7bf4e64d82f2b6e2a84c6491b6b14aadc171643d2b9d69d0e2f1a85148af'>;
+  ExecutionHashBase<'808551bf4a3702571b620e85151da6d9b5839277ba1e52bf7894a830f026f8f4'>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -434,11 +434,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'studentClass';
-                    readonly columns: readonly ['studentId'];
+                    readonly columns: readonly ['classId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'student';
+                    readonly tableName: 'class';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -446,11 +446,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'studentClass';
-                    readonly columns: readonly ['classId'];
+                    readonly columns: readonly ['studentId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'class';
+                    readonly tableName: 'student';
                     readonly columns: readonly ['id'];
                   };
                 },
