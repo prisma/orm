@@ -8,5 +8,315 @@
     "kind": "allowed",
     "lastRelease": "8.0.0-rc.25",
     "reason": "The example no longer lists @prisma/cli-engine and imports prisma/config instead. A user's project keeps its own engine line until it changes this import, as the config-imports-prisma-config upgrade guide says."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 10,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 10,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 11,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 28,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 28,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/fragments.ts",
+    "line": 29,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 201,
+    "code": "TS2344",
+    "message": "Type 'Ordered<Filtered<PostLibrary>>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. Types of property 'after' are incompatible. Type '(id: string) => PostLibrary & HasWhere & HasOrderBy' is not assignable to type '\"Expected: function, Actual: function\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 202,
+    "code": "TS2344",
+    "message": "Type 'Ordered<Filtered<PostLibrary>>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. Types of property 'after' are incompatible. Type '(id: string) => PostLibrary & HasWhere & HasOrderBy' is not assignable to type '\"Expected: function, Actual: function\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 203,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 209,
+    "code": "TS2769",
+    "message": "No overload matches this call. Overload 1 of 2, '(this: HasOrderBy, cursorValues: Partial<Record<\"id\" | \"createdAt\" | \"title\" | \"body\" | \"userId\" | \"priority\" | \"expiresAt\" | \"embedding\" | \"impressionCount\" | \"reachScore\" | \"viewCount\", unknown>>): HasOrderBy', gave the following error. The 'this' context of type 'Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>' is not assignable to method's 'this' of type 'HasOrderBy'. The types of '[TypeState].hasOrderBy' are incompatible between these types. Type 'boolean' is not assignable to type 'true'. Overload 2 of 2, '(this: HasOrderBy & HasNoUniqueFilter, cursorValues: Partial<Record<\"id\" | \"createdAt\" | \"title\" | \"body\" | \"userId\" | \"priority\" | \"expiresAt\" | \"embedding\" | \"impressionCount\" | \"reachScore\" | \"viewCount\", unknown>>): HasOrderBy', gave the following error. The 'this' context of type 'Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>' is not assignable to method's 'this' of type 'HasOrderBy & HasNoUniqueFilter'. Type 'Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>' is not assignable to type 'HasOrderBy'. The types of '[TypeState].hasOrderBy' are incompatible between these types. Type 'boolean' is not assignable to type 'true'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 210,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>' is not assignable to method's 'this' of type 'HasWhere & HasNoUniqueFilter'. Type 'Collection<Contract, \"Post\", DefaultModelRow<Contract, \"Post\", \"public\">, WithNsId<DefaultCollectionTypeState, \"public\">>' is not assignable to type 'HasWhere'. The types of '[TypeState].hasWhere' are incompatible between these types. Type 'boolean' is not assignable to type 'true'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 236,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, NoCollectionClasses>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 36,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 43,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, NoCollectionClasses>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 43,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 44,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 48,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, NoCollectionClasses>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 48,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 72,
+    "code": "TS2344",
+    "message": "Type 'Filtered<UserCollection>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ kind: \"admin\" | \"user\"; email: string; id: string; displayName: string; createdAt: { ...; }; address: { ...; } | null; }>> | null>; ... 57 more ...; _row?: { ...; }...'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 73,
+    "code": "TS2344",
+    "message": "Type 'Filtered<PostCollection>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 76,
+    "code": "TS2684",
+    "message": "The 'this' context of type 'PostCollection' is not assignable to method's 'this' of type 'HasWhere & HasNoUniqueFilter'. Type 'PostCollection' is not assignable to type 'HasWhere'. The types of '[TypeState].hasWhere' are incompatible between these types. Type 'boolean' is not assignable to type 'true'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 80,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 85,
+    "code": "TS2344",
+    "message": "Type 'Filtered<PostCollection>' does not satisfy the constraint '{ delete: <Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: numbe...'. The types of 'ctx.context.contract.domain.namespaces.public.models.User.relations.posts.on.targetFields[unscopables]' are incompatible between these types. Type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' is not assignable to type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties. Property 'toString' is optional in type '{ readonly [x: number]: boolean | undefined; readonly length?: boolean; toString?: boolean; toLocaleString?: boolean; concat?: boolean; join?: boolean; slice?: boolean; indexOf?: boolean; lastIndexOf?: boolean; ... 17 more ...; readonly [Symbol.unscopables]?: boolean; }' but required in type '{ [x: number]: boolean | undefined; toString: boolean | undefined; toLocaleString: boolean | undefined; [iterator]?: boolean; length?: boolean; [unscopables]?: boolean; ... 20 more ...; flat?: boolean; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 87,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 89,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 89,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 90,
+    "code": "TS7006",
+    "message": "Parameter 'r' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 93,
+    "code": "TS2339",
+    "message": "Property 'fragment' does not exist on type 'OrmClient<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 95,
+    "code": "TS7006",
+    "message": "Parameter 'rows' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fragments.types.test-d.ts",
+    "line": 97,
+    "code": "TS2578",
+    "message": "Unused '@ts-expect-error' directive.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
   }
 ]
