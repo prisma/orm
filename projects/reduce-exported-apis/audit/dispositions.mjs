@@ -121,6 +121,11 @@ export const facadeOverrides = {
     [/^family-contract$/, 'keep', `${stored}: a migration snapshot’s \`contract.d.ts\``],
   ],
   '@prisma/orm-sqlite': [
+    [
+      /^adapter\/codec-types$/,
+      'keep',
+      `${stored}: every SQLite \`contract.d.ts\` from rc.1 to rc.24 imports it, and a migration snapshot copies that import; no such snapshot is committed here, so the census cannot see it`,
+    ],
     [/^(components\/control|schema-ir\/types|target\/data-types)$/, 'remove', harness],
   ],
 };
