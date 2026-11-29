@@ -2,9 +2,9 @@
 
 ## The `prisma` CLI can write an older file format than the project's packages, with no warning
 
-Found 2026-11-29 while building the new repository. `prisma@8.0.0-rc.36` depends on its own exact `@prisma/orm-toolchain` and `@prisma/orm-framework` and runs its commands from that copy. In a project whose ORM packages are a different release candidate or development build, `prisma contract emit` and the migration commands write files in the toolchain copy's format: it wrote `"schemaVersion": "1"` where the project's packages expect `"formatVersion": 1`. All of these are release 8.0, so a check that compares only the major and minor (the rule the maturity project proposes for the tool) would not catch it.
+Found 2026-11-29 while building the new repository. `prisma@8.0.0-rc.36` depends on its own exact `@prisma/orm-toolchain` and `@prisma/orm-framework` and runs its commands from that copy. In a project whose ORM packages are a different release candidate or development build, `prisma contract emit` and the migration commands write files in the toolchain copy's format: it wrote `"schemaVersion": "1"` where the project's packages expect `"formatVersion": 1`. All of these are release 8.0, so a check that compares only the major and minor (the check ADR 329 records for the tool) would not catch it.
 
-ADR 329 already records that the tool carries its own copy, and the maturity project proposes the tool's version rules as their own project. This belongs there: the tool's check has to cover a stored-format difference within one minor, not only a different minor. Until then, the new repository overrides the CLI's two dependencies (see slice 2 and 3 in [plan.md](plan.md)).
+ADR 329 already records that the tool carries its own copy, and the tool's check that it is on the same minor as the application's packages is decided there. This belongs there: the tool's check has to cover a stored-format difference within one minor, not only a different minor. Until then, the new repository overrides the CLI's two dependencies (see slice 2 and 3 in [plan.md](plan.md)).
 
 ## The deep entrypoints an outside extension relies on
 
@@ -33,4 +33,12 @@ Found in the same review. The rule's preferred case, a PSL contract in `src/cont
 ## The ORM's publish job can be run from any branch
 
 Found 2026-11-29 in the review of the new repository's publish workflow, which had the same exposure and was fixed there. The ORM's `.github/workflows/publish.yml` gives `id-token: write` to a job that a hand dispatch can run from any branch, and it builds that branch's code; the check that a real publish runs only from `main` lives in files the branch controls, and the npm trusted publisher names no GitHub environment. The fix: a publish job in a GitHub environment that only `main` may deploy to, named in each package's npm trusted publisher, publishing tarballs packed in an earlier job without the identity. File it as a ticket.
+
+## Schemas from another copy of arktype that our packages build into their own
+
+Found 2026-11-29 in the arktype review. The SQL migration operation reader builds the target's operation-details schema into the family's own arktype schema, and Mongo builds contributed fragments into this copy's `type({...})`. Standard Schema cannot read a schema that has been composed into another, so those still need one copy. No extension outside this repository reaches them today.
+
+## The framework's check of data-type parameters depends on one copy of arktype
+
+Found the same day. `dataTypeParamsProblem` in `packages/1-framework/1-core/framework-components/src/shared/data-type.ts` tests its result with `instanceof`, and `DataType.params` is typed as this repository's arktype `Type`. With a parameter schema from another copy, refused parameters pass: `renderSqlTypeName(bit, { length: 0 })` returns `bit(0)`, so they reach a migration's DDL. Changing it changes the framework domain, which waits for Will's decision; the proposed change is in the arktype pull request's description.
 
