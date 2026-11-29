@@ -66,6 +66,8 @@ Each slice is one pull request.
 
 ## Other work nearby
 
+- 46 migration snapshot files stored in the examples (44 under `examples/prisma-8-demo/fixtures/`, one under `examples/prisma-8-demo/migrations/snapshots/`, one in `examples/prisma-8-postgis-demo`) import `@prisma/orm-postgres/adapter/operation-types`, which no release since rc.12 publishes, and nothing fails. Stored files must keep compiling, so either those snapshots are regenerated or a test type-checks every stored snapshot against the build. Found by slice 2's reviews; it predates this project.
+
 - The capabilities session is renaming `capabilities` to `requiredCapabilities` in `contract.json`, and the own-tables session is renaming the marker to signatures across exported names. Each slice checks with them before it changes an export they change.
 - Slices 2 and 3 both edit `shells.ts`, so they go one after the other.
 - A PSL contract with a default control policy needs `prismaContract` from the SQL family and `postgresCreateNamespace` from the PostgreSQL target, so its config names two platform packages, which application code otherwise never does. An option on the facade's `defineConfig` for the policy would remove both; it belongs with the work on database change policies.
