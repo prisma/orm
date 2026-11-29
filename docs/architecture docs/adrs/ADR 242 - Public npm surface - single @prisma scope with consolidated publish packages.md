@@ -2,7 +2,7 @@
 
 > **Partially superseded by the S5 CLI cutover (2026-08).** The `prisma-next` bin distribution described below is retired: the bin-only shim package is deleted, the facades declare no launcher bins, and `@prisma/orm-toolchain` publishes the `orm` command family (`@prisma/orm-toolchain/cli`) with no bin. The user-facing command is the unified `prisma` binary of `@prisma/cli` (the prisma-cli repository), which mounts the family. The package split and facade structure below stand.
 
-> **Partially superseded by [ADR 324](ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md) (2026-11).** The emitter no longer picks an import root by reading the application's manifest, and a decomposed install is no longer read from it. The config names the modules generated files import from, and the facade puts them there. The statement under "Who each package is for" that "nothing configures this", and the sentence under "Decomposing a facade" that "the emitter reads that from the manifest", describe the earlier mechanism. The rule that generated code imports only from packages the application depends on directly stands.
+> **Partially superseded by [ADR 324](ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md) (2026-11).** The emitter no longer picks an import root by reading the application's manifest, and a decomposed install is no longer read from it. The config names the modules generated files import from, and the facade puts them there; "Who each package is for" now says so. The sentence under "Decomposing a facade" that "the emitter reads that from the manifest" describes the earlier mechanism. The rule that generated code imports only from packages the application depends on directly stands.
 
 > **Amended (2026-11): library integrations.** Prisma also publishes packages that connect an outside library to an application's Prisma 8 client. Such a package is named `@prisma/orm-<library>`, after the library and with no word for the kind of package: `@prisma/orm-better-auth`. An application installs one beside its facade, as it does an extension pack. A package of this kind that someone else publishes follows [ADR 308](ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md).
 
@@ -47,36 +47,40 @@ Every published package lives under the single `@prisma` scope. Every other work
 
 ## What an application depends on
 
-One facade, the platform packages that facade names as peer dependencies, and whatever extension packs and library integrations it installs. `prisma orm init` writes those lines. The application declares the platform packages so that it holds one copy of each; its code imports only from the facade and the extensions.
+One facade, the platform packages that facade names as peer dependencies, and whatever extension packs and library integrations it installs. `prisma orm init` writes those lines. The application declares the platform packages so that it holds one copy of each; its code imports from the facade and the extensions. The one exception is under "Who each package is for" below.
 
-That works only if the facade has a name for everything an application reaches, so it republishes each of them as one of its own entrypoints:
+That works only if the facade has a name for everything an application reaches, so it republishes each of them as one of its own entrypoints. Each such entrypoint re-exports the platform package that owns the module, and never copies it: the identity rule under "Why entrypoints, not bundles" governs the facade exactly as it governs a platform package.
 
 | What the application reaches for | PostgreSQL facade entrypoint |
 |---|---|
-| its own wiring: client, config, contract builder, control client, serverless and static clients, `init`, the target and family packs | `@prisma/orm-postgres/{runtime,config,contract-builder,control,serverless,static,init,target,family}` |
+| the facade's own code: the client (`runtime`, `serverless`, `static`), `config`, `contract-builder`, the assembled control client (`control`), the project setup `init` runs (`init`), the target's and family's descriptors that a config names (`target`, `family`), and the helper a scaffolded migration file imports (`migration`) | `@prisma/orm-postgres/{runtime,serverless,static,config,contract-builder,control,init,target,family,migration}` |
 | the types a generated `contract.d.ts` imports | `.../contract-types` |
-| the types files written by earlier releases import | `.../{contract/types,family-contract/types,target/codec-types,target/operation-types}` |
-| the modules generated migration files import | `.../{migration,target/migration,family/control,target/planner-target-details}` |
-| the family's runtime and query surfaces | `.../{family-runtime,orm-client,builder/runtime,builder/types,components/runtime}` |
-| column types, codec ids, full-text search and the contract serializer | `.../{adapter/column-types,target/codec-ids,target/full-text,target/runtime}` |
+| the types that files written by earlier releases import | `.../{contract/types,family-contract/types,target/codec-types,target/operation-types}` |
+| the modules generated migration files import | `.../{target/migration,family/control,target/planner-target-details}` |
+| the runtime and query surfaces of the SQL family and the framework | `.../{family-runtime,orm-client,builder/runtime,builder/types,components/runtime}` |
+| column types, codec ids, full-text search, and the target's runtime descriptor | `.../{adapter/column-types,target/codec-ids,target/full-text,target/runtime}` |
 | the on-disk migration format and the Vite plugin | `.../{migration-tools/aggregate,migration-tools/hash,migration-tools/io,migration-tools/spaces,vite-plugin-contract-emit}` |
 
-That is the whole list for PostgreSQL. Each other facade publishes the paths of these kinds that its database has, so the lists differ: the MariaDB facade has no `init`, `serverless`, `target` or `family` of its own, and the MongoDB facade has no `builder` or `orm-client`. Two kinds of path appear only on other facades. The SQLite, MySQL and MariaDB facades keep `adapter/codec-types`, because `contract.d.ts` files their earlier releases wrote import it. The MongoDB facade keeps its own query modules (`bson`, `orm`, `query-builder`, `query-ast/execution`, `value`) and the `family-contract` root. Each facade's full list is the `exports` field of its `package.json`.
+That is the whole list for PostgreSQL. Each other facade publishes only those of these entrypoints that its database has: for example, only PostgreSQL has `serverless` and `target/full-text`, and the MariaDB facade has no `init`. A few entrypoints exist only on other facades:
 
-Each path outside the facade's own code is a re-export of the platform package that owns the module, never a copy — the identity rule below governs the facade exactly as it governs a platform shell. Where the facade's own wiring already owns a name, the republished surface takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
+| Facade | Also publishes |
+|---|---|
+| `@prisma/orm-sqlite`, `@prisma/orm-mariadb` | `adapter/codec-types`, which `contract.d.ts` files from earlier releases import |
+| `@prisma/orm-mysql` | `adapter/codec-types`, for the same reason, and `define-contract` |
+| `@prisma/orm-mongo` | its own query modules (`bson`, `orm`, `query-builder`, `query-ast/execution`, `value`) and the `family-contract` root |
 
-The facade republishes single subpaths, never a whole platform package, because every path it publishes is promised until the next major version. The list is what applications, generated files and the user documentation import, and no more. The general helpers (`@prisma/orm-framework/utils`), the drivers, and the parts of a control stack (the target's, adapter's and driver's `control`) stay out: an application does not need Prisma for a cast, a facade wires its own driver, and the facade's `control` gives the assembled control client. Extension packs and migration-tooling harnesses build against the platform packages anyway.
+Each facade's full list is the `exports` field of its `package.json`. Where the facade's own code already owns a name, a republished entrypoint takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
 
-The facade's own `/migration` entrypoint in the table above is not that surface. It is the facade's own wiring — the small helper a scaffolded migration file imports — and it does not republish the toolchain's migration tooling.
-
-The `prisma-next` command arrives the same way. A package manager puts only a package's *direct* dependencies on `PATH`, so the toolchain's bin is not runnable from an install that reaches the toolchain transitively. Each facade therefore declares its own `prisma-next` bin: a one-line launcher that runs the toolchain's single published copy of the program.
+The facade republishes single entrypoints, never a whole platform package, because every path it publishes is promised until the next major version. The list is what applications, generated files and the user documentation import, and no more. The general helpers (`@prisma/orm-framework/utils`), the drivers, and the parts of a control stack (the target's, adapter's and driver's `control`) stay out: an application does not need Prisma for a cast, a facade wires its own driver, and the facade's `control` gives the assembled control client. Extension packs, and tests that drive the migration planner or runner by hand, build against the platform packages.
 
 ## Who each package is for
 
 The package boundary states the audience, so "is this public API?" needs no documentation lookup:
 
-- **App developers** import from the facades and the extensions, and run the `prisma-next` bin. Nothing else appears in application code or in a tutorial's code, with one exception: a PSL contract with a default control policy is built with `prismaContract` from `@prisma/orm-family-sql` and `postgresCreateNamespace` from `@prisma/orm-target-postgres`, because the facade's `defineConfig` has no option for the policy. Application code that reaches further into the platform, such as a codec lookup built by hand, is extension code and imports the platform package, as an extension author does. An application's `package.json` also declares the platform packages its facade names, which `init` writes.
-- **Generated code** imports only from packages the application directly depends on — never from transitive dependencies, which strict package managers refuse to resolve and which the application has no version contract with. The facade re-exports the contract surfaces as its own entrypoints (a generated `contract.d.ts` imports `@prisma/orm-postgres/contract-types`), and the emitter picks the import root by reading the application's own manifest: a project that depends on a facade is emitted against that facade, one that depends on the platform packages is emitted against those, and one that depends on neither keeps the names it already had. Nothing configures this, because the manifest already states it and a separate setting could only disagree with what is installed.
+- **App developers** import from the facades and the extensions, and run the `prisma` command. Nothing else appears in application code or in a tutorial's code, with one exception. A PSL contract that sets a default control policy, which says whether Prisma manages a contract's tables by default, is built with `prismaContract` from `@prisma/orm-family-sql` and `postgresCreateNamespace` from `@prisma/orm-target-postgres`, because the facade's `defineConfig` has no option for the policy.
+- **Code inside an application that reaches further into the platform,** such as a codec lookup built by hand, is extension code, wherever it lives. It imports the platform package, as an extension author does.
+- **An application's `package.json`** declares the platform packages its facade names, which `init` writes.
+- **Generated code** imports only from packages the application directly depends on — never from transitive dependencies, which strict package managers refuse to resolve and which the application has no version contract with. The facade's `defineConfig` names the modules generated files import, and the facade republishes them as its own entrypoints: a generated `contract.d.ts` imports `@prisma/orm-postgres/contract-types` ([ADR 324](ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md)).
 - **Extension authors** build against the platform packages (`orm-framework`, the families, the target packages), and name each of them as a peer dependency. So do decomposed installs. Applications reach the same modules through their facade's entrypoints, and the application's own declarations are the only copy, so the extension and the application share one copy of each ([ADR 329](ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)). One extension of ours builds on a facade instead: `@prisma/orm-extension-supabase` wraps the client the PostgreSQL facade builds, so it names `@prisma/orm-postgres` as a peer and imports the parts of that client it reuses from the facade, under names that carry the Early Access level, such as `ea_buildPostgresQueryMembers`. It is the only such extension.
 - **Nobody** installs a private workspace package; they are not on npm.
 
@@ -201,7 +205,7 @@ Publishing the platform/internal packages under a separate scope was attractive 
 
 The underlying itch — too many packages of unclear audience in one scope — is solved better by shrinking and structuring the published set, which this ADR does. Defensively registering the `@prisma-orm` org and leaving it empty is still worthwhile.
 
-### Letting an application name the platform packages too
+### Letting application code import the platform packages
 
 The facade would carry only its own wiring, and an application would install `@prisma/orm-family-sql` or `@prisma/orm-toolchain` alongside it whenever it needed the ORM client, the SQL builder, or migration tooling. Nothing would have to be republished, and the facade would stay genuinely thin.
 
