@@ -65,17 +65,11 @@ export interface ShellReexportMapping {
   /** Entrypoint namespace inside this shell that forwards to it. */
   readonly entry: string;
   /**
-   * Whether `<entry>` itself forwards the package as a whole. Set false when
-   * the shell's own code already owns that name and only the subpaths
-   * `<entry>/x` should forward. Defaults to true.
-   */
-  readonly root?: boolean;
-  /**
    * The subpaths of `package` this entry forwards, without the `./` prefix;
-   * `'.'` names the package's root export. Omitted forwards every subpath the
-   * package exports.
+   * `'.'` names the package's root export, published as `<entry>` itself.
+   * Every forwarded path is promised for a major version, so each is listed.
    */
-  readonly subpaths?: readonly string[];
+  readonly subpaths: readonly string[];
 }
 
 export interface ShellDefinition {
@@ -165,8 +159,8 @@ const COMMON_FACADE_REEXPORTS: readonly ShellReexportMapping[] = [
  *
  * `family-contract` and `family-runtime` take a qualified name because the
  * facade's own `contract` and `runtime` are different modules. `target` and
- * `familyPack` never forward their root, so that a facade which publishes its
- * own `./target` or `./family` pack keeps that name for its own module.
+ * `familyPack` list no `'.'`, so that a facade which publishes its own
+ * `./target` or `./family` pack keeps that name for its own module.
  *
  * No driver is forwarded. A facade wires its own driver, and code that builds
  * a control stack by hand is an extension author's, who imports the target
@@ -186,8 +180,8 @@ function facadeReexports(options: {
   return [
     ...COMMON_FACADE_REEXPORTS,
     { package: options.family, entry: 'family-contract', subpaths: options.familySubpaths },
-    { package: options.familyPack, entry: 'family', root: false, subpaths: ['control'] },
-    { package: options.target, entry: 'target', root: false, subpaths: options.targetSubpaths },
+    { package: options.familyPack, entry: 'family', subpaths: ['control'] },
+    { package: options.target, entry: 'target', subpaths: options.targetSubpaths },
     ...(options.adapterSubpaths.length === 0
       ? []
       : [{ package: options.adapter, entry: 'adapter', subpaths: options.adapterSubpaths }]),
@@ -679,6 +673,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
         { dir: 'packages/3-targets/sqlite/9-facade', name: '@internal/sqlite', entry: '' },
       ],
       copy: ['packages/3-targets/sqlite/9-facade/dist/*.md'],
+      // Migration snapshots that earlier releases wrote import `adapter/codec-types`.
       reexports: facadeReexports({
         ...SQL_FAMILY,
         target: '@internal/target-sqlite',
@@ -690,7 +685,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           'runtime',
         ],
         adapter: '@internal/adapter-sqlite',
-        adapterSubpaths: ['column-types'],
+        adapterSubpaths: ['codec-types', 'column-types'],
       }),
     },
   ],

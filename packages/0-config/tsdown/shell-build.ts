@@ -173,31 +173,21 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
         `${shellName} re-exports ${mapping.package}, which it already publishes directly`,
       );
     }
-    const hasSourceRootExport = Object.hasOwn(source.exports, '.');
-    if (mapping.root !== false && mapping.subpaths === undefined && !hasSourceRootExport) {
-      // No root export upstream: forward the sibling shell's synthesized
-      // package-level aggregate, which carries no default export.
-      const entryFile = addEntry(mapping.entry, `${mapping.entry}.ts`);
-      writeFileSync(entryFile, `export * from '${mapping.package}';\n`);
-    }
     const forwarded = mapping.subpaths;
-    if (forwarded !== undefined) {
-      const available = new Set(
-        Object.keys(source.exports)
-          .filter((subpath) => subpath === '.' || subpath.startsWith('./'))
-          .map(publishedSubpathName),
+    const available = new Set(
+      Object.keys(source.exports)
+        .filter((subpath) => subpath === '.' || subpath.startsWith('./'))
+        .map(publishedSubpathName),
+    );
+    const missing = forwarded.filter((subpath) => !available.has(subpath));
+    if (missing.length > 0) {
+      throw new ShellConfigError(
+        `${shellName} forwards ${mapping.package} subpath(s) ${missing.join(', ')}, which that package does not export`,
       );
-      const missing = forwarded.filter((subpath) => !available.has(subpath));
-      if (missing.length > 0) {
-        throw new ShellConfigError(
-          `${shellName} forwards ${mapping.package} subpath(s) ${missing.join(', ')}, which that package does not export`,
-        );
-      }
     }
     for (const [subpath, value] of Object.entries(source.exports)) {
       if (subpath === './package.json') continue;
-      if (subpath === '.' && mapping.root === false) continue;
-      if (forwarded !== undefined && !forwarded.includes(publishedSubpathName(subpath))) continue;
+      if (!forwarded.includes(publishedSubpathName(subpath))) continue;
       if (excludedSubpaths.some((pattern) => pattern.test(subpath))) continue;
       const distFile = resolveExportTarget(value);
       if (distFile === undefined) {
