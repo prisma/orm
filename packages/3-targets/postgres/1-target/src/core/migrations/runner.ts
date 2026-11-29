@@ -120,7 +120,7 @@ interface PlanPosition {
  * runs: connection exceptions, transaction rollbacks, resources, operator intervention, system and
  * internal errors.
  */
-const NOT_THE_STEPS_SQL = ['08', '40', '53', '55', '57', '58', 'XX'];
+const NOT_THE_STEPS_SQL = ['08', '40', '53', '57', '58', 'XX'];
 
 /**
  * The type change a failed step carries out. For the database's cast, a data exception (class 22)
@@ -342,6 +342,9 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       await this.commitTransaction(driver);
     } catch (error) {
       await this.rollbackAfterFailure(driver);
+      if (SqlQueryError.is(error) && error.sqlState === LOCK_NOT_AVAILABLE) {
+        return notOk(withDatabaseUnchanged(lockTimeoutFailure(error).failure, true));
+      }
       throw error;
     }
     return result;

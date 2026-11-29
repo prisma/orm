@@ -7,10 +7,12 @@ import { expectNoMarkerOrLedgerWrites } from '../utils/dbAssertions';
 import {
   bootstrapPostgresControlTables,
   contract,
+  controlAdapter,
   createDriver,
   createFailingPlan,
   createMigrationPlan,
   createTestDatabase,
+  emptySchema,
   familyInstance,
   frameworkComponents,
   type PostgresControlDriver,
@@ -552,6 +554,59 @@ describe('PostgresMigrationRunner - Error Scenarios', { concurrent: false }, () 
       expect(failure.code).toBe('MIGRATION.LOCK_TIMEOUT');
       expect(failure.meta).toMatchObject({ sqlState: '55P03', databaseUnchanged: true });
       expect(failure.why).toMatch(/retry the migration/i);
+    });
+
+    it('normalizes a lock timeout raised by COMMIT', { timeout: testTimeout }, async () => {
+      const commitErrorDriver: PostgresControlDriver = Object.create(driver!, {
+        query: {
+          value: async (sql: string, params?: readonly unknown[]) => {
+            if (sql === 'COMMIT') {
+              throw new SqlQueryError('canceling statement due to lock timeout', {
+                sqlState: '55P03',
+              });
+            }
+            return driver!.query(sql, params);
+          },
+        },
+      });
+      const planResult = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
+        contract,
+        schema: emptySchema,
+        policy: INIT_ADDITIVE_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (planResult.kind !== 'success') throw new Error('expected planner success');
+
+      const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
+        driver: commitErrorDriver,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan: planResult.plan,
+            migrationEdges: synthEdges(planResult.plan),
+            driver: commitErrorDriver,
+            destinationContract: contract,
+            policy: INIT_ADDITIVE_POLICY,
+            frameworkComponents,
+          },
+        ],
+      });
+
+      expect(result.ok).toBe(false);
+      expect(result.assertNotOk()).toMatchObject({
+        code: 'MIGRATION.LOCK_TIMEOUT',
+        meta: { sqlState: '55P03' },
+      });
+      await expectNoMarkerOrLedgerWrites(driver!);
+      const tableRow = await driver!.query<{ exists: boolean }>(
+        `select to_regclass('public."user"') is not null as exists`,
+      );
+      expect(tableRow.rows[0]?.exists).toBe(false);
     });
 
     it('includes constraint violation metadata when SQL fails with constraint error', {
