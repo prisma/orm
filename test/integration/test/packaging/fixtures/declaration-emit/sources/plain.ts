@@ -1,5 +1,6 @@
 import {
   defineContract,
+  now,
   postgres18,
   postgresDriver,
   rel,
@@ -12,6 +13,7 @@ export const plain = defineContract(
       fields: {
         id: field.column(type.Char(36)).id().onCreate(gen.uuid()),
         email: field.column(type.String()),
+        createdAt: field.column(type.DateTime()).default(now()).onCreate(gen.now()),
       },
     });
     const Post = model('Post', {

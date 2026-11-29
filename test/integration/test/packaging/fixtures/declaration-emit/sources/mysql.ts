@@ -1,10 +1,11 @@
-import { autoincrement, defineContract, rel } from '@prisma/orm-mysql/contract-builder';
+import { autoincrement, defineContract, now, rel } from '@prisma/orm-mysql/contract-builder';
 
-export const mysql = defineContract({}, ({ field, model, type }) => {
+export const mysql = defineContract({}, ({ field, gen, model, type }) => {
   const User = model('User', {
     fields: {
       id: field.column(type.Int()).id().default(autoincrement()),
       email: field.column(type.String()).unique(),
+      createdAt: field.column(type.DateTime()).default(now()).onCreate(gen.now()),
     },
   });
   const Post = model('Post', {
