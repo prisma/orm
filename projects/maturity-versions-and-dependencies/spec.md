@@ -97,7 +97,7 @@ Decided on 2026-11-24:
 | GA | `@prisma/orm-postgres`, and what it depends on: `orm-framework`, `orm-toolchain`, `orm-family-sql`, `orm-target-postgres`. `orm-extension-pgvector`, `orm-extension-postgis`, `orm-postgres-contrib` (citext), `orm-extension-arktype-json`, `orm-extension-middleware-cache`, `orm-better-auth` |
 | Preview | none |
 | Early Access | `orm-mongo`, `orm-family-mongo`, `orm-target-mongo`, `orm-extension-supabase`, `orm-mysql`, `orm-target-mysql`, `orm-mariadb`, `orm-target-mariadb`, `orm-sqlite`, `orm-target-sqlite` |
-| Numbered `0.x` | `orm-extension-paradedb`, until it is removed from this repository |
+| Not published | `orm-extension-paradedb` |
 
 The cache middleware and the Better Auth integration were not named in that decision. On 2026-11-25 the operator put both at GA with the rest of the release, or at Release Candidate if either is found not ready before release `8.0`.
 

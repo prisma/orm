@@ -15,6 +15,7 @@ import { publicShells, type ShellName } from '@internal/publish-surface/shells';
 import { installShells, type PackedShell, packShell } from '@repo/tsdown/shell-testkit';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { writePrismaStandin } from '../utils/prisma-standin';
 import { generatedImportProblems, importedModules } from './generated-imports';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
@@ -23,11 +24,6 @@ const workspaceVersion = (
   JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as { version: string }
 ).version;
 const typescriptVersion = ts.version;
-const cliEngineVersion = (
-  JSON.parse(
-    readFileSync(join(repoRoot, 'packages/9-public/@prisma/orm-toolchain/package.json'), 'utf8'),
-  ) as { peerDependencies: Record<string, string> }
-).peerDependencies['@prisma/cli-engine'];
 
 const STANDIN = 'prisma-orm-standin';
 const TYPES_MODULE = `${STANDIN}/contract-types`;
@@ -138,7 +134,7 @@ function createInitApplication(dir: string, packed: readonly PackedShell[]): App
   installShells(dir, packed, {
     direct: [STANDIN, TOOLCHAIN, FRAMEWORK],
     registryDependencies: {
-      '@prisma/cli-engine': cliEngineVersion ?? '',
+      prisma: writePrismaStandin(dir),
       typescript: typescriptVersion,
       ...INIT_INSTALLS,
     },
@@ -171,7 +167,7 @@ function createApplication(
     ...(options.withExtension ? [EXTENSION, TARGET, '@prisma/orm-family-sql'] : []),
   ];
   const fromRegistry = {
-    '@prisma/cli-engine': cliEngineVersion ?? '',
+    prisma: writePrismaStandin(dir),
     typescript: typescriptVersion,
   };
   installShells(dir, packed, { direct: fromTarballs, registryDependencies: fromRegistry });
@@ -181,7 +177,7 @@ function createApplication(
     : '';
   writeFileSync(
     join(dir, 'prisma.config.ts'),
-    `import { definePrismaConfig } from '@prisma/cli-engine';
+    `import { definePrismaConfig } from 'prisma/config';
 import { defineConfig } from '${STANDIN}/config';
 ${extensionImport}
 export default definePrismaConfig({
@@ -345,14 +341,7 @@ describe('a facade under a name the CLI has never heard of', () => {
 
   it('is installed from its own tarball and is the only facade the application declares', () => {
     expect([...app.directDependencies].sort()).toEqual(
-      [
-        STANDIN,
-        TOOLCHAIN,
-        FRAMEWORK,
-        '@prisma/cli-engine',
-        'typescript',
-        ...Object.keys(INIT_INSTALLS),
-      ].sort(),
+      [STANDIN, TOOLCHAIN, FRAMEWORK, 'prisma', 'typescript', ...Object.keys(INIT_INSTALLS)].sort(),
     );
   });
 

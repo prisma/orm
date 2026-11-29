@@ -52,7 +52,7 @@ beforeAll(async () => {
   // the full pipeline; write a `.mjs` fixture that satisfies the
   // canonical validator so the happy-path assertions on those fields
   // stay end-to-end.
-  writeFileSync(join(projectDir, 'prisma.config.mjs'), validConfigSource(['pgvector', 'paradedb']));
+  writeFileSync(join(projectDir, 'prisma.config.mjs'), validConfigSource(['pgvector', 'postgis']));
 }, timeouts.spinUpPpgDev);
 
 beforeEach(async () => {
@@ -195,7 +195,7 @@ describe('cli-telemetry end-to-end via telemetry backend', () => {
     expect(row?.command).toBe('migration new');
     expect(row?.flags).toEqual(['name', 'dry-run']);
     expect(row?.databaseTarget).toBe('postgres');
-    expect(row?.extensions).toEqual(['pgvector', 'paradedb']);
+    expect(row?.extensions).toEqual(['pgvector', 'postgis']);
     expect(typeof row?.runtimeName).toBe('string');
     expect(typeof row?.runtimeVersion).toBe('string');
     expect(typeof row?.os).toBe('string');
@@ -215,11 +215,11 @@ describe('cli-telemetry end-to-end via telemetry backend', () => {
     // the `finally` so the rest of the suite keeps seeing the default.
     const configPath = join(projectDir, 'prisma.config.mjs');
     const previous = readFileSync(configPath, 'utf-8');
-    writeFileSync(configPath, validConfigSource(['pgvector', 'paradedb', 'myorg-custom-ext']));
+    writeFileSync(configPath, validConfigSource(['pgvector', 'postgis', 'myorg-custom-ext']));
     try {
       await spawnSenderDirect(buildPayload());
       const [row] = await harness.awaitRows(1);
-      expect(row?.extensions).toEqual(['pgvector', 'paradedb', 'myorg-custom-ext']);
+      expect(row?.extensions).toEqual(['pgvector', 'postgis', 'myorg-custom-ext']);
     } finally {
       writeFileSync(configPath, previous);
     }

@@ -4,7 +4,7 @@ Source: `packages/client/tests/functional/extensions/extends.ts`
 
 Every test in this file exercises the Prisma Client `$extends({...})` extension mechanism.
 Prisma 8 has no `$extends` client-extension surface at all — the `packages/3-extensions/`
-directory in this repo refers to PostgreSQL database extensions (pgvector, ParadeDB, PostGIS,
+directory in this repo refers to PostgreSQL database extensions (pgvector, PostGIS, citext,
 Supabase), not client-level extensions. Confirmed by grepping `packages/` for `$extends`,
 `getExtensionContext`, `defineExtension`, `$parent`, `customDataProxyFetch` (zero hits outside
 node_modules/dist). The subject of each test IS the extension mechanism itself, so there is no

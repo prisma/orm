@@ -23,7 +23,7 @@ import {
 /** The import block of the config the quick reference shows, as `init` writes it around `entry`. */
 function configImports(entry: ContractEntryNode): string {
   return renderImports([
-    { moduleSpecifier: '@prisma/cli-engine', symbol: 'definePrismaConfig' },
+    { moduleSpecifier: 'prisma/config', symbol: 'definePrismaConfig' },
     { moduleSpecifier: configModule, symbol: 'defineConfig', alias: 'ormConfig' },
     ...entry.importRequirements(),
   ]);

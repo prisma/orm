@@ -1,5 +1,6 @@
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -50,6 +51,21 @@ function linkAllBut(from: string, to: string, except: string): void {
   for (const entry of readdirSync(from)) {
     if (entry !== except) symlinkSync(join(from, entry), join(to, entry));
   }
+}
+
+/** A tree in `scratch` that links everything of the repository except copies of the published manifests, which it returns the folder of. */
+function copyPublishedManifests(scratch: string): string {
+  linkAllBut(repoRoot, scratch, 'packages');
+  linkAllBut(join(repoRoot, 'packages'), join(scratch, 'packages'), '9-public');
+  linkAllBut(join(repoRoot, 'packages/9-public'), join(scratch, 'packages/9-public'), '@prisma');
+  const published = join(scratch, 'packages/9-public/@prisma');
+  for (const dir of readdirSync(join(repoRoot, 'packages/9-public/@prisma'))) {
+    const manifest = join(repoRoot, 'packages/9-public/@prisma', dir, 'package.json');
+    if (!existsSync(manifest)) continue;
+    mkdirSync(join(published, dir), { recursive: true });
+    cpSync(manifest, join(published, dir, 'package.json'));
+  }
+  return published;
 }
 
 function validate(manifest: Manifest): () => void {
@@ -166,21 +182,7 @@ describe('the shell build checks a shell manifest against its bundle', () => {
   it('names the pair and their levels when a package names one of ours at a lower level', () => {
     const scratch = mkdtempSync(join(tmpdir(), 'shell-manifest-levels-'));
     try {
-      linkAllBut(repoRoot, scratch, 'packages');
-      linkAllBut(join(repoRoot, 'packages'), join(scratch, 'packages'), '9-public');
-      linkAllBut(
-        join(repoRoot, 'packages/9-public'),
-        join(scratch, 'packages/9-public'),
-        '@prisma',
-      );
-      const published = join(scratch, 'packages/9-public/@prisma');
-      for (const dir of readdirSync(join(repoRoot, 'packages/9-public/@prisma'))) {
-        mkdirSync(join(published, dir), { recursive: true });
-        cpSync(
-          join(repoRoot, 'packages/9-public/@prisma', dir, 'package.json'),
-          join(published, dir, 'package.json'),
-        );
-      }
+      const published = copyPublishedManifests(scratch);
       const postgres = join(published, 'orm-postgres/package.json');
       const manifest = JSON.parse(readFileSync(postgres, 'utf8'));
       manifest.peerDependencies['@prisma/orm-mongo'] = `workspace:${manifest.version}`;
@@ -189,6 +191,20 @@ describe('the shell build checks a shell manifest against its bundle', () => {
       expect(() =>
         validateShellManifest('@prisma/orm-postgres', facadeManifest(), scratch, '8.0.1'),
       ).toThrow('@prisma/orm-postgres (ga) names @prisma/orm-mongo (ea)');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  it('passes over a folder of published packages that has no package.json, as a removed package leaves its ignored build output', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'shell-manifest-leftover-'));
+    try {
+      const published = copyPublishedManifests(scratch);
+      mkdirSync(join(published, 'orm-removed-package', 'node_modules'), { recursive: true });
+
+      expect(() =>
+        validateShellManifest('@prisma/orm-postgres', facadeManifest(), scratch),
+      ).not.toThrow();
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

@@ -26,7 +26,7 @@ const testIndexPack = {
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  indexTypes: defineIndexTypes().add('bm25', { options: type('object') }),
+  indexTypes: defineIndexTypes().add('custom_am', { options: type('object') }),
 } as const;
 
 describe('interpretPslDocumentToSqlContract', () => {
@@ -636,12 +636,12 @@ model OrderItem {
   });
 
   describe('@@index type and options', () => {
-    it('lowers @@index([body], type: "bm25", options: { key_field: "id" }) to an IR index node with type and options', () => {
+    it('lowers @@index([body], type: "custom_am", options: { key_column: "id" }) to an IR index node with type and options', () => {
       const result = interpretPostgresSchema(
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id" }, map: "doc_body_bm25_idx")
+  @@index([body], type: "custom_am", options: { key_column: "id" }, map: "doc_body_custom_idx")
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -662,9 +662,9 @@ model OrderItem {
                   indexes: [
                     {
                       columns: ['body'],
-                      name: 'doc_body_bm25_idx',
-                      type: 'bm25',
-                      options: { key_field: 'id' },
+                      name: 'doc_body_custom_idx',
+                      type: 'custom_am',
+                      options: { key_column: 'id' },
                     },
                   ],
                 },
@@ -680,7 +680,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id", language: "en" })
+  @@index([body], type: "custom_am", options: { key_column: "id", language: "en" })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -696,7 +696,7 @@ model OrderItem {
             entries: {
               table: {
                 Doc: {
-                  indexes: [{ type: 'bm25', options: { key_field: 'id', language: 'en' } }],
+                  indexes: [{ type: 'custom_am', options: { key_column: 'id', language: 'en' } }],
                 },
               },
             },
@@ -710,7 +710,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { key_field: "id", fastupdate: false })
+  @@index([body], type: "custom_am", options: { key_column: "id", fastupdate: false })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -728,7 +728,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { fillfactor: 70 })
+  @@index([body], type: "custom_am", options: { fillfactor: 70 })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -746,7 +746,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], options: { key_field: "id" })
+  @@index([body], options: { key_column: "id" })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,
@@ -766,7 +766,7 @@ model OrderItem {
         `model Doc {
   id Int @id
   body String
-  @@index([body], type: "bm25", options: { not_an_assignment })
+  @@index([body], type: "custom_am", options: { not_an_assignment })
 }`,
         {
           controlMutationDefaults: builtinControlMutationDefaults,

@@ -16,7 +16,6 @@ Legend:
 | pgvector `cosineDistance` | ✅ | — | — | `test/integration/test/sql-builder/extension-functions.test.ts` (`cosineDistance computes distance for identical vectors`) |
 | pgvector `cosineSimilarity` | ✅ | — | — | `test/integration/test/sql-builder/extension-functions.test.ts` (`cosineSimilarity computes similarity for identical vectors`) |
 | PostGIS (`geometry` + spatial operators) | 🟡 | — | — | |
-| ParadeDB (BM25 index + full-text operators) | 🟡 | — | — | |
 | Supabase external `auth` contract | 🟡 | — | — | |
 | Supabase external `storage` contract | 🟡 | — | — | |
 | Supabase role binding | ✅ | — | — | `packages/3-extensions/supabase/test/roles-verify.integration.test.ts` |

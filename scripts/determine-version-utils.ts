@@ -5,10 +5,10 @@
 
 import {
   formatVersion,
-  isPublishedReleaseCandidate,
   type ParsedVersion,
   parseVersion,
   releaseOfRootVersion,
+  rootVersionOfRelease,
 } from '../packages/0-shared/publish-surface/src/release-plan.ts';
 
 /**
@@ -55,7 +55,7 @@ export type PreviousVersionLookup =
 /**
  * The publish plan for a push to `main`. A changed root version means
  * the push is a release bump: publish `<base>` under `latest`, plus a
- * `<base>-dev.N` follow-up so the `dev` dist-tag never falls behind
+ * development build follow-up so the `dev` dist-tag never falls behind
  * `latest`. An unchanged (or unreadable — a transient git error must
  * never silently promote to `latest`) previous version means the usual
  * dev-only publish. Adopted from prisma/composer#241.
@@ -79,7 +79,7 @@ export function planPushPublish(
 /**
  * The publish plan for a `workflow_dispatch`. A real (non-dry-run)
  * `latest` dispatch is the recovery path for a failed release publish,
- * so it carries the same `<base>-dev.N` follow-up as a release push —
+ * so it carries the same development build follow-up as a release push —
  * recovering the release must also recover the `dev` dist-tag.
  * Dry runs and non-`latest` dispatches publish only the requested tag.
  */
@@ -100,46 +100,36 @@ export function planDispatchPublish(
 }
 
 /**
- * Composes the `<base>-dev.N` version for a routine (non-release) push, given
- * the version the anchor package has under the `dev` dist-tag. Every package
- * is published as `<its planned version>-dev.N` with one counter, so the
- * counter must never repeat for a version any package still has. On the
- * release candidates it resets when the root version moves, since every
- * package moves with it. After them it never resets: a package with its own
- * version keeps that version across releases, so a counter that restarted at
- * a new minor would publish its old development versions again. A development
- * build with a suffix the repository does not publish stops here, naming it.
+ * The version of a development build of `baseVersion`, given the version the anchor package has
+ * under the `dev` dist-tag. Every package is published at it. From Prisma 8 it is the upcoming
+ * release's root version followed by `-dev.N`, so it sorts below every version of that release and
+ * above `baseVersion`: no range a user writes on a release accepts it. The counter goes up by one
+ * for each build of one upcoming release and starts again at 1 for the next. A development build
+ * with a suffix the repository does not publish stops here, naming it.
  */
 export function composeDevVersion(
   baseVersion: string,
   latestDevVersion: string | undefined,
 ): VersionResult {
-  let buildNumber = 1;
-
-  if (latestDevVersion) {
-    const latest = parseVersion(latestDevVersion);
-    if (
-      latest.dev !== undefined &&
-      counterLine(latest) === counterLine(parseVersion(baseVersion))
-    ) {
-      buildNumber = latest.dev + 1;
-    }
-  }
-
-  return {
-    version: `${baseVersion}-dev.${buildNumber}`,
-    tag: 'dev',
-  };
+  const upcoming = upcomingRootVersion(baseVersion);
+  const latest = latestDevVersion === undefined ? undefined : parseVersion(latestDevVersion);
+  const buildNumber =
+    latest?.dev !== undefined && formatVersion({ ...latest, dev: undefined }) === upcoming
+      ? latest.dev + 1
+      : 1;
+  return { version: `${upcoming}-dev.${buildNumber}`, tag: 'dev' };
 }
 
 /**
- * The run of development builds a version's counter belongs to: the whole version on the `8.0.0`
- * release candidates, the major and minor before Prisma 8, and one run for every release after the
- * release candidates.
+ * The root version of the release after `baseVersion`: `8.0.1` on the `8.0.0` release candidates,
+ * the next minor's after them (`8.0.1` gives `8.1.0`). Before Prisma 8, `baseVersion` itself.
  */
-function counterLine(version: ParsedVersion): string {
-  if (isPublishedReleaseCandidate(version)) return formatVersion({ ...version, dev: undefined });
-  return version.major < 8 ? `${version.major}.${version.minor}` : 'levels';
+function upcomingRootVersion(baseVersion: string): string {
+  if (parseVersion(baseVersion).major < 8) return baseVersion;
+  const { line, release } = releaseOfRootVersion(baseVersion);
+  return rootVersionOfRelease(
+    line === 'release-candidates' ? release : { ...release, minor: release.minor + 1 },
+  );
 }
 
 /**

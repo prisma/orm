@@ -143,8 +143,8 @@ function besideFacade(cwd: string, facade: string, name: string): ReadManifest |
  */
 export function requiredPeersForSetup(ctx: {
   readonly cwd: string;
-  /** Packages init or the printed setup installs another way, which the list leaves out. */
-  readonly installedElsewhere: ReadonlySet<string>;
+  /** Packages the CLI brings to the project, which the list leaves out. */
+  readonly providedByCli: ReadonlySet<string>;
   readonly signal: AbortSignal;
   readonly readPublished: (
     name: string,
@@ -181,7 +181,7 @@ export function requiredPeersForSetup(ctx: {
       resolved = await resolveRequiredPeers({
         packageName,
         facadeLine: 'report',
-        installedElsewhere: ctx.installedElsewhere,
+        providedByCli: ctx.providedByCli,
         declared: () => new Map(),
         installedVersion: () => undefined,
         install: undefined,
@@ -224,8 +224,8 @@ export async function resolveRequiredPeers(ctx: {
    *   write.
    */
   readonly facadeLine: 'write' | 'keep' | 'report';
-  /** Packages init installs another way, such as the CLI's engine, which the list leaves out. */
-  readonly installedElsewhere: ReadonlySet<string>;
+  /** Packages the CLI brings to the project, such as its engine, which the list leaves out. */
+  readonly providedByCli: ReadonlySet<string>;
   readonly declared: () => ReadonlyMap<string, string>;
   readonly installedVersion: (name: string) => string | undefined;
   readonly install:
@@ -291,7 +291,7 @@ export async function resolveRequiredPeers(ctx: {
           continue;
         }
         for (const [peer, range] of manifest.peers) {
-          if (peer === ctx.packageName || wanted.has(peer) || ctx.installedElsewhere.has(peer)) {
+          if (peer === ctx.packageName || wanted.has(peer) || ctx.providedByCli.has(peer)) {
             continue;
           }
           wanted.set(peer, { range, by: name });
