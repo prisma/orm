@@ -1,11 +1,18 @@
+import { runInNewContext } from 'node:vm';
 import { type } from 'arktype';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { standardSchemaProblems } from '../src/standard-schema-problems';
 
 const validator = {
   description: 'The options validator of index type "x"',
   meta: { indexType: 'x' },
 };
+
+const asynchronousValidators = [
+  ['with a promise', async (value: unknown) => ({ value })],
+  ['with a promise from another realm', runInNewContext('async (value) => ({ value })')],
+  ['with a promise that rejects', async () => Promise.reject(new Error('validator failed'))],
+] as const;
 
 describe('standardSchemaProblems', () => {
   const lengthParams = type({ length: 'number.integer >= 1' });
@@ -20,21 +27,25 @@ describe('standardSchemaProblems', () => {
     ]);
   });
 
-  it('refuses a schema that answers asynchronously', () => {
-    const asynchronous = {
-      '~standard': {
-        vendor: 'test',
-        version: 1 as const,
-        validate: async (value: unknown) => ({ value }),
-      },
-    };
-    expect(() => standardSchemaProblems(asynchronous, {}, validator)).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-        message:
-          'The options validator of index type "x" is asynchronous; validators must be synchronous.',
-        meta: { indexType: 'x', reason: 'validator-asynchronous' },
-      }),
-    );
+  describe.each(asynchronousValidators)('refuses a schema that answers %s', (_answer, validate) => {
+    it('with CONTRACT.PACK_CONTRIBUTION_INVALID, leaving no unhandled rejection', async () => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        const schema = { '~standard': { vendor: 'test', version: 1 as const, validate } };
+        expect(() => standardSchemaProblems(schema, {}, validator)).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+            message:
+              'The options validator of index type "x" is asynchronous; validators must be synchronous.',
+            meta: { indexType: 'x', reason: 'validator-asynchronous' },
+          }),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    });
   });
 });

@@ -16,7 +16,8 @@ export function standardSchemaProblems(
   validator: ValidatorDescription,
 ): readonly string[] | undefined {
   const result = schema['~standard'].validate(value);
-  if (result instanceof Promise) {
+  if (isThenable(result)) {
+    ignoreRejectionOf(result);
     throw contractError(
       'CONTRACT.PACK_CONTRIBUTION_INVALID',
       `${validator.description} is asynchronous; validators must be synchronous.`,
@@ -24,4 +25,18 @@ export function standardSchemaProblems(
     );
   }
   return result.issues?.map((issue) => issue.message);
+}
+
+/** A promise from any realm, or another thenable: `instanceof Promise` is false for a promise made in another `node:vm` context. */
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof Reflect.get(value, 'then') === 'function'
+  );
+}
+
+/** Handles the rejection of a result that is refused for being asynchronous, so it cannot surface as an unhandled rejection. */
+function ignoreRejectionOf(result: PromiseLike<unknown>): void {
+  Promise.resolve(result).catch(() => undefined);
 }

@@ -82,12 +82,27 @@ function isArktypeJsonSchema(value: unknown): value is ArktypeJsonSchema {
   return hasExpression(value) && hasJsonIr(value) && hasStandardValidate(value);
 }
 
+/** A promise from any realm, or another thenable: `instanceof Promise` is false for a promise made in another `node:vm` context. */
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    typeof Reflect.get(value, 'then') === 'function'
+  );
+}
+
+/** Handles the rejection of a result that is refused for being asynchronous, so it cannot surface as an unhandled rejection. */
+function ignoreRejectionOf(result: PromiseLike<unknown>): void {
+  Promise.resolve(result).catch(() => undefined);
+}
+
 /**
  * Validates through the Standard Schema interface: the application's schema is built by the application's copy of arktype, which can differ from this package's, so its errors need not be instances of this package's `ArkErrors`.
  */
 function validateSchema<TInferred>(schema: ArktypeJsonSchema, value: unknown): TInferred {
   const result = schema['~standard'].validate(value);
-  if (result instanceof Promise) {
+  if (isThenable(result)) {
+    ignoreRejectionOf(result);
     throw runtimeError(
       'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
       `arktype-json schema validation is asynchronous; the codec requires a synchronous schema (codecId: ${ARKTYPE_JSON_CODEC_ID})`,

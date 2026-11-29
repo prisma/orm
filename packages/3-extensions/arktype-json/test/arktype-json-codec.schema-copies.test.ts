@@ -1,13 +1,20 @@
+import { runInNewContext } from 'node:vm';
 import type { CodecInstanceContext } from '@internal/framework-components/codec';
 import type { SqlCodecCallContext } from '@internal/sql-relational-core/ast';
 import { fromAnotherArktypeCopy } from '@repo/test-utils/another-arktype-copy';
 import { type Type, type } from 'arktype';
 import { type as typeOfSecondCopy } from 'arktype-second-copy';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { type ArktypeJsonCodecClass, arktypeJsonColumn } from '../src/core/arktype-json-codec';
 
 const SYNTH_CTX: CodecInstanceContext = { name: '<arktype-json-schema-copies-test>' };
 const CALL_CTX: SqlCodecCallContext = {};
+
+const asynchronousValidators = [
+  ['with a promise', async (value: unknown) => ({ value })],
+  ['with a promise from another realm', runInNewContext('async (value) => ({ value })')],
+  ['with a promise that rejects', async () => Promise.reject(new Error('validator failed'))],
+] as const;
 
 const productSchema = type({ name: 'string', price: 'number' });
 const parsedPriceSchema = type({
@@ -119,20 +126,35 @@ describe('arktypeJsonColumn with a schema whose Standard Schema validator is mis
     );
   });
 
-  it('refuses to decode with an asynchronous one', async () => {
-    const asyncSchema = new Proxy(productSchema, {
-      get: (target, key) =>
-        key === '~standard'
-          ? { vendor: 'arktype', version: 1, validate: async (value: unknown) => ({ value }) }
-          : Reflect.get(target, key, target),
-    });
-    const codec = arktypeJsonColumn(asyncSchema).codecFactory(SYNTH_CTX);
-    await expect(codec.fromWire({ name: 'Widget', price: 10 }, CALL_CTX)).rejects.toMatchObject({
-      code: 'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
-      message:
-        'arktype-json schema validation is asynchronous; the codec requires a synchronous schema (codecId: arktype/json@1)',
-    });
-  });
+  describe.each(asynchronousValidators)(
+    'refuses to decode with one that answers %s',
+    (_answer, validate) => {
+      it('leaving no unhandled rejection', async () => {
+        const unhandled = vi.fn();
+        process.on('unhandledRejection', unhandled);
+        try {
+          const asyncSchema = new Proxy(productSchema, {
+            get: (target, key) =>
+              key === '~standard'
+                ? { vendor: 'arktype', version: 1, validate }
+                : Reflect.get(target, key, target),
+          });
+          const codec = arktypeJsonColumn(asyncSchema).codecFactory(SYNTH_CTX);
+          await expect(
+            codec.fromWire({ name: 'Widget', price: 10 }, CALL_CTX),
+          ).rejects.toMatchObject({
+            code: 'RUNTIME.JSON_SCHEMA_VALIDATION_FAILED',
+            message:
+              'arktype-json schema validation is asynchronous; the codec requires a synchronous schema (codecId: arktype/json@1)',
+          });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          expect(unhandled).not.toHaveBeenCalled();
+        } finally {
+          process.off('unhandledRejection', unhandled);
+        }
+      });
+    },
+  );
 });
 
 function summaryOf(schema: Type<unknown>, data: unknown): string {
