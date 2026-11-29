@@ -170,7 +170,7 @@
     "precheck": [
       {
         "description": "Schema \"prisma\" must hold nothing but Prisma's own tables, because this release keeps its own tables in \"prisma\" and never mixes them with a project's own objects. A schema \"prisma\" that holds anything else, and has no table \"signatures\" of Prisma's, is the project's own. Rename it with ALTER SCHEMA \"prisma\" RENAME TO <other schema>, change the contract and every other place that names it to the new name, then run the command again. This command found objects there that Prisma did not create.",
-        "sql": "SELECT EXISTS (\n  SELECT 1 FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relname = 'signatures' AND c.relkind = 'r'\n    AND (\n      SELECT count(*) FROM pg_catalog.pg_attribute a\n      WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n        AND (a.attname::text, format_type(a.atttypid, a.atttypmod)) IN (\n          ('space', 'text'), ('core_hash', 'text'), ('profile_hash', 'text'), ('invariants', 'text[]')\n        )\n    ) = 4\n) OR NOT EXISTS (WITH \"expected\" AS (\n  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e(\"table\" text, \"column\" text, \"type\" text, \"notNull\" boolean)\n), \"own\" AS (\n  SELECT c.oid FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'\n    AND c.relname::text IN (SELECT \"table\" FROM \"expected\")\n    AND NOT EXISTS (\n      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n       EXCEPT\n       SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text)\n      UNION ALL\n      (SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text\n       EXCEPT\n       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)\n    )\n), \"owned sequence\" AS (\n  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid\n  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass\n    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)\n)\nSELECT 1\nFROM pg_catalog.pg_depend d\nWHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'\n  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass\n    AND d.objid IN (SELECT oid FROM \"own\" UNION ALL SELECT oid FROM \"owned sequence\"))) AS \"result\"",
+        "sql": "SELECT EXISTS (\n  SELECT 1 FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relname = 'signatures' AND c.relkind = 'r'\n    AND (\n      SELECT count(*) FROM pg_catalog.pg_attribute a\n      WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n        AND (a.attname::text, format_type(a.atttypid, a.atttypmod)) IN (\n          ('space', 'text'), ('core_hash', 'text'), ('profile_hash', 'text'), ('invariants', 'text[]')\n        )\n    ) = 4\n) OR NOT EXISTS (WITH \"expected\" AS (\n  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e(\"table\" text, \"column\" text, \"type\" text, \"notNull\" boolean)\n), \"own\" AS (\n  SELECT c.oid FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'\n    AND c.relname::text IN (SELECT \"table\" FROM \"expected\")\n    AND (EXISTS (SELECT 1 FROM \"expected\" WHERE \"table\" = c.relname::text AND \"column\" IS NULL) OR NOT EXISTS (\n      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n       EXCEPT\n       SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text)\n      UNION ALL\n      (SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text\n       EXCEPT\n       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)\n    ))\n), \"owned sequence\" AS (\n  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid\n  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass\n    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)\n)\nSELECT 1\nFROM pg_catalog.pg_depend d\nWHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'\n  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass\n    AND d.objid IN (SELECT oid FROM \"own\" UNION ALL SELECT oid FROM \"owned sequence\"))) AS \"result\"",
         "params": [
           "prisma",
           "[{\"table\":\"signatures\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"profile_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"invariants\",\"type\":\"text[]\",\"notNull\":true},{\"table\":\"signatures\",\"column\":\"signed_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"config\",\"column\":\"id\",\"type\":\"boolean\",\"notNull\":true},{\"table\":\"config\",\"column\":\"policies\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"id\",\"type\":\"bigint\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"created_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"migration_name\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"migration_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"origin_core_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"origin_profile_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"destination_core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"destination_profile_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"operations\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"created_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"contract_json\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"profile_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"contract_json\",\"type\":\"jsonb\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"canonical_version\",\"type\":\"integer\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"updated_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"app_tag\",\"type\":\"text\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"meta\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"invariants\",\"type\":\"text[]\",\"notNull\":true}]"
@@ -376,140 +376,24 @@
         "params": ["prisma"]
       },
       {
-        "description": "Schema \"prisma_contract\" must hold nothing but the tables the release candidates of Prisma 8 created there, because Prisma renames it to \"prisma\", which holds only Prisma's own tables. Move each other object to a schema of the project's own, for a view with ALTER VIEW \"prisma_contract\".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.",
-        "sql": "SELECT NOT EXISTS (WITH \"expected\" AS (\n  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e(\"table\" text, \"column\" text, \"type\" text, \"notNull\" boolean)\n), \"own\" AS (\n  SELECT c.oid FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'\n    AND c.relname::text IN (SELECT \"table\" FROM \"expected\")\n    AND NOT EXISTS (\n      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n       EXCEPT\n       SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text)\n      UNION ALL\n      (SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text\n       EXCEPT\n       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)\n    )\n), \"owned sequence\" AS (\n  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid\n  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass\n    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)\n)\nSELECT 1\nFROM pg_catalog.pg_depend d\nWHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'\n  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass\n    AND d.objid IN (SELECT oid FROM \"own\" UNION ALL SELECT oid FROM \"owned sequence\"))) AS \"result\"",
+        "description": "Schema \"prisma_contract\" must hold nothing but the tables \"marker\", \"ledger\" and \"contract\" that the release candidates of Prisma 8 created there, with their sequences, indexes and constraints, because Prisma renames it to \"prisma\", which holds only Prisma's own tables. Those three tables hold Prisma's records and are kept whatever columns a project added to them, so do not drop them. Move each other object to a schema of the project's own, for a view with ALTER VIEW \"prisma_contract\".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.",
+        "sql": "SELECT NOT EXISTS (WITH \"expected\" AS (\n  SELECT * FROM jsonb_to_recordset($2::jsonb) AS e(\"table\" text, \"column\" text, \"type\" text, \"notNull\" boolean)\n), \"own\" AS (\n  SELECT c.oid FROM pg_catalog.pg_class c\n  WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'\n    AND c.relname::text IN (SELECT \"table\" FROM \"expected\")\n    AND (EXISTS (SELECT 1 FROM \"expected\" WHERE \"table\" = c.relname::text AND \"column\" IS NULL) OR NOT EXISTS (\n      (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped\n       EXCEPT\n       SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text)\n      UNION ALL\n      (SELECT \"column\", \"type\", \"notNull\" FROM \"expected\" WHERE \"table\" = c.relname::text\n       EXCEPT\n       SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull\n       FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)\n    ))\n), \"owned sequence\" AS (\n  SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid\n  WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass\n    AND d.deptype IN ('a', 'i') AND t.relnamespace = to_regnamespace($1)\n)\nSELECT 1\nFROM pg_catalog.pg_depend d\nWHERE d.refclassid = 'pg_catalog.pg_namespace'::regclass AND d.refobjid = to_regnamespace($1) AND d.deptype = 'n'\n  AND NOT (d.classid = 'pg_catalog.pg_class'::regclass\n    AND d.objid IN (SELECT oid FROM \"own\" UNION ALL SELECT oid FROM \"owned sequence\"))) AS \"result\"",
         "params": [
           "prisma_contract",
-          "[{\"table\":\"marker\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"profile_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"contract_json\",\"type\":\"jsonb\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"canonical_version\",\"type\":\"integer\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"updated_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"app_tag\",\"type\":\"text\",\"notNull\":false},{\"table\":\"marker\",\"column\":\"meta\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"marker\",\"column\":\"invariants\",\"type\":\"text[]\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"id\",\"type\":\"bigint\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"created_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"space\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"migration_name\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"migration_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"origin_core_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"origin_profile_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"destination_core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"ledger\",\"column\":\"destination_profile_hash\",\"type\":\"text\",\"notNull\":false},{\"table\":\"ledger\",\"column\":\"operations\",\"type\":\"jsonb\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"core_hash\",\"type\":\"text\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"created_at\",\"type\":\"timestamp with time zone\",\"notNull\":true},{\"table\":\"contract\",\"column\":\"contract_json\",\"type\":\"jsonb\",\"notNull\":true}]"
+          "[{\"table\":\"marker\"},{\"table\":\"ledger\"},{\"table\":\"contract\"}]"
         ],
         "meta": {
           "schemaHoldsOnly": {
             "schema": "prisma_contract",
             "tables": [
               {
-                "name": "marker",
-                "columns": [
-                  {
-                    "name": "space",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "core_hash",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "profile_hash",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "contract_json",
-                    "type": "jsonb",
-                    "notNull": false
-                  },
-                  {
-                    "name": "canonical_version",
-                    "type": "integer",
-                    "notNull": false
-                  },
-                  {
-                    "name": "updated_at",
-                    "type": "timestamp with time zone",
-                    "notNull": true
-                  },
-                  {
-                    "name": "app_tag",
-                    "type": "text",
-                    "notNull": false
-                  },
-                  {
-                    "name": "meta",
-                    "type": "jsonb",
-                    "notNull": true
-                  },
-                  {
-                    "name": "invariants",
-                    "type": "text[]",
-                    "notNull": true
-                  }
-                ]
+                "name": "marker"
               },
               {
-                "name": "ledger",
-                "columns": [
-                  {
-                    "name": "id",
-                    "type": "bigint",
-                    "notNull": true
-                  },
-                  {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "notNull": true
-                  },
-                  {
-                    "name": "space",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "migration_name",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "migration_hash",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "origin_core_hash",
-                    "type": "text",
-                    "notNull": false
-                  },
-                  {
-                    "name": "origin_profile_hash",
-                    "type": "text",
-                    "notNull": false
-                  },
-                  {
-                    "name": "destination_core_hash",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "destination_profile_hash",
-                    "type": "text",
-                    "notNull": false
-                  },
-                  {
-                    "name": "operations",
-                    "type": "jsonb",
-                    "notNull": true
-                  }
-                ]
+                "name": "ledger"
               },
               {
-                "name": "contract",
-                "columns": [
-                  {
-                    "name": "core_hash",
-                    "type": "text",
-                    "notNull": true
-                  },
-                  {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "notNull": true
-                  },
-                  {
-                    "name": "contract_json",
-                    "type": "jsonb",
-                    "notNull": true
-                  }
-                ]
+                "name": "contract"
               }
             ]
           }

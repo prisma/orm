@@ -872,10 +872,11 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     ]);
   });
 
-  it("stops, naming them, when the release candidate's schema holds objects of the project's own", {
+  it("stops, naming them and not the release candidate's ledger the project added a column to, when the release candidate's schema holds objects of the project's own", {
     timeout: testTimeout,
   }, async () => {
     await createReleaseCandidateTables();
+    await driver.query('alter table prisma_contract.ledger add column applied_by text');
     await driver.query(
       'create view prisma_contract.migrations_by_space as select space, count(*) from prisma_contract.ledger group by space',
     );
@@ -898,6 +899,29 @@ describe("applying the Postgres target's _prisma contract space", { concurrent: 
     }).toEqual({
       schemas: ['prisma_contract'],
       tables: ['contract', 'ledger', 'marker', 'migrations_by_space', 'notes'],
+    });
+  });
+
+  it('renames the schema of a release candidate and keeps its ledger when the project added a column and an index to it', {
+    timeout: testTimeout,
+  }, async () => {
+    await createReleaseCandidateTables();
+    await driver.query('alter table prisma_contract.ledger add column applied_by text');
+    await driver.query('create index ledger_applied_by_idx on prisma_contract.ledger (applied_by)');
+
+    const result = await apply();
+
+    expect(result.ok ? result.value.outcome : result.failure).toBe('applied');
+    const added = await driver.query<{ name: string }>(
+      "select column_name as name from information_schema.columns where table_schema = 'prisma' and table_name = 'ledger' and column_name = 'applied_by'",
+    );
+    expect({ schemas: await schemas(), ledger: await ledger(), added: added.rows }).toEqual({
+      schemas: ['prisma'],
+      ledger: [
+        { space: 'app', migration_name: '20261001T0000_init' },
+        { space: '_prisma', migration_name: firstMigration?.dirName },
+      ],
+      added: [{ name: 'applied_by' }],
     });
   });
 

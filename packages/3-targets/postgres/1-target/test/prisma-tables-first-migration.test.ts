@@ -190,7 +190,9 @@ describe("the first migration of the Postgres target's _prisma space", () => {
     return Object.fromEntries(
       (check?.meta?.schemaHoldsOnly?.tables ?? []).map((table) => [
         table.name,
-        [...table.columns].sort((a, b) => a.name.localeCompare(b.name)),
+        table.columns === undefined
+          ? 'any form'
+          : [...table.columns].sort((a, b) => a.name.localeCompare(b.name)),
       ]),
     );
   }
@@ -211,7 +213,7 @@ describe("the first migration of the Postgres target's _prisma space", () => {
     });
   });
 
-  it("accepts in schema prisma_contract only the release candidates' tables before it renames it", () => {
+  it("accepts in schema prisma_contract only the release candidates' tables, in any form, before it renames it", () => {
     const check = holdsOnlyCheck('_prisma.rename-release-candidate-schema', 'prisma_contract');
     const holdsOnly = check?.meta?.schemaHoldsOnly;
     expect({
@@ -219,11 +221,7 @@ describe("the first migration of the Postgres target's _prisma space", () => {
       listsWithTheCheckParams:
         holdsOnly === undefined ? undefined : unexpectedSchemaObjectsParams(holdsOnly),
     }).toEqual({
-      columns: {
-        marker: releaseCandidateMarkerColumns,
-        ledger: endContractColumns('ledger'),
-        contract: endContractColumns('contract'),
-      },
+      columns: { marker: 'any form', ledger: 'any form', contract: 'any form' },
       listsWithTheCheckParams: check?.params,
     });
   });

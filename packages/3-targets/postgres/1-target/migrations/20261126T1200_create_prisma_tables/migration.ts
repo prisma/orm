@@ -191,31 +191,48 @@ const tablesPrismaKeepsInItsSchema: readonly TableForm<TableName | ReleaseCandid
   releaseCandidateMarker,
 ];
 
+/** A table a schema may hold: with exactly its columns, or in any form when it lists none, its form then left to the checks of its columns. */
+interface AllowedTable {
+  readonly name: string;
+  readonly columns?: readonly ExpectedColumn[];
+}
+
+/** The release candidates' tables in `prisma_contract` in any form, since a project may have added a column to one, which the checks of their columns accept. */
+const releaseCandidateTablesInAnyForm: readonly AllowedTable[] = releaseCandidateTables.map(
+  ({ name }) => ({ name }),
+);
+
 /** What a step's meta says a schema may hold, so the runner can name every other object in it when the check fails. */
-function schemaHoldsOnly(schema: string, forms: readonly TableForm<string>[]) {
+function schemaHoldsOnly(schema: string, allowed: readonly AllowedTable[]) {
   return {
     schemaHoldsOnly: {
       schema,
-      tables: forms.map((table) => ({ name: table.name, columns: table.columns })),
+      tables: allowed.map((table) =>
+        table.columns === undefined
+          ? { name: table.name }
+          : { name: table.name, columns: table.columns },
+      ),
     },
   };
 }
 
-function expectedColumnsJson(forms: readonly TableForm<string>[]): string {
+function expectedColumnsJson(allowed: readonly AllowedTable[]): string {
   return JSON.stringify(
-    forms.flatMap((table) =>
-      table.columns.map((column) => ({
-        table: table.name,
-        column: column.name,
-        type: column.type,
-        notNull: column.notNull,
-      })),
+    allowed.flatMap((table) =>
+      table.columns === undefined
+        ? [{ table: table.name }]
+        : table.columns.map((column) => ({
+            table: table.name,
+            column: column.name,
+            type: column.type,
+            notNull: column.notNull,
+          })),
     ),
   );
 }
 
 /**
- * The objects in schema `$1` other than the tables `$2` lists, each with exactly its columns. It lists what depends on the schema, as the check that a schema is empty does, so it finds every kind of object. A sequence a table in the schema owns, such as the one behind a `bigserial` column, belongs to that table and is not listed, nor are indexes and constraints. Reads only the catalogues, so the role's privileges hide nothing.
+ * The objects in schema `$1` other than the tables `$2` lists, each with exactly its columns, or in any form where `$2` gives it no column. It lists what depends on the schema, as the check that a schema is empty does, so it finds every kind of object. A sequence a table in the schema owns, such as the one behind a `bigserial` column, belongs to that table and is not listed, nor are indexes and constraints. Reads only the catalogues, so the role's privileges hide nothing.
  */
 const objectsNotExpected = `WITH "expected" AS (
   SELECT * FROM jsonb_to_recordset($2::jsonb) AS e("table" text, "column" text, "type" text, "notNull" boolean)
@@ -223,7 +240,7 @@ const objectsNotExpected = `WITH "expected" AS (
   SELECT c.oid FROM pg_catalog.pg_class c
   WHERE c.relnamespace = to_regnamespace($1) AND c.relkind = 'r'
     AND c.relname::text IN (SELECT "table" FROM "expected")
-    AND NOT EXISTS (
+    AND (EXISTS (SELECT 1 FROM "expected" WHERE "table" = c.relname::text AND "column" IS NULL) OR NOT EXISTS (
       (SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull
        FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
        EXCEPT
@@ -233,7 +250,7 @@ const objectsNotExpected = `WITH "expected" AS (
        EXCEPT
        SELECT a.attname::text, format_type(a.atttypid, a.atttypmod), a.attnotnull
        FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped)
-    )
+    ))
 ), "owned sequence" AS (
   SELECT d.objid AS oid FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class t ON d.refobjid = t.oid
   WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass
@@ -390,10 +407,13 @@ export default class M extends Migration {
             params: [SCHEMA],
           },
           {
-            description: `Schema "${RELEASE_CANDIDATE_SCHEMA}" must hold nothing but the tables the release candidates of Prisma 8 created there, because Prisma renames it to "${SCHEMA}", which holds only Prisma's own tables. Move each other object to a schema of the project's own, for a view with ALTER VIEW "${RELEASE_CANDIDATE_SCHEMA}".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.`,
+            description: `Schema "${RELEASE_CANDIDATE_SCHEMA}" must hold nothing but the tables "marker", "ledger" and "contract" that the release candidates of Prisma 8 created there, with their sequences, indexes and constraints, because Prisma renames it to "${SCHEMA}", which holds only Prisma's own tables. Those three tables hold Prisma's records and are kept whatever columns a project added to them, so do not drop them. Move each other object to a schema of the project's own, for a view with ALTER VIEW "${RELEASE_CANDIDATE_SCHEMA}".<view> SET SCHEMA <other schema>, or drop it, then run the command again. This command found objects there that Prisma did not create.`,
             sql: `SELECT NOT EXISTS (${objectsNotExpected}) AS "result"`,
-            params: [RELEASE_CANDIDATE_SCHEMA, expectedColumnsJson(releaseCandidateTables)],
-            meta: schemaHoldsOnly(RELEASE_CANDIDATE_SCHEMA, releaseCandidateTables),
+            params: [
+              RELEASE_CANDIDATE_SCHEMA,
+              expectedColumnsJson(releaseCandidateTablesInAnyForm),
+            ],
+            meta: schemaHoldsOnly(RELEASE_CANDIDATE_SCHEMA, releaseCandidateTablesInAnyForm),
           },
           {
             description: `The role that runs this command must have the privileges of the role that owns schema "${SCHEMA}", because Prisma drops the empty "${SCHEMA}" before it renames schema "${RELEASE_CANDIDATE_SCHEMA}" to "${SCHEMA}", and dropping a schema needs them. Give the empty schema to the migrating role with ALTER SCHEMA "${SCHEMA}" OWNER TO <migrating role>, or drop it with DROP SCHEMA "${SCHEMA}".`,
