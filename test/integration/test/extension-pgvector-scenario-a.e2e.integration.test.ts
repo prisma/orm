@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
 import { executeDbInit } from '@internal/cli/control-api';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import { computeStorageHash } from '@internal/contract/hashing';
+import { type Contract, profileHash } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvectorExtensionDescriptor from '@internal/extension-pgvector/control';
 import sqlFamilyDescriptor from '@internal/family-sql/control';
@@ -17,6 +18,7 @@ import { createControlStack } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import postgresTargetDescriptor, { parsePostgresListText } from '@internal/target-postgres/control';
 import { applicationDomainOf, createDevDatabase, timeouts } from '@repo/test-utils';
@@ -39,7 +41,6 @@ const pgvectorContract = getPgvectorContractSpace().contractJson;
 const pgvectorHeadRef = getPgvectorContractSpace().headRef;
 const PGVECTOR_STORAGE_HASH = pgvectorContract.storage.storageHash;
 
-const APP_CONTRACT_HASH = coreHash('pgvector-e2e-app-v1');
 const APP_PROFILE_HASH = profileHash('pgvector-e2e-app-profile-v1');
 const APP_TABLE = 'Doc';
 const APP_FIELD = 'embedding';
@@ -47,6 +48,15 @@ const VECTOR_LENGTH = 3;
 
 function buildAppContract(): Contract<SqlStorage> {
   return familyInstance.deserializeContract(buildAppContractDocument()) as Contract<SqlStorage>;
+}
+
+/** The contract document with the storage hash its storage gives, as `contract emit` writes it. */
+function withItsStorageHash<T extends { readonly storage: Record<string, unknown> }>(
+  document: T,
+): T {
+  const { storageHash: _placeholder, ...storage } = document.storage;
+  const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage });
+  return { ...document, storage: { ...document.storage, storageHash } };
 }
 
 function buildAppContractDocument() {
@@ -58,13 +68,13 @@ function buildAppContractDocument() {
     typeParams: { length: VECTOR_LENGTH },
   };
 
-  return {
+  return withItsStorageHash({
     formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     profileHash: APP_PROFILE_HASH,
     storage: {
-      storageHash: APP_CONTRACT_HASH,
+      storageHash: '',
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {
           id: UNBOUND_NAMESPACE_ID,
@@ -91,7 +101,7 @@ function buildAppContractDocument() {
     capabilities: {},
     extensions: {},
     meta: {},
-  };
+  });
 }
 
 const controlStack = createControlStack({
@@ -236,7 +246,9 @@ describe('pgvector contract space through db init (PGlite)', {
     expect(pgvectorMarker?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
     expect([...parsePostgresListText(pgvectorMarker?.invariants)]).toEqual([]);
 
-    expect(markerBySpace.get('app')?.core_hash).toBe(APP_CONTRACT_HASH);
+    expect(markerBySpace.get('app')?.core_hash).toBe(
+      buildAppContractDocument().storage.storageHash,
+    );
 
     const docTable = await driver!.query<{ exists: boolean }>(
       `select to_regclass('public."${APP_TABLE}"') is not null as exists`,
