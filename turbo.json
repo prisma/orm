@@ -71,9 +71,26 @@
         "@prisma/orm-target-sqlite#build",
         "@prisma/orm-target-mysql#build",
         "@prisma/orm-target-mariadb#build",
-        "@prisma/orm-target-mongo#build"
+        "@prisma/orm-target-mongo#build",
+        "@prisma/orm-postgres#build",
+        "@prisma/orm-sqlite#build",
+        "@prisma/orm-mysql#build",
+        "@prisma/orm-mariadb#build",
+        "@prisma/orm-mongo#build",
+        "@prisma/orm-postgres-contrib#build",
+        "@prisma/orm-extension-pgvector#build",
+        "@prisma/orm-extension-postgis#build",
+        "@prisma/orm-extension-supabase#build",
+        "@prisma/orm-extension-arktype-json#build",
+        "@prisma/orm-extension-middleware-cache#build"
       ],
-      "inputs": ["test/**", "dist/**", "vitest.config.ts"]
+      "inputs": [
+        "test/**",
+        "dist/**",
+        "vitest.config.ts",
+        "$TURBO_ROOT$/examples/prisma-8-postgis-demo/src/prisma/contract.d.ts",
+        "$TURBO_ROOT$/examples/prisma-8-postgis-demo/src/prisma/contract.json"
+      ]
     },
     "@prisma/orm-target-postgres#test": {
       "dependsOn": ["build", "^build", "@prisma/orm-postgres#build"],
