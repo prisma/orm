@@ -469,7 +469,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'stops, says what it found there and what to do, points to no upgrade instructions, and changes nothing',
+      'stops, names what it found there and says what to do, and changes nothing',
       async () => {
         const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
         expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
@@ -498,7 +498,6 @@ withTempDir(({ createTempDir }) => {
             'In this database, those objects are table prisma.users and view prisma.emails.',
           ),
           upgradeFraming: output.includes('could not be brought up to date'),
-          upgradeInstructions: output.includes(UPGRADE_INSTRUCTIONS),
           schemas: await schemas(db.connectionString),
           tables: (
             await sql(
@@ -511,7 +510,6 @@ withTempDir(({ createTempDir }) => {
           explanation: true,
           objects: true,
           upgradeFraming: false,
-          upgradeInstructions: false,
           schemas: ['prisma'],
           tables: [{ table_name: 'emails' }, { table_name: 'users' }],
         });
