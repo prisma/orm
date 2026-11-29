@@ -143,7 +143,7 @@ describe('the members an extension may take', () => {
     expect(mayTake.filter((name) => reservedCollectionMemberNames.has(name))).toEqual([]);
   });
 
-  it('are all methods of the class, never instance fields a reducer would overwrite', () => {
+  it('are all methods of the class, never instance fields, which the reducer installer would skip as owned names', () => {
     const posts = liveCollection(contextWith([]));
 
     expect(namesThatAreNotMethodsOfTheClass(collectionMembersExtensionsMayTake, posts)).toEqual([]);
