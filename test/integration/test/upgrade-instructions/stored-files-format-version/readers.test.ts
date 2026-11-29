@@ -95,7 +95,7 @@ describe.each(Object.entries(projects))('the %s project after the script', (name
         deserialize(JSON.parse(readFileSync(join(root, project.contract), 'utf8'))),
       ),
     }).toEqual({
-      before: expect.stringContaining('Run the `contract-hash-inputs` upgrade script'),
+      before: expect.stringContaining('This contract was written by an earlier release of Prisma.'),
       status: 0,
       after: undefined,
     });

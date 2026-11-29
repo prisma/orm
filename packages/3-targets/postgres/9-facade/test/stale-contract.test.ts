@@ -5,7 +5,7 @@ import staleContractJson from './fixtures/emitted-before-capabilities-by-version
 };
 
 describe('a contract emitted by an earlier Prisma version', () => {
-  it('is refused, naming the upgrade script, because it stores the capabilities it requires as `capabilities`', () => {
+  it('is refused as written by an earlier release, because it stores the capabilities it requires as `capabilities`', () => {
     expect(() => contractFromJson(staleContractJson)).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.VALIDATION_FAILED',

@@ -89,10 +89,10 @@ async function loaded(root: string) {
 }
 
 describe.each(Object.entries(projects))('a project %s', (_name, project) => {
-  it('has a contract this release refuses, naming the contract hash script', () => {
+  it('has a contract this release refuses as written by an earlier release', () => {
     const contract = readContract(project());
     expect(refusalOf(() => new PostgresContractSerializer().deserializeContract(contract))).toEqual(
-      expect.stringContaining('Run the `contract-hash-inputs` upgrade script'),
+      expect.stringContaining('This contract was written by an earlier release of Prisma.'),
     );
   });
 });

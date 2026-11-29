@@ -176,14 +176,16 @@ describe('a project as the last release candidate left it', {
   );
 
   it.each(Object.entries(projects).filter(([name]) => name !== 'readySource'))(
-    '%s: the contract.json the release candidate emitted is refused, naming the upgrade script',
+    '%s: the contract.json the release candidate emitted is refused as written by an earlier release',
     async (_, project) => {
       const contractJson = await readJson(join(project.dir, project.contractJson));
 
       expect(() => contractFromJson(contractJson)).toThrowError(
         expect.objectContaining({
           code: 'CONTRACT.VALIDATION_FAILED',
-          message: expect.stringContaining('Run the `contract-hash-inputs` upgrade script'),
+          message: expect.stringContaining(
+            'This contract was written by an earlier release of Prisma.',
+          ),
         }) as unknown as Error,
       );
     },
