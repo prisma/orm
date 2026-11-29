@@ -45,6 +45,42 @@
     "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
   },
   {
+    "path": "./adapter",
+    "export": "postgresAdapterCapabilities",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "42dd06282121175a",
+    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./adapter",
+    "export": "postgresAdapterContractContributions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d81980751fc53674",
+    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "postgresAdapterCapabilities",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "42dd06282121175a",
+    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "postgresAdapterContractContributions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d81980751fc53674",
+    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+  },
+  {
     "path": "./adapter/control",
     "export": "PostgresControlAdapter",
     "test": "type",
@@ -117,51 +153,6 @@
     "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
   },
   {
-    "path": "./target/control",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "de7236849976d2a0",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234)."
-  },
-  {
-    "path": "./adapter",
-    "export": "postgresAdapterCapabilities",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42dd06282121175a",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter",
-    "export": "postgresAdapterContractContributions",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d81980751fc53674",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter/adapter",
-    "export": "postgresAdapterCapabilities",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42dd06282121175a",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter/adapter",
-    "export": "postgresAdapterContractContributions",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d81980751fc53674",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
-  },
-  {
     "path": "./adapter/control",
     "export": "default",
     "test": "value",
@@ -169,6 +160,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "7642f29aab023a24",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./target",
+    "export": "FullTextIndexProblem",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "694d0f7ae59a2e1e",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -196,6 +196,24 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8db32054212a5c03",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
     "path": "./target",
@@ -232,6 +250,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5dbf14c81618daa1",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresSchemaNodeKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "21637f448e66dc0f",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -289,12 +316,39 @@
   },
   {
     "path": "./target",
+    "export": "fullTextIndexProblems",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4530c1b622b3500b",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target",
     "export": "planIssues",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "253b218ba133cbfb",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+  },
+  {
+    "path": "./target",
+    "export": "resolveIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d21c7b510b365c09",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "de7236849976d2a0",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234)."
   },
   {
     "path": "./target/diff-database-schema",
@@ -306,6 +360,24 @@
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
+    "path": "./target/full-text-index-authoring",
+    "export": "FullTextIndexProblem",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "694d0f7ae59a2e1e",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/full-text-index-authoring",
+    "export": "fullTextIndexProblems",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4530c1b622b3500b",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./target/issue-planner",
     "export": "coalesceSubtreeIssues",
     "test": "value",
@@ -369,6 +441,15 @@
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
+    "path": "./target/planner-identity-values",
+    "export": "resolveIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d21c7b510b365c09",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./target/planner-produced-postgres-migration",
     "export": "TypeScriptRenderablePostgresMigration",
     "test": "type",
@@ -385,6 +466,24 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "57f65b6a018d4e1d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
     "path": "./target/types",
@@ -421,5 +520,32 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5dbf14c81618daa1",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchemaNodeKind",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "21637f448e66dc0f",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target",
+    "export": "prisma7PostgresBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c5c22dec6f4a00ce",
+    "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251)."
+  },
+  {
+    "path": "./target/prisma7-binding",
+    "export": "prisma7PostgresBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c5c22dec6f4a00ce",
+    "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251)."
   }
 ]

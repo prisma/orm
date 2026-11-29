@@ -45,12 +45,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import {
-  classifyPublishResult,
-  ownVersionsAlreadyPublished,
-  publishTagFor,
-  releaseTagsFor,
-} from './publish-packages-utils.mjs';
+import { classifyPublishResult, publishTagFor, releaseTagsFor } from './publish-packages-utils.mjs';
 
 const args = process.argv.slice(2);
 let tag;
@@ -83,16 +78,11 @@ const listJson = execFileSync('pnpm', ['list', '-r', '--json', '--depth', '-1'],
   encoding: 'utf-8',
   maxBuffer: 64 * 1024 * 1024,
 });
-const listed = JSON.parse(listJson)
+const packages = JSON.parse(listJson)
   .filter((p) => !p.private && p.path && p.name)
   .map((p) => ({ name: p.name, path: p.path, version: p.version }));
 const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const rootVersion = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf-8')).version;
-const skipped = new Set(
-  ownVersionsAlreadyPublished({ dryRun, rootVersion, packages: listed, publishedVersions }),
-);
-for (const name of skipped) console.log(`  ${name}: skipped, already published at this version`);
-const packages = listed.filter(({ name }) => !skipped.has(name));
 
 const tags =
   tag === 'latest'

@@ -172,6 +172,7 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
           contract: { storageHash: contract.storageHash, profileHash: contract.profileHash },
         },
       ],
+      changePolicy: undefined,
     }),
     bringPrismaSpaceUpToDate: undefined,
     readMarker: fixtureMarker(),

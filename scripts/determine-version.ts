@@ -16,13 +16,15 @@
  *                          (these package names have no pre-v8 stable
  *                          audience to protect; the bare `prisma`
  *                          package, which does, is published elsewhere).
- *                          The plan then also carries `devVersion`
- *                          (`<base>-dev.N`) so the workflow can publish
- *                          a dev build of the same commit — the `dev`
- *                          dist-tag must never fall behind `latest`.
- *                         Otherwise, `<base>-dev.N`, dist-tag `dev`
- *                          (N is the next available build number,
- *                          discovered by querying npm).
+ *                          The plan then also carries `devVersion` so the
+ *                          workflow can publish a dev build of the same
+ *                          commit — the `dev` dist-tag must never fall
+ *                          behind `latest`.
+ *                         Otherwise, a development build, dist-tag `dev`:
+ *                          the upcoming release's root version and
+ *                          `-dev.N` (`8.0.1-dev.N` on the release
+ *                          candidates, `8.1.0-dev.N` after release 8.0);
+ *                          see `composeDevVersion`.
  * - `workflow_dispatch` → `<base>` (no suffix), dist-tag from
  *                          `INPUT_DIST_TAG` (defaults to `latest`).
  *                          Useful as a manual escape hatch (re-publish
@@ -50,7 +52,7 @@ import {
 // that package must be one this repo still publishes on every dev build.
 // The standalone bin used to be it, but #30005 retired it and stopped
 // publishing it — leaving its `dev` tag frozen one build behind the packages
-// that do ship. A frozen anchor re-issues a `<base>-dev.N` npm already holds
+// that do ship. A frozen anchor re-issues a development version npm already holds
 // and fails the publish, so anchor on the toolchain shell instead.
 const PACKAGE_NAME = process.argv[2] ?? '@prisma/orm-toolchain';
 

@@ -57,7 +57,7 @@ and a MySQL application reads `"@prisma/orm-mysql": "~8.4.0-ea.0"`, which tells 
 
 ## Non-goals
 
-- **The command-line tool's rules.** The design's section 4 (the tool runs with its own copy, accepts what crosses from the project's config by its shape, stops when its major and minor differ from the library's, and reports newer versions) is proposed as a project of its own, also required for GA. See [plan.md](plan.md), "Proposed split". This project changes what the tool's `init` command writes into a new application, and makes sure a package that carries its own toolchain still loads.
+- **The command-line tool's rules.** The design's section 4 planned that the tool runs its own copy of the toolchain and stops when its major and minor differ from the library's. Since 2026-11-28 the tool runs the project's own toolchain inside a project, so there is nothing to compare; the rest is the stream's project 13. See [plan.md](plan.md), "The command-line tool's rules". This project changes what the tool's `init` command writes into a new application, and makes sure a package that carries its own toolchain still loads.
 - **Checking that a name such as `preview_foo` is used correctly.** Another project of the compatibility work adds a CI check that compares each package's exports with the last release, and that check reads names. This project defines what the name means and documents it.
 - **Reducing what the packages export**, and renaming import paths that contain "internal". Another project of the compatibility work does that before any package is GA.
 - **What the Supabase extension should be.** The design says an extension is never tied to a facade. The Supabase extension imports the PostgreSQL facade today, and what it should be instead is an open point of the export-reduction project. Here it follows the mechanical rule: the facade becomes a peer of it, and the decision record names it as the one exception. It is Preview, so this can change.
@@ -97,7 +97,7 @@ Decided on 2026-11-24:
 | GA | `@prisma/orm-postgres`, and what it depends on: `orm-framework`, `orm-toolchain`, `orm-family-sql`, `orm-target-postgres`. `orm-extension-pgvector`, `orm-extension-postgis`, `orm-postgres-contrib` (citext), `orm-extension-arktype-json`, `orm-extension-middleware-cache`, `orm-better-auth` |
 | Preview | none |
 | Early Access | `orm-mongo`, `orm-family-mongo`, `orm-target-mongo`, `orm-extension-supabase`, `orm-mysql`, `orm-target-mysql`, `orm-mariadb`, `orm-target-mariadb`, `orm-sqlite`, `orm-target-sqlite` |
-| Numbered `0.x` | `orm-extension-paradedb`, until it is removed from this repository |
+| Not published | `orm-extension-paradedb` |
 
 The cache middleware and the Better Auth integration were not named in that decision. On 2026-11-25 the operator put both at GA with the rest of the release, or at Release Candidate if either is found not ready before release `8.0`.
 

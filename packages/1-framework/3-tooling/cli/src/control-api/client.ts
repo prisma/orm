@@ -1,4 +1,5 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { computeStorageHash } from '@internal/contract/hashing';
 import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
 import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
 import { emit as emitContractArtifacts } from '@internal/emitter';
@@ -524,6 +525,7 @@ class ControlClientImpl implements ControlClient {
       extensions: this.options.extensions ?? [],
       frameworkComponents,
       invocation: options.invocation,
+      ...ifDefined('force', options.force),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
@@ -821,8 +823,9 @@ class ControlClientImpl implements ControlClient {
     }
 
     let contract: Contract;
+    const document = this.contractDocument(options.contract);
     try {
-      contract = this.familyInstance.deserializeContract(this.contractDocument(options.contract));
+      contract = this.familyInstance.deserializeContract(document);
     } catch (error) {
       if (isReportedAsItself(error)) throw error;
       return notOk({
@@ -830,6 +833,15 @@ class ControlClientImpl implements ControlClient {
         summary: 'Contract validation failed',
         why: error instanceof Error ? error.message : String(error),
         cause: error,
+      });
+    }
+    const storageHashMismatch = this.storageHashMismatchOf(document, contract);
+    if (storageHashMismatch !== undefined) {
+      return notOk({
+        code: 'CONTRACT_VALIDATION_FAILED',
+        summary: 'Contract validation failed',
+        why: `The recorded storage hash ${storageHashMismatch.recorded} is not the hash its storage gives, ${storageHashMismatch.computed}.`,
+        storageHashMismatch,
       });
     }
 
@@ -846,6 +858,25 @@ class ControlClientImpl implements ControlClient {
     }
   }
 
+  /** The recorded and computed storage hash of a contract read from a file, when its storage does not give the hash it records: the file was edited, holds a placeholder, or was written by another release's hash rules. */
+  private storageHashMismatchOf(
+    document: unknown,
+    contract: Contract,
+  ): { readonly recorded: string; readonly computed: string } | undefined {
+    if (contract.storage === undefined) return undefined;
+    const recorded = contract.storage.storageHash;
+    const { storageHash: _recorded, ...storage } =
+      blindCast<
+        { readonly storage?: Record<string, unknown> },
+        'the document is the contract JSON the family has just deserialized, so its storage is an object'
+      >(document).storage ?? {};
+    const computed = computeStorageHash({
+      storage,
+      normalizeStorage: this.options.target.contractSerializer.normalizeStorage,
+    });
+    return computed === recorded ? undefined : { recorded, computed };
+  }
+
   private emitArtifacts(
     contract: Contract,
     typesModule: string,
@@ -859,8 +890,7 @@ class ControlClientImpl implements ControlClient {
       serializeContract: (c) => contractSerializer.serializeContract(c),
       deserializeContract: (json) => familyInstance.deserializeContract(json),
       typesModule,
-      ...ifDefined('shouldPreserveEmpty', contractSerializer.shouldPreserveEmpty),
-      ...ifDefined('sortStorage', contractSerializer.sortStorage),
+      normalizeStorage: contractSerializer.normalizeStorage,
       ...ifDefined('supportsNamespaces', this.options.target.supportsNamespaces),
     });
   }

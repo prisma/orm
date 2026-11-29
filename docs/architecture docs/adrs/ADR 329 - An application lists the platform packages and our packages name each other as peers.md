@@ -45,7 +45,7 @@ node_modules/
 It does so with two rules:
 
 1. **Each Prisma package that an application installs lists the other Prisma packages it needs as peer dependencies,** never as ordinary dependencies.
-2. **The application lists every one of those packages in its own `package.json`.**
+2. **The application lists every one of those packages in its own `package.json`.** The one exception is the engine of the `prisma` command-line tool, which [that tool brings](#the-prisma-command-line-tool).
 
 The difference between the two kinds of dependency is the whole mechanism:
 
@@ -70,6 +70,7 @@ With both rules in place, the application's own list is where every copy comes f
   | `@prisma/orm-toolchain` | Everything that runs while developing and building: the code behind the `prisma orm` commands, the config loader, the generator of typed files. A facade's and an extension's config entrypoints use it. |
 
 - **Extension:** an optional package that adds data types or operations for one database. `@prisma/orm-extension-pgvector` adds vector search to PostgreSQL.
+- **The `prisma` command-line tool and its engine, `@prisma/cli-engine`:** published from another repository. The application lists the tool, and the tool brings the engine; see [below](#the-prisma-command-line-tool).
 - **Library integration:** a package that connects another library to Prisma, such as `@prisma/orm-better-auth`. Every rule here for an extension also holds for a library integration.
 
 "Our packages" means all of these. Application code imports only from the facade and the extensions:
@@ -119,7 +120,7 @@ Two copies do no harm when no value passes from one to the other. Prisma Compose
 }
 ```
 
-`prisma orm init` writes every line except the last, so a user does not have to work them out. The user added pgvector themselves. Its line is fixed at `8.3.0` here only to show an extension from an earlier release.
+`prisma orm init` writes every line except the last, so a user does not have to work them out. One package our packages need is not listed: `@prisma/cli-engine`, the engine of the `prisma` tool, which the toolchain names as a peer dependency. The `prisma` tool brings it, for the reasons [below](#the-prisma-command-line-tool). The user added pgvector themselves. Its line is fixed at `8.3.0` here only to show an extension from an earlier release.
 
 **The facade lists the platform packages as peer dependencies,** together with the driver (`pg`) and `temporal-polyfill`, which Prisma uses for date and time values.
 
@@ -177,7 +178,7 @@ One further benefit follows from the rules: the package manager checks the versi
 
 ## What keeps the rules in place
 
-- **`prisma orm init` writes the application's lines.** It installs the facade and reads the peer dependencies in the facade's `package.json`. It then reads the peer dependencies of each of our packages named there, and repeats until it finds no new package. It installs every package of ours it found, and every other package they require, such as the driver. One package is handled differently: `@prisma/cli-engine`, the engine of the `prisma` tool, which the toolchain requires. `init` installs it as a development dependency, at the version the installed `prisma` tool asks for.
+- **`prisma orm init` writes the application's lines.** It installs the facade and reads the peer dependencies in the facade's `package.json`. It then reads the peer dependencies of each of our packages named there, and repeats until it finds no new package. It installs every package of ours it found, and every other package they require, such as the driver. It leaves out `@prisma/cli-engine`, which the `prisma` tool brings ([below](#the-prisma-command-line-tool)), and leaves alone a line for it that the application already has.
 - **Adding an extension later needs no new lines for platform packages.** The platform packages an extension needs are ones the application already has. The user installs the extension itself with their package manager.
 - **The build refuses a package that breaks rule 1.** Most of our published packages are assembled from smaller packages inside this repository ([ADR 242](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md)), so nobody writes their dependency lists by hand. For each of those, the build works out which packages of ours its code uses, and fails unless its `package.json` lists exactly those as peer dependencies. A second check, before publishing, fails if any published package lists one of ours as an ordinary dependency. That second check also covers the packages that are written by hand, such as `@prisma/orm-better-auth`.
 
@@ -192,6 +193,13 @@ The decision for the tool:
 - **`prisma` keeps its own version numbers.** It brings together several tools, of which the ORM is one, so its version does not follow the ORM's release number.
 - **It checks the ORM release when it runs an ORM command.** It compares the version of the toolchain it carries with the ORM packages installed in the application. If they are on different minors, it stops with a message that gives both versions. The reason is that the tool's toolchain writes files that the application's packages read, and reads what the application's config produces, and neither direction is promised across releases.
 - **It reads config values by their shape.** The tool's copy and the application's copy can be two copies even when both are on the same minor. So the tool does not apply the private-field check to the values it receives from the config file.
+- **The application does not list the tool's engine.** The tool runs on `@prisma/cli-engine` at one exact version, which its `package.json` names. The application's `prisma.config.ts` imports `definePrismaConfig` from `prisma/config`, an entrypoint of the `prisma` package that re-exports it from that engine. So the object the config file exports is made by the engine copy the tool runs.
+
+  If the application listed the engine too, nothing would keep that line in step. Each release of the tool and of the toolchain names one exact engine version, and the application's line stays where it was written. Once the two releases move to a new engine, the line names an engine neither of them accepts. npm then refuses to install the application at all: with the line at `0.10.0` and toolchain `8.0.0-rc.25`, which names `0.10.4`, npm stops with `ERESOLVE`. pnpm installs it with an unmet-peer warning, and the toolchain then runs on the old engine. The line does not even match when it is written: npm saves `@prisma/cli-engine@0.10.4` as `^0.10.4`, which already accepts other versions.
+
+  The application's own toolchain names the engine as a peer dependency, at the exact version its release was built with, and imports it when it reads the config. It finds the copy the tool brings: npm, pnpm and Bun install the peer themselves or reach the tool's copy, and Yarn's `node_modules` mode, with its default hoisting, places the tool's copy where the toolchain looks. A Yarn project that limits hoisting with `nmHoistingLimits: dependencies` keeps the copy inside `node_modules/prisma`, where the toolchain cannot find it, and has to list the engine. When the tool and the toolchain come from releases that name different engine versions, the two copies still work together on the config, because the toolchain's config reader recognises a config by a plain `$prismaConfig` key and not by which copy made it.
+
+  This has two costs under Yarn. Every install reports that the application does not provide `@prisma/cli-engine` to `@prisma/orm-toolchain`. That report is expected, and adding the line would bring back the line that falls behind. And in Yarn's Plug'n'Play mode a package can load only what it or its parent lists, so the toolchain cannot reach the engine. That costs nothing today, because no `prisma.config.ts` loads under Plug'n'Play with either import: the config reader resolves the file's imports in a way that finds none of the `import`-only entrypoints of `prisma` and the engine. Whoever makes configs load under Plug'n'Play has to make the engine reachable too.
 
 ## Consequences
 

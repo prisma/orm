@@ -19,10 +19,10 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'72e8c7b1e3787e3bf0b97f8563ec668d91dcf3d1594cd8a1597fdb95a1e3392f'>;
+  StorageHashBase<'c3396245c81f314814af8b0ec0657a1ccc5719685ac154b4cecb5e59aa81b424'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef'>;
 
 export type CodecTypes = MongoCodecTypes;
 

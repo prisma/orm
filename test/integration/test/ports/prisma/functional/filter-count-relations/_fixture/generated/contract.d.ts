@@ -18,10 +18,10 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'0b8c448833b28b9e7a1d18384276a9a4990e7fc5eb40f051d8ede7993ab820ba'>;
+  StorageHashBase<'12f20b4a13e346bddb2824896d4070f910425ae3caa6ce59a0fdac65b1695626'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -506,11 +506,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'userGroup';
-                    readonly columns: readonly ['userId'];
+                    readonly columns: readonly ['groupId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'user';
+                    readonly tableName: 'group';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -518,11 +518,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'userGroup';
-                    readonly columns: readonly ['groupId'];
+                    readonly columns: readonly ['userId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'group';
+                    readonly tableName: 'user';
                     readonly columns: readonly ['id'];
                   };
                 },

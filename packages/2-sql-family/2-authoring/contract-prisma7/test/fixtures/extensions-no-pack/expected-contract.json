@@ -22,8 +22,7 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {}
@@ -40,10 +39,10 @@
   },
   "extensions": {},
   "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
   "meta": {},
   "storage": {
-    "storageHash": "039530478e49608d44ca42da789de04a4daeea71f399b582def2b3c099171032",
+    "storageHash": "c5d59c4d6c4ea01a9408ccf2330e4cc57a07dd81b3a2cfae139373f7b3045c95",
     "namespaces": {
       "public": {
         "id": "public",

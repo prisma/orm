@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "from": null,
-  "to": "2db551a8a5619d0d97710f29130eaea0eccbdd5238f015ee9d18408d438e0f8a",
+  "to": "0cc9fd1e768ae2bed8508dec1b3b4557b532fbe5b0e22a161ae4925c214ac2df",
   "providedInvariants": ["postgis:install-postgis-v1"],
   "createdAt": "2026-06-01T00:00:00.000Z",
-  "migrationHash": "5dd437b3077585a4e39b1be8ebc30b699e75c4ff30c5ee4177659e0d0de948bd"
+  "migrationHash": "6fb2a78f7ffd38eb676dc5b89ec6829b8f53db53f153e93b8e6bdddb681d1062"
 }

@@ -18,10 +18,10 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c3da53b9b65eacbe31c923952c04c60264421fd2a367098a165f3d121ad0c890'>;
+  StorageHashBase<'33b4c353c4ad6c8ec9e2394e6dfeb926b30c995cdbd96adda5a13081794bb497'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -386,11 +386,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'categoriesOnPostsManyToMany';
-                    readonly columns: readonly ['postId'];
+                    readonly columns: readonly ['categoryId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'postManyToMany';
+                    readonly tableName: 'categoryManyToMany';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -398,11 +398,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'categoriesOnPostsManyToMany';
-                    readonly columns: readonly ['categoryId'];
+                    readonly columns: readonly ['postId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'categoryManyToMany';
+                    readonly tableName: 'postManyToMany';
                     readonly columns: readonly ['id'];
                   };
                 },

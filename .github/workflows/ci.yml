@@ -120,6 +120,8 @@ jobs:
       - name: Check the committed API lists match the build
         id: api-check
         run: pnpm api:check
+      - name: Check every exported set of values is open or declared
+        run: pnpm api:sets
       - name: Upload the API lists CI generated
         if: failure() && steps.api-check.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -183,6 +185,9 @@ jobs:
         # Runs when the step above found breaks too, so both reports are in the summary.
         if: ${{ !cancelled() && steps.api-compat-build.outcome == 'success' }}
         run: pnpm api:compat:examples
+      - name: Find error codes in the last release's published code that are not in this build's
+        if: ${{ !cancelled() && steps.api-compat-build.outcome == 'success' }}
+        run: pnpm api:compat:error-codes
 
   fixtures:
     name: Fixtures

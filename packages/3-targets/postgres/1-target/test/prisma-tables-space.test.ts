@@ -4,7 +4,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import { findPathWithDecision, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import { PRISMA_TABLES_SCHEMA } from '../src/core/prisma-tables';
@@ -57,7 +57,7 @@ describe("the Postgres target's contract space for Prisma's own tables", () => {
         extensionId: PRISMA_SPACE_ID,
         contractJson: space.contractJson,
         headRefHash: space.headRef.hash,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       }),
     ).not.toThrow();
   });

@@ -31,11 +31,7 @@ import {
   type ResolvedInitInputs,
   resolveInitInputs,
 } from './init-inputs';
-import {
-  ENGINE_PACKAGE,
-  engineDevDependencySpec,
-  installProjectDependencies,
-} from './init-packages';
+import { installProjectDependencies, PROVIDED_BY_CLI } from './init-packages';
 import { createPrisma7SourceCheck } from './init-prisma7-check';
 import { requiredPeerSpecifier, requiredPeersForSetup } from './init-required-peers';
 import { resolveScaffoldPackageManager, scaffoldProject } from './init-scaffold';
@@ -198,7 +194,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           packageManager,
           requiredPeersFor: requiredPeersForSetup({
             cwd: ctx.cwd,
-            installedElsewhere: new Set([ENGINE_PACKAGE]),
+            providedByCli: PROVIDED_BY_CLI,
             signal: ctx.signal,
             readPublished: (name, spec, signal) =>
               injected.lookUpRegistryPeers(name, spec, { env: ctx.env, signal }),
@@ -283,19 +279,14 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
         ...(moveClient ? ['@prisma/client@7'] : []),
       ];
       const depsToInstall = deps.filter((dep) => !inputs.preinstalled.includes(dep));
-      // The CLI the scaffolded scripts run is `prisma`, the unified CLI's
-      // published name, whose v8 line publishes under the `latest` dist-tag (the
-      // standalone shim is no longer published). It is the package that
-      // carries the `prisma` binary, which is what the scaffolded scripts
-      // invoke. `@prisma/cli-engine` — the config file's
-      // definePrismaConfig import — is deliberately absent here: the CLI declares it
-      // as an exact peer, so it installs in a second step at the version the
-      // just-installed CLI names. Under moduleResolution 'bundler' the
+      // The CLI the scaffolded scripts run is `prisma`, which carries the
+      // `prisma` binary and the `prisma/config` entry the config file imports
+      // `definePrismaConfig` from. Under moduleResolution 'bundler' the
       // scaffolded files reference process.env, which only typechecks with
       // Node's ambient types present; a project that already pins @types/node
       // keeps its own major.
       const cliDevDeps = ['prisma@latest'];
-      const devDeps: string[] = [
+      const devDeps: readonly string[] = [
         ...(scaffold.hasTypesNode ? cliDevDeps : [...cliDevDeps, '@types/node']),
         ...(movePackages !== null ? ['@prisma/prisma7@7'] : []),
       ];
@@ -326,7 +317,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
           packagesInstalled: {
             status: packagesInstalled,
             deps: installed ? deps : [...inputs.preinstalled],
-            devDeps: installed ? devDeps : [],
+            devDeps: installed ? [...devDeps] : [],
             requiredPeers: inputs.requiredPeers.packages.map(({ name, line, outcome }) => ({
               name,
               version: line,
@@ -404,18 +395,6 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
             warn(warning);
           }
         }
-        const secondDevDeps = [engineDevDependencySpec(ctx.cwd)];
-        const engineInstall = await ctx.packages.install({
-          packages: secondDevDeps,
-          dev: true,
-          cwd: ctx.cwd,
-        });
-        if (!engineInstall.ok) {
-          packagesInstalled = 'failed';
-          findings.push(installFailedFinding(engineInstall.failure, scaffold.filesWritten));
-          return settle(4);
-        }
-        devDeps.push(...secondDevDeps);
         packagesInstalled = 'installed';
 
         const emitStep = 'Emit the contract';
@@ -432,7 +411,7 @@ export const createInitCommand = (injected: InitCommandDependencies) =>
       } else {
         extraActions.push(
           chooseAction(
-            `Install the project dependencies with your package manager: ${deps.map(quoteSpec).join(', ')} (and ${devDeps.map(quoteSpec).join(', ')} plus @prisma/cli-engine at the version prisma declares as its dependency, as development dependencies)`,
+            `Install the project dependencies with your package manager: ${deps.map(quoteSpec).join(', ')} (and ${devDeps.map(quoteSpec).join(', ')} as development dependencies)`,
           ),
         );
       }

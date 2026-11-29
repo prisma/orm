@@ -40,7 +40,7 @@ If you use a framework like Next.js or Vite, the Prisma ORM plugin will do this 
 
 ```typescript
 import 'dotenv/config';
-import { definePrismaConfig } from '@prisma/cli-engine';
+import { definePrismaConfig } from 'prisma/config';
 import { defineConfig as ormConfig } from '{{configEntrypoint}}';
 
 export default definePrismaConfig({

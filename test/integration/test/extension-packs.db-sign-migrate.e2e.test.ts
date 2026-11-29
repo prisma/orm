@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import paradedb from '@internal/extension-paradedb/control';
 import pgvector from '@internal/extension-pgvector/control';
 import postgis from '@internal/extension-postgis/control';
 import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
@@ -17,7 +16,7 @@ import { planMigrationAndSelfEmit } from './utils/journey-test-helpers';
 /**
  * Each extension pack's contract declares its extension, so `db sign` adopts a database that has the extension without running a migration, and a database on the pack's old head, whose marker records the old install invariant, moves to the new head with `db migrate`.
  *
- * PGlite ships `vector` but not `postgis` or `pg_search`. For those two the test records the extension in `pg_extension` directly, which is all that verification and the migration's checks read. That row proves nothing about a real install, such as PostGIS's `geometry` type or ParadeDB's `bm25` access method, and PGlite cannot run their `CREATE EXTENSION`, so for them the upgrade migration is shown to attempt it and fail.
+ * PGlite ships `vector` but not `postgis`. For PostGIS the test records the extension in `pg_extension` directly, which is all that verification and the migration's checks read. That row proves nothing about a real install, such as PostGIS's `geometry` type, and PGlite cannot run its `CREATE EXTENSION`, so for it the upgrade migration is shown to attempt it and fail.
  */
 
 const JOURNEY_TIMEOUT = timeouts.spinUpPpgDev + timeouts.typeScriptCompilation;
@@ -43,13 +42,6 @@ const packs: readonly PackCase[] = [
     descriptor: postgis,
     importPath: '@internal/extension-postgis/control',
     extension: 'postgis',
-    installedByPglite: false,
-  },
-  {
-    title: 'the paradedb pack, with the extension only as a pg_extension row',
-    descriptor: paradedb,
-    importPath: '@internal/extension-paradedb/control',
-    extension: 'pg_search',
     installedByPglite: false,
   },
 ];
