@@ -24,7 +24,7 @@ Anything a target stores in a user's database for Prisma, and any name Prisma in
 
 The name says whose the object is. It does not say "do not look": the record of which contract a database was signed with is worth a user's reading. Prisma changes these objects through its own migrations, so a user does not edit them by hand.
 
-A target chooses its own names under this rule, because the target also writes the queries against them. The framework fixes one name only, the id of the contract space for Prisma's own tables, which is `_prisma` on every target ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). That id is not a database object: it is the value of a `space` column and a name in messages. It keeps its underscore because an extension's space name must begin with a letter, so no extension can take it.
+A target chooses its own names under this rule, because the target also writes the queries against them. The framework fixes one name only, the id of the contract space for Prisma's own tables, which is `_prisma` on every target ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). That id is not a database object: it is the value of a `space` column and a name in messages, so the rule for database names does not apply to it. It begins with an underscore so that it cannot equal any extension's space name, which must begin with a letter.
 
 Lock names are outside the rule. `prisma_8.contract.marker` on PostgreSQL and `prisma_marker_<hash>` on MySQL are not objects in a namespace the user shares, and an earlier release that is still running during a deploy must take the same lock.
 
@@ -40,6 +40,8 @@ The second is a property of the migrations, not of the name. A user's own schema
 - A user's contract may not declare a PostgreSQL namespace named `prisma` or `prisma_contract`: planning it, and applying a migration to it, are refused.
 
 So a collision costs the user one rename of their object, never data.
+
+Two cases are left to the user, because they depend on the connection's search path, which Prisma does not set. PostgreSQL's default search path is `"$user", public`, so for a connection whose role is named `prisma` the schema `prisma` becomes the current schema once it exists. Prisma's own SQL names its schemas, so it is not affected. A contract that opts into the unbound namespace leaves placement to the search path on purpose. Other tools and raw SQL run as that role, writing names without a schema, resolve against `prisma` first; a project in that position sets the role's search path, for example `ALTER ROLE prisma SET search_path = public`.
 
 The rule has to be settled before `8.0.0`. A name in a user's database cannot change within a major version without a migration of that database, and the compatibility policy allows Prisma's own tables only additions within a major.
 

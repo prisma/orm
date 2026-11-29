@@ -91,11 +91,12 @@ Every database from `8.0.0` on says which form its tables are in. A database set
 
 On PostgreSQL the first migration:
 
-1. Checks the release candidate's tables, where they exist, for the expected columns. A database from before the release candidates can have these tables in an older form; the command then stops and names the table. Those forms are not migrated.
-2. Renames the schema `prisma_contract` to `prisma` ([ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20prisma.md)). `ALTER SCHEMA … RENAME` changes only the catalogue, so it is instant at any size.
-3. Creates the schema and each table that is missing: `signatures`, `config`, `ledger` and `contract`.
-4. Moves the release candidate's `marker` rows into `signatures`, moves the application row's policies into `config`, and drops `marker`. The three happen together or not at all, and are skipped once `marker` is gone.
-5. Checks the result.
+1. Checks that the schema `prisma`, if it exists, is Prisma's: it passes when `prisma.signatures` is there with the columns every release reads, and otherwise when the schema holds only what this migration creates, or nothing. Anything else stops the command and is named. A release candidate's `prisma_contract` must likewise hold only Prisma's tables.
+2. Checks the release candidate's tables, where they exist, for the expected columns. A database from before the release candidates can have these tables in an older form; the command then stops and names the table. Those forms are not migrated.
+3. Renames the schema `prisma_contract` to `prisma` ([ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20prisma.md)). `ALTER SCHEMA … RENAME` changes only the catalogue, so it is instant at any size.
+4. Creates the schema and each table that is missing: `signatures`, `config`, `ledger` and `contract`.
+5. Moves the release candidate's `marker` rows into `signatures`, moves the application row's policies into `config`, and drops `marker`. The three happen together or not at all, and are skipped once `marker` is gone.
+6. Checks the result.
 
 More cases stop it without changing anything, each checked on its own with a message that gives the statement that fixes it: the role does not have the privileges of the owner of `prisma_contract` or of one of its tables; the role may not create schemas in the database, which PostgreSQL requires for a rename; `prisma` already exists and holds anything, so it is not clear which schema to keep (a user's own schema named `prisma` stops here, and the user renames it); `prisma` exists and is empty but owned by another role. An empty `prisma` the role owns is dropped, and the rename goes ahead.
 
@@ -109,7 +110,7 @@ A consequence: a release candidate's command-line tool or application, pointed a
 
 The runner takes its lock before it applies anything, and the phase read the space's row before that. Two commands that start together both plan the same migration. The second waits for the lock.
 
-- On the first migration, the second then finds every step's result in place, skips them all, and writes a second ledger row for the Prisma space. The tables and the user's data are correct.
+- On the first migration, the second then finds `prisma.signatures` in place, so the schema counts as Prisma's; every step's result already holds and is skipped, and it writes a second ledger row for the Prisma space. The tables and the user's data are correct.
 - On a later migration, the runner refuses the second because the row moved under it. The phase reads the row again, finds it up to date, and carries on.
 
 ## Where this stands
