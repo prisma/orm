@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1f4b468d34f0c48c",
+    "fingerprint": "816819ef3ec96411",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218)."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06530e5eaac5d343",
+    "fingerprint": "2c92e597b39bba3f",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -77,7 +77,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "96d86bdaf508a04e",
+    "fingerprint": "ce193cbf522e29cb",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1f4ab6bf328c9dcd",
+    "fingerprint": "b4a3488906f414d2",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218)."
   },
   {
@@ -95,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b4f573303f377f5",
+    "fingerprint": "d05f8ef5d939967a",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218)."
   },
   {
@@ -104,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "239bb38c52102f8d",
+    "fingerprint": "477348c6a26bad3b",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `sql.interactiveTransactions`; a release candidate's contract may still call it (prisma/orm#31218)."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3afab01cf706deb8",
+    "fingerprint": "acec41b977eec52d",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -194,7 +194,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9bd6890cc832c690",
+    "fingerprint": "235d8233a78d34b8",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9e8d7465f17831c0",
+    "fingerprint": "4c21d7d5c6fbe565",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   }
 ]
