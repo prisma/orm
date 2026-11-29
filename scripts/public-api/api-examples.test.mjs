@@ -360,7 +360,7 @@ describe('checkExamples', () => {
     ]) {
       await rejects(
         withRecords([record], () => check()),
-        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "code", "message", "kind", "lastRelease", "reason" \}/,
+        /last-release-errors\.json: [\s\S]*Each record is \{ "app", "file", "line", "column" \(optional\), "code", "message", "kind", "lastRelease", "reason" \}/,
       );
     }
   });
@@ -557,6 +557,30 @@ describe('applyRecords', () => {
     ]);
   });
 
+  it('covers only the error at the column a record names, so twins on a line can be recorded', () => {
+    const first = error({ column: 17 });
+    const second = error({ column: 57 });
+    const { problems } = apply(
+      [first, second],
+      [record({ column: 17, reason: 'first' }), record({ column: 57, reason: 'second' })],
+    );
+    deepStrictEqual(
+      { problems, first: first.recorded, second: second.recorded },
+      {
+        problems: [],
+        first: { kind: 'allowed', reason: 'first' },
+        second: { kind: 'allowed', reason: 'second' },
+      },
+    );
+  });
+
+  it('fails a record whose column matches no error', () => {
+    const { problems } = apply([error({ column: 17 })], [record({ column: 9 })]);
+    deepStrictEqual(problems, [
+      'the record for a src/a.ts:3:9 TS2322 matches no error. Remove it.',
+    ]);
+  });
+
   it('covers an error with no location by line 0', () => {
     const unlocated = error({ file: '(no file)', line: 0, column: 0 });
     const { problems } = apply([unlocated], [record({ file: '(no file)', line: 0 })]);
@@ -749,9 +773,9 @@ describe('the record printed for an error', () => {
     reason: '…',
   };
 
-  it('is not printed for errors a record cannot tell apart, which share a line and a message', () => {
+  const twinsReport = () => {
     const same = { file: 'src/a.ts', line: 3, code: 'TS2322', message: 'Same.', failsRun: true };
-    const text = reportText({
+    return {
       ...report,
       results: [
         {
@@ -763,9 +787,38 @@ describe('the record printed for an error', () => {
           problems: [],
         },
       ],
-    });
-    strictEqual(text.includes('to record it'), false);
-    match(text, /no record printed: 2 errors on this line have this message/);
+    };
+  };
+  const twinRecord = (column) => ({
+    app: 'demo',
+    file: 'src/a.ts',
+    line: 3,
+    column,
+    code: 'TS2322',
+    message: 'Same.',
+    kind: 'break',
+    lastRelease: '1.0.0',
+    reason: '…',
+  });
+
+  it('names the column for errors that share a line and a message', () => {
+    const text = reportText(twinsReport());
+    for (const column of [1, 9]) {
+      strictEqual(
+        text.includes(`\n      to record it: ${JSON.stringify(twinRecord(column))}\n`),
+        true,
+      );
+    }
+  });
+
+  it('names the column in the job summary for errors that share a line and a message', () => {
+    const summary = reportMarkdown(twinsReport());
+    strictEqual(
+      summary.includes(
+        `\n\`\`\`json\n${JSON.stringify(twinRecord(1))}\n${JSON.stringify(twinRecord(9))}\n\`\`\``,
+      ),
+      true,
+    );
   });
 
   it('is printed, ready to paste, under each unrecorded error, and not under a recorded one', () => {

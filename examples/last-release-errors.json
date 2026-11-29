@@ -201,6 +201,28 @@
   },
   {
     "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 49,
+    "column": 17,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 49,
+    "column": 57,
+    "code": "TS7006",
+    "message": "Parameter 'row' implicitly has an 'any' type.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's demo calls `db.orm.fragment(...)`, which moved to the client as `db.fragment(...)` so that a schema or model named `fragment` cannot hide it (ADR 342). This error is that call, or follows from the fragment it builds; the upgrade instructions change the call."
+  },
+  {
+    "app": "prisma-8-demo",
     "file": "test/fragments.types.test-d.ts",
     "line": 72,
     "code": "TS2344",
