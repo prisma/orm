@@ -129,9 +129,9 @@ The marker row holds two things with different scopes. Its hashes, contract and 
 
 | Record | PostgreSQL | SQLite, MySQL, MongoDB | One row per | Holds |
 | --- | --- | --- | --- | --- |
-| Contract signatures | `_prisma.signatures` | `_prisma_signatures` | contract space | the hashes of the contract the space was signed with, when, and the invariants. Never the contract itself (section 10). A row stands for one successful signing: `db sign`, or the signing at the end of `db migrate` and `db update` |
-| Configuration | `_prisma.config` | `_prisma_config` | database | the change policy and the data protection policy |
-| Ledger | `_prisma.ledger` | `_prisma_ledger` | applied change | as today: an append-only record of each change applied, never edited |
+| Contract signatures | `prisma.signatures` | `prisma_signatures` | contract space | the hashes of the contract the space was signed with, when, and the invariants. Never the contract itself (section 10). A row stands for one successful signing: `db sign`, or the signing at the end of `db migrate` and `db update` |
+| Configuration | `prisma.config` | `prisma_config` | database | the change policy and the data protection policy |
+| Ledger | `prisma.ledger` | `prisma_ledger` | applied change | as today: an append-only record of each change applied, never edited |
 
 The reasons:
 

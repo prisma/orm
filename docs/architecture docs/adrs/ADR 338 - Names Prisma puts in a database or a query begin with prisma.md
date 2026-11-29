@@ -36,8 +36,8 @@ The tool's own name does the first. It is how most tools name theirs: Django's `
 
 The second is a property of the migrations, not of the name. A user's own schema named `prisma`, or table named `prisma_config`, is unlikely but possible. Prisma refuses to share its namespace with a user's objects:
 
-- The first migration of Prisma's own tables on each target checks what it finds before it adopts it. On PostgreSQL, a schema `prisma` that holds anything besides Prisma's own tables, in the form Prisma created them, stops the command; the message names each object, read from the catalogue so a role's privileges cannot hide one, and nothing changes. An empty `prisma` the migrating role owns is adopted.
-- A user's contract may not declare a PostgreSQL namespace named `prisma` or `prisma_contract`: planning it, and applying a migration to it, are refused.
+- The first migration of Prisma's own tables on each target checks what it finds before it adopts it. On PostgreSQL, a schema `prisma` counts as Prisma's once it has Prisma's `signatures` table, with the columns every release reads; until then, a schema `prisma` that holds anything besides the tables the first migration creates stops the command. The message names each object, read from the catalogue so a role's privileges cannot hide one, and nothing changes. An empty `prisma` on which the migrating role may create objects (`USAGE` and `CREATE`) is used as it is.
+- A user's contract may not place a PostgreSQL namespace in the schema `prisma` or `prisma_contract`: planning it, and applying a migration to it, are refused. (`db sign` and `db verify` do not check this; for either to accept such a contract, the project would already have created its own tables inside Prisma's schema by hand.)
 
 So a collision costs the user one rename of their object, never data.
 
