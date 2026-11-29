@@ -78,19 +78,30 @@
 ./contract-builder: export now from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export rel from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export sql from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ColumnDefault from @prisma/orm-framework/contract/types
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type Contract from @prisma/orm-framework/contract/types
 ./contract-builder: export type ContractDefinition from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ContractExecutionSection from @prisma/orm-framework/contract/types
 ./contract-builder: export type ContractInput from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ContractModelBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ExecutionMutationDefault from @prisma/orm-framework/contract/types
+./contract-builder: export type ExecutionMutationDefaultValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type FieldNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ForeignKeyIndex from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type JsonValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type ModelLike from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
 ./contract-builder: export type PrimaryKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type ReferentialAction from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type RelationNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type StorageHashBase from @prisma/orm-framework/contract/types
+./contract-builder: export type Temporal from temporal-spec
 ./contract-builder: export type UniqueConstraintNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: function defineContract<const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>, const Models extends ModelsConstraint = Record<never, never>, const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined, const Enums extends EnumsConstraint = Record<never, never>, const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined>(definition: SqliteDefinition<DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>): SqliteResult<DatabaseTypes, Models, Extensions, Enums, ForeignKeyDefaults>
 ./contract-builder: function defineContract<const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>, const Models extends ModelsConstraint = Record<never, never>, const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined, const ScaffoldEnums extends EnumsConstraint = Record<never, never>, const FactoryEnums extends EnumsConstraint = Record<never, never>, const ForeignKeyDefaults extends ForeignKeyDefaultsConstraint = undefined>(scaffold: SqliteScaffold<Extensions, ScaffoldEnums, ForeignKeyDefaults>, factory: (helpers: ComposedAuthoringHelpers<SqlFamily, SqlitePack, Extensions>) => { readonly databaseTypes?: DatabaseTypes; readonly models?: Models; readonly enums?: FactoryEnums; }): SqliteResult<DatabaseTypes, Models, Extensions, MergeEnums<ScaffoldEnums, FactoryEnums>, ForeignKeyDefaults>

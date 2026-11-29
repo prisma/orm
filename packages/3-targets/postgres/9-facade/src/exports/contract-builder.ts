@@ -1,3 +1,16 @@
+// Besides the authoring API, this entry re-exports the types a contract's inferred type names, so an application's declaration output can name them through it: under pnpm the platform packages that declare them are not reachable from the application.
+export type {
+  ColumnDefault,
+  Contract,
+  ContractExecutionSection,
+  ExecutionMutationDefault,
+  ExecutionMutationDefaultValue,
+  JsonValue,
+  NamespaceId,
+  StorageHashBase,
+} from '@internal/contract/types';
+export type { CodecDescriptor, DataType } from '@internal/framework-components/codec';
+export type { ForeignKeyIndex, ReferentialAction } from '@internal/sql-contract/types';
 export type {
   CheckNode,
   ComposedAuthoringHelpers,
@@ -27,11 +40,12 @@ export {
   sql,
   unbound,
 } from '@internal/sql-contract-ts/contract-builder';
-// The output types a contract's inferred type names for columns with type parameters, so an application's declaration output can name them through this entry.
+export type { CodecExpression, Expression } from '@internal/sql-relational-core/expression';
 export type {
   Bit,
   Char,
   Numeric,
+  PgInterval,
   TimeString,
   TimestampString,
   TimestamptzString,
@@ -39,6 +53,15 @@ export type {
   VarBit,
   Varchar,
 } from '@internal/target-postgres/codec-types';
+export type { FullTextDocument, TsqueryParser } from '@internal/target-postgres/full-text';
+export type {
+  FullTextHeadlineOptions,
+  FullTextIndexReference,
+  FullTextMatchesOptions,
+  FullTextRankOptions,
+  TsqueryArgument,
+} from '@internal/target-postgres/operation-types';
+export type { Temporal } from 'temporal-spec';
 export {
   type PostgresContractCapabilities,
   postgres15,
