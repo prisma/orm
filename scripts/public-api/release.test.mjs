@@ -129,31 +129,31 @@ describe('packagesAtTag', () => {
     release('v8.0.0-rc.25', '8.0.0-rc.25', {
       '@prisma/orm-postgres': '8.0.0-rc.25',
       '@prisma/orm-mysql': '8.0.0-rc.25',
-      '@prisma/orm-extension-paradedb': '8.0.0-rc.25',
+      '@prisma/orm-extension-supabase': '8.0.0-rc.25',
     });
     release('v8.0.1', '8.0.1', {
       '@prisma/orm-postgres': '8.0.1',
       '@prisma/orm-mysql': '8.0.1-ea.0',
-      '@prisma/orm-extension-paradedb': '0.18.0',
+      '@prisma/orm-extension-supabase': '8.0.1-ea.0',
     });
     release('v8.1.0', '8.1.0', {
       '@prisma/orm-postgres': '8.1.0',
       '@prisma/orm-mysql': '8.1.0',
-      '@prisma/orm-extension-paradedb': '0.18.0',
+      '@prisma/orm-extension-supabase': '8.1.0-ea.0',
     });
   });
 
   it('names every package at a release candidate with the release candidate', () => {
     deepStrictEqual(packagesAtTag('v8.0.0-rc.25', repository), [
-      { name: '@prisma/orm-extension-paradedb', version: '8.0.0-rc.25' },
+      { name: '@prisma/orm-extension-supabase', version: '8.0.0-rc.25' },
       { name: '@prisma/orm-mysql', version: '8.0.0-rc.25' },
       { name: '@prisma/orm-postgres', version: '8.0.0-rc.25' },
     ]);
   });
 
-  it('names each package at a release with levels with the version it was released at: GA, Early Access, or its own', () => {
+  it('names each package at a release with levels with the version it was released at, GA or Early Access', () => {
     deepStrictEqual(packagesAtTag('v8.0.1', repository), [
-      { name: '@prisma/orm-extension-paradedb', version: '0.18.0' },
+      { name: '@prisma/orm-extension-supabase', version: '8.0.1-ea.0' },
       { name: '@prisma/orm-mysql', version: '8.0.1-ea.0' },
       { name: '@prisma/orm-postgres', version: '8.0.1' },
     ]);

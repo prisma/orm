@@ -6,11 +6,11 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 | Slice | State | Pull request |
 | --- | --- | --- |
-| 1. Open and closed sets, outside the framework domain | In review | prisma/orm#31246 |
-| 1b. Open and closed sets in the framework domain | Waits for agreement to change that domain; the framework sets are listed `pending` with a recommended status | |
+| 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
+| 1b. Open and closed sets in the framework domain | Built; in review | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
-| 3. The name rule | Proposal with Will | |
-| 4. Interfaces users implement | Not started | |
+| 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
+| 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
 
 ## Slices
 
