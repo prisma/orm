@@ -70,7 +70,7 @@ Where our own code switches over an open set, it has a real default branch. A pa
 - A user writes a default branch for every open set from the start. They lose the compiler's help in noticing a new value they might want to handle. In return, no release breaks their build by adding one.
 - Adding a value to an open set is a compatible change. Adding one to a closed set is a breaking change, made only in a major.
 - TypeScript's `===` and `switch` do not remove the catch-all member: inside `if (code === 'A' || code === 'B')`, `code` still includes the catch-all member, because `string & {}` can also equal `'A'`. So code that passes an open set's value to a parameter typed with only the named values needs a lookup or a type guard.
-- A table keyed by an open set, such as a `Record` from each value to a message, accepts any key, and a lookup with a value a later release adds returns `undefined` although its type says it cannot. Code that keeps such a table checks that the key is one of the table's own keys, with `Object.hasOwn`, before using what it reads.
+- A table keyed by an open set, such as a `Record` from each value to a message, accepts any key, and a lookup with a value a later release adds returns `undefined`, or an inherited member for a key such as `constructor`, although its type says it cannot. Code that keeps such a table checks that the key is one of the table's own keys before using what it reads: `Object.hasOwn(messages, code) ? messages[code] : fallback`.
 - A set we publish later must be declared in the pull request that publishes it, because the check fails until it is.
 - The check reads the API listings, so a union it does not recognise is not checked. The shapes it reads are listed above.
 
