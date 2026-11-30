@@ -28,6 +28,8 @@ export interface CliInvocation {
   readonly statementArgs?: readonly string[];
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
+  /** The ref the run advances once it has applied, when it advances one. */
+  readonly refToAdvance?: string;
 }
 
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */
@@ -320,7 +322,7 @@ export function printedWayToTarget(
  * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
  * refuses it.
  */
-function noMarkerText(
+export function noMarkerText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {
@@ -334,7 +336,10 @@ function noMarkerText(
 }
 
 /** Whether advice for a database with no marker applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
-function onlyWhenEmpty(adoptFirst: string | undefined, plan: MigrationPlanArguments): boolean {
+export function onlyWhenEmpty(
+  adoptFirst: string | undefined,
+  plan: MigrationPlanArguments,
+): boolean {
   return adoptFirst !== undefined && plan.signRefused === true;
 }
 

@@ -353,6 +353,70 @@ describe('migration status', () => {
     );
   });
 
+  it('reports a database with no marker as an info diagnostic that says how to adopt one that is not empty', async () => {
+    const project = await projectWithOneMigration();
+
+    const run = await harness(driverConfig(project)).run(
+      ['migration', 'status', '--db', 'postgres://other/db', '--json'],
+      { cwd: project.dir },
+    );
+
+    const adoptFirst =
+      'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.data).toMatchObject({
+      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+      diagnostics: [
+        {
+          code: 'CONTRACT.MARKER_MISSING',
+          severity: 'info',
+          message: 'Database not signed',
+          hints: [adoptFirst],
+        },
+      ],
+    });
+    expect(run.presented?.diagnostics).toEqual([
+      {
+        code: 'CONTRACT.MARKER_MISSING',
+        severity: 'info',
+        summary: 'Database not signed',
+        why: 'No marker is found in the database, and the application has migrations left to apply.',
+        nextActions: [
+          { kind: 'user-choice', label: adoptFirst.replaceAll('{bin}', 'prisma-test') },
+        ],
+      },
+    ]);
+  });
+
+  it('says nothing of adopting a database when only an extension space has migrations left', async () => {
+    const project = await projectWithOneMigration();
+    await addAllExternalSpace(project);
+
+    const run = await harness(withAllExternalExtension(driverConfig(project, fakeDatabase()))).run(
+      ['migration', 'status', '--to', '@db', '--json'],
+      { cwd: project.dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(
+      (run.presented?.diagnostics ?? []).filter(({ code }) => code === 'CONTRACT.MARKER_MISSING'),
+    ).toEqual([]);
+  });
+
+  it('says nothing of adopting a database whose marker a migration records', async () => {
+    const project = await projectWithTwoMigrations();
+    const db = fakeDatabase({ markers: markersAt(HASH_BASE) });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+      cwd: project.dir,
+    });
+
+    expect(run.presented?.data).toMatchObject({
+      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+      diagnostics: [],
+    });
+  });
+
   it('closes the ends of the run summary line with the pending count', async () => {
     const project = await projectWithOneMigration();
 

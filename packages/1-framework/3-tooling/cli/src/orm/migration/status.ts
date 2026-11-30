@@ -81,6 +81,7 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  noMarkerText,
   type PrintedPlan,
   printedPlan,
 } from '../../utils/printed-command';
@@ -91,6 +92,7 @@ import { normalizeError } from '../normalize-error';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
+  markerMissingFinding,
   markerNotInHistoryFinding,
   missingInvariantsFinding,
   policiesUnreadableFinding,
@@ -587,6 +589,8 @@ export const migrationStatusCommand = defineOrmCommand({
       let divergedMarker: { readonly space: string; readonly markerHash: string } | undefined;
       let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
       let firstPlan: PrintedPlan | undefined;
+      let adoptFirst: (() => Promise<string | undefined>) | undefined;
+      let appHasMigrationsLeft = false;
       let headlineTargetHash = activeRefHash ?? contractHash;
       let totalPending = 0;
 
@@ -624,7 +628,8 @@ export const migrationStatusCommand = defineOrmCommand({
             ? { kind: 'offline', hash: fromOverrideHash }
             : undefined;
         const originHash = originHashOf(origin);
-        const appPlan = async () => {
+        /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no marker, which reads the policies to decide. */
+        const appPlanArguments = async (adopts: boolean) => {
           const position: DatabasePosition =
             origin === undefined
               ? { kind: 'unknown', reason: 'migration status read no database to find where it is' }
@@ -632,21 +637,23 @@ export const migrationStatusCommand = defineOrmCommand({
                   origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
                 );
           const policies =
-            position.kind === 'unmarked' && graph.nodes.size === 0
-              ? await appPoliciesInForce()
-              : undefined;
+            adopts && position.kind === 'unmarked' ? await appPoliciesInForce() : undefined;
           const signRefused = policies !== undefined && !policies.change.includes('reconcile');
-          return printedPlan(
-            invocation,
-            migrationPlanArguments(
-              planSpace,
-              position,
-              statusPlanEnd(activeRefName, targetHash),
-              signRefused ? undefined : cliCommand(invocation, 'db sign'),
-            ),
-            ['--name', '<name>'],
+          return migrationPlanArguments(
+            planSpace,
+            position,
+            statusPlanEnd(activeRefName, targetHash),
+            signRefused ? undefined : cliCommand(invocation, 'db sign'),
           );
         };
+        const appPlan = async () =>
+          printedPlan(invocation, await appPlanArguments(graph.nodes.size === 0), [
+            '--name',
+            '<name>',
+          ]);
+        if (isAppSpace && origin?.kind === 'database') {
+          adoptFirst = async () => noMarkerText(invocation, await appPlanArguments(true));
+        }
         if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
           firstPlan = await appPlan();
         }
@@ -704,7 +711,11 @@ export const migrationStatusCommand = defineOrmCommand({
           ...migration,
           status: statusForMigrationHash(migration.hash, annotations),
         }));
-        totalPending += migrations.filter((migration) => migration.status === 'pending').length;
+        const pending = migrations.filter((migration) => migration.status === 'pending').length;
+        totalPending += pending;
+        if (isAppSpace) {
+          appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
+        }
 
         statusSpaces.push({
           space: entry.space,
@@ -794,6 +805,11 @@ export const migrationStatusCommand = defineOrmCommand({
         differences !== undefined && differences.length > 0 && activeRefName !== undefined
           ? `${pathSummary}; policies differ from ${activeRefName}`
           : pathSummary;
+
+      const adoptFirstText = appHasMigrationsLeft ? await adoptFirst?.() : undefined;
+      if (adoptFirstText !== undefined) {
+        findings.push(markerMissingFinding(adoptFirstText));
+      }
 
       const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
       const documentDiagnostics: StatusDiagnosticJson[] = findings.map(

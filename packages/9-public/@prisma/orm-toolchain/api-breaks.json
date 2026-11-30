@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5745513f727e3414",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "28f075f5dacced13",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -59,8 +59,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f9579e848b40d266",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "105e92697966ffd2",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -68,8 +68,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dfd7fe0320b16c94",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "2a993579726abab5",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -86,8 +86,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b3dbc0ddbd08a08a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "fc9b8062bfa89d12",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -95,8 +95,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2418d6705ed1f101",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "4fcd1dfe6484f368",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -113,8 +113,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1823da2766eec2f1",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "dd439fe324970081",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -149,8 +149,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cbb3428098d214fd",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "d4bc02a41393e6bc",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -176,8 +176,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d808ad2d735c603d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "b64fdf32fe42e6ef",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -185,8 +185,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6798ebd0c7d2d516",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none)."
+    "fingerprint": "368c319f8777c3c2",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none)."
   },
   {
     "path": "./cli/control-api",
@@ -194,8 +194,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7b23fec31af73806",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "abba37e48f7e51da",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -203,8 +203,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa708df6fd4d8405",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "7e63e3dee0c5eaf9",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -212,8 +212,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2882acbd91b7cac9",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains the required method `bringPrismaSpaceUpToDate`, so a `createClient` factory passed to `executeMigrateShowPlan` must return a client that has it (prisma/orm#31234). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "da109e6b1a3aa7bd",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains the required method `bringPrismaSpaceUpToDate`, so a `createClient` factory passed to `executeMigrateShowPlan` must return a client that has it (prisma/orm#31234). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -221,8 +221,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f14d18f92812632d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "e392c28cd87bde9a",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -230,8 +230,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15f0b9693114ca3e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
+    "fingerprint": "774d2ca0b7f4ad53",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none). `MigrationPlanArguments` gains the internal `signRefused`, present when the database's change policy refuses `db sign`, so advice for a database with no marker does not offer it."
   },
   {
     "path": "./cli/control-api",
@@ -1454,8 +1454,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0d64a56f34569b94",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "fe4b1afda53b5ad1",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -1562,8 +1562,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b1640ac0f3de06f8",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "989fa1fafc58b6a4",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./cli/control-api",
@@ -1571,8 +1571,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21e5bbf5b1ea845f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
+    "fingerprint": "a4bd20ac6845adc4",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
   },
   {
     "path": "./migration-tools",

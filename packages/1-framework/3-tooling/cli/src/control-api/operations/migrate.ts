@@ -1034,6 +1034,7 @@ export function neverPlannedSpaceFailure(
     readonly spaceId: string;
     readonly liveMarker: ContractMarkerRecordLike | null;
     readonly targetHash: string;
+    readonly position?: DatabasePosition;
   },
   run: {
     readonly appSpaceId: string;
@@ -1052,7 +1053,7 @@ export function neverPlannedSpaceFailure(
       run.migrationsDir,
       migrationPlanArguments(
         run.appSpace,
-        databasePositionOf(space.liveMarker?.storageHash),
+        space.position ?? databasePositionOf(space.liveMarker?.storageHash),
         planEndOf(run.target),
         signCommand(run.invocation, run.change),
       ),
