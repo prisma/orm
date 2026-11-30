@@ -15,7 +15,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a32d3cb0e827a445",
-    "reason": "Activity, and the sets it uses StatementActivity.returns, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "Activity now carries a catch-all member, and so does StatementActivity.returns, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -429,7 +429,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "205747eeb9076d32",
-    "reason": "FailedCast.reason, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "FailedCast.reason now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -447,7 +447,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a960bf7a6e6e1506",
-    "reason": "FailedConversion.reason, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "FailedConversion.reason now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -735,7 +735,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ebe5c74da8174609",
-    "reason": "MigrationSubjectJson, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "MigrationSubjectJson now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -762,7 +762,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9d6e0610b290351f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). MismatchExplanation, and the sets it uses DatabaseCapabilitiesNotProvidedFinding, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). MismatchExplanation now carries a catch-all member, and so does DatabaseCapabilitiesNotProvidedFinding, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -870,7 +870,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e221c8e9ef8012fd",
-    "reason": "PslDefaultValue, and the sets it uses PslDefaultFunctionValue.name, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "PslDefaultValue now carries a catch-all member, and so does PslDefaultFunctionValue.name, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -1005,7 +1005,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d7d5c88485448908",
-    "reason": "ResolvedMigrationStatement, and the sets it uses ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "ResolvedMigrationStatement now carries a catch-all member, and so does ResolvedRenameStatement, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -1023,7 +1023,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cc42555e1dae6a00",
-    "reason": "RowsWithoutValue.reason, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "RowsWithoutValue.reason now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -2409,7 +2409,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "205747eeb9076d32",
-    "reason": "FailedCast.reason, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "FailedCast.reason now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -2427,7 +2427,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a960bf7a6e6e1506",
-    "reason": "FailedConversion.reason, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "FailedConversion.reason now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -2697,7 +2697,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ebe5c74da8174609",
-    "reason": "MigrationSubjectJson, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "MigrationSubjectJson now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -2724,7 +2724,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "9d6e0610b290351f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). MismatchExplanation, and the sets it uses DatabaseCapabilitiesNotProvidedFinding, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). MismatchExplanation now carries a catch-all member, and so does DatabaseCapabilitiesNotProvidedFinding, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -2769,7 +2769,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d7d5c88485448908",
-    "reason": "ResolvedMigrationStatement, and the sets it uses ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "ResolvedMigrationStatement now carries a catch-all member, and so does ResolvedRenameStatement, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -2787,7 +2787,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cc42555e1dae6a00",
-    "reason": "RowsWithoutValue.reason, and the sets it uses MigrationSubject, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "RowsWithoutValue.reason now carries a catch-all member, and so does MigrationSubject, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -3327,7 +3327,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e221c8e9ef8012fd",
-    "reason": "PslDefaultValue, and the sets it uses PslDefaultFunctionValue.name, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "PslDefaultValue now carries a catch-all member, and so does PslDefaultFunctionValue.name, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/psl-ast",
@@ -3471,7 +3471,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a32d3cb0e827a445",
-    "reason": "Activity, and the sets it uses StatementActivity.returns, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "Activity now carries a catch-all member, and so does StatementActivity.returns, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/runtime",
@@ -4983,7 +4983,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e221c8e9ef8012fd",
-    "reason": "PslDefaultValue, and the sets it uses PslDefaultFunctionValue.name, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "PslDefaultValue now carries a catch-all member, and so does PslDefaultFunctionValue.name, which it uses, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./psl-parser",
@@ -6855,7 +6855,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "60bda3f393080062",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components",
@@ -6864,7 +6864,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0548d3248570d935",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/control",
@@ -6873,7 +6873,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0548d3248570d935",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./components/emission",
@@ -6882,7 +6882,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "60bda3f393080062",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -6891,7 +6891,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "998cffb91d2fad0a",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -6900,7 +6900,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "938b04e0adc6634f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -6909,7 +6909,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e4d9f483db9e0085",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -6918,7 +6918,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "39c4e71236774d66",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -6927,7 +6927,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd4dd165dc631e61",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract",
@@ -6945,7 +6945,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "39c4e71236774d66",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/enum-accessor",
@@ -6954,7 +6954,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd4dd165dc631e61",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/hashing",
@@ -6963,7 +6963,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "998cffb91d2fad0a",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/hashing",
@@ -6972,7 +6972,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e4d9f483db9e0085",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/hashing",
@@ -6990,7 +6990,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "938b04e0adc6634f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./psl-parser",
