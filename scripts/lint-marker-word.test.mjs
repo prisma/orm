@@ -313,6 +313,14 @@ function upgradeScript() {
 describe('members of published interfaces', () => {
   const prisma = "import { postgres } from '@prisma/orm-postgres/runtime';";
 
+  it('fail as a key of a call written on one line', () => {
+    const source = `${prisma}\nexport const db = postgres({ contract, verify${Word}: false });\n`;
+    assert.deepEqual(
+      violationsIn('examples/demo/src/db.ts', source).map((v) => v.line),
+      [2],
+    );
+  });
+
   it('fail as a property read of Prisma code', () => {
     const source = `${prisma}\nconst found = await adapter.read${Word}(driver, 'app');\n`;
     assert.deepEqual(

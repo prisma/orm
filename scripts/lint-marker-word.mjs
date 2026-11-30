@@ -130,13 +130,39 @@ const DOC = /\.(md|mdx)$/;
 
 const OLD_KEY = new RegExp(`(?:^|[{,])\\s*(?:${OLD_MEMBER.source})\\s*\\??\\s*:`, 'g');
 
+/** The innermost bracket still open at the end of `text`, and the text before it. */
+function openBracket(text) {
+  let depth = 0;
+  for (let i = text.length - 1; i >= 0; i--) {
+    const char = text[i];
+    if (char === ')' || char === ']' || char === '}') depth++;
+    else if (char === '(' || char === '[' || char === '{') {
+      if (depth === 0) return { bracket: char, before: text.slice(0, i), after: i };
+      depth--;
+    }
+  }
+  return undefined;
+}
+
+/** Whether the name ending `lineBefore` is declared right there: in a `const`, `let` or `var` list, or in a function's own parameter list. */
+function declaredHere(lineBefore, lineAfter) {
+  if (/\b(?:const|let|var)\s+[^=;{}()]*$/.test(lineBefore)) return true;
+  const open = openBracket(lineBefore);
+  if (open?.bracket !== '(') return false;
+  if (
+    /(?:\bfunction\b[\s\w$*]*|^\s*(?:(?:async|static|public|private|protected)\s+)*[\w$]+\s*)$/.test(
+      open.before,
+    )
+  )
+    return true;
+  return /\)\s*(?::[^=]*)?=>/.test(lineAfter);
+}
+
 /** Whether `text` writes an old member as a key of an object or a type (`{ verifyMarker: false }`, a member on a line of its own), not as a typed local or parameter (`const currentMarker: LatLng`, `function f(a, currentMarker: T)`). */
 function writesOldKey(text) {
   for (const match of text.matchAll(OLD_KEY)) {
-    const lineBefore = text.slice(0, match.index ?? 0);
-    const lineAfter = text.slice((match.index ?? 0) + match[0].length);
-    if (/\b(?:function|const|let|var)\b/.test(lineBefore)) continue;
-    if (/\)\s*(?::[^=]*)?=>/.test(lineAfter)) continue;
+    const at = (match.index ?? 0) + match[0].search(/[\w$]/);
+    if (declaredHere(text.slice(0, at), text.slice((match.index ?? 0) + match[0].length))) continue;
     return true;
   }
   return false;
