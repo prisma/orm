@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { contract, type FieldTypeSpec, plan, schemaCollection } from './mongo-statement-fixtures';
+import {
+  type CollectionSpec,
+  contract,
+  type FieldTypeSpec,
+  plan,
+  schemaCollection,
+} from './mongo-statement-fixtures';
 
 const OBJECT_ID: FieldTypeSpec = { codecId: 'mongo/objectId@1' };
 const INT: FieldTypeSpec = { codecId: 'mongo/int32@1' };
@@ -12,6 +18,7 @@ function users(
   seed: string,
   fields: Record<string, FieldTypeSpec>,
   valueObjects: Record<string, Record<string, FieldTypeSpec>> = {},
+  collection: CollectionSpec = {},
 ) {
   return contract(
     seed,
@@ -22,7 +29,7 @@ function users(
         types: { _id: OBJECT_ID, ...fields },
       },
     },
-    { users: {} },
+    { users: collection },
     valueObjects,
   );
 }
@@ -142,6 +149,28 @@ describe('MongoMigrationPlanner, a change the plan does not rewrite the document
         plan({
           from: users('from', { status: STRING }),
           to: users('to', { status: STRING }),
+          schema: live,
+        }),
+      ),
+    ]).toEqual([[], []]);
+  });
+
+  it('warns about nothing in a collection whose control policy is not managed, which gets no validator', () => {
+    const tolerated: CollectionSpec = { control: 'tolerated' };
+    const address = { codecId: '', valueObject: 'Address' };
+
+    expect([
+      warnings(
+        plan({
+          from: users('from', { address }, { Address: { zip: INT } }, tolerated),
+          to: users('to', { address }, { Address: { zip: STRING } }, tolerated),
+          schema: live,
+        }),
+      ),
+      warnings(
+        plan({
+          from: users('from', { status: STRING }, {}, tolerated),
+          to: users('to', { status: { ...STRING, valueSet: 'Status' } }, {}, tolerated),
           schema: live,
         }),
       ),

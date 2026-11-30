@@ -1,6 +1,4 @@
-import { computeStorageHash } from '@internal/contract/hashing';
 import { describe, expect, it } from 'vitest';
-import { MongoTargetContractSerializer } from '../src/core/mongo-target-contract-serializer';
 import {
   contract,
   type EnumSpec,
@@ -170,6 +168,31 @@ describe('MongoMigrationPlanner, a change to a model in a time-series collection
     ]);
   });
 
+  it('warns of nothing for a value object field that changes type when only a time-series model holds the value object, through a union', () => {
+    const probes = (seed: string, id: FieldTypeSpec) =>
+      contract(
+        seed,
+        {
+          Reading: {
+            collection: 'readings',
+            fields: ['_id', 'at', 'device'],
+            types: {
+              _id: OBJECT_ID,
+              at: DATE,
+              device: { codecId: '', union: ['Sensor', 'Gauge'] },
+            },
+          },
+        },
+        { readings: { timeField: 'at' } },
+        { Sensor: { id }, Gauge: { level: INT } },
+      );
+
+    expect(bothCommands(probes('from', STRING), probes('to', INT))).toEqual({
+      labels: [[], []],
+      warnings: [],
+    });
+  });
+
   it('refuses a contract that drops the time-series option, as a change MongoDB does not support', () => {
     const plain = contract(
       'to',
@@ -191,25 +214,14 @@ describe('MongoMigrationPlanner, a change to a model in a time-series collection
     ]);
   });
 
-  it('refuses a new stored name for a field with an origin contract, and leaves the storage section as it was', () => {
+  it('refuses a new stored name for a field with an origin contract', () => {
     const stored = readings('to', { value: INT }, { storedAs: { value: 'reading' } });
-    const serializer = new MongoTargetContractSerializer();
-    const hashOf = ({ storage }: typeof before) => {
-      const { storageHash: _storageHash, ...rest } = storage;
-      return computeStorageHash({ storage: rest, normalizeStorage: serializer.normalizeStorage });
-    };
 
-    expect({
-      dbUpdate: refusal(plan({ from: before, to: stored, schema: live })).map(
-        ({ summary }) => summary,
-      ),
-      sameStorageHash: hashOf(before) === hashOf(stored),
-    }).toEqual({
-      dbUpdate: [
-        'Cannot rename field "value" to "reading" in collection "readings": collection "readings" is a time-series collection',
-      ],
-      sameStorageHash: true,
-    });
+    expect(
+      refusal(plan({ from: before, to: stored, schema: live })).map(({ summary }) => summary),
+    ).toEqual([
+      'Cannot rename field "value" to "reading" in collection "readings": collection "readings" is a time-series collection',
+    ]);
   });
 
   const tasksBefore = tasks(

@@ -73,6 +73,9 @@ export function timeSeriesLeaveOut(documentsKeep: string): string {
 
 export const KEEP_THEIR_VALUES = 'the documents written before keep their values';
 
+/** What the documents written before keep when a fill is left out: true whether the field or key is new or was optional. */
+const ARE_NOT_CHANGED = 'the documents written before are not changed';
+
 /** What a planned rewrite does to a field's documents: a kind an operation's `meta.rewrite` names, or one carried out by an operation that names none. */
 export type RewriteKind = MongoFieldRewriteMeta['kind'] | 'removal' | 'conversion' | 'backfill';
 
@@ -160,7 +163,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     preposition: 'in',
     reaches: 'selected',
     timeSeries: () =>
-      `so a data transform cannot fill the field. ${timeSeriesLeaveOut('the documents written before stay without the field')}`,
+      `so a data transform cannot fill the field. ${timeSeriesLeaveOut(ARE_NOT_CHANGED)}`,
     sharedChange: 'the data transform would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -213,7 +216,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     preposition: 'in',
     reaches: 'holding',
     timeSeries: () =>
-      `so a data transform cannot fill the key. ${timeSeriesLeaveOut('the documents written before stay without the key')}`,
+      `so a data transform cannot fill the key. ${timeSeriesLeaveOut(ARE_NOT_CHANGED)}`,
     sharedChange: 'filling the key would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },

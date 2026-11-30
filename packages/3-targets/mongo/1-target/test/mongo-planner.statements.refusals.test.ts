@@ -371,7 +371,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
       },
     },
     {
-      statement: '--backfill',
+      statement: '--backfill of a new field',
       from: typed('from', {}),
       to: typed('to', { unit: { codecId: 'mongo/string@1' } }),
       given: {
@@ -383,7 +383,23 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'fieldFillRefused',
         summary:
           'Cannot backfill field "unit" in collection "readings": it is a time-series collection',
-        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut('the documents written before stay without the field')}`,
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut('the documents written before are not changed')}`,
+      },
+    },
+    {
+      statement: '--backfill of an optional field made required',
+      from: typed('from', { unit: { codecId: 'mongo/string@1', nullable: true } }),
+      to: typed('to', { unit: { codecId: 'mongo/string@1' } }),
+      given: {
+        kind: 'backfill',
+        entity: 'field',
+        field: { namespaceId: NS, model: 'Reading', field: 'unit' },
+      },
+      conflict: {
+        kind: 'fieldFillRefused',
+        summary:
+          'Cannot backfill field "unit" in collection "readings": it is a time-series collection',
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut('the documents written before are not changed')}`,
       },
     },
   ] as const)(

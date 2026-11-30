@@ -222,6 +222,15 @@ class PlaceWalk {
     return nested.ok ? ok([...own, ...nested.value]) : nested;
   }
 
+  /** Whether the documents of a root model or variant hold objects of the target type, by any route. */
+  holdsTarget(model: ContractModel<MongoModelStorage>): boolean {
+    return modelMembers(model).some(
+      (member) =>
+        (member.holds !== undefined && this.#reaches(member.holds)) ||
+        (member.unlisted?.types ?? []).some((type) => this.#reaches(type)),
+    );
+  }
+
   /** The places the documents of a root model or variant hold objects of the target type in its own fields and embed relations. */
   placesOf(
     model: ContractModel<MongoModelStorage>,
@@ -249,6 +258,30 @@ function targetKey(type: StoredType): string {
     : modelKey(type.model.model);
 }
 
+/** Each root model or variant of a contract that has a collection, with the walk over its namespace towards `type`. */
+function* rootModelsOf(contract: MongoContract, type: StoredType) {
+  const target = targetKey(type);
+  for (const namespaceId of Object.keys(contract.domain.namespaces)) {
+    const models = mongoModelsOf(contract.domain, namespaceId);
+    const walk = new PlaceWalk(contract, models, target);
+    for (const [name, model] of Object.entries(models)) {
+      const coordinate = { namespaceId: asNamespaceId(namespaceId), model: name };
+      if (embeddingModelOf(contract.domain, coordinate) !== undefined) continue;
+      const collection = collectionOfModel(contract.domain, coordinate);
+      if (collection !== undefined) yield { walk, model, coordinate, collection };
+    }
+  }
+}
+
+/** The collections whose documents hold objects of a value object or an embedded model, at any depth and by any route, unions, dictionaries and types that contain themselves included. */
+export function collectionsHolding(contract: MongoContract, type: StoredType): readonly string[] {
+  const collections = new Set<string>();
+  for (const { walk, model, collection } of rootModelsOf(contract, type)) {
+    if (walk.holdsTarget(model)) collections.add(collection);
+  }
+  return [...collections];
+}
+
 /**
  * Finds every place a contract's documents hold objects of a value object or an embedded model: for each root field of a root model or variant, the steps from the field's value to each object, through value object fields and embed relations (a list step for a list), at any depth. Steps use stored names. A root field that holds the type through a value object or embedded model that contains itself, a union or a dictionary has no list of paths, and is the failure.
  */
@@ -256,24 +289,15 @@ export function storedPlacesOf(
   contract: MongoContract,
 ): (type: StoredType) => Result<readonly StoredPlace[], UnlistedPlace> {
   return (type) => {
-    const target = targetKey(type);
     const places: StoredPlace[] = [];
-    for (const namespaceId of Object.keys(contract.domain.namespaces)) {
-      const models = mongoModelsOf(contract.domain, namespaceId);
-      const walk = new PlaceWalk(contract, models, target);
-      for (const [name, model] of Object.entries(models)) {
-        const coordinate = { namespaceId: asNamespaceId(namespaceId), model: name };
-        if (embeddingModelOf(contract.domain, coordinate) !== undefined) continue;
-        const collection = collectionOfModel(contract.domain, coordinate);
-        if (collection === undefined) continue;
-        const found = walk.placesOf(model, {
-          collection,
-          model: coordinate,
-          variant: selectedVariantOf(contract.domain, coordinate),
-        });
-        if (!found.ok) return found;
-        places.push(...found.value);
-      }
+    for (const { walk, model, coordinate, collection } of rootModelsOf(contract, type)) {
+      const found = walk.placesOf(model, {
+        collection,
+        model: coordinate,
+        variant: selectedVariantOf(contract.domain, coordinate),
+      });
+      if (!found.ok) return found;
+      places.push(...found.value);
     }
     return ok(places);
   };

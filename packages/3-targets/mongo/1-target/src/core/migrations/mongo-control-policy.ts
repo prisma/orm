@@ -82,7 +82,7 @@ export function rewritesToFitValidator(contract: MongoContract, collection: stri
   });
 }
 
-/** Whether `contract` declares `collection` as a time-series collection whose control policy is `managed`: the plan leaves its documents as they are only because it has no validator. */
+/** Whether `contract` declares `collection` as a time-series collection whose control policy is `managed`. */
 export function isManagedTimeSeriesCollection(
   contract: MongoContract,
   collection: string,

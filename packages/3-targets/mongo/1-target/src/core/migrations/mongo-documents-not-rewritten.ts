@@ -10,7 +10,7 @@ import {
   type ModelCoordinate,
 } from '@internal/framework-components/control';
 import { collectionOfModel } from '@internal/mongo-contract';
-import { isManagedTimeSeriesCollection } from './mongo-control-policy';
+import { rewritesToFitValidator } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import {
   embeddedModelReason,
@@ -19,7 +19,7 @@ import {
   originFieldOf,
   originModelOf,
 } from './mongo-statement-planning';
-import { storedPlacesOf, type ValueObjectRef } from './mongo-stored-places';
+import { collectionsHolding, type ValueObjectRef } from './mongo-stored-places';
 
 type AnyField = ContractField | ContractValueObjectField;
 
@@ -101,7 +101,7 @@ export function documentsNotRewrittenWarnings(
   input: ModelMatchInput,
 ): readonly MigrationPlannerConflict[] {
   const modelFields = modelCoordinates(input.contract).flatMap((model) => {
-    if (inTimeSeriesCollection(input.contract, model)) return [];
+    if (inCollectionWithoutValidator(input.contract, model)) return [];
     const after = modelAt(input.contract, model);
     const origin = originModelOf(model, input);
     const before = origin === undefined ? undefined : modelAt(input.fromContract, origin);
@@ -128,7 +128,7 @@ export function documentsNotRewrittenWarnings(
   });
   const valueObjectFields = valueObjectsWithCoordinates(input.contract.storage).flatMap(
     ({ coordinate, valueObject }) => {
-      if (onlyInTimeSeriesCollections(input.contract, coordinate)) return [];
+      if (heldOnlyWithoutValidator(input.contract, coordinate)) return [];
       const before = valueObjectAt(input.fromContract.storage, coordinate);
       if (before === undefined) return [];
       return Object.entries(valueObject.fields).flatMap(([field, definition]) => {
@@ -147,23 +147,23 @@ export function documentsNotRewrittenWarnings(
   return [...modelFields, ...valueObjectFields];
 }
 
-function inTimeSeriesCollection(
+/** Whether the collection of `model` gets no validator, so a warning's advice about a validator change does not apply. */
+function inCollectionWithoutValidator(
   contract: ModelMatchInput['contract'],
   model: ModelCoordinate,
 ): boolean {
   const collection = collectionOfModel(contract.domain, model);
-  return collection !== undefined && isManagedTimeSeriesCollection(contract, collection);
+  return collection !== undefined && !rewritesToFitValidator(contract, collection);
 }
 
-/** Whether every document that holds objects of `valueObject` is in a managed time-series collection, which has no validator for a warning's advice to apply to. */
-function onlyInTimeSeriesCollections(
+/** Whether every collection whose documents hold objects of `valueObject` gets no validator, so a warning's advice about a validator change does not apply. */
+function heldOnlyWithoutValidator(
   contract: ModelMatchInput['contract'],
   valueObject: ValueObjectRef,
 ): boolean {
-  const places = storedPlacesOf(contract)({ kind: 'valueObject', valueObject });
+  const collections = collectionsHolding(contract, { kind: 'valueObject', valueObject });
   return (
-    places.ok &&
-    places.value.length > 0 &&
-    places.value.every(({ collection }) => isManagedTimeSeriesCollection(contract, collection))
+    collections.length > 0 &&
+    collections.every((collection) => !rewritesToFitValidator(contract, collection))
   );
 }

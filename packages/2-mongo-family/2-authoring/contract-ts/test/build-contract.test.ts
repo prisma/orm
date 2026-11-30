@@ -158,6 +158,29 @@ describe('buildMongoContractFromDefinition', () => {
     }).toEqual({ users: true, readings: false });
   });
 
+  it('leaves the storage hash as it was for a new stored name in a time-series model, and not in a model with a validator', () => {
+    const value = scalar('value', { type: int32Type });
+    const stored = scalar('value', { type: int32Type, storedName: 'reading' });
+    const storageHash = (users: FieldNode, readings: FieldNode) =>
+      contractOf({
+        models: [
+          user([users]),
+          {
+            modelName: 'Reading',
+            collection: 'readings',
+            fields: [id, scalar('at'), readings],
+            collectionOptions: { timeseries: { timeField: 'at' } },
+          },
+        ],
+      }).storage.storageHash;
+    const before = storageHash(value, value);
+
+    expect({
+      readings: storageHash(value, stored) === before,
+      users: storageHash(stored, value) === before,
+    }).toEqual({ readings: true, users: false });
+  });
+
   it('returns the warnings the definition carries', () => {
     const sourceWarning = {
       code: 'TEST_WARNING',
