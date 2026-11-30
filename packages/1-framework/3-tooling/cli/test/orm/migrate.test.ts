@@ -28,6 +28,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { configOfAppMarker } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
@@ -56,6 +57,7 @@ const clientDouble = {
   connect: mocks.connect,
   bringPrismaSpaceUpToDate: async () => undefined,
   readAllMarkers: mocks.readAllMarkers,
+  readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
   migrate: mocks.migrate,
   renderContractDts: mocks.renderContractDts,
   close: mocks.close,
@@ -1002,6 +1004,7 @@ describe('migrate', () => {
           runnerFailureFacts(runnerFailure, []),
           onDisk({ directory: join(cwd, 'migrations', 'app', '20261015T1200_initial'), from: C1 }),
           invocation,
+          true,
         ),
       ),
     );

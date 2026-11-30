@@ -90,22 +90,14 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerRowCorrupt', () => {
+  it('errorMarkerRowCorrupt offers no next action, so its fix is the advice shown', () => {
     const error = errorMarkerRowCorrupt({
       why: 'core_hash must be a string',
       space: 'app',
       markerLocation: 'prisma_contract.marker',
     });
 
-    expect(error.nextActions).toEqual([
-      {
-        kind: 'run-command',
-        label: 'Write a fresh marker',
-        command: '{bin} db sign --db <url>',
-        reason:
-          'Delete the invalid prisma_contract.marker row for space "app" first — this command then writes a valid one.',
-      },
-    ]);
+    expect(error.nextActions).toBeUndefined();
   });
 
   it('errorMarkerRequired defaults to signing the database', () => {

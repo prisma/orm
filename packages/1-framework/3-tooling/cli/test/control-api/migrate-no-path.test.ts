@@ -24,6 +24,7 @@ import {
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { configOfAppMarker } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -96,12 +97,13 @@ function fakeFamily(args: {
 }): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger'
+    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger' | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => args.markers,
+    readDatabaseConfig: async () => configOfAppMarker(args.markers),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<
@@ -324,6 +326,7 @@ describe('executeMigrate with no path to the target', () => {
           ...invocationIn('/project'),
           rerunArgs: ['--to', 'production', '--advance-ref', 'production'],
         },
+        change: undefined,
       },
     );
 
@@ -369,6 +372,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: undefined,
         invocation: invocationIn('/p'),
+        change: undefined,
       },
     );
 
@@ -388,6 +392,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: undefined,
         invocation: invocationIn('/project'),
+        change: undefined,
       },
     );
 
@@ -423,6 +428,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: undefined,
         invocation: invocationIn('/project'),
+        change: undefined,
       },
     );
 
@@ -442,6 +448,32 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
+  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', () => {
+    const failure = neverPlannedSpaceFailure(
+      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {} },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/project'),
+        change: ['migrate'],
+      },
+    );
+
+    const envelope = failure.toEnvelope();
+    expect(JSON.stringify(envelope)).not.toContain('db sign --db');
+    expect(envelope.nextActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: expect.stringContaining(
+            "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+          ),
+        }),
+      ]),
+    );
+  });
+
   it('plans to the ref db migrate was given when the application space has no migrations', () => {
     const failure = neverPlannedSpaceFailure(
       { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
@@ -451,6 +483,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: { kind: 'ref', ref: { name: 'production', hash: ELSEWHERE, invariants: [] } },
         invocation: { ...invocationIn('/project'), rerunArgs: ['--to', 'production'] },
+        change: undefined,
       },
     );
 
@@ -473,6 +506,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: { kind: 'hash', hash: ELSEWHERE },
         invocation: invocationIn('/project'),
+        change: undefined,
       },
     );
 
@@ -516,7 +550,10 @@ describe('executeMigrate with no path to the target', () => {
     ]);
     const ADOPT_FIRST =
       'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
-    const envelopeOf = (markerHash: string | undefined) =>
+    const envelopeOf = (
+      markerHash: string | undefined,
+      change: readonly ('migrate' | 'reconcile')[] | undefined = undefined,
+    ) =>
       unreachableSpaceFailure(
         {
           spaceId: 'app',
@@ -532,8 +569,35 @@ describe('executeMigrate with no path to the target', () => {
           appSpace: { graph, refs: {}, emittedHash: APP_HEAD },
           target: undefined,
           invocation: invocationIn('/p'),
+          change,
         },
       ).toEnvelope();
+
+    it('says the steps are for an empty database, and offers no db sign, when the change policy permits only migrations', () => {
+      const envelope = envelopeOf(undefined, ['migrate']);
+      const refused =
+        "The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
+      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+        `${refused}.`,
+        'On an empty database, plan the missing edge, then apply it:',
+        `  1. {bin} migration plan --from ${FIRST}`,
+        '  2. {bin} db migrate --db <url>',
+      ]);
+      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Plan the missing edge',
+          command: `{bin} migration plan --from ${FIRST}`,
+        },
+        { kind: 'user-choice', label: refused },
+        {
+          kind: 'run-command',
+          label: 'On an empty database, apply it',
+          command: '{bin} db migrate --db <url>',
+        },
+      ]);
+      expect(JSON.stringify(envelope)).not.toMatch(/\{bin\} db sign/);
+    });
 
     it('says a database with no marker that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
@@ -581,6 +645,7 @@ describe('executeMigrate with no path to the target', () => {
           appSpace: { graph, refs: {} },
           target: target === APP_HEAD ? undefined : { kind: 'hash', hash: target },
           invocation: invocationIn('/p'),
+          change: undefined,
         },
       )
         .toEnvelope()

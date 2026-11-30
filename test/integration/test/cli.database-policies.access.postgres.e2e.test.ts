@@ -16,6 +16,7 @@ import {
   errorOf,
   latestMigrationTo,
   type PolicyProject,
+  recordedPolicies,
   setupPolicyProject,
   writePolicyRef,
 } from './utils/database-policies-journey';
@@ -214,7 +215,7 @@ withTempDir(({ createTempDir }) => {
           const hash = await migratedTo(project, RLS_ONLY, 'access-widening-forbidden');
           await planTo(project, NO_RLS, 'disable-rls');
           const migration = getLatestMigrationDir(project.ctx);
-          const metaBefore = (await appMarker(project))?.meta;
+          const policiesBefore = await recordedPolicies(project);
 
           const refused = await runMigrate(project.ctx, ['--json']);
 
@@ -233,11 +234,10 @@ withTempDir(({ createTempDir }) => {
               ],
             },
           });
-          const marker = await appMarker(project);
-          expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-            storageHash: hash,
-            meta: metaBefore,
-          });
+          expect({
+            storageHash: (await appMarker(project))?.storageHash,
+            policies: await recordedPolicies(project),
+          }).toEqual({ storageHash: hash, policies: policiesBefore });
         });
       },
       timeouts.spinUpPpgDev,

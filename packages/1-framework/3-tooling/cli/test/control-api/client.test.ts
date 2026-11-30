@@ -217,6 +217,7 @@ describe('ControlClient progress emission', () => {
               },
             },
           ],
+          changePolicy: ['migrate', 'reconcile'],
         }),
       );
       expect(
@@ -656,6 +657,7 @@ describe('ControlClient progress emission', () => {
         deserializeContract: (ir: unknown) => ir as Contract,
         readMarker: async () => ({ storageHash: 'origin' }),
         readAllMarkers: async () => new Map(),
+        readDatabaseConfig: async () => ({ policies: undefined }),
       } as unknown as ControlFamilyInstance<string, unknown>;
 
       const mockFamilyWithMarker = {
@@ -843,6 +845,7 @@ describe('ControlClient progress emission', () => {
         deserializeContract: (ir: unknown) => ir as Contract,
         readMarker: async () => null,
         readAllMarkers: async () => new Map(),
+        readDatabaseConfig: async () => ({ policies: undefined }),
       } as unknown as ControlFamilyInstance<string, unknown>;
 
       const noMarkerFamily = {

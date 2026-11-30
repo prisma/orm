@@ -830,9 +830,9 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "MarkerDatabasePoliciesComparison",
+      "type": "DatabasePoliciesComparison",
       "status": "closed",
-      "reason": "The policies a marker records are the ones in force, differ from them, or cannot be read. Those are the only answers to the comparison, so the set is complete by its nature."
+      "reason": "The policies a database records are the ones in force, differ from them, or cannot be read. Those are the only answers to the comparison, so the set is complete by its nature."
     },
     {
       "package": "@prisma/orm-framework",

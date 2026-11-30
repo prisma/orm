@@ -804,6 +804,7 @@ export function migrateAdvice(
   facts: RunnerFailureFacts,
   failedOnDisk: FailedMigrationOnDisk | undefined,
   invocation: CliInvocation,
+  signPermitted: boolean,
 ): RunnerAdvice {
   if (refusedForDatabaseCapabilities(failure)) return [];
   const failedMigration =
@@ -831,7 +832,7 @@ export function migrateAdvice(
     return migrateSchemaCheckAdvice(failedMigration, invocation);
   }
   if (facts.failedPrecheck !== undefined) {
-    return migrateFailedPrecheckAdvice(facts.failedPrecheck, invocation);
+    return migrateFailedPrecheckAdvice(facts.failedPrecheck, invocation, signPermitted);
   }
   return [resolveTheCause(invocation)];
 }

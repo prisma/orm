@@ -160,7 +160,9 @@ describe('db sign', () => {
 
     it('writes no ref when verification refuses the signature', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({ changePolicy: ['migrate', 'reconcile'], spaces: [failedSpace('app', HASH_A)] }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -172,7 +174,10 @@ describe('db sign', () => {
     it('advances the ref of every extension space that was signed', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'sign'], {
@@ -202,7 +207,10 @@ describe('db sign', () => {
       await writeRef(refsDirOf(dir), 'db', { hash: HASH_PREVIOUS, ...declared });
       await writeRef(refsDirOf(dir, 'pgvector'), 'db', { hash: HASH_PREVIOUS, ...declared });
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
@@ -218,7 +226,10 @@ describe('db sign', () => {
     it('advances only the refs of the spaces that were signed', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });

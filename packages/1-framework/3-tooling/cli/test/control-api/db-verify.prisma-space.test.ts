@@ -45,6 +45,7 @@ function verifyWithPrismaRowAt(
       storageHash === null
         ? new Map([[APP_SPACE_ID, appRow]])
         : new Map([[PRISMA_SPACE_ID, { storageHash, profileHash: 'p', invariants }]]),
+    readDatabaseConfig: async () => ({ policies: undefined }),
     readLedger: async ({ space }: { readonly space?: string }) =>
       ledgerTo.map((to) => ({ space, to })),
     deserializeContract: (json: unknown) => json as Contract,

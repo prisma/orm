@@ -10,6 +10,7 @@ import {
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
   DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MarkerDestination,
@@ -141,6 +142,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
   readonly markerLocation = MONGO_MARKER_COLLECTION;
+  readonly databaseConfigLocation = `the application space's marker in ${MONGO_MARKER_COLLECTION}`;
   readonly #adapter: MongoAdapter;
   readonly #markerLedgerCollection = collection<MarkerLedgerDocShape>(MARKER_LEDGER_COLLECTION);
 
@@ -223,6 +225,13 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     const doc = docs[0];
     if (!doc) return null;
     return parseMongoMarkerDocSafely(doc, space);
+  }
+
+  async readDatabaseConfig(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+  ): Promise<DatabaseConfigRecord> {
+    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   async readAllMarkers(
@@ -413,7 +422,9 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       executeDdl: (command) => this.executeDdl(controlDriver, command),
       markerOps: {
         markerLocation: this.markerLocation,
+        databaseConfigLocation: this.databaseConfigLocation,
         readMarker: (space) => this.readMarker(controlDriver, space),
+        readDatabaseConfig: () => this.readDatabaseConfig(controlDriver),
         initMarker: (space, destination) => this.initMarker(controlDriver, space, destination),
         updateMarker: (space, expectedFrom, destination, checkedPolicies) =>
           this.updateMarker(controlDriver, space, expectedFrom, destination, checkedPolicies),

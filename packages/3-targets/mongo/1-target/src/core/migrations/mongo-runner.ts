@@ -1,5 +1,5 @@
 import { asNamespaceId, type ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import { fieldRewriteOf, markerSwapFailure } from '@internal/family-mongo/control';
 import type {
   MarkerOperations,
@@ -9,7 +9,7 @@ import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schem
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
   enumValueCoordinateFromJson,
@@ -1364,17 +1364,14 @@ function bypassValidationRefusal(
 }
 
 /**
- * Compares the policies a caller checked with the application space's marker, before the run's
+ * Compares the policies a caller checked with those the database's config records, before the run's
  * first operation. The application space's marker is later written only while they still hold.
  */
 export async function checkDatabasePolicies(
   markerOps: MarkerOperations,
   checked: DatabasePolicies,
 ): Promise<Result<void, MongoMigrationRunnerFailure>> {
-  const comparison = compareMarkerDatabasePolicies(
-    await markerOps.readMarker(APP_SPACE_ID),
-    checked,
-  );
+  const comparison = compareDatabasePolicies(await markerOps.readDatabaseConfig(), checked);
   switch (comparison.kind) {
     case 'held':
       return okVoid();
@@ -1383,15 +1380,14 @@ export async function checkDatabasePolicies(
         withDatabaseUnchanged(databasePoliciesMovedFailure(checked, comparison.found), true),
       );
     case 'unreadable':
-      throw markerPoliciesCorrupt(markerOps, comparison.why);
+      throw policiesCorrupt(markerOps, comparison.why);
   }
 }
 
-function markerPoliciesCorrupt(markerOps: MarkerOperations, why: string) {
-  return errorMarkerPoliciesCorrupt({
+function policiesCorrupt(markerOps: MarkerOperations, why: string) {
+  return errorDatabasePoliciesCorrupt({
     why,
-    space: APP_SPACE_ID,
-    markerLocation: markerOps.markerLocation,
+    databaseConfigLocation: markerOps.databaseConfigLocation,
   });
 }
 
@@ -2223,7 +2219,7 @@ export class MongoMigrationRunner {
     }
     const found = await markerOps.readMarker(space);
     const failure = markerSwapFailure(found, expectedFrom, checkedPolicies);
-    if (failure.kind === 'policiesUnreadable') throw markerPoliciesCorrupt(markerOps, failure.why);
+    if (failure.kind === 'policiesUnreadable') throw policiesCorrupt(markerOps, failure.why);
     if (failure.kind === 'policiesMoved' && checkedPolicies !== undefined) {
       return databasePoliciesMovedFailure(checkedPolicies, failure.found);
     }

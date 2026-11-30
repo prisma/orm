@@ -96,8 +96,8 @@ const markerNotInHistoryDiagnosticSchema = type({
   hints: 'string[]',
 });
 
-const markerPoliciesUnreadableDiagnosticSchema = type({
-  code: '"CONTRACT.MARKER_ROW_CORRUPT"',
+const policiesUnreadableDiagnosticSchema = type({
+  code: '"CONTRACT.DATABASE_POLICIES_CORRUPT" | "CONTRACT.DATABASE_POLICIES_READ_FAILED"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
@@ -121,7 +121,7 @@ const unreadableFileDiagnosticSchema = type({
 export const statusDiagnosticSchema = contractUnreadableDiagnosticSchema
   .or(markerMissingDiagnosticSchema)
   .or(markerNotInHistoryDiagnosticSchema)
-  .or(markerPoliciesUnreadableDiagnosticSchema)
+  .or(policiesUnreadableDiagnosticSchema)
   .or(missingInvariantsDiagnosticSchema)
   .or(unreadableFileDiagnosticSchema);
 

@@ -10,6 +10,7 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -26,6 +27,7 @@ const commands = createBinCommands(
       connect: mocks.connect,
       bringPrismaSpaceUpToDate: async () => undefined,
       readAllMarkers: mocks.readAllMarkers,
+      readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,

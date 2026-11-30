@@ -20,7 +20,7 @@ function adviceOf(facts: RunnerFailureFacts, schemaIssues?: readonly SchemaDiffI
     meta: { databaseUnchanged: true, ...(schemaIssues === undefined ? {} : { schemaIssues }) },
   });
   return (
-    migrateRunnerFailureError(failure, facts, failedMigration, PROJECT).nextActions ?? []
+    migrateRunnerFailureError(failure, facts, failedMigration, PROJECT, true).nextActions ?? []
   ).map(({ label }) => label);
 }
 

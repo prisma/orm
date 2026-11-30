@@ -47,6 +47,7 @@ import {
   cliCommand,
   dbMigrateRerun,
   noMarkerText,
+  onlyWhenEmpty,
   planAction,
   printedChoicePlan,
   printedPath,
@@ -1160,10 +1161,13 @@ export function planThenApply(
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
   const adoptFirst = noMarkerText(invocation, plan);
+  const emptyOnly = onlyWhenEmpty(adoptFirst, plan);
   return {
     fix: [
       ...(adoptFirst === undefined ? [] : [`${adoptFirst}.`]),
-      'Plan the missing edge, then apply it:',
+      emptyOnly
+        ? 'On an empty database, plan the missing edge, then apply it:'
+        : 'Plan the missing edge, then apply it:',
       `  1. ${planStep}`,
       `  2. ${applyCommand}`,
       `${ROLLBACK_IS_DESTRUCTIVE}.`,
@@ -1174,8 +1178,10 @@ export function planThenApply(
       planAction('Plan the missing edge', printed),
       ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
       printed.kind === 'runs'
-        ? runCommandAction('Apply it', applyCommand)
-        : chooseAction(`Then apply it with \`${applyCommand}\``),
+        ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
+        : chooseAction(
+            `${emptyOnly ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${applyCommand}\``,
+          ),
       chooseAction(ROLLBACK_IS_DESTRUCTIVE),
       chooseAction(RENAMES_AND_DATA_NEED_MORE),
       runCommandAction('Inspect the on-disk graph', listCommand),
