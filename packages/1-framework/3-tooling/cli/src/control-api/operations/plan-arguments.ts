@@ -17,7 +17,7 @@ import {
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import type { Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type MigrationsToTarget, migrationsToTarget } from './graph-queries';
 import type { FromResolution } from './plan-resolution';
 
@@ -427,7 +427,7 @@ export function migrationPlanFromRun(
       return reference(resolution.fromHash);
     default: {
       const later: '%future added value' = resolution.kind;
-      throw new InternalError(`The plan's origin resolved to a resolution of kind "${later}".`);
+      throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
     }
   }
 }

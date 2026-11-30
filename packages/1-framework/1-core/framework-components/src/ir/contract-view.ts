@@ -1,5 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { UNBOUND_NAMESPACE_ID } from './namespace';
 import type { Storage } from './storage';
 
@@ -105,7 +105,7 @@ export function buildSingleNamespaceView<TView>(
 ): TView {
   const defaultNs = storage.namespaces[UNBOUND_NAMESPACE_ID];
   if (defaultNs === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `ContractView: contract has no default namespace (${UNBOUND_NAMESPACE_ID})`,
     );
   }

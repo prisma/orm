@@ -33,7 +33,7 @@ import {
   spaceRefsDirectory,
 } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
@@ -216,7 +216,7 @@ async function checkSnapshotConsistency(
   try {
     space.deserializeContract(raw);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return unreadable(reasonOf(error), repairActions);
   }
   return null;
@@ -589,7 +589,7 @@ function refFailureSpecificity(error: RefResolutionError): number {
       return 0;
     default: {
       const later: '%future added value' = error.kind;
-      throw new InternalError(`A ref resolution failed with a failure of kind "${later}".`);
+      throw new InvariantError(`A ref resolution failed with a failure of kind "${later}".`);
     }
   }
 }

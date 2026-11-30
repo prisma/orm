@@ -1,5 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import {
@@ -395,7 +395,7 @@ function targetText(to: MigrationPlanTargetArgument): string {
       return 'the contract the run moves it to';
     default: {
       const later: '%future added value' = to.kind;
-      throw new InternalError(`A plan target of kind "${later}" has no wording.`);
+      throw new InvariantError(`A plan target of kind "${later}" has no wording.`);
     }
   }
 }
@@ -483,7 +483,7 @@ function argumentWords(flag: string, argument: WrittenPlanArgument): readonly st
       return [];
     default: {
       const later: '%future added value' = argument.kind;
-      throw new InternalError(`A plan argument of kind "${later}" has no flags.`);
+      throw new InvariantError(`A plan argument of kind "${later}" has no flags.`);
     }
   }
 }

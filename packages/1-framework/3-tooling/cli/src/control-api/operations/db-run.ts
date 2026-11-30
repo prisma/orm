@@ -42,7 +42,7 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
@@ -550,7 +550,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // `destination` is the storage hash users see in CLI output.
   const appResolution = orderedResolutions.find((r) => r.spaceId === aggregate.app.spaceId);
   if (!appResolution) {
-    throw new InternalError(
+    throw new InvariantError(
       'Aggregate planner returned no plan for the app space — the planner is supposed to always emit one.',
     );
   }
@@ -782,7 +782,7 @@ function plannedOperations(
   return entries.map(({ operationIndex, subject, loss }) => {
     const at = placed[operationIndex];
     if (at === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Unreachable: the plan names operation ${operationIndex}, which it does not hold`,
       );
     }

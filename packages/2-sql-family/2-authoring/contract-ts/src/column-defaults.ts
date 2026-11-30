@@ -6,7 +6,7 @@ import {
 } from '@internal/framework-components/codec';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import type { AuthoredColumnDefault } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -93,7 +93,7 @@ function encodeDefaultValue(
   try {
     return encodeViaCodec(value, codec);
   } catch (cause) {
-    if (cause instanceof InternalError) throw cause;
+    if (cause instanceof InvariantError) throw cause;
     if (isStructuredError(cause) && cause.code === 'CONTRACT.LITERAL_VALUES_ABSENT') {
       throw noLiteralValuesRefusal(site, cause);
     }
@@ -160,7 +160,7 @@ export function encodeColumnDefault(
   }
   if (defaultInput.kind !== 'literal') {
     const later: '%future added value' = defaultInput.kind;
-    throw new InternalError(`A column default has the kind "${later}".`);
+    throw new InvariantError(`A column default has the kind "${later}".`);
   }
   if ('inStoredForm' in defaultInput && defaultInput.inStoredForm === true) {
     return {
@@ -191,7 +191,7 @@ export function encodeColumnDefault(
       value: defaultInput.value.map((element, index) => {
         if (element !== null) return encodeDefaultValue(element, codec, site, index + 1);
         if (elementNullable) return null;
-        throw new InternalError(
+        throw new InvariantError(
           'Literal default on a strict list column cannot contain null elements.',
         );
       }),

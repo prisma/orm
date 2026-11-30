@@ -1,5 +1,5 @@
 import { asNamespaceId, type ContractWithDomain, type NamespaceId } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { UNBOUND_NAMESPACE_ID } from '../ir/namespace';
 
 /** A model: its namespace and its name as the contract source writes it, never a table name. */
@@ -162,7 +162,7 @@ export function migrationSubjectKey(subject: MigrationSubject): string {
       return JSON.stringify(['storage', subject.name]);
     default: {
       const later: '%future added value' = subject.kind;
-      throw new InternalError(`A migration subject has the kind "${later}".`);
+      throw new InvariantError(`A migration subject has the kind "${later}".`);
     }
   }
 }
@@ -422,8 +422,8 @@ function futureStatement(
   statement:
     | { readonly kind: '%future added value'; readonly entity: string }
     | { readonly kind: string; readonly entity: '%future added value' },
-): InternalError {
-  return new InternalError(
+): InvariantError {
+  return new InvariantError(
     `A migration statement has the kind "${statement.kind}" and the entity "${statement.entity}".`,
   );
 }
@@ -504,7 +504,7 @@ export function migrationSubjectJson(subject: MigrationSubject): MigrationSubjec
       return subject;
     default: {
       const later: '%future added value' = subject.kind;
-      throw new InternalError(`A migration subject has the kind "${later}".`);
+      throw new InvariantError(`A migration subject has the kind "${later}".`);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { type IndexSite, refusalDiagnostic, type SchemaSites } from '../src/refusal-diagnostics';
 
@@ -52,13 +52,13 @@ describe('refusalDiagnostic for an index rule a later release adds', () => {
 
   it('treats a refusal of a kind it does not know as a bug of the release', () => {
     expect(() => refusalDiagnostic({ kind: '%future added value', key: undefined }, sites)).toThrow(
-      InternalError,
+      InvariantError,
     );
     expect(() =>
       refusalDiagnostic(
         { kind: 'validator', key: undefined, refusal: { kind: '%future added value' } },
         sites,
       ),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
   });
 });

@@ -47,7 +47,7 @@ import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contrac
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok, okVoid } from '@internal/utils/result';
 import { postgresDatabaseCapabilitiesNotProvided } from '../database-capabilities-not-provided';
@@ -652,7 +652,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const schemaOf = (marked: SqlMigrationPlanOperation<PostgresPlanTargetDetails>) => {
       const schema = marked.target.details?.schema;
       if (schema === undefined) {
-        throw new InternalError('A stored value removal names the schema of its table');
+        throw new InvariantError('A stored value removal names the schema of its table');
       }
       return schema;
     };
@@ -1070,7 +1070,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== planOpsLength) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${planOpsLength}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }

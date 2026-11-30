@@ -1,66 +1,12 @@
 [
   {
-    "path": "./adapter",
-    "export": "PostgresControlAdapter",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
-  },
-  {
-    "path": "./adapter",
-    "export": "PostgresControlAdapter",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
-  },
-  {
-    "path": "./adapter",
-    "export": "SqlRuntimeAdapter",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b5a9852fd03d998f",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./adapter",
-    "export": "createPostgresAdapter",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c939c108eb548af",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
     "path": "./adapter/adapter",
     "export": "createPostgresAdapter",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c939c108eb548af",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./adapter",
-    "export": "postgresAdapterCapabilities",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42dd06282121175a",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./adapter",
-    "export": "postgresAdapterContractContributions",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d81980751fc53674",
-    "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
+    "fingerprint": "76c90e9d288fb417",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./adapter/adapter",
@@ -68,7 +14,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42dd06282121175a",
+    "fingerprint": "f1b9c114aa4e2ba0",
     "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
   },
   {
@@ -77,7 +23,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d81980751fc53674",
+    "fingerprint": "8f8ef08972bddbcb",
     "reason": "The PostgreSQL adapter declares no capabilities, because a contract lists the capabilities it requires (prisma/orm#31218)."
   },
   {
@@ -86,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
+    "fingerprint": "30068e3800e982c3",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
   },
   {
@@ -95,7 +41,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd3f8914641eb200",
+    "fingerprint": "30068e3800e982c3",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)."
   },
   {
@@ -104,8 +50,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b5a9852fd03d998f",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "ea7270327625ddbc",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./adapter/runtime",
@@ -113,44 +59,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "18a471cef8f92dcb",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "buildControlTableBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
-  },
-  {
-    "path": "./target",
-    "export": "buildSignMarkerBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
-  },
-  {
-    "path": "./target/contract-free",
-    "export": "buildControlTableBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
-  },
-  {
-    "path": "./target/contract-free",
-    "export": "buildSignMarkerBootstrapQueries",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Prisma's own tables are created by the Prisma space's migration, not by these statements (prisma/orm#31234)."
+    "fingerprint": "8a7a9416944c1310",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./adapter/control",
@@ -180,1138 +90,13 @@
     "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./target",
-    "export": "AddCheckConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c42af43f3f833e9a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddCheckConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c42af43f3f833e9a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0521c8804882efbe",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0521c8804882efbe",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddColumnWithTemporaryDefaultCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "087f6393f8dd90eb",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddColumnWithTemporaryDefaultCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "087f6393f8dd90eb",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddForeignKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b98df0e736642f41",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddForeignKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b98df0e736642f41",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddNativeEnumValueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4b11820bd65a7ff",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddNativeEnumValueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4b11820bd65a7ff",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddPrimaryKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ac61fc44ac23d89",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddPrimaryKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ac61fc44ac23d89",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddRequiredColumnToEmptyTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db9c389b58e0d590",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddRequiredColumnToEmptyTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db9c389b58e0d590",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddUniqueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "18fa9e9cf043b63c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AddUniqueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "18fa9e9cf043b63c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AlterColumnTypeCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "10133869e8a97178",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "AlterColumnTypeCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "10133869e8a97178",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateExtensionCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ff35d9fef9a56e9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateExtensionCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ff35d9fef9a56e9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "700764c73bc19a35",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "700764c73bc19a35",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateNativeEnumTypeCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55c4daddc5eef1d2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateNativeEnumTypeCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55c4daddc5eef1d2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreatePostgresRlsPolicyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8caa8e783b862394",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreatePostgresRlsPolicyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8caa8e783b862394",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "456e07c46d609af5",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "456e07c46d609af5",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "91b9b5bc674a3c60",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "CreateTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "91b9b5bc674a3c60",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DataTransformCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0db0f61d8a45a475",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DataTransformCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0db0f61d8a45a475",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DeleteRowsCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa5350b4f516b394",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DeleteRowsCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa5350b4f516b394",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DisableRowLevelSecurityCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2a3ce75e5d747804",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DisableRowLevelSecurityCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2a3ce75e5d747804",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropCheckConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd3300cffd68225c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropCheckConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd3300cffd68225c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb37e33bf3f2e817",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb37e33bf3f2e817",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06bc928ec2de551a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06bc928ec2de551a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropDefaultCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef84d300079c9360",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropDefaultCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef84d300079c9360",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropExtensionCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82d5e6d65518ab02",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropExtensionCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82d5e6d65518ab02",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cf41f44a0a7d4cc7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cf41f44a0a7d4cc7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropNativeEnumTypeCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b28f3f5a66c9ebd2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropNativeEnumTypeCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b28f3f5a66c9ebd2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropNotNullCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6879475416f7b29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropNotNullCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6879475416f7b29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropPostgresRlsPolicyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9fcb26341d2875a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropPostgresRlsPolicyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9fcb26341d2875a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13d99dae9f8496cd",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13d99dae9f8496cd",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a27437b4ca453ad",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "DropTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a27437b4ca453ad",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "EnableRowLevelSecurityCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a0cad5552f9a18f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "EnableRowLevelSecurityCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a0cad5552f9a18f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "FillStoredKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e28dfec88c09315",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "FillStoredKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e28dfec88c09315",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "FullTextIndexProblem",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "694d0f7ae59a2e1e",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "Migration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "Migration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresColumnDefault",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9cba349c1c7516dc",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresContractView",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f1b9e15889492e2",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresDatabaseSchemaNodeInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5dbf14c81618daa1",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresNamespaceSchemaNode",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbb0a81f72ebe459",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresNamespaceSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbb0a81f72ebe459",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresNamespaceSchemaNodeInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57845202538d8fc8",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresSchemaNodeKind",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21637f448e66dc0f",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresTableSchemaNode",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d387a446105026b",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresTableSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d387a446105026b",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresTableSchemaNodeInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8adbcaaf714528fd",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RawSqlCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b1b7f8c976a2ba29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RawSqlCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b1b7f8c976a2ba29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RemoveStoredKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4c59c2c9d531dbd4",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RemoveStoredKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4c59c2c9d531dbd4",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RemoveStoredValueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71cec359ec29eb4d",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RemoveStoredValueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71cec359ec29eb4d",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "72db505198ae0703",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "72db505198ae0703",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b27802678f0573f9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b27802678f0573f9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77dccadf7e58274f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77dccadf7e58274f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenamePostgresRlsPolicyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ef6324d55a9d1fc",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenamePostgresRlsPolicyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ef6324d55a9d1fc",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77b45e2d4da75ea2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77b45e2d4da75ea2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameStoredKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74b7283735e7b8b7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameStoredKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74b7283735e7b8b7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5fe25812361320b9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "RenameTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5fe25812361320b9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "ReplaceStoredValueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23e18bff990775cc",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "ReplaceStoredValueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23e18bff990775cc",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetDefaultCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4fa97db19ddfd0d",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetDefaultCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4fa97db19ddfd0d",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetExtensionSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "894b9efa482f4e67",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetExtensionSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "894b9efa482f4e67",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetNotNullCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aad5871a26b19b2f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetNotNullCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aad5871a26b19b2f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetTableSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56a98fee73183ec3",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "SetTableSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56a98fee73183ec3",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "buildPostgresPlanDiff",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a75978f479c23b9",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "coalesceSubtreeIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "90ce7d0c7f9a8f8b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "contractToPostgresDatabaseSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ecb47fb9a4db9df",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "createPostgresMigrationPlanner",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c695346bb5e4727e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "dataTransform",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "526245c6e6882cc6",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "fullTextIndexProblems",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4530c1b622b3500b",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "planIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "253b218ba133cbfb",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target",
-    "export": "postgresResolveDefault",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c03482d571f5f15",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "prisma7PostgresBinding",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c5c22dec6f4a00ce",
-    "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251). It uses AttributeSymbol.level, ColumnDefault, ContractFieldType, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "rawSql",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "98c22f508f68bd8b",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "renderOps",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7a23753e6d9ff7a2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./target/control",
     "export": "default",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "de7236849976d2a0",
+    "fingerprint": "1611fa7b0f2d9740",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234)."
-  },
-  {
-    "path": "./target/data-transform",
-    "export": "dataTransform",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "526245c6e6882cc6",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/default-normalizer",
-    "export": "postgresResolveDefault",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c03482d571f5f15",
-    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/diff-database-schema",
-    "export": "buildPostgresPlanDiff",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a75978f479c23b9",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
     "path": "./target/full-text-index-authoring",
@@ -1319,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "694d0f7ae59a2e1e",
+    "fingerprint": "0aad571907be66f5",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1328,26 +113,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4530c1b622b3500b",
+    "fingerprint": "82be200d10be2007",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/issue-planner",
-    "export": "coalesceSubtreeIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "90ce7d0c7f9a8f8b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/issue-planner",
-    "export": "planIssues",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "253b218ba133cbfb",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
     "path": "./target/migration",
@@ -1355,7 +122,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
+    "fingerprint": "66ae07f5a5f5b486",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1364,7 +131,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
+    "fingerprint": "66ae07f5a5f5b486",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1373,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8db32054212a5c03",
+    "fingerprint": "66ae07f5a5f5b486",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1382,835 +149,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "98c22f508f68bd8b",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddCheckConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c42af43f3f833e9a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddCheckConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c42af43f3f833e9a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0521c8804882efbe",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0521c8804882efbe",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddColumnWithTemporaryDefaultCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "087f6393f8dd90eb",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddColumnWithTemporaryDefaultCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "087f6393f8dd90eb",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddForeignKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b98df0e736642f41",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddForeignKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b98df0e736642f41",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddNativeEnumValueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4b11820bd65a7ff",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddNativeEnumValueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d4b11820bd65a7ff",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddPrimaryKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ac61fc44ac23d89",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddPrimaryKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ac61fc44ac23d89",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddRequiredColumnToEmptyTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db9c389b58e0d590",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddRequiredColumnToEmptyTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db9c389b58e0d590",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddUniqueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "18fa9e9cf043b63c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AddUniqueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "18fa9e9cf043b63c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AlterColumnTypeCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "10133869e8a97178",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "AlterColumnTypeCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "10133869e8a97178",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateExtensionCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ff35d9fef9a56e9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateExtensionCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7ff35d9fef9a56e9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "700764c73bc19a35",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "700764c73bc19a35",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateNativeEnumTypeCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55c4daddc5eef1d2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateNativeEnumTypeCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55c4daddc5eef1d2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreatePostgresRlsPolicyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8caa8e783b862394",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreatePostgresRlsPolicyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8caa8e783b862394",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "456e07c46d609af5",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "456e07c46d609af5",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "91b9b5bc674a3c60",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "CreateTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "91b9b5bc674a3c60",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DataTransformCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0db0f61d8a45a475",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DataTransformCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0db0f61d8a45a475",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DeleteRowsCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa5350b4f516b394",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DeleteRowsCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa5350b4f516b394",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DisableRowLevelSecurityCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2a3ce75e5d747804",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DisableRowLevelSecurityCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2a3ce75e5d747804",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropCheckConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd3300cffd68225c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropCheckConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dd3300cffd68225c",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb37e33bf3f2e817",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb37e33bf3f2e817",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06bc928ec2de551a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06bc928ec2de551a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropDefaultCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef84d300079c9360",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropDefaultCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef84d300079c9360",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropExtensionCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82d5e6d65518ab02",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropExtensionCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82d5e6d65518ab02",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cf41f44a0a7d4cc7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cf41f44a0a7d4cc7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropNativeEnumTypeCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b28f3f5a66c9ebd2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropNativeEnumTypeCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b28f3f5a66c9ebd2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropNotNullCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6879475416f7b29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropNotNullCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e6879475416f7b29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropPostgresRlsPolicyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9fcb26341d2875a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropPostgresRlsPolicyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9fcb26341d2875a",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13d99dae9f8496cd",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13d99dae9f8496cd",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a27437b4ca453ad",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "DropTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a27437b4ca453ad",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "EnableRowLevelSecurityCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a0cad5552f9a18f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "EnableRowLevelSecurityCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a0cad5552f9a18f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "FillStoredKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e28dfec88c09315",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "FillStoredKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e28dfec88c09315",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RawSqlCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b1b7f8c976a2ba29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RawSqlCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b1b7f8c976a2ba29",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RemoveStoredKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4c59c2c9d531dbd4",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RemoveStoredKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4c59c2c9d531dbd4",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RemoveStoredValueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71cec359ec29eb4d",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RemoveStoredValueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71cec359ec29eb4d",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameColumnCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "72db505198ae0703",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameColumnCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "72db505198ae0703",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameConstraintCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b27802678f0573f9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameConstraintCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b27802678f0573f9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameIndexCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77dccadf7e58274f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameIndexCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77dccadf7e58274f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenamePostgresRlsPolicyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ef6324d55a9d1fc",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenamePostgresRlsPolicyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ef6324d55a9d1fc",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77b45e2d4da75ea2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77b45e2d4da75ea2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameStoredKeyCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74b7283735e7b8b7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameStoredKeyCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74b7283735e7b8b7",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameTableCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5fe25812361320b9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "RenameTableCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5fe25812361320b9",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "ReplaceStoredValueCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23e18bff990775cc",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "ReplaceStoredValueCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23e18bff990775cc",
-    "reason": "It uses MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetDefaultCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4fa97db19ddfd0d",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetDefaultCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4fa97db19ddfd0d",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetExtensionSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "894b9efa482f4e67",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetExtensionSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "894b9efa482f4e67",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetNotNullCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aad5871a26b19b2f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetNotNullCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aad5871a26b19b2f",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetTableSchemaCall",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56a98fee73183ec3",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/op-factory-call",
-    "export": "SetTableSchemaCall",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56a98fee73183ec3",
+    "fingerprint": "82ed609fa492615d",
     "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2219,44 +158,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c89107c2bc96b636",
+    "fingerprint": "4c32c06322bb1698",
     "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It uses AttributeSymbol.level, ColumnDefault, ContractFieldType, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/planner",
-    "export": "contractToPostgresDatabaseSchemaNode",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8ecb47fb9a4db9df",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/planner",
-    "export": "createPostgresMigrationPlanner",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c695346bb5e4727e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./target/planner-produced-postgres-migration",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/planner-produced-postgres-migration",
-    "export": "TypeScriptRenderablePostgresMigration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57f65b6a018d4e1d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./target/prisma7-binding",
@@ -2264,17 +167,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c5c22dec6f4a00ce",
+    "fingerprint": "425133e464a12353",
     "reason": "Reading a Prisma 7 schema no longer maps the Postgres extension `pg_search` to the ParadeDB pack, which is no longer published; `pg_search` is read as a plain database extension (prisma/orm#31251). It uses AttributeSymbol.level, ColumnDefault, ContractFieldType, PslDiagnosticCode, PslSymbol, ResolvedAttributeArg.kind, ScopeResolution, StringLiteralQuote, SyntaxKind, TokenKind and WrittenValue, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/render-ops",
-    "export": "renderOps",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7a23753e6d9ff7a2",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/runtime",
@@ -2282,7 +176,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f1b9e15889492e2",
+    "fingerprint": "98c961a08a69e2e3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2291,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f0315bca93c05669",
+    "fingerprint": "8b9900d70a6581d5",
     "reason": "It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2300,7 +194,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9cba349c1c7516dc",
+    "fingerprint": "f9962bc8e99acf28",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2309,7 +203,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
+    "fingerprint": "49363b570e83697b",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -2318,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
+    "fingerprint": "49363b570e83697b",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -2327,7 +221,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "930b38f3978e8ecc",
+    "fingerprint": "49363b570e83697b",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -2336,7 +230,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5dbf14c81618daa1",
+    "fingerprint": "4dcf67290dafe19d",
     "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
   },
   {
@@ -2345,7 +239,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbb0a81f72ebe459",
+    "fingerprint": "6e7f31174d0fabf1",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2354,7 +248,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bbb0a81f72ebe459",
+    "fingerprint": "6e7f31174d0fabf1",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2363,7 +257,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "57845202538d8fc8",
+    "fingerprint": "4ab539af35cb1b00",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2372,7 +266,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21637f448e66dc0f",
+    "fingerprint": "390add5a15e3689e",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2381,7 +275,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d387a446105026b",
+    "fingerprint": "66bd818449868006",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2390,7 +284,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d387a446105026b",
+    "fingerprint": "66bd818449868006",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -2399,277 +293,313 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8adbcaaf714528fd",
+    "fingerprint": "0e60959327983fa4",
     "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./adapter",
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "80b877908423fde5",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "80b877908423fde5",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98c961a08a69e2e3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/types",
     "export": "PostgresContract",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cb4d84b8be7face",
+    "fingerprint": "1584b5498adfa492",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
-    "path": "./adapter",
-    "export": "renderLoweredSql",
+    "path": "./target/types",
+    "export": "PostgresSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresSchema",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb9f52e523c2da8f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresUnboundSchema",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresUnboundSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6fb10fd2b2d0ebd6",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "isPostgresSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "30a95fba1d5bb853",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "postgresCreateNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8dee3061c99f9f15",
+    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./adapter/sql-renderer",
-    "export": "renderLoweredSql",
-    "test": "value",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb9f52e523c2da8f",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./adapter/types",
-    "export": "PostgresContract",
-    "test": "type",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cb4d84b8be7face",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BinaryExpr`, `ColumnRef`, `Direction`, `ParamRef`, `SelectAst` are published at `@prisma/orm-family-sql/relational-core/ast`; `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; `StorageColumn`, `StorageTable` are published at `@prisma/orm-family-sql/contract/types`; its other names are no longer published."
   },
   {
-    "path": "./target",
-    "export": "FillStoredKeyCall",
-    "test": "constructor",
+    "path": "./target/aggregates",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e28dfec88c09315",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target",
-    "export": "PostgresContract",
-    "test": "type",
+    "path": "./target/contract-free",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cb4d84b8be7face",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target",
-    "export": "PostgresContractSerializer",
-    "test": "type",
+    "path": "./target/data-transform",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target",
-    "export": "PostgresContractSerializer",
-    "test": "value",
+    "path": "./target/ddl",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `RlsPolicyOperation` is published at `@prisma/orm-target-postgres/target/rls-canonicalize`; its other names are no longer published."
   },
   {
-    "path": "./target",
-    "export": "PostgresContractView",
-    "test": "type",
+    "path": "./target/default-normalizer",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f1b9e15889492e2",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target",
-    "export": "resolveIdentityValue",
-    "test": "value",
+    "path": "./target/diff-database-schema",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d21c7b510b365c09",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target",
-    "export": "stackDataTypes",
-    "test": "value",
+    "path": "./target/errors",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a909f4d9a464dab0",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/issue-planner",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/marker-lock",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/native-type-normalizer",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/op-factory-call",
-    "export": "FillStoredKeyCall",
-    "test": "constructor",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2e28dfec88c09315",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-ddl-builders",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-identity-values",
-    "export": "resolveIdentityValue",
-    "test": "value",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d21c7b510b365c09",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-produced-postgres-migration",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./target/planner-schema-lookup",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
     "path": "./target/planner-sql-checks",
-    "export": "stackDataTypes",
-    "test": "value",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a909f4d9a464dab0",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target/runtime",
-    "export": "PostgresContractSerializer",
-    "test": "type",
+    "path": "./target/render-ops",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target/runtime",
-    "export": "PostgresContractSerializer",
-    "test": "value",
+    "path": "./target/render-typescript",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45c073c26222f791",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target/runtime",
-    "export": "PostgresContractView",
-    "test": "type",
+    "path": "./target/schema-ir-annotations",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f1b9e15889492e2",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
   },
   {
-    "path": "./target/types",
-    "export": "PostgresContract",
-    "test": "type",
+    "path": "./adapter",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6cb4d84b8be7face",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresSchema",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `BinaryExpr`, `ColumnRef`, `Direction`, `ParamRef`, `SelectAst` are published at `@prisma/orm-family-sql/relational-core/ast`; `bitColumn`, `boolColumn`, `byteaColumn`, `charColumn`, `dateStringColumn`, `dateTemporalColumn`, `float4Column`, `float8Column`, `int2Column`, `int4Column`, `int8BigIntColumn`, `intervalPartsColumn`, `intervalStringColumn`, `jsonbColumn`, `numericStringColumn`, `plainJsonColumn`, `rawColumn`, `textColumn`, `timeStringColumn`, `timeTemporalColumn`, `timestampInstantColumn`, `timestampJsDateColumn`, `timestampStringColumn`, `timestampTemporalColumn`, `timestamptzJsDateColumn`, `timestamptzStringColumn`, `timestamptzTemporalColumn`, `timetzColumn`, `varbitColumn`, `varcharColumn` are published at `@prisma/orm-target-postgres/adapter/column-types`; `createPostgresAdapter`, `postgresAdapterCapabilities`, `postgresAdapterContractContributions`, `postgresRawCodecInferer` are published at `@prisma/orm-target-postgres/adapter/adapter`; `PostgresControlAdapter`, `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `escapeLiteral`, `qualifyName`, `quoteIdentifier` are published at `@prisma/orm-target-postgres/target/sql-utils`; `PostgresCodecRegistry` is published at `@prisma/orm-target-postgres/target/codecs`; `PostgresContract` is published at `@prisma/orm-target-postgres/target/types`; `SqlRuntimeAdapter` is published at `@prisma/orm-target-postgres/adapter/runtime`; `StorageColumn`, `StorageTable` are published at `@prisma/orm-family-sql/contract/types`; its other names are no longer published."
   },
   {
     "path": "./target",
-    "export": "PostgresSchema",
-    "test": "value",
+    "export": "*",
+    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresUnboundSchema",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "PostgresUnboundSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "isPostgresSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "31c3a05e2396af33",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target",
-    "export": "postgresCreateNamespace",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa18f33ded9b0975",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresSchema",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresUnboundSchema",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/types",
-    "export": "PostgresUnboundSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4049883cb9ce2714",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/types",
-    "export": "isPostgresSchema",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "31c3a05e2396af33",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./target/types",
-    "export": "postgresCreateNamespace",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "aa18f33ded9b0975",
-    "reason": "It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AdaptedPostgresCodecDescriptor`, `AnyPostgresCodecDescriptor`, `PostgresCodecDescriptor`, `PostgresCodecDescriptorRegistry`, `PostgresCodecOptions`, `buildPostgresCodecDescriptorRegistry`, `definePostgresCodecs`, `isPostgresCodecDescriptor`, `postgresCodec` are published at `@prisma/orm-target-postgres/target/codec-descriptor`; `PgBitDescriptor`, `PgBoolDescriptor`, `PgCharDescriptor`, `PgEnumCodec`, `PgEnumDescriptor`, `PgEnumParams`, `PgFloat4Descriptor`, `PgFloat8Descriptor`, `PgFloatDescriptor`, `PgInetDescriptor`, `PgInt2Descriptor`, `PgInt4Descriptor`, `PgInt8Descriptor`, `PgInt8NumberDescriptor`, `PgIntDescriptor`, `PgIntervalDescriptor`, `PgIntervalStringCodec`, `PgIntervalStringDescriptor`, `PgJsonDescriptor`, `PgJsonbDescriptor`, `PgMoneyDescriptor`, `PgNumericDescriptor`, `PgOidDescriptor`, `PgTextDescriptor`, `PgTimestampDateCodec`, `PgTimestampDateDescriptor`, `PgTimestamptzDateCodec`, `PgTimestamptzDateDescriptor`, `PgTimetzDescriptor`, `PgUnboundedIntDescriptor`, `PgUuidDescriptor`, `PgVarbitDescriptor`, `PgVarcharDescriptor`, `PgXmlDescriptor`, `PostgresCodecRegistry`, `assemblePostgresCodecRegistry`, `assemblePostgresCodecRegistryWithBuiltins`, `isPgEnumParams`, `pgBitColumn`, `pgBoolColumn`, `pgCharColumn`, `pgEnumDescriptor`, `pgFloat4Column`, `pgFloat8Column`, `pgFloatColumn`, `pgInetColumn`, `pgInt2Column`, `pgInt4Column`, `pgInt8Column`, `pgInt8NumberColumn`, `pgIntColumn`, `pgIntervalColumn`, `pgIntervalStringColumn`, `pgIntervalStringDescriptor`, `pgJsonColumn`, `pgJsonbColumn`, `pgMoneyColumn`, `pgNumericColumn`, `pgOidColumn`, `pgTextColumn`, `pgTimestampDateColumn`, `pgTimestampDateDescriptor`, `pgTimestamptzDateColumn`, `pgTimestamptzDateDescriptor`, `pgTimetzColumn`, `pgUnboundedIntColumn`, `pgUuidColumn`, `pgVarbitColumn`, `pgVarcharColumn`, `pgXmlColumn`, `postgresCodecDescriptorRegistry`, `postgresCodecRegistry` are published at `@prisma/orm-target-postgres/target/codecs`; `Bit`, `Char`, `CodecTypes`, `JsonValue`, `Numeric`, `ParameterizedOutputTypesForTypeParams`, `PgInterval`, `TimeString`, `TimestampString`, `TimestamptzString`, `Timetz`, `VarBit`, `Varchar` are published at `@prisma/orm-target-postgres/target/codec-types`; `DataTransformClosure`, `DataTransformOptions`, `Migration`, `MigrationCLI`, `checkExpression`, `col`, `fn`, `foreignKey`, `lit`, `placeholder`, `primaryKey`, `rawSql`, `sql`, `unique` are published at `@prisma/orm-target-postgres/target/migration`; `ContentHashParts`, `POLICY_COMMAND_SQL`, `POLICY_OPERATION_PREDICATES`, `computeContentHash`, `policyRoleList` are published at `@prisma/orm-target-postgres/target/rls-canonicalize`; `CONTROL_PLANE_LC_MONETARY`, `DEFAULT_FULL_TEXT_SEARCH_LANGUAGE`, `escapeLiteral`, `inlineLiteral`, `qualifyName`, `quoteIdentifier`, `quoteQualifiedName`, `renderFullTextIndexDocument`, `validateEnumValueLength` are published at `@prisma/orm-target-postgres/target/sql-utils`; `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `createPostgresBuiltinDataTypeLookup`, `isPgOid`, `moneyTextOfCents`, `pgBit`, `pgBitLengthParams`, `pgBool`, `pgBytea`, `pgChar`, `pgCharacterLengthParams`, `pgDate`, `pgDateStoredText`, `pgEnum`, `pgEnumParams`, `pgFloat4`, `pgFloat8`, `pgInet`, `pgInt2`, `pgInt4`, `pgInt8`, `pgInterval`, `pgJson`, `pgJsonb`, `pgJsonbEnumRefusal`, `pgMoney`, `pgMoneyStoredText`, `pgNumeric`, `pgNumericParams`, `pgOid`, `pgPrecisionParams`, `pgText`, `pgTextArray`, `pgTime`, `pgTimeStoredText`, `pgTimestamp`, `pgTimestampStoredText`, `pgTimestamptz`, `pgTimestamptzStoredText`, `pgTimetz`, `pgTimetzStoredText`, `pgTsquery`, `pgUuid`, `pgVarbit`, `pgVarchar`, `pgXml`, `postgresDataTypeEntries`, `postgresDataTypes`, `postgresTextDataTypes`, `qualifiedEnumName` are published at `@prisma/orm-target-postgres/target/data-types`; `decodePostgresListText`, `parsePostgresListText`, `postgresExplicitTypes`, `postgresNowGeneratorControlDescriptors`, `postgresScalarTypes` are published at `@prisma/orm-target-postgres/target/control`; `FULL_TEXT_INDEX_TYPE`, `FullTextColumnCodecs`, `FullTextFieldsInput`, `FullTextIndexCandidate`, `FullTextIndexDefinition`, `FullTextIndexProblem`, `describeFullTextIndexProblem`, `fullTextIndexProblems`, `postgresCodecTraitsOf`, `weightGroupsOf` are published at `@prisma/orm-target-postgres/target/full-text-index-authoring`; `FullTextDocument`, `FullTextDocumentColumn`, `FullTextDocumentGroups`, `PostgresFullTextMethods`, `PostgresTsqueryArgument`, `TextArgument`, `TsqueryExpression`, `TsqueryParser`, `TsqueryParserOptions`, `TsqueryTag`, `fullTextDocument`, `phrasetoTsquery`, `plaintoTsquery`, `toTsquery`, `tsquery`, `websearchToTsquery` are published at `@prisma/orm-target-postgres/target/full-text`; `FullTextHeadlineOptions`, `FullTextIndexReference`, `FullTextMatchesOptions`, `FullTextRankOptions`, `FullTextSearchLanguage`, `QueryOperationTypes`, `QueryOperationTypesForCodecs`, `TsqueryArgument` are published at `@prisma/orm-target-postgres/target/operation-types`; `PostgresColumnDefault`, `PostgresContract`, `PostgresDatabaseSchemaNode`, `PostgresDatabaseSchemaNodeInput`, `PostgresExtension`, `PostgresExtensionInput`, `PostgresExtensionSchemaNode`, `PostgresExtensionSchemaNodeInput`, `PostgresNamespaceSchemaNode`, `PostgresNamespaceSchemaNodeInput`, `PostgresNativeEnum`, `PostgresNativeEnumInput`, `PostgresNativeEnumSchemaNode`, `PostgresNativeEnumSchemaNodeInput`, `PostgresPolicySchemaNode`, `PostgresPolicySchemaNodeInput`, `PostgresRlsEnablement`, `PostgresRlsEnablementInput`, `PostgresRlsPolicy`, `PostgresRlsPolicyInput`, `PostgresRole`, `PostgresRoleInput`, `PostgresRoleSchemaNode`, `PostgresRoleSchemaNodeInput`, `PostgresSchema`, `PostgresSchemaNodeKind`, `PostgresTableSchemaNode`, `PostgresTableSchemaNodeInput`, `PostgresUnboundSchema`, `RenderedRlsPolicyLiteral`, `SerializedRlsPolicy`, `isPostgresSchema`, `policyInputFromSerialized`, `postgresCreateNamespace`, `postgresRenderCheckExpressions` are published at `@prisma/orm-target-postgres/target/types`; `PG_BIT_CODEC_ID`, `PG_BOOL_CODEC_ID`, `PG_BYTEA_CODEC_ID`, `PG_CHAR_CODEC_ID`, `PG_DATE_STRING_CODEC_ID`, `PG_DATE_TEMPORAL_CODEC_ID`, `PG_ENUM_CODEC_ID`, `PG_FLOAT4_CODEC_ID`, `PG_FLOAT8_CODEC_ID`, `PG_FLOAT_CODEC_ID`, `PG_INET_CODEC_ID`, `PG_INT2_CODEC_ID`, `PG_INT4_CODEC_ID`, `PG_INT8_CODEC_ID`, `PG_INT8_NUMBER_CODEC_ID`, `PG_INTERVAL_CODEC_ID`, `PG_INTERVAL_STRING_CODEC_ID`, `PG_INT_CODEC_ID`, `PG_JSONB_CODEC_ID`, `PG_JSON_CODEC_ID`, `PG_MONEY_CODEC_ID`, `PG_NUMERIC_CODEC_ID`, `PG_OID_CODEC_ID`, `PG_TEXT_ARRAY_CODEC_ID`, `PG_TEXT_CODEC_ID`, `PG_TIMESTAMPTZ_DATE_CODEC_ID`, `PG_TIMESTAMPTZ_STRING_CODEC_ID`, `PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID`, `PG_TIMESTAMP_DATE_CODEC_ID`, `PG_TIMESTAMP_INSTANT_CODEC_ID`, `PG_TIMESTAMP_STRING_CODEC_ID`, `PG_TIMESTAMP_TEMPORAL_CODEC_ID`, `PG_TIMETZ_CODEC_ID`, `PG_TIME_STRING_CODEC_ID`, `PG_TIME_TEMPORAL_CODEC_ID`, `PG_TSQUERY_CODEC_ID`, `PG_UNBOUNDED_INT_CODEC_ID`, `PG_UUID_CODEC_ID`, `PG_VARBIT_CODEC_ID`, `PG_VARCHAR_CODEC_ID`, `PG_XML_CODEC_ID`, `SQL_CHAR_CODEC_ID`, `SQL_FLOAT_CODEC_ID`, `SQL_INT_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_TEXT_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` are published at `@prisma/orm-target-postgres/target/codec-ids`; `POSTGRES_MIN_SERVER_VERSION`, `POSTGRES_NEWEST_VERSION`, `PostgresVersion` are published at `@prisma/orm-target-postgres/target/server-version-range`; `postgresCapabilitiesByVersion`, `postgresRetiredCapabilities`, `readPostgresServerVersionNumber` are published at `@prisma/orm-target-postgres/target/server-version`; `PostgresContractSerializer`, `PostgresContractView`, `PostgresIsolationLevel`, `PostgresListDecoder`, `PostgresRuntimeTargetInstance`, `postgresIsolationLevelSchema`, `postgresIsolationLevels`, `postgresNowGenerators`, `validatePostgresIsolationLevel` are published at `@prisma/orm-target-postgres/target/runtime`; `PostgresPlanTargetDetails` is published at `@prisma/orm-target-postgres/target/planner-target-details`; `prisma7PostgresBinding` is published at `@prisma/orm-target-postgres/target/prisma7-binding`; its other names are no longer published."
   }
 ]

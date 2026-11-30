@@ -182,7 +182,7 @@ The emitted `contract.d.ts` never loads a registration. The contract's types des
 
 | Registration | Entry points |
 | --- | --- |
-| Postgres full-text | `@prisma/orm-postgres/runtime`, `/serverless`, `/target/full-text`, `/target/runtime`; `@prisma/orm-target-postgres/target`, `/target/full-text`, `/target/runtime` |
+| Postgres full-text | `@prisma/orm-postgres/runtime`, `/serverless`, `/target/full-text`, `/target/runtime`; `@prisma/orm-target-postgres/target/full-text`, `/target/runtime` |
 | pgvector nearest neighbour | `@prisma/orm-extension-pgvector/runtime` |
 
 The registry is global to a program. If anything in a program imports pgvector, every client in it shows pgvector's methods, even one created without pgvector. ADR 210 rejected a global `declare module` registry for index types for this reason: every contract would see every loaded pack's entries. Here the objection is answered by a rule every contribution follows: **a contribution produces methods only from contract data its own pack introduces, such as its codecs and index types, or that every contract of its target has.** pgvector's methods come from fields of its own codec, and the Postgres full-text methods from indexes of the target's own index type, on the Postgres target only. So a method appears only on a model whose contract already needs the package, and a client created without a package the contract lists fails at creation: "Contract requires extension pack(s) …". A contribution that keyed on data any contract can hold, such as any `jsonb` column, would show methods in clients that do not have it.

@@ -5,7 +5,7 @@ import {
   requireHeadRef,
 } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { dbInitPlanningFailedError } from '../../utils/db-init-failure';
 import {
@@ -47,16 +47,16 @@ export function mapPlannerError(
         });
   }
   if (error.kind === 'policyConflict') {
-    throw new InternalError(
+    throw new InvariantError(
       `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
     );
   }
   if (error.kind === '%future added value') {
-    throw new InternalError(`The planner failed with an error of kind "${error.kind}".`);
+    throw new InvariantError(`The planner failed with an error of kind "${error.kind}".`);
   }
   const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
   if (space === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `The planner named extension space "${error.spaceId}", which the aggregate does not hold.`,
     );
   }

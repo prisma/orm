@@ -1,5 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { DatabaseCapabilitiesNotProvided } from './database-capabilities-not-provided';
 
 /**
@@ -87,7 +87,7 @@ export function issueOutcome(issue: SchemaDiffIssue): ExpectationFailureReason {
   if (hasExpected && hasActual) return 'not-equal';
   if (hasExpected) return 'not-found';
   if (hasActual) return 'not-expected';
-  throw new InternalError(
+  throw new InvariantError(
     `issueOutcome: issue at "${issue.path.join('/')}" carries neither an expected nor an actual node`,
   );
 }
@@ -133,7 +133,7 @@ function siblingKey(node: DiffableNode): string {
 function insertNode(map: Map<string, DiffableNode>, node: DiffableNode): void {
   const key = siblingKey(node);
   if (map.has(key)) {
-    throw new InternalError(
+    throw new InvariantError(
       `diffSchemas: duplicate id among siblings: ${node.nodeKind}/${node.id}`,
     );
   }

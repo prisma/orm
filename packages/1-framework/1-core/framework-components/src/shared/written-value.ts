@@ -5,7 +5,7 @@
  */
 
 import type { JsonValue } from '@internal/contract/types';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CodecLookupWithDescriptors, CodecRef } from './codec-types';
 import {
@@ -119,7 +119,7 @@ export function describeRefusal(
       };
     default: {
       const later: '%future added value' = refusal.kind;
-      throw new InternalError(`A cast-rule refusal of kind "${later}" has no wording.`);
+      throw new InvariantError(`A cast-rule refusal of kind "${later}" has no wording.`);
     }
   }
 }
@@ -270,14 +270,14 @@ function valueOfType<F>(
 ): Result<DataTypeValue, F> {
   const declaration = support.lookup.get(type);
   if (declaration === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `A value of "${type}" was written, and this stack does not register it.`,
     );
   }
   try {
     return ok(declaration.valueFrom(json(), params));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return notOk(refuse(messageOf(error)));
   }
 }
@@ -288,7 +288,7 @@ export function readWrittenValue(
   written: WrittenScalar,
 ): Result<DataTypeValue, ReadRefusal> {
   if (written.kind === '%future added value') {
-    throw new InternalError(`A value is written in the syntax "${written.kind}".`);
+    throw new InvariantError(`A value is written in the syntax "${written.kind}".`);
   }
   const found =
     written.kind === 'tag'
@@ -340,7 +340,7 @@ export function castTypedValue(
   }
   const source = support.lookup.get(value.type);
   if (source === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `A value of "${value.type}" was cast, and this stack does not register it.`,
     );
   }
@@ -348,7 +348,7 @@ export function castTypedValue(
   try {
     json = cast(source.toContract(value));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return notOk({ kind: 'unreadable', message: messageOf(error) });
   }
   return valueOfType(support, receivingType, () => json, receivingParams, refusedByType);
@@ -388,7 +388,7 @@ export function readWrittenValueIntoCodec(input: {
   const { support, ref, written, subject } = input;
   const codec = codecForRef(input.codecLookup, ref);
   if (codec === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `${subject}: no codec descriptor is registered for "${ref.codecId}", but the value was read for it.`,
     );
   }
@@ -408,7 +408,7 @@ export function readWrittenValueIntoCodec(input: {
       codec.fromDataTypeValue(value);
       return ok(codec.dataType.toContract(value));
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return refused(undefined, { code: 'PSL_VALUE_REFUSED', message: messageOf(error) });
     }
   };
@@ -449,7 +449,7 @@ export function readWrittenValueIntoCodec(input: {
     try {
       json = listCast.cast(elements);
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return refused(undefined, { code: 'PSL_INVALID_LITERAL', message: messageOf(error) });
     }
     return stored(json);

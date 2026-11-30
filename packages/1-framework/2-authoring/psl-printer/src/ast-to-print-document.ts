@@ -14,7 +14,7 @@ import {
   namespacePslExtensionBlocks,
   UNSPECIFIED_PSL_NAMESPACE_ID,
 } from '@internal/framework-components/psl-ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { PrintDocument, PrintNamespaceSection } from './print-document';
 import { escapePslString } from './serialize-print-document';
 import type { PrinterField, PrinterModel, PrinterNamedType } from './types';
@@ -132,7 +132,7 @@ function renderAttributeArgument(arg: PslAttributeArgument): string {
       return `${arg.name}: ${arg.value}`;
     default: {
       const later: '%future added value' = arg.kind;
-      throw new InternalError(`An attribute argument has the kind "${later}".`);
+      throw new InvariantError(`An attribute argument has the kind "${later}".`);
     }
   }
 }

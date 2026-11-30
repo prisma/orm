@@ -20,7 +20,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { errorInvalidRefFile } from '@internal/migration-tools/errors';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
 import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
@@ -519,7 +519,7 @@ export async function buildReadAggregate(
       } catch (error) {
         const formatFailure = formatVersionFailure(error, resolveContractPath(config));
         if (formatFailure !== undefined) return notOk(formatFailure);
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         contractRefusal = `${resolveContractPath(config)}: ${error instanceof Error ? error.message : String(error)}`;
       }
     }

@@ -28,7 +28,7 @@ import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { plainAggregateExpr, resolveAggregate } from './aggregate-codecs';
 import {
   addressedModel,
@@ -189,7 +189,7 @@ function resolvePolymorphicProjectionSelection(
     }
 
     if (!isBaseColumn && !isVariantColumn) {
-      throw new InternalError(
+      throw new InvariantError(
         `Selected column "${column}" is mapped by no field of model "${modelName}" or its variants; select() resolves field names before they reach the projection`,
       );
     }
@@ -252,7 +252,7 @@ function buildIncludeOrderArtifacts(
   const aggregateOrderBy = hiddenOrderProjection.map((projection, index) => {
     const orderItem = childOrderBy[index];
     if (!orderItem) {
-      throw new InternalError(`Missing include order metadata at index ${index}`);
+      throw new InvariantError(`Missing include order metadata at index ${index}`);
     }
     return orderItem.withExpr(ColumnRef.of(rowAlias, projection.alias));
   });
@@ -318,7 +318,7 @@ function resolveParentLocalRefs(
 
 function requireJunction(include: IncludeExpr): AliasedTable {
   if (include.junction === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Include '${include.relationName}' goes through a junction table but carries no aliased table for it`,
     );
   }
@@ -1031,7 +1031,7 @@ function buildDistinctNonLeafChildRowsSelect(options: {
   // the partition expression list below is well-typed without a cast.
   const distinctColumns = childState.distinct;
   if (distinctColumns === undefined || distinctColumns.length === 0) {
-    throw new InternalError(
+    throw new InvariantError(
       'buildDistinctNonLeafChildRowsSelect requires a non-empty `distinct` selection',
     );
   }
@@ -1478,7 +1478,7 @@ function buildIncludeChildCombineSelect(
   if (!firstBranch) {
     // Unreachable given the empty-branches guard above; keeps the
     // type-narrowing honest for the destructuring read below.
-    throw new InternalError(`combine() include "${include.relationName}" has no branches`);
+    throw new InvariantError(`combine() include "${include.relationName}" has no branches`);
   }
 
   const joins = restBranches.map((branch) =>
@@ -1813,7 +1813,7 @@ export function relatedRowsSelect(
   include: IncludeExpr,
 ): RelatedRowsSelect {
   if (include.combine !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Include '${include.relationName}' is a combine(); each of its branches is read by a statement of its own`,
     );
   }

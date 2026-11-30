@@ -75,7 +75,7 @@ import {
   tsObjectSource,
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   columnDefaultSequenceAst,
   columnExistsAst,
@@ -227,7 +227,7 @@ export function postgresDefaultToDdlColumnDefault(
       );
     default: {
       const later: '%future added value' = columnDefault.kind;
-      throw new InternalError(`A column default has the kind "${later}".`);
+      throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }
 }

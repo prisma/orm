@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a47fb4f6314e408b",
+    "fingerprint": "697afa9338eed78f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9eb4a6e69e42a904",
+    "fingerprint": "2b1ed122c77fb903",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -68,7 +68,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9fc4e380268046bb",
+    "fingerprint": "e1a150a71508f069",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -239,7 +239,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "535c28963d7a7cb3",
+    "fingerprint": "c93b6b5d17d93b17",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -365,7 +365,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6ff45fb1802af46d",
+    "fingerprint": "51da23a7fdeec4d6",
     "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -473,7 +473,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "535c28963d7a7cb3",
+    "fingerprint": "c93b6b5d17d93b17",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -599,7 +599,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6ff45fb1802af46d",
+    "fingerprint": "51da23a7fdeec4d6",
     "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -671,7 +671,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
+    "fingerprint": "a4c1d31a5aa9fc76",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -680,7 +680,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
+    "fingerprint": "a4c1d31a5aa9fc76",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -689,7 +689,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
+    "fingerprint": "a4c1d31a5aa9fc76",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -698,7 +698,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5adfcfa27c7ca93c",
+    "fingerprint": "d87c073f002be2b5",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -707,7 +707,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5adfcfa27c7ca93c",
+    "fingerprint": "d87c073f002be2b5",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -716,7 +716,7 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "716d174f116e7fe3",
+    "fingerprint": "fa58aee86d35ca0d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -725,7 +725,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "716d174f116e7fe3",
+    "fingerprint": "fa58aee86d35ca0d",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -734,7 +734,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "716d174f116e7fe3",
+    "fingerprint": "fa58aee86d35ca0d",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -743,7 +743,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9eb4a6e69e42a904",
+    "fingerprint": "2b1ed122c77fb903",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -752,7 +752,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9eb4a6e69e42a904",
+    "fingerprint": "2b1ed122c77fb903",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -770,7 +770,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a8de26fcc3f22171",
+    "fingerprint": "779b8657df82133c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -788,7 +788,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f273fcf0d7ade919",
+    "fingerprint": "e1a3efc724bc868b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -797,7 +797,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
+    "fingerprint": "2cd6f0c5504354d2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -806,7 +806,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
+    "fingerprint": "2cd6f0c5504354d2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -815,7 +815,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5f55d06272c506d5",
+    "fingerprint": "a4e953713db63906",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -869,7 +869,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "724f217558191293",
+    "fingerprint": "cd96ba86d9a6136f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -887,7 +887,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a8de26fcc3f22171",
+    "fingerprint": "779b8657df82133c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -905,7 +905,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f273fcf0d7ade919",
+    "fingerprint": "e1a3efc724bc868b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -959,7 +959,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5adfcfa27c7ca93c",
+    "fingerprint": "d87c073f002be2b5",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -968,7 +968,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5adfcfa27c7ca93c",
+    "fingerprint": "d87c073f002be2b5",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -977,7 +977,7 @@
     "test": "abstract",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "716d174f116e7fe3",
+    "fingerprint": "fa58aee86d35ca0d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -986,7 +986,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "716d174f116e7fe3",
+    "fingerprint": "fa58aee86d35ca0d",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -995,7 +995,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "716d174f116e7fe3",
+    "fingerprint": "fa58aee86d35ca0d",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -1004,7 +1004,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9eb4a6e69e42a904",
+    "fingerprint": "2b1ed122c77fb903",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1013,7 +1013,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9eb4a6e69e42a904",
+    "fingerprint": "2b1ed122c77fb903",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1022,7 +1022,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
+    "fingerprint": "2cd6f0c5504354d2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1031,7 +1031,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bb733234e2a1e7fe",
+    "fingerprint": "2cd6f0c5504354d2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1040,7 +1040,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
+    "fingerprint": "a4c1d31a5aa9fc76",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1049,7 +1049,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
+    "fingerprint": "a4c1d31a5aa9fc76",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1058,7 +1058,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f62d658b01919f24",
+    "fingerprint": "a4c1d31a5aa9fc76",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1085,7 +1085,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5f55d06272c506d5",
+    "fingerprint": "a4e953713db63906",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1094,7 +1094,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "724f217558191293",
+    "fingerprint": "cd96ba86d9a6136f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1238,7 +1238,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b1b27523e8456e62",
+    "fingerprint": "db46d560a8ab1d53",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1256,7 +1256,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "00989b26b2bbd0f4",
+    "fingerprint": "3d00195be26ab1c5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1265,7 +1265,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1de3f9c080f63ca5",
+    "fingerprint": "3b6a41b9d5027fea",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1274,7 +1274,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "982c1837187b3f1e",
+    "fingerprint": "5e95733033acdbb4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1283,7 +1283,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2ac21315547d6943",
+    "fingerprint": "652c43e424849d3d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1292,7 +1292,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1de3f9c080f63ca5",
+    "fingerprint": "3b6a41b9d5027fea",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1301,7 +1301,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "982c1837187b3f1e",
+    "fingerprint": "5e95733033acdbb4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1310,7 +1310,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2ac21315547d6943",
+    "fingerprint": "652c43e424849d3d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1328,7 +1328,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "943955a5d5a8903a",
+    "fingerprint": "56f0f99f4e6bba13",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1337,7 +1337,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "943955a5d5a8903a",
+    "fingerprint": "56f0f99f4e6bba13",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1346,7 +1346,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "08978e1ceaf06044",
+    "fingerprint": "acfea519c7da61a3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1355,7 +1355,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "29c9e5544f49bf73",
+    "fingerprint": "ce186ee862e4dd27",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1364,7 +1364,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "60678ce14484b237",
+    "fingerprint": "6296135ef7284cfe",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1373,7 +1373,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74133a45464349ee",
+    "fingerprint": "66bfd978e3281df5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1382,7 +1382,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74133a45464349ee",
+    "fingerprint": "66bfd978e3281df5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1391,7 +1391,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "285a76bbd91ad26c",
+    "fingerprint": "9765f31aa9082d04",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1400,7 +1400,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "285a76bbd91ad26c",
+    "fingerprint": "9765f31aa9082d04",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1409,7 +1409,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8221dbb7ea2acc68",
+    "fingerprint": "1dc309f3067900c1",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1418,7 +1418,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8221dbb7ea2acc68",
+    "fingerprint": "1dc309f3067900c1",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1427,7 +1427,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a8a5742d0335250",
+    "fingerprint": "be86aec6bbbd9717",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1436,7 +1436,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5a8a5742d0335250",
+    "fingerprint": "be86aec6bbbd9717",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1445,7 +1445,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a22c2d6c994d3361",
+    "fingerprint": "073c28e49fbc2c53",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1454,7 +1454,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74133a45464349ee",
+    "fingerprint": "66bfd978e3281df5",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1463,7 +1463,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5da4aaf32f4355d6",
+    "fingerprint": "a9b74bc74d9d3fc2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   },
   {
@@ -1472,7 +1472,25 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f3fddee26aa84067",
+    "fingerprint": "d810e3bba4e51120",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`. The type check also reports a difference in the return type of the runtime's prepare method, MongoPreparedFor, which is not a break for code written for 8.0.0-rc.25: prisma/orm#31192 gives RawAggregateCommand and RawDeleteManyCommand optional members, and TypeScript relates two conditional types only when the types they test against are identical, so the release's prepare type and this build's are not related; code that calls prepare is not affected. prisma/orm#31244 also gives MongoRuntimeOptions an optional log property, as it does the other databases' client options. Options built in a variable that already carried an unrelated log value would no longer compile; docs/Public API Compatibility.md lists adding an optional property as not a break."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoParamRefMutatorInternal",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `MongoRuntimeParamRefMutator`, because a published name says what it is, not \"internal\"."
+  },
+  {
+    "path": "./contract",
+    "export": "MongoTypeMapsPhantomKey",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c9b40dcb4b312300",
+    "reason": "The phantom key’s string no longer names a workspace package. No stored file holds it: the emitter never writes it into a `contract.d.ts`."
   }
 ]

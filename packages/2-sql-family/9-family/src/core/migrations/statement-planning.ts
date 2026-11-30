@@ -17,7 +17,7 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import {
@@ -488,7 +488,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
         return ok(PLANNED_WITH_DIFF);
       default: {
         const later: '%future added value' = statement.entity;
-        throw new InternalError(`A rename statement has the entity "${later}".`);
+        throw new InvariantError(`A rename statement has the entity "${later}".`);
       }
     }
   }
@@ -1119,7 +1119,7 @@ function operationsOutsideStatementPlanner(
       return operationsOfDataStatement(statement);
     default: {
       const later: '%future added value' = statement.kind;
-      throw new InternalError(`A migration statement has the kind "${later}".`);
+      throw new InvariantError(`A migration statement has the kind "${later}".`);
     }
   }
 }
@@ -1135,7 +1135,7 @@ function operationsOfDataStatement(
       return PLANNED_WITH_DIFF;
     default: {
       const later: '%future added value' = statement.entity;
-      throw new InternalError(
+      throw new InvariantError(
         `A migration statement has the kind "${statement.kind}" and the entity "${later}".`,
       );
     }

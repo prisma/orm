@@ -31,7 +31,7 @@ import {
   type StorageValueSet,
 } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqlEmitterError } from './errors';
 
 /**
@@ -544,5 +544,5 @@ function generateStorageNamespacesType(namespaces: SqlStorage['namespaces']): st
 }
 
 function unknownDefault(columnDefault: { readonly kind: '%future added value' }): never {
-  throw new InternalError(`A column default has the kind "${columnDefault.kind}".`);
+  throw new InvariantError(`A column default has the kind "${columnDefault.kind}".`);
 }

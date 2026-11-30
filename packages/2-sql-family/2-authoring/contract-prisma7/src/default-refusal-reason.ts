@@ -1,5 +1,5 @@
 import type { DefaultRefusal } from '@internal/sql-contract-psl/resolution';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /** Why the column refused the value, as a phrase following `@default `. */
 export function refusalReason(refusal: DefaultRefusal): string {
@@ -24,7 +24,7 @@ export function refusalReason(refusal: DefaultRefusal): string {
       return `holds a value${at} that ${refusal.codecId} does not read: ${refusal.message}`;
     default: {
       const later: '%future added value' = refusal.kind;
-      throw new InternalError(`A default refusal of kind "${later}" has no wording.`);
+      throw new InvariantError(`A default refusal of kind "${later}" has no wording.`);
     }
   }
 }

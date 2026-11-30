@@ -81,7 +81,7 @@ import type {
 } from '@internal/sql-contract-ts/contract-builder';
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { contractError } from './contract-errors';
 import { type DefaultSpans, lowerDataTypeDefault } from './data-type-default';
 import { lowerDefaultFunctionWithRegistry } from './default-function-registry';
@@ -205,7 +205,7 @@ export function instantiatePslTypeConstructor(input: {
     validateAuthoringHelperArguments(helperPath, input.descriptor.args, args);
     output = instantiateAuthoringTypeConstructor(input.descriptor, args);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     const message = error instanceof Error ? error.message : String(error);
     input.diagnostics.push({
       code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
@@ -281,7 +281,7 @@ function resolveEntityRefTypeConstructorCall(input: {
 }): ResolveFieldTypeResult {
   const entityRefArg = input.descriptor.entityRefArg;
   if (entityRefArg === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       'resolveEntityRefTypeConstructorCall called with a descriptor that does not declare an entityRefArg. This is an interpreter bug.',
     );
   }
@@ -533,11 +533,11 @@ export function resolveFieldTypeDescriptor(
     case 'parameter':
     case 'function':
     case 'constant':
-      throw new InternalError(
+      throw new InvariantError(
         `The type of ${entityLabel} resolved to a ${resolution.kind}; a type reference never names one. This is a binder bug.`,
       );
     case '%future added value':
-      throw new InternalError(`The type of ${entityLabel} resolved to a ${resolution.kind}.`);
+      throw new InvariantError(`The type of ${entityLabel} resolved to a ${resolution.kind}.`);
   }
 
   if (call !== undefined) {

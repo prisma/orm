@@ -11,7 +11,7 @@ import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-r
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import { contractFromJson } from '@internal/sqlite/static';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { rejectionShape } from './error-shape';
@@ -58,7 +58,7 @@ async function withDatabase(run: (db: Db, tasks: () => unknown[]) => Promise<voi
   const instance = instantiateExecutionStack(stack);
   const { adapter, driver } = instance;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   const runtime = new SqliteRuntimeImpl({ context, adapter, driver, closeRefusal: undefined });

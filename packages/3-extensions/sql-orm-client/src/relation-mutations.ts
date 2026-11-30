@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type ResolvedRelation,
   type ResolvedThrough,
@@ -203,7 +203,7 @@ function assertJunctionMetadataLength(
     return;
   }
 
-  throw new InternalError(
+  throw new InvariantError(
     `Relation "${name}" has invalid junction metadata: ${throughColumnName} has ${throughColumns.length} column(s), but ${pairedColumnName} has ${pairedColumns.length}`,
   );
 }

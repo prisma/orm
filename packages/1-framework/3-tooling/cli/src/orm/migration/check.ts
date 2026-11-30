@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredErrorCode } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, positional } from '@prisma/cli-engine';
@@ -49,7 +49,7 @@ const FINDINGS_EXIT_CODE = 4;
  */
 function failureDiagnostic(failure: CheckFailure): Diagnostic {
   if (!isStructuredErrorCode(failure.code)) {
-    throw new InternalError(
+    throw new InvariantError(
       `migration check produced the failure code "${failure.code}", which is not a dotted NAMESPACE.SUBCODE.`,
     );
   }

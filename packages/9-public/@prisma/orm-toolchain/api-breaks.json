@@ -9,33 +9,6 @@
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
-    "path": "./cli-telemetry",
-    "export": "GatingDisabledReason",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "391fa1fa2f513b10",
-    "reason": "GatingDisabledReason now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./cli-telemetry",
-    "export": "GatingResolution",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8533c5f66f22a63c",
-    "reason": "It uses GatingDisabledReason, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./cli-telemetry",
-    "export": "resolveGating",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2f06dc3a3b34ae11",
-    "reason": "It uses GatingDisabledReason, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./cli/control-api",
     "export": "AnswerPlanQuestions",
     "test": "type",
@@ -77,7 +50,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3cb3976faff70979",
+    "fingerprint": "d329011e3ac8aa82",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -86,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "45b451e1fe3ed4a2",
+    "fingerprint": "c4eeed52f444fee5",
     "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -122,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a9ec05fb03bc7d14",
+    "fingerprint": "07466b067a0d3163",
     "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -158,7 +131,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "336f57f7007cec53",
+    "fingerprint": "5c3279c5f0abec61",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -275,8 +248,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7b81b18a5d8f1c80",
-    "reason": "It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d75f003ab2321b55",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -284,7 +257,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cb7f5009071a69c9",
+    "fingerprint": "c75d5c4a01fe600a",
     "reason": "It uses ContractSourceDiagnostic.severity and EmitFailureCode, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -302,7 +275,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "154c611a1e0604e6",
+    "fingerprint": "80258ca0096346b5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -311,7 +284,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f5813e98d0839d0b",
+    "fingerprint": "a190f440aa4965cd",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -329,7 +302,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d61b38be2441cc0",
+    "fingerprint": "c18d748be1333e49",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PlanQuestionVerb, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -338,7 +311,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ac691ef2946bc08",
+    "fingerprint": "43353a5b6c6faa15",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -356,7 +329,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56e8a2ddd76e4855",
+    "fingerprint": "73b205fec80476e4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MismatchExplanation, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -374,8 +347,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "88376584551fd333",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d18393b9b176e9e6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -500,7 +473,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7885da3e4c7af9dd",
+    "fingerprint": "7bc0bccf550ea1dc",
     "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -509,8 +482,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "def42265ed4dade4",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "3136b670bcdb352a",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -518,7 +491,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "461c254bf5d5232d",
+    "fingerprint": "c6dd8036ac874144",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -527,7 +500,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9b292588d75f418",
+    "fingerprint": "3359f5b17da116d0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also takes the option `whenFileUnreadable`: by default a ref or migration file it cannot read fails the load, and `'report'` keeps the aggregate without it for a command that lists and reports each such file, as `migration list`, `graph`, `status` and `check` do (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -536,7 +509,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "54a33a811135c0be",
+    "fingerprint": "19eaa9f57224dc77",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -545,7 +518,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "871a3b10551a9ef8",
+    "fingerprint": "b75adfbe88f37fc4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MismatchExplanation, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -554,7 +527,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e10a7d04929827f4",
+    "fingerprint": "52a615ad79f2ddaa",
     "reason": "It takes one options object, in which the family's contract reader is required, so a caller cannot get a check that leaves the snapshots unread by leaving out an argument; each check space it returns also carries the space's head and the refs it could not read (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -563,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "edd4dcfc19625f1b",
+    "fingerprint": "166f5d634f703626",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). It uses ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, EmitFailureCode, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -572,7 +545,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "54335970b149ea61",
+    "fingerprint": "1b240d740609a900",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -581,7 +554,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "551358b2fe8bc02b",
+    "fingerprint": "b96c3c3b39f92aa4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -590,7 +563,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "97dad9716255ca89",
+    "fingerprint": "099680502d8f9c55",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbUpdateSuccess.mode, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MismatchExplanation, PlanQuestionVerb, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -599,7 +572,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a7de66ab5f98e3c5",
+    "fingerprint": "3fa67e232d7efc2f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -608,7 +581,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4929e443a7b34ddc",
+    "fingerprint": "cd19183bdd1ba5de",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `ControlClient` gains the required method `bringPrismaSpaceUpToDate`, so a `createClient` factory passed to `executeMigrateShowPlan` must return a client that has it (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, MismatchExplanation, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -617,7 +590,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3beb5f0b3eb5e356",
+    "fingerprint": "3d5c877af511ea41",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -626,7 +599,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "553db24270c1f961",
+    "fingerprint": "8b90de8e485c5945",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ContractSpaceSeedPhaseRecord.action, ControlActionName, ControlProgressEvent, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -662,7 +635,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1b004c0040458122",
+    "fingerprint": "b095c1dacbc2ae28",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses IntegrityViolation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -680,8 +653,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06666c4a744d0f8a",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "a852b5cf19d02b79",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, IntegrityViolation, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/control-api",
@@ -698,7 +671,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2ca2837aa943d6d5",
+    "fingerprint": "b49bd14e58b58f26",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -716,7 +689,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cd241b03acab3d58",
+    "fingerprint": "75cf44aa42cd1792",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -725,7 +698,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6b131cc41bda107d",
+    "fingerprint": "324f95038747b82f",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -734,7 +707,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c79a5134290a0cd1",
+    "fingerprint": "0975bf208049bb0d",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -752,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dfbf8cf708ebc4e1",
+    "fingerprint": "5608de73d0f09afa",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and FromResolution, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -761,7 +734,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "933a2809571a394e",
+    "fingerprint": "32ffbe2109aab9e2",
     "reason": "It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and MigrationRefProvenance, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -779,7 +752,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c86473e65127083d",
+    "fingerprint": "bbfe6d36ba493272",
     "reason": "It uses ContractSpaceSeedPhaseRecord.action and MigrationOperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -788,44 +761,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9c143cb8f38908d7",
+    "fingerprint": "941196224a08eed2",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "ControlClientFixtures",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b95ab62840bf4827",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign`'s success result also gains `changePolicy`, the change policy the database records. It uses AccessWideningLevel, ChangeStrategy, ContractSourceDiagnostic.severity, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, SchemaLabelPartRole and SchemaViewNodeKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "FixtureControlClient",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2c07abcd01700e02",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "createFixtureControlClient",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a6715a7b82baa87d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign`'s success result also gains `changePolicy`, the change policy the database records, so the fixture's result must give it. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, ContractSourceDiagnostic.severity, ControlActionName, ControlProgressEvent, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationOperationClass, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PlanQuestionVerb, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, ResolvedMigrationStatement, ResolvedRenameStatement, SchemaLabelPartRole, SchemaViewNodeKind, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "defaultControlClientFixtures",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5b7122b14ed39e0b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign`'s success result also gains `changePolicy`, the change policy the database records. It uses AccessWideningLevel, ChangeStrategy, ContractSourceDiagnostic.severity, DataLossLevel, DbInitSuccess.mode, DbUpdateSuccess.mode, EmitFailureCode, MigrationDataLossKind, MigrationPlanArgument, MigrationStatementJson, MigrationSubject, MigrationSubjectJson, PslAttributeArgument, PslAttributeTarget, RenderContractDtsFailureCode, SchemaLabelPartRole and SchemaViewNodeKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./cli/init-contribution",
@@ -936,21 +873,12 @@
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
-    "path": "./emitter",
-    "export": "emit",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7905349365ab670a",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
     "path": "./migration-tools",
     "export": "AggregateContractSpace",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a92ca97bd878f505",
+    "fingerprint": "1c68f8e3dc811669",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -968,8 +896,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1a99deb236b7dc78",
-    "reason": "It uses ContractRefProvenance, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. It uses ContractRefProvenance, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -977,8 +905,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7690d4d4b7f85395",
-    "reason": "ContractRefProvenance now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. ContractRefProvenance now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -986,8 +914,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f46c532018445175",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0ee1a75e806d28b3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1013,8 +941,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "10b2f12f2c8edeca",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d9fbdffcbe341b87",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1022,8 +950,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db62f27a1b7a56c9",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "df9e88643cb927c7",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1112,8 +1040,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac7206c85341b044",
-    "reason": "It uses MigrationRefProvenance, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. It uses MigrationRefProvenance, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1121,8 +1049,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f723c28cdd638766",
-    "reason": "MigrationRefProvenance now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. MigrationRefProvenance now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1157,8 +1085,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4e673766a83fc0ed",
-    "reason": "PerSpacePlan.strategy, and the sets it uses MigrationOperationClass, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "394d891cbfb59820",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. PerSpacePlan.strategy, and the sets it uses MigrationOperationClass, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1175,7 +1103,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f8a7b28698276212",
+    "fingerprint": "d0ad81e6217eab5d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1184,8 +1112,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d1b682d1b8f12946",
-    "reason": "It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d9a5f2562f012c09",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1193,8 +1121,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f205e491f74a8656",
-    "reason": "It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "493fb2f705aa945c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1220,8 +1148,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21afdf9f57f63a3b",
-    "reason": "RefResolutionAmbiguous.grammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. RefResolutionAmbiguous.grammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1229,8 +1157,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "69526a2506ece132",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1238,8 +1166,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d7fe1a970c3aaeb",
-    "reason": "RefResolutionError, and the sets it uses RefResolutionAmbiguous.grammar, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. RefResolutionError, and the sets it uses RefResolutionAmbiguous.grammar, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1247,8 +1175,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2a98cd3dc7ff2dc",
-    "reason": "RefResolutionNotFound.grammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. RefResolutionNotFound.grammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1256,8 +1184,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "14c125d48568982a",
-    "reason": "RefResolutionWrongGrammar.expectedGrammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. RefResolutionWrongGrammar.expectedGrammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1274,7 +1202,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "92993736b5146aba",
+    "fingerprint": "79ed6c3b775780e2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1283,8 +1211,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5820c4a23661ddac",
-    "reason": "ResolveRecordedPathOutcome, and the sets it uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5fe60d2b1f0af8bb",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. ResolveRecordedPathOutcome, and the sets it uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1328,7 +1256,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7b242a05c3991d45",
+    "fingerprint": "99eec4357e30505d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1382,7 +1310,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77c63ad096b14f4e",
+    "fingerprint": "1ab2e20ea1551cf1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1391,7 +1319,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "47d79c66e1a3fdc7",
+    "fingerprint": "c434c0b255fa9e2f",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1409,8 +1337,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b67f2d310cb6b9b0",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "cf3464a2d3375b79",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1427,7 +1355,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df4d268875d12059",
+    "fingerprint": "49f2ea90ba39b30a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1436,7 +1364,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "11dfae5c7e600aae",
+    "fingerprint": "22a451e1d46a8dae",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1445,8 +1373,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a17a4695e7849e4b",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./migration-tools",
@@ -1463,8 +1391,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "438ce58abcb18c22",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "ce5c8ada4332c082",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1481,8 +1409,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1911b31538ac36b6",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance, DataLossLevel, RefResolutionAmbiguous.grammar, RefResolutionError, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance, DataLossLevel, RefResolutionAmbiguous.grammar, RefResolutionError, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1490,8 +1418,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5f999551395255b5",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, MigrationRefProvenance, RefResolutionAmbiguous.grammar, RefResolutionError, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, MigrationRefProvenance, RefResolutionAmbiguous.grammar, RefResolutionError, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools",
@@ -1499,7 +1427,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2b5bdb1a09dae77",
+    "fingerprint": "429b0287793a55a9",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1508,7 +1436,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2cc18a0e6a3031da",
+    "fingerprint": "33829dcee1bff61e",
     "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1517,7 +1445,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "994f62b7149e0d2d",
+    "fingerprint": "a01dcf293e173eba",
     "reason": "It uses MigrationOperationClass and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1544,7 +1472,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bd1e953bd4a738ef",
+    "fingerprint": "4953730cf89b843f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass, MigrationSubject, PerSpacePlan.strategy, ResolveRecordedPathOutcome, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1562,7 +1490,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1bcea1280109dad8",
+    "fingerprint": "a851c04c657ec8d3",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1580,7 +1508,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d62c1bb132536357",
+    "fingerprint": "61a28c49aef0fa92",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, MarkerCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1589,7 +1517,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a92ca97bd878f505",
+    "fingerprint": "1c68f8e3dc811669",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1607,8 +1535,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f46c532018445175",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "0ee1a75e806d28b3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1616,8 +1544,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "10b2f12f2c8edeca",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d9fbdffcbe341b87",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1625,8 +1553,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "db62f27a1b7a56c9",
-    "reason": "It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "df9e88643cb927c7",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1661,8 +1589,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4e673766a83fc0ed",
-    "reason": "PerSpacePlan.strategy, and the sets it uses MigrationOperationClass, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "394d891cbfb59820",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. PerSpacePlan.strategy, and the sets it uses MigrationOperationClass, ContractFieldType, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1679,7 +1607,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f8a7b28698276212",
+    "fingerprint": "d0ad81e6217eab5d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationSubject, MismatchExplanation, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1688,8 +1616,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d1b682d1b8f12946",
-    "reason": "It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "d9a5f2562f012c09",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1697,8 +1625,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f205e491f74a8656",
-    "reason": "It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "493fb2f705aa945c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1706,7 +1634,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "92993736b5146aba",
+    "fingerprint": "79ed6c3b775780e2",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its `space` now needs only a space's contract, migration graph, head reference and migrations, so the Prisma space, which has no folder on disk, can be passed (prisma/orm#31234). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass and MigrationSubject, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1715,8 +1643,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5820c4a23661ddac",
-    "reason": "ResolveRecordedPathOutcome, and the sets it uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "5fe60d2b1f0af8bb",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. ResolveRecordedPathOutcome, and the sets it uses MigrationOperationClass, ContractFieldType, PerSpacePlan.strategy, ResolvedMigrationStatement and ResolvedRenameStatement, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1733,7 +1661,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7b242a05c3991d45",
+    "fingerprint": "99eec4357e30505d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses MigrationOperationClass, AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1760,7 +1688,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "47d79c66e1a3fdc7",
+    "fingerprint": "c434c0b255fa9e2f",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1769,8 +1697,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b67f2d310cb6b9b0",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "cf3464a2d3375b79",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, IntegrityViolation and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1778,7 +1706,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df4d268875d12059",
+    "fingerprint": "49f2ea90ba39b30a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1787,7 +1715,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "11dfae5c7e600aae",
+    "fingerprint": "22a451e1d46a8dae",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1796,8 +1724,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "438ce58abcb18c22",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "ce5c8ada4332c082",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/aggregate",
@@ -1814,7 +1742,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c2b5bdb1a09dae77",
+    "fingerprint": "429b0287793a55a9",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, IntegrityViolation, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, PerSpacePlan.strategy, PlannerError, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1823,7 +1751,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bd1e953bd4a738ef",
+    "fingerprint": "4953730cf89b843f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, MigrationOperationClass, MigrationSubject, PerSpacePlan.strategy, ResolveRecordedPathOutcome, ResolvedMigrationStatement and ResolvedRenameStatement, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1832,7 +1760,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1bcea1280109dad8",
+    "fingerprint": "a851c04c657ec8d3",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and IntegrityViolation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1841,26 +1769,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d62c1bb132536357",
+    "fingerprint": "61a28c49aef0fa92",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, IntegrityViolation, MarkerCheckResult and MismatchExplanation, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/contract-snapshot-store",
-    "export": "SnapshotCanonicalizationHooks",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the path patterns the framework used to leave out empty values: each family's `normalizeStorage` now names the defaults it leaves out, and `StorageSort` is renamed `NormalizeStorage` (ADR 010)."
-  },
-  {
-    "path": "./migration-tools/contract-snapshot-store",
-    "export": "createSnapshotContentVerifier",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a17a4695e7849e4b",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
     "path": "./migration-tools/io",
@@ -1886,7 +1796,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2cc18a0e6a3031da",
+    "fingerprint": "33829dcee1bff61e",
     "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1895,7 +1805,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "994f62b7149e0d2d",
+    "fingerprint": "a01dcf293e173eba",
     "reason": "It uses MigrationOperationClass and PackageLoadProblem, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1949,7 +1859,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77c63ad096b14f4e",
+    "fingerprint": "1ab2e20ea1551cf1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1987,105 +1897,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d440cc5f14164079",
     "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "ContractRef",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1a99deb236b7dc78",
-    "reason": "It uses ContractRefProvenance, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "ContractRefProvenance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7690d4d4b7f85395",
-    "reason": "ContractRefProvenance now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "MigrationRef",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ac7206c85341b044",
-    "reason": "It uses MigrationRefProvenance, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "MigrationRefProvenance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f723c28cdd638766",
-    "reason": "MigrationRefProvenance now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "RefResolutionAmbiguous",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "21afdf9f57f63a3b",
-    "reason": "RefResolutionAmbiguous.grammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "RefResolutionContext",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "69526a2506ece132",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "RefResolutionError",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4d7fe1a970c3aaeb",
-    "reason": "RefResolutionError, and the sets it uses RefResolutionAmbiguous.grammar, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "RefResolutionNotFound",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2a98cd3dc7ff2dc",
-    "reason": "RefResolutionNotFound.grammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "RefResolutionWrongGrammar",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "14c125d48568982a",
-    "reason": "RefResolutionWrongGrammar.expectedGrammar now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "parseContractRef",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1911b31538ac36b6",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance, DataLossLevel, RefResolutionAmbiguous.grammar, RefResolutionError, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./migration-tools/ref-resolution",
-    "export": "parseMigrationRef",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5f999551395255b5",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, MigrationRefProvenance, RefResolutionAmbiguous.grammar, RefResolutionError, RefResolutionNotFound.grammar and RefResolutionWrongGrammar.expectedGrammar, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/refs",
@@ -2264,7 +2075,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3556047a6cb256c5",
+    "fingerprint": "b39d80ba51151e4b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -2273,7 +2084,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "87c6b50f295b60b7",
+    "fingerprint": "bdcda7d3fbc8e9dc",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -2282,28 +2093,10 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7f114db3e3f2ebde",
+    "fingerprint": "21e5bbf5b1ea845f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
-    "path": "./emitter",
-    "export": "EmitOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7b81b18a5d8f1c80",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./emitter",
-    "export": "generateContractDts",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fa6ceb8d0ea9024a",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
     "path": "./migration-tools",
     "export": "ContractAtResult",
     "test": "type",
@@ -2318,7 +2111,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a7f0b1aa7bd8e602",
+    "fingerprint": "19f5bbd1a168a423",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -2345,7 +2138,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a7f0b1aa7bd8e602",
+    "fingerprint": "19f5bbd1a168a423",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -2356,5 +2149,545 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "50a16cc7cac26f10",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./cli/control-api/testing",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./cli/init-output",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./emitter/type-expression-safety",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/constants",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/contract-snapshot-store",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/errors",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/graph",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/metadata",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `MigrationMetadata` is published at `@prisma/orm-framework/components/control`; its other names are no longer published."
+  },
+  {
+    "path": "./migration-tools/migration-graph",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/ref-resolution",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./cli-telemetry/sender",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The `prisma orm` commands find the telemetry sender through the toolchain’s own `#cli-telemetry-sender` import, so it needs no published path. It exported no names."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationMetadata",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "ContractSnapshotInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "EMPTY_CONTRACT_HASH",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "EMPTY_CONTRACT_REF",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "LIVE_MARKER_REF",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationEdge",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationGraph",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationToolsError",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationToolsError",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "MigrationToolsError",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "NoInvariantPathExtensionSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "NoInvariantPathStructuralEdge",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "PathDecision",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RESERVED_CONTRACT_REFS",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "RefResolutionInvalidFormat",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "SnapshotContentVerifier",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "WORKING_CONTRACT_REF",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "assertHashIsGraphNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "contractSnapshotDir",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "contractSnapshotFiles",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "detectCycles",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "detectOrphans",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorContractDeserializationFailed",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorContractSnapshotHashMismatch",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorContractSnapshotMissing",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorDescriptorHeadHashMismatch",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorInvalidJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorInvalidRefFile",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorInvalidRefName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorNoInvariantPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "errorUnknownInvariant",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findEdgeByDirName",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findPath",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findPathWithDecision",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "findPathWithInvariants",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "hasContractSnapshot",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "historyEndsFrom",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isGraphNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isInSpaceHistory",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isLiveMarkerRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "isReservedContractRef",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readContractSnapshotJson",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "readContractSnapshotJsonTolerant",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "reconstructGraph",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "singleLineDeclarations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "snapshotsImportPathFrom",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./migration-tools",
+    "export": "writeContractSnapshot",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+  },
+  {
+    "path": "./cli-telemetry",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./emitter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `deduplicateImports`, `generateCodecTypeIntersection`, `generateHashTypeAliases`, `generateModelRelationsType`, `generateRootsType`, `serializeObjectKey`, `serializeValue`, `typesImportRequirements` are published at `@prisma/orm-toolchain/emitter/domain-type-generation`; its other names are no longer published."
   }
 ]

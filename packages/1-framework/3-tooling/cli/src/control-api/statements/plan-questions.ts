@@ -17,7 +17,7 @@ import {
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorConsentUnused,
@@ -72,7 +72,7 @@ const ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, AnswerVerb> = new Map<
 export function answerVerbOf(verb: PlanQuestionVerb): AnswerVerb {
   const known = ANSWER_VERBS.get(verb);
   if (known === undefined) {
-    throw new InternalError(`answerQuestions answered with the verb "${verb}".`);
+    throw new InvariantError(`answerQuestions answered with the verb "${verb}".`);
   }
   return known;
 }
@@ -336,8 +336,8 @@ export function subjectText(subject: MigrationSubject, contracts: StatementContr
   }
 }
 
-function laterSubject(subject: { readonly kind: '%future added value' }): InternalError {
-  return new InternalError(`The planner gave a subject of the kind "${subject.kind}".`);
+function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
 }
 
 /**
@@ -816,7 +816,7 @@ function newFieldText(field: MigrationSubject, destination: ContractWithDomain):
     case 'valueObjectField':
       return valueObjectFieldStatementText(destination, field);
     default:
-      throw new InternalError(
+      throw new InvariantError(
         `A new required field is a field or a value object field, not a ${field.kind}`,
       );
   }

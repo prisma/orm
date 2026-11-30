@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { DiffableNode, SchemaDiffIssue } from './schema-diff';
 
 /** A version as the database reports it (`15.4`) or as its target's table names it (`17`). Opaque to the framework, which only prints it. */
@@ -75,7 +75,7 @@ function findingText(database: string, finding: DatabaseCapabilitiesNotProvidedF
       return `Prisma could not read this database's ${database} version, so it cannot check that the database provides what your contract requires. Check that the connection reaches a ${database} server, and that ${finding.versionQuery} returns its version there.`;
     default: {
       const later: '%future added value' = finding.kind;
-      throw new InternalError(`A database finding of kind "${later}" has no wording.`);
+      throw new InvariantError(`A database finding of kind "${later}" has no wording.`);
     }
   }
 }

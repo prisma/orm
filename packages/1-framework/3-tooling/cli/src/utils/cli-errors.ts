@@ -69,7 +69,7 @@ export {
   placeholder,
 } from '@internal/errors/migration';
 
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 export {
   CliStructuredError,
@@ -1285,7 +1285,7 @@ function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
     case 'migration':
       return 'Provide a valid migration directory name or migration hash.';
     default:
-      throw new InternalError(`A ref resolution failed for the grammar "${grammar}".`);
+      throw new InvariantError(`A ref resolution failed for the grammar "${grammar}".`);
   }
 }
 
@@ -1339,7 +1339,7 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
       );
     default: {
       const later: '%future added value' = error.kind;
-      throw new InternalError(`A ref resolution failed with a failure of kind "${later}".`);
+      throw new InvariantError(`A ref resolution failed with a failure of kind "${later}".`);
     }
   }
 }

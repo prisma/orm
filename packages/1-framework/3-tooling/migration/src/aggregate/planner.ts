@@ -18,7 +18,7 @@ export type {
   PlannerSuccess,
 } from './planner-types';
 
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /**
  * Plan a migration across every contract space of a {@link ContractSpaceAggregate}.
@@ -131,7 +131,7 @@ export async function planMigration<TFamilyId extends string, TTargetId extends 
       }
       if (resolved.kind !== 'unsatisfiable') {
         const later: '%future added value' = resolved.kind;
-        throw new InternalError(`Resolving a recorded path gave an outcome of kind "${later}".`);
+        throw new InvariantError(`Resolving a recorded path gave an outcome of kind "${later}".`);
       }
       return notOk({
         kind: 'extensionPathUnsatisfiable',

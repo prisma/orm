@@ -1,6 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type Codec, readContractValue } from './codec';
 import { enumRefusalOf } from './codec-descriptor';
@@ -65,7 +65,7 @@ function encodeEnumMember(
     const stored = codec.dataType.toContract(codec.toDataTypeValue(member.value));
     return ok({ stored, readBack: readContractValue(codec, stored, undefined) });
   } catch (cause) {
-    if (isInternalError(cause)) throw cause;
+    if (isInvariantError(cause)) throw cause;
     return notOk({
       kind: 'codec-refused-member',
       member: member.name,

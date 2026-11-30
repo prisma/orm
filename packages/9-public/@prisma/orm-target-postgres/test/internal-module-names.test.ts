@@ -1,8 +1,4 @@
-import {
-  crossShellImportOf,
-  rewriteInternalModuleNames,
-  ShellConfigError,
-} from '@repo/tsdown/shell-build';
+import { rewriteInternalModuleNames, ShellConfigError } from '@repo/tsdown/shell-build';
 import { describe, expect, it } from 'vitest';
 
 describe('the shell build rewrites internal module names in declarations', () => {
@@ -33,30 +29,23 @@ describe('the shell build rewrites internal module names in declarations', () =>
     ).toThrow(ShellConfigError);
   });
 
-  it('throws for a reference to a path another shell does not publish', () => {
+  it('throws for a reference to a module its shell bundles but does not publish', () => {
+    expect(() =>
+      rewriteInternalModuleNames(
+        'type Planner = import("@internal/target-postgres/planner").Planner;',
+        '@prisma/orm-target-postgres',
+      ),
+    ).toThrow(
+      '@prisma/orm-target-postgres refers to @internal/target-postgres/planner, which @prisma/orm-target-postgres bundles but does not publish',
+    );
+  });
+
+  it('throws for a reference to a module another shell bundles but does not publish', () => {
     expect(() =>
       rewriteInternalModuleNames(
         'type Server = import("@internal/language-server").Server;',
         '@prisma/orm-target-postgres',
       ),
-    ).toThrow(/@prisma\/orm-toolchain does not publish/);
+    ).toThrow(/@prisma\/orm-toolchain bundles but does not publish/);
   });
-});
-
-describe('the shell build imports another shell by its published path', () => {
-  it('names the published path of a module another shell owns, and nothing for its own', () => {
-    expect([
-      crossShellImportOf('@internal/sql-relational-core/ast', '@prisma/orm-target-postgres'),
-      crossShellImportOf('@internal/target-postgres', '@prisma/orm-target-postgres'),
-    ]).toEqual(['@prisma/orm-family-sql/relational-core/ast', undefined]);
-  });
-
-  it.each(['@internal/language-server', '@internal/psl-parser/test'])(
-    'throws for an import of %s, which its shell does not publish',
-    (source) => {
-      expect(() => crossShellImportOf(source, '@prisma/orm-target-postgres')).toThrow(
-        /does not publish/,
-      );
-    },
-  );
 });

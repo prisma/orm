@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type Codec, readContractValue } from './codec';
 import type { EnumMemberProblem } from './enum-members';
 import { duplicateStoredMembers, type StoredEnumMember } from './enum-stored-members';
@@ -76,7 +76,7 @@ export function enumMemberProblemDiagnostic(
       };
     default: {
       const later: '%future added value' = problem.kind;
-      throw new InternalError(`An enum member problem of kind "${later}" has no wording.`);
+      throw new InvariantError(`An enum member problem of kind "${later}" has no wording.`);
     }
   }
 }
@@ -90,7 +90,7 @@ function writtenMember(
   const written = block.writtenValues?.[memberName];
   if (written !== undefined) return written;
   if (memberValue === undefined) return { kind: 'string', text: memberName };
-  throw new InternalError(
+  throw new InvariantError(
     `enum "${block.name}" member "${memberName}" has a value, but the block holds no written value for it.`,
   );
 }

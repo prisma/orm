@@ -1,4 +1,4 @@
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import {
   type AuthoringTypeChoiceDescriptor,
   authoringTypeNamespaceLevel,
@@ -53,7 +53,7 @@ function outputOf(produce: () => AuthoringTypeConstructorOutput) {
   try {
     return produce();
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }

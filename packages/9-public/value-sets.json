@@ -974,30 +974,6 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "AnyAlterTableAction",
-      "status": "closed",
-      "reason": "Each kind has a required method on AlterTableActionVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "AnyPostgresDdlNode",
-      "status": "closed",
-      "reason": "Each kind has a required method on PostgresDdlVisitor, an interface users implement, so a new kind is already a break for every visitor; the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "ColumnTypeCheck",
-      "status": "closed",
-      "reason": "Fixed by its meaning: a column's type is checked by its catalog text or by its identity."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "DropConstraintCall.kind",
-      "status": "closed",
-      "reason": "The constraints this migration call drops; dropping another kind of constraint is a new migration call, not a new value here."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "FullTextSearchLanguage",
       "status": "input",
       "reason": "Users write these values and pass them to us; adding one never breaks them, and a catch-all member would remove the spelling check, so it stays a plain union."
@@ -1016,33 +992,15 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "PostgresReportedDefault",
-      "status": "input",
-      "reason": "The target's default normalizer builds it from the default PostgreSQL reports, and the planner and verifier read it; adding a value never breaks them, and a catch-all member would remove their spelling check."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "PostgresVersion",
       "status": "type-parameter",
       "reason": "The keys of the record of capabilities per PostgreSQL version in server-version.ts, the only record keyed by it, which our code supplies; no exported function, option or record takes it, so adding a version is our own change, made with that record's entry, and breaks no user."
     },
     {
       "package": "@prisma/orm-target-postgres",
-      "type": "PrismaTableName",
-      "status": "input",
-      "reason": "The names of the tables Prisma keeps in the prisma schema, which users pass to prismaTableLocation(), prismaTablesMissingSummary() and qualifiedPrismaTable(); no exported type gives one to users, so a new table breaks no one."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
       "type": "RlsPolicyOperation",
       "status": "closed",
       "reason": "Fixed by its meaning: the five commands PostgreSQL's CREATE POLICY accepts."
-    },
-    {
-      "package": "@prisma/orm-target-postgres",
-      "type": "SetDefaultCall.operationClass",
-      "status": "closed",
-      "reason": "Fixed by its meaning: setting a default only ever adds to or widens what a column accepts."
     },
     {
       "package": "@prisma/orm-target-sqlite",

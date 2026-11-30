@@ -12,7 +12,7 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { statementFlag } from './mongo-statement-flags';
 import { modelAt } from './mongo-statement-planning';
 import type { FieldRename } from './mongo-storage-renames';
@@ -266,8 +266,8 @@ const ORDER: Readonly<Record<MigrationSubject['kind'], number>> = {
   '%future added value': 5,
 };
 
-function laterSubject(subject: { readonly kind: '%future added value' }): InternalError {
-  return new InternalError(`The planner gave a subject of the kind "${subject.kind}".`);
+function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
 }
 
 /**

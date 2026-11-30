@@ -34,6 +34,8 @@ interface InternalPackage {
   readonly entry: string;
   readonly published: boolean;
   readonly subpaths: readonly string[] | undefined;
+  readonly outsideAggregate: readonly string[];
+  readonly privateEntries: readonly string[];
   readonly shell: ShellName;
   readonly exports: Record<string, unknown>;
   readonly dependencies: Record<string, string>;
@@ -92,22 +94,26 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
   };
 
   const aggregates = new Map<string, Map<string, string[]>>();
+  const privateEntryNames = new Set<string>();
   for (const pkg of internals) {
     // Bundled-but-unpublished: the shell owns the code, so dependency
     // resolution below still treats it as internal to this shell, but it
     // names no entrypoint.
     if (!pkg.published) continue;
-    // A declared subpath list publishes exactly those names ('.' is the
-    // package's root export) and synthesizes no aggregate. Validate the list
-    // against the package's real exports so a rename there fails the build
-    // instead of silently dropping published surface.
+    // A declared subpath list publishes exactly those names. '.' is the
+    // package's root export, or the aggregate when it has none. Validate the
+    // list against the package's real exports so a rename there fails the
+    // build instead of silently dropping published surface.
     if (pkg.subpaths !== undefined) {
       const available = new Set(
         Object.keys(pkg.exports)
           .filter((subpath) => subpath === '.' || subpath.startsWith('./'))
           .map(publishedSubpathName),
       );
-      const missing = pkg.subpaths.filter((subpath) => !available.has(subpath));
+      if (pkg.entry !== '') available.add('.');
+      const missing = [...pkg.subpaths, ...pkg.privateEntries].filter(
+        (subpath) => !available.has(subpath),
+      );
       if (missing.length > 0) {
         throw new ShellConfigError(
           `${shellName} publishes ${pkg.name} subpath(s) ${missing.join(', ')}, which that package does not export`,
@@ -119,8 +125,6 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     for (const [subpath, value] of Object.entries(pkg.exports)) {
       if (subpath === './package.json') continue;
       if (excludedSubpaths.some((pattern) => pattern.test(subpath))) continue;
-      if (pkg.subpaths !== undefined && !pkg.subpaths.includes(publishedSubpathName(subpath)))
-        continue;
       const distFile = resolveExportTarget(value);
       if (distFile === undefined) {
         throw new ShellConfigError(
@@ -128,20 +132,35 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
         );
       }
       if (subpath === '.') hasRootExport = true;
-      const entryName = shellEntryName(pkg.entry, subpath);
       const specifier = subpath === '.' ? pkg.name : `${pkg.name}/${subpath.slice(2)}`;
+      const name = publishedSubpathName(subpath);
+      const listed = pkg.subpaths === undefined || pkg.subpaths.includes(name);
+      const isPrivate = pkg.privateEntries.includes(name);
+      if (subpath !== '.' && listed && !pkg.outsideAggregate.includes(name))
+        aggregated.push({ specifier, distFile: join(pkg.absDir, distFile) });
+      if (!listed && !isPrivate) continue;
+      const entryName = shellEntryName(pkg.entry, subpath);
+      if (isPrivate) {
+        // A private entry is a script the package runs as its own process, so the entry is the
+        // module itself: a re-export would let the bundler drop its top-level code.
+        privateEntryNames.add(`./${entryName}`);
+        addEntry(entryName, `${entryName}.ts`);
+        entry[flatEntryName(entryName)] = join(pkg.absDir, distFile);
+        continue;
+      }
       const entryFile = addEntry(entryName, `${entryName}.ts`);
       writeFileSync(entryFile, entryModuleSource(shellName, specifier, join(pkg.absDir, distFile)));
-      if (subpath !== '.' && !isInternalSubpath(subpath))
-        aggregated.push({ specifier, distFile: join(pkg.absDir, distFile) });
     }
     // The ADR names each internal package as a whole (`@prisma/orm-framework/contract`,
-    // `@prisma/orm-target-postgres/adapter`, ...). When the internal package
+    // `@prisma/orm-toolchain/migration-tools`, ...). When the internal package
     // has no root export, synthesize that aggregate from its subpath exports;
-    // when it has one, the root export already owns the name. A package
-    // occupying the shell's own namespace is the shell, so there is no
-    // package-level name to synthesize.
-    if (pkg.entry !== '' && !hasRootExport && aggregated.length > 0 && pkg.subpaths === undefined) {
+    // when it has one, the root export already owns the name. The aggregate
+    // carries only the subpaths the shell publishes, less those listed as
+    // outside it, so a module the shell leaves unpublished promises none of
+    // its names. A package occupying the shell's own namespace is the shell,
+    // so there is no package-level name to synthesize.
+    const aggregateListed = pkg.subpaths === undefined || pkg.subpaths.includes('.');
+    if (pkg.entry !== '' && !hasRootExport && aggregated.length > 0 && aggregateListed) {
       const expected = new Map<string, string[]>();
       for (const { specifier, distFile } of aggregated) {
         for (const name of moduleExports(specifier, distFile)) {
@@ -228,7 +247,7 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     dts: { enabled: true, sourcemap: true },
     exports: {
       enabled: 'local-only',
-      customExports: shellExports,
+      customExports: (exports: Record<string, unknown>) => shellExports(exports, privateEntryNames),
       bin: false,
     },
     plugins: [crossShellRewritePlugin(shellName)],
@@ -275,11 +294,6 @@ function publishedSubpathName(subpath: string): string {
   return subpath === '.' ? '.' : subpath.slice(2);
 }
 
-/** An `internal/` subpath is published for sibling shells to import, but stays out of a synthesized aggregate. */
-function isInternalSubpath(subpath: string): boolean {
-  return subpath.split('/').includes('internal');
-}
-
 function shellEntryName(entry: string, subpath: string): string {
   const tail = subpath === '.' ? '' : subpath.slice(2);
   if (entry === '') return tail === '' ? 'index' : tail;
@@ -290,10 +304,14 @@ function shellEntryName(entry: string, subpath: string): string {
  * Expand the flat `__`-separated output names back into `/`-separated public
  * subpaths.
  */
-function shellExports(exports: Record<string, unknown>): Record<string, unknown> {
+function shellExports(
+  exports: Record<string, unknown>,
+  privateEntryNames: ReadonlySet<string>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(exports)) {
-    out[key.replaceAll('__', '/')] = value;
+    const path = key.replaceAll('__', '/');
+    if (!privateEntryNames.has(path)) out[path] = value;
   }
   return out;
 }
@@ -391,10 +409,7 @@ function resolveExportTarget(value: unknown): string | undefined {
   return undefined;
 }
 
-function publicSpecifier(
-  source: string,
-  shellName: ShellName,
-): ReturnType<typeof platformEntrypointOf> {
+function publicSpecifier(source: string, shellName: ShellName): { shell: ShellName; id: string } {
   try {
     return platformEntrypointOf(source);
   } catch (cause) {
@@ -405,18 +420,26 @@ function publicSpecifier(
   }
 }
 
-/**
- * The published specifier a shell imports `source` by when another shell owns it, or `undefined` when the shell bundles it itself. Throws `ShellConfigError` when the owning shell does not publish that path, because the import would fail when the package loads.
- */
-export function crossShellImportOf(source: string, shellName: ShellName): string | undefined {
+/** {@link publicSpecifier}, refusing a module its shell bundles but does not publish, which no published import can reach. */
+function publishedSpecifier(
+  source: string,
+  shellName: ShellName,
+): { shell: ShellName; id: string } {
   const target = publicSpecifier(source, shellName);
-  if (target.shell === shellName) return undefined;
-  if (!target.published) {
+  const [scope, name, ...rest] = source.split('/');
+  const mapping = publicShells
+    .get(target.shell)
+    ?.packages.find((pkg) => pkg.name === `${scope}/${name}`);
+  const subpath = rest.length === 0 ? '.' : rest.join('/');
+  const unpublished =
+    mapping?.published === false ||
+    (mapping?.subpaths !== undefined && !mapping.subpaths.includes(subpath));
+  if (unpublished) {
     throw new ShellConfigError(
-      `import of ${source} in shell ${shellName} names ${target.id}, which ${target.shell} does not publish`,
+      `${shellName} refers to ${source}, which ${target.shell} bundles but does not publish`,
     );
   }
-  return target.id;
+  return target;
 }
 
 function isExternalPackage(id: string): boolean {
@@ -426,7 +449,8 @@ function isExternalPackage(id: string): boolean {
 /** The published name of an internal module another shell owns, which the build imports instead of bundling it. */
 function otherShellModule(source: string, shellName: ShellName): string | undefined {
   if (!source.startsWith('@internal/')) return undefined;
-  return crossShellImportOf(source, shellName);
+  if (publicSpecifier(source, shellName).shell === shellName) return undefined;
+  return publishedSpecifier(source, shellName).id;
 }
 
 function crossShellRewritePlugin(shellName: ShellName) {
@@ -447,20 +471,19 @@ function crossShellRewritePlugin(shellName: ShellName) {
 }
 
 /**
- * The dts bundler leaves inline `import("@internal/...")` type references (copied verbatim from the internal declaration files) in the emitted output, and keeps `declare module "@internal/..."` augmentations verbatim. This rewrites both to published specifiers. Same-shell references become self-references, which TypeScript resolves through the shell's own exports map. An `@internal/` module with no public mapping, or another shell's path that shell does not publish, throws `ShellConfigError`.
+ * The dts bundler leaves inline `import("@internal/...")` type references (copied verbatim from the internal declaration files) in the emitted output, and keeps `declare module "@internal/..."` augmentations verbatim. This rewrites both to published specifiers. Same-shell references become self-references, which TypeScript resolves through the shell's own exports map. An `@internal/` module with no public mapping throws `ShellConfigError`.
  */
 export function rewriteInternalModuleNames(declarations: string, shellName: ShellName): string {
-  const published = (source: string): string =>
-    crossShellImportOf(source, shellName) ?? publicSpecifier(source, shellName).id;
   return declarations
     .replace(
       /import\((["'])(@internal\/[^"')]+)\1\)/g,
-      (_match, quote: string, source: string) => `import(${quote}${published(source)}${quote})`,
+      (_match, quote: string, source: string) =>
+        `import(${quote}${publishedSpecifier(source, shellName).id}${quote})`,
     )
     .replace(
       /declare module (["'])(@internal\/[^"']+)\1/g,
       (_match, quote: string, source: string) =>
-        `declare module ${quote}${published(source)}${quote}`,
+        `declare module ${quote}${publishedSpecifier(source, shellName).id}${quote}`,
     );
 }
 
@@ -494,6 +517,8 @@ function readAllInternalPackages(repoRoot: string): Map<string, InternalPackage>
         entry: mapping.entry,
         published: mapping.published !== false,
         subpaths: mapping.subpaths,
+        outsideAggregate: mapping.outsideAggregate ?? [],
+        privateEntries: mapping.privateEntries ?? [],
         shell: shellName,
         exports: recordField(manifest, 'exports'),
         dependencies: stringRecordField(manifest, 'dependencies'),

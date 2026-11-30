@@ -1,5 +1,5 @@
 import type { MarkerCheckResult } from '@internal/migration-tools/aggregate';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
@@ -40,7 +40,7 @@ export function mapMarkerCheckFailures(
       continue;
     }
     const later: '%future added value' = result.kind;
-    throw new InternalError(`The marker check gave a result of kind "${later}".`);
+    throw new InvariantError(`The marker check gave a result of kind "${later}".`);
   }
   for (const orphan of section.orphanMarkers) {
     violations.push({

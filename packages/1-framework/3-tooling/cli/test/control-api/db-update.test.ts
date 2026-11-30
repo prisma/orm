@@ -8,7 +8,7 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { migrationRunnerFailure, schemaCheckWhy } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
@@ -875,7 +875,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).not.toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
@@ -897,7 +897,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).not.toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
@@ -917,7 +917,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).not.toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         code: 'MIGRATION.PLAN_ANSWER_INVALID',
         meta: { questions: ['user.nickname', 'user'], answers },
@@ -937,7 +937,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).not.toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         code: 'MIGRATION.PLAN_ANSWER_INVALID',
         meta: { question: 'user.nickname', answer: { verb: 'delete', text: 'user.email' } },
@@ -959,7 +959,7 @@ describe('executeDbUpdate', () => {
           }),
         ).catch((caught: unknown) => caught);
 
-        expect(error).not.toBeInstanceOf(InternalError);
+        expect(error).not.toBeInstanceOf(InvariantError);
         expect(error).toMatchObject({
           code: 'MIGRATION.PLAN_ANSWER_INVALID',
           meta: { question: 'user.nickname', answer: { verb, text: 'user.nickname' } },

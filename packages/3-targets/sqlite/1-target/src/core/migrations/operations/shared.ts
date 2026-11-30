@@ -16,7 +16,7 @@ import {
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { quoteIdentifier } from '../../sql-utils';
 import type { SqlitePlanTargetDetails } from '../planner-target-details';
 
@@ -79,7 +79,7 @@ export function sqliteDefaultToDdlColumnDefault(
       return new FunctionColumnDefault(opaqueSql(columnDefault.expression));
     default: {
       const later: '%future added value' = columnDefault.kind;
-      throw new InternalError(`A column default has the kind "${later}".`);
+      throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }
 }

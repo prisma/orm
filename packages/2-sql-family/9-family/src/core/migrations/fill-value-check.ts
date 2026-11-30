@@ -15,7 +15,7 @@ import {
 import type { CodecRef, TypeLookups } from '@internal/framework-components/codec';
 import { valueObjectFieldStatementText } from '@internal/framework-components/control';
 import { isStorageValueSet, type SqlStorage } from '@internal/sql-contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { acceptedByDataType } from './accepted-by-data-type';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 
@@ -231,6 +231,6 @@ export function fillValueProblem(
   return new FieldValueCheck(check).fieldProblem(value, named);
 }
 
-function laterFieldType(type: { readonly kind: '%future added value' }): InternalError {
-  return new InternalError(`A field has a type of the kind "${type.kind}".`);
+function laterFieldType(type: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`A field has a type of the kind "${type.kind}".`);
 }

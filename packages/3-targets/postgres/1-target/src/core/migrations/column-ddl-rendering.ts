@@ -7,7 +7,7 @@ import * as contractFree from '@internal/sql-relational-core/contract-free';
 import type { SqlColumnDefaultIR, SqlColumnIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { autoincrementWidthOfDataType } from './autoincrement-widths';
 import { postgresDefaultToDdlColumnDefault } from './op-factory-call';
 import { buildColumnTypeSql } from './planner-ddl-builders';
@@ -38,7 +38,7 @@ function columnTypeLike(
   identity: ColumnCodecIdentity,
 ): Pick<StorageColumn, 'codecId' | 'many' | 'typeParams'> {
   if (identity.codecRef === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `columnTypeLike: expected ${owner} carries no codec identity — the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }
@@ -66,7 +66,7 @@ function columnTypeLike(
 function columnTypeSql(column: SqlColumnIR, allowPseudoTypes: boolean): string {
   const type = column.storedType;
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(
+    throw new InvariantError(
       `column "${column.name}" has no data type; the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }

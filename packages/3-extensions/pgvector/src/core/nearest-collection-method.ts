@@ -6,7 +6,7 @@ import type {
   CollectionMethodModelType,
 } from '@internal/sql-relational-core/collection-methods';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Vector } from '../types/codec-types';
 import { VECTOR_CODEC_ID } from './constants';
 
@@ -61,7 +61,7 @@ function distanceTo(model: unknown, field: string, vector: readonly number[]): D
     'a vector field of the ORM model accessor has cosineDistance'
   >(model)[field];
   if (accessor === undefined) {
-    throw new InternalError(`The model accessor has no vector field "${field}".`);
+    throw new InvariantError(`The model accessor has no vector field "${field}".`);
   }
   return accessor.cosineDistance(vector);
 }

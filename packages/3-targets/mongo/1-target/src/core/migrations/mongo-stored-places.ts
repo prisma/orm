@@ -22,7 +22,7 @@ import {
   valueObjectKey,
   valueObjectStoredNamesOf,
 } from '@internal/mongo-contract';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { JsonPathStep } from './stored-key-path';
 
@@ -208,7 +208,7 @@ class PlaceWalk {
         : ok([]);
     }
     if (this.#modelsWithVariants.has(holds)) {
-      throw new InternalError(
+      throw new InvariantError(
         `Embedded model "${this.#nodes.get(holds)?.name ?? holds}" has variants, which contract validation refuses`,
       );
     }

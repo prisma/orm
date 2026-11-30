@@ -23,7 +23,7 @@ import {
 } from '@internal/sql-contract/types';
 import { valueObjectStorageTypeMissingMessage } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 
 export interface ContractStackCheckInputs {
@@ -246,7 +246,7 @@ function refusedDefaults(storage: SqlStorage, dataTypes: DataTypeLookup): readon
         try {
           type.fromContract(value, params);
         } catch (error) {
-          if (isInternalError(error)) throw error;
+          if (isInvariantError(error)) throw error;
           return [
             notAValue({
               ...place,

@@ -1,5 +1,5 @@
 import type { ContractEntryInput, ContractEntryNode } from '@internal/cli/init-contribution';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   Prisma7SchemaContractEntry,
   PrismaSchemaContractEntry,
@@ -13,7 +13,7 @@ export function contractEntry(input: ContractEntryInput): ContractEntryNode {
   }
   if (input.kind !== 'starter') {
     const later: '%future added value' = input.kind;
-    throw new InternalError(`init asked for a contract entry of the kind "${later}".`);
+    throw new InvariantError(`init asked for a contract entry of the kind "${later}".`);
   }
   return input.mode === 'typescript'
     ? new TypeScriptContractEntry(input.path)

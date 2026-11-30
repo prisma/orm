@@ -7,7 +7,7 @@ import {
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 const DEFAULT_FUNCTION_ATTRIBUTES: Readonly<Record<string, string>> = {
   'autoincrement()': '@default(autoincrement())',
@@ -61,7 +61,7 @@ export function mapDefault(
     }
     default: {
       const later: '%future added value' = columnDefault.kind;
-      throw new InternalError(`A column default has the kind "${later}".`);
+      throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }
 }

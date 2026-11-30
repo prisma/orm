@@ -7,7 +7,7 @@ import {
 } from '@internal/mongo-codec';
 import { MongoParamRef, MongoPreparedParamRef, type MongoValue } from '@internal/mongo-value';
 import mongoRuntimeTarget from '@internal/target-mongo/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { Binary, BSON, BSONRegExp, Decimal128, Double, Long, MinKey, ObjectId } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
@@ -424,12 +424,12 @@ describe('resolveValue', () => {
       expect(isStructuredError(rejection)).toBe(true);
     });
 
-    it('rethrows an InternalError from a codec unchanged', async () => {
-      const original = new InternalError('codec invariant broke');
+    it('rethrows an InvariantError from a codec unchanged', async () => {
+      const original = new InvariantError('codec invariant broke');
       const registry = newMongoCodecRegistry();
       registry.register(
         mongoCodec({
-          typeId: 'test/internal-error@1',
+          typeId: 'test/invariant-error@1',
           fromWire: (w: string) => w,
           toWire: (_v: string) => {
             throw original;
@@ -439,7 +439,7 @@ describe('resolveValue', () => {
         }),
       );
 
-      const ref = new MongoParamRef('x', { codecId: 'test/internal-error@1' });
+      const ref = new MongoParamRef('x', { codecId: 'test/invariant-error@1' });
       await expect(resolveValue(ref, registry, noCtx)).rejects.toBe(original);
     });
 

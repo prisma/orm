@@ -4,13 +4,13 @@ export default supabaseRuntimeDescriptor;
 
 export { IsolationLevel } from '@internal/postgres/runtime';
 
-export type { SupabaseExtensionContract } from '../runtime/ext-contract-type';
+export type { SupabaseSchemasContract } from '../runtime/ext-contract-type';
 export type {
   RoleBoundDb,
   ServiceRoleDb,
   SupabaseDb,
-  SupabaseInternalDb,
   SupabaseOptions,
+  SupabaseSchemasDb,
   SupabaseTargetId,
   SupabaseTransactionContext,
 } from '../runtime/supabase';
