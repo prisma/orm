@@ -25,6 +25,7 @@ import {
   DropCheckConstraintCall,
   DropColumnCall,
   DropIndexCall,
+  DropPostgresRlsPolicyCall,
   RenameColumnCall,
   RenameConstraintCall,
   RenameIndexCall,
@@ -49,6 +50,7 @@ export type WorkingSchemaCall =
   | CreateSchemaCall
   | DropCheckConstraintCall
   | DropIndexCall
+  | DropPostgresRlsPolicyCall
   | DropColumnCall
   | RenameSchemaCall
   | SetTableSchemaCall
@@ -620,21 +622,50 @@ function columnDropReach(dropped: SchemaColumnDrop) {
   };
 }
 
+/** A row-level security policy, by its table's DDL schema, its table and its name. */
+export interface PolicyLocation {
+  readonly schemaName: string;
+  readonly table: string;
+  readonly name: string;
+}
+
 /**
  * The checks and the indexes with an expression or a predicate that a column's drop drops first,
- * by name: see {@link columnDropReach}.
+ * by name: see {@link columnDropReach}. Also the row-level security policies Postgres records as
+ * using the column, which it will not drop with it: a policy of the column's table whose SQL names
+ * the column, and a policy of another table whose SQL names the column's table and the column. The
+ * diff creates again the ones the destination keeps.
  */
 export function droppedBeforeColumn(
   schema: PostgresDatabaseSchemaNode,
   dropped: SchemaColumnDrop,
-): { readonly checks: readonly string[]; readonly indexes: readonly string[] } {
+): {
+  readonly checks: readonly string[];
+  readonly indexes: readonly string[];
+  readonly policies: readonly PolicyLocation[];
+} {
   const reach = columnDropReach(dropped);
   const table = Object.values(schema.namespaces).find(
     (namespace) => namespace.schemaName === dropped.schemaName,
   )?.tables[dropped.table];
+  const names = (sql: string | undefined, name: string) =>
+    sql !== undefined && sqlMentionsColumn(sql, name);
+  const usesColumn = (policy: PostgresPolicySchemaNode, ownTable: boolean) =>
+    [policy.using, policy.withCheck].some(
+      (sql) => names(sql, dropped.column) && (ownTable || names(sql, dropped.table)),
+    );
   return {
     checks: (table?.checks ?? []).filter(reach.check).map(({ name }) => name),
     indexes: (table?.indexes ?? []).filter(reach.opaqueIndex).map(({ name }) => name),
+    policies: Object.values(schema.namespaces).flatMap((namespace) =>
+      Object.values(namespace.tables).flatMap((other) => {
+        const ownTable =
+          namespace.schemaName === dropped.schemaName && other.name === dropped.table;
+        return other.policies
+          .filter((policy) => usesColumn(policy, ownTable))
+          .map(({ name }) => ({ schemaName: namespace.schemaName, table: other.name, name }));
+      }),
+    ),
   };
 }
 
@@ -663,15 +694,24 @@ export function dropColumnInPostgresSchema(
   }));
 }
 
-/** The schema without the check or index the call drops. */
+/** The schema without the check, index or policy the call drops. */
 function withoutTableObject(
   schema: PostgresDatabaseSchemaNode,
-  call: DropCheckConstraintCall | DropIndexCall,
+  call: DropCheckConstraintCall | DropIndexCall | DropPostgresRlsPolicyCall,
 ): PostgresDatabaseSchemaNode {
-  return withTableEdited(schema, ddlSchemaOfCallSchema(call.schemaName), call.tableName, (table) =>
-    call instanceof DropIndexCall
-      ? { indexes: table.indexes.filter(({ name }) => name !== call.indexName) }
-      : { checks: table.checks?.filter(({ name }) => name !== call.constraintName) },
+  return withTableEdited(
+    schema,
+    ddlSchemaOfCallSchema(call.schemaName),
+    call.tableName,
+    (table) => {
+      if (call instanceof DropIndexCall) {
+        return { indexes: table.indexes.filter(({ name }) => name !== call.indexName) };
+      }
+      if (call instanceof DropPostgresRlsPolicyCall) {
+        return { policies: table.policies.filter(({ name }) => name !== call.policyName) };
+      }
+      return { checks: table.checks?.filter(({ name }) => name !== call.constraintName) };
+    },
   );
 }
 
@@ -682,6 +722,7 @@ interface TableParts {
   readonly foreignKeys: PostgresTableSchemaNode['foreignKeys'];
   readonly indexes: PostgresTableSchemaNode['indexes'];
   readonly checks: PostgresTableSchemaNode['checks'] | undefined;
+  readonly policies: PostgresTableSchemaNode['policies'];
 }
 
 /** The schema with one table rebuilt from its parts, the parts `edit` returns replaced. */
@@ -702,7 +743,7 @@ function withTableEdited(
       indexes: parts.indexes,
       ...ifDefined('checks', parts.checks),
       ...ifDefined('annotations', table.annotations),
-      policies: table.policies,
+      policies: parts.policies,
       rlsEnabled: table.rlsEnabled,
     });
   };
@@ -739,6 +780,7 @@ function partsOf(table: PostgresTableSchemaNode): TableParts {
     foreignKeys: table.foreignKeys,
     indexes: table.indexes,
     checks: table.checks,
+    policies: table.policies,
   };
 }
 
@@ -888,7 +930,11 @@ function applied(
       column: call.columnName,
     });
   }
-  if (call instanceof DropCheckConstraintCall || call instanceof DropIndexCall) {
+  if (
+    call instanceof DropCheckConstraintCall ||
+    call instanceof DropIndexCall ||
+    call instanceof DropPostgresRlsPolicyCall
+  ) {
     return withoutTableObject(schema, call);
   }
   if (call instanceof RenameConstraintCall) return renameConstraint(schema, call);

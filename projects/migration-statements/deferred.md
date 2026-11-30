@@ -743,3 +743,19 @@ Found by the round 45 code review of the MongoDB stored-name renames (2026-11-27
 
 
 Found by the round 53 code review of the MongoDB stored-name renames (2026-11-29), by reading the code; the same on `main`, not run. When a contract snapshot exists but cannot be read, `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` says to store it again with `db update --advance-ref`. A snapshot is written only when its folder does not exist, so the steps change nothing until the user deletes the folder, and the error does not say to delete it (`errorStatementOriginUnknown` in `cli-errors.ts`).
+
+## Two runs at one storage can replace each other's snapshot
+
+**Found:** CodeRabbit review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01, by reading the code; not run.
+
+The case: two `db update` runs against two databases at the same storage start from the same snapshot, and each answers its questions. The second to finish replaces the snapshot the first wrote, because `recordStorageContract` in `packages/1-framework/3-tooling/cli/src/control-api/operations/storage-contract.ts` replaces on `answered` without checking that the snapshot is still the one its plan read. The snapshot then describes the second run's contract, and a later plan for the first database asks from the wrong origin.
+
+Why deferred: the snapshot store has no locking between processes anywhere (write-if-absent is a check then a write too), so a compare at the end narrows the window but does not close it. `db update` would also need to return the origin it read, a new field on the control API's result. Two concurrent runs from one project checkout are rare. A fix belongs with a decision on whether the store should lock.
+
+## A field of another model of one table that takes a removed field's column is not asked about
+
+**Found:** CodeRabbit review of the storage takeovers pull request (prisma/orm#31295), 2026-12-01, by reading the code.
+
+The case: `A.nick @map("n")` is removed and `B.alias @map("n")` is added, where `A` and `B` share table `accounts`. `reusedColumns` in `packages/2-sql-family/9-family/src/core/migrations/storage-renames.ts` considers only a new field of the paired model (the slice's decision 7), so the column is kept and nothing is asked. When `A` and `B` are sibling variants their rows are disjoint, so `B.alias` reads only `B` rows, whose `n` was empty: `A`'s values stay in the column, unread, and nothing is misread. When `A` is the base of `B`, `B` rows' values of `nick` read as `alias`: a move to a variant with a new name.
+
+Why deferred: the slice limits reused columns to the same model so that a field moved between a base and its variants keeps its column (review round 2, F10). Asking here needs a decision on whether a move between models of one table with a new name is a rename `--rename` can express, and which new field to name when several qualify.

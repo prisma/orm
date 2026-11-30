@@ -309,10 +309,14 @@ describe('migration plan --rename', () => {
       models: ['Profile', 'Post'],
     });
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_TO });
-    const run = await harness(project).run(['migration', 'plan', '--rename', 'Profile:User'], {
-      cwd: project.dir,
-      isTty: { stdout: true },
-    });
+    const script = { operationsByPlan: [[ADDITIVE_OP], []] };
+    const run = await harness(project, script).run(
+      ['migration', 'plan', '--rename', 'Profile:User'],
+      {
+        cwd: project.dir,
+        isTty: { stdout: true },
+      },
+    );
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({

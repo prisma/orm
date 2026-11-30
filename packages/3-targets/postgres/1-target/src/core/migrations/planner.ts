@@ -964,6 +964,10 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             column,
           });
           return [
+            ...first.policies.map(
+              (policy) =>
+                new DropPostgresRlsPolicyCall(policy.schemaName, policy.table, policy.name),
+            ),
             ...first.checks.map((name) => new DropCheckConstraintCall(schemaName, table, name)),
             ...first.indexes.map((name) => new DropIndexCall(schemaName, table, name)),
             new DropColumnCall(schemaName, table, column),
@@ -1106,6 +1110,7 @@ type StatementCall =
   | RenameColumnCall
   | DropCheckConstraintCall
   | DropIndexCall
+  | DropPostgresRlsPolicyCall
   | DropColumnCall
   | CreateSchemaCall
   | SetTableSchemaCall

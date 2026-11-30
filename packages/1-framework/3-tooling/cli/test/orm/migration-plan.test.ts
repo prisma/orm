@@ -1049,6 +1049,50 @@ describe('migration plan', () => {
       expect((await plannedDirs(project)).length).toBe(2);
     });
 
+    it('asks about what an auto-baseline between contracts of the same storage would lose, before writing the baseline', async () => {
+      const project = await createOfflineProject({ storageHash: HASH_TO, models: ['Archive'] });
+      await seedContractSnapshot({
+        migrationsDir: project.migrationsDir,
+        storageHash: HASH_TO,
+        models: ['Legacy'],
+      });
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_TO });
+      const script: FakePlannerScript = {
+        operationsByPlan: [[ADDITIVE_OP], reusedTableScript.operations ?? []],
+        dataLossByPlan: [[], reusedTableScript.dataLoss ?? []],
+      };
+
+      const run = await harness(project, { script }).run(['migration', 'plan', '--json'], {
+        cwd: project.dir,
+      });
+
+      const envelope = envelopeOf(run) as {
+        readonly error: { readonly code: string; readonly nextActions: readonly unknown[] };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
+      expect(JSON.stringify(envelope.error.nextActions)).toContain('--rename Legacy:Archive');
+      expect(await plannedDirs(project)).toEqual([]);
+
+      const renamed = await harness(project, {
+        script: {
+          ...script,
+          statementsResolveDataLoss: true,
+          operationsByPlan: [[ADDITIVE_OP], []],
+        },
+      }).run(['migration', 'plan', '--rename', 'Legacy:Archive'], { cwd: project.dir });
+
+      expect(renamed.exitCode, renamed.stderr).toBe(0);
+      expect((await plannedDirs(project)).length).toBe(1);
+      const snapshot = await readFile(
+        join(contractSnapshotDir(project.migrationsDir, HASH_TO), 'contract.json'),
+        'utf-8',
+      );
+      expect([snapshot.includes('"Archive"'), snapshot.includes('"Legacy"')]).toEqual([
+        true,
+        false,
+      ]);
+    });
+
     it('writes a placeholder plan once its loss is answered, positioning the loss among the listed operations', async () => {
       const project = await losingBaselineProject();
 
@@ -1384,7 +1428,7 @@ describe('migration plan', () => {
 
     const run = await harness(project, {
       script: {
-        operations: [ADDITIVE_OP],
+        operationsByPlan: [[ADDITIVE_OP], []],
         throwOnOperations: errorUnfilledPlaceholder('backfill'),
       },
     }).run(['migration', 'plan'], { cwd: project.dir });

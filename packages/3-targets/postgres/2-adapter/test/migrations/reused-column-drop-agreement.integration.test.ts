@@ -6,18 +6,26 @@ import {
 } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
-import { postgresCreateNamespace } from '@internal/target-postgres/types';
+import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
+import {
+  PostgresRlsEnablement,
+  PostgresRlsPolicy,
+  postgresCreateNamespace,
+} from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   controlAdapter,
   createDriver,
   createTestDatabase,
+  emptySchema,
   familyInstance,
+  formatRunnerFailure,
   frameworkComponents,
   type PostgresControlDriver,
   postgresTargetDescriptor,
   resetDatabase,
+  synthEdges,
   testTimeout,
 } from './fixtures/runner-fixtures';
 
@@ -40,7 +48,7 @@ const indexOn = (name: string, expression: string) => ({
  * them so the introspected schema equals the one built from the contract. `field` is the field
  * stored in `n`.
  */
-function contractOf(seed: string, field: string): Contract<SqlStorage> {
+function contractOf(seed: string, field: string, policyUsing?: string): Contract<SqlStorage> {
   const int4 = { dataType: 'pg/int4', codecId: 'pg/int4@1' };
   return {
     target: 'postgres',
@@ -68,6 +76,25 @@ function contractOf(seed: string, field: string): Contract<SqlStorage> {
                 ],
               }),
             },
+            ...(policyUsing === undefined
+              ? {}
+              : {
+                  policy: {
+                    users_n_read: new PostgresRlsPolicy({
+                      naming: exact('users_n_read'),
+                      tableName: 'users',
+                      namespaceId: 'public',
+                      operation: 'select',
+                      roles: ['public'],
+                      using: policyUsing,
+                      withCheck: undefined,
+                      permissive: true,
+                    }),
+                  },
+                  rls: {
+                    users: new PostgresRlsEnablement({ tableName: 'users', namespaceId: 'public' }),
+                  },
+                }),
           },
         }),
       },
@@ -171,5 +198,67 @@ describe('a reused column drop planned from the contract and from the database',
       'Create index "users_n_expr_idx" on "users"',
     ]);
     expect(fromDatabase).toEqual(fromContract);
+  });
+
+  it('drops and creates again a policy that uses the column, which Postgres will not drop with it, and applies', {
+    timeout: testTimeout,
+  }, async () => {
+    const origin = contractOf('reused-column-policy-origin', 'nick', '(n > 0)');
+    const destination = contractOf('reused-column-policy-destination', 'alias', '(n > 0)');
+    const planner = createPostgresMigrationPlanner(controlAdapter);
+    const planFrom = (
+      from: Contract<SqlStorage> | null,
+      to: Contract<SqlStorage>,
+      schema: SqlSchemaIRNode,
+    ) => {
+      const planned = planner.plan({
+        contract: to,
+        schema,
+        policy: ALL_CLASSES,
+        fromContract: from,
+        origin: planOriginOf(from),
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts));
+      return planned.plan;
+    };
+    const execute = async (plan: ReturnType<typeof planFrom>, contract: Contract<SqlStorage>) => {
+      const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
+        driver: driver!,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan,
+            migrationEdges: synthEdges(plan),
+            driver: driver!,
+            destinationContract: contract,
+            policy: ALL_CLASSES,
+            frameworkComponents,
+          },
+        ],
+      });
+      if (!result.ok) throw new Error(formatRunnerFailure(result.failure));
+    };
+    await execute(planFrom(null, origin, emptySchema), origin);
+
+    const reused = planFrom(
+      origin,
+      destination,
+      (await familyInstance.introspect({ driver: driver! })) as SqlSchemaIRNode,
+    );
+    const labels = (await Promise.all(reused.operations)).map((op) => op.label);
+    await execute(reused, destination);
+
+    expect(labels.slice(0, 2)).toEqual([
+      'Drop RLS policy "users_n_read" on "users"',
+      'Drop check constraint "users_n_check" on "users"',
+    ]);
+    const policies = await driver!.query<{ policyname: string }>(
+      "SELECT policyname FROM pg_policies WHERE tablename = 'users'",
+    );
+    expect(policies.rows).toEqual([{ policyname: 'users_n_read' }]);
   });
 });

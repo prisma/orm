@@ -564,7 +564,6 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         const storageUnchanged = result.value.originStorageHash === advancementHash;
-        let answerRecorded = false;
         if (result.value.mode === 'apply') {
           const recorded = await recordStorageContract({
             config: ctx.config,
@@ -574,9 +573,22 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             answered: storageUnchanged,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          answerRecorded = storageUnchanged && recorded.value.kind === 'written';
           if (recorded.value.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
+          }
+          if (
+            storageUnchanged &&
+            recorded.value.kind === 'written' &&
+            result.value.appliedStatements.some(({ verb }) => verb === 'delete')
+          ) {
+            ctx.report({
+              kind: 'message',
+              severity: 'warn',
+              text: unchangedStorageDeleteWarning(
+                result.value.appliedStatements,
+                result.value.deletedEnumValues ?? [],
+              ),
+            });
           }
         }
         const advanced =
@@ -592,19 +604,6 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
               });
         if (!advanced.ok) {
           return notOk(normalizeError(advanced.failure));
-        }
-        if (
-          answerRecorded &&
-          result.value.appliedStatements.some(({ verb }) => verb === 'delete')
-        ) {
-          ctx.report({
-            kind: 'message',
-            severity: 'warn',
-            text: unchangedStorageDeleteWarning(
-              result.value.appliedStatements,
-              result.value.deletedEnumValues ?? [],
-            ),
-          });
         }
 
         migrationPlan = result.value.migrationPlan;

@@ -16,6 +16,8 @@ import { applicationDomainOf, workspaceMigrationModule } from '@repo/test-utils'
 import { describe, expect, it } from 'vitest';
 import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
 import { postgresContractToSchema } from '../../src/core/migrations/postgres-contract-to-schema';
+import { PostgresRlsEnablement } from '../../src/core/postgres-rls-enablement';
+import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
 import { postgresCreateNamespace } from '../../src/core/postgres-schema';
 import { postgresTypeComponents } from '../postgres-type-lookups';
 import { stubLowerer } from './rename-table-fixtures';
@@ -42,6 +44,8 @@ interface ModelSpec {
   >;
   /** The model this one is a variant of, discriminated by the base model's `type` field. */
   readonly base?: string;
+  /** Row-level security policy name to its USING expression; the table enables row-level security. */
+  readonly policies?: Readonly<Record<string, string>>;
 }
 
 const codecOf = (column: string) => (column === 'type' ? 'pg/text' : 'pg/int4');
@@ -62,6 +66,7 @@ function tablesOf(models: Readonly<Record<string, ModelSpec>>): readonly ModelSp
       checks: Object.assign({}, ...specs.map(({ checks }) => checks)),
       uniques: specs.flatMap(({ uniques = [] }) => uniques),
       references: Object.assign({}, ...specs.map(({ references }) => references)),
+      policies: Object.assign({}, ...specs.map(({ policies }) => policies)),
     };
   });
 }
@@ -177,6 +182,34 @@ function contractOf(
                   ),
                 }),
               ]),
+            ),
+            policy: Object.fromEntries(
+              tablesOf(models).flatMap((spec) =>
+                Object.entries(spec.policies ?? {}).map(([name, using]) => [
+                  name,
+                  new PostgresRlsPolicy({
+                    naming: { kind: 'exact', name },
+                    tableName: spec.table,
+                    namespaceId: UNBOUND_NAMESPACE_ID,
+                    operation: 'select',
+                    roles: ['authenticated'],
+                    using,
+                    withCheck: undefined,
+                    permissive: true,
+                  }),
+                ]),
+              ),
+            ),
+            rls: Object.fromEntries(
+              tablesOf(models)
+                .filter((spec) => Object.keys(spec.policies ?? {}).length > 0)
+                .map((spec) => [
+                  spec.table,
+                  new PostgresRlsEnablement({
+                    tableName: spec.table,
+                    namespaceId: UNBOUND_NAMESPACE_ID,
+                  }),
+                ]),
             ),
           },
         }),
@@ -475,6 +508,37 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       'Drop column "n" from "users"',
       'Add column "n" to "users"',
       'Create index "users_n_expr_idx" on "users"',
+    ]);
+  });
+
+  it('drops a row-level security policy that names the column before the column, and creates it again', async () => {
+    const policies = { users_n_read: '("n" > 0)', users_id_read: '("id" > 0)' };
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' }, policies } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' }, policies } }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop RLS policy "users_n_read" on "users"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Create RLS policy "users_n_read" on "users"',
+    ]);
+    expect(result.dataLoss.map(({ subject }) => subject)).toEqual([nick]);
+    expect(result.accessChanges).toEqual([]);
+  });
+
+  it('drops a policy of another table that names the table and the column before the column', async () => {
+    const usersOfPositive = { posts_read: '(EXISTS (SELECT 1 FROM users WHERE users.n > 0))' };
+    const posts = { Post: { table: 'posts', fields: {}, policies: usersOfPositive } };
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' } }, ...posts }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' } }, ...posts }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop RLS policy "posts_read" on "posts"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Create RLS policy "posts_read" on "posts"',
     ]);
   });
 

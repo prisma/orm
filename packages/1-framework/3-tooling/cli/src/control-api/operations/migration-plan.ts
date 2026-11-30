@@ -958,6 +958,34 @@ async function executeMigrationPlanCommandInner(
         },
       });
 
+    const sameStorageRefusalOf = (leg: Pick<PlannerSuccess, 'dataLoss' | 'plannedOps'>) =>
+      sameStorageRefusal(
+        leg,
+        fromContract ?? EMPTY_ORIGIN,
+        toContract,
+        statementTexts.filter(isPlannedStatement),
+        invocationOf(options),
+      );
+    /** A loss between contracts of the same storage that no answer the command offers can settle. */
+    const unanswerableSameStorageLoss = (leg: PlannerSuccess): CliStructuredError | undefined => {
+      if (fromHash !== toStorageHash) return undefined;
+      const contracts = {
+        origin: fromContract ?? EMPTY_ORIGIN,
+        destination: toContract,
+        statements: statementTexts.filter(isPlannedStatement),
+        canConvert: true,
+        originKnown: true,
+        temporaryValues: [],
+        deleteUnavailable: sameStorageDelete(invocationOf(options)),
+      };
+      const unanswerable = leg.dataLoss.filter(
+        (loss) => dataLossQuestion(loss, contracts).verbs.length === 0,
+      );
+      return unanswerable.length > 0
+        ? sameStorageRefusalOf({ ...leg, dataLoss: unanswerable })
+        : undefined;
+    };
+
     if (isAutoBaseline && fromHash !== null && fromContract !== null && fromContractInStore) {
       const deltaTimestamp = new Date();
       const baselineTimestamp = new Date(deltaTimestamp.getTime() - 60_000);
@@ -1003,24 +1031,26 @@ async function executeMigrationPlanCommandInner(
           migrationModule.value,
           refusedWith(texts, resolved),
         );
-      const plannedDelta =
-        fromHash === toStorageHash
-          ? undefined
-          : await planBaselineDelta(statementTexts, statements);
-      if (plannedDelta !== undefined && !plannedDelta.ok) {
+      const plannedDelta = await planBaselineDelta(statementTexts, statements);
+      if (!plannedDelta.ok) {
         return plannedDelta;
       }
+      const unanswerable = unanswerableSameStorageLoss(plannedDelta.value);
+      if (unanswerable !== undefined) return notOk(unanswerable);
 
       const answered = await answerDataLoss(
         baselineLeg.value,
-        plannedDelta?.ok === true ? plannedDelta.value : undefined,
+        plannedDelta.value,
         planBaselineDelta,
       );
       if (!answered.ok) {
         return notOk(answered.failure);
       }
-      const deltaLeg =
-        plannedDelta === undefined ? undefined : (answered.value.delta ?? plannedDelta.value);
+      const answeredDelta = answered.value.delta ?? plannedDelta.value;
+      if (fromHash === toStorageHash && answeredDelta.plannedOps.length > 0) {
+        return notOk(sameStorageRefusalOf(answeredDelta));
+      }
+      const deltaLeg = fromHash === toStorageHash ? undefined : answeredDelta;
       const deletes = answered.value.deletes;
       plannerWarnings.push(
         ...baselineLeg.value.plannerWarnings,
@@ -1036,6 +1066,14 @@ async function executeMigrationPlanCommandInner(
       );
 
       if (deltaLeg === undefined) {
+        if (!destinationInStore) {
+          // This run planned from the snapshot under this hash and answered every question it asked.
+          await recordDestinationSnapshot(
+            toStorageHash,
+            { contract: emittedContractJson, renderContractDts: renderDestinationDeclarations },
+            true,
+          );
+        }
         const statementsWithoutOperations = reportAppliedStatements(
           statements.map((statement) => ({ statement, operationIndexes: [] })),
           fromContract,
@@ -1209,31 +1247,8 @@ async function executeMigrationPlanCommandInner(
     if (!plannedDelta.ok) {
       return plannedDelta;
     }
-    if (fromHash === toStorageHash) {
-      const contracts = {
-        origin: fromContract ?? EMPTY_ORIGIN,
-        destination: toContract,
-        statements: statementTexts.filter(isPlannedStatement),
-        canConvert: true,
-        originKnown: true,
-        temporaryValues: [],
-        deleteUnavailable: sameStorageDelete(invocationOf(options)),
-      };
-      const unanswerable = plannedDelta.value.dataLoss.filter(
-        (loss) => dataLossQuestion(loss, contracts).verbs.length === 0,
-      );
-      if (unanswerable.length > 0) {
-        return notOk(
-          sameStorageRefusal(
-            { ...plannedDelta.value, dataLoss: unanswerable },
-            fromContract ?? EMPTY_ORIGIN,
-            toContract,
-            statementTexts.filter(isPlannedStatement),
-            invocationOf(options),
-          ),
-        );
-      }
-    }
+    const unanswerable = unanswerableSameStorageLoss(plannedDelta.value);
+    if (unanswerable !== undefined) return notOk(unanswerable);
     const answered = await answerDataLoss(undefined, plannedDelta.value, planDelta);
     if (!answered.ok) {
       return notOk(answered.failure);
@@ -1243,15 +1258,7 @@ async function executeMigrationPlanCommandInner(
     plannerWarnings.push(...deltaLeg.plannerWarnings);
 
     if (fromHash === toStorageHash && deltaLeg.plannedOps.length > 0) {
-      return notOk(
-        sameStorageRefusal(
-          deltaLeg,
-          fromContract ?? EMPTY_ORIGIN,
-          toContract,
-          statementTexts.filter(isPlannedStatement),
-          invocationOf(options),
-        ),
-      );
+      return notOk(sameStorageRefusalOf(deltaLeg));
     }
     if (
       !deltaLeg.hasPlaceholders &&

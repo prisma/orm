@@ -265,6 +265,37 @@ describe('db update --rename', () => {
     },
   );
 
+  it('says what to change in the other databases at an unchanged storage even when the ref cannot be written', async () => {
+    mocks.dbUpdate.mockResolvedValue(
+      ok({
+        ...applySuccess(),
+        originStorageHash: MARKER_HASH,
+        appliedStatements: [
+          {
+            verb: 'delete',
+            statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+            operationIndexes: [0],
+            description: 'delete model "Account"',
+          },
+        ],
+      }),
+    );
+    mkdirSync(join(projectDir, 'migrations', 'app', 'refs'), { recursive: true });
+    writeFileSync(join(projectDir, 'migrations', 'app', 'refs', 'db.json'), '{ not json');
+
+    const run = await harness().run(['db', 'update', '--delete', 'Account', '--json'], {
+      cwd: projectDir,
+    });
+
+    expect(envelopeOf(run.json)).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.INVALID_REF_FILE' },
+    });
+    expect(JSON.stringify(run.events)).toContain(
+      'this answer is recorded for every database at this storage',
+    );
+  });
+
   it('lists the applied statements after the operations, and in the JSON document', async () => {
     mocks.dbUpdate.mockResolvedValue(
       ok({ ...applySuccess(), appliedStatements: [PROFILE_TO_USER] }),
