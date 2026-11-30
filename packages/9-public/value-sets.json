@@ -237,8 +237,8 @@
     {
       "package": "@prisma/orm-family-mongo",
       "type": "MongoIncludeExpr.cardinality",
-      "status": "input",
-      "reason": "Users pass it to compileMongoQuery() in the includes of the collection state; nothing exported returns the state."
+      "status": "closed",
+      "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
     },
     {
       "package": "@prisma/orm-family-mongo",
@@ -452,12 +452,6 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "AnyRelationState",
-      "status": "input",
-      "reason": "Users build relations with the contract DSL and pass the models to defineContract, which reads their state."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "AsciiCharacter",
       "status": "closed",
       "reason": "Fixed by ASCII: the printable characters that DerivedWireNamePrefix computes a derived index name from, one character at a time."
@@ -650,18 +644,6 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "RelationModelRefSource",
-      "status": "input",
-      "reason": "Records how the contract DSL was given a relation's target model; users build it with the DSL and defineContract reads it."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "RelationModelSource",
-      "status": "input",
-      "reason": "Records how the contract DSL was given a relation's target model; users build it with the DSL and defineContract reads it."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
       "type": "RelationMutation",
       "status": "input",
       "reason": "A user's nested-mutation callback returns it, built with the mutator the ORM hands it, and only the ORM reads it."
@@ -671,12 +653,6 @@
       "type": "RelationNode.cardinality",
       "status": "closed",
       "reason": "Fixed by its meaning: one-to-one, one-to-many, many-to-one and many-to-many are all the cardinalities there are."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "RelationState",
-      "status": "input",
-      "reason": "Users build relations with the contract DSL and pass the models to defineContract, which reads their state."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -755,12 +731,6 @@
       "type": "StatementOperations",
       "status": "closed",
       "reason": "Fixed by its meaning: a statement's operations are listed or come from the diff."
-    },
-    {
-      "package": "@prisma/orm-family-sql",
-      "type": "TargetFieldRefSource",
-      "status": "input",
-      "reason": "Records how a constraint was given its target field; users receive a ref from constraints.ref() only to pass it back."
     },
     {
       "package": "@prisma/orm-family-sql",
@@ -1186,7 +1156,7 @@
       "package": "@prisma/orm-target-postgres",
       "type": "AnyAlterTableAction",
       "status": "closed",
-      "reason": "Each kind has a required method on AlterTableActionVisitor, so a new kind is already a break for every visitor; the set changes only in a major version."
+      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as accept(), so the set changes only in a major version."
     },
     {
       "package": "@prisma/orm-target-postgres",
