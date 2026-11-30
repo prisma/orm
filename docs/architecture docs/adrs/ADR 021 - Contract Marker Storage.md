@@ -68,7 +68,7 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 - The `invariants` field is merged server-side, atomically. Postgres uses a self-referential expression `invariants = array(select distinct unnest(invariants || $N::text[]) order by 1)`; Mongo uses an aggregation pipeline (`$setUnion + $sortArray`); SQLite merges the set inside `BEGIN EXCLUSIVE` together with marker read/write paths. The server-side path means a single statement (or document operation, or exclusive transaction) reads the existing set, unions in the incoming ids, dedupes, and writes — eliminating the read-then-write race that two concurrent runners would otherwise expose if they each unioned client-side and wrote back. `invariants: []` is a no-op merge (preserves existing set), not a clobber. See [ADR 208 §"Server-side merge for invariants"](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the rationale.
 - The runtime reads but never mutates the marker
 - Reads are cheap, cached per process, and invalidated by configurable TTLs or explicit cache busting
-- If the marker is missing, the runtime reports contract/marker-missing and refuses to execute in strict mode
+- If the marker is missing, the runtime warns with `CONTRACT.MARKER_MISSING` and goes on ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md))
 
 ## Contract storage modes
 - **off**: contract_json is null, only hashes are stored (default for backward compatibility)
@@ -90,7 +90,7 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 ### startup
 - Verify once when the runtime starts
 - Read the marker, compare contract coreHash/profileHash to marker values, cache the result
-- On mismatch, throw contract/hash-mismatch or contract/target-mismatch and refuse to start in strict mode
+- On a mismatch of either hash, warn with `CONTRACT.MARKER_MISMATCH` and go on
 - Intended for stable production processes and long-lived workers
 
 ### onFirstUse
@@ -107,14 +107,12 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 ## Drift handling
 
 ### Error taxonomy
-- contract/marker-missing when the marker table or row is absent
-- contract/hash-mismatch when DB core_hash and Plan coreHash differ
-- `CONTRACT.MARKER_MISMATCH` when DB profile_hash and contract profileHash differ (run `prisma db sign` if the contract's required capabilities changed on purpose)
+- `CONTRACT.MARKER_MISSING` when the marker table or row is absent
+- `CONTRACT.MARKER_MISMATCH` when DB core_hash and the contract's storage hash differ, or DB profile_hash and contract profileHash differ (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
-- In strict mode these are blocking errors
-- In permissive mode marker-missing may be downgraded to a warning in dev if configured, but hash-mismatch remains an error
-- Errors include a remediation hint:
+- The runtime's check only warns, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); `prisma db verify` fails on a missing marker or a mismatch
+- Warnings and failures include a remediation hint:
   - run migration planner to build an edge from DB marker to app contract
   - or re-emit types and Plans against the DB's current contract if the app is outdated
 

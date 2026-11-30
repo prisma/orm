@@ -74,7 +74,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Predictable performance and safety due to the one Plan → one statement invariant
 
 ### Trade-offs
-- Some advanced relational shaping may not be expressible as a single statement in all dialects and will surface as compilation errors instead of automatic batching
+- Some advanced relational shaping may not be expressible as a single statement in all dialects; a lane cannot express it as one Plan, and the ORM client of [ADR 164](ADR%20164%20-%20Repository%20Layer.md) then runs several Plans, such as one query per relation for includes, or refuses the feature with `ORM.CAPABILITY_MISSING`
 - Adapter profiles carry more responsibility and must be well-tested to ensure deterministic lowering
 
 ## Testing

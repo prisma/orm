@@ -118,16 +118,13 @@ flowchart LR
 
 **Facts about the database come from the target through one binding.** `Prisma7TargetBinding` is the complete list of what a target must answer: the target pack and namespace factory, the datasource providers it accepts, the type map of what the earlier version creates for each scalar and native-type attribute, with the extension that provides a native type such as `Citext`, the native enum entity kind, the extension entity kind and, for each extension a pack declares, that pack's id and published import path, which both a datasource `extensions` entry and a native type the extension provides are read through, the index types, the identifier byte limit, the junction relation field names, the "now" generator for each column codec, how a literal default is read for a column whose codec does not take the written value, and the SQL expression of a default whose value the column's type holds but its codec cannot hold exactly. The Postgres target exports one instance.
 
-**The facade publishes one function** that wires the two together:
+**The facade publishes one function**, `prisma7Schema(schemaPath, options?)`, that wires the two together:
 
 ```ts
-export function prisma7Schema(schemaPath: string, options?: Prisma7SchemaOptions): ContractConfig {
-  return prisma7Contract(schemaPath, {
-    binding: prisma7PostgresBinding,
-    requiredCapabilities: requiredCapabilitiesFor(options?.requiredCapabilities ?? defaultRequiredCapabilities),
-  });
-}
+prisma7Contract(schemaPath, { binding: prisma7PostgresBinding, requiredCapabilities });
 ```
+
+The facade builds `requiredCapabilities` from `options.requiredCapabilities`. Until 8.0 a call that leaves the list out gets the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`.
 
 A second family or target adds a package and a binding. Neither adds a branch to the CLI, the control plane, or the framework. The mechanism that lets the CLI ignore where a contract comes from is [ADR 163](<./ADR 163 - Provider-invoked source interpretation packages.md>): a contract source is an authoring package whose `load` returns a contract or diagnostics.
 
