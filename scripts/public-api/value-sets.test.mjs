@@ -44,7 +44,7 @@ describe('findValueSets', () => {
     );
     deepStrictEqual(
       sets.map(({ name }) => name),
-      ['Fn', 'Numbers', 'Outer'],
+      ['Fn', 'Inner', 'Numbers', 'Outer'],
     );
   });
 
@@ -99,6 +99,7 @@ describe('findValueSets', () => {
       { name: 'Call.kind', shape: 'literals', open: true, paths: ['./a'] },
       { name: 'Failure.code', shape: 'literals', open: false, paths: ['./a', './b'] },
       { name: 'Failure.hint', shape: 'literals', open: false, paths: ['./a'] },
+      { name: 'Hidden.code', shape: 'literals', open: false, paths: ['(not exported)'] },
     ]);
   });
 
@@ -306,7 +307,38 @@ describe('findValueSets', () => {
     );
     deepStrictEqual(
       sets.map(({ name }) => name),
-      ['Outer'],
+      ['Inner', 'Left', 'Outer', 'Right'],
+    );
+  });
+
+  it('finds a set on a type that is not exported', () => {
+    const sets = findValueSets(
+      api(
+        "(not exported) type Hidden = 'a' | 'b'",
+        "(not exported) interface Row, readonly required property state: 'x' | 'y'",
+      ),
+    );
+    deepStrictEqual(sets, [
+      { name: 'Hidden', shape: 'literals', open: false, paths: ['(not exported)'] },
+      { name: 'Row.state', shape: 'literals', open: false, paths: ['(not exported)'] },
+    ]);
+  });
+
+  it('finds a set on a property of one member of a union, named by its kind', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Position = { readonly kind: 'current'; } | { readonly kind: 'unreachable'; readonly reason: 'laterMajor' | 'unknownContract'; readonly at: string; }",
+        "./a: type OpenPosition = { readonly kind: 'gone'; readonly reason: 'a' | (string & {}); } | { readonly kind: '%future added value'; readonly reason: 'x' | 'y'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenPosition', true],
+        ['OpenPosition.gone.reason', true],
+        ['Position', false],
+        ['Position.unreachable.reason', false],
+      ],
     );
   });
 
@@ -347,7 +379,7 @@ describe('checkValueSets', () => {
     const unmarked = { ...closedDirection, type: 'Unmarked' };
     const problems = checkValueSets(lists, [closedDirection, unmarked, stale]);
     deepStrictEqual(problems.length, 1);
-    match(problems[0], /Gone is declared .* but @prisma\/orm-example exports no such set/);
+    match(problems[0], /Gone is declared .* but @prisma\/orm-example has no such set/);
   });
 
   it('fails on a declaration of a set that is open', () => {
@@ -387,6 +419,31 @@ describe('checkValueSets', () => {
     ]);
     deepStrictEqual(problems.length, 1);
     match(problems[0], /Direction is declared twice/);
+  });
+
+  it('fails on a set whose owner has a numbered name, declared or not', () => {
+    const numbered = [
+      {
+        package: PACKAGE,
+        text: api(
+          "(not exported) interface Options_2, readonly required property onDelete: 'a' | 'b'",
+        ),
+      },
+    ];
+    const declaration = {
+      package: PACKAGE,
+      type: 'Options_2.onDelete',
+      status: 'input',
+      reason: 'Users pass it in.',
+    };
+    for (const declarations of [[], [declaration]]) {
+      const problems = checkValueSets(numbered, declarations);
+      deepStrictEqual(problems.length, 1);
+      match(
+        problems[0],
+        /Options_2\.onDelete \(\(not exported\)\) is on a type with a numbered name.*give it a stable name, or type it with a declared set/,
+      );
+    }
   });
 
   it('passes when every set is open or declared', () => {

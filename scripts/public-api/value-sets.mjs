@@ -1,4 +1,4 @@
-// Fails when a published package exports a set of values that user code may handle case by case,
+// Fails when a published package hands users a set of values that user code may handle case by case,
 // and the set is neither open nor declared. Open means its type carries a catch-all member, so a
 // `never` exhaustiveness check over it cannot compile and a later release may add a value.
 // Declared means packages/9-public/value-sets.json lists it with a status and a reason. The
@@ -13,7 +13,11 @@
 // `kind`. Or
 // a property of an exported class, interface or object-type alias whose type is written as a union of literals, named
 // `Type.property`. A member may name another such alias of the same package, or be the values or
-// keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`).
+// keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`). Or a
+// union of literals on a property of one member of a union told apart by `kind`, named
+// `Type.kind.property`. Types that are not exported count too, since an exported type that refers
+// to one hands its values to users; a numbered name such as `Foo_2` is refused, because the
+// bundler may give it another number in the next build.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,6 +47,8 @@ const DECLARATION_PARAMS =
   /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*)<(.*?)>(?: extends .*| implements .*)?$/;
 const OPEN_LITERALS = /^\(?(?:string|number|`[^`]*\$\{(?:string|number)\}[^`]*`) & \{\s*\}\)?$/;
 const SENTINEL = /^(['"])%future added value\1$/;
+const NOT_EXPORTED = '(not exported)';
+const NUMBERED = /_\d+$/;
 
 function isTemplateWithText(text) {
   if (!text.startsWith('`') || !text.endsWith('`') || !text.includes('${')) return false;
@@ -147,7 +153,7 @@ function readList(text) {
     const prefix = LINE_PREFIX.exec(line);
     if (!prefix) continue;
     const declaration = line.slice(prefix[0].length);
-    const path = prefix[1];
+    const path = prefix[1] ?? NOT_EXPORTED;
     const kind = KIND_PROPERTY.exec(declaration);
     if (kind) withKind.set(kind[1], splitTopLevel(kind[2], '|'));
     const declared = DECLARATION_PARAMS.exec(declaration);
@@ -162,7 +168,7 @@ function readList(text) {
     const constant = CONST.exec(declaration);
     if (constant) consts.set(constant[1], constant[2]);
     const property = PROPERTY.exec(declaration);
-    if (property && path !== undefined) {
+    if (property) {
       addProperty(properties, `${property[1]}.${property[2]}`, property[3], path);
     }
     const alias = aliasOf(declaration);
@@ -172,11 +178,19 @@ function readList(text) {
       (member) => member !== 'undefined' && member !== 'null',
     );
     const entry = aliases.get(name) ?? { members, paths: [] };
-    if (path !== undefined && !entry.paths.includes(path)) entry.paths.push(path);
+    if (!entry.paths.includes(path)) entry.paths.push(path);
     aliases.set(name, entry);
-    if (path !== undefined && members.length === 1) {
+    if (members.length === 1) {
       for (const [property, values] of inlineProperties(members[0])) {
         addProperty(properties, `${name}.${property}`, values, path);
+      }
+    } else {
+      for (const member of members) {
+        const kinds = inlineKinds(member);
+        if (kinds?.length !== 1 || SENTINEL.test(kinds[0])) continue;
+        for (const [property, values] of inlineProperties(member)) {
+          addProperty(properties, `${name}.${kinds[0].slice(1, -1)}.${property}`, values, path);
+        }
       }
     }
   }
@@ -287,7 +301,6 @@ export function findValueSets(text) {
   const list = readList(text);
   const sets = [];
   for (const [name, { paths }] of list.aliases) {
-    if (paths.length === 0) continue;
     const { shape, open, values } = shapeOf(name, list);
     if (shape === undefined || (values < 2 && !open)) continue;
     sets.push({ name, shape, open, paths: [...paths].sort(compareCodeUnits) });
@@ -334,7 +347,7 @@ export function checkValueSets(lists, declarations) {
     const set = exported.get(key);
     if (set === undefined) {
       problems.push(
-        `${declaration.type} is declared ${declaration.status} in ${DECLARATIONS_FILE}, but ${declaration.package} exports no such set: remove the entry`,
+        `${declaration.type} is declared ${declaration.status} in ${DECLARATIONS_FILE}, but ${declaration.package} has no such set: remove the entry`,
       );
     } else if (set.open) {
       problems.push(
@@ -343,7 +356,14 @@ export function checkValueSets(lists, declarations) {
     }
   }
   for (const [key, set] of exported) {
-    if (set.open || declared.has(key)) continue;
+    if (set.open) continue;
+    if (NUMBERED.test(set.name.split('.')[0])) {
+      problems.push(
+        `${key} (${set.paths.join(', ')}) is on a type with a numbered name, which the bundler may change in the next build, so no entry can name it: give it a stable name, or type it with a declared set`,
+      );
+      continue;
+    }
+    if (declared.has(key)) continue;
     problems.push(
       `${key} (${set.paths.join(', ')}) is neither open nor declared: add ${set.shape === 'literals' ? '`(string & {})`' : "`{ readonly kind: '%future added value' }`"} to its type, or list it in ${DECLARATIONS_FILE} as ${STATUSES.join(', ')}, with its reason`,
     );
@@ -376,7 +396,7 @@ export function main({ root, stdout = process.stdout, stderr = process.stderr })
   for (const problem of problems) stderr.write(`${problem}\n`);
   if (problems.length > 0) return 1;
   const count = lists.reduce((sum, { text }) => sum + findValueSets(text).length, 0);
-  stdout.write(`${count} exported sets of values, each open or declared\n`);
+  stdout.write(`${count} published sets of values, each open or declared\n`);
   return 0;
 }
 
