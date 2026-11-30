@@ -166,9 +166,9 @@ The reason is straightforward: one developer's telemetry choice should not be im
 
 ## CI environments
 
-CI environments never emit telemetry and never see the first-run notice. The CLI uses the [`ci-info`](https://www.npmjs.com/package/ci-info) package to detect dozens of CI providers (GitHub Actions, GitLab CI, CircleCI, Buildkite, Jenkins, Drone, Bitbucket Pipelines, Azure Pipelines, AWS CodeBuild, and more), so providers that don't set the standard `CI=true` marker still suppress telemetry correctly.
+CI environments never emit telemetry and never see the first-run notice. The CLI detects CI the same way for telemetry as for its commands (for example whether `db migrate` advances the `db` ref): by the rules of the [`ci-info`](https://www.npmjs.com/package/ci-info) package, which detect dozens of CI providers (GitHub Actions, GitLab CI, CircleCI, Buildkite, Jenkins, Drone, Bitbucket Pipelines, Azure Pipelines, AWS CodeBuild, and more), so providers that don't set the standard `CI=true` marker still suppress telemetry correctly.
 
-If you ever need to force the CLI to treat a CI environment as non-CI (e.g. to validate behaviour locally), set `CI=false` explicitly — `ci-info` short-circuits on that value.
+If you ever need to force the CLI to treat a CI environment as non-CI (e.g. to validate behaviour locally), set `CI=false` explicitly — detection stops at that value, whatever else is set.
 
 ## Agent detection
 

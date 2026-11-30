@@ -273,6 +273,7 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
   - `migration plan`: `--out <dir>`, `--show-sql`, `--show-diff`, `--max-sql-lines <n>`, `--yes`.
   - `db sign`: `[contract]` / `--contract <ref>`, `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`, `--force`.
   - `db migrate`: `--db <url>`, `--to <contract>`, `--advance-ref <name>`, `--no-advance-ref`.
+  - `db init`, `db update`: `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`, `--dry-run`.
 
 ## Rationale
 - Predictable, human‑oriented text with clear errors; mirror determinism and actionable messages while avoiding heavy codegen.

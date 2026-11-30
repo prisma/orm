@@ -99,9 +99,10 @@ export async function executeRefAdvancement(
 }
 
 /**
- * The ref-advancement tail of db init / db update, run after the database
- * work with the `ContractIR` that `preflightRefAdvancement` produced before
- * it. Plan mode reports the ref that an apply would advance without writing.
+ * Writes a ref after the database work, with the `ContractIR` that `preflightRefAdvancement`
+ * produced before it, and returns a failed write as a failure. Plan mode reports the ref that an
+ * apply would advance without writing. The CLI's `db init`, `db update` and `db migrate` do not
+ * call it: they report a failed write as a warning.
  */
 export async function buildRefAdvancementFields(options: {
   readonly name: string;
@@ -189,8 +190,8 @@ function refWriteFailure(error: unknown, failedAt: RefWriteStage): RefWriteFailu
 }
 
 /**
- * Writes a ref after `db migrate` applied its migrations: the snapshot first, when this run
- * rendered it, then the pointer. Every failure is returned, not thrown: the database has already
+ * Writes a ref after `db init`, `db update` or `db migrate` changed the database: the snapshot
+ * first, when this run rendered it, then the pointer. Every failure is returned, not thrown: the database has already
  * moved, so a ref that cannot be written must not fail the run. An internal error is a bug and
  * goes to the outermost boundary.
  */

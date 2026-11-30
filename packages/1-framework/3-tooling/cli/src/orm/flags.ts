@@ -16,3 +16,27 @@ export const permitPolicyChangeFlag = flag.boolean({
   brief:
     "Check the run against the ref's declared policies and write them into the database when it succeeds",
 });
+
+/** `--advance-ref <name>` on the commands that change the database and then advance a ref. */
+export const advanceRefFlag = flag.string({
+  brief: 'Advance the named ref, instead of db, to the contract the database is at afterwards',
+  placeholder: 'name',
+});
+
+/** `--no-advance-ref` on the commands that change the database and then advance a ref. */
+export const noAdvanceRefFlag = flag.boolean({
+  brief: 'Advance no ref (no ref file or snapshot is written)',
+});
+
+/** How `db init`, `db update` and `db migrate` choose the ref they advance, for their help. */
+export const REF_ADVANCEMENT_HELP =
+  "After a successful run it advances the db ref to the database's new\n" +
+  'contract, so the next migration plan starts there. It does so only when\n' +
+  'the connection comes from prisma.config.ts and the CLI does not detect CI:\n' +
+  'never with --db, and never in CI. Unless CI=false, which wins over\n' +
+  'everything else, the CLI detects CI when CI is set or when a variable that\n' +
+  'CI services set is present, such as BUILD_NUMBER or GITHUB_ACTIONS; it then\n' +
+  'says so.\n' +
+  '--advance-ref <name> advances that ref instead, also with --db and in CI;\n' +
+  '--no-advance-ref advances none. A ref that cannot be written is a warning:\n' +
+  'the database has already changed.';

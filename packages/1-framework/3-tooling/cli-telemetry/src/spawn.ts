@@ -48,9 +48,7 @@ export interface RunTelemetryInputs {
    */
   readonly senderPath: string;
   /**
-   * `isCI()` result from the consumer. Telemetry is suppressed when
-   * `true` regardless of the stored consent answer — CI environments
-   * never emit (matches the colour-output convention's CI suppression).
+   * Whether the consumer detected CI. Telemetry is suppressed when `true` regardless of the stored consent answer — CI environments never emit.
    */
   readonly isCI: boolean;
   /** Process env to read for opt-out signals. Defaults to `process.env`. */

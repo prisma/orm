@@ -273,7 +273,7 @@ describe('db update --to bundle resolution', () => {
     });
   });
 
-  it('hands the snapshot-store contract for the bundle destination to the client on --dry-run', async () => {
+  it('hands the snapshot-store contract for the bundle destination to the client on --dry-run, and renders no snapshot the store holds', async () => {
     const { cwd, dirNext, endContract } = await setupFixture();
     mocks.dbUpdate.mockResolvedValue(
       ok({
@@ -298,9 +298,7 @@ describe('db update --to bundle resolution', () => {
     expect(run.exitCode).toBe(0);
     const callContract = mocks.dbUpdate.mock.calls[0]![0].contract as Record<string, unknown>;
     expect(callContract).toEqual(endContract);
-    expect(mocks.renderContractDts).toHaveBeenCalledWith(
-      expect.objectContaining({ contract: endContract }),
-    );
+    expect(mocks.renderContractDts).not.toHaveBeenCalled();
     expect(run.presented?.data).toEqual({
       ok: true,
       mode: 'plan',

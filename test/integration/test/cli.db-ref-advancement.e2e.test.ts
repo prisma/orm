@@ -71,6 +71,29 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
+      'does not advance any ref when the CI variable is set',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const { testSetup, configPath } = await setupDbInitFixture(
+            connectionString,
+            createTempDir,
+            fixtureSubdir,
+          );
+          const refsDir = appRefsDir(testSetup.testDir);
+
+          const run = await runDbInit(testSetup, ['--config', configPath, '--json'], {
+            CI: 'true',
+          });
+
+          expect(run.exitCode).toBe(0);
+          expect(noRefFilesUnder(refsDir)).toBe(true);
+          expect(JSON.stringify(run.json)).toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
       'advances an explicit ref on the default database without touching db',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
@@ -282,6 +305,30 @@ withTempDir(({ createTempDir }) => {
   });
 
   describe('db update ref advancement (e2e)', () => {
+    it(
+      'does not advance any ref when the CI variable is set',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const { testSetup, configPath } = await setupDbUpdateFixture(
+            connectionString,
+            createTempDir,
+            fixtureSubdir,
+          );
+          const refsDir = appRefsDir(testSetup.testDir);
+
+          await runDbInit(testSetup, ['--config', configPath, '--no-advance-ref', '--no-color']);
+          const run = await runDbUpdate(testSetup, ['--config', configPath, '--json'], {
+            CI: 'true',
+          });
+
+          expect(run.exitCode).toBe(0);
+          expect(noRefFilesUnder(refsDir)).toBe(true);
+          expect(JSON.stringify(run.json)).toContain('MIGRATION.REF_NOT_ADVANCED_IN_CI');
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
     it(
       'advances the implicit db ref on the default database',
       async () => {
