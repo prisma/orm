@@ -33,7 +33,7 @@ Each is open to challenge on evidence, like the rest of the design.
 
 ### Slice 3, the next work
 
-Read its spec. Will shaped it: he rejected one read method per setting (`readDatabasePolicies`) in favour of a single `readDatabaseConfig({ driver })` on the family instance that returns the database's config record (one field today, `policies`), mirroring `readMarker`/`readAllMarkers` for signatures, so later per-database settings add a field, not a method. Will said "do so" to that change; he has not yet explicitly said to build the slice. Confirm with him in one line before building, then build it under the Drive process (below). It changes framework interfaces (`packages/1-framework`), which the repository allows only to name a concept the framework already defines; the spec lists every framework file it touches, and that list must be shown to Will before building.
+Read its spec. Will shaped it: he rejected one read method per setting (`readDatabasePolicies`) in favour of a single `readDatabaseConfig({ driver })` on the family instance that returns one config record for the whole database (one field today, `policies`), so later per-database settings add a field, not a method. Will said "do so" to that change; he has not yet explicitly said to build the slice. Confirm with him in one line before building, then build it under the Drive process (below). It changes framework interfaces (`packages/1-framework`), which the repository allows only to name a concept the framework already defines; the spec lists every framework file it touches, and that list must be shown to Will before building.
 
 ### Slice 8, extension placement
 
