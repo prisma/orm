@@ -8,6 +8,14 @@ Release 8.0 is not cut until every item in part 1 is checked. Part 2 is the day 
 
 This file is a first version, recorded on 2026-11-28 from the projects' plans. Where it will live for the release (a file on `main` that the release 8.0 procedure in `docs/oss/releasing.md` opens with) is not settled yet. Until then it is kept here on the planning branch.
 
+## 0. Before the next release candidate ships
+
+The next release candidate is the first to contain the stored-files work (format versions, prisma/orm#31200; hash rules, #31203; marker check, #31198; closed out in #31277), the capabilities rename (#31263) and Prisma's own tables (#31234). Cut it only after #31234 merges.
+
+| # | Item | Owner | Check |
+| --- | --- | --- | --- |
+| 0.1 | A project made by `8.0.0-rc.25` upgrades to the new release candidate by following its upgrade instructions in order: `stored-files-format-version` (run its script), then `contract-hash-inputs` (run its script, then `prisma contract emit` and `prisma db sign`). The steps are in `upgrade-instructions/pending/` under those two names. Run on PostgreSQL, and on MongoDB | alexvanhalen-55, stream 7 project 2, against the published release candidate | All five hold: `prisma migration status`, `prisma db verify` and `prisma db migrate` succeed and report the database up to date; every `contract.json`, snapshot, `migration.json` and ref file has `"formatVersion": 1`; running both scripts again changes nothing; the application's queries run; a `contract.json` with `"formatVersion": 2` makes `prisma db verify` refuse it, saying a newer release of Prisma wrote it |
+
 ## 1. Before 8.0 is cut
 
 | # | Item | Owner | Check |
