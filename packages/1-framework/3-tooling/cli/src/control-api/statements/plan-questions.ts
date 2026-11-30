@@ -762,13 +762,19 @@ function resolvesWith(
   return ok(resolved.value.at(-1));
 }
 
+/** Why a command cannot carry out a delete of a subject, given as its question names it and as `--delete` takes it, and what the user can do instead. */
+export type DeleteUnavailable = (subject: {
+  readonly described: string;
+  readonly text: string;
+}) => string;
+
 type DataLossContracts = StatementContracts & {
   readonly destination: ContractWithDomain;
   readonly originKnown: boolean;
   /** Whether the command writes a migration whose conversion the user fills in. */
   readonly canConvert: boolean;
   /** Set when the command cannot carry out a delete answer: why, and what the user can do instead, for the subject named. */
-  readonly deleteUnavailable?: (subject: string) => string;
+  readonly deleteUnavailable?: DeleteUnavailable;
   /** For a command that writes no migration, the `migration plan` that would write a value it cannot. */
   readonly migrationPlan?: QuestionMigrationPlan;
   /** The command's words for the edits that keep a subject's data; none when it gives none. */
@@ -1085,7 +1091,7 @@ export function dataLossQuestion(
     question:
       contracts.deleteUnavailable === undefined
         ? question
-        : `${question} ${contracts.deleteUnavailable(`${ENTITY_WORDS[loss.subject.kind]} "${subject}"`)}`,
+        : `${question} ${contracts.deleteUnavailable({ described: `${ENTITY_WORDS[loss.subject.kind]} "${subject}"`, text: subject })}`,
     ...ifDefined('keepDataWays', keepData?.ways),
     subject,
     verbs: [
@@ -1300,7 +1306,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   /** Whether a type change may be answered with `convert`: the command writes a migration to fill in. */
   readonly canConvert: boolean;
   /** Set when a delete answer cannot be carried out: why, and what the user can do instead. */
-  readonly deleteUnavailable?: (subject: string) => string;
+  readonly deleteUnavailable?: DeleteUnavailable;
   /** The rename, convert and backfill statements the plan carries out, in the order given. */
   readonly statements: readonly StatementText[];
   readonly preAnswers: readonly StatementText[];

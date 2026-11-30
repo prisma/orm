@@ -8,7 +8,7 @@ changes:
       `--rename Role.A:Role.V` is no longer refused when a new member stores the old value of `Role.A`. A member that keeps its name may take the stored value of a member the change removes; the removed member is asked about.
   - id: migration-plan-same-storage
     summary: |
-      `migration plan` now plans from the snapshot of the contract it starts from even when the storage does not change. It asks about what such a change would lose, offering `--rename` and not `--delete`, and writes no migration for a rename. A swap of two tables or columns of the same shape, which it used to report as no change, is now refused, as by `db update`. `db update --db <url>` now writes the snapshot of the contract it applies, though it advances no ref.
+      `migration plan` now plans from the snapshot of the contract it starts from even when the storage does not change. It asks about what such a change would lose, offering `--rename` and not `--delete`, and writes no migration for a rename. A swap of two tables or columns of the same shape, which it used to report as no change, is now refused, as by `db update`. `db update --db <url>` now writes the snapshot of the contract it applies, though it advances no ref. A command that answers no question, such as `db init` or `db sign`, no longer replaces the snapshot of another contract of the same storage when a plan from it would ask; it keeps it and says so.
 ---
 
 # A new model, field or enum member in the storage of a removed one is asked about
@@ -45,8 +45,10 @@ Before, `Status { ARCHIVED = "archived", DONE = "done" }` changed to `Status { A
 
 ## `migration-plan-same-storage`
 
-When the change keeps the storage, such as the `Account` to `Person` change above, `migration plan` used to report no change. Now it asks. With `--rename Account:Person` it writes no migration, since the data already reads as `Person`. It does not offer `--delete Account`: no migration can carry it, since a database already at that storage runs no migration to reach it. To start `Person` empty, delete the rows of `accounts` in each database yourself, then pass `--rename Account:Person`.
+When the change keeps the storage, such as the `Account` to `Person` change above, `migration plan` used to report no change. Now it asks. With `--rename Account:Person` it writes no migration, since the data already reads as `Person`. It does not offer `--delete Account`: no migration can carry it, since a database already at that storage runs no migration to reach it. To start `Person` empty, run `prisma db update --delete Account` against one database at that storage, which deletes the rows of `accounts` there, and delete them in each other database yourself.
 
-One answer covers every database at that storage. The project keeps one contract per storage, so after `db update --delete Account` against one database, another database at the same storage is not asked again, and its rows read as `Person`'s.
+One answer covers every database at that storage. The project keeps one contract per storage, so after `db update --delete Account` against one database, another database at the same storage is not asked again, and its rows read as `Person`'s; `db update` warns of this.
+
+A command that answers no question does not decide this for other databases. Before, `db init --db <new database>` at `Person` replaced the project's contract for that storage, and `db update` against a database that still held `Account` rows then asked nothing. Now `db init` and `db sign` keep the `Account` contract when a plan from it would ask, and say `Kept the contract snapshot of this storage`. The next `db update` against each database at that storage, the new one included, asks about `Account`; answer with `--rename Account:Person` to keep the rows.
 
 A swap of two tables or columns of the same shape (`User` moves to `accounts` and `Account` to `users`) used to be reported as no change by `migration plan`, and the rows then read as the other model's. It is now refused, as `db update` refuses it; its message gives a route through names nothing uses.

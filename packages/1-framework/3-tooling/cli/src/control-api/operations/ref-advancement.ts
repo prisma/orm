@@ -65,14 +65,12 @@ export async function executeRefAdvancement(
   if (!validateRefName(name)) {
     throw errorInvalidRefName(name);
   }
-  // The database is now at this contract, so it replaces a snapshot an earlier contract of the
-  // same storage left: the next run plans from it.
-  await writeContractSnapshot(
-    migrationsDir,
-    hash,
-    { contractJson: contractIR.contract, contractDts: contractIR.contractDts },
-    { whenPresent: 'replace' },
-  );
+  // A ref names a hash whose snapshot is in the store. Whether this contract replaces one already
+  // there is for `recordAppliedContract` to decide, before the ref moves.
+  await writeContractSnapshot(migrationsDir, hash, {
+    contractJson: contractIR.contract,
+    contractDts: contractIR.contractDts,
+  });
   await advanceRef(refsDir, name, hash);
   return { name, hash };
 }

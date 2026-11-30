@@ -542,8 +542,29 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
       expect(envelope.error.nextActions[0]?.label).toContain(
-        'Change the data of storage "task" in each database yourself',
+        'Run `prisma-test db update --delete task --db <url>` against one database at this storage: it runs these operations there and records the change for every database at this storage, so db update asks none of the others again. Delete the data of storage "task" in each of the others yourself.',
       );
+    });
+
+    it('refuses a plan between contracts of the same storage that changes the database with no question, with db update as the route', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, {
+        script: { operations: [{ ...ADDITIVE_OP, label: 'Create index "legacy_name_idx"' }] },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      const envelope = envelopeOf(run) as {
+        readonly error: {
+          readonly code: string;
+          readonly nextActions: readonly { label: string }[];
+        };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
+      const route = envelope.error.nextActions[0]?.label ?? '';
+      expect(route).toContain(
+        'Run `prisma-test db update --db <url>` against one database at this storage: it runs these operations there and records the change for every database at this storage, so db update asks none of the others again. Make the same change in each of the others yourself.',
+      );
+      expect(route).not.toContain('plan again');
     });
 
     it('refuses --delete between contracts of the same storage, saying what to do in each database', async () => {
@@ -559,7 +580,7 @@ describe('migration plan', () => {
       };
       expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
       expect(envelope.error.why).toContain(
-        'no migration can delete the data, since a database already at this storage runs no migration to reach it. To let the data of model "Legacy" go, delete it in each database yourself',
+        'no migration can delete the data, since a database already at this storage runs no migration to reach it. To keep the data, pass the rename. To let it go, run `prisma-test db update --delete Legacy --db <url>` against one database at this storage: it runs these operations there, deleting the data of model "Legacy", and records the answer for every database at this storage, so db update asks none of the others again. Delete that data in each of the others yourself.',
       );
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });

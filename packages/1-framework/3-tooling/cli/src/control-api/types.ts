@@ -562,6 +562,8 @@ export interface DbUpdateSuccess
    * case this field leaves out.
    */
   readonly databaseStorageHash?: string;
+  /** The storage hash the database's marker held before the run; absent when it had no marker. */
+  readonly originStorageHash?: string;
   /**
    * The `--from` and `--to` of a `migration plan` that takes this database, as it was before the
    * run, where the run went. Each is a contract reference, the default, or why no `migration plan`

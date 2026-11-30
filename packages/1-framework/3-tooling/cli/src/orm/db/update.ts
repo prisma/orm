@@ -20,8 +20,9 @@ import {
 } from '@prisma/cli-engine/protocol';
 import { dirname, join, relative } from 'pathe';
 import {
+  KEPT_SNAPSHOT_WARNING,
   prepareAppliedSnapshot,
-  replaceAppliedSnapshot,
+  recordAppliedContract,
 } from '../../control-api/operations/applied-snapshot';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
@@ -89,6 +90,9 @@ import { migrationResultBlocks, migrationResultNextActions } from './migration-b
 import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun } from './prepare';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
+
+const UNCHANGED_STORAGE_DELETE_WARNING =
+  'The storage did not change, so the project records this answer for every database at this storage: db update does not ask another database at it again, so delete that data in each of them yourself.';
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -510,6 +514,20 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           result.value.mode === 'apply'
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
+        const storageUnchanged = result.value.originStorageHash === advancementHash;
+        if (result.value.mode === 'apply') {
+          const recorded = await recordAppliedContract({
+            config: ctx.config,
+            migrationsDir,
+            hash: advancementHash,
+            contractIR: snapshotIR,
+            answered: storageUnchanged,
+          });
+          if (!recorded.ok) return notOk(normalizeError(recorded.failure));
+          if (recorded.value === 'kept') {
+            ctx.report({ kind: 'message', severity: 'warn', text: KEPT_SNAPSHOT_WARNING });
+          }
+        }
         const advanced =
           advancement === null
             ? ok(NO_REF_ADVANCEMENT)
@@ -525,26 +543,14 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           return notOk(normalizeError(advanced.failure));
         }
         if (
-          advancement === null &&
           result.value.mode === 'apply' &&
-          advancementHash === storageHashOf(contractJson)
-        ) {
-          const replaced = await replaceAppliedSnapshot({
-            migrationsDir,
-            hash: advancementHash,
-            contractIR: snapshotIR,
-          });
-          if (!replaced.ok) return notOk(normalizeError(replaced.failure));
-        }
-        if (
-          result.value.mode === 'apply' &&
-          result.value.databaseStorageHash === advancementHash &&
+          storageUnchanged &&
           result.value.appliedStatements.some(({ verb }) => verb === 'delete')
         ) {
           ctx.report({
             kind: 'message',
             severity: 'warn',
-            text: 'The storage did not change, so the project records this answer for every database at this storage: another database at it is not asked again, and keeps the data --delete removed here.',
+            text: UNCHANGED_STORAGE_DELETE_WARNING,
           });
         }
 

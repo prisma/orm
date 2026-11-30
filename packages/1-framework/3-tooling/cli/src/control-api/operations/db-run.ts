@@ -603,6 +603,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     }));
   const databaseStorageHash =
     action === 'dbUpdate' ? recordedDatabaseContract(aggregate, markerRows) : undefined;
+  const originStorageHash =
+    action === 'dbUpdate' ? markerRows.get(aggregate.app.spaceId)?.storageHash : undefined;
   const subjects =
     action === 'dbUpdate'
       ? {
@@ -632,6 +634,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       appliedStatements,
       subjects,
       databaseStorageHash,
+      originStorageHash,
       migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
       permitted,
     });
@@ -709,6 +712,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     appliedStatements,
     subjects,
     databaseStorageHash,
+    originStorageHash,
     migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
     changedStorageEntities: signedWithoutOperations
       ? changedStorageEntities(fromContract, contract)
@@ -979,6 +983,8 @@ function wrapPlanResult(args: {
     | undefined;
   /** `undefined` for `db init`, which prints no `migration plan`. */
   readonly databaseStorageHash: string | undefined;
+  /** `undefined` for `db init`, and for a database with no marker. */
+  readonly originStorageHash: string | undefined;
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   readonly permitted: readonly DataProtectionKey[];
@@ -987,6 +993,7 @@ function wrapPlanResult(args: {
     mode: 'plan',
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
+    ...ifDefined('originStorageHash', args.originStorageHash),
     ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('appliedStatements', args.appliedStatements),
     ...args.subjects,
@@ -1019,6 +1026,8 @@ function wrapApplyResult(args: {
     | undefined;
   /** `undefined` for `db init`, which prints no `migration plan`. */
   readonly databaseStorageHash: string | undefined;
+  /** `undefined` for `db init`, and for a database with no marker. */
+  readonly originStorageHash: string | undefined;
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   /** Set when `db update` signed the database with a changed contract and ran no operation. */
@@ -1031,6 +1040,7 @@ function wrapApplyResult(args: {
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
+    ...ifDefined('originStorageHash', args.originStorageHash),
     ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('changedStorageEntities', args.changedStorageEntities),
     ...ifDefined('appliedStatements', args.appliedStatements),

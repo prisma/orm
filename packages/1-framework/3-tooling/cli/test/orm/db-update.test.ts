@@ -21,6 +21,11 @@ import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { NOT_RECORDED, reference, toEmitted } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
+import {
+  offlinePlannerSections,
+  seedEarlierSnapshot,
+  targetedContractJson,
+} from './fixtures/snapshot-planner';
 
 const REFUSAL =
   'Column "at": The contract holds this default in a form its data type does not store: pg/timestamptz needs a UTC offset, but "2024-01-01 00:00:00" has none. Add Z for UTC or an offset such as +02:00, as in "2024-01-01T12:34:56Z". Re-emit the contract, then try again.';
@@ -208,7 +213,7 @@ describe('db update --rename', () => {
     expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({ statements: [] }));
   });
 
-  it('says another database at an unchanged storage keeps what --delete removed here', async () => {
+  it('says another database at an unchanged storage is not asked again, in a project with no migrations', async () => {
     const deleted = {
       verb: 'delete',
       statement: { kind: 'delete', subject: { kind: 'model', namespace: 'app', model: 'Account' } },
@@ -216,13 +221,13 @@ describe('db update --rename', () => {
       description: 'delete model "Account"',
     };
     mocks.dbUpdate.mockResolvedValue(
-      ok({ ...applySuccess(), databaseStorageHash: MARKER_HASH, appliedStatements: [deleted] }),
+      ok({ ...applySuccess(), originStorageHash: MARKER_HASH, appliedStatements: [deleted] }),
     );
     const run = await harness().run(['db', 'update', '--delete', 'Account'], { cwd: projectDir });
     expect(run.events).toContainEqual({
       kind: 'message',
       severity: 'warn',
-      text: 'The storage did not change, so the project records this answer for every database at this storage: another database at it is not asked again, and keeps the data --delete removed here.',
+      text: 'The storage did not change, so the project records this answer for every database at this storage: db update does not ask another database at it again, so delete that data in each of them yourself.',
     });
   });
 
@@ -1379,6 +1384,37 @@ describe('db update', () => {
       expect(mocks.dbUpdate).not.toHaveBeenCalled();
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
+
+    it.each([
+      { from: 'another storage', origin: 'b'.repeat(64), kept: true },
+      { from: 'this storage, answering its questions', origin: MARKER_HASH, kept: false },
+    ])(
+      'keeps a snapshot of another contract of the storage whose plan asks, unless it planned from it: $from',
+      async ({ origin, kept }) => {
+        const migrationsDir = join(projectDir, 'migrations');
+        await seedEarlierSnapshot(migrationsDir, MARKER_HASH);
+        writeFileSync(
+          join(projectDir, 'contract.json'),
+          JSON.stringify(targetedContractJson(MARKER_HASH)),
+        );
+        mocks.dbUpdate.mockResolvedValue(ok({ ...applySuccess(), originStorageHash: origin }));
+
+        const run = await harness(ormConfig(offlinePlannerSections(true))).run(
+          ['db', 'update', '--json'],
+          { cwd: projectDir },
+        );
+
+        expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+        const stored = await readFile(
+          join(contractSnapshotDir(migrationsDir, MARKER_HASH), 'contract.json'),
+          'utf-8',
+        );
+        expect([
+          stored.includes('"Account"'),
+          JSON.stringify(run.events).includes('Kept the contract snapshot of this storage'),
+        ]).toEqual([kept, kept]);
+      },
+    );
 
     it('replaces the snapshot when --db leaves the ref alone, since the next run against that database plans from it', async () => {
       const run = await harness().run(

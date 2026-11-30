@@ -4,7 +4,6 @@
 
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
-import { convertContractDocument } from '@internal/contract/format-version';
 import type { Contract, ContractWithDomain } from '@internal/contract/types';
 import {
   createControlStack,
@@ -20,12 +19,7 @@ import {
   type ResolvedMigrationStatement,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import {
-  contractSnapshotDir,
-  contractSnapshotFiles,
-  snapshotsImportPathFrom,
-  writeContractSnapshot,
-} from '@internal/migration-tools/contract-snapshot-store';
+import { snapshotsImportPathFrom } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
@@ -72,6 +66,7 @@ import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
+  type DeleteUnavailable,
   dataLossQuestion,
   labelsText,
   type PlannedAccessChange,
@@ -85,9 +80,11 @@ import {
   reportConsentStatement,
 } from '../statements/report-applied-statements';
 import { resolveStatements } from '../statements/resolve-statements';
+import { statementFlag } from '../statements/statement-flag';
 import { ENTITY_WORDS, isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
+import { KEPT_SNAPSHOT_WARNING, recordAppliedContract } from './applied-snapshot';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import {
   type ChangedStorageEntity,
@@ -389,7 +386,7 @@ async function answerPlannedDataLoss(input: {
   readonly answer: AnswerPlanQuestions;
   readonly invocation: CliInvocation;
   /** Set when a delete answer cannot be planned: why, and what the user can do instead. */
-  readonly deleteUnavailable: ((subject: string) => string) | undefined;
+  readonly deleteUnavailable: DeleteUnavailable | undefined;
   readonly planDelta: (
     statements: readonly StatementText[],
   ) => Promise<Result<PlannerSuccess, CliStructuredError>>;
@@ -851,19 +848,19 @@ async function executeMigrationPlanCommandInner(
     [config.target, config.adapter, ...(config.extensions ?? [])],
   );
 
-  async function writeDestinationSnapshot(
-    destHash: string,
-    whenPresent: 'keep' | 'replace' = 'keep',
-  ): Promise<void> {
+  async function writeDestinationSnapshot(destHash: string, answered = false): Promise<void> {
     if (destinationDeclarations === null) {
       return;
     }
-    await writeContractSnapshot(
+    const recorded = await recordAppliedContract({
+      config,
       migrationsDir,
-      destHash,
-      { contractJson: emittedContractJson, contractDts: destinationDeclarations },
-      { whenPresent },
-    );
+      hash: destHash,
+      contractIR: { contract: emittedContractJson, contractDts: destinationDeclarations },
+      answered,
+    });
+    if (!recorded.ok) throw recorded.failure;
+    if (recorded.value === 'kept') warnings.push(KEPT_SNAPSHOT_WARNING);
   }
 
   try {
@@ -936,7 +933,8 @@ async function executeMigrationPlanCommandInner(
         destination: toContract,
         answer: options.answerQuestions,
         invocation: invocationOf(options),
-        deleteUnavailable: fromHash === toStorageHash ? sameStorageDelete : undefined,
+        deleteUnavailable:
+          fromHash === toStorageHash ? sameStorageDelete(invocationOf(options)) : undefined,
         planDelta: async (planned) => {
           const resolved = resolveStatements({
             statements: planned,
@@ -1207,7 +1205,7 @@ async function executeMigrationPlanCommandInner(
         canConvert: true,
         originKnown: true,
         temporaryValues: [],
-        deleteUnavailable: sameStorageDelete,
+        deleteUnavailable: sameStorageDelete(invocationOf(options)),
       };
       const unanswerable = plannedDelta.value.dataLoss.filter(
         (loss) => dataLossQuestion(loss, contracts).verbs.length === 0,
@@ -1218,6 +1216,7 @@ async function executeMigrationPlanCommandInner(
             { ...plannedDelta.value, dataLoss: unanswerable },
             fromContract ?? EMPTY_ORIGIN,
             toContract,
+            statementTexts.filter(isPlannedStatement),
             invocationOf(options),
           ),
         );
@@ -1237,6 +1236,7 @@ async function executeMigrationPlanCommandInner(
           deltaLeg,
           fromContract ?? EMPTY_ORIGIN,
           toContract,
+          statementTexts.filter(isPlannedStatement),
           invocationOf(options),
         ),
       );
@@ -1246,17 +1246,12 @@ async function executeMigrationPlanCommandInner(
       deltaLeg.plannedOps.length === 0 &&
       fromHash === toStorageHash
     ) {
-      if (
-        sameStorage &&
-        !destinationInStore &&
-        !(await snapshotHolds(migrationsDir, toStorageHash, emittedContractJson))
-      ) {
-        // The snapshot under this hash still holds the origin's domain: the next run starts from
-        // this contract instead.
+      if (sameStorage && !destinationInStore) {
+        // This run planned from the snapshot under this hash and answered every question it asked.
         const rendered = await renderDestinationDeclarations();
         if (!rendered.ok) return notOk(rendered.failure);
         destinationDeclarations = rendered.value;
-        await writeDestinationSnapshot(toStorageHash, 'replace');
+        await writeDestinationSnapshot(toStorageHash, true);
       }
       const result: MigrationPlanResult = {
         ok: true,
@@ -1344,62 +1339,55 @@ async function executeMigrationPlanCommandInner(
   }
 }
 
-/** Whether the snapshot under `storageHash` holds `contractJson`, as the store writes it. */
-async function snapshotHolds(
-  migrationsDir: string,
-  storageHash: string,
-  contractJson: unknown,
-): Promise<boolean> {
-  const stored = await readFile(
-    join(contractSnapshotDir(migrationsDir, storageHash), 'contract.json'),
-    'utf-8',
-  ).catch(() => undefined);
-  const written = contractSnapshotFiles({
-    contractJson: convertContractDocument(contractJson),
-    contractDts: '',
-  }).contractJson;
-  return stored === written;
-}
-
 /**
- * Why `--delete` is not offered between two contracts of the same storage. A migration that starts
- * and ends at one storage is one `db migrate` refuses, and a route through two migrations reaches
- * only the database it is applied to: every other database already at that storage runs neither.
+ * Why `--delete` is not offered between two contracts of the same storage, and the one route that
+ * reaches every database at it. A migration that starts and ends at one storage is one `db migrate`
+ * refuses, and a database already at that storage would run none. `db update --delete` against one
+ * database deletes the data there and records the answer in the snapshot every database at the
+ * storage plans from, so the user deletes it in the others by hand.
  */
-function sameStorageDelete(subject: string): string {
-  return `The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To let the data of ${subject} go, delete it in each database yourself, then run this command again with the rename; to keep it, pass the rename.`;
+function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
+  return ({ described, text }) =>
+    `The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To keep the data, pass the rename. To let it go, run \`${cliCommand(invocation, 'db update', [statementFlag({ verb: 'delete', text })])}\` against one database at this storage: it runs these operations there, deleting the data of ${described}, and records the answer for every database at this storage, so db update asks none of the others again. Delete that data in each of the others yourself.`;
 }
 
 /**
- * The refusal of a plan whose operations change data between two contracts of the same storage:
- * `db migrate` refuses a migration that leads to the storage it starts from, so the change is made
- * in two migrations, through a contract without what the plan would remove.
+ * The refusal of a plan between two contracts of the same storage that changes data with no
+ * question the command can ask, or that has operations left once the questions are answered. It
+ * gives the same route as `sameStorageDelete`: `db update` against one database, with a `--delete`
+ * for each subject, and the same change by hand in the others.
  */
 function sameStorageRefusal(
   leg: Pick<PlannerSuccess, 'dataLoss' | 'plannedOps'>,
   origin: ContractWithDomain,
   destination: ContractWithDomain,
+  statements: readonly StatementText[],
   invocation: CliInvocation,
 ): CliStructuredError {
   const names = [
-    ...new Set(
-      leg.dataLoss.map(({ subject }) => ({
-        kind: subject.kind,
-        text: subjectText(subject, { origin, destination, statements: [] }),
-      })),
-    ),
+    ...new Map(
+      leg.dataLoss.map(({ subject }) => {
+        const text = subjectText(subject, { origin, destination, statements });
+        return [text, { kind: subject.kind, text }] as const;
+      }),
+    ).values(),
   ];
   const removed = names.map(({ kind, text }) => `${ENTITY_WORDS[kind]} "${text}"`);
-  const deletes = names.flatMap(({ kind, text }) => (kind === 'storage' ? [] : ['--delete', text]));
+  const flags = [
+    ...statements.map(statementFlag),
+    ...names.map(({ text }) => statementFlag({ verb: 'delete', text })),
+  ];
   const labels = labelsText(leg.plannedOps.map(({ label }) => label));
-  const data =
-    removed.length === 0 ? 'the data these operations change' : `the data of ${andList(removed)}`;
+  const byHand =
+    removed.length === 0
+      ? 'Make the same change in each of the others yourself.'
+      : `Delete the data of ${andList(removed)} in each of the others yourself.`;
   return errorMigrationPlanningFailed({
     conflicts: [
       {
         kind: 'unsupportedOperation',
         summary: `Cannot write a migration for ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the origin and destination contracts have the same storage`,
-        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. Change ${data} in each database yourself${deletes.length === 0 ? ', then plan again' : `, then run \`${cliCommand(invocation, 'db update', deletes)}\` once against one of them: it records the change, and later plans start from it`}.`,
+        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. Run \`${cliCommand(invocation, 'db update', flags)}\` against one database at this storage: it runs these operations there and records the change for every database at this storage, so db update asks none of the others again. ${byHand}`,
       },
     ],
   });

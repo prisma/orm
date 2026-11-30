@@ -6,8 +6,9 @@ import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import {
+  KEPT_SNAPSHOT_WARNING,
   prepareAppliedSnapshot,
-  replaceAppliedSnapshot,
+  recordAppliedContract,
 } from '../../control-api/operations/applied-snapshot';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
@@ -204,6 +205,19 @@ export function createDbInitCommand(createClient: CreateControlClient) {
           result.value.mode === 'apply'
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
+        if (result.value.mode === 'apply') {
+          const recorded = await recordAppliedContract({
+            config: ctx.config,
+            migrationsDir,
+            hash: advancementHash,
+            contractIR: snapshotIR,
+            answered: false,
+          });
+          if (!recorded.ok) return notOk(normalizeError(recorded.failure));
+          if (recorded.value === 'kept') {
+            ctx.report({ kind: 'message', severity: 'warn', text: KEPT_SNAPSHOT_WARNING });
+          }
+        }
         const advanced =
           advancement === null
             ? ok(NO_REF_ADVANCEMENT)
@@ -217,14 +231,6 @@ export function createDbInitCommand(createClient: CreateControlClient) {
               });
         if (!advanced.ok) {
           return notOk(normalizeError(advanced.failure));
-        }
-        if (advancement === null && result.value.mode === 'apply') {
-          const replaced = await replaceAppliedSnapshot({
-            migrationsDir,
-            hash: advancementHash,
-            contractIR: snapshotIR,
-          });
-          if (!replaced.ok) return notOk(normalizeError(replaced.failure));
         }
 
         document = initDocument({

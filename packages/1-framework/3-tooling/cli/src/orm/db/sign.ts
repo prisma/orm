@@ -20,8 +20,8 @@ import { dirname, relative } from 'pathe';
 import { createControlClient } from '../../control-api/client';
 import {
   type ContractIR,
-  prepareAppliedSnapshot,
-  replaceAppliedSnapshot,
+  KEPT_SNAPSHOT_WARNING,
+  recordAppliedContract,
 } from '../../control-api/operations/applied-snapshot';
 import { readFailureReportedAsItself } from '../../control-api/operations/caught-errors';
 import { resolveContractRefToSnapshot } from '../../control-api/operations/contract-snapshot-resolution';
@@ -664,21 +664,20 @@ export function createDbSignCommand(
       const refName = args.flags.noAdvanceRef
         ? null
         : (args.flags.advanceRef ?? DEFAULT_ADVANCE_REF);
-      const snapshotSource = {
-        contractJson: signedSource.json,
-        contractJsonPath: signedSource.jsonPath,
-        config: ctx.config,
-        client,
-      };
-      const preflight =
-        refName === null
-          ? await prepareAppliedSnapshot(snapshotSource)
-          : await preflightRefAdvancement({ ...snapshotSource, name: refName });
-      if (!preflight.ok) {
-        return notOk(normalizeError(preflight.failure));
+      let advancement: { readonly name: string; readonly contractIR: ContractIR } | null = null;
+      if (refName !== null) {
+        const preflight = await preflightRefAdvancement({
+          contractJson: signedSource.json,
+          contractJsonPath: signedSource.jsonPath,
+          config: ctx.config,
+          client,
+          name: refName,
+        });
+        if (!preflight.ok) {
+          return notOk(normalizeError(preflight.failure));
+        }
+        advancement = { name: refName, contractIR: preflight.value };
       }
-      const snapshotIR = preflight.value;
-      const advancement = refName === null ? null : { name: refName, contractIR: snapshotIR };
 
       const connection = requireVerifyConnection({
         config: ctx.config,
@@ -720,6 +719,20 @@ export function createDbSignCommand(
         }
         const spaces = signed.value.spaces;
 
+        const app = spaces.find((outcome) => isSigned(outcome) && outcome.space === APP_SPACE_ID);
+        if (advancement !== null && app !== undefined && isSigned(app)) {
+          const recorded = await recordAppliedContract({
+            config: ctx.config,
+            migrationsDir,
+            hash: app.contract.storageHash,
+            contractIR: advancement.contractIR,
+            answered: false,
+          });
+          if (!recorded.ok) return notOk(normalizeError(recorded.failure));
+          if (recorded.value === 'kept') {
+            ctx.report({ kind: 'message', severity: 'warn', text: KEPT_SNAPSHOT_WARNING });
+          }
+        }
         const advanced: (AdvancedRef & { readonly previousHash: string | undefined })[] = [];
         const unwritten: (UnwrittenRef & { readonly cause: unknown })[] = [];
         if (advancement !== null) {
@@ -741,17 +754,6 @@ export function createDbSignCommand(
             } else {
               unwritten.push({ ...ref, ...written.failure });
             }
-          }
-        }
-        if (advancement === null) {
-          const app = spaces.find((outcome) => isSigned(outcome) && outcome.space === APP_SPACE_ID);
-          if (app !== undefined && isSigned(app)) {
-            const replaced = await replaceAppliedSnapshot({
-              migrationsDir,
-              hash: app.contract.storageHash,
-              contractIR: snapshotIR,
-            });
-            if (!replaced.ok) return notOk(normalizeError(replaced.failure));
           }
         }
         const migrate = cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate');

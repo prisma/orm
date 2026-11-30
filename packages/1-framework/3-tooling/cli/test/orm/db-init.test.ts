@@ -12,6 +12,7 @@ import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KEPT_SNAPSHOT_WARNING } from '../../src/control-api/operations/applied-snapshot';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
@@ -23,6 +24,11 @@ import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
+import {
+  offlinePlannerSections,
+  seedEarlierSnapshot,
+  targetedContractJson,
+} from './fixtures/snapshot-planner';
 
 const PLAN_CONTEXT = { migrationPlanOrigin: reference('@empty'), invocation: undefined };
 
@@ -746,6 +752,48 @@ describe('db init', () => {
       expect(run.presented?.data).toMatchObject({ advancedRef: null });
       const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), MARKER_HASH);
       expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
+    });
+
+    it('keeps the snapshot of another contract of the storage when a plan from it asks a question, and says so', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, MARKER_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(MARKER_HASH)),
+      );
+
+      const run = await harness(ormConfig(offlinePlannerSections(true))).run(
+        ['db', 'init', '--db', 'postgres://other/db', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+      const storeDir = contractSnapshotDir(migrationsDir, MARKER_HASH);
+      expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: KEPT_SNAPSHOT_WARNING,
+      });
+    });
+
+    it('replaces the snapshot of another contract of the storage when a plan from it asks nothing', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, MARKER_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(MARKER_HASH)),
+      );
+
+      const run = await harness(ormConfig(offlinePlannerSections(false))).run(
+        ['db', 'init', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode, run.stderr).toBe(0);
+      const storeDir = contractSnapshotDir(migrationsDir, MARKER_HASH);
+      expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).not.toContain('"Account"');
+      expect(JSON.stringify(run.events)).not.toContain('Kept the contract snapshot');
     });
 
     it('refuses before connecting when the contract types cannot be rendered', async () => {
