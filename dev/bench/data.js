@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796068955450,
+  "lastUpdate": 1796070562427,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -462945,6 +462945,401 @@ window.BENCHMARK_DATA = {
             "range": "±1.66%",
             "unit": "ops/sec",
             "extra": "89 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "schausis@gmail.com",
+            "name": "santichausis",
+            "username": "santichausis"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "52c041eaafe97c1859697c891526607071daf469",
+          "message": "fix(adapter-better-sqlite3): make base adapter queries wait for an open transaction (#30701)\n\n## Description\n\n`PrismaBetterSqlite3Adapter` uses a single shared better-sqlite3\nconnection and holds a mutex from `startTransaction` until the\ntransaction ends. But `queryRaw`, `executeRaw` and `executeScript` on\nthe base adapter never took that mutex, so while one caller's\ninteractive transaction was open, a query from another caller (another\nrequest in the same process) ran on the same connection, *inside* that\ntransaction:\n\n- a read saw the transaction's uncommitted writes;\n- if the transaction rolled back, the other caller's write was undone\nafter its promise had already resolved successfully.\n\n`@prisma/adapter-libsql` already avoids this: its base `performIO` takes\nthe same lock that `startTransaction` holds until commit/rollback.\n\n## Fix\n\n- `BetterSQLite3Queryable` gets its own `Mutex`; `performIO`,\n`executeIO` and `executeScript` acquire it for the duration of each\nstatement, as in `adapter-libsql`.\n- `startTransaction` acquires that same lock (replacing the private\n`#mutex`) and keeps it until the transaction is committed or rolled\nback.\n- The transaction object is its own `Queryable` with its own lock, so\nqueries on the transaction are unaffected. This includes the `COMMIT` /\n`ROLLBACK` the runtime sends through the transaction before calling\n`commit()` / `rollback()` (this adapter reports `usePhantomQuery:\nfalse`), so there is no deadlock on the way out.\n- `startTransaction` now releases the lock if `BEGIN` fails. Before this\nchange a leaked lock only blocked later transactions; now it would block\nevery query on the adapter, so it needs to be handled here. (This\ntouches the same lines as #29955, which fixes the same leak; whichever\nlands second needs a trivial rebase.)\n\nBehaviour change worth knowing: a query issued on the base client while\nan interactive transaction is open now waits for it instead of running\ninside it. That matches `adapter-libsql` and the pooled adapters\n(PostgreSQL/MySQL use separate connections). A callback that awaits a\nquery on the *outer* client from inside its own `$transaction` waits\nuntil the transaction times out, as it already does with\n`adapter-libsql`.\n\nCloses #30623\n\n## Test plan\n\n- New `base-queries-during-transaction.test.ts` (5 tests): a write on\nthe base adapter is not undone by the transaction's rollback; a read\ndoes not see uncommitted writes; `executeScript` waits; queries on the\ntransaction itself still run; the lock is released when `BEGIN` fails.\n- Mutation-checked: against the original adapter, the write, read and\nscript tests fail; removing the `release()` on `BEGIN` failure makes the\nlast test fail.\n- `packages/client` functional tests with `--adapter js_better_sqlite3\n--client-runtime client`: `batch-transaction` 3/3 pass;\n`interactive-transactions` 37/38 pass. The one failure (`nested\ntransaction does not mutate the options object`) fails identically with\nthe original adapter, so it is unrelated to this change.\n- `eslint` and `tsc` clean for `packages/adapter-better-sqlite3`.\n`errors.test.ts` has one failing test that also fails on `v7` without\nthis change.\n\n## Behaviour change\n\nA query sent on the outer client from inside that same client's\n`$transaction` callback now waits for the transaction to finish, so it\nfails when the transaction times out (5 seconds by default). Before, it\nran inside the open transaction. `adapter-libsql` already behaves this\nway. Use the `tx` client inside the callback.\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Improved reliability of interactive transactions with the Better\nSQLite adapter. Queries and scripts issued outside a transaction wait\nfor it to finish, while transaction-scoped reads can see changes made\nwithin it.\n* Ensured the adapter remains usable if a transaction fails to start,\nand that transaction changes are handled correctly after commit or\nrollback.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\nSigned-off-by: santichausis <schausis@gmail.com>\nCo-authored-by: willbot <w.a.madden+machine@gmail.com>",
+          "timestamp": "2026-12-01T07:19:04+11:00",
+          "tree_id": "d20377993f958f0ad38094d438f358da564b7a47",
+          "url": "https://github.com/prisma/orm/commit/52c041eaafe97c1859697c891526607071daf469"
+        },
+        "date": 1796070522020,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 132821,
+            "range": "±0.72%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 108439,
+            "range": "±1.23%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 58171,
+            "range": "±4.22%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 63920,
+            "range": "±1.02%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 20920,
+            "range": "±0.55%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1563073,
+            "range": "±0.59%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 128950,
+            "range": "±1.86%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 68312,
+            "range": "±0.31%",
+            "unit": "ops/sec",
+            "extra": "98 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 1024,
+            "range": "±0.66%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 2.34,
+            "range": "±18.23%",
+            "unit": "ops/sec",
+            "extra": "17 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 0.92,
+            "range": "±18.60%",
+            "unit": "ops/sec",
+            "extra": "9 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.08164978027344,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.729554176330566,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.47,
+            "range": "±13.77%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 7805,
+            "range": "±8.37%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 6035,
+            "range": "±1.46%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 1665,
+            "range": "±0.35%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 463112,
+            "range": "±0.70%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 222717,
+            "range": "±0.61%",
+            "unit": "ops/sec",
+            "extra": "92 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 157251,
+            "range": "±0.39%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 4564,
+            "range": "±2.14%",
+            "unit": "ops/sec",
+            "extra": "77 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 5190,
+            "range": "±1.16%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 4863,
+            "range": "±1.48%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 4751,
+            "range": "±1.20%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 4762,
+            "range": "±1.17%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 5246,
+            "range": "±1.50%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 2848,
+            "range": "±1.51%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 2493,
+            "range": "±1.15%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1346,
+            "range": "±1.46%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1324,
+            "range": "±1.34%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 7051,
+            "range": "±1.20%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 3727,
+            "range": "±1.40%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 4153,
+            "range": "±1.20%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 3285,
+            "range": "±1.27%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 3755,
+            "range": "±1.21%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "count all",
+            "value": 7631,
+            "range": "±1.42%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 6469,
+            "range": "±0.98%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 6390,
+            "range": "±0.97%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 6427,
+            "range": "±1.18%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 3675,
+            "range": "±1.04%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 1785,
+            "range": "±1.81%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 4597,
+            "range": "±1.30%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 5771,
+            "range": "±0.80%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 1673,
+            "range": "±2.11%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 1619,
+            "range": "±1.56%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1068,
+            "range": "±1.22%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1380,
+            "range": "±1.11%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1376,
+            "range": "±1.07%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 2053,
+            "range": "±1.42%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 3748,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
           }
         ]
       }
