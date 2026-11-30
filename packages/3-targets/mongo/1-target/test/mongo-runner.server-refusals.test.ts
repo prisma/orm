@@ -1,6 +1,6 @@
 import { MongoServerError, MongoWriteConcernError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { createCollection } from '../src/core/migrations/migration-factories';
+import { createCollection, createIndex } from '../src/core/migrations/migration-factories';
 import { execute, failureFields, makeHarness } from './mongo-runner-harness';
 
 const checksOff = { prechecks: false, postchecks: false, idempotencyChecks: false };
@@ -49,9 +49,9 @@ describe('MongoMigrationRunner, a DDL command MongoDB answers with an error', ()
       error: 'a server error carrying a retryable write label',
       thrown: new MongoServerError({
         ok: 0,
-        code: 189,
-        codeName: 'PrimarySteppedDown',
-        errmsg: 'primary stepped down',
+        code: 9001,
+        codeName: 'SocketException',
+        errmsg: 'socket closed',
         errorLabels: ['RetryableWriteError'],
       }),
     },
@@ -74,4 +74,27 @@ describe('MongoMigrationRunner, a DDL command MongoDB answers with an error', ()
 
     await expect(execute(harness, [createCollection('readings')], checksOff)).rejects.toBe(thrown);
   });
+
+  it.each([
+    [91, 'ShutdownInProgress'],
+    [189, 'PrimarySteppedDown'],
+    [10107, 'NotWritablePrimary'],
+    [11600, 'InterruptedAtShutdown'],
+    [11601, 'Interrupted'],
+    [11602, 'InterruptedDueToReplStateChange'],
+    [13435, 'NotPrimaryNoSecondaryOk'],
+    [13436, 'NotPrimaryOrSecondary'],
+    [50, 'MaxTimeMSExpired'],
+    [262, 'ExceededTimeLimit'],
+  ])(
+    'throws an unlabelled error %i (%s), since the command may still complete',
+    async (code, codeName) => {
+      const thrown = new MongoServerError({ ok: 0, code, codeName, errmsg: codeName });
+      const harness = makeHarness({ ddlError: thrown });
+
+      await expect(
+        execute(harness, [createIndex('readings', [{ field: 'at', direction: 1 }])], checksOff),
+      ).rejects.toBe(thrown);
+    },
+  );
 });

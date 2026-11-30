@@ -192,7 +192,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
     ).toEqual([]);
   });
 
-  it('refuses a fill in a time-series collection, and in a collection another root model shares', () => {
+  it('plans no fill in a time-series collection, and refuses one in a collection another root model shares', () => {
     const shared = (seed: string, userFields: readonly string[]) =>
       contract(
         seed,
@@ -223,18 +223,18 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
           schema: [schemaCollection('people')],
         }),
       ).map(({ summary }) => summary),
-      refusal(
+      fills(
         plan({
           from: readings('from', []),
           to: readings('to', ['note']),
           schema: [schemaCollection('readings', { timeseries: true })],
         }),
-      ).map(({ summary }) => summary),
+      ),
     ]).toEqual([
       [
         'Cannot fill field "plan" of model "User" in collection "people": model "Admin" is stored in the same collection',
       ],
-      ['Cannot fill field "note" in collection "readings": it is a time-series collection'],
+      [],
     ]);
   });
 

@@ -10,6 +10,7 @@ import {
   validatorRootShapesOf,
 } from '@internal/mongo-contract';
 import type { MongoFieldRewriteMeta } from '@internal/mongo-query-ast/control';
+import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { joinedList, modelNamesText, quotedList } from './mongo-plan-text';
 import { renameRefused } from './mongo-storage-renames';
 
@@ -219,6 +220,15 @@ export interface RewriteCollection {
   readonly timeSeries: boolean;
   /** The `$jsonSchema` of the collection's validator before the change; `undefined` when it has none. */
   readonly validator: unknown;
+}
+
+/**
+ * Whether the plan's origin holds collection `name` as a time-series collection. Such a collection
+ * has no validator, so no change to the contract makes its documents stop fitting one: the plan
+ * rewrites them only for a statement, which `rewriteRefusals` then refuses.
+ */
+export function isTimeSeriesCollection(schema: MongoSchemaIR, name: string): boolean {
+  return schema.collection(name)?.options?.timeseries !== undefined;
 }
 
 /** What a rewrite does, as a refusal names it: the key it rewrites inside the field, when it names one. */

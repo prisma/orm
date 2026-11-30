@@ -71,9 +71,12 @@ function canonicalizeLiveCollection(
   expectedColl: MongoSchemaCollection | undefined,
 ): MongoSchemaCollection {
   const expectedIndexes = expectedColl?.indexes ?? [];
-  const indexes = liveColl.indexes.map((idx) =>
-    canonicalizeLiveIndex(idx, findExpectedIndexCounterpart(idx, expectedIndexes)),
-  );
+  const indexes = liveColl.indexes.flatMap((idx) => {
+    const counterpart = findExpectedIndexCounterpart(idx, expectedIndexes);
+    return counterpart === undefined && isTimeSeriesMetaIndex(idx, liveColl.options)
+      ? []
+      : [canonicalizeLiveIndex(idx, counterpart)];
+  });
 
   const options = liveColl.options
     ? canonicalizeLiveOptions(liveColl.options, expectedColl?.options)
@@ -85,6 +88,28 @@ function canonicalizeLiveCollection(
     ...ifDefined('validator', liveColl.validator),
     ...ifDefined('options', options),
   });
+}
+
+/**
+ * Whether `index` is the one MongoDB creates with a time-series collection that has a metaField,
+ * `<metaField>_1_<timeField>_1`. Like `_id_`, it comes with the collection, so it is drift only when
+ * the contract declares an index on the same keys.
+ */
+function isTimeSeriesMetaIndex(
+  index: MongoSchemaIndex,
+  options: MongoSchemaCollectionOptions | undefined,
+): boolean {
+  const timeseries = options?.timeseries;
+  if (timeseries?.metaField === undefined) return false;
+  const { metaField, timeField } = timeseries;
+  return (
+    index.name === `${metaField}_1_${timeField}_1` &&
+    canonicalize(index.keys) ===
+      canonicalize([
+        { field: metaField, direction: 1 },
+        { field: timeField, direction: 1 },
+      ])
+  );
 }
 
 function canonicalizeExpectedCollection(

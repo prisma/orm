@@ -28,7 +28,7 @@ function closedSchema(properties: Record<string, Record<string, unknown>>) {
   };
 }
 
-function users(seed: string, fields: Record<string, FieldTypeSpec>, collection = 'users') {
+function users(seed: string, fields: Record<string, FieldTypeSpec>) {
   const properties = Object.fromEntries(
     Object.entries(fields).map(([field, type]) => [field, schemaOf(type)]),
   );
@@ -36,12 +36,12 @@ function users(seed: string, fields: Record<string, FieldTypeSpec>, collection =
     seed,
     {
       User: {
-        collection,
+        collection: 'users',
         fields: ['_id', ...Object.keys(fields)],
         types: { _id: OBJECT_ID, ...fields },
       },
     },
-    { [collection]: { jsonSchema: closedSchema(properties) } },
+    { users: { jsonSchema: closedSchema(properties) } },
   );
 }
 
@@ -291,25 +291,6 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
           summary:
             'Cannot change the type of field "User.zip" in collection "users": its stored name "addr.zip" cannot be rewritten: MongoDB reads a name containing "." as a path into embedded documents',
           why: 'A cast or a conversion would have to rewrite the field. Keep its type, or store it under a name without "." that does not start with "$", then run this command again.',
-        },
-      ]);
-    });
-
-    it('refuses a cast in a time-series collection', () => {
-      expect(
-        refusal(
-          plan({
-            from: users('from', { age: INT }, 'readings'),
-            to: users('to', { age: INT64 }, 'readings'),
-            schema: [schemaCollection('readings', { timeseries: true })],
-          }),
-        ),
-      ).toEqual([
-        {
-          kind: 'typeChangeRefused',
-          summary:
-            'Cannot cast field "age" in collection "readings": it is a time-series collection',
-          why: "MongoDB updates the documents of a time-series collection only through its metaField, so the values of the field cannot be cast. Keep the field's type in the contract, then run this command again.",
         },
       ]);
     });

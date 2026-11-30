@@ -35,6 +35,7 @@ import { modelCoordinates, sameModel } from './mongo-model-coordinates';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
+  isTimeSeriesCollection,
   type PlannedRewrite,
   type RewriteCollection,
   rewriteRefusals,
@@ -468,6 +469,9 @@ export function planStoredKeyRewrites(
     }
     for (const place of places.value) {
       if (input.schema.collection(place.collection) === undefined) continue;
+      if (change.to === undefined && isTimeSeriesCollection(input.schema, place.collection)) {
+        continue;
+      }
       const policy = collectionControlPolicy(contract, place.collection);
       if (policy !== 'managed' && change.statement === undefined) {
         if (change.to !== undefined) {

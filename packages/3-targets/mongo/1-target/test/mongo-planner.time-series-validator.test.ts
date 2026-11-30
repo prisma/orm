@@ -1,3 +1,5 @@
+import { computeStorageHash } from '@internal/contract/hashing';
+import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
@@ -9,14 +11,28 @@ import { MongoTargetContractSerializer } from '../src/core/mongo-target-contract
 import emittedBeforeTimeSeriesFix from './fixtures/time-series-validator/contract.json';
 
 /** A contract emitted for a time-series model before a time-series collection got no validator, loaded as a stored contract.json is. */
-const contract = new MongoTargetContractSerializer().deserializeContract(
-  emittedBeforeTimeSeriesFix,
-);
+const serializer = new MongoTargetContractSerializer();
+const contract = serializer.deserializeContract(emittedBeforeTimeSeriesFix);
+const { validator: _validator, ...readingsWithoutValidator } =
+  emittedBeforeTimeSeriesFix.storage.namespaces.__unbound__.entries.collection.readings;
+/** The same contract as this version emits it: the time-series collection has no validator. */
+const emittedNow = serializer.deserializeContract({
+  ...emittedBeforeTimeSeriesFix,
+  storage: {
+    ...emittedBeforeTimeSeriesFix.storage,
+    namespaces: {
+      __unbound__: {
+        ...emittedBeforeTimeSeriesFix.storage.namespaces.__unbound__,
+        entries: { collection: { readings: readingsWithoutValidator } },
+      },
+    },
+  },
+});
 const timeseries = { timeField: 'at', granularity: 'hours' } as const;
 
-function conflictsOf(schema: MongoSchemaIR) {
-  const result = new MongoMigrationPlanner().plan({
-    contract,
+function planOf(destination: typeof contract, schema: MongoSchemaIR) {
+  return new MongoMigrationPlanner().plan({
+    contract: destination,
     schema,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
     fromContract: null,
@@ -25,13 +41,17 @@ function conflictsOf(schema: MongoSchemaIR) {
     frameworkComponents: [],
     snapshotsImportPath: '../../snapshots',
   });
+}
+
+function conflictsOf(schema: MongoSchemaIR) {
+  const result = planOf(contract, schema);
   return result.kind === 'failure' ? result.conflicts : [];
 }
 
 const refusal = {
   kind: 'timeSeriesValidator',
   summary: 'Collection readings is a time-series collection, so it cannot have a validator',
-  why: 'MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. If the contract was emitted from models, run `prisma contract emit` again: a contract built from models gives a time-series collection no validator. If it was written by hand, remove the validator from collection readings, or remove its timeseries option.',
+  why: 'MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. If the contract was emitted from models, run contract emit again: a contract built from models gives a time-series collection no validator. If it was written by hand, remove the validator from collection readings, or remove its timeseries option.',
 };
 
 describe('a contract emitted before a time-series collection got no validator', () => {
@@ -51,5 +71,19 @@ describe('a contract emitted before a time-series collection got no validator', 
     );
 
     expect(conflictsOf(schema)).toEqual([refusal]);
+  });
+
+  it('records the storage hash its storage gives', () => {
+    const { storageHash, ...storage } = emittedBeforeTimeSeriesFix.storage;
+
+    expect(computeStorageHash({ storage, normalizeStorage: serializer.normalizeStorage })).toBe(
+      storageHash,
+    );
+  });
+
+  it('as the origin of a plan to the contract this version emits, plans no validator change', () => {
+    const result = planOf(emittedNow, contractToMongoSchemaIR(contract));
+
+    expect(result.kind === 'success' ? result.plan.operations : result.conflicts).toEqual([]);
   });
 });

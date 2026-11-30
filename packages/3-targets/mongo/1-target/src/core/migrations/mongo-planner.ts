@@ -42,7 +42,11 @@ import {
   type RewriteFacts,
   variantDiscriminatorFilter,
 } from './mongo-rewrite-overlaps';
-import { type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
+import {
+  isTimeSeriesCollection,
+  type PlannedRewrite,
+  rewriteRefusals,
+} from './mongo-rewrite-refusals';
 import {
   arrivalOf,
   type FieldRemoval,
@@ -356,7 +360,10 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       statements: options.statements,
     });
     if (!plannedFills.ok) return { kind: 'failure', conflicts: [...plannedFills.failure] };
-    const fills = plannedFills.value;
+    const outsideTimeSeries = (collection: string) => !isTimeSeriesCollection(schema, collection);
+    const fills = plannedFills.value.filter(({ call }) =>
+      outsideTimeSeries(call.options.collection),
+    );
     const variants = planVariantDocumentRewrites({
       statements: options.statements,
       fromContract,
@@ -377,7 +384,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     if (!variants.ok) return { kind: 'failure', conflicts: [...variants.failure] };
     const { deletes: variantDeletes, replacements: variantReplacements } = variants.value;
     const variantCalls = new Set<OpFactoryCall>(variantReplacements.map(({ call }) => call));
-    const removals: readonly FieldRemoval[] =
+    const removals: readonly FieldRemoval[] = (
       fromContract === null
         ? planValidatorFieldRemovals({ origin: schema, destination: destinationIR, contract })
         : planFieldRemovals({
@@ -390,7 +397,8 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
             keptCollections: new Set(
               schema.collectionNames.filter((name) => destinationIR.collection(name) !== undefined),
             ),
-          });
+          })
+    ).filter(({ call }) => outsideTimeSeries(call.collection));
     const typeChanges: readonly TypeChange[] =
       fromContract === null
         ? planValidatorTypeChanges({ origin: schema, destination: destinationIR, contract })
@@ -432,7 +440,9 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       }
       return [];
     });
-    const unconverted = typeChanges.filter((change) => !converted.includes(change));
+    const unconverted = typeChanges.filter(
+      (change) => !converted.includes(change) && outsideTimeSeries(change.collection),
+    );
     const rewritable = unconverted.filter(
       (change) => unrewritableFieldNameReason(change.field) === undefined,
     );
@@ -502,7 +512,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           rewrite,
           contract,
           {
-            timeSeries: schema.collection(rewrite.collection)?.options?.timeseries !== undefined,
+            timeSeries: isTimeSeriesCollection(schema, rewrite.collection),
             validator: schema.collection(rewrite.collection)?.validator?.jsonSchema,
           },
           arrivals,

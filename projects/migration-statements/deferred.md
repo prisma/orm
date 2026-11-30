@@ -692,7 +692,7 @@ For a chain of collection renames (`users` to `accounts` while `accounts` moves 
 
 ## A MongoDB time-series collection cannot be created from a contract
 
-**Fixed 2026-11-30 on branch `gandhi-65/mongo-timeseries-no-validator`:** a contract built from models gives a time-series collection no validator, and does not refuse an enum a validator cannot list when only time-series collections store it (`getsValidator` in `packages/2-mongo-family/1-foundation/mongo-contract/src/validated-collections.ts`). The planner refuses a hand-written contract that gives one a validator, with a `timeSeriesValidator` conflict. The runner reports a DDL command the server refuses as `MIGRATION.EXECUTION_FAILED` with MongoDB's message and `mongoCode`, not `CLI.UNEXPECTED`. The live test `test/integration/test/mongo/target-runner/runner-time-series-create.test.ts` creates a time-series collection from a contract and plans nothing on the next run. The text below is the record of the defect.
+**Fixed 2026-11-30 on branch `gandhi-65/mongo-timeseries-no-validator`:** a contract built from models gives a time-series collection no validator, and does not refuse an enum a validator cannot list when only time-series collections store it (`getsValidator` in `packages/2-mongo-family/1-foundation/mongo-contract/src/validated-collections.ts`). The planner refuses a hand-written contract that gives one a validator, with a `timeSeriesValidator` conflict. The runner reports a DDL command the server refuses as `MIGRATION.EXECUTION_FAILED` with MongoDB's message, `mongoCode` and `codeName`, not `CLI.UNEXPECTED`; an error after which the command may have been applied or may still complete, such as a step-down, is thrown as before. A change to the fields of a time-series model plans no rewrite under `migration plan` or `db update`, since there is no validator for the documents to fit, and no validator change is planned for a time-series collection. The index MongoDB creates for a `metaField` is part of the collection, so a second `db update` keeps it. The live test `test/integration/test/mongo/target-runner/runner-time-series-create.test.ts` creates a time-series collection from a contract, plans nothing on the next run, and plans nothing for a field change. The text below is the record of the defect.
 
 **Found:** manual QA of the MongoDB stored-name renames, round 4 (finding 14), 2026-11-24. It is on `main` too: the planner's `createCollection` options for a collection come from `schemaCollectionToCreateCollectionOptions` (`packages/3-targets/mongo/1-target/src/core/migrations/op-factory-call.ts`), which on `main` and on this branch gives a time-series collection both `timeseries` and the contract's validator.
 
@@ -728,3 +728,35 @@ Found by the round 45 code review of the MongoDB stored-name renames (2026-11-27
 ## The steps for an unreadable contract snapshot cannot store it again
 
 Found by the round 53 code review of the MongoDB stored-name renames (2026-11-29), by reading the code; the same on `main`, not run. When a contract snapshot exists but cannot be read, `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` says to store it again with `db update --advance-ref`. A snapshot is written only when its folder does not exist, so the steps change nothing until the user deletes the folder, and the error does not say to delete it (`errorStatementOriginUnknown` in `cli-errors.ts`).
+
+## Raising a time-series collection's `granularity` is refused as if `timeseries` could not change
+
+**Found:** manual QA of the time-series validator fix, finding 4, 2026-11-30 (`projects/migration-statements/manual-qa-reports/2026-11-30-qa-mongo-timeseries-no-validator.md`). It is on `main`: `hasImmutableOptionChange` in `packages/3-targets/mongo/1-target/src/core/migrations/mongo-collection-plan.ts` treats the whole `timeseries` option as immutable.
+
+Changing `granularity` from `minutes` to `hours` gives "Cannot change immutable collection option 'timeseries' on readings". MongoDB allows raising `granularity` with `collMod`, so the plan could make that change. The message also does not say what to do.
+
+Why deferred: it is not caused by the time-series validator fix, and planning a `collMod` for `granularity` is new planner behaviour with its own checks (only increases are allowed).
+
+## `db sign` and `db verify` on a contract that gives a time-series collection a validator advise `db update` first
+
+**Found:** manual QA of the time-series validator fix, finding 5, 2026-11-30. With such a contract and the collection made as a time-series collection, `db sign` and `db verify` report "missing: readings/validator" and advise `prisma db update`, which then gives the `timeSeriesValidator` refusal with its advice. The verifier (`diffMongoSchemas` in `packages/2-mongo-family/9-family/src/core/schema-verify/`) could name the refusal itself.
+
+Why deferred: the user reaches the right advice in one more step, and the verifier would need to know a rule that now lives in the planner.
+
+## `contract emit` accepts a unique index on a time-series model
+
+**Found:** manual QA of the time-series validator fix, finding 6, 2026-11-30. MongoDB refuses a unique index on a time-series collection ("Unique indexes are not supported on time-series collections", error 72). `contract emit` accepts it, and the apply fails with a structured `MIGRATION.EXECUTION_FAILED`. The contract builder (`packages/2-mongo-family/2-authoring/contract-ts/src/build-collections.ts`) already refuses other index shapes MongoDB refuses, and could refuse this one too.
+
+Why deferred: the failure is now clear and changes nothing; the refusal at build time is a separate change to the contract builder.
+
+## Two public input shapes use `collections` for different things
+
+**Found:** system-design review round 2 of the time-series validator fix, 2026-11-30. `CollectionControlPolicies` (`packages/2-mongo-family/1-foundation/mongo-contract/src/collection-control-policies.ts`) is `{ collections: name → ControlPolicy, defaultControlPolicy }`, and `DeclaredCollections` (`validated-collections.ts` in the same package) is `{ collections: name → { control, options }, defaultControlPolicy }`. Both are exported from `@prisma/orm-family-mongo/contract`, and a reader of `input.collections` must check which one they hold.
+
+Why deferred: `DeclaredCollections` carries everything the other does, so the control-policy readers could take it and `CollectionControlPolicies` could go, but that touches the verifier and the target's control-policy code and is another public break. Do it when those readers are next reworked.
+
+## A removed enum value is still refused in a time-series collection
+
+**Found:** while making field changes of a time-series model plan nothing, 2026-11-30. A time-series collection has no validator, so the planner no longer fills, casts or removes its fields, or keys inside them, for a change no statement asks for. The removal of an enum value from the documents that hold it (`removeStoredValue`, planned in `packages/3-targets/mongo/1-target/src/core/migrations/mongo-enum-value-planning.ts`) is still refused there by `rewriteRefusals`, although no validator lists the enum's values either. A stored value replacement (an enum member whose stored value changes) is a rename of the data and is rightly still refused.
+
+Why deferred: unlike a removed field, which the ORM ignores, a document that keeps a removed enum value is read with a value the enum does not have. Whether to plan nothing and say so, or keep refusing, needs its own decision.

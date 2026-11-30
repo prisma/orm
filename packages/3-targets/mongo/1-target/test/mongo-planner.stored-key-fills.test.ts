@@ -234,7 +234,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
     ]).toEqual([[], []]);
   });
 
-  it('refuses a fill in a time-series collection, and leaves out a collection whose control policy is not managed', () => {
+  it('plans no fill in a time-series collection, nor in a collection whose control policy is not managed', () => {
     const readings = (seed: string, address: Record<string, FieldTypeSpec>) =>
       contract(
         seed,
@@ -250,13 +250,13 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       );
 
     expect([
-      refusal(
+      fillCalls(
         plan({
           from: readings('from', {}),
           to: readings('to', { zip: STRING }),
           schema: [schemaCollection('readings', { timeseries: true })],
         }),
-      ).map(({ summary }) => summary),
+      ),
       fillCalls(
         plan({
           from: users('from', {}, { control: 'tolerated' }),
@@ -264,12 +264,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
           schema: live,
         }),
       ),
-    ]).toEqual([
-      [
-        'Cannot fill value object field "Address.zip" inside field "place" in collection "readings": it is a time-series collection',
-      ],
-      [],
-    ]);
+    ]).toEqual([[], []]);
   });
 });
 

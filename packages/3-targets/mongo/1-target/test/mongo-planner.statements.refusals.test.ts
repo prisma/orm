@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contract,
   plan,
+  planned,
   profiles,
   profilesSchema,
   refusal,
@@ -320,7 +321,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename field "Reading.value" to "Reading.reading": collection "readings" is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Keep the stored name: store the field as "value" (with @map("value") in PSL), then run this command again without this statement.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so a statement cannot move the values of a field in them. Keep the stored name: store the field as "value" (with .mongo({ field: "value" }) on the field in contract.ts), then run this command again without this statement.',
       },
     ]);
   });
@@ -331,17 +332,10 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
     ).toBe('success');
   });
 
-  it('cannot be removed, and the refusal says to keep it', () => {
+  it('is removed from the contract with nothing planned, since the collection has no validator', () => {
     expect(
-      refusal(plan({ from: readings('from', ['value']), to: readings('to', []), schema })),
-    ).toEqual([
-      {
-        kind: 'fieldRemovalRefused',
-        summary:
-          'Cannot remove field "value" from collection "readings": it is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the field cannot be removed from the documents that hold it. Keep the field in the contract, as an optional field if new documents leave it out, then run this command again.',
-      },
-    ]);
+      planned(plan({ from: readings('from', ['value']), to: readings('to', []), schema })).labels,
+    ).toEqual([]);
   });
 });
 

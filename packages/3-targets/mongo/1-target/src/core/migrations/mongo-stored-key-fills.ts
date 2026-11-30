@@ -36,7 +36,12 @@ import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
-import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
+import {
+  type ArrivalOf,
+  isTimeSeriesCollection,
+  type PlannedRewrite,
+  rewriteRefusals,
+} from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
@@ -340,6 +345,12 @@ function fillPlaces(
   const conflicts: MigrationPlannerConflict[] = [];
   for (const place of places) {
     if (input.schema.collection(place.collection) === undefined) continue;
+    if (
+      required.statement === undefined &&
+      isTimeSeriesCollection(input.schema, place.collection)
+    ) {
+      continue;
+    }
     const policy = collectionControlPolicy(input.contract, place.collection);
     if (policy !== 'managed') {
       if (required.statement !== undefined) {
