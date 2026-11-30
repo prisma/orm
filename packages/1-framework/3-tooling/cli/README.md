@@ -593,7 +593,7 @@ The printed PSL reads back as the identical contract. Where PSL has no form for 
 
 These checks compare the files the paths name, not the text of the paths: a path through a symbolic link, or one that differs only in case on a volume that ignores case (the macOS default), counts as the same file.
 
-A PSL file cannot carry the contract's default control policy. When the contract has one, the command prints a warning, names it in the JSON result (`sourceSettings.defaultControlPolicy`) and in the next step, and the config must set it on the new PSL source. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed. The facade `defineConfig` has no option for it, so build the PSL source with `prismaContract`, which comes from `@prisma/orm-family-sql` (add that package to the project's dependencies). For Postgres, with the PSL written to `prisma/contract.prisma`:
+A PSL file cannot carry the contract's default control policy. When the contract has one, the command prints a warning, names it in the JSON result (`sourceSettings.defaultControlPolicy`) and in the next step, and the config must set it on the new PSL source. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed. The facade `defineConfig` has no option for it, so build the PSL source with `prismaContract`, which comes from `@prisma/orm-family-sql`, and `postgresCreateNamespace`, which comes from `@prisma/orm-target-postgres` (add those packages to the project's dependencies). For Postgres, with the PSL written to `prisma/contract.prisma`:
 
 ```typescript
 // prisma.config.ts
@@ -606,8 +606,8 @@ import {
   postgresDriver,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
-import postgresPack from '@prisma/orm-postgres/target/pack';
-import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
+import postgresPack from '@prisma/orm-postgres/target';
+import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -797,7 +797,7 @@ Verify that the database satisfies the contract of every contract space (the app
 
 **Command:**
 ```bash
-prisma db sign [<contract> | --contract <contract>] [--db <url>] [--advance-ref <name> | --no-advance-ref] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
+prisma db sign [<contract> | --contract <contract>] [--db <url>] [--advance-ref <name> | --no-advance-ref] [--force] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 Options:
@@ -805,6 +805,7 @@ Options:
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
 - `--advance-ref <name>`: Advance the named ref of every signed space instead of `db`
 - `--no-advance-ref`: Sign without writing any ref or snapshot
+- `--force`: Sign even if the database's change policy permits only migrations. It overrides only that refusal (`MIGRATION.CHANGE_POLICY_FORBIDS`), for every space: each space's schema is still verified before its marker is written, and the policies the marker records stay as they are
 - `--config <path>`: Optional. Path to `prisma.config.ts` (defaults to `./prisma.config.ts` if present)
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)

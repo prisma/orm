@@ -38,7 +38,7 @@ export function mongoContract(schemaPath: string, options: MongoContractOptions)
       'CONTRACT.ARGUMENT_INVALID',
       `mongoContract("${schemaPath}") needs the MongoDB target pack, which the contract records.`,
       {
-        fix: "Pass { target: mongoTargetPack }, with mongoTargetPack imported from '@prisma/orm-mongo/target/pack', or name the schema in defineConfig({ contract }) from '@prisma/orm-mongo/config', which passes it for you.",
+        fix: "Pass { target: mongoTargetPack }, with mongoTargetPack the default export of '@prisma/orm-mongo/target', or name the schema in defineConfig({ contract }) from '@prisma/orm-mongo/config', which passes it for you.",
         meta: { schemaPath, reason: 'target-pack-missing' },
       },
     );

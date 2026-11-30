@@ -131,7 +131,7 @@ describe('prisma6Contract', () => {
     );
   });
 
-  it('hashes the execution section for the target the binding names', async () => {
+  it('hashes the execution section alone, whatever target the binding names', async () => {
     const timestampsSchema = join(fixturesDir, 'timestamps', 'schema.prisma');
     const binding = {
       ...prisma6MongoBinding,
@@ -145,8 +145,6 @@ describe('prisma6Contract', () => {
     expect(contract.target).toBe('mongo-other');
     expect(contract.execution?.executionHash).toBe(
       computeExecutionHash({
-        target: 'mongo-other',
-        targetFamily: 'mongo',
         execution: { mutations: { defaults: contract.execution?.mutations.defaults ?? [] } },
       }),
     );
