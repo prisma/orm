@@ -87,7 +87,7 @@ Agreed with the operator on 2026-11-25, through the stream. From the next releas
   - how a level is written on an API, a command-line flag and a config option, and what happens to the name when the API reaches GA (the design's section 5);
   - no feature flags;
   - how the levels relate to the support categories of prisma/orm#25843: that scale says where the maintainers spend effort on each database, and a level says how finished a package is. Neither decides the other.
-  - Notes on the record on extension compatibility (ADR 017, whose version matrix was never built) and on SQL fixes: no feature flag keeps the old SQL ([Versions and support](../../docs/oss/versioning.md#what-stays-compatible)).
+  - Notes on the record on extension compatibility (ADR 017, whose version matrix was never built) and on SQL lowering (ADR 016, no feature flags).
 - **Docs.**
   - `docs/oss/versioning.md` rewritten for the release number and levels.
   - The glossary gains the levels, "facade" and "platform package".

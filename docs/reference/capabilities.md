@@ -139,7 +139,7 @@ Extensions declare no capabilities, and the extension descriptor has no field fo
 
 - A capability has no maturity level of its own. It has the level of the package that publishes it ([ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)).
 - There are no feature flags. A capability that is not ready ships in a package below Generally Available, or under a name that starts with its level, such as `preview_`.
-- A capability key is immutable once published. Changing what a published key means requires a new key.
+- A capability key is immutable once published. Changing what a published key means requires a new key. The prefixes changed once, before 8.0: the release candidates wrote `sql.` and `postgres.` keys, which said whose vocabulary a key came from, not who provides it. The one-time `contract-hash-inputs` upgrade script rewrites them.
 - A supported version's list does not change within a major version, because a change would alter what every contract that spreads it requires and its profile hash. A new capability arrives in a minor release only with a new version's list on PostgreSQL.
 
 ## References
