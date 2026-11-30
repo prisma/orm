@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796073190634,
+  "lastUpdate": 1796076293847,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -464128,6 +464128,401 @@ window.BENCHMARK_DATA = {
             "name": "product search query",
             "value": 4929,
             "range": "±1.02%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "106944410+yabdelhamed@users.noreply.github.com",
+            "name": "youssef abdelhamid",
+            "username": "yabdelhamed"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "56257acc78716c0aca894b79236d126120e73232",
+          "message": "fix(adapter-libsql): report SQLite's bind parameter limit (#31129)\n\n## Problem\n\n`@prisma/adapter-libsql` doesn't implement `getConnectionInfo`, so the\nquery interpreter falls back to its hardcoded SQLite limit of 999 bind\nparameters. libSQL bundles a SQLite built with\n`MAX_VARIABLE_NUMBER=32766`, so queries the interpreter can't split into\nchunks fail with P2029 even though the database would run them fine.\n\nFor example, an `include` with a nested `orderBy` over 1,000 parent\nrows:\n\n```prisma\nmodel Clip {\n  id      Int      @id\n  markers Marker[]\n}\n\nmodel Marker {\n  id     Int   @id\n  clipId Int\n  beat   Float\n  clip   Clip  @relation(fields: [clipId], references: [id])\n}\n```\n\n```ts\nconst prisma = new PrismaClient({ adapter: new PrismaLibSql({ url: ':memory:' }) })\n// ...create 1000 clips with a marker each\nawait prisma.clip.findMany({ include: { markers: { orderBy: { beat: 'asc' } } } })\n// P2029: The query parameter limit supported by your database is exceeded.\n```\n\n#30867 fixed the same gap in `adapter-better-sqlite3` and mentioned\nlibsql has it too. This does the same for libsql.\n\n## Change\n\nWhen a connection opens, the factory runs `PRAGMA compile_options`,\nreads `MAX_VARIABLE_NUMBER` and passes it to the adapter, which reports\nit as `maxBindValues` from `getConnectionInfo`. The libSQL client is\nasync, so the read happens in `connect()` / `connectToShadowDb()` rather\nthan in the adapter constructor.\n\nIf the build doesn't report the option, or the server refuses the pragma\n(for example a remote server that restricts pragmas), `maxBindValues`\nstays `undefined` and the interpreter keeps its 999 default, so nothing\nchanges for those setups. `supportsRelationJoins: false` matches what\n`LocalExecutor` already assumes when an adapter has no\n`getConnectionInfo`.\n\n## Tests\n\n- `adapter-libsql/src/libsql.test.ts`: for both `connect()` and\n`connectToShadowDb()`, the reported limit is above 999, a query with\nexactly that many parameters succeeds and one more fails with `too many\nSQL variables`. Also covers the limit staying unset when the build\ndoesn't report it or the pragma is refused. The three tests asserting\nthe reported limit fail without the change.\n- New functional test `libsql-max-bind-values` with the query above. It\nfails with P2029 on `js_libsql` without the change and passes with it.\nIt also passes on `js_better_sqlite3` now that #30867 is in, and skips\n`js_d1` (hard limit of 100).\n- `chunking-query` and `max_bind_value` still pass on `js_libsql`.\n\nI couldn't test against a remote Turso database; if it rejects the\npragma, the adapter keeps the current behavior.\n\n\nRemote libSQL servers (Turso, sqld over HTTP or WebSocket) keep the 999\nlimit; only local databases, including embedded replicas, report their\nreal limit.\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Improved support for SQLite queries involving many values by detecting\nthe database’s available bind-variable limit. This helps large queries,\nincluding queries that load related records, succeed when the connection\nsupports the required number of variables.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\n---------\n\nSigned-off-by: joe sakkaan <ysakkaan@hotmail.com>\nSigned-off-by: willbot <w.a.madden+machine@gmail.com>\nSigned-off-by: Will Madden <madden@prisma.io>\nCo-authored-by: willbot <w.a.madden+machine@gmail.com>",
+          "timestamp": "2026-12-01T08:54:32+11:00",
+          "tree_id": "db9566eed0478b86c6bc277fcd4a3c0ec4ead32b",
+          "url": "https://github.com/prisma/orm/commit/56257acc78716c0aca894b79236d126120e73232"
+        },
+        "date": 1796076252946,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 133649,
+            "range": "±0.53%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 109713,
+            "range": "±1.00%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 59460,
+            "range": "±1.45%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 63309,
+            "range": "±2.41%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 20734,
+            "range": "±0.91%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1509268,
+            "range": "±0.56%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 134709,
+            "range": "±0.36%",
+            "unit": "ops/sec",
+            "extra": "98 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 67708,
+            "range": "±0.59%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 1002,
+            "range": "±0.61%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 2.32,
+            "range": "±17.67%",
+            "unit": "ops/sec",
+            "extra": "17 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 0.93,
+            "range": "±17.81%",
+            "unit": "ops/sec",
+            "extra": "10 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.08523750305176,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.73048210144043,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.47,
+            "range": "±13.87%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 7526,
+            "range": "±14.43%",
+            "unit": "ops/sec",
+            "extra": "92 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 5992,
+            "range": "±1.48%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 1635,
+            "range": "±1.13%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 461880,
+            "range": "±0.77%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 225136,
+            "range": "±0.68%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 157383,
+            "range": "±0.49%",
+            "unit": "ops/sec",
+            "extra": "92 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 4471,
+            "range": "±2.62%",
+            "unit": "ops/sec",
+            "extra": "74 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 5091,
+            "range": "±1.56%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 4800,
+            "range": "±2.01%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 4743,
+            "range": "±1.10%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 4710,
+            "range": "±1.42%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 5224,
+            "range": "±1.25%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 2825,
+            "range": "±1.81%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 2411,
+            "range": "±1.16%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1287,
+            "range": "±1.94%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1324,
+            "range": "±1.19%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 6923,
+            "range": "±1.34%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 3651,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 4019,
+            "range": "±0.80%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 3219,
+            "range": "±1.57%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 3670,
+            "range": "±1.42%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "count all",
+            "value": 7606,
+            "range": "±1.32%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 6450,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 6189,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 6361,
+            "range": "±1.65%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 3609,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 1765,
+            "range": "±1.56%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 4499,
+            "range": "±1.29%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 5611,
+            "range": "±1.12%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 1636,
+            "range": "±2.03%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 1575,
+            "range": "±1.79%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1062,
+            "range": "±1.46%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1362,
+            "range": "±1.27%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1367,
+            "range": "±1.14%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 2046,
+            "range": "±1.25%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 3713,
+            "range": "±1.18%",
             "unit": "ops/sec",
             "extra": "88 samples"
           }
