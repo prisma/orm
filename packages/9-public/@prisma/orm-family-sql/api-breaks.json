@@ -2030,7 +2030,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4b985c35c88e5fd0",
+    "fingerprint": "8fc5f8faf5e15bda",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. Its calls are now typed `StatementPlanningCall`, the new name of `CallWithCompanions`, whose `companions` is optional (prisma/orm#31295). Its target now has the required method `columnDependents` (prisma/orm#31295)."
   },
   {

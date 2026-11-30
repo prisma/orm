@@ -95,8 +95,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4967cfe163c4a92",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "f8b577aaf855fbb8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -104,8 +104,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4967cfe163c4a92",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "f8b577aaf855fbb8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -167,8 +167,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "12df9295adbdc7d5",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "6c7a788529ca11f8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -176,8 +176,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "12df9295adbdc7d5",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "6c7a788529ca11f8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -239,7 +239,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a4975b5ea16d865",
+    "fingerprint": "d3a822c3a3146619",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -248,7 +248,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a4975b5ea16d865",
+    "fingerprint": "d3a822c3a3146619",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -257,7 +257,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a4975b5ea16d865",
+    "fingerprint": "d3a822c3a3146619",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -284,7 +284,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2b4b4b3a83b8f73",
+    "fingerprint": "77427965502cbf11",
     "reason": "It uses ColumnDefault, MigrationOperationClass, MigrationSubject, OperationClass and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It takes an optional `label`, so a rebuild that drops a reused column says so (prisma/orm#31295)."
   },
   {
@@ -293,7 +293,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2b4b4b3a83b8f73",
+    "fingerprint": "77427965502cbf11",
     "reason": "It uses ColumnDefault, MigrationOperationClass, MigrationSubject, OperationClass and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It takes an optional `label`, so a rebuild that drops a reused column says so (prisma/orm#31295)."
   },
   {
@@ -338,8 +338,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c8e23061dc15fff9",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8e87d63732ea5e8e",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -347,8 +347,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c8e23061dc15fff9",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8e87d63732ea5e8e",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -374,8 +374,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71a1d19651307830",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "02a773c05057900d",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -383,8 +383,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71a1d19651307830",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "02a773c05057900d",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target",
@@ -437,7 +437,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28edbba5e2beaca7",
+    "fingerprint": "592bd395fe080752",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -446,7 +446,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28edbba5e2beaca7",
+    "fingerprint": "592bd395fe080752",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -455,7 +455,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0a68cbab3be78efe",
+    "fingerprint": "b5bb590943b0f731",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, MigrationSubject, OperationClass, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -464,7 +464,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d2973c06a2f511b6",
+    "fingerprint": "c781028d279eb94d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, OperationClass, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -473,7 +473,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e49ded658d9d828a",
+    "fingerprint": "d8e90436a16027db",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, OperationClass, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -482,7 +482,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e49ded658d9d828a",
+    "fingerprint": "d8e90436a16027db",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -491,7 +491,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5aa53596a1a4a262",
+    "fingerprint": "7f9eb939e45011ee",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -545,7 +545,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a4975b5ea16d865",
+    "fingerprint": "d3a822c3a3146619",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -554,7 +554,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a4975b5ea16d865",
+    "fingerprint": "d3a822c3a3146619",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -563,7 +563,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a4975b5ea16d865",
+    "fingerprint": "d3a822c3a3146619",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -608,8 +608,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4967cfe163c4a92",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "f8b577aaf855fbb8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -617,8 +617,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4967cfe163c4a92",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "f8b577aaf855fbb8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -680,8 +680,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "12df9295adbdc7d5",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "6c7a788529ca11f8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -689,8 +689,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "12df9295adbdc7d5",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "6c7a788529ca11f8",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -770,7 +770,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2b4b4b3a83b8f73",
+    "fingerprint": "77427965502cbf11",
     "reason": "It uses ColumnDefault, MigrationOperationClass, MigrationSubject, OperationClass and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It takes an optional `label`, so a rebuild that drops a reused column says so (prisma/orm#31295)."
   },
   {
@@ -779,7 +779,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f2b4b4b3a83b8f73",
+    "fingerprint": "77427965502cbf11",
     "reason": "It uses ColumnDefault, MigrationOperationClass, MigrationSubject, OperationClass and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It takes an optional `label`, so a rebuild that drops a reused column says so (prisma/orm#31295)."
   },
   {
@@ -824,8 +824,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c8e23061dc15fff9",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8e87d63732ea5e8e",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -833,8 +833,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c8e23061dc15fff9",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "8e87d63732ea5e8e",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -860,8 +860,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71a1d19651307830",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "02a773c05057900d",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -869,8 +869,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71a1d19651307830",
-    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "02a773c05057900d",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also changes in (prisma/orm#31295), which adds to the planning and schema types it uses for a removed object whose storage a new one reuses; see that pull request's API changes."
   },
   {
     "path": "./target/op-factory-call",
@@ -896,7 +896,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0a68cbab3be78efe",
+    "fingerprint": "b5bb590943b0f731",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, MigrationSubject, OperationClass, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -914,7 +914,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28edbba5e2beaca7",
+    "fingerprint": "592bd395fe080752",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -923,7 +923,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28edbba5e2beaca7",
+    "fingerprint": "592bd395fe080752",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -932,7 +932,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d2973c06a2f511b6",
+    "fingerprint": "c781028d279eb94d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, MismatchExplanation, OperationClass, ResolvedMigrationStatement, ResolvedRenameStatement, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -941,7 +941,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5aa53596a1a4a262",
+    "fingerprint": "7f9eb939e45011ee",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -950,7 +950,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e49ded658d9d828a",
+    "fingerprint": "d8e90436a16027db",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, MigrationOperationClass, MigrationSubject, MismatchExplanation, OperationClass, RowsWithoutValue.reason, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -959,7 +959,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e49ded658d9d828a",
+    "fingerprint": "d8e90436a16027db",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member. A SQLite plan may now hold a `DeleteEveryRowCall`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
@@ -1222,5 +1222,41 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "cd6683120fe5bdb9",
     "reason": "It uses OperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target",
+    "export": "RenameColumnCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8e87d63732ea5e8e",
+    "reason": "Its argument's index list now requires `unique`, so a unique index declared in the contract is created unique when the table is rebuilt; on 8.0.0-rc.25 it was created as a plain index (prisma/orm#31295)."
+  },
+  {
+    "path": "./target",
+    "export": "RenameTableCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "02a773c05057900d",
+    "reason": "Its argument's index list now requires `unique`, so a unique index declared in the contract is created unique when the table is rebuilt; on 8.0.0-rc.25 it was created as a plain index (prisma/orm#31295)."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RenameColumnCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8e87d63732ea5e8e",
+    "reason": "Its argument's index list now requires `unique`, so a unique index declared in the contract is created unique when the table is rebuilt; on 8.0.0-rc.25 it was created as a plain index (prisma/orm#31295)."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "RenameTableCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "02a773c05057900d",
+    "reason": "Its argument's index list now requires `unique`, so a unique index declared in the contract is created unique when the table is rebuilt; on 8.0.0-rc.25 it was created as a plain index (prisma/orm#31295)."
   }
 ]
