@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
       # VHS runtime dependencies: ttyd (terminal multiplexer) and a browser
       # (Chrome is pre-installed on ubuntu-latest runners).
       - name: Install ttyd

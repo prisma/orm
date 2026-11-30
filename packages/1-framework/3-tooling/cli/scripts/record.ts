@@ -498,7 +498,7 @@ function parseMaxContentY(svg: string): number {
 }
 
 function runVhs(tapePath: string): void {
-  execFileSync('vhs', [tapePath], { cwd: CLI_ROOT, stdio: 'pipe' });
+  execFileSync('vhs', [tapePath], { cwd: CLI_ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
 }
 
 // --- Record a single per-command recording (legacy mode) ---
