@@ -76,7 +76,7 @@ That is the whole list for PostgreSQL. Each other facade publishes only those of
 
 Each facade's full list is the `exports` field of its `package.json`. Where the facade's own code already owns a name, a republished entrypoint takes a qualified one: `runtime` is the facade's Postgres client and `family-runtime` is the SQL family's.
 
-The facade republishes single entrypoints, never a whole platform package, because every path it publishes is promised until the next major version. The list is what applications, generated files and the user documentation import, and no more. The general helpers (`@prisma/orm-framework/utils`), the drivers, and the parts of a control stack (the target's, adapter's and driver's `control`) stay out: an application does not need Prisma for a cast, a facade wires its own driver, and the facade's `control` gives the assembled control client. Extension packs, and tests that drive the migration planner or runner by hand, build against the platform packages.
+The facade republishes single entrypoints, never a whole platform package, because every path it publishes is promised until the next major version. The list is what applications, generated files and the user documentation import, and no more. The general helpers (`@prisma/orm-framework/utils/*`), the drivers, and the parts of a control stack (the target's, adapter's and driver's `control`) stay out: an application does not need Prisma for a cast, a facade wires its own driver, and the facade's `control` gives the assembled control client. Extension packs, and tests that drive the migration planner or runner by hand, build against the platform packages.
 
 ## Who each package is for
 
