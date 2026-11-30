@@ -26,7 +26,7 @@ export default definePrismaConfig({
         output: '../1-target/src/contract.json',
         target: postgres,
         createNamespace: postgresCreateNamespace,
-        capabilities: capabilitiesFromKeys(['sql.checkConstraint', 'sql.scalarList']),
+        requiredCapabilities: capabilitiesFromKeys(['db.checkConstraint', 'db.scalarList']),
       }),
       typesModule: '#contract-types',
     },
