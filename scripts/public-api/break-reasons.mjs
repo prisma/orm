@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const MENTION = /`(@prisma\/orm-[a-z0-9-]+(?:\/[a-z0-9][a-z0-9/_-]*[a-z0-9])?)`/g;
+const MENTION = /`(@prisma\/orm-[a-z0-9-]+(?:\/[a-z0-9](?:[a-z0-9/_-]*[a-z0-9])?)?)`/g;
 
 /** Each `<package>: <path> <export> -> <unpublished path>` the records' reasons name. */
 export function unpublishedDestinations(packages) {
