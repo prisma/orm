@@ -231,7 +231,9 @@ export abstract class PrismaLibSqlAdapterFactoryBase implements SqlMigrationAwar
 
   async #connectTo(config: LibSqlConfig): Promise<SqlDriverAdapter> {
     const client = this.createClient(config)
-    return new PrismaLibSqlAdapter(client, this.#options, await readMaxBindValues(client))
+    // A remote server's compile-time maximum is not known to be a limit it accepts per request.
+    const maxBindValues = client.protocol === 'file' ? await readMaxBindValues(client) : undefined
+    return new PrismaLibSqlAdapter(client, this.#options, maxBindValues)
   }
 
   abstract createClient(config: LibSqlConfig): StdClient
@@ -240,8 +242,7 @@ export abstract class PrismaLibSqlAdapterFactoryBase implements SqlMigrationAwar
 /**
  * SQLite's bind parameter limit is set at compile time: 999 before SQLite 3.32.0, 32766 since.
  * Read it from the database so the query interpreter doesn't fall back to the old 999 default.
- * Returns `undefined` (keeping that default) when the build doesn't report it or the server
- * refuses the pragma.
+ * Returns `undefined` (keeping that default) when the build doesn't report it or the pragma fails.
  */
 async function readMaxBindValues(client: StdClient): Promise<number | undefined> {
   let result: LibSqlResultSet

@@ -241,14 +241,24 @@ describe('getConnectionInfo', () => {
   test('leaves maxBindValues unset when the database does not report it', async () => {
     const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
     const adapter = await factory.connect()
-    expect(adapter.getConnectionInfo?.().maxBindValues).toBeUndefined()
+    expect(factory.connection.execute).toHaveBeenCalledWith('PRAGMA compile_options')
+    expect(adapter.getConnectionInfo?.()).toEqual({ maxBindValues: undefined, supportsRelationJoins: false })
   })
 
-  test('leaves maxBindValues unset when the server refuses the pragma', async () => {
+  test('leaves maxBindValues unset when the pragma fails', async () => {
     const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
     factory.connection.execute.mockRejectedValueOnce(new Error('SQL_PARSE_ERROR: pragma not allowed'))
     const adapter = await factory.connect()
-    expect(adapter.getConnectionInfo?.().maxBindValues).toBeUndefined()
+    expect(adapter.getConnectionInfo?.()).toEqual({ maxBindValues: undefined, supportsRelationJoins: false })
+  })
+
+  test.each(['http', 'ws'])('does not read the limit from a remote %s server', async (protocol) => {
+    const factory = new PrismaLibSqlAdapterFactoryMock({ url: ':memory:' })
+    factory.connection.protocol = protocol
+    factory.connection.execute.mockResolvedValue({ rows: [['MAX_VARIABLE_NUMBER=32766']] })
+    const adapter = await factory.connect()
+    expect(factory.connection.execute).not.toHaveBeenCalled()
+    expect(adapter.getConnectionInfo?.()).toEqual({ maxBindValues: undefined, supportsRelationJoins: false })
   })
 
   test('does not report relation join support', async () => {
