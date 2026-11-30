@@ -7,13 +7,15 @@
 
 ```ts
 await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
-  title: 'Draft',                                        // plain value
   slug: p.title,                                         // another column of the same codec
+  title: 'Draft',                                        // plain value
   views: fns.raw`${p.views} + 1`.returns('pg/int4@1'),   // raw SQL with a declared codec
 }));
 
 const count = await db.Post.where({ published: false }).updateAndCount((p) => ({ slug: p.title }));
 ```
+
+`slug` is assigned before `title` on purpose: MySQL and MariaDB evaluate `SET` left to right, so with `title` first, `slug` would receive `'Draft'` there.
 
 Each call sends one `UPDATE` whose `SET` holds a bound parameter for a plain value and SQL for an expression. The object form, `updateAll({ title: 'Draft' })`, compiles and behaves as before.
 
@@ -169,7 +171,7 @@ This slice writes no ADR. The project writes the ADR for the callback form at cl
 | `{ views: p.comments.count() }` | Compile error: a relation's `count()` is an order, not an expression. |
 | A relation callback (`posts: (posts) => …`) in the returned object | Compile error: `updateAll` takes scalar fields only. |
 | The discriminator field | Compile error through `WithoutDiscriminator`, and `ORM.FIELD_IMMUTABLE` at run time, as in the object form. |
-| A scalar `fns.raw` for a list column | Compiles. The accessor's types carry no list marker, so only a column copy between a list and a scalar column is rejected, through `input`. The database reports the error. |
+| A scalar `fns.raw` for a list column | Compiles. The accessor's types carry no list marker, so only a column copy between a list and a scalar column is rejected, through `input`. Postgres, the only target with list fields, refuses the statement; measured once on PGlite while the README was written: `malformed array literal: "x"`, SQLSTATE `22P02`. No committed test runs it. |
 | A value that reads a field stored in a variant's own table | Compiles, and the database refuses the statement because the variant's table is not part of the `UPDATE`. Measured on Postgres in dispatch 3: `missing FROM-clause entry for table "features"`, SQLSTATE `42P01`. The operator chose to leave this until slice 7; the README section names it. |
 | A key column set by an expression on a database without `RETURNING` | `updateAll` is refused with `ORM.CAPABILITY_MISSING` by the existing check in `statement-graph/update.ts`. One unit test covers it for the callback form. |
 | A callback result whose value has a `buildAst` method | Treated as an expression. In the object form the same value is bound as a parameter. |
