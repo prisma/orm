@@ -93,9 +93,9 @@ The two are mutually exclusive in practice — a target implements one or the ot
 
 The straightforward alternative is to fork a child process, run `node migration.ts`, and capture the output. We chose in-process import because:
 
-**Structured errors propagate as real exceptions.** A migration with unfilled placeholders throws `errorUnfilledPlaceholder` with error code `PN-MIG-2001`. In-process, that exception reaches the CLI's error envelope directly — full error code, structured metadata, stack trace. In a subprocess, the error would have to be serialized to stderr (JSON envelope or plain text), re-parsed by the parent, and reconstructed into a structured error. Any error that doesn't follow the serialization protocol is lost or degraded to a generic "subprocess failed" message.
+**Structured errors propagate as real exceptions.** A migration with unfilled placeholders throws `errorUnfilledPlaceholder` with error code `MIGRATION.UNFILLED_PLACEHOLDER`. In-process, that exception reaches the CLI's error envelope directly — full error code, structured metadata, stack trace. In a subprocess, the error would have to be serialized to stderr (JSON envelope or plain text), re-parsed by the parent, and reconstructed into a structured error. Any error that doesn't follow the serialization protocol is lost or degraded to a generic "subprocess failed" message.
 
-**No exit-code translation.** The CLI's error codes are string discriminants (`PN-MIG-2001`, `PN-MIG-1003`). A subprocess collapses them to a numeric exit code. The parent would need a mapping table or a side-channel to recover the original code.
+**No exit-code translation.** The CLI's error codes are string discriminants (`MIGRATION.UNFILLED_PLACEHOLDER`, `MIGRATION.FILE_MISSING`). A subprocess collapses them to a numeric exit code. The parent would need a mapping table or a side-channel to recover the original code.
 
 **No fork overhead.** Each emit would pay the cost of spawning a Node process, loading the TypeScript toolchain, and importing the migration's dependencies — on every `migration plan` and `migration emit` invocation. In-process, the module is loaded once into the existing process.
 
