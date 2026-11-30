@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "testModel": {
       "model": "TestModel",
@@ -83,21 +83,21 @@
     },
     "storageHash": "2c4407a737742194377f74f2cfc62729d75f38a8e66bf995948416561654cc54"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
     },
-    "sql": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
+      "distinctOn": true,
+      "forKeyShare": true,
+      "forNoKeyUpdate": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,
       "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "lateral": true,

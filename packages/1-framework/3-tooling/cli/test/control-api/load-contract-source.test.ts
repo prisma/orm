@@ -68,7 +68,7 @@ describe('loadContractSource', () => {
   });
 
   it("returns the source's contract without writing files", async () => {
-    const contract = { capabilities: {}, extensions: {} };
+    const contract = { requiredCapabilities: {}, extensions: {} };
     const config = configWithSource(join(tmpDir, 'src/prisma/contract.json'), async () => ({
       ok: true,
       value: contract,
@@ -119,7 +119,7 @@ describe('loadContractSource', () => {
       };
 
     it('returns it with the contract', async () => {
-      const contract = { capabilities: {}, extensions: {} };
+      const contract = { requiredCapabilities: {}, extensions: {} };
       const config = configWithSource(
         join(tmpDir, 'contract.json'),
         warningThen(() => ({ ok: true, value: contract })) as () => Promise<unknown>,

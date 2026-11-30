@@ -1,4 +1,8 @@
 import type { CapabilityMatrix } from '@internal/framework-components/components';
+import {
+  type CapabilityProvider,
+  isCapabilityProvider,
+} from '@internal/sql-contract/capability-providers';
 import { blindCast } from '@internal/utils/casts';
 
 type EnabledCapabilityFlags<Flags> = {
@@ -25,8 +29,15 @@ export type OverrideCapabilities<Earlier, Later> = {
       : never;
 };
 
-/** A capability as a contract's list of required capabilities names it: its namespace and its flag, such as `sql.returning`. */
-export type CapabilityKey = `${string}.${string}`;
+/** A capability as a contract's list of required capabilities names it: who is expected to provide it and its flag, such as `db.returning`. */
+export type CapabilityKey = `${CapabilityProvider}.${string}`;
+
+/** Whether `key` is a capability key: `db.` or `conn.` followed by a flag that is not empty. */
+export function isCapabilityKey(key: unknown): key is CapabilityKey {
+  if (typeof key !== 'string') return false;
+  const dot = key.indexOf('.');
+  return dot > 0 && dot < key.length - 1 && isCapabilityProvider(key.slice(0, dot));
+}
 
 type NamespaceOf<Key> = Key extends `${infer Namespace}.${string}` ? Namespace : never;
 type FlagOf<Key, Namespace extends string> = Key extends `${Namespace}.${infer Flag}`

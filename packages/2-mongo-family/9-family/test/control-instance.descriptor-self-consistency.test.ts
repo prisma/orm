@@ -41,7 +41,7 @@ function buildContract(): MongoContract<MongoStorage> {
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({}),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),

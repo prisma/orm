@@ -1,5 +1,23 @@
 [
   {
+    "path": "./control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7f4d16fb986b8dce",
+    "reason": "An extension descriptor declares no capabilities: a contract lists the capabilities it requires, each provided by the database or the connection, never by an extension."
+  },
+  {
+    "path": "./control",
+    "export": "pgvectorExtensionDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7f4d16fb986b8dce",
+    "reason": "An extension descriptor declares no capabilities: a contract lists the capabilities it requires, each provided by the database or the connection, never by an extension."
+  },
+  {
     "path": "./pack",
     "export": "default",
     "test": "value",

@@ -76,7 +76,7 @@ describe('defineConfig for MariaDB', () => {
     const { contract, contractDts } = await emitFixture('example');
     expect({
       target: contract.target,
-      capabilities: contract.capabilities,
+      capabilities: contract.requiredCapabilities,
       codecTypes:
         /^import type \{[^}]*\bCodecTypes as MariadbTypes\b[^}]*\} from '@internal\/mariadb\/contract-types';$/m.test(
           contractDts,
@@ -84,14 +84,16 @@ describe('defineConfig for MariaDB', () => {
     }).toEqual({
       target: 'mariadb',
       capabilities: {
-        sql: {
+        db: {
           defaultInInsert: true,
           enums: true,
           foreignKeys: true,
-          interactiveTransactions: true,
           jsonAgg: true,
           limit: true,
           orderBy: true,
+        },
+        conn: {
+          interactiveTransactions: true,
         },
       },
       codecTypes: true,

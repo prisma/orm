@@ -137,12 +137,12 @@ describe('verifySqlSchemaByDiff refuses a database that does not provide capabil
         summary: text,
       });
       expect(JSON.parse(JSON.stringify(result.schema.issues[0]))).toEqual({
-        path: ['capabilities'],
-        expected: { nodeKind: 'database-capabilities', id: 'capabilities' },
+        path: ['requiredCapabilities'],
+        expected: { nodeKind: 'database-capabilities', id: 'requiredCapabilities' },
         explanation: { text, cause: 'database-capabilities-not-provided', notProvided },
       });
       expect(result.schema.warnings?.issues ?? []).not.toContainEqual(
-        expect.objectContaining({ path: ['capabilities'] }),
+        expect.objectContaining({ path: ['requiredCapabilities'] }),
       );
     },
   );
@@ -176,7 +176,7 @@ describe('verifySqlSchemaByDiff refuses a database that does not provide capabil
       ok: false,
       code: VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
       summary: text,
-      schema: { issues: [expect.objectContaining({ path: ['capabilities'] })] },
+      schema: { issues: [expect.objectContaining({ path: ['requiredCapabilities'] })] },
     });
   });
 
