@@ -1,5 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { CliStructuredError } from '@internal/errors/control';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -450,7 +451,7 @@ describe('errorInstalledSpaceUnreachable', () => {
 
   it('treats a reason its own release cannot produce as a bug', () => {
     expect(() => errorInstalledSpaceUnreachable({ ...args, reason: 'movedAway' })).toThrow(
-      'An installed space is unreachable for the reason "movedAway".',
+      InvariantError,
     );
   });
 });

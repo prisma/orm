@@ -154,8 +154,8 @@ function memberProperties(name, members) {
   const found = new Map();
   for (const member of members) {
     const kinds = inlineKinds(member);
-    if (kinds === undefined || kinds.some((kind) => SENTINEL.test(kind))) continue;
-    for (const kind of kinds) {
+    if (kinds === undefined) continue;
+    for (const kind of kinds.filter((named) => !SENTINEL.test(named))) {
       for (const [property, type] of inlineProperties(member)) {
         const key = `${name}.${kind.slice(1, -1)}.${property}`;
         found.set(key, [...(found.get(key) ?? []), SENTINEL.test(type) ? '(string & {})' : type]);

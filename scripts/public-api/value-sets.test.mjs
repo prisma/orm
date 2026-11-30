@@ -156,6 +156,21 @@ describe('findValueSets', () => {
     );
   });
 
+  it('reads the properties of a named kind that shares its member with the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Mixed = { readonly kind: 'known' | '%future added value'; readonly reason: 'a' | 'b'; } | { readonly kind: 'other'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['Mixed', true],
+        ['Mixed.known.reason', false],
+      ],
+    );
+  });
+
   it('finds a union of object types written inline, and its open form with shared members', () => {
     const sets = findValueSets(
       api(
