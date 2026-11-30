@@ -203,6 +203,13 @@ function takeConsentsAnsweredWithoutAsking(
   answeredWithoutAsking: readonly AnsweredWithoutAsking[],
   statements: StatementSurface,
 ): void {
+  for (const { verb, subject } of answeredWithoutAsking) {
+    if (verb !== 'delete' && verb !== 'allow') {
+      throw new InvariantError(
+        `The run answered "${subject}" without asking, with the verb "${verb}".`,
+      );
+    }
+  }
   for (const verb of ['delete', 'allow'] as const) {
     const answered = answeredWithoutAsking.filter((entry) => entry.verb === verb);
     if (answered.length === 0 || questions.some(({ verbs }) => verbs.includes(verb))) continue;

@@ -8,12 +8,11 @@ import {
   migrationSubjectJson,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import type { ConsentVerb } from './parse-consent';
 import { type ConsentedSubject, consentDescription } from './plan-questions';
 
 /** A delete or allow statement in JSON output: the subject whose data or access it consents to. */
 export interface ConsentStatementJson {
-  readonly kind: ConsentVerb;
+  readonly kind: 'delete' | 'allow' | (string & {});
   readonly subject: MigrationSubjectJson;
 }
 
@@ -30,10 +29,15 @@ export type AppliedStatementReport =
       readonly description: string;
     }
   | {
-      readonly verb: ConsentVerb;
+      readonly verb: 'delete' | 'allow';
       readonly statement: ConsentStatementJson;
       readonly operationIndexes: readonly number[];
       /** The statement as its question named the subject, for example `delete model "Legacy"`. */
+      readonly description: string;
+    }
+  | {
+      readonly verb: '%future added value';
+      readonly operationIndexes: readonly number[];
       readonly description: string;
     };
 
