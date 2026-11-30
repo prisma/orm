@@ -290,6 +290,17 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
     expect(readFileSync(join(root, 'src/app.ts'), 'utf8')).toBe(fixture('reexport/app.ts'));
   });
 
+  it('names the control client of the database package the project depends on', () => {
+    const root = project({
+      'package.json': JSON.stringify({ devDependencies: { '@prisma/orm-sqlite': '8.0.0' } }),
+      'src/emit.ts': "import { emit } from '@prisma/orm-toolchain/emitter';\n",
+    });
+
+    const output = run(SCRIPT_PATHS[audience], root);
+    expect(output).toContain('`createSqliteControlClient()` from `@prisma/orm-sqlite/control`');
+    expect(output).not.toContain('createPostgresControlClient');
+  });
+
   it('renames a check of the old class name written in backticks', () => {
     const before = [
       "import { isInternalError } from '@prisma/orm-framework/utils/internal-error';",

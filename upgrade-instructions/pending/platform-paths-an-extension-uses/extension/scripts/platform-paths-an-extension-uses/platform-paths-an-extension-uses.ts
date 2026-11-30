@@ -109,7 +109,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
     names: {
       abortable: '@prisma/orm-framework/utils/abortable',
       and: '@prisma/orm-framework/utils/result',
-      APP_UPGRADE_GUIDES_URL: '@prisma/orm-framework/utils/upgrade-guides',
       assertDefined: '@prisma/orm-framework/utils/assertions',
       assertNever: '@prisma/orm-framework/utils/invariant-error',
       blindCast: '@prisma/orm-framework/utils/casts',
@@ -152,7 +151,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       StructuredErrorOptions: '@prisma/orm-framework/utils/structured-error',
       suppressIdleConnectionErrors: '@prisma/orm-framework/utils/suppress-idle-connection-errors',
       UnionToIntersection: '@prisma/orm-framework/utils/types',
-      UPGRADE_GUIDES_URL: '@prisma/orm-framework/utils/upgrade-guides',
       utf8ByteLength: '@prisma/orm-framework/utils/text',
       withoutTrailing: '@prisma/orm-framework/utils/text',
     },
@@ -297,13 +295,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       buildBoundContract: '@prisma/orm-family-sql/contract-ts/contract-builder',
       buildContractDefinition: '@prisma/orm-family-sql/contract-ts/contract-builder',
       buildSqlContractFromDefinition: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      capabilitiesFromKeys: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      CapabilitiesFromKeys: '@prisma/orm-family-sql/contract-ts/contract-builder',
       CapabilityContributor: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      CapabilityKey: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      capabilityKeysOf: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      CapabilityKeysOf: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      CapabilityProvider: '@prisma/orm-family-sql/contract/capability-providers',
       check: '@prisma/orm-family-sql/contract-ts/contract-builder',
       CheckNode: '@prisma/orm-family-sql/contract-ts/contract-builder',
       CodecInput: '@prisma/orm-family-sql/contract-ts/contract-builder',
@@ -339,7 +331,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       IndexNode: '@prisma/orm-family-sql/contract-ts/contract-builder',
       IndexOptionsFunction: '@prisma/orm-family-sql/contract-ts/contract-builder',
       IndexOptionsInput: '@prisma/orm-family-sql/contract-ts/contract-builder',
-      isCapabilityKey: '@prisma/orm-family-sql/contract-ts/contract-builder',
       isValueObjectMember: '@prisma/orm-family-sql/contract-ts/contract-builder',
       ManyOptions: '@prisma/orm-family-sql/contract-ts/contract-builder',
       member: '@prisma/orm-family-sql/contract-ts/contract-builder',
@@ -418,7 +409,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       convertedColumnOf: '@prisma/orm-family-sql/family/control',
       createMigrationPlan: '@prisma/orm-family-sql/family/control',
       CreateSqlMigrationPlanOptions: '@prisma/orm-family-sql/family/control',
-      createSqlOperationsReader: '@prisma/orm-family-sql/family/control',
       createSqlTextSources: '@prisma/orm-family-sql/family/control',
       DefaultMappingOptions: '@prisma/orm-family-sql/family/psl-build',
       DefaultMappingResult: '@prisma/orm-family-sql/family/psl-build',
@@ -428,7 +418,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       deriveRelationFieldName: '@prisma/orm-family-sql/family/psl-infer',
       detectDestructiveChanges: '@prisma/orm-family-sql/family/control',
       detectTableNameCaseChanges: '@prisma/orm-family-sql/family/control',
-      DocumentPlace: '@prisma/orm-family-sql/family/control',
       encodeStoredValue: '@prisma/orm-family-sql/family/control',
       EnumInfo: '@prisma/orm-family-sql/family/psl-infer',
       exactName: '@prisma/orm-family-sql/family/control',
@@ -506,7 +495,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       planValueObjectFieldRewrites: '@prisma/orm-family-sql/family/control',
       planVariantRowRewrites: '@prisma/orm-family-sql/family/control',
       pluralize: '@prisma/orm-family-sql/family/psl-infer',
-      probeUnknownKeys: '@prisma/orm-family-sql/family/control',
       PslPrinterOptions: '@prisma/orm-family-sql/family/psl-infer',
       PslTypeArgument: '@prisma/orm-family-sql/family/psl-build',
       PslTypeCall: '@prisma/orm-family-sql/family/psl-build',
@@ -545,14 +533,12 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       SchemaTables: '@prisma/orm-family-sql/family/control',
       SingleOperationCall: '@prisma/orm-family-sql/family/control',
       slotSource: '@prisma/orm-family-sql/family/control',
-      SQL_OPERATIONS_OPEN_PLACES: '@prisma/orm-family-sql/family/control',
       SqlContractSerializer: '@prisma/orm-family-sql/family/ir',
       SqlContractSerializerBase: '@prisma/orm-family-sql/family/ir',
       SqlControlAdapter: '@prisma/orm-family-sql/family/control-adapter',
       SqlControlExtensionDescriptor: '@prisma/orm-family-sql/family/control',
       SqlControlFamilyInstance: '@prisma/orm-family-sql/family/control',
       SqlControlTargetDescriptor: '@prisma/orm-family-sql/family/control',
-      SqlDatabaseCapabilitiesNotProvidedFn: '@prisma/orm-family-sql/family/control',
       SqlDefaultFunctionName: '@prisma/orm-family-sql/family/control',
       sqlDefaultFunctions: '@prisma/orm-family-sql/family/control',
       SqlDescribedContractSpace: '@prisma/orm-family-sql/family/control',
@@ -575,8 +561,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       SqlMigrationRunnerResult: '@prisma/orm-family-sql/family/control',
       SqlMigrationRunnerSuccessValue: '@prisma/orm-family-sql/family/control',
       sqlOfSlot: '@prisma/orm-family-sql/family/control',
-      SqlOperationsLocation: '@prisma/orm-family-sql/family/control',
-      SqlOperationsReader: '@prisma/orm-family-sql/family/control',
       SqlPlannerConflict: '@prisma/orm-family-sql/family/control',
       SqlPlannerConflictKind: '@prisma/orm-family-sql/family/control',
       SqlPlannerConflictLocation: '@prisma/orm-family-sql/family/control',
@@ -592,7 +576,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       SqlSchemaDiffResult: '@prisma/orm-family-sql/family/control',
       SqlSchemaVerifierBase: '@prisma/orm-family-sql/family/ir',
       SqlSlot: '@prisma/orm-family-sql/family/control',
-      SqlTargetOperationsFormat: '@prisma/orm-family-sql/family/control',
       sqlTargetTypeConstructors: '@prisma/orm-family-sql/family/pack',
       SqlTextSources: '@prisma/orm-family-sql/family/control',
       sqlTypeLookupsOf: '@prisma/orm-family-sql/family/control',
@@ -638,13 +621,11 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       unconvertedFieldOf: '@prisma/orm-family-sql/family/control',
       UnfilledValue: '@prisma/orm-family-sql/family/control',
       unknownCallNames: '@prisma/orm-family-sql/family/control',
-      UnknownKeyProbe: '@prisma/orm-family-sql/family/control',
       unmatchedColumnRename: '@prisma/orm-family-sql/family/control',
       unmatchedTableRename: '@prisma/orm-family-sql/family/control',
       UnnamedFieldFill: '@prisma/orm-family-sql/family/control',
       unnamedFieldFillOf: '@prisma/orm-family-sql/family/control',
       VariantRowRewrite: '@prisma/orm-family-sql/family/control',
-      VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED: '@prisma/orm-family-sql/family/control',
       verifySqlSchemaByDiff: '@prisma/orm-family-sql/family/diff',
       VerifySqlSchemaByDiffInput: '@prisma/orm-family-sql/family/diff',
       WorkingSchemaOrigins: '@prisma/orm-family-sql/family/control',
@@ -786,11 +767,9 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       Bit: '@prisma/orm-target-postgres/target/codec-types',
       buildBuiltinIdentityValue: null,
       buildColumnTypeSql: null,
-      buildControlTableBootstrapQueries: null,
       buildPostgresCodecDescriptorRegistry: '@prisma/orm-target-postgres/target/codec-descriptor',
       buildPostgresPlanDiff: null,
       buildSchemaLookupMap: null,
-      buildSignMarkerBootstrapQueries: null,
       CatalogColumnType: null,
       Char: '@prisma/orm-target-postgres/target/codec-types',
       checkExpression: '@prisma/orm-target-postgres/target/migration',
@@ -1059,14 +1038,12 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       policyInputFromSerialized: '@prisma/orm-target-postgres/target/types',
       policyRoleList: '@prisma/orm-target-postgres/target/rls-canonicalize',
       POSTGRES_MIN_SERVER_VERSION: '@prisma/orm-target-postgres/target/server-version-range',
-      POSTGRES_NEWEST_VERSION: '@prisma/orm-target-postgres/target/server-version-range',
       postgresAggregateDescriptors: null,
       PostgresAlterIndexRename: null,
       PostgresAlterPolicyRename: null,
       PostgresAlterSchemaRename: null,
       PostgresAlterTable: null,
       PostgresAlterTableSetSchema: null,
-      postgresCapabilitiesByVersion: '@prisma/orm-target-postgres/target/server-version',
       postgresCodec: '@prisma/orm-target-postgres/target/codec-descriptor',
       PostgresCodecDescriptor: '@prisma/orm-target-postgres/target/codec-descriptor',
       postgresCodecDescriptorRegistry: '@prisma/orm-target-postgres/target/codecs',
@@ -1139,7 +1116,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       postgresTextDataTypes: '@prisma/orm-target-postgres/target/data-types',
       PostgresTsqueryArgument: '@prisma/orm-target-postgres/target/full-text',
       PostgresUnboundSchema: '@prisma/orm-target-postgres/target/types',
-      PostgresVersion: '@prisma/orm-target-postgres/target/server-version-range',
       primaryKey: '@prisma/orm-target-postgres/target/migration',
       prisma7PostgresBinding: '@prisma/orm-target-postgres/target/prisma7-binding',
       qualifiedEnumName: '@prisma/orm-target-postgres/target/data-types',
@@ -1152,7 +1128,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       rawSql: '@prisma/orm-target-postgres/target/migration',
       RawSqlCall: null,
       readPostgresDefault: null,
-      readPostgresServerVersionNumber: '@prisma/orm-target-postgres/target/server-version',
       RemoveStoredKeyCall: null,
       RemoveStoredValueCall: null,
       RenameColumnCall: null,
@@ -1338,17 +1313,14 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       MigrationEdge: null,
       MigrationGraph: null,
       MigrationMetadata: '@prisma/orm-framework/components/control',
-      MigrationMetadataDocument: null,
       MigrationRef: null,
       MigrationRefProvenance: null,
       MigrationToolsError: null,
       NoInvariantPathExtensionSpace: null,
       NoInvariantPathStructuralEdge: null,
       parseContractRef: null,
-      parseMigrationMetadataDocument: null,
       parseMigrationRef: null,
       PathDecision: null,
-      printMigrationMetadataDocument: null,
       readContractSnapshotJson: null,
       readContractSnapshotJsonTolerant: null,
       reconstructGraph: null,
@@ -1372,13 +1344,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
   '@prisma/orm-toolchain/migration-tools/graph': { removed: true, to: null },
   '@prisma/orm-toolchain/migration-tools/metadata': {
     removed: true,
-    to: null,
-    names: {
-      MigrationMetadata: '@prisma/orm-framework/components/control',
-      MigrationMetadataDocument: null,
-      parseMigrationMetadataDocument: null,
-      printMigrationMetadataDocument: null,
-    },
+    to: '@prisma/orm-framework/components/control',
   },
   '@prisma/orm-toolchain/migration-tools/migration-graph': { removed: true, to: null },
   '@prisma/orm-toolchain/migration-tools/ref-resolution': { removed: true, to: null },
@@ -1400,16 +1366,63 @@ const SAME_MODULE: Readonly<Record<string, string>> = {
   '@prisma/orm-framework/utils/internal-error': '@prisma/orm-framework/utils/invariant-error',
 };
 
-/** Names with no published home that the control client replaces, and how. */
-const CONTROL_CLIENT_HINTS: Readonly<Record<string, string>> = {
-  emit: "give the database package's `defineConfig` the contract (a file path, or `typescriptContract(contract)` from `@prisma/orm-family-sql/contract-ts/config-types`), then pass its contract's `source`, `output` and `typesModule` to `createPostgresControlClient().emit({ contractConfig })` from `@prisma/orm-postgres/control`, whose result carries `contractJson` and `contractDts`; the guide has a complete example",
-  interpretPslDocumentToSqlContract:
-    "emit through the control client as the guide's example does, with the path of the `.prisma` file as the `contract` of `defineConfig`",
-  generateContractDts:
-    "call `renderContractDts({ contract, typesModule })` on the control client, with the parsed `contract.json` and the `typesModule` of the config's contract",
-  getEmittedArtifactPaths:
-    'the `.d.ts` is written beside the `.json`: its path is the `.json` path with the `.json` extension replaced by `.d.ts`',
-};
+/** The database packages, each with its control client and the family package whose `typescriptContract` it takes. */
+const DATABASES = {
+  postgres: { client: 'createPostgresControlClient', family: '@prisma/orm-family-sql' },
+  sqlite: { client: 'createSqliteControlClient', family: '@prisma/orm-family-sql' },
+  mysql: { client: 'createMysqlControlClient', family: '@prisma/orm-family-sql' },
+  mariadb: { client: 'createMariadbControlClient', family: '@prisma/orm-family-sql' },
+  mongo: { client: 'createMongoControlClient', family: '@prisma/orm-family-mongo' },
+} as const;
+
+export type Database = keyof typeof DATABASES;
+
+const isDatabase = (name: string): name is Database => Object.hasOwn(DATABASES, name);
+
+/** The one database package the project at `root` depends on, if it names exactly one. */
+export function databaseOf(root: string): Database | undefined {
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  } catch {
+    return undefined;
+  }
+  const found = new Set<Database>();
+  for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
+    const deps = manifest[field];
+    if (typeof deps !== 'object' || deps === null) continue;
+    for (const name of Object.keys(deps)) {
+      const database = /^@prisma\/orm-([a-z]+)$/.exec(name)?.[1];
+      if (database !== undefined && isDatabase(database)) found.add(database);
+    }
+  }
+  return found.size === 1 ? [...found][0] : undefined;
+}
+
+/** How the control client replaces a name with no published home, or `undefined` when it does not. */
+function controlClientHint(name: string, database: Database | undefined): string | undefined {
+  const family = database === undefined ? undefined : DATABASES[database].family;
+  const contractSource =
+    family === undefined
+      ? '`typescriptContract(contract)` from `@prisma/orm-family-sql/contract-ts/config-types`, or from `@prisma/orm-family-mongo/contract-ts/config-types` on MongoDB'
+      : `\`typescriptContract(contract)\` from \`${family}/contract-ts/config-types\``;
+  const client =
+    database === undefined
+      ? "your database package's control client: `createPostgresControlClient()` from `@prisma/orm-postgres/control`, or `createSqliteControlClient`, `createMysqlControlClient`, `createMariadbControlClient` or `createMongoControlClient` from that package's `control`"
+      : `\`${DATABASES[database].client}()\` from \`@prisma/orm-${database}/control\``;
+  switch (name) {
+    case 'emit':
+      return `give your database package's \`defineConfig\` the contract (a file path, or ${contractSource}), then pass its contract's \`source\`, \`output\` and \`typesModule\` to the \`emit\` of ${client}; its result carries \`contractJson\` and \`contractDts\`, and the guide has a complete example`;
+    case 'interpretPslDocumentToSqlContract':
+      return `emit through ${client}, as the guide's example does, with the path of the \`.prisma\` file as the \`contract\` of \`defineConfig\``;
+    case 'generateContractDts':
+      return `call \`renderContractDts({ contract, typesModule })\` on ${client}, with the parsed \`contract.json\` and the \`typesModule\` of the config's contract`;
+    case 'getEmittedArtifactPaths':
+      return 'the `.d.ts` is written beside the `.json`: its path is the `.json` path with the `.json` extension replaced by `.d.ts`';
+    default:
+      return undefined;
+  }
+}
 
 /** The paths that exported `InternalError` and `isInternalError`. */
 const ERROR_PATHS: ReadonlySet<string> = new Set([
@@ -1458,7 +1471,12 @@ export interface Rewritten {
 
 const DEFAULT_IMPORT = 'the default export';
 
-export function rewriteWith(ts: TypeScript, fileName: string, source: string): Rewritten {
+export function rewriteWith(
+  ts: TypeScript,
+  fileName: string,
+  source: string,
+  database?: Database,
+): Rewritten {
   const kind = /\.(tsx|jsx)$/.test(fileName)
     ? ts.ScriptKind.TSX
     : /\.(js|mjs|cjs)$/.test(fileName)
@@ -1541,7 +1559,7 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
     }
     if (lost.length > 0) left.push(`${path}: ${lost.join(', ')}, which no published path exports`);
     for (const name of lost) {
-      const hint = CONTROL_CLIENT_HINTS[name];
+      const hint = controlClientHint(name, database);
       if (hint !== undefined) left.push(`${path}: for ${name}, ${hint}`);
     }
     const quote = quoteOf(literal);
@@ -1877,10 +1895,11 @@ function main(): void {
     process.exitCode = 1;
     return;
   }
+  const database = databaseOf(root);
   const leftovers: string[] = [];
   for (const file of sourceFiles(root)) {
     const source = readFileSync(file, 'utf8');
-    const { source: rewritten, left } = rewriteWith(ts, file, source);
+    const { source: rewritten, left } = rewriteWith(ts, file, source, database);
     for (const entry of left) leftovers.push(`${relative(root, file)}: ${entry}`);
     if (rewritten === source) continue;
     writeFileSync(file, rewritten);

@@ -234,10 +234,8 @@
     "alterTypeCheck",
     "buildBuiltinIdentityValue",
     "buildColumnTypeSql",
-    "buildControlTableBootstrapQueries",
     "buildPostgresPlanDiff",
     "buildSchemaLookupMap",
-    "buildSignMarkerBootstrapQueries",
     "coalesceSubtreeIssues",
     "columnDefaultAst",
     "columnDefaultSequenceAst",
@@ -305,8 +303,6 @@
     "addConstraintAction",
     "alterColumnTypeAction",
     "alterTable",
-    "buildControlTableBootstrapQueries",
-    "buildSignMarkerBootstrapQueries",
     "columnDefaultAst",
     "columnDefaultSequenceAst",
     "columnExistsAst",
@@ -539,7 +535,6 @@
     "LIVE_MARKER_REF",
     "MigrationEdge",
     "MigrationGraph",
-    "MigrationMetadataDocument",
     "MigrationRef",
     "MigrationRefProvenance",
     "MigrationToolsError",
@@ -581,9 +576,7 @@
     "isLiveMarkerRef",
     "isReservedContractRef",
     "parseContractRef",
-    "parseMigrationMetadataDocument",
     "parseMigrationRef",
-    "printMigrationMetadataDocument",
     "readContractSnapshotJson",
     "readContractSnapshotJsonTolerant",
     "reconstructGraph",
@@ -624,11 +617,6 @@
   "@prisma/orm-toolchain/migration-tools/graph": [
     "MigrationEdge",
     "MigrationGraph"
-  ],
-  "@prisma/orm-toolchain/migration-tools/metadata": [
-    "MigrationMetadataDocument",
-    "parseMigrationMetadataDocument",
-    "printMigrationMetadataDocument"
   ],
   "@prisma/orm-toolchain/migration-tools/migration-graph": [
     "PathDecision",
