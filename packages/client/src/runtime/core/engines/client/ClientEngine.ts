@@ -487,10 +487,7 @@ export class ClientEngine implements Engine {
       placeholderValues = extractedValues
       queryInfoQuery = parameterizedQuery.query
 
-      // We do not cache `createMany` and `createManyAndReturn` queries as they are very unlikely
-      // to benefit from caching due to their high variability in parameters, which leads to a very
-      // high cache miss rate and potential cache bloat.
-      const isCacheable = query.action !== 'createMany' && query.action !== 'createManyAndReturn'
+      const isCacheable = isCacheableQuery(query)
       const cached = isCacheable ? this.#queryPlanCache?.getSingle(cacheKey) : undefined
       if (cached) {
         debug('query plan cache hit')
@@ -564,7 +561,7 @@ export class ClientEngine implements Engine {
       queryInfoQueries = parameterizedBatch.batch.map((query) => query.query)
 
       // Raw queries are not parameterized, so their values would end up in the cache key.
-      const isCacheable = !queries.some(isRawQuery)
+      const isCacheable = !queries.some(isRawQuery) && queries.every(isCacheableQuery)
       const cached = isCacheable ? this.#queryPlanCache?.getBatch(cacheKeyStr) : undefined
       if (cached) {
         debug('batch query plan cache hit')
@@ -783,6 +780,14 @@ function getErrorMessageWithLink(engine: ClientEngine, title: string, query?: st
     database: engine.config.activeProvider as any,
     query,
   })
+}
+
+// We do not cache `createMany` and `createManyAndReturn` queries as they are very unlikely
+// to benefit from caching due to their high variability in parameters, which leads to a very
+// high cache miss rate and potential cache bloat. A batch is cached as one entry, so a batch
+// that contains such a query is not cached either.
+function isCacheableQuery(query: JsonQuery): boolean {
+  return query.action !== 'createMany' && query.action !== 'createManyAndReturn'
 }
 
 function isRawQuery(query: JsonQuery): query is RawJsonQuery {
