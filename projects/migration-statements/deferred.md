@@ -825,13 +825,13 @@ Why deferred: the oracle (`SchemaOwnership` in `packages/1-framework/1-core/fram
 
 **Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951556, 2026-12-01, by reading the code; not run.
 
-`quotedTables` in `packages/3-targets/postgres/1-target/src/core/migrations/operation-subjects.ts` builds the PostgreSQL advice that says what deleting rows does to the rows of other tables, from table names alone. When `billing.entries` and `audit.entries` both reference the deleted rows, the advice names `"entries"` once. Every table whose rows the delete changes is still named; only the namespace that tells two of them apart is missing. Fix: carry the namespace in `ReferenceAtPurge` and qualify the names that collide.
+`quotedTables` in `packages/3-targets/postgres/1-target/src/core/migrations/operation-subjects.ts` builds the PostgreSQL advice that says what deleting rows does to the rows of other tables, from table names alone. When `billing.entries` and `audit.entries` both reference the deleted rows, the advice names `"entries"` once. Every table whose rows the delete changes is still named; only the namespace that tells two of them apart is missing. Fix: carry the namespace in `ReferenceAtDelete` and qualify the names that collide.
 
 Why deferred: wording of the advice; no table the delete acts on is left out.
 
-The other case this entry used to hold, a namespace rename in the same plan as a reused table, left out a cascading table entirely. It is fixed: the advice for a delete of every row now comes from the foreign keys `foreignKeysBeforePurges` finds in the schema the plan works on, with the plan's renames applied.
+The other case this entry used to hold, a namespace rename in the same plan as a reused table or a removed variant, left out a cascading table entirely. It is fixed: the advice for both a delete of every row and a removed variant's row delete now comes from the foreign keys `foreignKeysBeforePurges` finds in the schema the plan works on, with the plan's renames applied.
 
-## The row deletes and stored-value updates on `main` do not see rows that row-level security hides from the migration role
+## The row deletes and stored-value updates do not see rows that row-level security hides from the migration role
 
 **Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951587, 2026-12-01, by reading the code; the code review of round 20 (F59) widened it to these operations.
 
@@ -839,7 +839,7 @@ The other case this entry used to hold, a namespace rename in the same plan as a
 
 `deleteEveryRow`, which the storage takeovers pull request added, stops before its delete in this case: its precheck and its postcheck read `pg_catalog.row_security_active`, which reads only the catalogues and needs no privilege on the table. The same check fits each operation here.
 
-Why deferred: these operations are on `main` and were not changed by this pull request, and adding the check changes what every plan that uses them does on a database with row-level security. It belongs in its own pull request, with an apply test per operation.
+Why deferred: these operations were on `main` before the storage takeovers pull request, which did not change them, and adding the check changes what every plan that uses them does on a database with row-level security. It belongs in its own pull request, with an apply test per operation.
 
 ## A text match in a policy of an observed table can refuse a reused column's drop that nothing blocks
 

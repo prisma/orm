@@ -592,6 +592,41 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       'Deleting these rows also deletes the rows of "comments" that reference them, sets the reference to NULL in the rows of "links" that reference them and fails the delete if a row of "notes" references them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
     ]);
   });
+
+  it("names a table that the deletion of a removed variant's rows cascades into when the plan also renames the namespace", async () => {
+    const task = { Task: { table: 'tasks', fields: { type: 'type' } } };
+    const others = {
+      Comment: {
+        table: 'comments',
+        fields: { taskId: 'task_id' },
+        references: { task_id: { table: 'tasks', onDelete: 'cascade' as const } },
+      },
+      Feature: { table: 'tasks', base: 'Task', fields: {} },
+    };
+    const result = plan(
+      contractOf(
+        'from',
+        { ...task, ...others, Bug: { table: 'tasks', base: 'Task', fields: {} } },
+        'old_app',
+      ),
+      contractOf('to', { ...task, ...others }, 'new_app'),
+      [
+        {
+          kind: 'rename',
+          entity: 'namespace',
+          from: asNamespaceId('old_app'),
+          to: asNamespaceId('new_app'),
+        },
+      ],
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Rename schema "old_app" to "new_app"',
+      'Delete the rows of "tasks" that hold value "bug" in column "type"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "comments" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+    ]);
+  });
 });
 
 describe('Postgres planner, the rows of a removed variant that shares its table', () => {

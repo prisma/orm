@@ -653,7 +653,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           rowDeletions: storedRewrites.value.rowDeletions,
-          referencesAtPurges: purgeReferences.referencesAtPurges,
+          referencesAtDeletes: purgeReferences.referencesAtDeletes,
         }),
         {
           fromContract: options.fromContract,
