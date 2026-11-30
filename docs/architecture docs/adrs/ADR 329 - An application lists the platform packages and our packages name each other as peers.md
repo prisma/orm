@@ -187,7 +187,7 @@ One further benefit follows from the rules: the package manager checks the versi
 
 ## The `prisma` command-line tool
 
-The two rules cover the packages an application installs for its own code. The `prisma` command-line tool is a program, not one of those packages, and it is a separate case because it brings a copy of its own.
+The two rules cover the packages an application installs for its own code. The `prisma` command-line tool is a program, not one of those packages, and it is a separate case because it can bring a copy of its own.
 
 The tool is published from another repository. It depends on `@prisma/orm-toolchain` and `@prisma/orm-framework` at the exact versions it was released with, and runs the `prisma orm` commands from that toolchain. When the application lists the same versions, the package manager installs one copy for both. Otherwise the tool gets a copy of its own. When it runs a command it loads the application's config file. That file imports the application's facade, so the objects in it are created by the application's copies of our packages. The tool's copy then receives them. So if the tool's copy and the application's copy are two installs, two copies exchange values here.
 
@@ -246,5 +246,8 @@ Seven arrangements of dependencies were tested, as described under [Why these tw
 
 One approach in code was also tried:
 
-- **The `prisma` tool compares minor versions, and reads config values by their shape.** The tool would stop only when its toolchain and the application's packages were on different minors, and would accept config values from another copy on the same minor. One version installed twice fails as two versions do, because the framework recognises a value only by its private field, so a comparison of versions misses that case. Reading values by shape would fix that, but it would not make the files a newer toolchain writes readable by an older application.
 - **Check for a second copy when the application starts, and stop.** Prisma Composer loads a second copy of the ORM on purpose, so the check stopped applications that worked.
+
+For the `prisma` tool, one other design was considered:
+
+- **The `prisma` tool compares minor versions, and reads config values by their shape.** The tool would stop only when its toolchain and the application's packages were on different minors, and would accept config values from another copy on the same minor. One version installed twice fails as two versions do, because the framework recognises a value only by its private field, so a comparison of versions misses that case. Reading values by shape would fix that, but it would not make the files a newer toolchain writes readable by an older application.
