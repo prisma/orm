@@ -170,7 +170,7 @@ This slice writes no ADR. The project writes the ADR for the callback form at cl
 | A relation callback (`posts: (posts) => …`) in the returned object | Compile error: `updateAll` takes scalar fields only. |
 | The discriminator field | Compile error through `WithoutDiscriminator`, and `ORM.FIELD_IMMUTABLE` at run time, as in the object form. |
 | A scalar `fns.raw` for a list column | Compiles. The accessor's types carry no list marker, so only a column copy between a list and a scalar column is rejected, through `input`. The database reports the error. |
-| A value that reads a field stored in a variant's own table | Compiles, and the database reports an unknown column. The operator chose to leave this until slice 7; the README section names it. |
+| A value that reads a field stored in a variant's own table | Compiles, and the database refuses the statement because the variant's table is not part of the `UPDATE`. Measured on Postgres in dispatch 3: `missing FROM-clause entry for table "features"`, SQLSTATE `42P01`. The operator chose to leave this until slice 7; the README section names it. |
 | A key column set by an expression on a database without `RETURNING` | `updateAll` is refused with `ORM.CAPABILITY_MISSING` by the existing check in `statement-graph/update.ts`. One unit test covers it for the callback form. |
 | A callback result whose value has a `buildAst` method | Treated as an expression. In the object form the same value is bound as a parameter. |
 | A call with one explicit type argument, `updateAll<X>(…)` | Stops compiling, because the method has two type parameters. No call in this repository passes one. Named under "API changes". |
