@@ -1,0 +1,30 @@
+orm-extension-arktype-json: 6 records before, 6 after
+orm-extension-middleware-cache: 1 records before, 1 after
+orm-extension-pgvector: 4 records before, 4 after
+orm-extension-postgis: 4 records before, 4 after
+orm-extension-supabase: 18 records before, 18 after
+orm-family-mongo: 164 records before, 164 after
+  branch set reason kept, nothing traced: ./contract-ts typescriptContractFromPath (value)
+  branch set reason kept, nothing traced: ./contract-ts/config-types typescriptContractFromPath (value)
+orm-family-sql: 467 records before, 467 after
+  branch set reason kept, nothing traced: ./runtime ActivityExecuteOptions (type)
+  branch set reason kept, nothing traced: ./runtime ActivityRoute (type)
+  branch set reason kept, nothing traced: ./runtime ConnectionProvider (type)
+  branch set reason kept, nothing traced: ./runtime withTransaction (value)
+orm-framework: 781 records before, 782 after
+  new break: ./psl-parser ArgTypeKind (type) -> ArgTypeKind now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see "Sets of values" in docs/Public API Compatibility.md.
+orm-mariadb: 125 records before, 112 after
+orm-mongo: 86 records before, 79 after
+orm-mysql: 169 records before, 144 after
+orm-postgres: 183 records before, 166 after
+orm-postgres-contrib: 3 records before, 3 after
+orm-sqlite: 151 records before, 135 after
+orm-target-mariadb: 19 records before, 19 after
+  branch set reason kept, nothing traced: ./target/pack default (value)
+orm-target-mongo: 125 records before, 125 after
+orm-target-mysql: 127 records before, 127 after
+orm-target-postgres: 297 records before, 297 after
+orm-target-sqlite: 129 records before, 129 after
+orm-toolchain: 262 records before, 262 after
+  branch set reason kept, nothing traced: ./config-loader loadConfigForSections (value)
+  branch set reason kept, nothing traced: ./config-loader requireConfigSections (value)
