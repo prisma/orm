@@ -184,7 +184,8 @@ A set users receive is closed, not open, when one of these holds:
 - It is complete by its nature: no value can be added without changing what the set describes, such as the two answers to a yes-or-no question or the ways a to-one relation's nullability can contradict itself.
 - Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
 - A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214) and `ControlPolicy` (ADR 224).
-- Its values are fixed outside the release, such as SQL's sort directions, or a new value would break code users write against it today, such as a visitor with one required method per kind.
+- Its values are fixed by something outside the release, such as SQL's sort directions.
+- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application.
 
 A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
 

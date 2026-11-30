@@ -446,7 +446,7 @@ function isExternalPackage(id: string): boolean {
   return /^[@a-zA-Z]/.test(id) && !id.startsWith('@internal/');
 }
 
-/** The published name of an internal module another shell owns, which the build imports instead of bundling it. */
+/** The published name of an internal module another shell owns, which the build imports instead of bundling it. Throws `ShellConfigError` when that shell does not publish it. */
 function otherShellModule(source: string, shellName: ShellName): string | undefined {
   if (!source.startsWith('@internal/')) return undefined;
   if (publicSpecifier(source, shellName).shell === shellName) return undefined;
