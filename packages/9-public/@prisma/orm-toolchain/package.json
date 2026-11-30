@@ -14,7 +14,7 @@
     "clean": "rm -rf dist src-gen"
   },
   "dependencies": {
-    "@vercel/detect-agent": "^1.2.4",
+    "@vercel/detect-agent": "^1.2.7",
     "arktype": "catalog:",
     "c12": "^3.3.4",
     "ci-info": "^4.3.1",
