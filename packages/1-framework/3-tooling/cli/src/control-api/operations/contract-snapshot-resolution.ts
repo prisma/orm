@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { convertContractDocument } from '@internal/contract/format-version';
+import { APP_SPACE_ID } from '@internal/framework-components/control';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,
@@ -15,6 +16,7 @@ import {
 } from '@internal/migration-tools/errors';
 import { isReservedContractRef, parseContractRef } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef } from '@internal/migration-tools/refs';
+import { spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -41,7 +43,9 @@ function isEnoent(error: unknown): boolean {
 interface ResolveContractRefToSnapshotBaseOptions {
   readonly config: PrismaConfig;
   readonly migrationsDir: string;
-  /** User-supplied contract reference (hash, prefix, ref name, migration dir name, or <dir>^). */
+  /** Directory the command was invoked from, which a path in `refInput` is relative to. */
+  readonly cwd?: string;
+  /** User-supplied contract reference (hash, prefix, ref name, migration dir name or path, or <dir>^). */
   readonly refInput: string;
   /** How errors name the argument that carried `refInput`, for example `--to`. */
   readonly argument: string;
@@ -100,7 +104,19 @@ export async function resolveContractRefToSnapshot(
     const graph = loaded.value.aggregate.app.graph();
     const bundles = loaded.value.aggregate.app.packages;
     const refs = loaded.value.aggregate.app.refs;
-    const refResult = parseContractRef(options.refInput, { graph, refs });
+    const refResult = parseContractRef(options.refInput, {
+      graph,
+      refs,
+      ...ifDefined(
+        'migrationPaths',
+        options.cwd === undefined
+          ? undefined
+          : {
+              cwd: options.cwd,
+              spaceDir: spaceMigrationDirectory(options.migrationsDir, APP_SPACE_ID),
+            },
+      ),
+    });
     if (!refResult.ok) {
       return notOk(mapRefResolutionError(refResult.failure));
     }

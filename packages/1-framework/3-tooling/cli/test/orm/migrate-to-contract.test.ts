@@ -213,6 +213,22 @@ describe('migrate --to resolves the apply contract', () => {
     expect(appliedContractHash()).toBe(C1);
   });
 
+  it.each(['migrations/app/00001_init', 'migrations/app/00002_add_phone^'])(
+    'applies the contract a --to path to a migration directory names: %s',
+    async (to) => {
+      const cwd = await buildAppliedProject();
+
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--to', to, '--json'], {
+        cwd,
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(mocks.migrate).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { kind: 'hash', hash: C1 } }),
+      );
+    },
+  );
+
   it('hands the client the --to of the run, which the advice after a failure repeats', async () => {
     const cwd = await buildAppliedProject();
 

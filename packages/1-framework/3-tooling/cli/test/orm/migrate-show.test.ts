@@ -38,6 +38,22 @@ describe('migrate --show', () => {
     expect(run.presented?.data).toMatchObject({ ok: true, migrations: [] });
   });
 
+  it('resolves --from and --to given as paths to a migration directory', async () => {
+    const cwd = await buildProject();
+    const headDir = `migrations/app/20260101_100000_${C2.slice(7, 13)}`;
+
+    const run = await harness(ormConfig(cwd)).run(
+      ['db', 'migrate', '--show', '--from', `${headDir}^`, '--to', headDir, '--json'],
+      { cwd },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.data).toMatchObject({
+      ok: true,
+      migrations: [expect.objectContaining({ from: C1, to: C2 })],
+    });
+  });
+
   it('errors when no path leads from the from-state to the target', async () => {
     const cwd = await buildProject();
 

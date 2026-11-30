@@ -1262,7 +1262,7 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
     case 'not-found': {
       const fix =
         error.grammar === 'contract'
-          ? 'Provide a valid contract hash, ref name, or migration directory name.'
+          ? 'Provide a valid contract hash, ref name, or migration directory name or path.'
           : 'Provide a valid migration directory name or migration hash.';
       return new ActionableCliError(
         'MIGRATION.REF_NOT_FOUND',

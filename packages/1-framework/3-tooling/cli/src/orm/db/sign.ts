@@ -612,6 +612,7 @@ export function createDbSignCommand(
         const resolvedRef = await resolveContractRefToSnapshot({
           config: ctx.config,
           migrationsDir,
+          cwd: ctx.cwd,
           refInput: contractRef,
           argument: 'the contract argument',
           contractPathAbsolute: emitted.value.path,

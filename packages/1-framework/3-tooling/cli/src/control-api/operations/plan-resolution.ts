@@ -4,8 +4,12 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { assertHashIsGraphNode, isGraphNode } from '@internal/migration-tools/migration-graph';
-import type { ContractRef } from '@internal/migration-tools/ref-resolution';
-import { parseContractRef } from '@internal/migration-tools/ref-resolution';
+import type { ContractRef, MigrationPathContext } from '@internal/migration-tools/ref-resolution';
+import {
+  EMPTY_CONTRACT_REF,
+  isReservedContractRef,
+  parseContractRef,
+} from '@internal/migration-tools/ref-resolution';
 import type { NamedRef, Refs } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -16,6 +20,11 @@ import {
   errorSnapshotMissing,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
+import {
+  RECORDED_CONTRACT_REF_FORMS,
+  RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
 import type { CliInvocation } from '../../utils/printed-command';
 import { mapContractAtError } from './contract-at-errors';
 
@@ -55,6 +64,8 @@ export type FromResolution =
 export interface ResolveFromForPlanInput {
   readonly optionsFrom?: string | undefined;
   readonly space: AggregateContractSpace;
+  /** Where the command ran and where `space` keeps its migration directories. */
+  readonly migrationPaths?: MigrationPathContext;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
 }
@@ -277,7 +288,25 @@ export async function resolveFromForPlan(
     return resolved;
   }
 
-  const refResult = parseContractRef(optionsFrom, { graph, refs });
+  if (isReservedContractRef(optionsFrom) && optionsFrom !== EMPTY_CONTRACT_REF) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input: optionsFrom,
+          argument: '--from',
+          accepted: `a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF}`,
+          forms: RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
+          fix: `Name a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF} to plan from an empty database; \`{bin} migration list\` shows the migrations.`,
+        }),
+      ),
+    );
+  }
+
+  const refResult = parseContractRef(optionsFrom, {
+    graph,
+    refs,
+    ...ifDefined('migrationPaths', input.migrationPaths),
+  });
   if (!refResult.ok) {
     if (looksLikeFullHash(optionsFrom)) {
       if (graphIsEmpty(space)) {
@@ -306,6 +335,8 @@ export async function resolveFromForPlan(
 
 export interface ResolveToForPlanInput {
   readonly space: AggregateContractSpace;
+  /** Where the command ran and where `space` keeps its migration directories. */
+  readonly migrationPaths?: MigrationPathContext;
   /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
   readonly invocation?: CliInvocation;
 }
@@ -325,7 +356,25 @@ export async function resolveToForPlan(
   const graph = space.graph();
   const refs = space.refs;
 
-  const refResult = parseContractRef(optionsTo, { graph, refs });
+  if (isReservedContractRef(optionsTo) && optionsTo !== EMPTY_CONTRACT_REF) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input: optionsTo,
+          argument: '--to',
+          accepted: 'a contract recorded in the migrations directory',
+          forms: RECORDED_CONTRACT_REF_FORMS,
+          fix: 'Name a contract recorded in the migrations directory, or omit --to to plan to the emitted contract.',
+        }),
+      ),
+    );
+  }
+
+  const refResult = parseContractRef(optionsTo, {
+    graph,
+    refs,
+    ...ifDefined('migrationPaths', input.migrationPaths),
+  });
   if (!refResult.ok) {
     return notOk(mapRefResolutionError(refResult.failure));
   }

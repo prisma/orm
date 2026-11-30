@@ -346,6 +346,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         const resolved = await resolveContractRefToSnapshot({
           config: ctx.config,
           migrationsDir: migrationsDirFor(ctx.config),
+          cwd: ctx.cwd,
           refInput: args.flags.to,
           argument: '--to',
           fallbackToEmitted: false,

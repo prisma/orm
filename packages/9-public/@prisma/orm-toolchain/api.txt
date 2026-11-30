@@ -139,6 +139,9 @@
 (not exported) interface MigrationNewResult, readonly required property ok: true
 (not exported) interface MigrationNewResult, readonly required property summary: string
 (not exported) interface MigrationNewResult, readonly required property to: string
+(not exported) interface MigrationPathContext
+(not exported) interface MigrationPathContext, readonly required property cwd: string
+(not exported) interface MigrationPathContext, readonly required property spaceDir: string
 (not exported) interface MigrationPlanOptions
 (not exported) interface MigrationPlanOptions, readonly optional property configPath?: string
 (not exported) interface MigrationPlanOptions, readonly optional property from?: string
@@ -195,6 +198,7 @@
 (not exported) interface RefOperationOptions, readonly required property cwd: string
 (not exported) interface RefResolutionContext
 (not exported) interface RefResolutionContext, readonly optional property contractHash?: string
+(not exported) interface RefResolutionContext, readonly optional property migrationPaths?: MigrationPathContext
 (not exported) interface RefResolutionContext, readonly required property graph: MigrationGraph
 (not exported) interface RefResolutionContext, readonly required property refs: Refs
 (not exported) interface RefSetResult
@@ -204,16 +208,19 @@
 (not exported) interface RefSetResult, readonly required property ok: true
 (not exported) interface RefSetResult, readonly required property ref: string
 (not exported) interface ResolveContractRefToSnapshotBaseOptions
+(not exported) interface ResolveContractRefToSnapshotBaseOptions, readonly optional property cwd?: string
 (not exported) interface ResolveContractRefToSnapshotBaseOptions, readonly required property argument: string
 (not exported) interface ResolveContractRefToSnapshotBaseOptions, readonly required property config: PrismaConfig
 (not exported) interface ResolveContractRefToSnapshotBaseOptions, readonly required property migrationsDir: string
 (not exported) interface ResolveContractRefToSnapshotBaseOptions, readonly required property refInput: string
 (not exported) interface ResolveFromForPlanInput
 (not exported) interface ResolveFromForPlanInput, readonly optional property invocation?: CliInvocation
+(not exported) interface ResolveFromForPlanInput, readonly optional property migrationPaths?: MigrationPathContext
 (not exported) interface ResolveFromForPlanInput, readonly optional property optionsFrom?: string | undefined
 (not exported) interface ResolveFromForPlanInput, readonly required property space: AggregateContractSpace
 (not exported) interface ResolveToForPlanInput
 (not exported) interface ResolveToForPlanInput, readonly optional property invocation?: CliInvocation
+(not exported) interface ResolveToForPlanInput, readonly optional property migrationPaths?: MigrationPathContext
 (not exported) interface ResolveToForPlanInput, readonly required property space: AggregateContractSpace
 (not exported) interface SeedPhaseExtensionInput
 (not exported) interface SeedPhaseExtensionInput, readonly optional property contractSpace?: { readonly contractJson: unknown; readonly headRef: { readonly hash: string; readonly invariants: readonly string[]; }; readonly migrations: readonly DescriptorMigrationPackage[]; }

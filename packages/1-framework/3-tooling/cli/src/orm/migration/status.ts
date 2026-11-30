@@ -85,7 +85,7 @@ import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { contractPathFor, displayPath, migrationsDirFor } from './paths';
+import { appMigrationsDirFor, contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
   markerNotInHistoryFinding,
@@ -455,7 +455,12 @@ export const migrationStatusCommand = defineOrmCommand({
     }
 
     const appGraph = aggregate.app.graph();
-    const refContext = { graph: appGraph, refs, contractHash };
+    const refContext = {
+      graph: appGraph,
+      refs,
+      contractHash,
+      migrationPaths: { cwd: ctx.cwd, spaceDir: appMigrationsDirFor(ctx.config) },
+    };
 
     for (const name of [liveTarget ? undefined : to, liveOrigin ? undefined : from]) {
       if (name === undefined) continue;

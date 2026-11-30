@@ -34,7 +34,7 @@ import {
 } from '../../utils/cli-errors';
 import { resolveMigrationPaths } from '../../utils/command-helpers';
 import {
-  RECORDED_CONTRACT_REF_FORMS_WITH_PATH,
+  RECORDED_CONTRACT_REF_FORMS,
   reservedContractRefRefusal,
 } from '../../utils/contract-ref-forms';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
@@ -88,7 +88,7 @@ export async function executeRefSetCommand(
           input: contractInput,
           argument: 'the contract argument',
           accepted: 'a contract recorded in the migrations directory',
-          forms: RECORDED_CONTRACT_REF_FORMS_WITH_PATH,
+          forms: RECORDED_CONTRACT_REF_FORMS,
           fix: 'Name a contract recorded in the migrations directory; `{bin} migration list` shows the migrations.',
         }),
       ),

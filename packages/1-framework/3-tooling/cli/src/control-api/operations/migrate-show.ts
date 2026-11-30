@@ -100,10 +100,8 @@ export async function executeMigrateShowPlan(
   options: ExecuteMigrateShowPlanOptions,
 ): Promise<Result<MigrateShowPlanSuccess, CliStructuredError>> {
   const config = options.config;
-  const { configPath, migrationsDir, migrationsRelative, refsDir } = resolveMigrationPaths(
-    config,
-    options.cwd,
-  );
+  const { configPath, migrationsDir, migrationsRelative, appMigrationsDir, refsDir } =
+    resolveMigrationPaths(config, options.cwd);
 
   const dbConnection = options.db ?? config.db?.connection;
   const driver = config.driver;
@@ -148,7 +146,12 @@ export async function executeMigrateShowPlan(
   let refInvariants: readonly string[] | undefined;
   let namedRef: NamedRef | undefined;
   let targetsEmittedContract = !liveTarget;
-  const refContext = { graph: appGraph, refs: allRefs, contractHash };
+  const refContext = {
+    graph: appGraph,
+    refs: allRefs,
+    contractHash,
+    migrationPaths: { cwd: options.cwd, spaceDir: appMigrationsDir },
+  };
   if (options.to && !liveTarget) {
     const toResult = resolveContractRef(options.to, refContext);
     if (!toResult.ok) {

@@ -38,7 +38,7 @@ describe('resolveContractRefToSnapshot', () => {
   let contractPathAbsolute: string;
   let config: PrismaConfig;
 
-  async function seedBaselineMigration(): Promise<void> {
+  async function seedBaselineMigration(): Promise<string> {
     const timestamp = new Date(2026, 0, 1, 10, 0);
     const baseMetadata: Omit<MigrationMetadata, 'migrationHash'> = {
       from: null,
@@ -59,6 +59,7 @@ describe('resolveContractRefToSnapshot', () => {
       contractJson: contractJsonForHash(HASH_A),
       contractDts: 'export type Contract = unknown;\n',
     });
+    return dirName;
   }
 
   beforeEach(async () => {
@@ -283,6 +284,19 @@ describe('resolveContractRefToSnapshot', () => {
       fallbackToEmitted: true,
     });
     expect(true).toBe(true);
+  });
+
+  it('resolves a path to a migration directory, relative to cwd, to its destination contract', async () => {
+    const dirName = await seedBaselineMigration();
+    const result = await resolveContractRefToSnapshot({
+      config,
+      migrationsDir,
+      cwd: join(tempDir, 'src'),
+      refInput: `../migrations/app/${dirName}`,
+      argument: '--to',
+      fallbackToEmitted: false,
+    });
+    expect(result).toMatchObject({ ok: true, value: { hash: HASH_A, source: 'snapshot' } });
   });
 
   it('maps an unresolvable reference through the ref-resolution envelope', async () => {

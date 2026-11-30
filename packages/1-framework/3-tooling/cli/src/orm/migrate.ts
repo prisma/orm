@@ -91,7 +91,7 @@ import { prepareMigrationRun } from './db/prepare';
 import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import { dbFlag, permitPolicyChangeFlag } from './flags';
-import { displayPath, migrationsDirFor } from './migration/paths';
+import { appMigrationsDirFor, displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
 import { reportPrismaSpaceApplied } from './prisma-space-report';
 import { controlProgressReporter } from './progress';
@@ -579,6 +579,7 @@ export function createMigrateCommand(
             graph: aggregate.app.graph(),
             refs: aggregate.app.refs,
             contractHash: aggregate.app.contract().storage.storageHash,
+            migrationPaths: { cwd: ctx.cwd, spaceDir: appMigrationsDirFor(ctx.config) },
           });
       if (offlineTarget !== undefined && !offlineTarget.ok) {
         return notOk(offlineTarget.failure);

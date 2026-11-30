@@ -4,7 +4,13 @@ import {
   type RefResolutionWrongGrammar,
 } from '@internal/migration-tools/ref-resolution';
 
-const RECORDED_FORMS = ['hash', 'prefix', 'ref name', 'migration dir name', '<dir>^'] as const;
+const RECORDED_FORMS = [
+  'hash',
+  'prefix',
+  'ref name',
+  'migration dir name or path',
+  '<dir>^',
+] as const;
 
 function listForms(forms: readonly string[]): string {
   return `${forms.slice(0, -1).join(', ')}, or ${forms.at(-1)}`;
@@ -12,15 +18,6 @@ function listForms(forms: readonly string[]): string {
 
 /** The forms that name a contract recorded in the migrations directory. */
 export const RECORDED_CONTRACT_REF_FORMS = listForms(RECORDED_FORMS);
-
-/** The recorded forms, with a migration directory also given as a path. */
-export const RECORDED_CONTRACT_REF_FORMS_WITH_PATH = listForms([
-  'hash',
-  'prefix',
-  'ref name',
-  'migration dir name or path',
-  '<dir>^',
-]);
 
 /** The recorded forms plus `@empty`. */
 export const RECORDED_OR_EMPTY_CONTRACT_REF_FORMS = listForms([

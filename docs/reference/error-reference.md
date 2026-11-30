@@ -2162,7 +2162,7 @@ A warning diagnostic on a successful `db migrate` that took its connection from 
 
 ### MIGRATION.REF_NOT_FOUND
 
-A contract or migration reference does not resolve: no matching hash, ref name, or migration directory name exists in the migration graph or refs index (raised by the shared ref-resolution mapper used across CLI commands). For `migration ref set`, a path that does not name a migration directory directly inside the app space's migrations directory resolves to nothing too. Payload: `input`, `grammar`.
+A contract or migration reference does not resolve: no matching hash, ref name, or migration directory name exists in the migration graph or refs index (raised by the shared ref-resolution mapper used across CLI commands). A path that does not name a migration directory directly inside the space's migrations directory resolves to nothing too. Payload: `input`, `grammar`.
 
 ### MIGRATION.REF_NOT_RESOLVABLE
 
@@ -2186,7 +2186,7 @@ A warning diagnostic on a successful `db migrate`: the migrations applied, but t
 
 ### MIGRATION.REF_WRONG_GRAMMAR
 
-A reference parsed, but as the wrong kind for the argument position, e.g. a migration-only reference where a contract reference is required (raised by the shared ref-resolution mapper). The message and fix come from the resolver's own diagnosis. `migration ref set`, `db sign` and `db update --to` raise it for the reserved references `@contract`, `@db`, and `@empty`, which they do not accept, and `migration plan --to @empty` raises it because `@empty` is only valid as an origin; `migration plan --to empty`, the empty contract by its hash, raises it the same way. Payload: `input`, `expectedGrammar`.
+A reference parsed, but as the wrong kind for the argument position, e.g. a migration-only reference where a contract reference is required (raised by the shared ref-resolution mapper). The message and fix come from the resolver's own diagnosis. `migration ref set`, `db sign`, `db update --to` and `migration plan --to` raise it for the reserved references `@contract`, `@db`, and `@empty`, which they do not accept, and `migration plan --from` for `@contract` and `@db`; for `migration plan --to @empty` the message says that `@empty` is only valid as an origin; `migration plan --to empty`, the empty contract by its hash, raises it the same way. Payload: `input`, `expectedGrammar`.
 
 ### MIGRATION.SAME_SOURCE_AND_TARGET
 
