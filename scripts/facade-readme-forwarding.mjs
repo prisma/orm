@@ -58,7 +58,10 @@ export function withTable(readme, table, where) {
   const start = readme.indexOf(HEAD);
   if (start < 0) throw new Error(`${where} has no "Namespace | Forwards" table`);
   let end = start + HEAD.length;
-  while (readme.startsWith('|', end)) end = readme.indexOf('\n', end) + 1;
+  while (readme.startsWith('|', end)) {
+    const next = readme.indexOf('\n', end);
+    end = next < 0 ? readme.length : next + 1;
+  }
   return `${readme.slice(0, start)}${table}${readme.slice(end)}`;
 }
 

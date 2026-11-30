@@ -52,6 +52,13 @@ describe('forwardingTables', () => {
     );
   });
 
+  it('replaces a table that ends the README with no final newline', () => {
+    strictEqual(
+      withTable('# A\n\n| Namespace | Forwards |\n| --- | --- |\n| old | row |', 'TABLE\n', 'x'),
+      '# A\n\nTABLE\n',
+    );
+  });
+
   it('finds every facade README in step with its forwarded paths', async () => {
     deepStrictEqual(await staleReadmes(resolve(fileURLToPath(import.meta.url), '../..')), []);
   });
