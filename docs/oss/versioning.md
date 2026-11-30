@@ -60,7 +60,7 @@ At release 8.0:
 | What | Level at release 8.0 | Packages |
 | --- | --- | --- |
 | PostgreSQL | Generally Available | `@prisma/orm-postgres`, `@prisma/orm-target-postgres` |
-| The packages every database shares | Generally Available | `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-sql` |
+| The platform packages every database uses, and the family package for SQL databases | Generally Available | `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-sql` |
 | PostgreSQL extensions | Generally Available | `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis`, `@prisma/orm-extension-arktype-json`, `@prisma/orm-postgres-contrib` |
 | Query cache | Generally Available | `@prisma/orm-extension-middleware-cache` |
 | Better Auth integration | Generally Available | `@prisma/orm-better-auth` |
