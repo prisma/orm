@@ -157,8 +157,9 @@ describe('family instance signSpaces', () => {
         if (!connectionString) {
           throw new Error('Connection string not set');
         }
-        const validatedContract = new PostgresContractSerializer().deserializeContract(
-          createTestContract(),
+        const serializer = new PostgresContractSerializer();
+        const validatedContract = serializer.deserializeContract(
+          serializer.serializeContract(createTestContract()),
         ) as Contract<SqlStorage>;
         const driver = await postgresDriverDescriptor.create(connectionString);
         try {
