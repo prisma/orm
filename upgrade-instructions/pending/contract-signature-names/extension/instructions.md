@@ -33,7 +33,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - '@prisma/orm-[\s\S]*(?<![\w$])(?:buildSignMarkerBootstrapQueries|MARKER_LOCK_TIMEOUT_SECONDS|withMarkerReadErrorHandling|bootstrapSignMarkerQueries|VERIFY_CODE_MARKER_MISSING|databaseMarkerHashBySpace|ContractMarkerRecordLike|currentMarkerStorageHash|currentMarkerInvariants|readMarkerDiscriminated|SpaceMarkerHashConflict|parseContractMarkerRow|rethrowMarkerReadError|errorMarkerReadFailed|errorMarkerRowCorrupt|ContractMarkerRecord|contractHashAtMarker|parseMarkerRowSafely|SpaceMarkerConflict|errorMarkerMissing|MarkerCheckSection|acquireMarkerLock|ContractMarkerRow|currentMarkerHash|MarkerCheckResult|MarkerDestination|MarkerSwapFailure|markerRowsBySpace|markerSwapFailure|releaseMarkerLock|SpaceMarkerRecord|MarkerOperations|MarkerReadResult|markerInvariants|markersBySpaceId|sameMarkerHashes|holdMarkerLock|markerLocation|readAllMarkers|SpaceSignature|withMarkerLock|currentMarker|markerChanged|orphanMarkers|insertMarker|MarkerHashes|MarkerInsert|MarkerReader|markerReader|orphanMarker|updateMarker|markerCheck|markerDrift|initMarker|lockMarker|markerHash|readMarker|skipMarker|markerOps)(?![\w$])'
+        - '@prisma/orm-[\s\S]*(?<![\w$])(?:buildSignMarkerBootstrapQueries|MARKER_LOCK_TIMEOUT_SECONDS|withMarkerReadErrorHandling|bootstrapSignMarkerQueries|VERIFY_CODE_MARKER_MISSING|databaseMarkerHashBySpace|ContractMarkerRecordLike|currentMarkerStorageHash|currentMarkerInvariants|readMarkerDiscriminated|SpaceMarkerHashConflict|parseContractMarkerRow|rethrowMarkerReadError|errorMarkerReadFailed|errorMarkerRowCorrupt|ContractMarkerRecord|contractHashAtMarker|parseMarkerRowSafely|SpaceMarkerConflict|errorMarkerMissing|MarkerCheckSection|VerifyMarkerOption|acquireMarkerLock|ContractMarkerRow|currentMarkerHash|MarkerCheckResult|MarkerDestination|MarkerSwapFailure|markerRowsBySpace|markerSwapFailure|releaseMarkerLock|SpaceMarkerRecord|MarkerOperations|MarkerReadResult|markerInvariants|markersBySpaceId|sameMarkerHashes|holdMarkerLock|markerLocation|readAllMarkers|SpaceSignature|withMarkerLock|currentMarker|markerChanged|orphanMarkers|insertMarker|MarkerHashes|MarkerInsert|MarkerReader|markerReader|orphanMarker|updateMarker|verifyMarker|markerCheck|markerDrift|initMarker|lockMarker|markerHash|readMarker|skipMarker|markerOps)(?![\w$])'
         - '@prisma/orm-target-mysql/target/marker-lock'
     script: ./scripts/contract-signature-names/contract-signature-names.ts
 ---
@@ -121,7 +121,7 @@ The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
 
-The client option `verifyMarker` and its type `VerifyMarkerOption`: TODO, their new names are not settled yet; this sentence will say what they are and the script will rename them.
+The client option `verifyMarker` is now `verifyContractSignature`, and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`. The option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature. An extension that builds a client, or passes the option through, renames it; the script does so in each file that imports from an `@prisma/orm-*` package.
 
 ### Run the script
 

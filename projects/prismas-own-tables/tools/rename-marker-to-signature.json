@@ -16,7 +16,8 @@
     "marker-only": "signature-only",
     "marker-verification": "signature-verification",
     "marker-outside-graph": "signature-outside-graph",
-    "target__marker-lock": "target__signature-lock"
+    "target__marker-lock": "target__signature-lock",
+    "verify-marker": "verify-contract-signature"
   },
   "identifiers": {
     "absentMarkerReader": "absentSignatureReader",
@@ -264,6 +265,10 @@
     "upsertMarker": "upsertSignature",
     "upsertMarkerRow": "upsertSignatureRow",
     "VERIFY_CODE_MARKER_MISSING": "VERIFY_CODE_SIGNATURE_MISSING",
+    "verifyMarker": "verifyContractSignature",
+    "verifyMarkerOption": "verifyContractSignatureOption",
+    "VerifyMarkerOption": "VerifyContractSignatureOption",
+    "verifyMarkerPromise": "verifyContractSignaturePromise",
     "withMarkerLock": "withSignatureLock",
     "withMarkerReadErrorHandling": "withSignatureReadErrorHandling",
     "writeMarkerAndLedger": "writeSignatureAndLedger",
@@ -314,10 +319,11 @@
     "test/integration/test/cli-journeys/drift-marker.e2e.test.ts": "test/integration/test/cli-journeys/drift-signature.e2e.test.ts",
     "test/integration/test/cli-journeys/marker-read-errors-status-empty-migrations.e2e.test.ts": "test/integration/test/cli-journeys/signature-read-errors-status-empty-migrations.e2e.test.ts",
     "test/integration/test/marker-read-errors.e2e.test.ts": "test/integration/test/signature-read-errors.e2e.test.ts",
-    "test/integration/test/mongo/family-read-marker-per-space.test.ts": "test/integration/test/mongo/family-read-signature-per-space.test.ts"
+    "test/integration/test/mongo/family-read-marker-per-space.test.ts": "test/integration/test/mongo/family-read-signature-per-space.test.ts",
+    "test/e2e/framework/test/sqlite/runtime.verify-marker.missing-table.test.ts": "test/e2e/framework/test/sqlite/runtime.verify-contract-signature.missing-table.test.ts",
+    "test/integration/test/runtime.verify-marker.missing-table.integration.test.ts": "test/integration/test/runtime.verify-contract-signature.missing-table.integration.test.ts"
   },
   "untouchedIdentifiers": {
-    "verifyMarker, VerifyMarkerOption, verifyMarkerPromise, verifyMarkerOption": "The client option; its public name is not settled.",
     "errorMarkerRequired, errorFamilyReadMarkerSqlRequired, MARKER_REQUIRED, FAMILY_READ_MARKER_REQUIRED": "Removed by hand with their codes, not renamed.",
     "MARKER_TABLE_NAME, SQLITE_MARKER_TABLE, markerTable, markerColumns": "Name the stored SQLite and MySQL table _prisma_marker, which slice 5 replaces.",
     "RELEASE_CANDIDATE_MARKER_TABLE, releaseCandidateMarker, releaseCandidateMarkerColumns, moveMarkerRowSecurityCheck, rowSecurityHidesNoMarkerRow, raiseUnlessRowSecurityHidesNoMarkerRow": "Name the release candidates table prisma_contract.marker.",

@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildRuntime, createPlan, signatureRecord } from './signature-verification-fixture';
 
 /**
- * Pins the per-result-kind branches of `verifyMarker` in `sql-runtime.ts`: absent signature
+ * Pins the per-result-kind branches of `verifyContractSignature` in `sql-runtime.ts`: absent signature
  * (warns CONTRACT.SIGNATURE_MISSING), missing table (warns CONTRACT.SIGNATURE_MISSING), storage-hash
  * mismatch (warns CONTRACT.SIGNATURE_MISMATCH), profile-hash mismatch (warns CONTRACT.SIGNATURE_MISMATCH),
- * matching signature (silent), verifyMarker: false (reader never called), and one-shot semantics
+ * matching signature (silent), verifyContractSignature: false (reader never called), and one-shot semantics
  * (at most one log per runtime lifetime).
  *
  * A signature that cannot be read, and a logger that throws, are covered by
@@ -14,7 +14,7 @@ import { buildRuntime, createPlan, signatureRecord } from './signature-verificat
  * by `signature-vs-intercept-ordering.test.ts`.
  */
 
-describe('verifyMarker', () => {
+describe('verifyContractSignature', () => {
   it('warns with CONTRACT.SIGNATURE_MISSING when the signature is absent', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const runtime = buildRuntime({ signatureResult: { kind: 'absent' }, log });
@@ -129,14 +129,14 @@ describe('verifyMarker', () => {
     );
   });
 
-  it('skips the signature reader entirely when verifyMarker is false', async () => {
+  it('skips the signature reader entirely when verifyContractSignature is false', async () => {
     const readSignatureSpy = vi
       .fn()
       .mockResolvedValue({ kind: 'present', record: signatureRecord() });
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const runtime = buildRuntime({
       signatureResult: { kind: 'present', record: signatureRecord() },
-      verifyMarker: false,
+      verifyContractSignature: false,
       log,
       readSignatureSpy,
     });
@@ -167,7 +167,7 @@ describe('verifyMarker', () => {
 
   it('single-flights the signature read under concurrent first queries', async () => {
     // Hold the signature read open until we have N concurrent query() calls
-    // sitting at the verifyMarker gate. Without single-flight, each one would
+    // sitting at the verifyContractSignature gate. Without single-flight, each one would
     // call readSignature() and emit a log line independently.
     let releaseSignature: (result: SignatureReadResult) => void = () => {};
     const signaturePromise = new Promise<SignatureReadResult>((resolve) => {

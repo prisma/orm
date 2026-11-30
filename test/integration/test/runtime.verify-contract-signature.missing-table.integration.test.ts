@@ -18,7 +18,7 @@ const sqlContract = serializer.deserializeContract(
   serializer.serializeContract(contract),
 ) as Contract;
 
-describe('runtime verify-marker: missing signature table', {
+describe('runtime verify-contract-signature: missing signature table', {
   timeout: timeouts.databaseOperation,
 }, () => {
   let connectionString: string;

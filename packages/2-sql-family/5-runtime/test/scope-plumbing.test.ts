@@ -185,7 +185,7 @@ function createTestSetup(middleware: readonly SqlMiddleware[]) {
     stackInstance,
     context,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
 

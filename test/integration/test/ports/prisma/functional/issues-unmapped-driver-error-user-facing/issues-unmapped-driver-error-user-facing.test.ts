@@ -134,7 +134,7 @@ describe('ports/prisma/functional/issues-unmapped-driver-error-user-facing', () 
           },
         } as PortContract;
 
-        const db = postgres({ contract, url: connectionString, verifyMarker: false });
+        const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
         const runtime = await db.connect();
         try {
           const error = await db.orm.public.User.upsert({

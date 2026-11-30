@@ -100,7 +100,8 @@ export const NAMES: Readonly<Record<string, string>> = {
   SpaceMarkerRecord: 'SpaceSignatureRecord',
   SpaceSignature: 'SpaceSignOutcome',
   updateMarker: 'updateSignature',
-  // The client option verifyMarker: its new name is not settled yet. Add it here as `verifyMarker: '<new name>',`.
+  verifyMarker: 'verifyContractSignature',
+  VerifyMarkerOption: 'VerifyContractSignatureOption',
   VERIFY_CODE_MARKER_MISSING: 'VERIFY_CODE_SIGNATURE_MISSING',
   withMarkerLock: 'withSignatureLock',
   withMarkerReadErrorHandling: 'withSignatureReadErrorHandling',

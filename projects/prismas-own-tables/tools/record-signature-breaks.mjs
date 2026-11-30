@@ -249,6 +249,19 @@ function currentNames(reason) {
   return out;
 }
 
+const OPTION_WHY =
+  'The client option `verifyMarker` is `verifyContractSignature` and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`; not `verifySignature`, because beside options such as `jwtSecret` that would read as checking a cryptographic signature.';
+
+/** The sentence about the client option, for a record whose export used it. */
+function optionSentence(pkg, record, message) {
+  if (record.reason.includes('verifyContractSignature')) return undefined;
+  const text = [...oldLines(pkg, record.path, record.export), message].join('\n');
+  return /(?<![\w$])(?:verifyMarker|VerifyMarkerOption)(?![\w$])/.test(text) ||
+    record.export === 'VerifyMarkerOption'
+    ? OPTION_WHY
+    : undefined;
+}
+
 const added = [];
 const extended = [];
 for (const [pkg, records] of recordsByPackage(readFileSync(logFile, 'utf8'))) {
@@ -258,6 +271,8 @@ for (const [pkg, records] of recordsByPackage(readFileSync(logFile, 'utf8'))) {
   for (const { record, message } of records) {
     const known = index.get(`${record.path}\0${record.export}\0${record.test}`);
     if (known !== undefined) {
+      const option = optionSentence(pkg, known, message);
+      if (option !== undefined) known.reason = `${known.reason} ${option}`;
       const sentence = renameSentence(pkg, known, message);
       for (const [from, to] of REWORDED) known.reason = known.reason.split(from).join(to);
       known.reason = currentNames(known.reason);
@@ -268,6 +283,8 @@ for (const [pkg, records] of recordsByPackage(readFileSync(logFile, 'utf8'))) {
       continue;
     }
     const fresh = { ...record, reason: newReason(pkg, record, message) };
+    const option = optionSentence(pkg, fresh, message);
+    if (option !== undefined) fresh.reason = `${fresh.reason} ${option}`;
     existing.push(fresh);
     index.set(`${record.path}\0${record.export}\0${record.test}`, fresh);
     added.push(`${pkg} ${record.path} ${record.export} ${record.test}`);

@@ -56,7 +56,7 @@ it('prepares ORM predicates and pagination through the public SQLite facade with
   const db = sqlite({
     contract: contractFromJson<Contract>(contractJson),
     path,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware: [
       {
         name: 'record',

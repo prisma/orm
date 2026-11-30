@@ -34,7 +34,7 @@ async function buildHarness(log: Log): Promise<Harness> {
   const contractJson = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as unknown;
   const contract = new SqliteContractSerializer().deserializeContract(contractJson) as Contract;
 
-  const testDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-verify-marker-'));
+  const testDir = mkdtempSync(join(tmpdir(), 'prisma-sqlite-verify-contract-signature-'));
   const dbPath = join(testDir, 'test.db');
 
   // Deliberately skip `_prisma_marker` — exercises the
@@ -93,7 +93,7 @@ async function buildHarness(log: Log): Promise<Harness> {
   };
 }
 
-describe('sqlite runtime verify-marker: missing signature table', {
+describe('sqlite runtime verify-contract-signature: missing signature table', {
   timeout: timeouts.databaseOperation,
 }, () => {
   let harness: Harness | undefined;

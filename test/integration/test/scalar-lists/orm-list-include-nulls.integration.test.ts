@@ -140,7 +140,7 @@ describe.each(includeStrategies)(
           );
 
           const runtime = await createTestRuntimeFromClient(contract, client, {
-            verifyMarker: false,
+            verifyContractSignature: false,
           });
           const context = createExecutionContext({
             contract: withIncludeStrategy(contract, strategy),

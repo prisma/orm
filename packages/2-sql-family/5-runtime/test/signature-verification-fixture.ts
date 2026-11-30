@@ -154,7 +154,7 @@ type SqlTestStackInstance = ExecutionStackInstance<
 
 interface BuildRuntimeOptions {
   readonly signatureResult: SignatureReadResult;
-  readonly verifyMarker?: 'onFirstUse' | false;
+  readonly verifyContractSignature?: 'onFirstUse' | false;
   readonly log?: RuntimeLog;
   readonly driver?: SqlDriver;
   readonly readSignatureSpy?: ReturnType<typeof vi.fn>;
@@ -163,7 +163,7 @@ interface BuildRuntimeOptions {
 
 export function buildRuntime({
   signatureResult,
-  verifyMarker,
+  verifyContractSignature,
   log,
   driver,
   readSignatureSpy,
@@ -187,7 +187,7 @@ export function buildRuntime({
     stackInstance,
     context,
     driver: driver ?? createDriver(),
-    ...(verifyMarker !== undefined ? { verifyMarker } : {}),
+    ...(verifyContractSignature !== undefined ? { verifyContractSignature } : {}),
     ...(log ? { log } : {}),
     ...(middleware ? { middleware } : {}),
   });

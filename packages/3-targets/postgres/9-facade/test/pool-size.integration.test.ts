@@ -101,7 +101,7 @@ function useServer(start: () => Promise<Server>): {
       const db = postgres({
         contract,
         url: server.url,
-        verifyMarker: false,
+        verifyContractSignature: false,
         ...ifDefined('poolOptions', poolOptions),
       });
       clients.push(db);

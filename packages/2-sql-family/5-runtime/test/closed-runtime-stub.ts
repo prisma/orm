@@ -193,7 +193,7 @@ export function setup(
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, createStubAdapter()),
     driver: stub.driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(options.middleware !== undefined ? { middleware: options.middleware } : {}),
     ...(options.closeRefusal !== undefined ? { closeRefusal: options.closeRefusal } : {}),
   });

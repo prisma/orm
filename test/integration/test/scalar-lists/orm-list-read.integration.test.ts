@@ -118,7 +118,7 @@ describe('ORM scalar-list round-trip', { concurrent: false }, () => {
         const runtime = await createTestRuntimeFromClient(
           contract as FrameworkContract<SqlStorage>,
           client,
-          { verifyMarker: false },
+          { verifyContractSignature: false },
         );
 
         const context = createExecutionContext<Contract>({

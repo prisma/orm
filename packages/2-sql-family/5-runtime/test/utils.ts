@@ -133,8 +133,16 @@ type CreateTestRuntimeOptions<TContract extends Contract<SqlStorage>> = Omit<
 export function createTestRuntime<TContract extends Contract<SqlStorage>>(
   options: CreateTestRuntimeOptions<TContract>,
 ): Runtime {
-  const { stackInstance, context, driver, verifyMarker, middleware, mode, log, closeRefusal } =
-    options;
+  const {
+    stackInstance,
+    context,
+    driver,
+    verifyContractSignature,
+    middleware,
+    mode,
+    log,
+    closeRefusal,
+  } = options;
   const target = blindCast<
     TargetListDecoderContribution,
     'test stack target may contribute the runtime list-decoder hook structurally'
@@ -144,7 +152,7 @@ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
       context,
       adapter: stackInstance.adapter,
       driver,
-      ...ifDefined('verifyMarker', verifyMarker),
+      ...ifDefined('verifyContractSignature', verifyContractSignature),
       ...ifDefined('middleware', middleware),
       ...ifDefined('mode', mode),
       ...ifDefined('log', log),

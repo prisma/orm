@@ -79,7 +79,7 @@ export type {
   RuntimeTelemetryEvent,
   SignatureReader,
   TelemetryOutcome,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from '../runtime-spi';
 export type {
   ExecutionContext,

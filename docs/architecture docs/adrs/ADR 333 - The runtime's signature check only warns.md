@@ -46,7 +46,7 @@ A read that fails with a connection error is not an outcome of the check. A conn
 
 The drivers decide what is a connection error. A server that does not answer, a refused connection and a connection lost during the read are connection errors. So is a SQLite database that is busy or locked. A PostgreSQL or MySQL server that answers and refuses the sign-in, reports that the database does not exist, or has no connection to spare raises a statement error. That is a signature that cannot be read: the check warns once and is not tried again, and the user's query then fails with the server's own error.
 
-`verifyMarker: false` still skips the check.
+`verifyContractSignature: false` still skips the check.
 
 An application that passes no `log` sees these warnings on the console: the runtime's default logger passes each one to `console.warn`, which in Node writes to standard error ([ADR 340](ADR%20340%20-%20The%20client%20logs%20to%20the%20console%20when%20given%20no%20log.md)). An application that wants them elsewhere passes `log`, and one that wants none passes a logger whose methods do nothing.
 

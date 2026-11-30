@@ -15,7 +15,7 @@ export function toRuntimeOptions<TTargetId extends string>(
   options: SqlExecutionOptions<TTargetId>,
 ): RuntimeExecutionOptions {
   const copies: RuntimeExecutionCopies = {
-    verifyMarker: ifDefined('verifyMarker', options.verifyMarker),
+    verifyContractSignature: ifDefined('verifyContractSignature', options.verifyContractSignature),
     middleware: ifDefined('middleware', options.middleware),
     log: ifDefined('log', options.log),
     mode: ifDefined('mode', options.mode),

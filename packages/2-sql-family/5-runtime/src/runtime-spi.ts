@@ -2,7 +2,7 @@ import type { ExecutionPlan } from '@internal/framework-components/runtime';
 import type { SignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
 
 /**
- * Reader of the SQL contract signature. SQL runtimes call `readSignature` on the driver before their first use of the database (unless `verifyMarker` is false). The adapter owns the full signature-read flow — probing for storage, issuing the read, decoding the row — and returns a tagged result so callers can distinguish "signature storage missing", "no row for this space", and "present".
+ * Reader of the SQL contract signature. SQL runtimes call `readSignature` on the driver before their first use of the database (unless `verifyContractSignature` is false). The adapter owns the full signature-read flow — probing for storage, issuing the read, decoding the row — and returns a tagged result so callers can distinguish "signature storage missing", "no row for this space", and "present".
  */
 export interface SignatureReader {
   readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>;
@@ -38,7 +38,7 @@ export interface RuntimeFamilyAdapter<TContract = unknown> {
  * Default-on so contract drift surfaces by default — teams who never thought to enable the diagnostic
  * still see the warning when something goes wrong.
  */
-export type VerifyMarkerOption = 'onFirstUse' | false;
+export type VerifyContractSignatureOption = 'onFirstUse' | false;
 
 export type TelemetryOutcome = 'success' | 'runtime-error' | (string & {});
 

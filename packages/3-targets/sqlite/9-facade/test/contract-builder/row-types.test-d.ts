@@ -49,7 +49,7 @@ test('an enum field reads as its value set', () => {
 });
 
 test('the client returns rows with the codec output types', async () => {
-  const client = sqlite({ contract, path: ':memory:', verifyMarker: false });
+  const client = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
   const row = await client.orm.Reading.first();
   expectTypeOf(row).toEqualTypeOf<{
     id: number;

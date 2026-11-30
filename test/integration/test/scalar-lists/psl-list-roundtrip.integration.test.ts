@@ -224,7 +224,7 @@ model Reading {
 
       await withClient(database.connectionString, async (client) => {
         const runtime = await createTestRuntimeFromClient(contract, client, {
-          verifyMarker: false,
+          verifyContractSignature: false,
         });
 
         const insert = InsertAst.into(table).withRows([
@@ -315,7 +315,7 @@ model Reading {
 
       await withClient(database.connectionString, async (client) => {
         const runtime = await createTestRuntimeFromClient(contract, client, {
-          verifyMarker: false,
+          verifyContractSignature: false,
         });
 
         const insert = InsertAst.into(table).withRows([

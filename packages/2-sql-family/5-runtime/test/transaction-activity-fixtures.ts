@@ -204,7 +204,7 @@ export function createSetup(options: SetupOptions = {}) {
     stackInstance: instantiateExecutionStack(stack),
     context: createTestContext(testContract, adapter),
     driver,
-    verifyMarker: readSignature === undefined ? false : 'onFirstUse',
+    verifyContractSignature: readSignature === undefined ? false : 'onFirstUse',
     middleware: [middleware, ...(options.middleware ?? [])],
     ...(options.log ? { log: options.log } : {}),
     ...(options.mode ? { mode: options.mode } : {}),

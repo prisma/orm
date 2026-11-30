@@ -234,7 +234,7 @@ function createTestSetup(options?: {
     context,
     adapter: stackInstance.adapter,
     driver: driver as unknown as SqlDriver,
-    verifyMarker: options?.readSignature === undefined ? false : 'onFirstUse',
+    verifyContractSignature: options?.readSignature === undefined ? false : 'onFirstUse',
     middleware: options?.middleware ?? [],
     closeRefusal: options?.closeRefusal,
     ownsDriver: options?.ownsDriver,

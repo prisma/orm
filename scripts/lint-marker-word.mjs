@@ -27,12 +27,6 @@ export function occurrences(line) {
 
 const pathIn = (patterns) => (relPath) => patterns.some((pattern) => pattern.test(relPath));
 
-/**
- * The `verifyMarker` client option and the names built on it. Their public name is not settled
- * yet; the step that settles it removes this allowance.
- */
-const TEMPORARY_VERIFY_MARKER = /verifyMarker|VerifyMarker|verify-marker/;
-
 /** Tokens that name what databases store or earlier releases read. */
 const STORED_TOKENS =
   /_prisma_marker|prisma_marker_|contract\.marker|^(?:public\.)?(?:marker_view|marker_report)\b|count_markers|latest_marker|refuse_extension_marker|move-marker|^(?:MARKER_TABLE_NAME|SQLITE_MARKER_TABLE|RELEASE_CANDIDATE_MARKER_TABLE|markerTable|markerColumns|releaseCandidateMarker\w*|moveMarkerRowSecurityCheck|\w*RowSecurityHidesNoMarkerRow)$/;
@@ -500,11 +494,6 @@ const ALLOWED = [
       OTHER_MEANING_PHRASE.test(line) ||
       OTHER_MEANING_TOKENS.test(token) ||
       (OTHER_MEANING_FILES.get(relPath)?.test(token) ?? false),
-  },
-  {
-    why: 'the `verifyMarker` client option and the names built on it, whose public name is not settled yet; temporary, removed by the step that renames the option',
-    matches: (relPath, line, token) =>
-      TEMPORARY_VERIFY_MARKER.test(token) || TEMPORARY_VERIFY_MARKER.test(line),
   },
   {
     why: 'the upgrade fragment for this rename, which names every old name it rewrites, and any other unreleased upgrade fragment or script naming an old name on purpose: a renamed or removed export, error code, flag, path or `--json` field that a project still holds and the fragment rewrites. Its prose says contract signature like any live doc',

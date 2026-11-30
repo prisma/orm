@@ -638,7 +638,7 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "VerifyMarkerOption",
+      "type": "VerifyContractSignatureOption",
       "status": "input",
       "reason": "An option users pass in; adding a value never breaks them, and a catch-all member would remove the spelling check."
     },

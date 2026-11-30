@@ -431,7 +431,7 @@ export default async function supabase<
     const extRuntime = new SupabaseRuntimeImpl({
       context: extContext,
       ...sharedOptions,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     if (binding !== undefined) {

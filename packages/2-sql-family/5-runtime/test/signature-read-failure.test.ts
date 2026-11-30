@@ -11,7 +11,7 @@ import {
 } from './signature-verification-fixture';
 
 /**
- * Pins how `verifyMarker` in `sql-runtime.ts` treats a signature it cannot use: a read that reached
+ * Pins how `verifyContractSignature` in `sql-runtime.ts` treats a signature it cannot use: a read that reached
  * the database and failed, or a row that cannot be decoded, logs one warning, uses up the check
  * and lets the query run; a read that could not reach the database rejects the call with the
  * driver's own error and leaves the check for the next call. A `log.warn` that throws never

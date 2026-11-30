@@ -124,7 +124,7 @@ Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`
 
 Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`.
 
-`verifyMarker: false` turns off the contract signature check and its warnings.
+`verifyContractSignature: false` turns off the contract signature check and its warnings.
 
 `db.orm` offers `fragment` beside the models, unless a model is named `fragment`. A fragment is a reusable query step:
 

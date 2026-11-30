@@ -163,7 +163,7 @@ beforeAll(async () => {
   directory = mkdtempSync(join(tmpdir(), 'enum-round-trip-sqlite-'));
   const path = join(directory, 'test.db');
   await pushContract(path);
-  client = sqlite({ contract, path, verifyMarker: false });
+  client = sqlite({ contract, path, verifyContractSignature: false });
   await client.connect();
 });
 

@@ -114,7 +114,7 @@ import type {
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
   TelemetryOutcome,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from './runtime-spi';
 import {
   type OpenTransaction,
@@ -143,7 +143,7 @@ export type Log = RuntimeLog;
 export type CloseRefusal = 'when-idle' | 'at-once';
 
 export interface RuntimeExecutionOptions {
-  readonly verifyMarker?: VerifyMarkerOption;
+  readonly verifyContractSignature?: VerifyContractSignatureOption;
   readonly middleware?: readonly SqlMiddleware[];
   readonly mode?: RuntimeMode;
   readonly log?: Log;
@@ -219,7 +219,7 @@ export interface TransactionContext extends RuntimeQueryable {
   transaction<R>(fn: (tx: TransactionContext) => PromiseLike<R>): Promise<R>;
 }
 
-export type { RuntimeTelemetryEvent, TelemetryOutcome, VerifyMarkerOption };
+export type { RuntimeTelemetryEvent, TelemetryOutcome, VerifyContractSignatureOption };
 
 interface PendingTelemetryData {
   readonly lane: string;
@@ -306,9 +306,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   private readonly contractCodecs: ContractCodecRegistry;
   private readonly codecDescriptors: CodecDescriptorRegistry;
   private readonly sqlCtx: ActivityContextFields<SqlMiddlewareContext>;
-  private readonly verifyMarkerOption: VerifyMarkerOption;
-  // Memoises the first verifyMarker() call so concurrent first calls share one read and one log line; a read that fails counts as that call and is not retried, except that a connection error clears it so the next call reads again. `null` until the first call; pre-resolved when `verifyMarkerOption === false`.
-  private verifyMarkerPromise: Promise<void> | null;
+  private readonly verifyContractSignatureOption: VerifyContractSignatureOption;
+  // Memoises the first verifyContractSignature() call so concurrent first calls share one read and one log line; a read that fails counts as that call and is not retried, except that a connection error clears it so the next call reads again. `null` until the first call; pre-resolved when `verifyContractSignatureOption === false`.
+  private verifyContractSignaturePromise: Promise<void> | null;
   private closePromise: Promise<void> | null;
   private readonly ownsDriver: boolean;
   private readonly closeRefusal: CloseRefusal;
@@ -360,7 +360,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       context,
       adapter,
       driver,
-      verifyMarker,
+      verifyContractSignature,
       middleware,
       mode,
       log,
@@ -394,7 +394,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     warnOfCapabilitiesNotProvided(
       context.contract,
       { adapter: adapter.profile, driver },
-      { log: sqlCtx.log, ...ifDefined('verifyMarker', verifyMarker) },
+      { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
     );
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
@@ -405,10 +405,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.contractCodecs = context.contractCodecs;
     this.codecDescriptors = context.codecDescriptors;
     this.sqlCtx = sqlCtx;
-    this.verifyMarkerOption = verifyMarker ?? 'onFirstUse';
+    this.verifyContractSignatureOption = verifyContractSignature ?? 'onFirstUse';
     this.closeRefusal = closeRefusal ?? 'when-idle';
     this.codecRegistryValidated = false;
-    this.verifyMarkerPromise = this.verifyMarkerOption === false ? Promise.resolve() : null;
+    this.verifyContractSignaturePromise =
+      this.verifyContractSignatureOption === false ? Promise.resolve() : null;
     this.closePromise = null;
     this.ownsDriver = ownsDriver ?? true;
     this._pendingTelemetry = null;
@@ -881,11 +882,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   private ensureSignatureChecked(): Promise<void> {
-    this.verifyMarkerPromise ??= this.verifyMarker().catch((error: unknown) => {
-      this.verifyMarkerPromise = null;
-      throw error;
-    });
-    return this.verifyMarkerPromise;
+    this.verifyContractSignaturePromise ??= this.verifyContractSignature().catch(
+      (error: unknown) => {
+        this.verifyContractSignaturePromise = null;
+        throw error;
+      },
+    );
+    return this.verifyContractSignaturePromise;
   }
 
   // An open activity handle on the runtime is runtime work in flight until its end().
@@ -1607,7 +1610,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
   }
 
-  private async verifyMarker(): Promise<void> {
+  private async verifyContractSignature(): Promise<void> {
     const expectedStorageHash = this.contract.storage.storageHash;
     const expectedProfileHash = this.contract.profileHash ?? null;
     const expected = { storageHash: expectedStorageHash, profileHash: expectedProfileHash };

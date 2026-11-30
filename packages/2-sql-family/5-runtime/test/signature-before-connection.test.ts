@@ -33,7 +33,7 @@ class RawConnectionRuntime extends SqlRuntimeBase {
 
 type ReadSignature = (queryable: SqlQueryable) => Promise<SignatureReadResult>;
 
-function setup(options: { readSignature?: ReadSignature; verifyMarker?: false } = {}) {
+function setup(options: { readSignature?: ReadSignature; verifyContractSignature?: false } = {}) {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
   const calls: string[] = [];
   const readSignature = vi.fn<ReadSignature>(
@@ -92,7 +92,7 @@ function setup(options: { readSignature?: ReadSignature; verifyMarker?: false } 
     adapter: instantiateExecutionStack(stack).adapter,
     driver,
     log,
-    ...(options.verifyMarker === false ? { verifyMarker: false } : {}),
+    ...(options.verifyContractSignature === false ? { verifyContractSignature: false } : {}),
   });
   return { runtime, driver, readSignature, acquireConnection, connection, calls, log };
 }
@@ -180,8 +180,8 @@ describe('the contract signature check before a connection is taken', () => {
     expect(acquireConnection).toHaveBeenCalledTimes(4);
   });
 
-  it('reads nothing when verifyMarker is false', async () => {
-    const { runtime, readSignature } = setup({ verifyMarker: false });
+  it('reads nothing when verifyContractSignature is false', async () => {
+    const { runtime, readSignature } = setup({ verifyContractSignature: false });
 
     await (await runtime.connection()).release();
     await withTransaction(runtime, (tx) => tx.execute(affectedCountPlan()));

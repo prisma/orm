@@ -46,14 +46,14 @@ function notProvidedByTheConnectionMessage(missing: readonly string[]): string {
 }
 
 /**
- * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. A log that throws does not stop the caller. `verifyMarker: false`, which turns off the signature warning, turns this one off too.
+ * Warns through `options.log`, or the console when it is absent, when `providers`, a runtime's adapter and driver, do not provide a connection capability `contract` requires. A log that throws does not stop the caller. `verifyContractSignature: false`, which turns off the signature warning, turns this one off too.
  */
 export function warnOfCapabilitiesNotProvided(
   contract: Contract<SqlStorage>,
   providers: ConnectionProviders,
-  options: Pick<RuntimeExecutionOptions, 'log' | 'verifyMarker'>,
+  options: Pick<RuntimeExecutionOptions, 'log' | 'verifyContractSignature'>,
 ): void {
-  if (options.verifyMarker === false) return;
+  if (options.verifyContractSignature === false) return;
   const missing = capabilitiesNotProvided(contract, providers);
   if (missing.length === 0) return;
   runtimeLog(options.log).warn({

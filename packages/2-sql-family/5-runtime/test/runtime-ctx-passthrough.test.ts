@@ -144,7 +144,7 @@ describe('SQL middleware context surface', () => {
       stackInstance,
       context,
       driver: createDriver(),
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [probe],
     });
 

@@ -5397,7 +5397,7 @@
 ./runtime: interface RuntimeExecutionOptions, readonly optional property log?: Log_2
 ./runtime: interface RuntimeExecutionOptions, readonly optional property middleware?: readonly SqlMiddleware[]
 ./runtime: interface RuntimeExecutionOptions, readonly optional property mode?: RuntimeMode
-./runtime: interface RuntimeExecutionOptions, readonly optional property verifyMarker?: VerifyMarkerOption
+./runtime: interface RuntimeExecutionOptions, readonly optional property verifyContractSignature?: VerifyContractSignatureOption
 ./runtime: interface RuntimeFamilyAdapter, readonly required property contract: TContract
 ./runtime: interface RuntimeFamilyAdapter, readonly required property signatureReader: SignatureReader
 ./runtime: interface RuntimeFamilyAdapter, required method validatePlan(plan: ExecutionPlan, contract: TContract): void
@@ -5475,7 +5475,7 @@
 ./runtime: type SqlRuntimeDriverInstance<TTargetId extends string = string> = RuntimeDriverInstance<'sql', TTargetId> & SqlDriver<unknown>
 ./runtime: type StackProvides<TContract extends Contract<SqlStorage>, Stack extends StackDescriptors> = NoneMissing<CapabilitiesNotProvided<TContract['requiredCapabilities'], Stack['adapter']['capabilities'], Stack['driver']['capabilities']>, '', " is required by the contract but not provided by this client's connection">
 ./runtime: type TelemetryOutcome = 'runtime-error' | 'success' | (string & {})
-./runtime: type VerifyMarkerOption = 'onFirstUse' | false
+./runtime: type VerifyContractSignatureOption = 'onFirstUse' | false
 ./schema-ir/naming: const CHECK_KINDS: readonly CheckKind[]
 ./schema-ir/naming: const WIRE_NAME_PREFIX_MAX_BYTES = 54
 ./schema-ir/naming: function assertWireNamePrefixLength(prefix: string, subject: string): void

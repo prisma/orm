@@ -44,9 +44,9 @@ describe('the check that keeps the old word out', () => {
     assert.deepEqual(violationsIn('packages/1-framework/1-core/config/src/a.ts', line), []);
   });
 
-  it('allows the client option whose name is not settled yet', () => {
+  it('fails on the old name of the client option', () => {
     const line = `  verify${Word}: false,\n`;
-    assert.deepEqual(violationsIn('examples/demo/src/db.ts', line), []);
+    assert.equal(violationsIn('examples/demo/src/db.ts', line).length, 1);
   });
 
   it('allows the error reference to name the code a code was renamed from', () => {

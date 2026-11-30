@@ -83,6 +83,7 @@ const changed = [
   'docs/deploy.md',
   'package.json',
   'scripts/check.sh',
+  'src/db.ts',
   'src/deploy.ts',
   'src/extension.ts',
   'src/handle-error.ts',

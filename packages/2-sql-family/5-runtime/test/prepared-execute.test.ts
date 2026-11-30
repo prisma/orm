@@ -55,7 +55,7 @@ function setup(middleware: readonly SqlMiddleware[] = []) {
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, adapter),
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     middleware,
   });
 
@@ -198,7 +198,7 @@ describe('aborting a prepared execute', () => {
       stackInstance,
       context: createTestContext(contract, createStubAdapter()),
       driver,
-      verifyMarker: 'onFirstUse',
+      verifyContractSignature: 'onFirstUse',
     });
 
     return {
