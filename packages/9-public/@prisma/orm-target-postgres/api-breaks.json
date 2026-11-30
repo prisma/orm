@@ -122,8 +122,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66ae07f5a5f5b486",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e4d4660901d85b4c",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
     "path": "./target/migration",
@@ -131,8 +131,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66ae07f5a5f5b486",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e4d4660901d85b4c",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
     "path": "./target/migration",
@@ -140,8 +140,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66ae07f5a5f5b486",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e4d4660901d85b4c",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It gains `deleteEveryRow({ table })`, which deletes every row of a table a new model reuses (prisma/orm#31295)."
   },
   {
     "path": "./target/migration",
