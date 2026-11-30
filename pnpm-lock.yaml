@@ -72,6 +72,11 @@ overrides:
   minimatch@9.0.5: 9.0.7
   rollup: 4.59.0
 
+patchedDependencies:
+  rolldown-plugin-dts@0.27.14:
+    hash: 69718c19f1710fd4d6a4061f106dc466ac019cfe0c9f401031e97de607ad6cd0
+    path: patches/rolldown-plugin-dts@0.27.14.patch
+
 importers:
 
   .:
@@ -19795,7 +19800,7 @@ snapshots:
 
   robust-predicates@3.0.3: {}
 
-  rolldown-plugin-dts@0.27.14(rolldown@1.2.0)(typescript@5.9.3):
+  rolldown-plugin-dts@0.27.14(patch_hash=69718c19f1710fd4d6a4061f106dc466ac019cfe0c9f401031e97de607ad6cd0)(rolldown@1.2.0)(typescript@5.9.3):
     dependencies:
       dts-resolver: 3.0.0
       get-tsconfig: 5.0.0-beta.5
@@ -20343,7 +20348,7 @@ snapshots:
       obug: 2.1.4
       picomatch: 4.0.7
       rolldown: 1.2.0
-      rolldown-plugin-dts: 0.27.14(rolldown@1.2.0)(typescript@5.9.3)
+      rolldown-plugin-dts: 0.27.14(patch_hash=69718c19f1710fd4d6a4061f106dc466ac019cfe0c9f401031e97de607ad6cd0)(rolldown@1.2.0)(typescript@5.9.3)
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tree-kill: 1.2.2

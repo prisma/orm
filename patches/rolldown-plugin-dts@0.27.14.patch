@@ -1,0 +1,50 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 56fe487103a0cbb35b2657f184368111bc214ca9..7bd7a08d88d06e93d8eb5ef886b11475ef389598 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -754,9 +754,10 @@ async function collectExportInfo(context, node, id, info) {
+ 			info.exports.set(nameOf(node.exported), node.exportKind === "type");
+ 			return;
+ 		}
++		const resolved = await context.resolve(node.source.value, id);
+ 		info.exportAlls.push({
+-			source: await resolveExportSource(context, node.source, id),
+-			rawSource: node.source.value,
++			source: resolved && !resolved.external ? resolved.id : void 0,
++			rawSource: resolved?.external ? resolved.id : node.source.value,
+ 			typeOnly: node.exportKind === "type"
+ 		});
+ 	}
+@@ -772,16 +773,26 @@ function collectChunkExportInfo(chunk, moduleExportsMap) {
+ 	const roots = chunk.facadeModuleId && moduleExportsMap.has(chunk.facadeModuleId) ? [chunk.facadeModuleId] : chunk.moduleIds;
+ 	const mergedExports = /* @__PURE__ */ new Map();
+ 	const typeOnlyExportAllSources = /* @__PURE__ */ new Set();
++	const valueExportAllSources = /* @__PURE__ */ new Set();
++	const visited = /* @__PURE__ */ new Set();
++	const visitExportAlls = (moduleId, typeOnly) => {
++		const key = `${typeOnly}:${moduleId}`;
++		if (visited.has(key)) return;
++		visited.add(key);
++		const moduleExports = moduleExportsMap.get(moduleId);
++		if (!moduleExports) return;
++		for (const exportAll of moduleExports.exportAlls) {
++			const exportAllTypeOnly = typeOnly || exportAll.typeOnly;
++			if (exportAll.source) visitExportAlls(exportAll.source, exportAllTypeOnly);
++			else (exportAllTypeOnly ? typeOnlyExportAllSources : valueExportAllSources).add(exportAll.rawSource);
++		}
++	};
+ 	for (const root of roots) {
+ 		const exports = exportsByModule.get(root);
+ 		if (exports) for (const [name, typeOnly] of exports) setExportTypeOnly(mergedExports, name, typeOnly);
+-		const moduleExports = moduleExportsMap.get(root);
+-		if (!moduleExports) continue;
+-		for (const exportAll of moduleExports.exportAlls) {
+-			if (!exportAll.typeOnly || exportAll.source) continue;
+-			typeOnlyExportAllSources.add(exportAll.rawSource);
+-		}
++		visitExportAlls(root, false);
+ 	}
++	for (const source of valueExportAllSources) typeOnlyExportAllSources.delete(source);
+ 	const typeOnlyNames = /* @__PURE__ */ new Set();
+ 	for (const [name, typeOnly] of mergedExports) if (typeOnly) typeOnlyNames.add(name);
+ 	return {
