@@ -1111,10 +1111,22 @@ export function backfillOfDefaultedField(
 function operationsOutsideStatementPlanner(
   statement: ResolvedMigrationStatement,
 ): StatementOperations {
-  if (statement.kind === 'rename') return plannedAt([]);
-  if (statement.kind === '%future added value') {
-    throw new InternalError(`A migration statement has the kind "${statement.kind}".`);
+  switch (statement.kind) {
+    case 'rename':
+      return plannedAt([]);
+    case 'backfill':
+    case 'convert':
+      return operationsOfDataStatement(statement);
+    default: {
+      const later: '%future added value' = statement.kind;
+      throw new InternalError(`A migration statement has the kind "${later}".`);
+    }
   }
+}
+
+function operationsOfDataStatement(
+  statement: Extract<ResolvedMigrationStatement, { readonly kind: 'backfill' | 'convert' }>,
+): StatementOperations {
   switch (statement.entity) {
     case 'field':
       return plannedAt([]);
