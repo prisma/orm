@@ -10,11 +10,11 @@ A PostgreSQL application lists this package beside `@prisma/orm-postgres`. The d
 
 | Namespace | Surface |
 | --- | --- |
-| `/target` | target descriptor: DDL planner, codecs, migration rendering, control |
-| `/adapter` | Postgres adapter: column types, operation types, runtime wiring |
+| `/target/*` | target descriptor: codecs, migration rendering, control |
+| `/adapter/*` | Postgres adapter: column types, runtime wiring, control |
 | `/driver` | `pg`-based driver: control and runtime |
 
-A bare namespace import (e.g. `@prisma/orm-target-postgres/adapter`) aggregates that layer's full surface; deeper paths select individual modules. An application imports the runtime entries (`/target/runtime`, `/adapter/runtime`, `/driver/runtime`), not the bare namespaces, because each aggregate includes the control-plane entries.
+The bare `/driver` namespace aggregates that layer's published modules; `/target` and `/adapter` publish only their modules. An application imports the runtime entries (`/target/runtime`, `/adapter/runtime`, `/driver/runtime`), not `/driver`, because the aggregate includes the control-plane entries.
 
 `pg` and `@types/pg` are peer dependencies: the driver is the application's, so a `pg.Pool` the application creates and the `pg` types this package declares come from one copy. It supports `pg` 8.22.0 and later within major version 8.
 

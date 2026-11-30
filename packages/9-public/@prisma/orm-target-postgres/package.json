@@ -53,7 +53,6 @@
     }
   },
   "exports": {
-    "./adapter": "./dist/adapter.mjs",
     "./adapter/adapter": "./dist/adapter__adapter.mjs",
     "./adapter/column-types": "./dist/adapter__column-types.mjs",
     "./adapter/control": "./dist/adapter__control.mjs",
@@ -62,7 +61,6 @@
     "./driver/capabilities": "./dist/driver__capabilities.mjs",
     "./driver/control": "./dist/driver__control.mjs",
     "./driver/runtime": "./dist/driver__runtime.mjs",
-    "./target": "./dist/target.mjs",
     "./target/codec-descriptor": "./dist/target__codec-descriptor.mjs",
     "./target/codec-ids": "./dist/target__codec-ids.mjs",
     "./target/codec-types": "./dist/target__codec-types.mjs",

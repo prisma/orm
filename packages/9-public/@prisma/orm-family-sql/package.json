@@ -53,7 +53,6 @@
     }
   },
   "exports": {
-    "./builder": "./dist/builder.mjs",
     "./builder/runtime": "./dist/builder__runtime.mjs",
     "./builder/types": "./dist/builder__types.mjs",
     "./contract": "./dist/contract.mjs",
@@ -76,14 +75,11 @@
     "./contract/types": "./dist/contract__types.mjs",
     "./contract/value-set-derivation-hook": "./dist/contract__value-set-derivation-hook.mjs",
     "./contract-prisma7/provider": "./dist/contract-prisma7__provider.mjs",
-    "./contract-psl": "./dist/contract-psl.mjs",
     "./contract-psl/map-names": "./dist/contract-psl__map-names.mjs",
     "./contract-psl/provider": "./dist/contract-psl__provider.mjs",
-    "./contract-ts": "./dist/contract-ts.mjs",
     "./contract-ts/config-types": "./dist/contract-ts__config-types.mjs",
     "./contract-ts/contract-builder": "./dist/contract-ts__contract-builder.mjs",
     "./errors": "./dist/errors.mjs",
-    "./family": "./dist/family.mjs",
     "./family/control": "./dist/family__control.mjs",
     "./family/control-adapter": "./dist/family__control-adapter.mjs",
     "./family/diff": "./dist/family__diff.mjs",
@@ -108,7 +104,6 @@
     "./relational-core/query-lane-context": "./dist/relational-core__query-lane-context.mjs",
     "./relational-core/types": "./dist/relational-core__types.mjs",
     "./runtime": "./dist/runtime.mjs",
-    "./schema-ir": "./dist/schema-ir.mjs",
     "./schema-ir/naming": "./dist/schema-ir__naming.mjs",
     "./schema-ir/types": "./dist/schema-ir__types.mjs",
     "./package.json": "./package.json"

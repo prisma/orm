@@ -121,12 +121,7 @@ describe('publicShells', () => {
     };
 
     expect(published('packages/9-public/@prisma/orm-family-sql', /contract-(psl|prisma7)/)).toEqual(
-      [
-        './contract-prisma7/provider',
-        './contract-psl',
-        './contract-psl/map-names',
-        './contract-psl/provider',
-      ],
+      ['./contract-prisma7/provider', './contract-psl/map-names', './contract-psl/provider'],
     );
     expect(published('packages/9-public/@prisma/orm-target-postgres', /prisma7/)).toEqual([
       './target/prisma7-binding',
@@ -333,8 +328,19 @@ describe('publicShells', () => {
   // projects/reduce-exported-apis/audit.md lists who imported each one.
   it('publishes from no GA platform package a path the audit removes', () => {
     const removed: Record<string, readonly string[]> = {
-      '@prisma/orm-framework': ['contract/resolve-domain-model', 'psl-parser/tokenizer'],
+      '@prisma/orm-framework': [
+        'contract/resolve-domain-model',
+        'psl-parser/tokenizer',
+        'target-package-config',
+        'type-implementations',
+        'utils',
+      ],
       '@prisma/orm-family-sql': [
+        'builder',
+        'contract-psl',
+        'contract-ts',
+        'family',
+        'schema-ir',
         'contract-emitter',
         'contract-psl/attribute-specs',
         'contract-psl/default-table-name',
@@ -347,6 +353,8 @@ describe('publicShells', () => {
         'relational-core/middleware',
       ],
       '@prisma/orm-target-postgres': [
+        'adapter',
+        'target',
         'adapter/capabilities',
         'adapter/sql-renderer',
         'adapter/types',
@@ -372,6 +380,8 @@ describe('publicShells', () => {
         'target/schema-ir-annotations',
       ],
       '@prisma/orm-toolchain': [
+        'cli-telemetry',
+        'emitter',
         'cli/control-api/testing',
         'cli/init-output',
         'cli-telemetry/sender',

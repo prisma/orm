@@ -58,9 +58,10 @@ export interface ShellPackageMapping {
    */
   readonly subpaths?: readonly string[];
   /**
-   * Listed subpaths whose names stay out of the package's aggregate: wiring
-   * that other published packages of ours import by its own path, which users
-   * have no reason to reach through the package-level name.
+   * Listed subpaths whose names stay out of the package's aggregate, because
+   * re-exporting them there would add names to a path the last release
+   * published. Each is wiring that other published packages of ours import by
+   * its own path.
    */
   readonly outsideAggregate?: readonly string[];
   /**
@@ -264,13 +265,36 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'validate-once',
             'validate-storage',
           ],
-          // The families and the toolchain read and convert stored files with it.
+          // Wiring the families and the toolchain use to read stored files. It was
+          // contract/internal/format-version, which the aggregate left out, so re-exporting
+          // it now would add its names to @prisma/orm-framework/contract.
           outsideAggregate: ['stored-format'],
         },
         {
           dir: 'packages/1-framework/0-foundation/utils',
           name: '@internal/utils',
           entry: 'utils',
+          subpaths: [
+            'abortable',
+            'array-equal',
+            'assertions',
+            'canonical-stringify',
+            'casts',
+            'defined',
+            'guards',
+            'hash-content',
+            'invariant-error',
+            'json',
+            'promise',
+            'redact-db-url',
+            'result',
+            'simplify-deep',
+            'structured-error',
+            'suppress-idle-connection-errors',
+            'text',
+            'types',
+            'upgrade-guides',
+          ],
         },
         { dir: 'packages/1-framework/1-core/config', name: '@internal/config', entry: 'config' },
         { dir: 'packages/1-framework/1-core/errors', name: '@internal/errors', entry: 'errors' },
@@ -310,11 +334,22 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-targets/0-shared/type-implementations',
           name: '@internal/type-implementations',
           entry: 'type-implementations',
+          subpaths: [
+            'boolean',
+            'date',
+            'decimal',
+            'duration',
+            'json',
+            'now',
+            'temporal',
+            'temporal-text',
+          ],
         },
         {
           dir: 'packages/3-targets/0-shared/target-package-config',
           name: '@internal/target-package-config',
           entry: 'target-package-config',
+          subpaths: ['type-declarations'],
         },
       ],
     },
@@ -340,9 +375,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/3-tooling/cli-telemetry',
           name: '@internal/cli-telemetry',
           entry: 'cli-telemetry',
-          subpaths: ['.'],
-          // The commands start the sender as a separate process and find it through
-          // the toolchain's `#cli-telemetry-sender` import.
+          // Only the commands of this package use the telemetry client, and they start
+          // the sender as a separate process through the `#cli-telemetry-sender` import.
+          subpaths: [],
           privateEntries: ['sender'],
         },
         {
@@ -354,7 +389,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/3-tooling/emitter',
           name: '@internal/emitter',
           entry: 'emitter',
-          subpaths: ['.', 'domain-type-generation'],
+          subpaths: ['domain-type-generation'],
         },
         // Bundled, not published. Editors reach the language server by
         // spawning the CLI's `lsp` command and talking to it over stdio,
@@ -439,6 +474,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/1-core/schema-ir',
           name: '@internal/sql-schema-ir',
           entry: 'schema-ir',
+          subpaths: ['naming', 'types'],
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-prisma7',
@@ -450,12 +486,13 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/2-authoring/contract-psl',
           name: '@internal/sql-contract-psl',
           entry: 'contract-psl',
-          subpaths: ['.', 'map-names', 'provider'],
+          subpaths: ['map-names', 'provider'],
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-ts',
           name: '@internal/sql-contract-ts',
           entry: 'contract-ts',
+          subpaths: ['config-types', 'contract-builder'],
         },
         // Bundled, not published: the family's control descriptor is the one
         // importer, and it lives in this shell.
@@ -487,9 +524,26 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/4-lanes/sql-builder',
           name: '@internal/sql-builder',
           entry: 'builder',
+          subpaths: ['runtime', 'types'],
         },
         { dir: 'packages/2-sql-family/5-runtime', name: '@internal/sql-runtime', entry: 'runtime' },
-        { dir: 'packages/2-sql-family/9-family', name: '@internal/family-sql', entry: 'family' },
+        {
+          dir: 'packages/2-sql-family/9-family',
+          name: '@internal/family-sql',
+          entry: 'family',
+          subpaths: [
+            'control',
+            'control-adapter',
+            'diff',
+            'ir',
+            'migration',
+            'pack',
+            'psl-build',
+            'psl-infer',
+            'runtime',
+            'verify',
+          ],
+        },
         // Platform code despite its `3-extensions/` directory: both SQL
         // facades depend on it, and one module may live in only one
         // published package, so it cannot be duplicated into each facade.
@@ -597,7 +651,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/target-postgres',
           entry: 'target',
           subpaths: [
-            '.',
             'codec-descriptor',
             'codec-ids',
             'codec-types',
@@ -623,7 +676,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-targets/postgres/2-adapter',
           name: '@internal/adapter-postgres',
           entry: 'adapter',
-          subpaths: ['.', 'adapter', 'column-types', 'control', 'runtime'],
+          subpaths: ['adapter', 'column-types', 'control', 'runtime'],
         },
         {
           dir: 'packages/3-targets/postgres/3-driver',

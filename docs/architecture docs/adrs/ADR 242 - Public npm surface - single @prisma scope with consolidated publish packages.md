@@ -43,7 +43,7 @@ Every published package lives under the single `@prisma` scope. Every other work
 | `@prisma/orm-framework` | target-agnostic runtime: contract, components, authoring surface |
 | `@prisma/orm-toolchain` | dev/build tooling: CLI (carries the bin), emitter, config-loader, language server, telemetry, vite plugin |
 | `@prisma/orm-family-sql`, `@prisma/orm-family-mongo` | family domains |
-| `@prisma/orm-target-postgres`, `orm-target-sqlite`, `orm-target-mysql`, `orm-target-mariadb`, `orm-target-mongo` | target packages, each exposing `/target`, `/adapter`, `/driver` entrypoints; `orm-target-mariadb` publishes only MariaDB's own packages and depends on `orm-target-mysql` for the MySQL packages it extends |
+| `@prisma/orm-target-postgres`, `orm-target-sqlite`, `orm-target-mysql`, `orm-target-mariadb`, `orm-target-mongo` | target packages, each exposing entrypoints under `/target`, `/adapter` and `/driver`; `orm-target-mariadb` publishes only MariaDB's own packages and depends on `orm-target-mysql` for the MySQL packages it extends |
 
 ## What an application depends on
 
@@ -108,7 +108,7 @@ const stack = createSqlExecutionStack({
 })
 ```
 
-An application imports the runtime entries, as here, and not the `/target`, `/adapter` or `/driver` aggregates, because each aggregate re-exports every published entry of its namespace, the control-plane entries included.
+An application imports the runtime entries, as here, and not the `/driver` aggregate, because an aggregate re-exports every published entry of its namespace, the control-plane entries included.
 
 Because the application already declares the platform packages the facade was built on, the decomposed install keeps exactly that combination, minus the part being replaced. (Every package has the same release number, such as `8.3`, and its own version within that release; see [ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).)
 
@@ -129,7 +129,7 @@ So `@prisma/orm-family-sql` is a shell whose entrypoints map 1:1 onto the intern
 | `packages/1-framework/2-authoring/psl-parser` | `@prisma/orm-framework/psl-parser` |
 | `packages/2-sql-family/1-core/contract` | `@prisma/orm-family-sql/contract` |
 | `packages/2-sql-family/5-runtime` | `@prisma/orm-family-sql/runtime` |
-| `packages/3-targets/postgres/2-adapter` | `@prisma/orm-target-postgres/adapter` |
+| `packages/3-targets/postgres/2-adapter` | `@prisma/orm-target-postgres/adapter/*` |
 | `packages/3-targets/postgres/3-driver` | `@prisma/orm-target-postgres/driver` |
 | `packages/1-framework/3-tooling/cli` | `@prisma/orm-toolchain/cli` |
 
@@ -139,7 +139,7 @@ A facade's republished entrypoints are the same rule applied twice: `@prisma/orm
 
 Internal packages keep their granularity — they remain the unit of code organization and of dependency-direction guardrails. The published shells are an outer skin, not a reorganization of the source tree.
 
-A platform package publishes only the entrypoints someone outside it needs, because every published path and name is promised until the next major version. `packages/0-shared/publish-surface/src/shells.ts` lists them for each internal package that has others, such as the planner modules of the PostgreSQL target. An unlisted module is still bundled, and the other internal packages of the same published package import it by its workspace name, but no path publishes it, and the shell build fails if a published declaration or another published package refers to it. An internal package with no root module gets a package-level path, such as `@prisma/orm-target-postgres/target`, that re-exports its published entrypoints and nothing else, so it promises no name that a single entrypoint does not. An entrypoint that our own packages import as wiring, such as `@prisma/orm-framework/contract/stored-format`, which reads every kind of stored file, is published under its own path and left out of that re-export, because users have no reason to reach it through the package-level name. `projects/reduce-exported-apis/audit.md` gives the reason for each path a GA package keeps.
+A platform package publishes only the entrypoints someone outside it needs, because every published path and name is promised until the next major version. `packages/0-shared/publish-surface/src/shells.ts` lists them for each internal package that has others, such as the planner modules of the PostgreSQL target. An unlisted module is still bundled, and the other internal packages of the same published package import it by its workspace name, but no path publishes it, and the shell build fails if a published declaration or another published package refers to it. An internal package with no root module can get a package-level path, such as `@prisma/orm-framework/contract`, that re-exports its published entrypoints and nothing else, so it promises no name that a single entrypoint does not. The path is published only when someone outside the package imports it, like any other: `@prisma/orm-target-postgres/target` and `/adapter` are not, because everything they re-exported is on an entrypoint of its own. An entrypoint is left out of the package-level path when re-exporting it there would add names the last release did not publish on that path: `@prisma/orm-framework/contract/stored-format`, wiring our own packages use to read every kind of stored file, is the one such case. `projects/reduce-exported-apis/audit.md` gives the reason for each path a GA package keeps.
 
 The consolidation boundaries follow the domain directories, and the dependency graph guarantees they compose acyclically: framework ← families ← targets ← facades, extensions on top, tooling depending only on the framework. The families are disjoint (SQL never imports mongo, and vice versa).
 

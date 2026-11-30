@@ -52,8 +52,8 @@ A generated `contract.d.ts` imports every framework, family and target type it n
 | `/contract`, `/contract/*` | `@prisma/orm-framework/contract` |
 | `/components`, `/components/*` | `@prisma/orm-framework/components` |
 | `/family-contract`, `/family-contract/*` | `@prisma/orm-family-sql/contract` |
-| `/target/*` | `@prisma/orm-target-postgres/target` |
-| `/adapter`, `/adapter/*` | `@prisma/orm-target-postgres/adapter` |
+| `/target/*` | `@prisma/orm-target-postgres/target/*` |
+| `/adapter/*` | `@prisma/orm-target-postgres/adapter/*` |
 
 These forward; they do not copy. `@prisma/orm-postgres/contract/types` and `@prisma/orm-framework/contract/types` are the same module, so a value made through either is recognised by both, and `instanceof` checks hold across the boundary.
 
