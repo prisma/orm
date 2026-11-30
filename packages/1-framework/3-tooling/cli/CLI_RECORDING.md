@@ -29,6 +29,10 @@ The PostgreSQL instance runs on port **5433** (not the default 5432) to avoid co
 DATABASE_URL=postgres://user:pass@host:port/db pnpm record -- --all-journeys
 ```
 
+## Regenerating in CI
+
+The "Regenerate CLI Recordings" workflow (`.github/workflows/record-cli.yml`) records every per-command recording and journey on a GitHub-hosted runner, with its own PostgreSQL. Start it by hand from the Actions tab, on the branch whose recordings you want. When the recordings change, it pushes them to the branch `chore/regenerate-cli-recordings/<branch>` and opens a pull request against `<branch>`, or updates the one already open. GitHub runs no workflows for a pull request opened with the workflow's own token, so push a commit to that pull request, or close and reopen it, to start CI.
+
 ## Why a real PostgreSQL?
 
 VHS spawns the CLI in a separate process tree. PGlite only accepts connections from the process that started it, so it rejects VHS-spawned processes. A real PostgreSQL instance is required.

@@ -40,7 +40,7 @@
  * process tree, which PGlite rejects. A real PostgreSQL instance is required.
  */
 
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
@@ -67,7 +67,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const CLI_ROOT = resolve(__dirname, '..');
-const CLI_BIN = resolve(CLI_ROOT, 'dist', 'bin.mjs');
+const CLI_BIN = resolve(
+  CLI_ROOT,
+  (JSON.parse(readFileSync(join(CLI_ROOT, 'package.json'), 'utf-8')) as { bin: { prisma: string } })
+    .bin.prisma,
+);
 const RECORDINGS_DIR = resolve(CLI_ROOT, 'recordings');
 const FIXTURES_DIR = join(RECORDINGS_DIR, 'fixtures');
 const TAPES_DIR = join(RECORDINGS_DIR, 'tapes');
@@ -498,7 +502,20 @@ function parseMaxContentY(svg: string): number {
 }
 
 function runVhs(tapePath: string): void {
-  execFileSync('vhs', [tapePath], { cwd: CLI_ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
+  const result = spawnSync('vhs', [tapePath], { cwd: CLI_ROOT, encoding: 'utf-8' });
+  if (result.error !== undefined) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(
+      [
+        `vhs ${tapePath} exited with ${result.status ?? result.signal}`,
+        result.stdout,
+        result.stderr,
+      ]
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0)
+        .join('\n'),
+    );
+  }
 }
 
 // --- Record a single per-command recording (legacy mode) ---
