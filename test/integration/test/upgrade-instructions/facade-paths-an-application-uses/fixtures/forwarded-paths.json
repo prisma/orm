@@ -1285,7 +1285,7 @@
   },
   {
     "path": "@prisma/orm-mysql/target/marker-lock",
-    "forwarded": "@prisma/orm-target-mysql/target/marker-lock"
+    "forwarded": "@prisma/orm-target-mysql/target/signature-lock"
   },
   {
     "path": "@prisma/orm-mysql/target/pack",

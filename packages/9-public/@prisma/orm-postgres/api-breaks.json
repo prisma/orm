@@ -69,7 +69,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a marker."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`."
   },
   {
     "path": "./components/authoring",
@@ -105,7 +105,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/control`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a marker."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/components/control`, which publishes the same module, except `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison`, which it now publishes as `compareDatabasePolicies` and `DatabasePoliciesComparison`; renaming the import is not enough, because `compareDatabasePolicies` takes the database's config, the `DatabaseConfigRecord` that the family instance's `readDatabaseConfig` returns, in place of a contract signature. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerDestination` is `ContractSignatureDestination`, `SpaceMarkerConflict` is `SpaceSignConflict`, `SpaceSignature` is `SpaceSignOutcome`, `MarkerHashes` is `ContractSignatureHashes`, `MarkerInsert` is `ContractSignatureInsert`, `SpaceMarkerHashConflict` is `SpaceSignatureHashConflict`, `VERIFY_CODE_HASH_MISMATCH` is `VERIFY_CODE_SIGNATURE_MISMATCH`, `VERIFY_CODE_MARKER_MISSING` is `VERIFY_CODE_SIGNATURE_MISSING` and `sameMarkerHashes` is `sameContractSignatureHashes`."
   },
   {
     "path": "./components/emission",
@@ -186,7 +186,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PathPattern`, `PreserveEmptyPathSegment`, `PreserveEmptyPredicate`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract`, which publishes the same module, with the changes the `contract-hash-inputs` change makes in the same release: `StorageSort` is now `NormalizeStorage`, and `PathPattern`, `PreserveEmptyPathSegment`, `PreserveEmptyPredicate`, `createPreserveEmptyPredicate` and `matchesPathPattern` are no longer published. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./contract-builder",
@@ -708,7 +708,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/verify`, which publishes the same module."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/family/verify`, which publishes the same module. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `parseContractMarkerRow` is `parseContractSignatureRow` and `ContractMarkerRow` is `ContractSignatureRow`."
   },
   {
     "path": "./init",
@@ -771,7 +771,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`."
+    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core`, which publishes the same module, with `SqlParamRefMutatorInternal` renamed `SqlRuntimeParamRefMutator`. Because the contract marker is now called the contract signature, after the command that writes it, `db sign`, that module also renames names: `MarkerReadResult` is `ContractSignatureReadResult`."
   },
   {
     "path": "./relational-core/aggregate-descriptor-registry",
@@ -1924,5 +1924,104 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Renamed to `StatementPlanningCall`, because a call no longer always carries companion calls: a column drop for a reused column has none (prisma/orm#31295)."
+  },
+  {
+    "path": "./contract/types",
+    "export": "ContractMarkerRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecord` is renamed `ContractSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractMarkerRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecord` is renamed `ContractSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "MarkerReadResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerReadResult` is renamed `ContractSignatureReadResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "MarkerReader",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerReader` is renamed `ContractSignatureReader` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "VerifyMarkerOption",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`VerifyMarkerOption` is renamed `VerifyContractSignatureOption` because the contract marker is now called the contract signature, after the command that writes it, `db sign`. The client option `verifyMarker` is `verifyContractSignature` and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`; not `verifySignature`, because beside options such as `jwtSecret` that would read as checking a cryptographic signature."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "ContractMarkerRecordLike",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRecordLike` is renamed `ContractSignatureRecordLike` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "MarkerCheckResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerCheckResult` is renamed `ContractSignatureCheckResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "MarkerCheckSection",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerCheckSection` is renamed `ContractSignatureCheckSection` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/aggregate",
+    "export": "contractHashAtMarker",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contractHashAtMarker` is renamed `contractHashAtSignature` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./migration-tools/spaces",
+    "export": "SpaceMarkerRecord",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`SpaceMarkerRecord` is renamed `SpaceSignatureRecord` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "MarkerReadResult",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`MarkerReadResult` is renamed `ContractSignatureReadResult` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   }
 ]

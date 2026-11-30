@@ -2,14 +2,17 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import { createAggregateContractSpace } from '@internal/migration-tools/aggregate';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
-import { isLiveMarkerRef } from '@internal/migration-tools/ref-resolution';
+import { isLiveSignatureRef } from '@internal/migration-tools/ref-resolution';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveContractRefToSnapshot } from '../../src/control-api/operations/contract-snapshot-resolution';
 import {
   resolveFromForPlan,
   resolveToForPlan,
 } from '../../src/control-api/operations/plan-resolution';
-import { liveMarkerUse, resolveContractRef } from '../../src/control-api/operations/ref-resolution';
+import {
+  liveSignatureUse,
+  resolveContractRef,
+} from '../../src/control-api/operations/ref-resolution';
 import type { CliStructuredError } from '../../src/utils/cli-errors';
 import { harness as offlineHarness } from './fixtures/migration-plan-project';
 import {
@@ -55,7 +58,7 @@ function space() {
 
 type Outcome =
   | { readonly accepted: true }
-  | { readonly accepted: 'from the database marker' }
+  | { readonly accepted: "from the database's contract signature" }
   | { readonly accepted: false; readonly code: string };
 
 function outcomeOf(result: {
@@ -79,9 +82,9 @@ function viaContractRef(input: string): Outcome {
 }
 
 /** `migration status`, `db migrate` and `db migrate --show` read `@db` from the database instead of resolving it, which needs a connection this test does not open. */
-function viaLiveMarkerOr(isLive: (input: string) => boolean) {
+function viaLiveSignatureOr(isLive: (input: string) => boolean) {
   return async (input: string): Promise<Outcome> =>
-    isLive(input) ? { accepted: 'from the database marker' } : viaContractRef(input);
+    isLive(input) ? { accepted: "from the database's contract signature" } : viaContractRef(input);
 }
 
 async function viaMigrationNew(input: string, withMigrations: boolean): Promise<Outcome> {
@@ -132,7 +135,7 @@ afterEach(removeOfflineProjects);
 
 const ACCEPTED: Outcome = { accepted: true };
 const WRONG_GRAMMAR: Outcome = { accepted: false, code: 'MIGRATION.REF_WRONG_GRAMMAR' };
-const LIVE: Outcome = { accepted: 'from the database marker' };
+const LIVE: Outcome = { accepted: "from the database's contract signature" };
 
 const ROWS: ReadonlyArray<{
   readonly argument: string;
@@ -143,21 +146,25 @@ const ROWS: ReadonlyArray<{
 }> = [
   {
     argument: 'migration status --from, db migrate --show --from',
-    resolve: viaLiveMarkerOr((input) => liveMarkerUse({ from: input, to: undefined }).liveOrigin),
+    resolve: viaLiveSignatureOr(
+      (input) => liveSignatureUse({ from: input, to: undefined }).liveOrigin,
+    ),
     '@contract': ACCEPTED,
     '@db': LIVE,
     '@empty': ACCEPTED,
   },
   {
     argument: 'migration status --to, db migrate --show --to',
-    resolve: viaLiveMarkerOr((input) => liveMarkerUse({ from: '@empty', to: input }).liveTarget),
+    resolve: viaLiveSignatureOr(
+      (input) => liveSignatureUse({ from: '@empty', to: input }).liveTarget,
+    ),
     '@contract': ACCEPTED,
     '@db': LIVE,
     '@empty': ACCEPTED,
   },
   {
     argument: 'db migrate --to',
-    resolve: viaLiveMarkerOr(isLiveMarkerRef),
+    resolve: viaLiveSignatureOr(isLiveSignatureRef),
     '@contract': ACCEPTED,
     '@db': LIVE,
     '@empty': ACCEPTED,

@@ -370,23 +370,6 @@ export function errorQueryRunnerFactoryRequired(options?: {
 }
 
 /**
- * Family verify.readMarker is required but not provided.
- */
-export function errorFamilyReadMarkerSqlRequired(options?: {
-  readonly why?: string;
-}): CliStructuredError {
-  return new CliStructuredError(
-    'CONFIG.FAMILY_READ_MARKER_REQUIRED',
-    'Family readMarker() is required',
-    {
-      why: options?.why ?? 'Family verify.readMarker is required for db verify',
-      fix: 'Ensure family.verify.readMarker() is exported by your family package',
-      docsUrl: docsUrlFor('CONFIG.FAMILY_READ_MARKER_REQUIRED'),
-    },
-  );
-}
-
-/**
  * JSON output format not supported.
  */
 export function errorJsonFormatNotSupported(options: {

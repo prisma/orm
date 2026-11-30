@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   contractUnreadableFinding,
-  markerNotInHistoryFinding,
   missingInvariantsFinding,
+  signatureNotInGraphFinding,
 } from '../../src/orm/migration/status-findings';
 import type { CliInvocation } from '../../src/utils/printed-command';
 
@@ -14,8 +14,8 @@ const noConnection: CliInvocation = {
 };
 
 describe('migration status findings', () => {
-  it('names the database in db sign and db update for a marker off the graph when db.connection in the config has no value', () => {
-    const finding = markerNotInHistoryFinding('app', ['reconcile'], noConnection);
+  it('names the database in db sign and db update for a signature off the graph when db.connection in the config has no value', () => {
+    const finding = signatureNotInGraphFinding('app', ['reconcile'], noConnection);
     expect({
       hints: 'hints' in finding.document ? finding.document.hints : undefined,
       commands: finding.diagnostic.nextActions?.map((action) =>
@@ -23,7 +23,7 @@ describe('migration status findings', () => {
       ),
     }).toEqual({
       hints: [
-        "Run '{bin} db sign --db <url>' to overwrite the marker if the database already matches the contract",
+        "Run '{bin} db sign --db <url>' to overwrite the contract signature if the database already matches the contract",
         "Run '{bin} db update --db <url>' to push the current contract to the database",
       ],
       commands: ['{bin} db sign --db <url>', '{bin} db update --db <url>'],

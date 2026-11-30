@@ -96,7 +96,7 @@ async function createProfiles(): Promise<void> {
   await db
     .collection('profiles')
     .insertMany([{ email: 'ada@example.com' }, { email: 'bo@example.com' }]);
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -110,7 +110,7 @@ async function runRename() {
     plan: renamePlan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
+        currentSignatureStorageHash: 'origin',
         destinationStorageHash: 'dest',
         operationCount: 1,
       }),
@@ -169,7 +169,7 @@ describe('MongoMigrationRunner - renameCollection', () => {
       await createProfiles();
       const first = await runRename();
       expect(first.ok).toBe(true);
-      const reset = await controlAdapter.updateMarker(
+      const reset = await controlAdapter.updateSignature(
         new MongoControlDriver(db, client),
         'app',
         'dest',

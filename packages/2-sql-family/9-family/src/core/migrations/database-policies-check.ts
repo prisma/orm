@@ -12,7 +12,7 @@ import type { SqlControlFamilyInstance } from '../control-instance';
 /**
  * Compares the policies a caller checked with those the database's config records. A runner calls it
  * before its first space, under its lock or inside its transaction: a change fails the run as
- * `MIGRATION.MARKER_CAS_FAILURE`, and policies that cannot be read throw `CONTRACT.DATABASE_POLICIES_CORRUPT`.
+ * `MIGRATION.CONCURRENT_CHANGE`, and policies that cannot be read throw `CONTRACT.DATABASE_POLICIES_CORRUPT`.
  */
 export async function checkDatabasePoliciesHeld(
   family: SqlControlFamilyInstance,

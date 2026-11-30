@@ -46,7 +46,7 @@ describe('PostgresMigrationRunner - Basic Execution', { concurrent: false }, () 
   }, testTimeout);
 
   describe('when the database is empty', () => {
-    it('applies an additive plan, creating the schema and writing the marker and ledger', {
+    it('applies an additive plan, creating the schema and writing the signature and ledger', {
       timeout: testTimeout,
     }, async () => {
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
@@ -94,11 +94,11 @@ describe('PostgresMigrationRunner - Basic Execution', { concurrent: false }, () 
       );
       expect(tableRow.rows[0]?.exists).toBe(true);
 
-      const markerRow = await driver!.query<{
+      const signatureRow = await driver!.query<{
         core_hash: string;
         profile_hash: string;
       }>('select core_hash, profile_hash from prisma.signatures where space = $1', ['app']);
-      expect(markerRow.rows[0]).toMatchObject({
+      expect(signatureRow.rows[0]).toMatchObject({
         core_hash: contract.storage.storageHash,
         profile_hash: contract.profileHash,
       });
@@ -113,7 +113,7 @@ describe('PostgresMigrationRunner - Basic Execution', { concurrent: false }, () 
       expect(Array.isArray(ledgerRow.rows[0]?.operations)).toBe(true);
     });
 
-    it('when the database schema already matches the destination contract, executes an empty plan (0 operations) and still upserts the marker and appends a new ledger entry', {
+    it('when the database schema already matches the destination contract, executes an empty plan (0 operations) and still upserts the signature and appends a new ledger entry', {
       timeout: testTimeout,
     }, async () => {
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
@@ -178,11 +178,11 @@ describe('PostgresMigrationRunner - Basic Execution', { concurrent: false }, () 
         });
       }
 
-      const markerCount = await driver!.query<{ count: string }>(
+      const signatureCount = await driver!.query<{ count: string }>(
         'select count(*)::text as count from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerCount.rows[0]?.count).toBe('1');
+      expect(signatureCount.rows[0]?.count).toBe('1');
       const ledgerCount = await driver!.query<{ count: string }>(
         "select count(*)::text as count from prisma.ledger where space <> '_prisma'",
       );

@@ -40,8 +40,8 @@ afterEach(() => {
  */
 describe('the statements MySQL live tests send', () => {
   it('reads through the ORM and the SQL builder', async () => {
-    const client = () => mysql({ contract, url, verifyMarker: false });
-    const counters = () => mysql({ contract, url, verifyMarker: false });
+    const client = () => mysql({ contract, url, verifyContractSignature: false });
+    const counters = () => mysql({ contract, url, verifyContractSignature: false });
     expect({
       filtered: await sends(async () => {
         await using db = client();
@@ -142,7 +142,7 @@ describe('the statements MySQL live tests send', () => {
           .include('posts', (posts) => posts.where({ title: 'Beta' }).select('title'))
           .all();
       }),
-      marker: await sends(async () => {
+      signature: await sends(async () => {
         await using db = mysql({ contract, url });
         await db.orm.User.select('id').first({ id: 1 });
       }),
@@ -150,7 +150,7 @@ describe('the statements MySQL live tests send', () => {
   });
 
   it('reads includes through the ORM', async () => {
-    const client = () => mysql({ contract, url, verifyMarker: false });
+    const client = () => mysql({ contract, url, verifyContractSignature: false });
     expect({
       toOne: await sends(async () => {
         await using db = client();
@@ -213,7 +213,7 @@ describe('the statements MySQL live tests send', () => {
           .all();
       }),
       awkwardText: await sends(async () => {
-        await using db = mysql({ contract, url, verifyMarker: false });
+        await using db = mysql({ contract, url, verifyContractSignature: false });
         await db.orm.Author.select('id')
           .include('notes', (notes) => notes.select('body', 'summary').orderBy((n) => n.id.asc()))
           .first({ id: 1 });
@@ -242,7 +242,7 @@ describe('the statements MySQL live tests send', () => {
         await db.orm.User.include('posts', (p) => p.max('title')).first({ id: 1 });
       }),
       sumBigInt: await sends(async () => {
-        await using db = mysql({ contract, url, verifyMarker: false });
+        await using db = mysql({ contract, url, verifyContractSignature: false });
         await db.orm.Account.select('id')
           .include('events', (events) => events.sumBigInt('id'))
           .first({ id: 1 });
@@ -277,7 +277,7 @@ describe('the statements MySQL live tests send', () => {
           .all();
       }),
       exactValues: await sends(async () => {
-        await using db = mysql({ contract, url, verifyMarker: false });
+        await using db = mysql({ contract, url, verifyContractSignature: false });
         await db.orm.Account.select('id')
           .include('events', (events) => events.select('id', 'at').orderBy((e) => e.id.desc()))
           .first({ id: 1 });
@@ -286,7 +286,7 @@ describe('the statements MySQL live tests send', () => {
   });
 
   it('writes through the ORM', async () => {
-    const client = () => mysql({ contract, url, verifyMarker: false });
+    const client = () => mysql({ contract, url, verifyContractSignature: false });
     const generatedRows = [
       { email: 'a@example.com', role: 'USER' },
       { email: 'b@example.com', role: 'ADMIN' },
@@ -317,7 +317,7 @@ describe('the statements MySQL live tests send', () => {
         await db.orm.User.createAll([{ email: 'e@example.com', role: 'USER' }]);
       }, storedRows),
       createAllByDatetime: await sends(async () => {
-        await using db = mysql({ contract, url, verifyMarker: false });
+        await using db = mysql({ contract, url, verifyContractSignature: false });
         await db.orm.Tick.createAll([
           { at: new Date('2024-01-02T03:04:05.678Z'), label: 'later' },
           { at: new Date('2024-01-02T03:04:05.123Z'), label: 'earlier' },
@@ -399,7 +399,7 @@ describe('the statements MySQL live tests send', () => {
   });
 
   it('runs raw SQL', async () => {
-    const client = () => mysql({ contract, url, verifyMarker: false });
+    const client = () => mysql({ contract, url, verifyContractSignature: false });
     expect({
       integers: await sends(async () => {
         await using db = client();
@@ -484,7 +484,7 @@ describe('the statements MySQL live tests send', () => {
   });
 
   it('runs work in transactions', async () => {
-    const client = () => mysql({ contract, url, verifyMarker: false });
+    const client = () => mysql({ contract, url, verifyContractSignature: false });
     expect({
       implicitAndExplicit: await sends(async () => {
         await using db = client();

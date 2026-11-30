@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -17,7 +17,7 @@ import {
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -26,10 +26,10 @@ const FAKE_MIGRATIONS_DIR = '/tmp/__test-db-update-migrations';
 const noQuestions = async (questions: readonly PlanQuestion[]) =>
   questions.map((question) => ({ verb: 'delete' as const, text: question.subject }));
 
-function markerRecord(fields: {
+function signatureRecord(fields: {
   readonly storageHash: string;
   readonly profileHash?: string;
-}): ContractMarkerRecord {
+}): ContractSignatureRecord {
   return {
     storageHash: fields.storageHash,
     profileHash: fields.profileHash ?? '',
@@ -52,14 +52,14 @@ function createMockDriver() {
 const STUB_ADAPTER = {} as unknown as ControlAdapterInstance<'sql', 'postgres'>;
 
 function createMockFamilyInstance(overrides?: {
-  readAllMarkers?: () => Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  readAllSignatures?: () => Promise<ReadonlyMap<string, ContractSignatureRecord>>;
   introspect?: () => Promise<unknown>;
 }) {
   return {
     familyId: 'sql',
-    readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
     readDatabaseConfig: async () =>
-      configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
+      configOfAppSignature((overrides?.readAllSignatures ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -135,7 +135,7 @@ const dummyContract = {
 } as unknown as Contract;
 
 describe('executeDbUpdate', () => {
-  it('succeeds on a fresh database without marker', async () => {
+  it('succeeds on a fresh database without signature', async () => {
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
@@ -163,7 +163,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'plan',
@@ -225,11 +226,11 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'origin',
                 profileHash: 'origin-profile',
               }),
@@ -252,23 +253,24 @@ describe('executeDbUpdate', () => {
       expect(result.value.plan.preview).toEqual({ statements: [] });
       expect(result.value.destination.storageHash).toBe('dest');
       expect(result.value.execution).toBeUndefined();
-      expect(result.value.marker).toBeUndefined();
+      expect(result.value.signature).toBeUndefined();
     }
     expect(execute).not.toHaveBeenCalled();
   });
 
   it('reports a runner failure with its own code, message, why and meta, and the advice', async () => {
     const runnerFailure = migrationRunnerFailure(
-      'MIGRATION.MARKER_ORIGIN_MISMATCH',
+      'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
       'Origin mismatch',
-      { why: 'Marker drifted', meta: { drift: true, failingSpace: 'app' } },
+      { why: 'Signature drifted', meta: { drift: true, failingSpace: 'app' } },
     );
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -291,9 +293,9 @@ describe('executeDbUpdate', () => {
         fix: result.failure.fix,
         meta: result.failure.meta,
       }).toEqual({
-        code: 'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         message: 'Origin mismatch',
-        why: 'Marker drifted',
+        why: 'Signature drifted',
         fix: 'Resolve the cause the failure names, then re-run `{bin} db update`.',
         meta: { drift: true, failingSpace: 'app' },
       });
@@ -312,7 +314,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -357,7 +360,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -403,7 +407,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -434,17 +439,17 @@ describe('executeDbUpdate', () => {
     });
   });
 
-  it('returns success with execution stats and marker in apply mode', async () => {
+  it('returns success with execution stats and signature in apply mode', async () => {
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'origin',
                 profileHash: 'origin-profile',
               }),
@@ -474,8 +479,8 @@ describe('executeDbUpdate', () => {
         operationsPlanned: 2,
         operationsExecuted: 2,
       });
-      expect(result.value.marker).toBeDefined();
-      expect(result.value.marker?.storageHash).toBe('new-hash');
+      expect(result.value.signature).toBeDefined();
+      expect(result.value.signature?.storageHash).toBe('new-hash');
       expect(result.value.summary).toContain('Applied');
     }
   });
@@ -486,11 +491,11 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'current',
                 profileHash: 'current-profile',
               }),
@@ -566,11 +571,11 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'same',
                 profileHash: 'same-profile',
               }),
@@ -631,7 +636,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'plan',
@@ -704,7 +710,8 @@ describe('executeDbUpdate', () => {
         driver: createMockDriver(),
         adapter: STUB_ADAPTER,
         familyInstance: createMockFamilyInstance({
-          readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+          readAllSignatures: async () =>
+            new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
         }),
         contract: dummyContract,
         mode: 'apply' as const,

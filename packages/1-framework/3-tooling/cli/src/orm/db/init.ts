@@ -101,12 +101,12 @@ function initDocument(inputs: {
             operationsExecuted: value.execution.operationsExecuted,
           },
         }),
-    ...(value.marker === undefined
+    ...(value.signature === undefined
       ? {}
       : {
-          marker: {
-            storageHash: value.marker.storageHash,
-            ...ifDefined('profileHash', value.marker.profileHash),
+          signature: {
+            storageHash: value.signature.storageHash,
+            ...ifDefined('profileHash', value.signature.profileHash),
           },
         }),
     ...ifDefined('perSpace', value.perSpace),
@@ -204,7 +204,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
 
         const advancementHash =
           mode === 'apply'
-            ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
+            ? (result.value.signature?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         if (result.value.mode === 'apply') {
           const recorded = await recordStorageContract({

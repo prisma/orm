@@ -26,7 +26,7 @@ describe('executeDbInit progress emission', () => {
     const mockFamilyInstance = {
       introspect: async () => ({}),
       deserializeContract: () => ({}) as Contract,
-      readAllMarkers: async () => new Map(),
+      readAllSignatures: async () => new Map(),
       readDatabaseConfig: async () => ({ policies: undefined }),
     } as unknown as ControlFamilyInstance<string, unknown>;
 
@@ -107,7 +107,7 @@ describe('executeDbInit progress emission', () => {
     const mockFamilyInstance = {
       introspect: async () => ({}),
       deserializeContract: () => ({}) as Contract,
-      readAllMarkers: async () => new Map(),
+      readAllSignatures: async () => new Map(),
       readDatabaseConfig: async () => ({ policies: undefined }),
     } as unknown as ControlFamilyInstance<string, unknown>;
 
@@ -186,7 +186,7 @@ describe('executeDbInit progress emission', () => {
     const mockFamilyInstance = {
       introspect: async () => ({}),
       deserializeContract: () => ({}) as Contract,
-      readAllMarkers: async () => new Map(),
+      readAllSignatures: async () => new Map(),
       readDatabaseConfig: async () => ({ policies: undefined }),
     } as unknown as ControlFamilyInstance<string, unknown>;
 

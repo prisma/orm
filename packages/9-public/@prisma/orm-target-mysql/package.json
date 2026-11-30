@@ -70,10 +70,10 @@
     "./target/default-normalizer": "./dist/target__default-normalizer.mjs",
     "./target/descriptor-meta-runtime": "./dist/target__descriptor-meta-runtime.mjs",
     "./target/errors": "./dist/target__errors.mjs",
-    "./target/marker-lock": "./dist/target__marker-lock.mjs",
     "./target/migration": "./dist/target__migration.mjs",
     "./target/pack": "./dist/target__pack.mjs",
     "./target/runtime": "./dist/target__runtime.mjs",
+    "./target/signature-lock": "./dist/target__signature-lock.mjs",
     "./target/sql-utils": "./dist/target__sql-utils.mjs",
     "./target/types": "./dist/target__types.mjs",
     "./package.json": "./package.json"

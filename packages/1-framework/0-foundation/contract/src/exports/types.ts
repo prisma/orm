@@ -70,7 +70,7 @@ export type {
   ColumnDefault,
   ColumnDefaultLiteralInputValue,
   ColumnDefaultLiteralValue,
-  ContractMarkerRecord,
+  ContractSignatureRecord,
   DocCollection,
   DocIndex,
   ExecutionHashBase,

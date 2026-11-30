@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   MigrationOperationPolicy,
   SqlControlFamilyInstance,
@@ -114,14 +114,17 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
 
     const ensureResult = await this.ensureControlTables(driver, options.destinationContract);
     if (!ensureResult.ok) return ensureResult;
-    const existingMarker = await this.family.readMarker({ driver, space });
+    const existingSignature = await this.family.readSignature({ driver, space });
 
-    const markerCheck = this.ensureMarkerCompatibility(existingMarker, options.plan);
-    if (!markerCheck.ok) return markerCheck;
+    const signatureCheck = this.ensureSignatureCompatibility(existingSignature, options.plan);
+    if (!signatureCheck.ok) return signatureCheck;
 
-    const markerAtDestination = this.markerMatchesDestination(existingMarker, options.plan);
+    const signatureAtDestination = this.signatureMatchesDestination(
+      existingSignature,
+      options.plan,
+    );
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
-    const skipOperations = markerAtDestination && options.plan.origin != null && !isSelfEdge;
+    const skipOperations = signatureAtDestination && options.plan.origin != null && !isSelfEdge;
 
     let operationsExecuted: number;
     let executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
@@ -158,19 +161,19 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     // Self-edge no-op detection: see Postgres runner for the rationale
     // (kept symmetric across both targets).
     const incomingInvariants = options.plan.providedInvariants;
-    const existingInvariants = new Set(existingMarker?.invariants ?? []);
+    const existingInvariants = new Set(existingSignature?.invariants ?? []);
     const incomingIsSubsetOfExisting = incomingInvariants.every((id) => existingInvariants.has(id));
     const isSelfEdgeNoOp = isSelfEdge && operationsExecuted === 0 && incomingIsSubsetOfExisting;
 
     const onlyPolicies =
-      operationsExecuted === 0 && markerAtDestination && incomingIsSubsetOfExisting
+      operationsExecuted === 0 && signatureAtDestination && incomingIsSubsetOfExisting
         ? options.databasePolicies
         : undefined;
     if (onlyPolicies !== undefined) {
       await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
     } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
-      const markerResult = await this.upsertMarker(driver, options, existingMarker, space);
-      if (!markerResult.ok) return markerResult;
+      const signatureResult = await this.upsertSignature(driver, options, existingSignature, space);
+      if (!signatureResult.ok) return signatureResult;
     }
     if (!isSelfEdgeNoOp && onlyPolicies === undefined) {
       await this.recordLedgerEntries(driver, options, executedOperations);
@@ -747,13 +750,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     });
   }
 
-  private markerMatchesDestination(
-    marker: ContractMarkerRecord | null,
+  private signatureMatchesDestination(
+    signature: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['plan'],
   ): boolean {
-    if (!marker) return false;
-    if (marker.storageHash !== plan.destination.storageHash) return false;
-    if (plan.destination.profileHash && marker.profileHash !== plan.destination.profileHash) {
+    if (!signature) return false;
+    if (signature.storageHash !== plan.destination.storageHash) return false;
+    if (plan.destination.profileHash && signature.profileHash !== plan.destination.profileHash) {
       return false;
     }
     return true;
@@ -783,40 +786,40 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     return okVoid();
   }
 
-  private ensureMarkerCompatibility(
-    marker: ContractMarkerRecord | null,
+  private ensureSignatureCompatibility(
+    signature: ContractSignatureRecord | null,
     plan: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['plan'],
   ): Result<void, SqlMigrationRunnerFailure> {
     const origin = plan.origin ?? null;
     if (!origin) {
       return okVoid();
     }
-    if (!marker) {
+    if (!signature) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Missing contract marker: expected origin storage hash ${origin.storageHash}.`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Missing contract signature: expected origin storage hash ${origin.storageHash}.`,
         { meta: { expectedOriginStorageHash: origin.storageHash } },
       );
     }
-    if (marker.storageHash !== origin.storageHash) {
+    if (signature.storageHash !== origin.storageHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Existing contract marker (${marker.storageHash}) does not match plan origin (${origin.storageHash}).`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Existing contract signature (${signature.storageHash}) does not match plan origin (${origin.storageHash}).`,
         {
           meta: {
-            markerStorageHash: marker.storageHash,
+            signatureStorageHash: signature.storageHash,
             expectedOriginStorageHash: origin.storageHash,
           },
         },
       );
     }
-    if (origin.profileHash && marker.profileHash !== origin.profileHash) {
+    if (origin.profileHash && signature.profileHash !== origin.profileHash) {
       return runnerFailure(
-        'MIGRATION.MARKER_ORIGIN_MISMATCH',
-        `Existing contract marker profile hash (${marker.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        `Existing contract signature profile hash (${signature.profileHash}) does not match plan origin profile hash (${origin.profileHash}).`,
         {
           meta: {
-            markerProfileHash: marker.profileHash,
+            signatureProfileHash: signature.profileHash,
             expectedOriginProfileHash: origin.profileHash,
           },
         },
@@ -860,13 +863,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     return okVoid();
   }
 
-  private async upsertMarker(
+  private async upsertSignature(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
-    existingMarker: ContractMarkerRecord | null,
+    existingSignature: ContractSignatureRecord | null,
     space: string,
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
-    // Pass the plan's incoming invariants verbatim; `updateMarker` unions them
+    // Pass the plan's incoming invariants verbatim; `updateSignature` unions them
     // with the stored set (TS-side, dialect-uniform) under the runner's
     // BEGIN EXCLUSIVE — no client-side pre-merge here, so there is no
     // double-merge with the SPI's internal accumulate-dedupe.
@@ -879,26 +882,26 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       invariants: options.plan.providedInvariants ?? [],
       ...ifDefined('databasePolicies', options.databasePolicies),
     };
-    if (!existingMarker) {
-      await this.family.initMarker({ driver, space, destination });
+    if (!existingSignature) {
+      await this.family.initSignature({ driver, space, destination });
       return okVoid();
     }
-    const updated = await this.family.updateMarker({
+    const updated = await this.family.updateSignature({
       driver,
       space,
-      expectedFrom: existingMarker.storageHash,
+      expectedFrom: existingSignature.storageHash,
       destination,
     });
     if (!updated) {
-      const found = await this.family.readMarker({ driver, space });
+      const found = await this.family.readSignature({ driver, space });
       return runnerFailure(
-        'MIGRATION.MARKER_CAS_FAILURE',
-        'Marker was modified by another process during migration execution.',
+        'MIGRATION.CONCURRENT_CHANGE',
+        'The contract signature was modified by another process during migration execution.',
         {
           meta: {
             reason: 'storageHash',
             space,
-            expectedStorageHash: existingMarker.storageHash,
+            expectedStorageHash: existingSignature.storageHash,
             foundStorageHash: found?.storageHash ?? null,
             destinationStorageHash: options.plan.destination.storageHash,
           },

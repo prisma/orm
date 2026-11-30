@@ -874,7 +874,7 @@ describe('migration plan', () => {
       expect((await plannedDirs(project)).length).toBe(2);
     });
 
-    it('lists the delete under Statements applied, and keeps the marker on the operation', async () => {
+    it('lists the delete under Statements applied, and keeps the signature on the operation', async () => {
       const project = await losingProject();
 
       const run = await harness(project, { script: losingScript }).run(

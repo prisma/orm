@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildControlTableBootstrapQueries,
-  buildSignMarkerBootstrapQueries,
+  buildSignBootstrapQueries,
 } from '../src/contract-free/control-bootstrap';
 import { MysqlCreateTable } from '../src/core/ddl/nodes';
 import { mysqlTargetDescriptorMeta } from '../src/core/descriptor-meta';
@@ -68,10 +68,10 @@ describe('the MySQL target descriptor', () => {
 });
 
 describe('control tables', () => {
-  it('creates the marker table for db sign, and the marker and ledger tables for the runner', () => {
+  it('creates the signature table for db sign, and the signature and ledger tables for the runner', () => {
     const tables = (nodes: readonly unknown[]) =>
       nodes.map((node) => (node instanceof MysqlCreateTable ? node.table : undefined));
-    expect(tables(buildSignMarkerBootstrapQueries())).toEqual(['_prisma_marker']);
+    expect(tables(buildSignBootstrapQueries())).toEqual(['_prisma_marker']);
     expect(tables(buildControlTableBootstrapQueries())).toEqual([
       '_prisma_marker',
       '_prisma_ledger',

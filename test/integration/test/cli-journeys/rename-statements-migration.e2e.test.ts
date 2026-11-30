@@ -281,9 +281,9 @@ withTempDir(({ createTempDir }) => {
           'S2.06: db update without statements plans nothing against the live database',
         ).toEqual([]);
 
-        const markerHash = updated.plan.destination.storageHash;
+        const signatureHash = updated.plan.destination.storageHash;
         expect(
-          existsSync(join(ctx.testDir, 'migrations', 'snapshots', markerHash, 'contract.json')),
+          existsSync(join(ctx.testDir, 'migrations', 'snapshots', signatureHash, 'contract.json')),
           'S2.07: db update stored the snapshot of the contract it applied',
         ).toBe(true);
         const again = await runDbUpdate(ctx, [...RENAMES, '--json']);

@@ -81,7 +81,7 @@ Git treats a repository's format version this way: it refuses to work in a repos
 | `migration.json` | Its version also covers the `ops.json` beside it, which holds the migration's operations: the two files are one migration, and `ops.json` is a bare array with nowhere to put a field |
 | A ref file | A file under `refs/` that gives a contract a name |
 
-Two records Prisma keeps in the database get no format version: the marker, which says which contract the database matches, and the ledger, which lists the migrations applied to it. They are not files.
+Two records Prisma keeps in the database get no format version: the contract signature, which says which contract the database matches, and the ledger, which lists the migrations applied to it. They are not files.
 
 ### Rule 2: the version is checked on every load
 
@@ -324,4 +324,4 @@ A family that comes to have two written contract versions chooses between them b
 - **Check a target's operation fields when the framework loads `ops.json`.** Not chosen here: the framework would have to ask the family to read each operation, which adds to the framework. Its benefit, given up for now, is that `migration check` would refuse what `db migrate` refuses.
 - **Keep the name `schemaVersion` for the field.** Rejected: "schema" means the database's schema everywhere else in the project.
 - **A version inside `ops.json`.** Rejected: the file is a bare array, and it is never read apart from its `migration.json`.
-- **A format version on the marker and the ledger.** Rejected: they are records in a database, which only Prisma reads and writes, not files that a repository carries from one release to the next.
+- **A format version on the contract signature and the ledger.** Rejected: they are records in a database, which only Prisma reads and writes, not files that a repository carries from one release to the next.

@@ -1,5 +1,9 @@
 import { mkdir, rm } from 'node:fs/promises';
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
@@ -24,7 +28,7 @@ import {
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -66,7 +70,7 @@ async function projectWithOneAppEdge(to: string = APP_HEAD): Promise<string> {
   return projectDir;
 }
 
-function markerAt(storageHash: string): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -92,18 +96,18 @@ function applied(migrationName: string, from: string | null, to: string): Ledger
 }
 
 function fakeFamily(args: {
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledger: readonly LedgerEntryRecord[];
 }): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger' | 'readDatabaseConfig'
+    'familyId' | 'deserializeContract' | 'readAllSignatures' | 'readLedger' | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
-    readAllMarkers: async () => args.markers,
-    readDatabaseConfig: async () => configOfAppMarker(args.markers),
+    readAllSignatures: async () => args.signatures,
+    readDatabaseConfig: async () => configOfAppSignature(args.signatures),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<
@@ -118,7 +122,7 @@ function invocationIn(projectDir: string): CliInvocation {
 
 function migrate(args: {
   readonly projectDir: string;
-  readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledger?: readonly LedgerEntryRecord[];
   readonly refHash?: string;
   readonly ref?: NamedRef;
@@ -129,7 +133,7 @@ function migrate(args: {
       'no path is found, so nothing reaches the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: invocationIn(args.projectDir),
-    familyInstance: fakeFamily({ markers: args.markers, ledger: args.ledger ?? [] }),
+    familyInstance: fakeFamily({ signatures: args.signatures, ledger: args.ledger ?? [] }),
     contract: APP_CONTRACT,
     migrations: blindCast<
       TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
@@ -145,12 +149,12 @@ function migrate(args: {
 }
 
 describe('executeMigrate with no path to the target', () => {
-  it('reports MARKER_MISMATCH, explained by the ledger, when the marker is not in the graph', async () => {
+  it('reports SIGNATURE_NOT_IN_GRAPH, explained by the ledger, when the signature is not in the graph', async () => {
     const projectDir = await projectWithOneAppEdge();
 
     const result = await migrate({
       projectDir,
-      markers: new Map([['app', markerAt(DELETED)]]),
+      signatures: new Map([['app', signatureAt(DELETED)]]),
       ledger: [
         applied('20260101T0000_initial', null, APP_HEAD),
         applied('20261013T0910_request_description', APP_HEAD, DELETED),
@@ -159,10 +163,10 @@ describe('executeMigrate with no path to the target', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual({
       ok: false,
-      code: 'MIGRATION.MARKER_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: 'The database is at a contract that is not in the migration graph',
-      why: `The database's marker names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
+      why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
       fix: [
         'Move it with db update; its data stays:',
         `  {bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
@@ -182,7 +186,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        markerHash: DELETED,
+        signatureHash: DELETED,
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         lastGraphHash: APP_HEAD,
@@ -191,7 +195,7 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('reports MARKER_MISMATCH when every migration was deleted and the database has a marker', async () => {
+  it('reports SIGNATURE_NOT_IN_GRAPH when every migration was deleted and the database has a signature', async () => {
     const projectDir = createTestProjectDir('migrate-no-path');
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
@@ -199,16 +203,16 @@ describe('executeMigrate with no path to the target', () => {
 
     const result = await migrate({
       projectDir,
-      markers: new Map([['app', markerAt(DELETED)]]),
+      signatures: new Map([['app', signatureAt(DELETED)]]),
       ledger: [applied('20260101T0000_initial', null, DELETED)],
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual({
       ok: false,
-      code: 'MIGRATION.MARKER_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: 'The database is at a contract that is not in the migration graph',
-      why: `The database's marker names ${DELETED}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`,
+      why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`,
       fix: [choice, '  {bin} db update --dry-run --db <url>', '  {bin} db update --db <url>'].join(
         '\n',
       ),
@@ -226,7 +230,7 @@ describe('executeMigrate with no path to the target', () => {
       ],
       meta: {
         spaceId: 'app',
-        markerHash: DELETED,
+        signatureHash: DELETED,
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
         missingMigrations: [],
@@ -239,7 +243,7 @@ describe('executeMigrate with no path to the target', () => {
 
     const result = await migrate({
       projectDir,
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      signatures: new Map([['app', signatureAt(APP_HEAD)]]),
       refHash: ELSEWHERE,
     });
 
@@ -261,7 +265,10 @@ describe('executeMigrate with no path to the target', () => {
   it('advises planning without --to when the unreachable target is the emitted contract', async () => {
     const projectDir = await projectWithOneAppEdge(ELSEWHERE);
 
-    const result = await migrate({ projectDir, markers: new Map([['app', markerAt(ELSEWHERE)]]) });
+    const result = await migrate({
+      projectDir,
+      signatures: new Map([['app', signatureAt(ELSEWHERE)]]),
+    });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual(
       buildPathNotFoundFailure(
@@ -279,7 +286,7 @@ describe('executeMigrate with no path to the target', () => {
 
     const result = await migrate({
       projectDir,
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      signatures: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: { name: 'production', hash: ELSEWHERE, invariants: [] },
     });
 
@@ -294,10 +301,10 @@ describe('executeMigrate with no path to the target', () => {
     );
   });
 
-  it('advises planning from where the history ends when the database has no marker', async () => {
+  it('advises planning from where the history ends when the database has no contract signature', async () => {
     const projectDir = await projectWithOneAppEdge(ELSEWHERE);
 
-    const result = await migrate({ projectDir, markers: new Map() });
+    const result = await migrate({ projectDir, signatures: new Map() });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual(
       buildPathNotFoundFailure(
@@ -362,7 +369,7 @@ describe('executeMigrate with no path to the target', () => {
     const failure = neverPlannedSpaceFailure(
       {
         spaceId: 'app',
-        liveMarker: null,
+        liveSignature: null,
         targetHash: APP_HEAD,
         position: { kind: 'contract', hash: EMPTY_CONTRACT_HASH },
       },
@@ -385,7 +392,7 @@ describe('executeMigrate with no path to the target', () => {
 
   it('advises installing a version that ships migrations when an extension space has none', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'pgvector', liveMarker: null, targetHash: ELSEWHERE },
+      { spaceId: 'pgvector', liveSignature: null, targetHash: ELSEWHERE },
       {
         appSpaceId: 'app',
         appSpace: { graph: reconstructGraph([]), refs: {} },
@@ -419,9 +426,9 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('advises the first migration as a choice for an empty database when the application space has none and the database no marker', () => {
+  it('advises the first migration as a choice for an empty database when the application space has none and the database no signature', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      { spaceId: 'app', liveSignature: null, targetHash: ELSEWHERE },
       {
         appSpaceId: 'app',
         appSpace: { graph: reconstructGraph([]), refs: {} },
@@ -437,7 +444,7 @@ describe('executeMigrate with no path to the target', () => {
         expect.objectContaining({
           kind: 'user-choice',
           label: expect.stringContaining(
-            'Plan the missing edge with `{bin} migration plan --from @empty`. The database has no marker',
+            'Plan the missing edge with `{bin} migration plan --from @empty`. The database has no contract signature',
           ),
         }),
         expect.objectContaining({
@@ -448,9 +455,9 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', () => {
+  it('offers no db sign to adopt a database with no signature whose change policy permits only migrations', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      { spaceId: 'app', liveSignature: null, targetHash: ELSEWHERE },
       {
         appSpaceId: 'app',
         appSpace: { graph: reconstructGraph([]), refs: {} },
@@ -476,7 +483,7 @@ describe('executeMigrate with no path to the target', () => {
 
   it('plans to the ref db migrate was given when the application space has no migrations', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      { spaceId: 'app', liveSignature: null, targetHash: ELSEWHERE },
       {
         appSpaceId: 'app',
         appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
@@ -499,7 +506,7 @@ describe('executeMigrate with no path to the target', () => {
 
   it('prints no plan when db migrate was given a contract no migration records and the application space has none', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      { spaceId: 'app', liveSignature: null, targetHash: ELSEWHERE },
       {
         appSpaceId: 'app',
         appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
@@ -549,20 +556,20 @@ describe('executeMigrate with no path to the target', () => {
       },
     ]);
     const ADOPT_FIRST =
-      'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+      'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     const envelopeOf = (
-      markerHash: string | undefined,
+      signatureHash: string | undefined,
       change: readonly ('migrate' | 'reconcile')[] | undefined = undefined,
     ) =>
       unreachableSpaceFailure(
         {
           spaceId: 'app',
-          fromHash: markerHash ?? EMPTY_CONTRACT_HASH,
+          fromHash: signatureHash ?? EMPTY_CONTRACT_HASH,
           targetHash: APP_HEAD,
           position:
-            markerHash === undefined
+            signatureHash === undefined
               ? { kind: 'unmarked' }
-              : { kind: 'contract', hash: markerHash },
+              : { kind: 'contract', hash: signatureHash },
         },
         {
           appSpaceId: 'app',
@@ -576,7 +583,7 @@ describe('executeMigrate with no path to the target', () => {
     it('says the steps are for an empty database, and offers no db sign, when the change policy permits only migrations', () => {
       const envelope = envelopeOf(undefined, ['migrate']);
       const refused =
-        "The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
+        "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
       expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
         `${refused}.`,
         'On an empty database, plan the missing edge, then apply it:',
@@ -599,7 +606,7 @@ describe('executeMigrate with no path to the target', () => {
       expect(JSON.stringify(envelope)).not.toMatch(/\{bin\} db sign/);
     });
 
-    it('says a database with no marker that is not empty needs adopting before db migrate', () => {
+    it('says a database with no signature that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
       expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
         `${ADOPT_FIRST}.`,
@@ -618,7 +625,7 @@ describe('executeMigrate with no path to the target', () => {
       ]);
     });
 
-    it('says nothing of adopting a database whose marker names the empty contract', () => {
+    it('says nothing of adopting a database whose signature names the empty contract', () => {
       expect(envelopeOf(EMPTY_CONTRACT_HASH).fix).not.toContain('adopting');
     });
   });

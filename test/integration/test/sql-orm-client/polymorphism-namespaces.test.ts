@@ -224,7 +224,7 @@ describe.each(includeStrategies)('integration/polymorphism-namespaces (%s)', (st
       await withTasks(strategy, async (_runtime, _tasks, connectionString) => {
         const client = new Client({ connectionString });
         await client.connect();
-        const db = postgres({ contract, pg: client, verifyMarker: false });
+        const db = postgres({ contract, pg: client, verifyContractSignature: false });
         try {
           const runtime = await db.connect();
           const chores = await db.prepare({ effort: 'pg/int4@1' }, (params) =>

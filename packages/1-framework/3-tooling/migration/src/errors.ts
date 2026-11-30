@@ -266,17 +266,17 @@ function unreachableAdvice(
 
 export function errorInstalledSpaceUnreachable(args: {
   readonly spaceId: string;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly headRefHash: string;
   readonly reason: Extract<InstalledSpacePosition, { readonly kind: 'unreachable' }>['reason'];
 }): MigrationToolsError {
-  const { spaceId, markerHash, headRefHash, reason } = args;
-  const recorded = `The database records contract space "${spaceId}" at ${markerHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
+  const { spaceId, signatureHash, headRefHash, reason } = args;
+  const recorded = `The database records contract space "${spaceId}" at ${signatureHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
   const { why, fix } = unreachableAdvice(reason, recorded, headRefHash);
   return new MigrationToolsError(
     'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     `The database's contract space "${spaceId}" is at a contract the installed Prisma does not know`,
-    { why, fix, meta: { spaceId, markerHash, headRefHash, reason } },
+    { why, fix, meta: { spaceId, signatureHash, headRefHash, reason } },
   );
 }
 
@@ -429,7 +429,7 @@ export function errorDuplicateInvariantInEdge(invariantId: string): MigrationToo
     'MIGRATION.DUPLICATE_INVARIANT_IN_EDGE',
     'Duplicate invariantId on a single migration',
     {
-      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The marker stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
+      why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
       fix: 'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
       meta: { invariantId },
     },

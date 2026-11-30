@@ -69,9 +69,9 @@ Journeys:
 |---|---|
 | `greenfield-setup` | Full setup from empty database: emit, init, verify, introspect |
 | `direct-update` | Additive schema change via `db update` |
-| `drift-missing-marker` | No marker in database, recovery via `db init` |
-| `drift-stale-marker` | Marker hash mismatch after contract change, recovery via `db update` |
-| `drift-invalid-marker` | Manual DDL drops a column while the marker stays unchanged; `db verify --marker-only` isolates the marker check |
+| `drift-missing-signature` | No contract signature in database, recovery via `db init` |
+| `drift-stale-signature` | Signature hash mismatch after contract change, recovery via `db update` |
+| `drift-invalid-signature` | Manual DDL drops a column while the signature stays unchanged; `db verify --signature-only` isolates the signature check |
 
 ### Database setup per recording
 
@@ -79,7 +79,7 @@ Each recording declares a `setup` level:
 
 - **`none`** — no database needed (e.g., `--help` commands)
 - **`empty`** — fresh empty database with contract emitted
-- **`initialized`** — database initialized with base contract (tables created, marker written)
+- **`initialized`** — database initialized with base contract (tables created, contract signature written)
 
 Journey steps can also run pre-step actions: swap contract fixture, emit contract, or execute raw SQL.
 

@@ -27,7 +27,7 @@ const ESC = '\x1b';
 // The golden files use '∅' as the contract identifier; the real pipeline uses
 // EMPTY_CONTRACT_HASH ('empty'). We translate when building graphs.
 // ---------------------------------------------------------------------------
-const GOLDEN_EMPTY_MARKER = '∅';
+const GOLDEN_EMPTY_NODE = '∅';
 
 // ---------------------------------------------------------------------------
 // goldenInputToGraph — translate a ScenarioInput into a real MigrationGraph.
@@ -52,7 +52,7 @@ function goldenInputToGraph(golden: ScenarioGolden): MigrationGraph {
   const { input } = golden;
 
   function translateHash(id: string): string {
-    return id === GOLDEN_EMPTY_MARKER ? EMPTY_CONTRACT_HASH : id;
+    return id === GOLDEN_EMPTY_NODE ? EMPTY_CONTRACT_HASH : id;
   }
 
   const nodes = new Set<string>();

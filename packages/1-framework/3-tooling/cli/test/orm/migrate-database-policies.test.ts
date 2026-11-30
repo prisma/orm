@@ -10,13 +10,13 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
-import { configOfAppMarker } from '../helpers/database-config';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const mocks = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
 };
@@ -26,8 +26,8 @@ const commands = createBinCommands(
     ({
       connect: mocks.connect,
       bringPrismaSpaceUpToDate: async () => undefined,
-      readAllMarkers: mocks.readAllMarkers,
-      readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
+      readAllSignatures: mocks.readAllSignatures,
+      readDatabaseConfig: async () => configOfAppSignature(mocks.readAllSignatures()),
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
@@ -62,14 +62,18 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers
+  mocks.readAllSignatures
     .mockReset()
     .mockResolvedValue(new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]));
-  mocks.migrate
-    .mockReset()
-    .mockResolvedValue(
-      ok({ migrationsApplied: 1, markerHash: C1, applied: [], summary: 'applied', perSpace: [] }),
-    );
+  mocks.migrate.mockReset().mockResolvedValue(
+    ok({
+      migrationsApplied: 1,
+      signatureHash: C1,
+      applied: [],
+      summary: 'applied',
+      perSpace: [],
+    }),
+  );
 });
 
 async function writeBundle(
@@ -89,7 +93,7 @@ async function writeBundle(
   });
 }
 
-/** Applied state empty → C1 → C2 with the emitted contract and marker at C2. */
+/** Applied state empty → C1 → C2 with the emitted contract and signature at C2. */
 async function buildAppliedProject(): Promise<string> {
   const cwd = createTestProjectDir('orm-migrate-to');
   tempDirs.push(cwd);
@@ -199,7 +203,7 @@ describe('db migrate --permit-policy-change', () => {
     mocks.migrate.mockResolvedValue(
       ok({
         migrationsApplied: 0,
-        markerHash: C2,
+        signatureHash: C2,
         applied: [],
         summary: 'Policies updated: change: migrate',
         perSpace: [],

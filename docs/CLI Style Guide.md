@@ -76,7 +76,7 @@ The engine's own convention is in the `@prisma/cli-engine` README.
 - Up to 3 tied suggestions are shown.
 
 ## Errors
-- Codes: dotted `NAMESPACE.SUBCODE` (e.g., `CONFIG.CONTRACT_MISSING`, `MIGRATION.UNFILLED_PLACEHOLDER`, `CONTRACT.MARKER_ROW_CORRUPT`, `CLI.UNKNOWN_FLAG`). The namespace *is* the category — there is no separate `domain`. Namespaces come from the closed list in [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), which also carries the crosswalk from the retired numeric `PN-DOMAIN-NNNN` codes.
+- Codes: dotted `NAMESPACE.SUBCODE` (e.g., `CONFIG.CONTRACT_MISSING`, `MIGRATION.UNFILLED_PLACEHOLDER`, `CONTRACT.SIGNATURE_ROW_CORRUPT`, `CLI.UNKNOWN_FLAG`). The namespace *is* the category — there is no separate `domain`. Namespaces come from the closed list in [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), which also carries the crosswalk from the retired numeric `PN-DOMAIN-NNNN` codes.
 - Human layout (TTY):
   - First line: `✖` concise summary + code
   - Why: one line cause
@@ -109,7 +109,7 @@ The engine's own convention is in the `@prisma/cli-engine` README.
 
 ### Destructive operation confirmation
 
-Operations that lose data (dropping a table or a column, a type change that can change values), operations that change who can read or write data, overwriting generated files, and overwriting an existing signature marker require **explicit consent**. Dropping an object that holds no data, such as an index or a constraint, is `widening` and asks nothing. Consent takes one of two forms:
+Operations that lose data (dropping a table or a column, a type change that can change values), operations that change who can read or write data, overwriting generated files, and overwriting an existing signature contract signature require **explicit consent**. Dropping an object that holds no data, such as an index or a constraint, is `widening` and asks nothing. Consent takes one of two forms:
 
 - **Statements**, for a plan that would lose data or change access. The command asks one question per model, field or storage name at stake, and each is answered with a statement naming it: `--delete <subject>`, `--rename <subject>:<new name>` or `--allow <subject>`. `migration plan` and `db update` use this form.
 - **A consent token**, for a command with one thing at stake. The user types the name of the thing being changed, or passes that name as `--confirm <token>`. `init` uses this form.
@@ -133,7 +133,7 @@ This is a deliberate divergence from clig.dev §Arguments §Confirmation. AI age
 
 - `db update`: asks one question per model, field or storage name an operation would lose data from, answered by `--delete` or `--rename`, and one per operation that would change who can read or write a model's data, answered by `--allow`; `--no-interactive --delete Legacy --allow User` applies without a prompt.
 - `init`: re-running `init` in a directory with a generated `prisma.config.ts` asks the user to type the directory's basename; `-y` alone is not sufficient to authorise overwriting generated files. (The commander-era `--force` retired with the commander shell in the S5 cutover; the engine-hosted `init` uses the consent form above.)
-- `db sign`: overwriting a marker that holds a different hash happens without consent (the previous hash is reported). This is an intentional exception to the rule above: `db sign` verifies the live schema against the contract before writing, so the overwrite only ever records a contract the database already satisfies. If that ever grows a switch, it takes the consent form above. `db sign --force` is not that switch: it overrides only the change policy's refusal of `db sign`, which consents to nothing destructive, since signing still verifies the schema and changes none of it.
+- `db sign`: overwriting a contract signature that holds a different hash happens without consent (the previous hash is reported). This is an intentional exception to the rule above: `db sign` verifies the live schema against the contract before writing, so the overwrite only ever records a contract the database already satisfies. If that ever grows a switch, it takes the consent form above. `db sign --force` is not that switch: it overrides only the change policy's refusal of `db sign`, which consents to nothing destructive, since signing still verifies the schema and changes none of it.
 
 ## Config & Environment
 - Config file names: `prisma.config.ts|.mjs|.js` (ESM); optional CJS fallback.
@@ -232,15 +232,15 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
 ## Database Commands
 - `db verify` (canonical):
   - Loads config + contract, connects via `--db` or `config.db.connection`.
-  - Default mode checks marker presence, `storageHash`/`profileHash` equality, target match, then runs schema verification.
-  - `--marker-only` performs marker-only verification.
-  - `--schema-only` skips marker checks and verifies only that the live schema satisfies the contract.
+  - Default mode checks contract signature presence, `storageHash`/`profileHash` equality, target match, then runs schema verification.
+  - `--signature-only` performs signature-only verification.
+  - `--schema-only` skips signature checks and verifies only that the live schema satisfies the contract.
   - `--strict` makes schema verification fail when the database includes elements not present in the contract.
-  - `--marker-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
+  - `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
   - Non‑interactive; single JSON with `--json`.
 - `db sign` (canonical):
-  - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the marker checks, since the database being signed usually has no marker yet. A space that fails is not signed and is reported with its findings; the other spaces are still signed, and the command exits 4.
-  - Writes or updates the marker of every space that verified, in one transaction on PostgreSQL and SQLite: missing marker → insert; same hash → no‑op; different hash → overwrite, reporting the previous hash.
+  - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the signature checks, since the database being signed usually has no signature yet. A space that fails is not signed and is reported with its findings; the other spaces are still signed, and the command exits 4.
+  - Writes or updates the signature of every space that verified, in one transaction on PostgreSQL and SQLite: missing signature → insert; same hash → no‑op; different hash → overwrite, reporting the previous hash.
   - Then writes each signed space's contract into its snapshot store and advances its `db` ref to the signed hash (`--advance-ref <name>` picks another ref). Unlike `db init` / `db update`, `--db` does not suppress this — signing never mutates the schema, and adoption normally runs against the real database via `--db`. `--no-advance-ref` signs without writing any ref or snapshot; combining it with `--advance-ref` is `CLI.ADVANCE_REF_ARG_CONFLICT` (exit code 2). Human output names the advanced ref and, when it existed, the previous hash; JSON is `{ ok, summary, spaces, advancedRefs }`: one outcome per space (`signed`, `unchanged` or `failed`) and one `{ space, name, hash }` per advanced ref.
   - No migration package is written.
   - Options: `[contract]` positional or `--contract <ref>` (hash, prefix, ref name, migration directory name or path, or `<dir>^`; both accept the same forms; defaults to the emitted `contract.json`; both together is `CLI.CONTRACT_ARG_CONFLICT`), `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`, `--force` (signs a database whose change policy permits only migrations; it overrides only that refusal, still verifies every space, keeps the recorded policies, and no error or advice suggests it).

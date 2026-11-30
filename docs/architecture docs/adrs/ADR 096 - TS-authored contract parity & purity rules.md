@@ -60,7 +60,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 
 - Runtime accepts `{ contract }` (TS object) or `{ contractJson }`
 - When given a TS object, runtime canonicalizes at startup, validates, and computes coreHash
-- Marker verification and guardrails operate identically regardless of input form
+- Contract signature verification and guardrails operate identically regardless of input form
 
 ### Tooling consumption
 
@@ -133,7 +133,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 017 — Extension and alternate runtime compatibility policy
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 032 — Dev auto-emit integration
 - ADR 035 — Dual authoring conflict resolution
-- ADR 045 — Contract snapshots attached to edges and markers
+- ADR 045 — Contract snapshots attached to edges and signatures

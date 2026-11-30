@@ -127,7 +127,7 @@ which contract the database is at.
 | `emit:check` | `emit`, then `git diff` | Fails when the committed contract is out of date |
 | `migration:plan` | `prisma migration plan` | Writes a new migration under `migrations/app/` when the contract has changed; name it with `pnpm migration:plan --name <name>` |
 | `db:migrate` | `prisma db migrate` | Applies the migrations the database does not have yet |
-| `db:verify` | `prisma db verify` | Checks the database's marker and schema against the contract |
+| `db:verify` | `prisma db verify` | Checks the database's contract signature and schema against the contract |
 | `db:sign` | `prisma db sign` | Signs a database whose schema satisfies the contract |
 | `test` | `vitest run` | The whole flow against fresh databases at `MYSQL_URL` |
 

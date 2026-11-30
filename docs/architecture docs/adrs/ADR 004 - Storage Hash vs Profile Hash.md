@@ -12,9 +12,9 @@
 - Split hashing into two layers
 - **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
 - **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
-- Store both in artifacts and in the database marker
+- Store both in artifacts and in the database's contract signature
 - Use storageHash for applicability of migrations and plan verification
-- Use profileHash to enforce capability parity with the database marker; runtime compares equality to the marker, not a freshly computed runtime profile
+- Use profileHash to enforce capability parity with the database's contract signature; runtime compares equality to the signature, not a freshly computed runtime profile
 
 ## Details
 
@@ -27,10 +27,10 @@
 - Emitter produces `contract.json` and computes both hashes via canonicalization:
   - `storageHash = sha256(canonicalize({ storage: normalizeStorage(storage) }))`
   - `profileHash = sha256(canonicalize({ requiredCapabilities: flagsThatAreOn(requiredCapabilities) }))`
-- Database marker stores both hashes (plus optional diagnostic JSON and metadata)
-  - Note: the Postgres marker table column is still named `core_hash`, but it stores the **contract `storageHash`**
+- Contract signature stores both hashes (plus optional diagnostic JSON and metadata)
+  - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
-- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads marker `profile_hash` and enforces equality with the contract's `profileHash`
+- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads signature `profile_hash` and enforces equality with the contract's `profileHash`
 - Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
@@ -40,7 +40,7 @@
 - **Runtime**: block or warn per environment policy
 
 #### profileHash mismatch
-- **Runtime**: blocking error by default (contract/target-mismatch). The app must re-verify against the database (or update the contract) so the marker reflects the pinned profile.
+- **Runtime**: blocking error by default (contract/target-mismatch). The app must re-verify against the database (or update the contract) so the contract signature reflects the pinned profile.
 - **Advisors**: suggest reconciliation steps (enable required capabilities, install extensions, or update contract/pins)
 - **PPg**: can surface remediation instructions
 
@@ -67,7 +67,7 @@
 
 ### Trade-offs
 
-- Slightly more complexity in artifacts and marker schema
+- Slightly more complexity in artifacts and contract signature schema
 - Requires careful classification of fields into core vs profile
 
 ## Scope and non-goals
@@ -75,7 +75,7 @@
 ### In scope for MVP
 
 - Define canonicalization rules and implement both hashes in emitter
-- Persist both hashes in the database marker and artifacts
+- Persist both hashes in the database's contract signature and artifacts
 - Runtime verification against storageHash and errors for profileHash drift
 - Preflight diagnostics for both categories
 
@@ -87,7 +87,7 @@
 ## Backwards compatibility and migration
 
 - Existing contracts without profileHash are treated as profileHash = null
-- Marker migration adds a nullable profile_hash column and a marker schema version bump
+- Contract signature migration adds a nullable profile_hash column and a signature schema version bump
 - Old environments continue to verify coreHash as before
 
 ## Open questions
@@ -100,4 +100,4 @@
 
 - Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for pinned capability profile
 - Verify storageHash for applicability and safety, surface profileHash drift with advisor guidance
-- Persist both in artifacts and database markers to support deterministic planning, safe execution, and platform insights
+- Persist both in artifacts and contract signatures to support deterministic planning, safe execution, and platform insights
