@@ -272,16 +272,14 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       app: appSpace,
       markers: markerRows,
       inForce: databasePoliciesInForce(
-        markerRows,
-        aggregate.app.spaceId,
-        familyInstance.markerLocation,
+        await familyInstance.readDatabaseConfig({ driver }),
+        familyInstance.databaseConfigLocation,
       ),
       ref: options.ref,
       permitPolicyChange: options.permitPolicyChange,
       overrideChangePolicy: false,
       targetHash: contract.storage.storageHash,
       invocation: options.invocation,
-      migrationPlan,
     });
     if (!checked.ok) {
       return notOk(checked.failure);

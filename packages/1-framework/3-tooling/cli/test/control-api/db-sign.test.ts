@@ -2,6 +2,7 @@ import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
 import type {
   ControlDriverInstance,
   ControlFamilyInstance,
+  DatabaseConfigRecord,
   SpaceSignature,
   SpaceSigned,
   SpaceToSign,
@@ -16,6 +17,8 @@ import { blindCast } from '@internal/utils/casts';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
+import { toEngineDiagnostic } from '../../src/orm/normalize-error';
+import { configOfAppMarker } from '../helpers/database-config';
 
 function contractFor(table: string): Contract {
   return createSqlContract({
@@ -72,6 +75,7 @@ function familySigning(
   signatures: (spaces: readonly SpaceToSign[]) => SpaceSignature[],
   verifies: (contract: unknown) => boolean = () => true,
   markers: ReadonlyMap<string, ContractMarkerRecord> = new Map([['app', marker('old-app')]]),
+  config?: DatabaseConfigRecord,
 ) {
   const calls: string[] = [];
   const signed: SpaceToSign[][] = [];
@@ -83,6 +87,10 @@ function familySigning(
     readAllMarkers: async () => {
       calls.push('readAllMarkers');
       return markers;
+    },
+    readDatabaseConfig: async () => {
+      calls.push('readDatabaseConfig');
+      return config ?? configOfAppMarker(markers);
     },
     introspect: async () => {
       calls.push('introspect');
@@ -137,7 +145,12 @@ describe('signContractSpaces', () => {
       invocation: INVOCATION,
     });
 
-    expect(family.calls).toEqual(['readAllMarkers', 'introspect', 'signSpaces']);
+    expect(family.calls).toEqual([
+      'readAllMarkers',
+      'readDatabaseConfig',
+      'introspect',
+      'signSpaces',
+    ]);
     expect(family.checkedPolicies).toEqual([DEFAULT_DATABASE_POLICIES]);
     expect(family.signed).toEqual([
       [
@@ -274,7 +287,7 @@ describe('signContractSpaces', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
-      why: 'The marker records change: migrate, so db sign may not sign it.',
+      why: 'The database records change: migrate, so db sign may not sign it.',
       nextActions: [
         {
           kind: 'user-choice',
@@ -284,7 +297,7 @@ describe('signContractSpaces', () => {
       ],
       meta: { spaceId: 'app', command: 'db sign', change: ['migrate'] },
     });
-    expect(family.calls).toEqual(['readAllMarkers']);
+    expect(family.calls).toEqual(['readAllMarkers', 'readDatabaseConfig']);
     expect(JSON.stringify(result.ok ? undefined : result.failure.toEnvelope())).not.toContain(
       '--force',
     );
@@ -318,7 +331,7 @@ describe('signContractSpaces', () => {
           { space: 'app', status: 'created' },
           { space: 'pgvector', status: 'created' },
         ],
-        calls: ['readAllMarkers', 'introspect', 'signSpaces'],
+        calls: ['readAllMarkers', 'readDatabaseConfig', 'introspect', 'signSpaces'],
         checkedPolicies: [migrateOnly],
       });
     });
@@ -367,6 +380,40 @@ describe('signContractSpaces', () => {
     });
   });
 
+  it('refuses a database with no application marker whose config records a change policy without reconcile', async () => {
+    const family = familySigning(signedEverySpace, () => true, new Map(), {
+      policies: { change: ['migrate'] },
+    });
+
+    const result = await signContractSpaces({
+      driver,
+      familyInstance: family.familyInstance,
+      aggregate,
+      frameworkComponents: [],
+      invocation: INVOCATION,
+    });
+
+    expect({
+      failure: result.ok ? undefined : result.failure.toEnvelope(),
+      calls: family.calls,
+    }).toMatchObject({
+      failure: {
+        code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+        why: 'The database records change: migrate, so db sign may not sign it.',
+      },
+      calls: ['readAllMarkers', 'readDatabaseConfig'],
+    });
+    expect(JSON.stringify(result.ok ? undefined : result.failure.toEnvelope())).not.toMatch(
+      /--force|--permit-policy-change|\{bin\} db sign|db sign </,
+    );
+    const shown = result.ok ? [] : (toEngineDiagnostic(result.failure).nextActions ?? []);
+    expect(shown.map((action) => action.label)).toEqual([
+      expect.stringContaining(
+        "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+      ),
+    ]);
+  });
+
   it('signs a database with no marker, whatever policies a later run declares', async () => {
     const family = familySigning(signedEverySpace, () => true, new Map());
 
@@ -378,8 +425,13 @@ describe('signContractSpaces', () => {
       invocation: INVOCATION,
     });
 
-    expect(result.assertOk().changePolicy).toBeUndefined();
-    expect(family.calls).toEqual(['readAllMarkers', 'introspect', 'signSpaces']);
+    expect(result.assertOk().changePolicy).toEqual(DEFAULT_DATABASE_POLICIES.change);
+    expect(family.calls).toEqual([
+      'readAllMarkers',
+      'readDatabaseConfig',
+      'introspect',
+      'signSpaces',
+    ]);
   });
 });
 

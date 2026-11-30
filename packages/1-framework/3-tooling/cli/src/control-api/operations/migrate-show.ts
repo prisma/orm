@@ -3,6 +3,7 @@
  */
 
 import type { PrismaConfig } from '@internal/config/config-types';
+import type { ChangeStrategy } from '@internal/framework-components/control';
 import {
   type AggregateContractSpace,
   type ContractSpaceAggregate,
@@ -142,7 +143,8 @@ export async function executeMigrateShowPlan(
   if (!loaded.ok) {
     return notOk(loaded.failure);
   }
-  const { aggregate, contractHash, storageNameOf, accessChangesOf, markerLocation } = loaded.value;
+  const { aggregate, contractHash, storageNameOf, accessChangesOf, databaseConfigLocation } =
+    loaded.value;
   const appGraph = aggregate.app.graph();
 
   // Resolve the --to target (defaults to the on-disk contract, same as migrate).
@@ -223,6 +225,7 @@ export async function executeMigrateShowPlan(
     markerBySpace.set(aggregate.app.spaceId, offlineMarker);
   }
 
+  let changeInForce: readonly ChangeStrategy[] | undefined;
   if (needsDatabase && driver !== undefined) {
     const client = (options.createClient ?? createControlClient)({
       family: config.family,
@@ -247,7 +250,11 @@ export async function executeMigrateShowPlan(
       if (liveTarget) {
         targetHash = contractHashAtMarker(appMarker);
       }
-      const inForce = databasePoliciesInForce(allMarkers, aggregate.app.spaceId, markerLocation);
+      const inForce = databasePoliciesInForce(
+        await client.readDatabaseConfig(),
+        databaseConfigLocation,
+      );
+      changeInForce = inForce.change;
       // Whichever end of the preview the database supplies, its markers are checked against their
       // graphs exactly as db migrate checks them.
       const checked = await planEverySpace({
@@ -338,6 +345,7 @@ export async function executeMigrateShowPlan(
             migrationsDir,
             target: requestedTarget,
             invocation: options.invocation,
+            change: changeInForce,
           },
         ),
       );
@@ -364,6 +372,7 @@ export async function executeMigrateShowPlan(
             appSpace: appSpaceOf(aggregate),
             target: requestedTarget,
             invocation: options.invocation,
+            change: changeInForce,
           },
         ),
       );

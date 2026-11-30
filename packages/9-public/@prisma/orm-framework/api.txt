@@ -930,14 +930,14 @@
 ./components/control: function assembleControlMutationDefaults(descriptors: ReadonlyArray<Pick<ComponentMetadata, 'controlMutationDefaults'> & { readonly id?: string; }>): AssembledControlMutationDefaults
 ./components/control: function assertUniqueCodecOwner(options: { readonly codecId: string; readonly owners: Map<string, string>; readonly descriptorId: string; readonly entityLabel: string; readonly entityOwnershipLabel: string; }): void
 ./components/control: function buildExtensionLoadOrder(extensions: ReadonlyArray<DependencyDeclaringDescriptor>): readonly string[]
-./components/control: function compareMarkerDatabasePolicies(marker: ContractMarkerRecord | null | undefined, checked: DatabasePolicies): MarkerDatabasePoliciesComparison
+./components/control: function compareDatabasePolicies(config: DatabaseConfigRecord, checked: DatabasePolicies): DatabasePoliciesComparison
 ./components/control: function contractSnapshotJsonSpecifier(snapshotsImportPath: string, storageHash: string): string
 ./components/control: function contractSnapshotTypesSpecifier(snapshotsImportPath: string, storageHash: string): string
 ./components/control: function createControlStack<TFamilyId extends string, TTargetId extends string>(input: CreateControlStackInput<TFamilyId, TTargetId>): ControlStack<TFamilyId, TTargetId>
 ./components/control: function databaseCapabilitiesNotProvidedIssue(input: { readonly path: readonly string[]; readonly expected: DiffableNode; readonly notProvided: DatabaseCapabilitiesNotProvided; }): SchemaDiffIssue
 ./components/control: function databaseCapabilitiesNotProvidedText(notProvided: DatabaseCapabilitiesNotProvided): string
 ./components/control: function databasePoliciesMovedFailure(checked: DatabasePolicies, found: DatabasePolicies): MigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE'; }
-./components/control: function databasePoliciesOf(marker: ContractMarkerRecord | null | undefined): Result<DatabasePolicies, DatabasePoliciesUnreadable>
+./components/control: function databasePoliciesOf(config: DatabaseConfigRecord): Result<DatabasePolicies, DatabasePoliciesUnreadable>
 ./components/control: function databasePolicyDifferences(declared: DeclaredDatabasePolicies, inForce: DatabasePolicies): readonly DatabasePolicyDifference[]
 ./components/control: function databasePolicyValueText(value: DatabasePolicyDifference['declared']): string
 ./components/control: function describeMigrationStatement(statement: ResolvedMigrationStatement, fromContract: ContractWithDomain, contract: ContractWithDomain): string
@@ -1045,11 +1045,13 @@
 ./components/control: interface ControlFamilyDescriptor, readonly required property emission: EmissionSpi
 ./components/control: interface ControlFamilyDescriptor, required method create<TTargetId extends string>(stack: ControlStack<TFamilyId, TTargetId>): TFamilyInstance
 ./components/control: interface ControlFamilyDescriptor<TFamilyId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends FamilyDescriptor<TFamilyId>
+./components/control: interface ControlFamilyInstance, readonly required property databaseConfigLocation: string
 ./components/control: interface ControlFamilyInstance, readonly required property markerLocation: string
 ./components/control: interface ControlFamilyInstance, required method accessChangesOf(operations: readonly MigrationPlanOperation[]): readonly MigrationAccessChange[]
 ./components/control: interface ControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
 ./components/control: interface ControlFamilyInstance, required method introspect(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract?: unknown; }): Promise<TSchemaIR>
 ./components/control: interface ControlFamilyInstance, required method readAllMarkers(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./components/control: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components/control: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components/control: interface ControlFamilyInstance, required method readMarker(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractMarkerRecord | null>
 ./components/control: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignature[]>
@@ -1106,6 +1108,8 @@
 ./components/control: interface DatabaseCapabilitiesNotProvidedExplanation, readonly required property cause: 'database-capabilities-not-provided'
 ./components/control: interface DatabaseCapabilitiesNotProvidedExplanation, readonly required property notProvided: DatabaseCapabilitiesNotProvided
 ./components/control: interface DatabaseCapabilitiesNotProvidedExplanation, readonly required property text: string
+./components/control: interface DatabaseConfigRecord
+./components/control: interface DatabaseConfigRecord, readonly required property policies: unknown
 ./components/control: interface DatabasePolicies
 ./components/control: interface DatabasePolicies, readonly required property change: readonly ChangeStrategy[]
 ./components/control: interface DatabasePolicies, readonly required property dataProtection: { readonly dataLoss: DataLossLevel; readonly accessWidening: AccessWideningLevel; }
@@ -1442,7 +1446,7 @@
 ./components/control: interface SourceSpan, readonly required property start: SourcePosition
 ./components/control: interface SpaceDatabasePoliciesConflict
 ./components/control: interface SpaceDatabasePoliciesConflict, readonly required property checked: DatabasePolicies
-./components/control: interface SpaceDatabasePoliciesConflict, readonly required property comparison: Exclude<MarkerDatabasePoliciesComparison, { readonly kind: 'held'; }>
+./components/control: interface SpaceDatabasePoliciesConflict, readonly required property comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held'; }>
 ./components/control: interface SpaceDatabasePoliciesConflict, readonly required property reason: 'databasePolicies'
 ./components/control: interface SpaceDatabasePoliciesConflict, readonly required property space: string
 ./components/control: interface SpaceDatabasePoliciesConflict, readonly required property status: 'conflict'
@@ -1498,6 +1502,7 @@
 ./components/control: type ControlMutationDefaultRegistry = ReadonlyMap<string, ControlMutationDefaultEntry>
 ./components/control: type DataLossLevel = (string & {}) | (typeof DATA_LOSS_LEVELS)[number]
 ./components/control: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: '%future added value'; } | { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[]; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
+./components/control: type DatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
 ./components/control: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components/control: type DatabaseVersion = number | string
 ./components/control: type DiffSubjectGranularity = 'auxiliary' | 'entity' | 'field' | 'namespace' | 'structural'
@@ -1505,7 +1510,6 @@
 ./components/control: type FailedTypeChange = FailedCast | FailedConversion
 ./components/control: type LoweredDefaultResult = { readonly ok: false; readonly diagnostic: SourceDiagnostic; } | { readonly ok: true; readonly value: LoweredDefaultValue; }
 ./components/control: type LoweredDefaultValue = { readonly kind: 'storage'; readonly defaultValue: ColumnDefault; }
-./components/control: type MarkerDatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
 ./components/control: type MarkerInsert = Pick<MarkerDestination, 'invariants' | 'profileHash' | 'storageHash'>
 ./components/control: type MigrationDataLossKind = 'drop' | 'typeChange' | (string & {})
 ./components/control: type MigrationOperationClass = 'additive' | 'data' | 'destructive' | 'widening' | (string & {})
@@ -2120,7 +2124,7 @@
 ./components: function collectMutationDefaultGenerators(contributors: ReadonlyArray<MutationDefaultGeneratorContributor>): ReadonlyMap<string, RuntimeMutationDefaultGenerator>
 ./components: function collectScalarTypeConstructors(namespace: AuthoringTypeNamespace): ReadonlyMap<string, ScalarTypeConstructorOutput>
 ./components: function column<R, P extends Record<string, unknown> | undefined>(codecFactory: (ctx: CodecInstanceContext) => R, codecId: string, typeParams: P): ColumnSpec<R, P>
-./components: function compareMarkerDatabasePolicies(marker: ContractMarkerRecord | null | undefined, checked: DatabasePolicies): MarkerDatabasePoliciesComparison
+./components: function compareDatabasePolicies(config: DatabaseConfigRecord, checked: DatabasePolicies): DatabasePoliciesComparison
 ./components: function contractSnapshotJsonSpecifier(snapshotsImportPath: string, storageHash: string): string
 ./components: function contractSnapshotTypesSpecifier(snapshotsImportPath: string, storageHash: string): string
 ./components: function coordinateKey(coordinate: Pick<EntityCoordinate, 'entityKind' | 'entityName' | 'namespaceId'>): string
@@ -2140,7 +2144,7 @@
 ./components: function databaseCapabilitiesNotProvidedIssue(input: { readonly path: readonly string[]; readonly expected: DiffableNode; readonly notProvided: DatabaseCapabilitiesNotProvided; }): SchemaDiffIssue
 ./components: function databaseCapabilitiesNotProvidedText(notProvided: DatabaseCapabilitiesNotProvided): string
 ./components: function databasePoliciesMovedFailure(checked: DatabasePolicies, found: DatabasePolicies): MigrationRunnerFailure & { readonly code: 'MIGRATION.MARKER_CAS_FAILURE'; }
-./components: function databasePoliciesOf(marker: ContractMarkerRecord | null | undefined): Result<DatabasePolicies, DatabasePoliciesUnreadable>
+./components: function databasePoliciesOf(config: DatabaseConfigRecord): Result<DatabasePolicies, DatabasePoliciesUnreadable>
 ./components: function databasePolicyDifferences(declared: DeclaredDatabasePolicies, inForce: DatabasePolicies): readonly DatabasePolicyDifference[]
 ./components: function databasePolicyValueText(value: DatabasePolicyDifference['declared']): string
 ./components: function dateTimeStoredText(text: string, options: DateTimeStoredTextOptions, written?: string): string
@@ -2650,11 +2654,13 @@
 ./components: interface ControlFamilyDescriptor, readonly required property emission: EmissionSpi
 ./components: interface ControlFamilyDescriptor, required method create<TTargetId extends string>(stack: ControlStack<TFamilyId, TTargetId>): TFamilyInstance
 ./components: interface ControlFamilyDescriptor<TFamilyId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends FamilyDescriptor<TFamilyId>
+./components: interface ControlFamilyInstance, readonly required property databaseConfigLocation: string
 ./components: interface ControlFamilyInstance, readonly required property markerLocation: string
 ./components: interface ControlFamilyInstance, required method accessChangesOf(operations: readonly MigrationPlanOperation[]): readonly MigrationAccessChange[]
 ./components: interface ControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
 ./components: interface ControlFamilyInstance, required method introspect(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly contract?: unknown; }): Promise<TSchemaIR>
 ./components: interface ControlFamilyInstance, required method readAllMarkers(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./components: interface ControlFamilyInstance, required method readDatabaseConfig(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; }): Promise<DatabaseConfigRecord>
 ./components: interface ControlFamilyInstance, required method readLedger(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space?: string; }): Promise<readonly LedgerEntryRecord[]>
 ./components: interface ControlFamilyInstance, required method readMarker(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly space: string; }): Promise<ContractMarkerRecord | null>
 ./components: interface ControlFamilyInstance, required method signSpaces(options: { readonly driver: ControlDriverInstance<TFamilyId, string>; readonly spaces: readonly SpaceToSign[]; readonly expectedDatabasePolicies?: DatabasePolicies; }): Promise<readonly SpaceSignature[]>
@@ -2749,6 +2755,8 @@
 ./components: interface DatabaseCapabilitiesNotProvidedExplanation, readonly required property cause: 'database-capabilities-not-provided'
 ./components: interface DatabaseCapabilitiesNotProvidedExplanation, readonly required property notProvided: DatabaseCapabilitiesNotProvided
 ./components: interface DatabaseCapabilitiesNotProvidedExplanation, readonly required property text: string
+./components: interface DatabaseConfigRecord
+./components: interface DatabaseConfigRecord, readonly required property policies: unknown
 ./components: interface DatabasePolicies
 ./components: interface DatabasePolicies, readonly required property change: readonly ChangeStrategy[]
 ./components: interface DatabasePolicies, readonly required property dataProtection: { readonly dataLoss: DataLossLevel; readonly accessWidening: AccessWideningLevel; }
@@ -3472,7 +3480,7 @@
 ./components: interface SourceSpan, readonly required property start: SourcePosition
 ./components: interface SpaceDatabasePoliciesConflict
 ./components: interface SpaceDatabasePoliciesConflict, readonly required property checked: DatabasePolicies
-./components: interface SpaceDatabasePoliciesConflict, readonly required property comparison: Exclude<MarkerDatabasePoliciesComparison, { readonly kind: 'held'; }>
+./components: interface SpaceDatabasePoliciesConflict, readonly required property comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held'; }>
 ./components: interface SpaceDatabasePoliciesConflict, readonly required property reason: 'databasePolicies'
 ./components: interface SpaceDatabasePoliciesConflict, readonly required property space: string
 ./components: interface SpaceDatabasePoliciesConflict, readonly required property status: 'conflict'
@@ -3632,6 +3640,7 @@
 ./components: type DataTypeValue<J extends JsonValue = JsonValue> = DataTypeValueRecord<J>
 ./components: type DataTypeWrittenForm = { readonly kind: 'plain'; readonly syntax: 'boolean' | 'string'; readonly parse: (text: string) => JsonValue; } | { readonly kind: 'plain'; readonly syntax: 'number'; readonly types: readonly DataTypeId[]; readonly classify: (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }; } | { readonly kind: 'tag'; readonly tag: string; readonly parse: (text: string) => JsonValue; }
 ./components: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: '%future added value'; } | { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[]; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
+./components: type DatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
 ./components: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components: type DatabaseVersion = number | string
 ./components: type DateTimeShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
@@ -3654,7 +3663,6 @@
 ./components: type GeneratorStability = 'field' | 'query' | 'row'
 ./components: type LoweredDefaultResult = { readonly ok: false; readonly diagnostic: SourceDiagnostic; } | { readonly ok: true; readonly value: LoweredDefaultValue; }
 ./components: type LoweredDefaultValue = { readonly kind: 'storage'; readonly defaultValue: ColumnDefault; }
-./components: type MarkerDatabasePoliciesComparison = { readonly kind: 'held'; } | { readonly kind: 'moved'; readonly found: DatabasePolicies; } | { readonly kind: 'unreadable'; readonly why: string; }
 ./components: type MarkerInsert = Pick<MarkerDestination, 'invariants' | 'profileHash' | 'storageHash'>
 ./components: type MigrationDataLossKind = 'drop' | 'typeChange' | (string & {})
 ./components: type MigrationOperationClass = 'additive' | 'data' | 'destructive' | 'widening' | (string & {})
@@ -4487,9 +4495,10 @@
 ./errors/control: interface CliErrorEnvelope, readonly required property ok: false
 ./errors/control: interface CliErrorEnvelope, readonly required property severity: 'error' | 'info' | 'warn'
 ./errors/control: interface CliErrorEnvelope, readonly required property summary: string
+./errors/execution: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
+./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorHashMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors/execution: function errorMarkerMissing(options?: { readonly why?: string; }): CliStructuredError
-./errors/execution: function errorMarkerPoliciesCorrupt(options: { readonly why: string; readonly space: string; readonly markerLocation: string; }): CliStructuredError
 ./errors/execution: function errorMarkerReadFailed(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorMarkerRequired(options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; }): CliStructuredError
 ./errors/execution: function errorMarkerRowCorrupt(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError
@@ -4529,6 +4538,8 @@
 ./errors: function errorContractValidationFailed(reason: string, options?: { readonly where?: { readonly path?: string; readonly line?: number; }; readonly cause?: unknown; readonly meta?: Record<string, unknown> | undefined; readonly artifact?: 'contract' | 'snapshot'; readonly rewrittenBy?: { readonly snapshotDirectory: string; readonly command: string; readonly effect: string; }; }): CliStructuredError
 ./errors: function errorDataTransformContractMismatch(options: { readonly dataTransformName: string; readonly expected: string; readonly actual: string; }): CliStructuredError
 ./errors: function errorDatabaseConnectionRequired(options?: { readonly why?: string; readonly commandName?: string; readonly retryCommand?: string; readonly missingFlags?: readonly string[]; }): CliStructuredError
+./errors: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
+./errors: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorDriverRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorEnumCodecNotInPackStack(options: { readonly codecId: string; }): CliStructuredError
 ./errors: function errorFamilyReadMarkerSqlRequired(options?: { readonly why?: string; }): CliStructuredError
@@ -4537,7 +4548,6 @@
 ./errors: function errorInvalidOutputFormat(value: string): CliStructuredError
 ./errors: function errorJsonFormatNotSupported(options: { readonly command: string; readonly format: string; readonly supportedFormats: readonly string[]; }): CliStructuredError
 ./errors: function errorMarkerMissing(options?: { readonly why?: string; }): CliStructuredError
-./errors: function errorMarkerPoliciesCorrupt(options: { readonly why: string; readonly space: string; readonly markerLocation: string; }): CliStructuredError
 ./errors: function errorMarkerReadFailed(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorMarkerRequired(options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; }): CliStructuredError
 ./errors: function errorMarkerRowCorrupt(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError

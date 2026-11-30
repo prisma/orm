@@ -66,7 +66,7 @@
 (not exported) interface EmitStackInput, readonly optional property parameterizedOutputTypeImports?: ReadonlyArray<TypesImportSpec>
 (not exported) interface EmitStackInput, readonly optional property queryOperationTypeImports?: ReadonlyArray<TypesImportSpec>
 (not exported) interface ExecuteDbSignSuccess
-(not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[] | undefined
+(not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[]
 (not exported) interface ExecuteDbSignSuccess, readonly required property spaces: readonly DbSignSpaceOutcome[]
 (not exported) interface ExecuteDbVerifySuccess
 (not exported) interface ExecuteDbVerifySuccess, readonly required property appSpaceId: string
@@ -291,7 +291,7 @@
 ./cli/control-api: function appliedHashesFromLedger(ledgerEntries: ReadonlyArray<{ readonly migrationHash: string; }>): ReadonlySet<string>
 ./cli/control-api: function buildContractSpaceAggregate<TFamilyId extends string, TTargetId extends string>(inputs: BuildAggregateInputs<TFamilyId, TTargetId>): Promise<Result<ContractSpaceAggregate, CliStructuredError>>
 ./cli/control-api: function buildMigrationSpaceGraphEntries(args: { readonly aggregate: ContractSpaceAggregate; readonly scopedSpaces: readonly MigrationSpaceListEntry[]; }): readonly MigrationSpaceGraphEntry[]
-./cli/control-api: function buildReadAggregate(config: PrismaConfig, options: { readonly migrationsDir: string; readonly verifySnapshotContent?: SnapshotContentVerifier; readonly whenFileUnreadable?: 'refuse' | 'report'; }): Promise<Result<{ readonly aggregate: ContractSpaceAggregate; readonly contractHash: string; readonly storageNameOf: (operation: MigrationPlanOperation) => string; readonly accessChangesOf: (operations: readonly MigrationPlanOperation[]) => readonly MigrationAccessChange[]; readonly markerLocation: string; readonly deserializeContract: (contractJson: unknown) => Contract; readonly contractRefusal: string | undefined; }, CliStructuredError>>
+./cli/control-api: function buildReadAggregate(config: PrismaConfig, options: { readonly migrationsDir: string; readonly verifySnapshotContent?: SnapshotContentVerifier; readonly whenFileUnreadable?: 'refuse' | 'report'; }): Promise<Result<{ readonly aggregate: ContractSpaceAggregate; readonly contractHash: string; readonly storageNameOf: (operation: MigrationPlanOperation) => string; readonly accessChangesOf: (operations: readonly MigrationPlanOperation[]) => readonly MigrationAccessChange[]; readonly markerLocation: string; readonly databaseConfigLocation: string; readonly deserializeContract: (contractJson: unknown) => Contract; readonly contractRefusal: string | undefined; }, CliStructuredError>>
 ./cli/control-api: function buildRefAdvancementFields(options: { readonly name: string; readonly refsDir: string; readonly migrationsDir: string; readonly contractIR: ContractIR; readonly mode: 'apply' | 'plan'; readonly hash: string; }): Promise<Result<RefAdvancementFields, CliStructuredError>>
 ./cli/control-api: function checkSingleTarget(target: string, inputs: SingleTargetInputs): Promise<MigrationCheckOutcome>
 ./cli/control-api: function computeRefAdvancementName(options: { readonly advanceRef?: string; readonly db?: string; }): null | string
@@ -424,6 +424,7 @@
 ./cli/control-api: interface ControlClient, required method introspect(options?: IntrospectOptions): Promise<unknown>
 ./cli/control-api: interface ControlClient, required method migrate(options: MigrateOptions): Promise<MigrateResult>
 ./cli/control-api: interface ControlClient, required method readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./cli/control-api: interface ControlClient, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./cli/control-api: interface ControlClient, required method readLedger(space?: string): Promise<readonly LedgerEntryRecord[]>
 ./cli/control-api: interface ControlClient, required method readMarker(): Promise<ContractMarkerRecord | null>
 ./cli/control-api: interface ControlClient, required method renderContractDts(options: RenderContractDtsOptions): Promise<RenderContractDtsResult>
@@ -619,6 +620,7 @@
 ./cli/control-api: interface MigrationPlanArguments
 ./cli/control-api: interface MigrationPlanArguments, readonly optional property migrationsToTarget?: MigrationsToTarget
 ./cli/control-api: interface MigrationPlanArguments, readonly optional property position?: DatabasePosition
+./cli/control-api: interface MigrationPlanArguments, readonly optional property signRefused?: true
 ./cli/control-api: interface MigrationPlanArguments, readonly optional property startsAfterUnapplied?: true
 ./cli/control-api: interface MigrationPlanArguments, readonly required property from: MigrationPlanArgument
 ./cli/control-api: interface MigrationPlanArguments, readonly required property to: MigrationPlanTargetArgument

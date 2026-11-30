@@ -14,6 +14,7 @@ import type {
   ControlFamilyDescriptor,
   ControlTargetDescriptor,
   CoreSchemaView,
+  DatabaseConfigRecord,
   DatabasePolicyDifference,
   FailedCast,
   FailedConversion,
@@ -1045,6 +1046,11 @@ export interface ControlClient {
    * drift after a database connection has been established.
    */
   readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+
+  /**
+   * Reads the database's config, which records its policies: the one record for the whole database, whatever contract spaces it has signed.
+   */
+  readDatabaseConfig(): Promise<DatabaseConfigRecord>;
 
   /**
    * Reads the per-migration ledger journal for `space` in apply order.

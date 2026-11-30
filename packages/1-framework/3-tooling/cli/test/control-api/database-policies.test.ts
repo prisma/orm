@@ -188,7 +188,7 @@ describe('checkRunPolicies', () => {
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      why: 'The marker records change: migrate, so db update may not move it.',
+      why: 'The database records change: migrate, so db update may not move it.',
       meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
     });
   });
@@ -267,7 +267,7 @@ describe('checkRunPolicies', () => {
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
       summary: "This database's change policy permits only db update",
-      why: 'The marker records change: reconcile, so db migrate may not move it.',
+      why: 'The database records change: reconcile, so db migrate may not move it.',
       nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
     });
   });
