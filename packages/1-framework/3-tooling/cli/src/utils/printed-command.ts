@@ -28,6 +28,8 @@ export interface CliInvocation {
   readonly statementArgs?: readonly string[];
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
+  /** The ref the run advances once it has applied, when it advances one. */
+  readonly refToAdvance?: string;
 }
 
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */
@@ -311,7 +313,7 @@ export function printedWayToTarget(
  * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
  * is empty, and how to adopt it when it is not.
  */
-function noMarkerText(
+export function noMarkerText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {

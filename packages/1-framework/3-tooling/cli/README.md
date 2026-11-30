@@ -1269,7 +1269,7 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 2. Resolves the origin (the database marker, or `--from`) and the target (the emitted contract, or `--to`)
 3. With a database connection, reads each space's marker and ledger to mark migrations applied or pending
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
-5. Warns `MIGRATION.MARKER_NOT_IN_HISTORY` when a marker is not in its space's history (a graph node, or the head of a space with no migrations)
+5. Warns `MIGRATION.MARKER_NOT_IN_HISTORY` when a marker is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.MARKER_MISSING` when the database has no marker and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 
 ### `prisma db migrate`
 

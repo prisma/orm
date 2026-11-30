@@ -82,16 +82,21 @@ function dbMigrateAgain(invocation: CliInvocation): string {
 
 /**
  * Applying a migration planned after a change of the contract source, which ends at the new emitted
- * contract: the ref the run's `--to` named still names the contract the failed migration went to.
+ * contract and not at the one the ref the run's `--to` named: the apply moves that ref only when it
+ * is the ref the run advances.
  */
 function applyToEmitted(invocation: CliInvocation): string {
   const apply = quoted(dbMigrateToEmitted(invocation));
   const ref = invocation.targetRef;
   if (ref === undefined) return apply;
+  const goes = `${apply}, which goes to the new migration's contract and not to the one \`${ref}\` names`;
+  if (invocation.refToAdvance === ref) {
+    return `${goes}, and then moves \`${ref}\` to the new migration's contract`;
+  }
   const refSet = quoted(
     cliCommand(invocation, 'migration ref set', [shellQuoted(ref), CONTRACT_PLACEHOLDER]),
   );
-  return `${apply}, which goes to the new migration's contract and not to \`${ref}\`; \`${ref}\` still names the contract the failed migration went to, so if it should name the new one, run ${refSet} with the contract the new migration ends at`;
+  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name the new one, run ${refSet} with the contract the new migration ends at`;
 }
 
 /**

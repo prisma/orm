@@ -78,6 +78,7 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  noMarkerText,
   type PrintedPlan,
   printedPlan,
 } from '../../utils/printed-command';
@@ -88,6 +89,7 @@ import { normalizeError } from '../normalize-error';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
+  markerMissingFinding,
   markerNotInHistoryFinding,
   markerPoliciesUnreadableFinding,
   missingInvariantsFinding,
@@ -542,6 +544,8 @@ export const migrationStatusCommand = defineOrmCommand({
     let divergedMarker: { readonly space: string; readonly markerHash: string } | undefined;
     let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
     let firstPlan: PrintedPlan | undefined;
+    let adoptFirst: string | undefined;
+    let appHasMigrationsLeft = false;
     let headlineTargetHash = activeRefHash ?? contractHash;
     let totalPending = 0;
 
@@ -584,21 +588,21 @@ export const migrationStatusCommand = defineOrmCommand({
           ? { kind: 'offline', hash: fromOverrideHash }
           : undefined;
       const originHash = originHashOf(origin);
-      const appPlan = () =>
-        printedPlan(
-          invocation,
-          migrationPlanArguments(
-            planSpace,
-            origin === undefined
-              ? { kind: 'unknown', reason: 'migration status read no database to find where it is' }
-              : databasePositionOf(
-                  origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
-                ),
-            statusPlanEnd(activeRefName, targetHash),
-            cliCommand(invocation, 'db sign'),
-          ),
-          ['--name', '<name>'],
+      const appPlanArguments = () =>
+        migrationPlanArguments(
+          planSpace,
+          origin === undefined
+            ? { kind: 'unknown', reason: 'migration status read no database to find where it is' }
+            : databasePositionOf(
+                origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
+              ),
+          statusPlanEnd(activeRefName, targetHash),
+          cliCommand(invocation, 'db sign'),
         );
+      const appPlan = () => printedPlan(invocation, appPlanArguments(), ['--name', '<name>']);
+      if (isAppSpace && origin?.kind === 'database') {
+        adoptFirst = noMarkerText(invocation, appPlanArguments());
+      }
       if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
         firstPlan = appPlan();
       }
@@ -652,7 +656,11 @@ export const migrationStatusCommand = defineOrmCommand({
         ...migration,
         status: statusForMigrationHash(migration.hash, annotations),
       }));
-      totalPending += migrations.filter((migration) => migration.status === 'pending').length;
+      const pending = migrations.filter((migration) => migration.status === 'pending').length;
+      totalPending += pending;
+      if (isAppSpace) {
+        appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
+      }
 
       statusSpaces.push({
         space: entry.space,
@@ -741,6 +749,10 @@ export const migrationStatusCommand = defineOrmCommand({
       differences !== undefined && differences.length > 0 && activeRefName !== undefined
         ? `${pathSummary}; policies differ from ${activeRefName}`
         : pathSummary;
+
+    if (adoptFirst !== undefined && appHasMigrationsLeft) {
+      findings.push(markerMissingFinding(adoptFirst));
+    }
 
     const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
     const documentDiagnostics: StatusDiagnosticJson[] = findings.map((finding) => finding.document);
