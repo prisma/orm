@@ -645,7 +645,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/structured-error`."
+    "reason": "The facade no longer forwards the general helpers. To recognise a Prisma error, import `isStructuredError` from `@prisma/orm-mongo/runtime`, which re-exports it."
   },
   {
     "path": "./utils/suppress-idle-connection-errors",

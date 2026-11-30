@@ -2,32 +2,70 @@ import { deepStrictEqual } from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { publicPackages, unpublishedDestinations } from './break-reasons.mjs';
+import { publicPackages, reasonProblems, repositoryInputs } from './break-reasons.mjs';
 
 const record = (path, reason) => ({ path, export: '*', test: 'path', reason });
+const kept = {
+  name: '@prisma/orm-kept',
+  exports: { './a': './dist/a.mjs' },
+  names: new Map([['./a', new Set(['one', 'TwoNew'])]]),
+  records: [],
+};
+const facade = (...records) => ({
+  name: '@prisma/orm-facade',
+  exports: {},
+  names: new Map(),
+  records,
+});
 
-describe('unpublishedDestinations', () => {
-  it('finds a reason that sends the user to a path no package publishes, and passes its own path and a published one', () => {
+describe('reasonProblems', () => {
+  it('finds a reason that names an unpublished path or a package that is not ours, and passes its own path and a published one', () => {
     deepStrictEqual(
-      unpublishedDestinations([
-        { name: '@prisma/orm-kept', exports: { './a': './dist/a.mjs' }, records: [] },
-        {
-          name: '@prisma/orm-facade',
-          exports: {},
-          records: [
-            record('./gone', 'Import `@prisma/orm-kept/b`, which publishes the same module.'),
-            record('./moved', 'Import `@prisma/orm-kept/a`.'),
-            record('./own', '`@prisma/orm-facade/own` is no longer published.'),
-            record('./other', 'Import `@prisma/orm-unknown/x`, which is not ours.'),
-          ],
-        },
+      reasonProblems([
+        kept,
+        facade(
+          record('./gone', 'Import `@prisma/orm-kept/b`, which publishes the same module.'),
+          record('./moved', 'Import `@prisma/orm-kept/a`.'),
+          record('./own', '`@prisma/orm-facade/own` is no longer published.'),
+          record('./other', 'Import `@prisma/orm-unknown/x`.'),
+        ),
       ]),
-      ['@prisma/orm-facade: ./gone * -> @prisma/orm-kept/b'],
+      [
+        '@prisma/orm-facade: ./gone *: names @prisma/orm-kept/b, which is not published',
+        '@prisma/orm-facade: ./other *: names @prisma/orm-unknown/x, of a package that is not ours',
+      ],
     );
   });
 
-  it('finds no such reason in the repository', () => {
+  it('checks a claim of the same declarations against the names the removed path exported, renames included', () => {
+    const removedNames = {
+      '@prisma/orm-platform/x': ['one', 'Two'],
+      '@prisma/orm-platform/y': ['three'],
+    };
+    const claim = 'import `@prisma/orm-kept/a`, which exports the same declarations';
+    deepStrictEqual(
+      reasonProblems(
+        [
+          kept,
+          facade(
+            record('./x', `${claim}, with \`Two\` renamed \`TwoNew\`.`),
+            record('./x', `${claim}.`),
+            record('./y', `${claim}.`),
+            record('./z', `${claim}.`),
+          ),
+        ],
+        { removedNames, renamed: { Two: 'TwoNew' } },
+      ),
+      [
+        '@prisma/orm-facade: ./x *: does not say Two is now TwoNew',
+        '@prisma/orm-facade: ./y *: @prisma/orm-kept/a does not export three',
+        '@prisma/orm-facade: ./z *: claims the same declarations, but no single removed path matches it',
+      ],
+    );
+  });
+
+  it('finds no problem in the repository', async () => {
     const root = resolve(fileURLToPath(import.meta.url), '../../..');
-    deepStrictEqual(unpublishedDestinations(publicPackages(root)), []);
+    deepStrictEqual(reasonProblems(publicPackages(root), await repositoryInputs(root)), []);
   });
 });
