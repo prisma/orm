@@ -529,17 +529,23 @@ describe('findValueSets on a union told apart by a property other than kind', ()
     );
   });
 
-  it('reads a union by another property when its kind is not a literal in every member', () => {
+  it('reads a union by another property when its kind is not a literal in every member, abstract properties included', () => {
     deepStrictEqual(
       named(
-        './a: class Base, readonly optional property kind?: string',
+        './a: class Base, abstract readonly optional property kind?: string',
         './a: class Index extends Base',
         './a: class Index, readonly required property nodeKind: "index"',
         './a: class Collection extends Base',
         './a: class Collection, readonly required property nodeKind: "collection"',
         './a: type AnyNode = Collection | Index',
+        './a: abstract class Shape, abstract readonly required property form: "square"',
+        './a: abstract class Round, abstract readonly required property form: "circle"',
+        './a: type AnyShape = Round | Shape',
       ),
-      [['AnyNode.nodeKind', false]],
+      [
+        ['AnyNode.nodeKind', false],
+        ['AnyShape.form', false],
+      ],
     );
   });
 

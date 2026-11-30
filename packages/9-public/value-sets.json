@@ -860,12 +860,6 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "ContractSourceProvider.format",
-      "status": "input",
-      "reason": "The application's config passes a contract source provider in; only our own code reads its format, and a catch-all member would remove the check of its spelling."
-    },
-    {
-      "package": "@prisma/orm-framework",
       "type": "ContractToOneRelation.cardinality",
       "status": "closed",
       "reason": "The other side of a to-one relation holds one row or many, so it is one-to-one or many-to-one. The set is complete by its nature."
@@ -1160,21 +1154,9 @@
     },
     {
       "package": "@prisma/orm-target-mongo",
-      "type": "OpFactoryCall.factoryName",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as toOp() and renderTypeScript(), so the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-mongo",
       "type": "PlanCallsResult",
       "status": "closed",
       "reason": "Fixed by its meaning: planning calls succeeds or fails."
-    },
-    {
-      "package": "@prisma/orm-target-mongo",
-      "type": "RewriteCall.factoryName",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as toOp() and renderTypeScript(), so the set changes only in a major version."
     },
     {
       "package": "@prisma/orm-target-mysql",
@@ -1220,12 +1202,6 @@
     },
     {
       "package": "@prisma/orm-target-mysql",
-      "type": "MysqlOpFactoryCall.factoryName",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as toOp() and renderTypeScript(), so the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-mysql",
       "type": "MysqlReportedDefault",
       "status": "input",
       "reason": "The target's default normalizer builds it from the default MySQL reports, and the planner and verifier read it; adding a value never breaks them, and a catch-all member would remove their spelling check."
@@ -1251,8 +1227,8 @@
     {
       "package": "@prisma/orm-target-postgres",
       "type": "AnyAlterTableAction",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as accept(), so the set changes only in a major version."
+      "status": "input",
+      "reason": "Users only pass these actions in, inside the DDL nodes they give PostgresControlAdapter.lower() and lowerToExecuteRequest(); nothing published hands one to them, and only our own DDL renderer, the one implementation of its visitor, reads them."
     },
     {
       "package": "@prisma/orm-target-postgres",
@@ -1319,24 +1295,6 @@
       "type": "IdentifierArgType",
       "status": "input",
       "reason": "An attribute spec author builds it with identifier() and puts it in a spec; the spec interpreter reads it."
-    },
-    {
-      "package": "@prisma/orm-target-sqlite",
-      "type": "RenameCompanionCall.factoryName",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as toOp() and renderTypeScript(), so the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-sqlite",
-      "type": "RenameCompanionCall.operationClass",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as toOp() and renderTypeScript(), so the set changes only in a major version."
-    },
-    {
-      "package": "@prisma/orm-target-sqlite",
-      "type": "SqliteOpFactoryCall.factoryName",
-      "status": "closed",
-      "reason": "A union of classes: a catch-all member could not carry the methods its classes share, such as toOp() and renderTypeScript(), so the set changes only in a major version."
     },
     {
       "package": "@prisma/orm-target-sqlite",
