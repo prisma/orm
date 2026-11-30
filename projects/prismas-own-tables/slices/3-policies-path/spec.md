@@ -33,6 +33,8 @@ This changes framework interfaces, which the repository allows only to name a co
 - `1-core/errors/src/execution.ts`: the corrupt-policies and unreadable-policies errors, with their own codes.
 - `3-tooling/cli/src/control-api/operations/` (`database-policies.ts`, `migrate.ts`, `migrate-show.ts`, `db-run.ts`, `db-sign.ts`), `3-tooling/cli/src/orm/migration/status.ts` and `status-findings.ts`, `3-tooling/cli/src/utils/policy-errors.ts`: read through the new method; messages.
 
+- Also in the command-line tool, carrying the same concept and adding none: `3-tooling/cli/src/control-api/types.ts`, `client.ts` and `testing/fixture-client.ts` (`ControlClient` gains `readDatabaseConfig()`, which the commands call), `contract-space-aggregate-loader.ts`, `commands/json/schemas.ts`, `orm/migrate.ts`, `orm/db/sign.ts`, `control-operation-results.ts`; and `framework-components/src/exports/control.ts`, which exports the record's type.
+
 `ControlFamilyInstance` gains a required member, so code that implements it outside this repository breaks; the break is recorded. In this repository only the SQL and MongoDB families implement it.
 
 ## Error codes

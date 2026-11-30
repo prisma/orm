@@ -58,7 +58,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   /** Where the database keeps the contract markers, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. */
   readonly markerLocation: string;
 
-  /** Where the database records its config, as messages name it to the user, such as `prisma.config` on PostgreSQL. */
+  /** Where the database records its config, as messages name it to the user, such as "the table prisma.config" on PostgreSQL. */
   readonly databaseConfigLocation: string;
 
   /**
