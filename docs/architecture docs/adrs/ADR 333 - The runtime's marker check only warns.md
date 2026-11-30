@@ -66,7 +66,7 @@ A logger that throws does not fail the call either. The runtime discards an erro
 
 The control plane still stops on a marker it cannot read or decode. `prisma db verify`, `prisma db migrate` and `prisma db sign` report `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT` as errors, because they are about to act on what the marker says. An operator who wants a deploy to stop on drift runs `prisma db verify` in the deploy.
 
-The MongoDB runtime makes no marker check, and this decision adds none; it changes only the outcomes of the check the SQL runtime makes on PostgreSQL, MySQL and SQLite.
+The MongoDB runtime makes no marker check, and this decision adds none; it changes only the outcomes of the check the SQL runtime makes, on every SQL target.
 
 ## Alternatives considered
 
