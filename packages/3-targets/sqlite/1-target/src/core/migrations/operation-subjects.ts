@@ -81,9 +81,9 @@ function temporaryValuesOf(call: RecreateTableCall): CallSubjects['temporaryValu
   );
 }
 
-/** What to do about the rows of `tables` that reference deleted rows, which the SQLite runner does not delete. */
+/** What to do about the rows of `tables` that reference deleted rows, true of any delete of them, by a plan or by hand. */
 function referencedRowsAdvice(tables: readonly string[]): string {
-  return `SQLite migrations run with foreign keys off, so deleting these rows does not delete the rows of ${tables.map((table) => `"${table}"`).join(', ')} that reference them: the apply then fails at PRAGMA foreign_key_check. Delete or change those rows first.`;
+  return `Rows of ${tables.map((table) => `"${table}"`).join(', ')} reference these rows, so delete or change those rows first. A delete with foreign keys on acts on them as each foreign key's ON DELETE says; SQLite migrations run with foreign keys off, so a migration that deletes these rows leaves them in place and fails at PRAGMA foreign_key_check.`;
 }
 
 /**

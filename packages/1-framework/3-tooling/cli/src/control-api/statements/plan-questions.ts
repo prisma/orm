@@ -1054,9 +1054,7 @@ export function dataLossQuestion(
     ...typeChangeNote(loss, contracts.canConvert),
     ...changedVariantNote(loss.subject, contracts),
     ...(missingModel === undefined ? [] : [modelRenameAdvice(missingModel, contracts)]),
-    ...(loss.keepDataAdvice === undefined || contracts.deleteUnavailable !== undefined
-      ? []
-      : [loss.keepDataAdvice]),
+    ...(loss.keepDataAdvice === undefined ? [] : [loss.keepDataAdvice]),
     ...(keepData?.lead === undefined ? [] : [keepData.lead]),
     ...(keepData?.ways ?? []),
     ...newRequiredFieldNote(loss.subject, contracts),

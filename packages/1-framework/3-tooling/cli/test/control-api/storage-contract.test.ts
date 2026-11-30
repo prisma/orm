@@ -149,18 +149,21 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       seed: () => writeStoredFile('{ not json'),
       sections: offlinePlannerSections(true),
       reason: 'Failed to parse',
+      advice: 'Restore it from version control',
     },
     {
       failure: 'its contract.json is empty',
       seed: () => writeStoredFile(''),
       sections: offlinePlannerSections(true),
       reason: 'Failed to parse',
+      advice: 'Restore it from version control',
     },
     {
       failure: 'it has no format version',
       seed: () => writeStoredFile(JSON.stringify({ storage: { storageHash: HASH } })),
       sections: offlinePlannerSections(true),
       reason: 'format version',
+      advice: 'No release of Prisma wrote this file. Restore it from version control.',
     },
     {
       failure: 'it is not a contract',
@@ -174,12 +177,15 @@ describe('recordStorageContract when the stored contract exists but cannot be re
         },
       }),
       reason: 'unknown model kind',
+      advice: 'Restore it from version control',
     },
     {
       failure: 'its content does not match its hash',
       seed: () => seedEarlierSnapshot(migrationsDir, HASH),
       sections: withContentCheck(offlinePlannerSections(true)),
       reason: 'its content recomputes to',
+      advice:
+        'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions',
     },
     {
       failure: 'its folder has no contract.json',
@@ -189,10 +195,11 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       },
       sections: offlinePlannerSections(true),
       reason: 'has no contract.json',
+      advice: 'Restore it from version control',
     },
   ])(
-    'keeps it and warns, naming the file and how to restore it: $failure',
-    async ({ seed, sections, reason }) => {
+    'keeps it and warns, naming the file and the fix for its cause first: $failure',
+    async ({ seed, sections, reason, advice }) => {
       await seed();
       const before = await filesIn(directory());
 
@@ -202,7 +209,11 @@ describe('recordStorageContract when the stored contract exists but cannot be re
       const warning = recorded.ok ? (recorded.value.warning ?? '') : '';
       expect(warning).toContain(reason);
       expect(warning).toContain(relative(process.cwd(), join(directory(), 'contract.json')));
-      expect(warning).toContain('Restore it from version control');
+      expect(warning).toContain(advice);
+      expect(warning.indexOf(advice)).toBeLessThan(warning.indexOf('delete the folder'));
+      expect(warning).toContain(`delete the folder ${relative(process.cwd(), directory())}`);
+      expect(warning).toContain('migration plan --from');
+      expect(warning).not.toContain('writes it again from its own contract');
       expect(warning).not.toMatch(/\w\.\.(\s|$)/);
       expect(await filesIn(directory())).toEqual(before);
     },

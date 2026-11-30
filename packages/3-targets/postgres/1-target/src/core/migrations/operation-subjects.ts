@@ -90,6 +90,7 @@ function quotedTables(tables: readonly ReferencingTable[]): string {
 /**
  * What deleting rows does to the rows of other tables that reference them, which a Postgres
  * `DELETE` acts on through each foreign key's `ON DELETE`: none when no other table references them.
+ * True of any delete of the rows, by a plan or by hand.
  */
 function referencedRowsAdvice(tables: readonly ReferencingTable[]): string | undefined {
   const withAction = (actions: readonly (ReferentialAction | undefined)[]) =>
@@ -112,7 +113,7 @@ function referencedRowsAdvice(tables: readonly ReferencingTable[]): string | und
         ]),
     ...(blocking.length === 0
       ? []
-      : [`fails the apply if a row of ${quotedTables(blocking)} references them`]),
+      : [`fails the delete if a row of ${quotedTables(blocking)} references them`]),
   ];
   if (effects.length === 0) return undefined;
   const listed =

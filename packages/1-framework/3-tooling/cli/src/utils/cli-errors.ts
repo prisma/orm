@@ -981,15 +981,24 @@ export interface UnreadableSnapshot {
   readonly path: string;
   readonly directory: string;
   readonly reason: string;
+  /** The fix of the error that made it unreadable, when that error knows one for a contract snapshot. */
+  readonly remedy?: { readonly fix: string; readonly nextActions: readonly NextAction[] };
 }
 
+const DELETE_FOLDER_COST =
+  'db update then plans with no earlier contract at this storage, so it cannot tell when a new model, field or enum value is stored where an earlier one was, and a ref or migration plan --from that names this contract finds no snapshot of it';
+
 /**
- * How an unreadable contract snapshot is put right, said by every command that finds one. Deleting
- * the folder is a real route, but the snapshot is the only record of what the earlier contract
- * stored there, so its cost is said with it.
+ * How an unreadable contract snapshot is put right, said by every command that finds one: the fix
+ * of the error that made it unreadable when there is one, else restoring it. Deleting the folder
+ * is a real route, but the snapshot is the only record of what the earlier contract stored there,
+ * so its cost is said with it.
  */
 export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
-  return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}: a later command writes it again from its own contract, but db update then plans with no earlier contract at this storage, so it cannot tell when a new model, field or enum value is stored where an earlier one was, and the earlier data reads as the new one without a question.`;
+  if (snapshot.remedy !== undefined) {
+    return `${snapshot.remedy.fix} If you delete the folder ${snapshot.directory} instead, ${DELETE_FOLDER_COST}.`;
+  }
+  return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}: ${DELETE_FOLDER_COST}.`;
 }
 
 /**
@@ -998,6 +1007,9 @@ export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
  * field or enum value takes the storage of an earlier one, so it would not ask.
  */
 export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): ActionableCliError {
+  const deleteFolder = chooseAction(
+    `Or delete the folder ${snapshot.directory}, knowing that db update then cannot tell when new data takes the storage of earlier data`,
+  );
   return new ActionableCliError(
     'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
     'Cannot plan: the contract snapshot of the contract the database is at cannot be read',
@@ -1005,10 +1017,10 @@ export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): A
       why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without it db update cannot tell when this contract stores a model, field or enum value where the earlier contract stored another, so it would not ask before that data reads as the new one.`,
       fix: unreadableSnapshotAdvice(snapshot),
       nextActions: [
-        chooseAction(`Restore ${snapshot.path} from version control`),
-        chooseAction(
-          `Or, if no good copy exists, delete the folder ${snapshot.directory}, knowing that db update then cannot tell when new data takes the storage of earlier data`,
-        ),
+        ...(snapshot.remedy?.nextActions ?? [
+          chooseAction(`Restore ${snapshot.path} from version control`),
+        ]),
+        deleteFolder,
       ],
       meta: { path: snapshot.path, reason: snapshot.reason },
     },

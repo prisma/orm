@@ -1,7 +1,9 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import { asNamespaceId } from '@internal/contract/types';
-import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
-import { MigrationToolsError } from '@internal/migration-tools/errors';
+import {
+  contractSnapshotDir,
+  createSnapshotContentVerifier,
+} from '@internal/migration-tools/contract-snapshot-store';
 import { join, relative } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import {
@@ -14,6 +16,10 @@ import {
   recordingMigrations,
   update,
 } from './db-update-statement-fixtures';
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function withOriginFile(migrationsDir: string, text: string): string {
   writeFileSync(join(contractSnapshotDir(migrationsDir, ORIGIN_HASH), 'contract.json'), text);
@@ -71,16 +77,19 @@ describe('executeDbUpdate with statements', () => {
       seed: async () => migrationsDirWithSnapshot(origin),
       unreadableOrigin: true,
       reason: 'unknown contract format',
+      advice: 'Restore it from version control',
     },
     {
       failure: 'its contract.json does not parse',
       seed: async () => withOriginFile(await migrationsDirWithSnapshot(origin), '{ not json'),
       reason: 'Failed to parse',
+      advice: 'Restore it from version control',
     },
     {
       failure: 'its contract.json is empty',
       seed: async () => withOriginFile(await migrationsDirWithSnapshot(origin), ''),
       reason: 'Failed to parse',
+      advice: 'Restore it from version control',
     },
     {
       failure: 'it has no format version',
@@ -90,6 +99,7 @@ describe('executeDbUpdate with statements', () => {
           JSON.stringify({ storage: { storageHash: ORIGIN_HASH } }),
         ),
       reason: 'format version',
+      advice: 'No release of Prisma wrote this file. Restore it from version control.',
     },
     {
       failure: 'its folder has no contract.json',
@@ -99,10 +109,11 @@ describe('executeDbUpdate with statements', () => {
         return migrationsDir;
       },
       reason: 'has no contract.json',
+      advice: 'Restore it from version control',
     },
   ])(
     'refuses to plan, with or without statements, when the snapshot the marker names exists but cannot be read: $failure',
-    async ({ seed, unreadableOrigin, reason }) => {
+    async ({ seed, unreadableOrigin, reason, advice }) => {
       for (const renames of [['Profile:User'], []]) {
         const { migrations, calls } = recordingMigrations();
         const migrationsDir = await seed();
@@ -116,7 +127,7 @@ describe('executeDbUpdate with statements', () => {
         expect(result.ok ? undefined : result.failure).toMatchObject({
           code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
           why: expect.stringContaining(reason),
-          fix: expect.stringContaining('Restore it from version control'),
+          fix: expect.stringMatching(new RegExp(`^${escaped(advice)}.* delete the folder `)),
           meta: {
             path: relative(
               process.cwd(),
@@ -130,7 +141,7 @@ describe('executeDbUpdate with statements', () => {
     },
   );
 
-  it('refuses to plan when the content of the snapshot does not match its hash', async () => {
+  it('refuses to plan when the content of the snapshot does not match its hash, leading with the upgrade instructions', async () => {
     const { migrations, calls } = recordingMigrations();
     const migrationsDir = await migrationsDirWithSnapshot(origin);
     const result = await update({
@@ -138,23 +149,22 @@ describe('executeDbUpdate with statements', () => {
       marker: markerAt(ORIGIN_HASH),
       renames: [],
       migrations,
-      verifySnapshotContent: {
-        assertSnapshotContentMatches: (_json, storageHash, jsonPath) => {
-          throw new MigrationToolsError(
-            'MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH',
-            'Contract snapshot content does not match its hash',
-            {
-              why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${storageHash}, but its content recomputes to ${'c'.repeat(64)}.`,
-              fix: 'Restore migrations/snapshots/ from version control.',
-            },
-          );
-        },
-      },
+      verifySnapshotContent: createSnapshotContentVerifier((storage) => storage),
     });
-    expect(result.ok ? undefined : result.failure).toMatchObject({
+    const failure = result.ok ? undefined : result.failure;
+    expect(failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
       why: expect.stringContaining('its content recomputes to'),
+      fix: expect.stringMatching(
+        /^If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions .* delete the folder /,
+      ),
     });
+    expect(failure?.nextActions?.[0]).toMatchObject({
+      kind: 'open-url',
+      label:
+        'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
+    });
+    expect(failure?.nextActions?.at(-1)?.label).toContain('delete the folder');
     expect(calls).toEqual([]);
   });
 

@@ -738,7 +738,7 @@ Found by the round 45 code review of the MongoDB stored-name renames (2026-11-27
 
 ## ~~The steps for an unreadable contract snapshot cannot store it again~~
 
-**Resolved by the storage takeovers slice, PR 1 (2026-12-01):** `db update` no longer plans or resolves statements without a snapshot that exists but cannot be read. It refuses with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE`, which says to restore the file, or to delete the folder and what that costs. `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` now covers only a missing snapshot. The text below is the record.
+**Resolved by the storage takeovers slice, PR 1 (2026-12-01):** `db update` no longer plans or resolves statements without a snapshot that exists but cannot be read. It refuses with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE`, which gives the fix for the reason the file cannot be read, then what deleting its folder costs. `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` now covers only a missing snapshot. The text below is the record.
 
 
 Found by the round 53 code review of the MongoDB stored-name renames (2026-11-29), by reading the code; the same on `main`, not run. When a contract snapshot exists but cannot be read, `MIGRATION.STATEMENT_ORIGIN_UNKNOWN` says to store it again with `db update --advance-ref`. A snapshot is written only when its folder does not exist, so the steps change nothing until the user deletes the folder, and the error does not say to delete it (`errorStatementOriginUnknown` in `cli-errors.ts`).

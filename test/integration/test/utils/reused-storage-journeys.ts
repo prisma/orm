@@ -178,8 +178,11 @@ model Order {
 }
 `;
 
+const CASCADE_ADVICE =
+  'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.';
+
 /**
- * `Account` removed and `Person` added in its table, where `Order` references the table with `ON DELETE CASCADE`: the question says that deleting the rows deletes the orders that reference them too, and `--delete` does.
+ * `Account` removed and `Person` added in its table, where `Order` references the table with `ON DELETE CASCADE`: the question says that deleting the rows deletes the orders that reference them too, and `--delete` does. `migration plan` does not offer `--delete`, and its route deletes the rows by hand, so its question says it too.
  */
 export async function reusedReferencedTableJourney(journey: StoredNameJourney): Promise<void> {
   await start(
@@ -190,10 +193,21 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   );
   await emit(journey, referencedContract('Person'), 'M3.02');
   const error = await refusal(journey, [], 'M3.03');
+  if (journey.command === 'migration plan') {
+    expect([error.code, flagsOf(error)], 'M3.03: asked about Account').toEqual([
+      'CLI.CONSENT_REQUIRED',
+      sameStorageFlags(journey, MODEL_FLAGS),
+    ]);
+    expect(
+      error.why,
+      'M3.03: the route deletes the rows by hand, so it says what that does',
+    ).toContain(CASCADE_ADVICE);
+    return;
+  }
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `Delete every row of "accounts" would lose the data of model "Account". New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model's. Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows. The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.`,
+    `Delete every row of "accounts" would lose the data of model "Account". New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model's. ${CASCADE_ADVICE} The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },

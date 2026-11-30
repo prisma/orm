@@ -84,7 +84,7 @@ Replacing the entry whenever a command applies a contract is not safe either. Ev
 
 So an entry under a storage hash is the contract whose questions the project last answered at that storage. A command replaces it only when it answered every question a plan from the entry would ask, or when that plan asks none. Otherwise it keeps the entry and says so, and the next `db update` against each database at that storage asks.
 
-An entry that exists but cannot be read is never replaced or planned around. It may be the only record of what an earlier contract stored there, and a plan without it cannot see that a new object takes an old one's storage, so it would ask nothing. The user restores it from version control.
+An entry that exists but cannot be read is never replaced or planned around. It may be the only record of what an earlier contract stored there, and a plan without it cannot see that a new object takes an old one's storage, so it would ask nothing. The command gives the fix for the reason it cannot be read: a file an earlier release wrote is upgraded with the upgrade instructions, and any other is restored from version control.
 
 When a command cannot tell whether a plan from the entry would ask, it keeps the entry. The database has already changed by then, so the command still succeeds. The extension head contract is the exception: the framework replaces it with the installed extension's contract, as described below.
 

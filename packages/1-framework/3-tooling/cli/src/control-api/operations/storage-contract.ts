@@ -92,10 +92,14 @@ export type StoredContract =
 
 const CONTRACT_JSON_FILE = 'contract.json';
 
-const UNREADABLE_READ_CODES: ReadonlySet<string> = new Set([
-  'MIGRATION.INVALID_JSON',
-  'MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH',
-  'CONTRACT.FORMAT_VERSION_MISSING',
+/**
+ * The read errors that make an entry unreadable, and whether each one's fix is about a contract
+ * snapshot. The invalid-JSON fix re-emits a migration package, which a snapshot folder is not.
+ */
+const UNREADABLE_READ_CODES: ReadonlyMap<string, { readonly keepsFix: boolean }> = new Map([
+  ['MIGRATION.INVALID_JSON', { keepsFix: false }],
+  ['MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH', { keepsFix: true }],
+  ['CONTRACT.FORMAT_VERSION_MISSING', { keepsFix: true }],
 ]);
 
 export async function readStoredContract(input: {
@@ -105,11 +109,12 @@ export async function readStoredContract(input: {
   readonly verifySnapshotContent?: SnapshotContentVerifier;
 }): Promise<StoredContract> {
   const directory = contractSnapshotDir(input.migrationsDir, input.hash);
-  const unreadable = (reason: string): StoredContract => ({
+  const unreadable = (reason: string, remedy?: UnreadableSnapshot['remedy']): StoredContract => ({
     kind: 'unreadable',
     path: relative(process.cwd(), join(directory, CONTRACT_JSON_FILE)),
     directory: relative(process.cwd(), directory),
     reason: reason.replace(/\.+$/, ''),
+    ...ifDefined('remedy', remedy),
   });
   let json: unknown;
   try {
@@ -124,8 +129,9 @@ export async function readStoredContract(input: {
         ? unreadable(`its folder has no ${CONTRACT_JSON_FILE}`)
         : { kind: 'absent' };
     }
-    if (isStructuredError(error) && UNREADABLE_READ_CODES.has(error.code)) {
-      return unreadable(reasonOf(error));
+    const read = isStructuredError(error) ? UNREADABLE_READ_CODES.get(error.code) : undefined;
+    if (read !== undefined) {
+      return unreadable(reasonOf(error), read.keepsFix ? remedyOf(error) : undefined);
     }
     throw error;
   }
@@ -134,6 +140,14 @@ export async function readStoredContract(input: {
   } catch (error) {
     return unreadable(reasonOf(error));
   }
+}
+
+function remedyOf(error: unknown): UnreadableSnapshot['remedy'] {
+  if (!isStructuredError(error) || error.fix === undefined) return undefined;
+  return {
+    fix: error.fix,
+    nextActions: error.nextActions ?? [{ kind: 'user-choice', label: error.fix }],
+  };
 }
 
 /** Whether a snapshot folder with no `contract.json` still holds something; an empty one records nothing. */

@@ -103,19 +103,22 @@ withTempDir(({ createTempDir }) => {
     });
   });
 
-  describe('Reused storage (Postgres) with db update, a table another table references with ON DELETE CASCADE', () => {
-    const db = useDevDatabase();
+  describe.each(COMMANDS)(
+    'Reused storage (Postgres) with %s, a table another table references with ON DELETE CASCADE',
+    (command) => {
+      const db = useDevDatabase();
 
-    it(
-      'names the referencing table in the question, and --delete deletes its rows too',
-      async () => {
-        await reusedReferencedTableJourney(
-          postgresJourney(db.connectionString, createTempDir, 'db update'),
-        );
-      },
-      timeouts.spinUpPpgDev,
-    );
-  });
+      it(
+        'names the referencing table in the question, and db update --delete deletes its rows too',
+        async () => {
+          await reusedReferencedTableJourney(
+            postgresJourney(db.connectionString, createTempDir, command),
+          );
+        },
+        timeouts.spinUpPpgDev,
+      );
+    },
+  );
 
   describe('Reused storage (Postgres) with db update, a column beside a check', () => {
     const db = useDevDatabase();

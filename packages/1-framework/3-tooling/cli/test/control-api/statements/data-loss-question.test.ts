@@ -260,12 +260,13 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
   });
 
-  it('leaves out what deleting the rows does when the command does not offer --delete', () => {
+  it('keeps what deleting the rows does when the command does not offer --delete, since the route deletes them by hand', () => {
+    const cascade =
+      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says.';
     const question = dataLossQuestion(
       {
         ...loss({ kind: 'model', namespaceId: app, model: 'Account' }),
-        keepDataAdvice:
-          'Deleting these rows also fails the apply if a row of "orders" references them, as the foreign keys\' ON DELETE says.',
+        keepDataAdvice: cascade,
       },
       {
         ...contractsOf(
@@ -276,7 +277,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       },
     );
     expect({ question: question.question, verbs: question.verbs }).toEqual({
-      question: expect.not.stringContaining('Deleting these rows'),
+      question: expect.stringContaining(cascade),
       verbs: ['rename'],
     });
   });

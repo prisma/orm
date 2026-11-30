@@ -222,7 +222,7 @@ withTempDir(({ createTempDir }) => {
           ).toEqual({
             code: 'CLI.CONSENT_REQUIRED',
             severity: 'error',
-            why: 'These operations would lose the data of model "Bug":\n- Drop column "severity" from "task"\n- Delete the rows of "task" that hold value "bug" in column "type"\nSQLite migrations run with foreign keys off, so deleting these rows does not delete the rows of "defect" that reference them: the apply then fails at PRAGMA foreign_key_check. Delete or change those rows first.',
+            why: 'These operations would lose the data of model "Bug":\n- Drop column "severity" from "task"\n- Delete the rows of "task" that hold value "bug" in column "type"\nRows of "defect" reference these rows, so delete or change those rows first. A delete with foreign keys on acts on them as each foreign key\'s ON DELETE says; SQLite migrations run with foreign keys off, so a migration that deletes these rows leaves them in place and fails at PRAGMA foreign_key_check.',
             nextActions: [
               {
                 kind: 'user-choice',

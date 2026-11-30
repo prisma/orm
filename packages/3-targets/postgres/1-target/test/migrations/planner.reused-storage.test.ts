@@ -371,6 +371,11 @@ describe('Postgres planner, a new model stored in the table of a model the chang
         fields: { taskId: 'task_id?' },
         references: { task_id: { table: 'tasks', onDelete: 'setNull' as const } },
       },
+      Note: {
+        table: 'notes',
+        fields: { taskId: 'task_id' },
+        references: { task_id: { table: 'tasks', onDelete: 'restrict' as const } },
+      },
       Feature: { table: 'tasks', base: 'Task', fields: {} },
     };
     const result = plan(
@@ -378,7 +383,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       contractOf('to', { ...task, ...others }),
     );
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "comments" that reference them and sets the reference to NULL in the rows of "links" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      'Deleting these rows also deletes the rows of "comments" that reference them, sets the reference to NULL in the rows of "links" that reference them and fails the delete if a row of "notes" references them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
     ]);
   });
 });
