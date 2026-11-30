@@ -19,11 +19,6 @@ import {
   ok,
 } from '@prisma/cli-engine/protocol';
 import { dirname, join, relative } from 'pathe';
-import {
-  KEPT_SNAPSHOT_WARNING,
-  prepareAppliedSnapshot,
-  recordAppliedContract,
-} from '../../control-api/operations/applied-snapshot';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   type ResolveContractRefToSnapshotSuccess,
@@ -47,6 +42,10 @@ import {
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
+import {
+  prepareAppliedSnapshot,
+  recordStorageContract,
+} from '../../control-api/operations/storage-contract';
 import { matchConsents } from '../../control-api/statements/plan-questions';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
@@ -516,7 +515,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             : result.value.destination.storageHash;
         const storageUnchanged = result.value.originStorageHash === advancementHash;
         if (result.value.mode === 'apply') {
-          const recorded = await recordAppliedContract({
+          const recorded = await recordStorageContract({
             config: ctx.config,
             migrationsDir,
             hash: advancementHash,
@@ -524,8 +523,8 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             answered: storageUnchanged,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value === 'kept') {
-            ctx.report({ kind: 'message', severity: 'warn', text: KEPT_SNAPSHOT_WARNING });
+          if (recorded.value.kind === 'kept') {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
         }
         const advanced =

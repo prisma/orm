@@ -11,7 +11,7 @@ import {
   type AppliedSnapshotSource,
   type ContractIR,
   prepareAppliedSnapshot,
-} from './applied-snapshot';
+} from './storage-contract';
 
 export interface RefAdvancementFields {
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -65,8 +65,9 @@ export async function executeRefAdvancement(
   if (!validateRefName(name)) {
     throw errorInvalidRefName(name);
   }
-  // A ref names a hash whose snapshot is in the store. Whether this contract replaces one already
-  // there is for `recordAppliedContract` to decide, before the ref moves.
+  // A ref names a hash whose snapshot is in the store, so this writes one only when none is there,
+  // for a caller of the control API that records no contract itself. `db init`, `db update` and
+  // `db sign` run `recordStorageContract` first, which decides whether this contract replaces one.
   await writeContractSnapshot(migrationsDir, hash, {
     contractJson: contractIR.contract,
     contractDts: contractIR.contractDts,

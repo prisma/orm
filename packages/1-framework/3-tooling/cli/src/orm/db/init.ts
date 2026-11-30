@@ -5,11 +5,6 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import {
-  KEPT_SNAPSHOT_WARNING,
-  prepareAppliedSnapshot,
-  recordAppliedContract,
-} from '../../control-api/operations/applied-snapshot';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   buildRefAdvancementFields,
@@ -17,6 +12,10 @@ import {
   NO_REF_ADVANCEMENT,
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
+import {
+  prepareAppliedSnapshot,
+  recordStorageContract,
+} from '../../control-api/operations/storage-contract';
 import type { CreateControlClient, DbInitSuccess } from '../../control-api/types';
 import { CliStructuredError, errorContractValidationFailed } from '../../utils/cli-errors';
 import { closeQuietly } from '../../utils/command-helpers';
@@ -206,7 +205,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         if (result.value.mode === 'apply') {
-          const recorded = await recordAppliedContract({
+          const recorded = await recordStorageContract({
             config: ctx.config,
             migrationsDir,
             hash: advancementHash,
@@ -214,8 +213,8 @@ export function createDbInitCommand(createClient: CreateControlClient) {
             answered: false,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value === 'kept') {
-            ctx.report({ kind: 'message', severity: 'warn', text: KEPT_SNAPSHOT_WARNING });
+          if (recorded.value.kind === 'kept') {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
         }
         const advanced =

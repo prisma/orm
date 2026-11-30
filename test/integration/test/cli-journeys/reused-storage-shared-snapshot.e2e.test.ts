@@ -4,9 +4,11 @@
  *
  * Journey P1: `db init --db` brings a new database to a contract that renames `Account` to `Person`
  * on the same storage. It answers no question, so it keeps the snapshot of `Account` and says so, and
- * `db update` still asks about `Account` against the database that holds its rows. Journey P2 follows
- * the route `migration plan` gives for deleting `Account`'s data between contracts of the same
- * storage: `db update --delete Account` against one database, and a delete by hand in the other.
+ * `db update` still asks about `Account` against the database that holds its rows, saying that the
+ * first answer is recorded for both. Journeys P2 to P4 follow the route `migration plan` gives
+ * between contracts of the same storage: change the data by hand in each database, then one
+ * `db update` run records the answer. P2 deletes a model's rows in two databases; P3 changes the
+ * rows holding an enum value in a required column; P4 gives a new required field values of its own.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -27,6 +29,7 @@ import {
   postgresJourney,
   rows,
   type StoredNameJourney,
+  start,
 } from '../utils/stored-name-journeys';
 
 const model = (name: string) => `// use prisma-8
@@ -44,6 +47,8 @@ const ACCOUNT_ROWS = [
   { id: 2, name: 'bob' },
 ];
 const KEPT = 'Kept the contract snapshot of this storage';
+const ANSWER_ON_EARLIER_DATA =
+  'give the answer on a database that holds the earlier data; --rename keeps the rows in either.';
 
 function at(journey: StoredNameJourney, connectionString: string): StoredNameJourney {
   return { ...journey, database: { kind: 'postgres', connectionString } };
@@ -65,7 +70,53 @@ async function expectAsksAboutAccount(journey: StoredNameJourney, url: string, l
     'CLI.CONSENT_REQUIRED',
   ]);
   expect(error?.why, label).toContain('New model "Person" is stored where model "Account" was');
+  expect(error?.why, `${label}: the answer is recorded for every database`).toContain(
+    'Every database at this storage plans from one contract snapshot, so db update records this answer for all of them and does not ask the others.',
+  );
+  expect(error?.why, `${label}: which database to answer on`).toContain(ANSWER_ON_EARLIER_DATA);
 }
+
+function expectRoute(why: string | undefined, label: string, parts: readonly string[]): void {
+  for (const part of parts) expect(why, `${label}: the route`).toContain(part);
+}
+
+/** `migration plan` for the emitted contract, which must ask, and the text of its question. */
+async function plannedQuestion(journey: StoredNameJourney, label: string): Promise<string> {
+  const planned = await runMigrationPlan(journey, ['--name', 'next', '--json']);
+  const question = engineError(planned);
+  expect(question?.code, `${label}: ${JSON.stringify(question)}`).toBe('CLI.CONSENT_REQUIRED');
+  return question?.why ?? '';
+}
+
+/** `migration plan` for the emitted contract, which must now ask nothing and write no migration. */
+async function expectPlansNothing(journey: StoredNameJourney, label: string): Promise<void> {
+  const planned = await runMigrationPlan(journey, ['--name', 'next', '--json']);
+  expect(planned.exitCode, `${label}: ${JSON.stringify(engineError(planned))}`).toBe(0);
+}
+
+const statusContract = (member: string) => `// use prisma-8
+
+enum Status {
+  @@type("pg/text@1")
+  OPEN = "open"
+  ${member} = "cancelled"
+}
+
+model Task {
+  id     Int    @id
+  status Status
+  @@map("task")
+}
+`;
+
+const userContract = (field: string) => `// use prisma-8
+
+model User {
+  id  Int    @id
+  ${field} String @map("n")
+  @@map("users")
+}
+`;
 
 /** Both databases at `Account` with its rows, through a migration; the first is the config's, whose migration advances the `db` ref. */
 async function startTwoDatabases(journey: StoredNameJourney, other: string): Promise<void> {
@@ -97,9 +148,9 @@ withTempDir(({ createTempDir }) => {
         await emit(journey, model('Person'), 'P1.02');
         const initialised = await runDbInit(journey, ['--db', second.connectionString, '--json']);
         expect(initialised.exitCode, `P1.03: ${initialised.stderr}`).toBe(0);
-        expect(JSON.stringify(initialised.events), 'P1.03: says it kept the snapshot').toContain(
-          KEPT,
-        );
+        const events = JSON.stringify(initialised.events);
+        expect(events, 'P1.03: says it kept the snapshot').toContain(KEPT);
+        expect(events, 'P1.03: says which database to answer on').toContain(ANSWER_ON_EARLIER_DATA);
 
         await expectAsksAboutAccount(journey, first.connectionString, 'P1.04');
         await expectAsksAboutAccount(journey, second.connectionString, 'P1.05');
@@ -129,22 +180,94 @@ withTempDir(({ createTempDir }) => {
         const planned = await runMigrationPlan(journey, ['--name', 'person', '--json']);
         const question = engineError(planned);
         expect(question?.code, `P2.02: ${JSON.stringify(question)}`).toBe('CLI.CONSENT_REQUIRED');
-        expect(question?.why, 'P2.02: the route').toContain('db update --delete Account');
-        expect(question?.why, 'P2.02: what the run does').toContain(
-          'it runs these operations there, deleting the data of model "Account", and records the answer for every database at this storage',
-        );
+        expectRoute(question?.why, 'P2.02', [
+          'To let it go, first delete the rows of model "Account" by hand in each database at this storage. Then run `',
+          'db update --delete Account` against one of them: with the rows gone it deletes nothing, and it records the answer for every database at this storage, so db update asks none of them again.',
+        ]);
 
+        await execute(journey, 'DELETE FROM "accounts"');
+        await execute(other, 'DELETE FROM "accounts"');
         const deleted = await dbUpdate(journey, ['--delete', 'Account']);
         expect(deleted.exitCode, `P2.03: ${JSON.stringify(engineError(deleted))}`).toBe(0);
-        expect(await accounts(journey), 'P2.03: deleted in the first database').toEqual([]);
 
-        await execute(other, 'DELETE FROM "accounts"');
         const recorded = await dbUpdate(journey, ['--db', second.connectionString]);
         expect(recorded.exitCode, `P2.04: ${JSON.stringify(engineError(recorded))}`).toBe(0);
-        expect(await accounts(other), 'P2.04: deleted by hand in the second').toEqual([]);
+        expect([await accounts(journey), await accounts(other)], 'P2.04: no rows left').toEqual([
+          [],
+          [],
+        ]);
 
         const replanned = await runMigrationPlan(journey, ['--name', 'person', '--json']);
         expect(replanned.exitCode, `P2.05: ${JSON.stringify(engineError(replanned))}`).toBe(0);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+  describe('The same-storage route for an enum value in a required column (Postgres)', () => {
+    const db = useDevDatabase();
+
+    it(
+      'P3: changing the rows that hold the value, then db update --delete, records the answer',
+      async () => {
+        const journey = postgresJourney(db.connectionString, createTempDir, 'migration plan');
+        await start(
+          journey,
+          statusContract('CANCELLED'),
+          `INSERT INTO "task" (id, status) VALUES (1, 'open'), (2, 'cancelled')`,
+          'P3.01',
+        );
+        await emit(journey, statusContract('VOIDED'), 'P3.02');
+        expectRoute(await plannedQuestion(journey, 'P3.03'), 'P3.03', [
+          'To let it go, first change each value of enum value "Status.CANCELLED" to the value of another member, or to NULL where the column allows it, by hand in each database at this storage. Then run `',
+          'db update --delete Status.CANCELLED` against one of them: with no row holding the value it changes nothing there, and it records the answer for every database at this storage, so db update asks none of them again.',
+        ]);
+
+        await execute(journey, `UPDATE "task" SET status = 'open' WHERE status = 'cancelled'`);
+        const deleted = await dbUpdate(journey, ['--delete', 'Status.CANCELLED']);
+        expect(deleted.exitCode, `P3.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
+        expect(
+          await rows(journey, 'SELECT id, status FROM "task" ORDER BY id'),
+          'P3.04: the rows keep the values set by hand',
+        ).toEqual([
+          { id: 1, status: 'open' },
+          { id: 2, status: 'open' },
+        ]);
+        await expectPlansNothing(journey, 'P3.05');
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('The same-storage route for a required field (Postgres)', () => {
+    const db = useDevDatabase();
+
+    it(
+      'P4: changing the values of the column, then db update --rename, records the answer and keeps them',
+      async () => {
+        const journey = postgresJourney(db.connectionString, createTempDir, 'migration plan');
+        await start(
+          journey,
+          userContract('nick '),
+          `INSERT INTO "users" (id, n) VALUES (1, 'ada'), (2, 'bob')`,
+          'P4.01',
+        );
+        await emit(journey, userContract('alias'), 'P4.02');
+        expectRoute(await plannedQuestion(journey, 'P4.03'), 'P4.03', [
+          'To give the new field values of its own instead, first change the values of field "User.nick" to what the new field should hold, by hand in each database at this storage. Then run `',
+          'db update --rename User.nick:User.alias` against one of them: it changes nothing there, and it records the answer for every database at this storage, so db update asks none of them again.',
+        ]);
+
+        await execute(journey, `UPDATE "users" SET n = 'alias-' || id`);
+        const renamed = await dbUpdate(journey, ['--rename', 'User.nick:User.alias']);
+        expect(renamed.exitCode, `P4.04: ${JSON.stringify(engineError(renamed))}`).toBe(0);
+        expect(
+          await rows(journey, 'SELECT id, n FROM "users" ORDER BY id'),
+          'P4.04: the column keeps the values set by hand',
+        ).toEqual([
+          { id: 1, n: 'alias-1' },
+          { id: 2, n: 'alias-2' },
+        ]);
+        await expectPlansNothing(journey, 'P4.05');
       },
       timeouts.spinUpPpgDev,
     );

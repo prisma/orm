@@ -4,16 +4,25 @@ const SQL_POSTGRES = { familyId: 'sql', targetId: 'postgres', version: '1.0.0' }
 
 /**
  * Config sections whose target plans offline, as the snapshot store's writers plan from the
- * snapshot they would replace: with `asks`, every plan asks about a removed model.
+ * snapshot they would replace: with `asks`, every plan asks about a removed model. `plan` replaces
+ * the planner's result, and `deserializeContract` the family's.
  */
-export function offlinePlannerSections(asks: boolean): Record<string, unknown> {
+export function offlinePlannerSections(
+  asks: boolean,
+  overrides: {
+    readonly plan?: () => unknown;
+    readonly deserializeContract?: (json: unknown) => unknown;
+  } = {},
+): Record<string, unknown> {
   return {
     family: {
       ...SQL_POSTGRES,
       kind: 'family',
       id: 'sql',
       emission: {},
-      create: () => ({ deserializeContract: (json: unknown) => json }),
+      create: () => ({
+        deserializeContract: overrides.deserializeContract ?? ((json: unknown) => json),
+      }),
     },
     target: {
       ...SQL_POSTGRES,
@@ -23,23 +32,25 @@ export function offlinePlannerSections(asks: boolean): Record<string, unknown> {
       migrations: {
         contractToSchema: () => ({}),
         createPlanner: () => ({
-          plan: () => ({
-            kind: 'success',
-            dataLoss: asks
-              ? [
-                  {
-                    operationIndex: 0,
-                    loss: 'drop',
-                    label: 'Delete every row of "accounts"',
-                    subject: { kind: 'model', namespaceId: 'app', model: 'Account' },
-                  },
-                ]
-              : [],
-            accessChanges: [],
-            temporaryValues: [],
-            appliedStatements: [],
-            plan: { operations: [], renderTypeScript: () => '' },
-          }),
+          plan:
+            overrides.plan ??
+            (() => ({
+              kind: 'success',
+              dataLoss: asks
+                ? [
+                    {
+                      operationIndex: 0,
+                      loss: 'drop',
+                      label: 'Delete every row of "accounts"',
+                      subject: { kind: 'model', namespaceId: 'app', model: 'Account' },
+                    },
+                  ]
+                : [],
+              accessChanges: [],
+              temporaryValues: [],
+              appliedStatements: [],
+              plan: { operations: [], renderTypeScript: () => '' },
+            })),
         }),
       },
     },

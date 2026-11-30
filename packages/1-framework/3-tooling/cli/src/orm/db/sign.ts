@@ -18,11 +18,6 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { dirname, relative } from 'pathe';
 import { createControlClient } from '../../control-api/client';
-import {
-  type ContractIR,
-  KEPT_SNAPSHOT_WARNING,
-  recordAppliedContract,
-} from '../../control-api/operations/applied-snapshot';
 import { readFailureReportedAsItself } from '../../control-api/operations/caught-errors';
 import { resolveContractRefToSnapshot } from '../../control-api/operations/contract-snapshot-resolution';
 import type { DbSignSpaceOutcome } from '../../control-api/operations/db-sign';
@@ -30,6 +25,10 @@ import {
   advanceRefSafely,
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
+import {
+  type ContractIR,
+  recordStorageContract,
+} from '../../control-api/operations/storage-contract';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
 import {
   type CliStructuredError,
@@ -721,7 +720,7 @@ export function createDbSignCommand(
 
         const app = spaces.find((outcome) => isSigned(outcome) && outcome.space === APP_SPACE_ID);
         if (advancement !== null && app !== undefined && isSigned(app)) {
-          const recorded = await recordAppliedContract({
+          const recorded = await recordStorageContract({
             config: ctx.config,
             migrationsDir,
             hash: app.contract.storageHash,
@@ -729,8 +728,8 @@ export function createDbSignCommand(
             answered: false,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value === 'kept') {
-            ctx.report({ kind: 'message', severity: 'warn', text: KEPT_SNAPSHOT_WARNING });
+          if (recorded.value.kind === 'kept') {
+            ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
         }
         const advanced: (AdvancedRef & { readonly previousHash: string | undefined })[] = [];

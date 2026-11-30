@@ -15,7 +15,6 @@ import {
   type MigrationTemporaryValue,
   migrationSubjectKey,
   type OperationPreview,
-  planOriginOf,
   type ResolvedMigrationStatement,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
@@ -84,7 +83,6 @@ import { statementFlag } from '../statements/statement-flag';
 import { ENTITY_WORDS, isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
-import { KEPT_SNAPSHOT_WARNING, recordAppliedContract } from './applied-snapshot';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import {
   type ChangedStorageEntity,
@@ -100,9 +98,11 @@ import {
   runContractSpaceSeedPhase,
 } from './contract-space-seed-phase';
 import { forbiddingSettingsOfRef, refuseForbiddenChanges } from './database-policies';
+import { type OfflinePlanner, planOffline, type TargetMigrationsApi } from './offline-plan';
 import { migrationPlanFromRun, migrationPlanTo } from './plan-arguments';
 import { resolveFromForPlan, resolveToForPlan } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
+import { recordStorageContract } from './storage-contract';
 
 function isEnoent(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -180,8 +180,6 @@ const EMPTY_ORIGIN: ContractWithDomain = {
   storage: { namespaces: {} },
 };
 
-type TargetMigrationsApi = NonNullable<ReturnType<typeof getTargetMigrations>>;
-
 /**
  * Where a `migration plan` leg plans from: an empty database, an empty database toward the `db`
  * ref's contract (the automatic baseline), or an earlier contract the planner diffs against.
@@ -192,7 +190,7 @@ type PlanLegOrigin =
   | { readonly kind: 'contract'; readonly contract: Contract };
 
 async function runPlannerLeg(
-  planner: ReturnType<TargetMigrationsApi['createPlanner']>,
+  planner: OfflinePlanner,
   migrations: TargetMigrationsApi,
   frameworkComponents: ReturnType<typeof assertFrameworkComponentsCompatible>,
   contract: Contract,
@@ -207,21 +205,14 @@ async function runPlannerLeg(
     errorMigrationPlanningFailed({ conflicts: castAs<readonly CliErrorConflict[]>(conflicts) }),
 ): Promise<Result<PlannerSuccess, CliStructuredError>> {
   const fromContract = origin.kind === 'contract' ? origin.contract : null;
-  const fromSchema = migrations.contractToSchema(fromContract, frameworkComponents);
-  const plannerResult = planner.plan({
-    contract,
-    schema: fromSchema,
-    policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
-    fromContract,
-    origin: planOriginOf(fromContract),
-    statements,
+  const plannerResult = planOffline({
+    planner,
+    migrations,
     frameworkComponents,
+    contract,
+    fromContract,
+    statements,
     spaceId,
-    // Offline `migration plan` is the aggregate-of-(possibly one) degenerate
-    // case: the same ownership consultation the live aggregate flow uses. A
-    // from→to extra (a table removed from the contract) is not declared by any
-    // space in the aggregate, so it stays a genuine drop; a table another
-    // space owns is never dropped.
     ownership,
     snapshotsImportPath,
   });
@@ -852,7 +843,7 @@ async function executeMigrationPlanCommandInner(
     if (destinationDeclarations === null) {
       return;
     }
-    const recorded = await recordAppliedContract({
+    const recorded = await recordStorageContract({
       config,
       migrationsDir,
       hash: destHash,
@@ -860,7 +851,7 @@ async function executeMigrationPlanCommandInner(
       answered,
     });
     if (!recorded.ok) throw recorded.failure;
-    if (recorded.value === 'kept') warnings.push(KEPT_SNAPSHOT_WARNING);
+    if (recorded.value.kind === 'kept') warnings.push(recorded.value.warning);
   }
 
   try {
@@ -1342,20 +1333,42 @@ async function executeMigrationPlanCommandInner(
 /**
  * Why `--delete` is not offered between two contracts of the same storage, and the one route that
  * reaches every database at it. A migration that starts and ends at one storage is one `db migrate`
- * refuses, and a database already at that storage would run none. `db update --delete` against one
- * database deletes the data there and records the answer in the snapshot every database at the
- * storage plans from, so the user deletes it in the others by hand.
+ * refuses, and a database already at that storage would run none. So the user changes the data by
+ * hand in each database first, and one `db update` run then records the answer in the snapshot
+ * every database at the storage plans from, changing nothing more. A field's `--delete` drops its
+ * column and adds it again, which would lose the values set by hand, so a field records them with
+ * the rename the question offers.
  */
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
-  return ({ described, text }) =>
-    `The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To keep the data, pass the rename. To let it go, run \`${cliCommand(invocation, 'db update', [statementFlag({ verb: 'delete', text })])}\` against one database at this storage: it runs these operations there, deleting the data of ${described}, and records the answer for every database at this storage, so db update asks none of the others again. Delete that data in each of the others yourself.`;
+  const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
+    `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
+  const records =
+    'records the answer for every database at this storage, so db update asks none of them again';
+  return ({ kind, described, text, rename }) => {
+    const unavailable =
+      'The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To keep the data, pass the rename.';
+    switch (kind) {
+      case 'field':
+      case 'valueObjectField':
+        return rename === undefined
+          ? `${unavailable} To let it go, first set the values of ${described} to NULL by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: it drops the column and adds it again empty, and it ${records}.`
+          : `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then run ${dbUpdate('rename', rename)} against one of them: it changes nothing there, and it ${records}. db update --delete would drop the column and add it again, losing the values you set.`;
+      case 'enumValue':
+        return `${unavailable} To let it go, first change each value of ${described} to the value of another member, or to NULL where the column allows it, by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with no row holding the value it changes nothing there, and it ${records}.`;
+      case 'model':
+        return `${unavailable} To let it go, first delete the rows of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with the rows gone it deletes nothing, and it ${records}.`;
+      case 'storage':
+        return `${unavailable} To let it go, first delete the data of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with the data gone it deletes nothing, and it ${records}.`;
+    }
+  };
 }
 
 /**
  * The refusal of a plan between two contracts of the same storage that changes data with no
- * question the command can ask, or that has operations left once the questions are answered. It
- * gives the same route as `sameStorageDelete`: `db update` against one database, with a `--delete`
- * for each subject, and the same change by hand in the others.
+ * question the command can ask, or that has operations left once the questions are answered. No
+ * known contract reaches it: it is a defensive check, so that such a plan is refused with a route
+ * rather than written as a migration `db migrate` refuses. The route is `sameStorageDelete`'s: the
+ * change by hand in each database, then `db update` once to record it.
  */
 function sameStorageRefusal(
   leg: Pick<PlannerSuccess, 'dataLoss' | 'plannedOps'>,
@@ -1380,14 +1393,14 @@ function sameStorageRefusal(
   const labels = labelsText(leg.plannedOps.map(({ label }) => label));
   const byHand =
     removed.length === 0
-      ? 'Make the same change in each of the others yourself.'
-      : `Delete the data of ${andList(removed)} in each of the others yourself.`;
+      ? 'First make the change these operations make by hand in each database at this storage.'
+      : `First delete or change the data of ${andList(removed)} by hand in each database at this storage, so none of it is left.`;
   return errorMigrationPlanningFailed({
     conflicts: [
       {
         kind: 'unsupportedOperation',
         summary: `Cannot write a migration for ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the origin and destination contracts have the same storage`,
-        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. Run \`${cliCommand(invocation, 'db update', flags)}\` against one database at this storage: it runs these operations there and records the change for every database at this storage, so db update asks none of the others again. ${byHand}`,
+        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. ${byHand} Then run \`${cliCommand(invocation, 'db update', flags)}\` against one of them: it runs these operations there and records the change for every database at this storage, so db update asks none of them again.`,
       },
     ],
   });

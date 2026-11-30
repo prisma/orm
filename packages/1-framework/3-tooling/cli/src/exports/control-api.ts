@@ -23,7 +23,6 @@ export { createControlClient } from '../control-api/client';
 
 // Contract enrichment (merges framework-derived capabilities and extension pack metadata)
 export { enrichContract } from '../control-api/contract-enrichment';
-export type { ContractIR } from '../control-api/operations/applied-snapshot';
 // Client-free operations backing the migration/db command surface
 // (TML-3173, consolidate-clis slice 1b).
 export { errorFromCaught } from '../control-api/operations/caught-errors';
@@ -141,6 +140,7 @@ export {
 } from '../control-api/operations/ref-advancement';
 export { resolveContractRef, resolveMigrationRef } from '../control-api/operations/ref-resolution';
 export { readMigrationRefs } from '../control-api/operations/refs';
+export type { ContractIR } from '../control-api/operations/storage-contract';
 export type {
   RenderContractDtsFailure,
   RenderContractDtsFailureCode,

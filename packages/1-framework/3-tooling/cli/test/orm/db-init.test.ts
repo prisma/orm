@@ -12,8 +12,8 @@ import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEPT_SNAPSHOT_WARNING } from '../../src/control-api/operations/applied-snapshot';
 import { runnerFailureFacts } from '../../src/control-api/operations/run-migration';
+import { KEPT_SNAPSHOT_WARNING } from '../../src/control-api/operations/storage-contract';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import {
@@ -775,6 +775,34 @@ describe('db init', () => {
         severity: 'warn',
         text: KEPT_SNAPSHOT_WARNING,
       });
+    });
+
+    it('keeps the snapshot, advances the ref and names the failure when the plan from it throws, since the database has already changed', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, MARKER_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(MARKER_HASH)),
+      );
+      const throwing = offlinePlannerSections(false, {
+        plan: () => {
+          throw new Error('the planner fell over');
+        },
+      });
+
+      const run = await harness(ormConfig(throwing)).run(['db', 'init', '--json'], {
+        cwd: projectDir,
+      });
+
+      expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+      expect(run.presented?.data).toMatchObject({
+        advancedRef: { name: 'db', hash: MARKER_HASH },
+      });
+      const storeDir = contractSnapshotDir(migrationsDir, MARKER_HASH);
+      expect(await readFile(join(storeDir, 'contract.json'), 'utf-8')).toContain('"Account"');
+      expect(JSON.stringify(run.events)).toContain(
+        'could not tell whether a plan from it to this contract asks a question: the planner fell over',
+      );
     });
 
     it('replaces the snapshot of another contract of the storage when a plan from it asks nothing', async () => {

@@ -133,6 +133,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
+import { SHARED_SNAPSHOT_ANSWER } from './storage-contract';
 import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
@@ -511,6 +512,12 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       origin: fromContract ?? EMPTY_ORIGIN,
       originKnown: fromContract !== null,
       destination: contract,
+      ...ifDefined(
+        'sharedSnapshotAnswer',
+        markerRows.get(aggregate.app.spaceId)?.storageHash === contract.storage.storageHash
+          ? SHARED_SNAPSHOT_ANSWER
+          : undefined,
+      ),
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
       migrationPlan,

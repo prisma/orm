@@ -764,8 +764,11 @@ function resolvesWith(
 
 /** Why a command cannot carry out a delete of a subject, given as its question names it and as `--delete` takes it, and what the user can do instead. */
 export type DeleteUnavailable = (subject: {
+  readonly kind: MigrationSubject['kind'];
   readonly described: string;
   readonly text: string;
+  /** The rename the question offers, as `--rename` takes it, when it offers one. */
+  readonly rename: string | undefined;
 }) => string;
 
 type DataLossContracts = StatementContracts & {
@@ -775,6 +778,8 @@ type DataLossContracts = StatementContracts & {
   readonly canConvert: boolean;
   /** Set when the command cannot carry out a delete answer: why, and what the user can do instead, for the subject named. */
   readonly deleteUnavailable?: DeleteUnavailable;
+  /** Set when an answer is recorded for every database at the storage: what that means for which database to answer on. */
+  readonly sharedSnapshotAnswer?: string;
   /** For a command that writes no migration, the `migration plan` that would write a value it cannot. */
   readonly migrationPlan?: QuestionMigrationPlan;
   /** The command's words for the edits that keep a subject's data; none when it gives none. */
@@ -1022,6 +1027,7 @@ export function dataLossQuestion(
     ...(keepData?.lead === undefined ? [] : [keepData.lead]),
     ...(keepData?.ways ?? []),
     ...newRequiredFieldNote(loss.subject, contracts),
+    ...(contracts.sharedSnapshotAnswer === undefined ? [] : [contracts.sharedSnapshotAnswer]),
   ];
   const question =
     operations.length > 1
@@ -1091,7 +1097,12 @@ export function dataLossQuestion(
     question:
       contracts.deleteUnavailable === undefined
         ? question
-        : `${question} ${contracts.deleteUnavailable({ described: `${ENTITY_WORDS[loss.subject.kind]} "${subject}"`, text: subject })}`,
+        : `${question} ${contracts.deleteUnavailable({
+            kind: loss.subject.kind,
+            described: `${ENTITY_WORDS[loss.subject.kind]} "${subject}"`,
+            text: subject,
+            rename: renamable ? renameForm(loss.subject, subject, contracts) : undefined,
+          })}`,
     ...ifDefined('keepDataWays', keepData?.ways),
     subject,
     verbs: [
@@ -1307,6 +1318,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly canConvert: boolean;
   /** Set when a delete answer cannot be carried out: why, and what the user can do instead. */
   readonly deleteUnavailable?: DeleteUnavailable;
+  /** Set when an answer is recorded for every database at the storage: what that means for which database to answer on. */
+  readonly sharedSnapshotAnswer?: string;
   /** The rename, convert and backfill statements the plan carries out, in the order given. */
   readonly statements: readonly StatementText[];
   readonly preAnswers: readonly StatementText[];
@@ -1344,6 +1357,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       destination: input.destination,
       canConvert: input.canConvert,
       ...ifDefined('deleteUnavailable', input.deleteUnavailable),
+      ...ifDefined('sharedSnapshotAnswer', input.sharedSnapshotAnswer),
       statements,
       ...ifDefined('keepDataEditAdvice', input.keepDataEditAdvice),
       ...ifDefined(

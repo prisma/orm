@@ -6,7 +6,6 @@ import { readRef, writeRef } from '@internal/migration-tools/refs';
 import { notOk, ok } from '@internal/utils/result';
 import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ContractIR } from '../../src/control-api/operations/applied-snapshot';
 import {
   advanceRefSafely,
   buildRefAdvancementFields,
@@ -15,6 +14,7 @@ import {
   preflightRefAdvancement,
   writeAdvancedRef,
 } from '../../src/control-api/operations/ref-advancement';
+import type { ContractIR } from '../../src/control-api/operations/storage-contract';
 import type { RenderContractDtsResult } from '../../src/control-api/render-contract-dts';
 import { createTestProjectDir } from '../utils/test-project-dir';
 

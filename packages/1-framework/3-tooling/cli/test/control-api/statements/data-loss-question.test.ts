@@ -1,6 +1,7 @@
 import { asNamespaceId } from '@internal/contract/types';
 import type { MigrationSubject } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
+import { SHARED_SNAPSHOT_ANSWER } from '../../../src/control-api/operations/storage-contract';
 import {
   consentDescription,
   dataLossQuestion,
@@ -243,6 +244,19 @@ describe('dataLossQuestion for storage a new object takes', () => {
     );
     expect(question.question).toContain(
       'New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model\'s.',
+    );
+  });
+
+  it('ends with the note the command gives when the answer is recorded for every database at the storage', () => {
+    const question = dataLossQuestion(loss({ kind: 'model', namespaceId: app, model: 'Account' }), {
+      ...contractsOf(
+        contractOf({ app: { models: { Account: { storage: { table: 'accounts' } } } } }),
+        contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
+      ),
+      sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
+    });
+    expect(question.question).toMatch(
+      /its data would read as the new model's\. Every database at this storage plans from one contract snapshot, so db update records this answer for all of them and does not ask the others\. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either\.$/,
     );
   });
 
