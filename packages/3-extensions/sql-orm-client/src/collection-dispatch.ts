@@ -1,3 +1,4 @@
+import { combineBranchEntries } from './combine-branches';
 /**
  * Collection row dispatch.
  *
@@ -145,7 +146,7 @@ export function relatedReadsOf(include: IncludeExpr): readonly RelatedRead[] {
   if (include.combine === undefined) {
     return [{ name: include.relationName, include }];
   }
-  return Object.entries(include.combine).map(([branchName, branch]) => ({
+  return combineBranchEntries(include.combine).map(([branchName, branch]) => ({
     name: `__prisma_combine__${JSON.stringify([include.relationName, branchName])}`,
     include: {
       ...include,
@@ -340,7 +341,7 @@ function createPreparedIncludeConsumer(
     return { alias, consume: createPreparedScalarConsumer(context, include, include.scalar) };
   }
   if (include.combine) {
-    const branches = Object.entries(include.combine).map(([name, branch]) => ({
+    const branches = combineBranchEntries(include.combine).map(([name, branch]) => ({
       name,
       consume:
         branch.kind === 'rows'
@@ -952,7 +953,7 @@ async function decodeCombineIncludePayload(
 ): Promise<Record<string, unknown>> {
   const parsed = parseCombineEnvelope(include, raw);
   const result: Record<string, unknown> = {};
-  for (const [branchName, branch] of Object.entries(branches)) {
+  for (const [branchName, branch] of combineBranchEntries(branches)) {
     const branchRaw = parsed[branchName];
     if (branch.kind === 'rows') {
       const syntheticInclude: IncludeExpr = {

@@ -8,7 +8,7 @@ import type {
   ControlMutationDefaultRegistry,
   ControlMutationDefaults,
 } from '@internal/framework-components/control';
-import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
+import type { ContributedPslDiagnosticCode, PslSpan } from '@internal/framework-components/psl-ast';
 import { blindCast } from '@internal/utils/casts';
 import {
   assembleAttributeSpecs,
@@ -128,7 +128,13 @@ export type PslSymbol =
   | FieldSymbol
   | { readonly kind: '%future added value'; readonly name: string };
 
-export type FieldOwner = ModelSymbol | CompositeTypeSymbol | MixinSymbol;
+export type FieldOwner =
+  | ModelSymbol
+  | CompositeTypeSymbol
+  | MixinSymbol
+  | { readonly kind: '%future added value'; readonly name: string; readonly span: PslSpan };
+
+type FieldOwnerSymbol = Exclude<FieldOwner, { readonly kind: '%future added value' }>;
 
 export type Resolution =
   | ScopeResolution
@@ -289,7 +295,7 @@ function walkFieldOwners(
   symbolTable: SymbolTable,
   stack: ScopeStack,
   binder: Binder,
-  visit: (owner: FieldOwner, namespace: NamespaceSymbol) => void,
+  visit: (owner: FieldOwnerSymbol, namespace: NamespaceSymbol) => void,
 ): void {
   const visitAll = (records: NamespaceSymbol, namespace: NamespaceSymbol): void => {
     for (const entity of Object.values(records.models)) visit(entity, namespace);
@@ -310,7 +316,7 @@ function isWrittenIn(member: SyntaxNode, holder: { readonly node: AstNode }): bo
   return member.parent === holder.node.syntax;
 }
 
-function ownFields(owner: FieldOwner): readonly FieldSymbol[] {
+function ownFields(owner: FieldOwnerSymbol): readonly FieldSymbol[] {
   return Object.values(owner.fields).filter((field) => isWrittenIn(field.node.syntax, owner));
 }
 
@@ -888,6 +894,9 @@ function tryBindExpression(
     }
     case 'rejecting':
       return { matched: false, references, diagnostics };
+    default:
+      rule.kind satisfies '%future added value';
+      return { matched: false, references, diagnostics };
   }
 }
 
@@ -903,13 +912,13 @@ function recordValues(expression: ExpressionAst): Iterable<ExpressionAst> | unde
 }
 
 interface BindContext extends ReferenceContext {
-  readonly owner: FieldOwner;
+  readonly owner: FieldOwnerSymbol;
   readonly field: FieldSymbol | undefined;
   readonly describeUnsupportedAttribute: DescribeUnsupportedAttribute | undefined;
 }
 
 function bindAttributes<Factory>(
-  holder: FieldOwner | FieldSymbol,
+  holder: FieldOwnerSymbol | FieldSymbol,
   attributes: readonly ResolvedAttribute[],
   specs: Readonly<Record<string, Factory>>,
   instantiate: (factory: Factory) => BoundSpec | undefined,

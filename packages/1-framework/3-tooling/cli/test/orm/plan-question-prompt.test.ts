@@ -169,6 +169,15 @@ describe('a namespace answer typed at the prompt', () => {
     expect(asked).toEqual([['billing.Invoice'], []]);
   });
 
+  it('treats a namespace answer its own release cannot produce as a bug', async () => {
+    const { statements, prompt } = typing(() => ({ verb: 'delete', text: 'billing' }));
+    const merging: PlanQuestion = { ...invoice, namespaceAnswer: () => 'merge' };
+
+    await expect(promptPlanQuestions(prompt, statements)([merging])).rejects.toThrow(
+      'A plan question read an answer as "merge" of its removed namespace.',
+    );
+  });
+
   it('lets the engine refuse every question still unanswered at once when nobody can answer', async () => {
     const asked: string[][] = [];
     const statements: StatementSurface = {

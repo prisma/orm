@@ -579,6 +579,12 @@ const TAGGED_LITERAL_CANONICALIZATION_CODES = {
   'too-large': 'PSL_TAGGED_LITERAL_TOO_LARGE',
 } as const;
 
+function isCanonicalizationFailure(
+  reason: string,
+): reason is keyof typeof TAGGED_LITERAL_CANONICALIZATION_CODES {
+  return Object.hasOwn(TAGGED_LITERAL_CANONICALIZATION_CODES, reason);
+}
+
 /**
  * Refuses a `null` element in the list default of a field whose list elements are not nullable,
  * at the first `null`. Returns whether it refused.
@@ -787,9 +793,15 @@ export function lowerTypeDefault(input: {
 
   const canonicalized = (scalar: ParsedWrittenScalar): WrittenScalar | undefined => {
     if (scalar.written !== undefined) return scalar.written;
+    const { reason } = scalar;
+    if (!isCanonicalizationFailure(reason)) {
+      throw new InvariantError(
+        `A tagged literal failed to canonicalize for the reason "${reason}".`,
+      );
+    }
     input.diagnostics.push({
-      code: TAGGED_LITERAL_CANONICALIZATION_CODES[scalar.reason],
-      message: describeTaggedLiteralFailure(scalar.reason),
+      code: TAGGED_LITERAL_CANONICALIZATION_CODES[reason],
+      message: describeTaggedLiteralFailure(reason),
       ...source.at(scalar.span),
     });
     return undefined;

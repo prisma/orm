@@ -21,6 +21,7 @@ import type {
 import { readSqlExpression, type SqlExpression } from '@internal/sql-contract/sql-expression';
 import type {
   AuthoredStorageTypeInstance,
+  ReferentialAction,
   SqlNamespaceBase,
   SqlNamespaceInput,
 } from '@internal/sql-contract/types';
@@ -1078,8 +1079,8 @@ type ExpressionIndexInput<
 
 type ForeignKeyOptions<Name extends string | undefined = string | undefined> =
   ConstraintOptions<Name> & {
-    readonly onDelete?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
-    readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+    readonly onDelete?: ReferentialAction;
+    readonly onUpdate?: ReferentialAction;
     readonly constraint?: boolean;
     /**
      * `false` for no backing index, or the name of an index, unique constraint or primary key the table declares, used instead of a derived backing index. The name is the `name` or `map` it was given, or an index's stored name, and its first columns must be the foreign key's columns in order.
@@ -1238,8 +1239,8 @@ export type ForeignKeyConstraint<
    */
   readonly targetTableName?: string;
   readonly name?: Name;
-  readonly onDelete?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
-  readonly onUpdate?: 'noAction' | 'restrict' | 'cascade' | 'setNull' | 'setDefault';
+  readonly onDelete?: ReferentialAction;
+  readonly onUpdate?: ReferentialAction;
   readonly constraint?: boolean;
   readonly index?: Index;
 };

@@ -306,6 +306,10 @@ export function printedWayToTarget(
             : `${run}. ${adoptFirst}. Then apply it with \`${apply}\``,
       };
     }
+    default: {
+      const later: '%future added value' = migrations.kind;
+      throw new InvariantError(`The migrations to a plan's target are of kind "${later}".`);
+    }
   }
 }
 

@@ -99,7 +99,7 @@ export interface PlanQuestion {
 }
 
 /** How an answer answers a removed namespace as a whole. */
-export type NamespaceAnswer = 'delete' | 'rename';
+export type NamespaceAnswer = 'delete' | 'rename' | (string & {});
 
 export interface PlanAnswer {
   readonly verb: PlanQuestionVerb;
