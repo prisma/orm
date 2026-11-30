@@ -314,6 +314,34 @@ export function dropColumnInSqliteSchema(
   });
 }
 
+/** `schema` with only the indexes of `tableName` named in `names`, as a rebuild that creates only those leaves it. */
+function keepOnlyIndexes(
+  schema: SqlSchemaIR,
+  tableName: string,
+  names: ReadonlySet<string>,
+): SqlSchemaIR {
+  return new SqlSchemaIR({
+    tables: Object.fromEntries(
+      Object.values(schema.tables).map((table) => [
+        table.name,
+        table.name === tableName
+          ? new SqlTableIR({
+              name: table.name,
+              columns: table.columns,
+              ...ifDefined('primaryKey', table.primaryKey),
+              uniques: table.uniques,
+              foreignKeys: table.foreignKeys,
+              indexes: table.indexes.filter(({ name }) => names.has(name)),
+              ...ifDefined('checks', table.checks),
+              ...ifDefined('annotations', table.annotations),
+            })
+          : table,
+      ]),
+    ),
+    ...ifDefined('annotations', schema.annotations),
+  });
+}
+
 function replaceIndex(schema: SqlSchemaIR, replacement: IndexReplacement): SqlSchemaIR {
   const { tableName, indexName: oldIndexName } = replacement.drop;
   const newIndexName = replacement.create.indexName;
@@ -377,12 +405,17 @@ class WorkingSchemaImpl implements WorkingSchema {
     }
     if (call instanceof RecreateTableCall) {
       const kept = new Set(call.contractTable.columns.map(({ name }) => name));
-      this.#current = call.schemaColumnNames
+      const withoutColumns = call.schemaColumnNames
         .filter((column) => !kept.has(column))
         .reduce(
           (schema, column) => dropColumnInSqliteSchema(schema, { table: call.tableName, column }),
           this.#current,
         );
+      this.#current = keepOnlyIndexes(
+        withoutColumns,
+        call.tableName,
+        new Set(call.indexes.map(({ name }) => name)),
+      );
       return;
     }
     const renamed =

@@ -520,7 +520,10 @@ function retainUnownedExtras(
 /**
  * The call that drops `column` of `table` in the working schema: in place when nothing else of the
  * table names it, otherwise a rebuild of the table without it and without what names it, since
- * SQLite cannot drop such a column in place.
+ * SQLite cannot drop such a column in place. The rebuild creates again only the plain indexes it
+ * keeps: a unique or partial index can only be one the database has and no contract declares, as
+ * a contract states uniqueness with a unique constraint and SQLite refuses partial indexes, so the
+ * diff drops it anyway.
  */
 function sqliteDropColumnCall(
   schema: SqlSchemaIR,
@@ -536,7 +539,9 @@ function sqliteDropColumnCall(
     tableName,
     contractTable: tableSpecFromNode(rebuilt),
     schemaColumnNames: Object.keys(table.columns),
-    indexes: rebuilt.indexes.map((index) => ({ name: index.name, columns: index.columns ?? [] })),
+    indexes: rebuilt.indexes
+      .filter((index) => !index.unique && !index.partial)
+      .map((index) => ({ name: index.name, columns: index.columns ?? [] })),
     summary: `Recreates table ${tableName} without column ${column}`,
     label: `Recreate table ${tableName} without column ${column}`,
     postchecks: [],

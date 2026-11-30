@@ -447,6 +447,42 @@ describe('a reused column drop planned from the contract and from the database',
     ]);
   });
 
+  it('reads a policy that uses the column when its table is one the connecting role cannot see', {
+    timeout: testTimeout,
+  }, async () => {
+    for (const statement of [
+      'CREATE TABLE public.users (id int4 PRIMARY KEY, n int4)',
+      'CREATE TABLE public.secret (id int4 PRIMARY KEY)',
+      'ALTER TABLE public.secret ENABLE ROW LEVEL SECURITY',
+      'CREATE POLICY secret_read ON public.secret FOR SELECT USING (EXISTS (SELECT 1 FROM public.users WHERE users.n > 0))',
+      'CREATE ROLE users_only_reader NOLOGIN',
+      'GRANT USAGE ON SCHEMA public TO users_only_reader',
+      'GRANT SELECT ON public.users TO users_only_reader',
+    ]) {
+      await driver!.query(statement);
+    }
+
+    try {
+      await driver!.query('SET ROLE users_only_reader');
+      const schema = await familyInstance.introspect({ driver: driver! });
+      PostgresDatabaseSchemaNode.assert(schema);
+
+      expect(Object.keys(schema.namespaces['public']?.tables ?? {})).not.toContain('secret');
+      expect(schema.namespaces['public']?.tables['users']?.columnDependents).toEqual([
+        {
+          column: 'n',
+          kind: 'policy',
+          name: 'secret_read',
+          policyOn: { schemaName: 'public', table: 'secret' },
+        },
+      ]);
+    } finally {
+      await driver!.query('RESET ROLE');
+      await driver!.query('DROP OWNED BY users_only_reader');
+      await driver!.query('DROP ROLE users_only_reader');
+    }
+  });
+
   it.each([
     [
       'a policy of a table in a schema the plan does not read',

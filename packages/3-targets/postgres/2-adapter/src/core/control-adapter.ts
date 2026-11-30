@@ -1640,7 +1640,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 }
 
 /**
- * The objects that keep `DROP COLUMN` without `CASCADE` from dropping a column of a table in schema `$1`: those that depend on the column normally and not also automatically, as the table's own constraints and indexes do, apart from the policies of tables in the schemas `$2`, which introspection reads as policies. Each object's dependencies on one column are grouped in a single pass over `pg_depend`, so the cost stays linear in the number of dependents. A view is named, not its `_RETURN` rule; a generated column is named, not its expression; a policy comes with its own name and table; any other object with the kind and schema-qualified identity `pg_identify_object` gives it.
+ * The objects that keep `DROP COLUMN` without `CASCADE` from dropping a column of a table in schema `$1`: those that depend on the column normally and not also automatically, as the table's own constraints and indexes do, apart from the policies of tables in the schemas `$2` that the table listing returns, which introspection reads as policies; a policy of a table the connecting role cannot see is kept, since no table node carries it. Each object's dependencies on one column are grouped in a single pass over `pg_depend`, so the cost stays linear in the number of dependents. A view is named, not its `_RETURN` rule; a generated column is named, not its expression; a policy comes with its own name and table; any other object with the kind and schema-qualified identity `pg_identify_object` gives it.
  */
 const COLUMN_DEPENDENTS_SQL = `SELECT t.relname AS "table", a.attname AS "column", o.type AS "kind",
   COALESCE(p.polname, o.identity) AS "name", pn.nspname AS "policy_schema", pc.relname AS "policy_table"
@@ -1669,7 +1669,10 @@ CROSS JOIN LATERAL pg_catalog.pg_identify_object(
   COALESCE(v.ev_class, g.adrelid, d.objid),
   COALESCE(g.adnum, CASE WHEN v.oid IS NULL THEN d.objsubid ELSE 0 END)
 ) o
-WHERE NOT (p.oid IS NOT NULL AND pn.nspname = ANY($2::text[]))
+WHERE NOT (p.oid IS NOT NULL AND pn.nspname = ANY($2::text[]) AND EXISTS (
+  SELECT 1 FROM information_schema.tables it
+  WHERE it.table_schema = pn.nspname AND it.table_name = pc.relname AND it.table_type = 'BASE TABLE'
+))
 ORDER BY 1, 2, 3, 4`;
 
 /**
