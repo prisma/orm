@@ -34,7 +34,7 @@ function createMarkerStore(
     familyId: 'sql',
     targetId: 'postgres',
     markerLocation: 'stub_marker',
-    configLocation: 'stub_config',
+    databaseConfigLocation: 'stub_config',
     async readDatabaseConfig() {
       events.push('read config');
       return { policies: options.recordedPolicies };
@@ -140,7 +140,7 @@ describe('sql family markerLocation', () => {
 
 describe("sql family database's config", () => {
   it('names the config location its control adapter names', () => {
-    expect(createMarkerStore({}).instance.configLocation).toBe('stub_config');
+    expect(createMarkerStore({}).instance.databaseConfigLocation).toBe('stub_config');
   });
 
   it('reads the config through its control adapter, whatever the markers hold', async () => {

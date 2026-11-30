@@ -3,6 +3,7 @@ import type {
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlFamilyInstance,
+  DatabaseConfigRecord,
   MigrationPlannerResult,
   MigrationRunnerResult,
   TargetMigrationsCapability,
@@ -46,6 +47,7 @@ const STUB_ADAPTER = {} as unknown as ControlAdapterInstance<'sql', 'postgres'>;
 
 function createMockFamilyInstance(overrides?: {
   readAllMarkers?: () => Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  config?: DatabaseConfigRecord;
   introspect?: () => Promise<unknown>;
 }) {
   return {
@@ -53,6 +55,7 @@ function createMockFamilyInstance(overrides?: {
     markerLocation: 'prisma_contract.marker',
     readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
     readDatabaseConfig: async () =>
+      overrides?.config ??
       configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
@@ -133,6 +136,7 @@ const MIGRATE_ONLY = { policies: { change: ['migrate'] } };
 function update(args: {
   readonly mode: 'plan' | 'apply';
   readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
   readonly executeSpy?: ReturnType<typeof vi.fn>;
@@ -141,7 +145,10 @@ function update(args: {
     invocation: TEST_INVOCATION,
     driver: createMockDriver(),
     adapter: STUB_ADAPTER,
-    familyInstance: createMockFamilyInstance({ readAllMarkers: async () => args.markers }),
+    familyInstance: createMockFamilyInstance({
+      readAllMarkers: async () => args.markers,
+      ...(args.config === undefined ? {} : { config: args.config }),
+    }),
     contract: dummyContract,
     mode: args.mode,
     migrations: createMockMigrations(
@@ -185,6 +192,19 @@ describe('executeDbUpdate, database policies', () => {
       expect(execute).not.toHaveBeenCalled();
     },
   );
+
+  it("refuses by the change policy the database's config records, whatever the markers record", async () => {
+    const result = await update({
+      mode: 'plan',
+      markers: new Map([['app', markerRecord({})]]),
+      config: MIGRATE_ONLY,
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
+      code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+      meta: { command: 'db update', change: ['migrate'] },
+    });
+  });
 
   it('ends the plan it advises at the ref db update was given', async () => {
     const result = await update({

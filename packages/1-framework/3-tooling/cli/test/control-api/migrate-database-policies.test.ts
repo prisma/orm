@@ -3,6 +3,7 @@ import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
 import {
   type ControlDriverInstance,
   type ControlFamilyInstance,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationPlanOperation,
@@ -81,6 +82,7 @@ function markerAt(storageHash: string, meta: Record<string, unknown> = {}): Cont
 
 function fakeFamily(
   markers: ReadonlyMap<string, ContractMarkerRecord>,
+  config: DatabaseConfigRecord | undefined,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -88,17 +90,17 @@ function fakeFamily(
     | 'deserializeContract'
     | 'readAllMarkers'
     | 'markerLocation'
-    | 'configLocation'
+    | 'databaseConfigLocation'
     | 'accessChangesOf'
     | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
-    configLocation: 'prisma.config',
+    databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => markers,
-    readDatabaseConfig: async () => configOfAppMarker(markers),
+    readDatabaseConfig: async () => config ?? configOfAppMarker(markers),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -134,6 +136,7 @@ function recordingMigrations() {
 
 async function migrate(args: {
   readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly hash?: string;
   readonly permitPolicyChange?: boolean;
@@ -146,7 +149,7 @@ async function migrate(args: {
       'the family and runner fakes never touch the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
-    familyInstance: fakeFamily(args.markers),
+    familyInstance: fakeFamily(args.markers, args.config),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
@@ -258,6 +261,16 @@ describe('executeMigrate, database policies', () => {
     expect(runnerCalls).toEqual([]);
   });
 
+  it("compares the ref with the policies the database's config records, whatever the markers record", async () => {
+    const { result } = await migrate({
+      markers: new Map(),
+      config: { policies: { change: ['migrate'] } },
+      ref: PRODUCTION,
+    });
+
+    expect(result.ok ? 'ran' : result.failure.code).toBe('ran');
+  });
+
   it('refuses a database whose change policy does not permit migrations', async () => {
     const { result, runnerCalls } = await migrate({
       markers: new Map([
@@ -298,7 +311,7 @@ describe('executeMigrate, database policies', () => {
     await expect(
       migrate({ markers: new Map([['app', markerAt(APP_HEAD, { policies: 'strict' })]]) }),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.POLICIES_CORRUPT',
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
       why: expect.stringContaining(
         'The policies the database records are not a valid policy declaration',
       ),
@@ -306,10 +319,10 @@ describe('executeMigrate, database policies', () => {
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct the policies recorded in prisma.config.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
         },
       ],
-      meta: { configLocation: 'prisma.config' },
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });
 

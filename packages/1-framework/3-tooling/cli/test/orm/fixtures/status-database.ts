@@ -1,3 +1,4 @@
+import type { DatabaseConfigRecord } from '@internal/framework-components/control';
 import { writeRef } from '@internal/migration-tools/refs';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -29,6 +30,8 @@ interface FakeDatabaseScript {
   >;
   readonly ledger?: ReadonlyArray<{ readonly migrationHash: string }>;
   readonly readMarkersError?: Error;
+  /** The database's config, when it is not what the application marker records. */
+  readonly config?: DatabaseConfigRecord;
   /** Thrown by the read of the database's config, as a role that may not read it gets. */
   readonly readConfigError?: Error;
   readonly closeError?: Error;
@@ -43,7 +46,7 @@ interface FakeDatabaseScript {
 export function fakeDatabase(script: FakeDatabaseScript = {}) {
   const counters = { connections: 0, closes: 0 };
   const familyInstance = {
-    configLocation: 'prisma.config',
+    databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json: unknown) => json,
     readAllMarkers: async () => {
       if (script.readMarkersError !== undefined) {
@@ -55,7 +58,7 @@ export function fakeDatabase(script: FakeDatabaseScript = {}) {
       if (script.readConfigError !== undefined) {
         throw script.readConfigError;
       }
-      return configOfAppMarker(script.markers);
+      return script.config ?? configOfAppMarker(script.markers);
     },
     readLedger: async () => script.ledger ?? [],
   };

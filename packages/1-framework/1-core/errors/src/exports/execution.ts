@@ -1,11 +1,11 @@
 export {
+  errorDatabasePoliciesCorrupt,
+  errorDatabasePoliciesReadFailed,
   errorHashMismatch,
   errorMarkerMissing,
   errorMarkerReadFailed,
   errorMarkerRequired,
   errorMarkerRowCorrupt,
-  errorPoliciesCorrupt,
-  errorPoliciesReadFailed,
   errorRuntime,
   errorTargetMismatch,
   parseMarkerRowSafely,

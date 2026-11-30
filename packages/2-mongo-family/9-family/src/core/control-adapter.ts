@@ -24,7 +24,7 @@ export interface MarkerOperations {
   /** Where the database keeps the contract markers, as messages name it to the user. */
   readonly markerLocation: string;
   /** Where the database records its config, as messages name it to the user. */
-  readonly configLocation: string;
+  readonly databaseConfigLocation: string;
   readMarker(space: string): Promise<ContractMarkerRecord | null>;
   /** Reads the database's config; see `MongoControlAdapter.readDatabaseConfig`. */
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
@@ -79,7 +79,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   readonly markerLocation: string;
 
   /** Where the database records its config, as messages name it to the user: the application space's marker, in its collection. */
-  readonly configLocation: string;
+  readonly databaseConfigLocation: string;
 
   /**
    * Reads the database's config. MongoDB records the policies in the application space's marker, under `meta.policies`, so they are written in the same guarded write as that marker; the record is built from it. A database with no application marker records no policies.

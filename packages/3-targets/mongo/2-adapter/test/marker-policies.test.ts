@@ -45,7 +45,7 @@ beforeEach(async () => {
 
 describe("the database's config", { timeout: timeouts.databaseOperation }, () => {
   it("names the application space's marker as where the policies are recorded", () => {
-    expect(controlAdapter.configLocation).toBe(
+    expect(controlAdapter.databaseConfigLocation).toBe(
       "the application space's marker in _prisma_migrations",
     );
   });

@@ -807,8 +807,8 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       return getControlAdapter().markerLocation;
     },
 
-    get configLocation(): string {
-      return getControlAdapter().configLocation;
+    get databaseConfigLocation(): string {
+      return getControlAdapter().databaseConfigLocation;
     },
 
     deserializeContract(contractJson: unknown): Contract {

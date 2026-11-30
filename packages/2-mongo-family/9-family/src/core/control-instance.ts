@@ -299,8 +299,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return getControlAdapter().markerLocation;
     },
 
-    get configLocation(): string {
-      return getControlAdapter().configLocation;
+    get databaseConfigLocation(): string {
+      return getControlAdapter().databaseConfigLocation;
     },
 
     deserializeContract(contractJson: unknown): Contract {

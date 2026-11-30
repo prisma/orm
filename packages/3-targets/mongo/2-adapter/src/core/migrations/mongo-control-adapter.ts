@@ -142,7 +142,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
   readonly markerLocation = MONGO_MARKER_COLLECTION;
-  readonly configLocation = `the application space's marker in ${MONGO_MARKER_COLLECTION}`;
+  readonly databaseConfigLocation = `the application space's marker in ${MONGO_MARKER_COLLECTION}`;
   readonly #adapter: MongoAdapter;
   readonly #markerLedgerCollection = collection<MarkerLedgerDocShape>(MARKER_LEDGER_COLLECTION);
 
@@ -422,7 +422,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       executeDdl: (command) => this.executeDdl(controlDriver, command),
       markerOps: {
         markerLocation: this.markerLocation,
-        configLocation: this.configLocation,
+        databaseConfigLocation: this.databaseConfigLocation,
         readMarker: (space) => this.readMarker(controlDriver, space),
         readDatabaseConfig: () => this.readDatabaseConfig(controlDriver),
         initMarker: (space, destination) => this.initMarker(controlDriver, space, destination),

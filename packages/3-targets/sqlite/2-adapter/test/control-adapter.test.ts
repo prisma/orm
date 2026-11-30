@@ -294,7 +294,7 @@ describe("SqliteControlAdapter's database config", () => {
   const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
 
   it("names the application space's marker as where the policies are recorded", () => {
-    expect(adapter.configLocation).toBe("the application space's marker in _prisma_marker");
+    expect(adapter.databaseConfigLocation).toBe("the application space's marker in _prisma_marker");
   });
 
   it("reads the policies from the application space's marker", async () => {

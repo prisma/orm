@@ -17,10 +17,14 @@ import { createTestProjectDir } from '../../utils/test-project-dir';
 
 /** The control-client double every `db migrate --show` test runs against. */
 export const mocks: Readonly<
-  Record<'connect' | 'readAllMarkers' | 'readLedger' | 'migrate' | 'close', Mock>
+  Record<
+    'connect' | 'readAllMarkers' | 'readDatabaseConfig' | 'readLedger' | 'migrate' | 'close',
+    Mock
+  >
 > = {
   connect: vi.fn(),
   readAllMarkers: vi.fn(),
+  readDatabaseConfig: vi.fn(),
   readLedger: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
@@ -32,7 +36,7 @@ const commands = createBinCommands(
       connect: mocks.connect,
       bringPrismaSpaceUpToDate: async () => undefined,
       readAllMarkers: mocks.readAllMarkers,
-      readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
+      readDatabaseConfig: mocks.readDatabaseConfig,
       readLedger: mocks.readLedger,
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
@@ -71,6 +75,9 @@ export function resetMigrateShowMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.readAllMarkers.mockReset().mockResolvedValue(new Map());
+  mocks.readDatabaseConfig
+    .mockReset()
+    .mockImplementation(async () => configOfAppMarker(mocks.readAllMarkers()));
   mocks.readLedger.mockReset().mockResolvedValue([]);
   mocks.migrate.mockReset();
 }

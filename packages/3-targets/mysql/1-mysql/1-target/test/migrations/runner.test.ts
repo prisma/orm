@@ -1,5 +1,6 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
 import { createMigrationPlan } from '@internal/family-sql/control';
+import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
@@ -277,5 +278,63 @@ describe('the MySQL migration runner, when something throws', () => {
     const bug = new InvariantError('broken invariant');
     const recorded = recorder({ throwOn: (event) => (event === 'introspect' ? bug : undefined) });
     await expect(run(recorded, ['app'])).rejects.toBe(bug);
+  });
+
+  it('counts a run that records only the policies as a change, so a later failing space does not say the database is unchanged', async () => {
+    const recorded = recorder({ failExecute: 'ext' });
+    const family = {
+      ...recorded.family,
+      async readMarker({ space }: { space: string }) {
+        recorded.events.push('readMarker');
+        return space === 'app'
+          ? {
+              storageHash: HASH,
+              profileHash: HASH,
+              contractJson: null,
+              canonicalVersion: null,
+              updatedAt: new Date(0),
+              appTag: null,
+              meta: {},
+              invariants: [],
+            }
+          : null;
+      },
+      async recordDatabasePolicies() {
+        recorded.events.push('recordDatabasePolicies');
+      },
+    } as unknown as SqlControlFamilyInstance;
+    const options = (space: string, plan: ReturnType<typeof planFor>) => ({
+      space,
+      plan,
+      driver: recorded.driver,
+      destinationContract: { storage: { storageHash: HASH } } as never,
+      policy: { allowedOperationClasses: ['additive' as const] },
+      frameworkComponents: [],
+      migrationEdges: [],
+    });
+    const selfEdge = createMigrationPlan<MysqlPlanTargetDetails>({
+      targetId: 'mysql',
+      spaceId: 'app',
+      origin: { storageHash: HASH },
+      destination: { storageHash: HASH },
+      operations: [],
+      providedInvariants: [],
+    });
+
+    const result = await createMysqlMigrationRunner(family).execute({
+      driver: recorded.driver,
+      perSpaceOptions: [
+        { ...options('app', selfEdge), databasePolicies: DEFAULT_DATABASE_POLICIES },
+        options('ext', planFor('ext')),
+      ],
+    });
+
+    expect({
+      recorded: recorded.events.includes('recordDatabasePolicies'),
+      failure: result.ok ? undefined : result.failure.meta,
+    }).toMatchObject({
+      recorded: true,
+      failure: { failingSpace: 'ext', databaseUnchanged: false },
+    });
   });
 });

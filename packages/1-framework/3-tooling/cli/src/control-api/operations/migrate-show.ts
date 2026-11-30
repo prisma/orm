@@ -138,7 +138,8 @@ export async function executeMigrateShowPlan(
   if (!loaded.ok) {
     return notOk(loaded.failure);
   }
-  const { aggregate, contractHash, storageNameOf, accessChangesOf, configLocation } = loaded.value;
+  const { aggregate, contractHash, storageNameOf, accessChangesOf, databaseConfigLocation } =
+    loaded.value;
   const appGraph = aggregate.app.graph();
 
   // Resolve the --to target (defaults to the on-disk contract, same as migrate).
@@ -236,7 +237,10 @@ export async function executeMigrateShowPlan(
       if (liveTarget) {
         targetHash = contractHashAtMarker(appMarker);
       }
-      const inForce = databasePoliciesInForce(await client.readDatabaseConfig(), configLocation);
+      const inForce = databasePoliciesInForce(
+        await client.readDatabaseConfig(),
+        databaseConfigLocation,
+      );
       // Whichever end of the preview the database supplies, its markers are checked against their
       // graphs exactly as db migrate checks them.
       const checked = await planEverySpace({

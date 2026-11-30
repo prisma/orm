@@ -95,8 +95,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f6c4340f33e76e9d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
+    "fingerprint": "66e9802c64d2a0c0",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
   },
   {
     "path": "./family/control",
@@ -105,7 +105,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "502afd04c35fbb64",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
   },
   {
     "path": "./family/control",
@@ -113,8 +113,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b8614c81bf06ce77",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
+    "fingerprint": "87a819a5708de5d8",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
   },
   {
     "path": "./family/control",
@@ -240,7 +240,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "49492e7ec0209c2a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
   },
   {
     "path": "./family/control",
@@ -249,7 +249,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "387189e0dfd2f320",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
   },
   {
     "path": "./family/control",
@@ -374,8 +374,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f6c4340f33e76e9d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
+    "fingerprint": "66e9802c64d2a0c0",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config, apart from any contract space's marker."
   },
   {
     "path": "./family/diff",

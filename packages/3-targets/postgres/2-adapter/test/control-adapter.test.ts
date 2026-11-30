@@ -2311,7 +2311,7 @@ describe('PostgresControlAdapter', () => {
     );
 
     it('names prisma.config as where the database records its config', () => {
-      expect(adapter.configLocation).toBe('prisma.config');
+      expect(adapter.databaseConfigLocation).toBe('the table prisma.config');
     });
 
     it('reads the policies from the one row of prisma.config, and no signature', async () => {
@@ -2366,9 +2366,9 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver({ access: { readable: false, filtered: false } });
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.POLICIES_READ_FAILED',
-        why: expect.stringContaining('may not read prisma.config'),
-        meta: { configLocation: 'prisma.config' },
+        code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+        why: expect.stringContaining('may not read the table prisma.config'),
+        meta: { databaseConfigLocation: 'the table prisma.config' },
       });
     });
 
@@ -2376,7 +2376,7 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver({ access: { readable: true, filtered: true } });
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.POLICIES_READ_FAILED',
+        code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         why: expect.stringContaining('Row-level security'),
       });
     });
@@ -2391,7 +2391,7 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver(failure);
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.POLICIES_READ_FAILED',
+        code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         why: 'Connection terminated',
       });
     });
@@ -2401,7 +2401,7 @@ describe('PostgresControlAdapter', () => {
       const { driver } = configDriver({ selectFails: cause });
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
-        code: 'CONTRACT.POLICIES_READ_FAILED',
+        code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         why: 'canceling statement due to lock timeout',
         cause,
       });

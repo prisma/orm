@@ -1045,7 +1045,7 @@
 ./components/control: interface ControlFamilyDescriptor, readonly required property emission: EmissionSpi
 ./components/control: interface ControlFamilyDescriptor, required method create<TTargetId extends string>(stack: ControlStack<TFamilyId, TTargetId>): TFamilyInstance
 ./components/control: interface ControlFamilyDescriptor<TFamilyId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends FamilyDescriptor<TFamilyId>
-./components/control: interface ControlFamilyInstance, readonly required property configLocation: string
+./components/control: interface ControlFamilyInstance, readonly required property databaseConfigLocation: string
 ./components/control: interface ControlFamilyInstance, readonly required property markerLocation: string
 ./components/control: interface ControlFamilyInstance, required method accessChangesOf(operations: readonly MigrationPlanOperation[]): readonly MigrationAccessChange[]
 ./components/control: interface ControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
@@ -2654,7 +2654,7 @@
 ./components: interface ControlFamilyDescriptor, readonly required property emission: EmissionSpi
 ./components: interface ControlFamilyDescriptor, required method create<TTargetId extends string>(stack: ControlStack<TFamilyId, TTargetId>): TFamilyInstance
 ./components: interface ControlFamilyDescriptor<TFamilyId extends string, TFamilyInstance extends ControlFamilyInstance<TFamilyId, unknown> = ControlFamilyInstance<TFamilyId, unknown>> extends FamilyDescriptor<TFamilyId>
-./components: interface ControlFamilyInstance, readonly required property configLocation: string
+./components: interface ControlFamilyInstance, readonly required property databaseConfigLocation: string
 ./components: interface ControlFamilyInstance, readonly required property markerLocation: string
 ./components: interface ControlFamilyInstance, required method accessChangesOf(operations: readonly MigrationPlanOperation[]): readonly MigrationAccessChange[]
 ./components: interface ControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
@@ -4495,13 +4495,13 @@
 ./errors/control: interface CliErrorEnvelope, readonly required property ok: false
 ./errors/control: interface CliErrorEnvelope, readonly required property severity: 'error' | 'info' | 'warn'
 ./errors/control: interface CliErrorEnvelope, readonly required property summary: string
+./errors/execution: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
+./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorHashMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors/execution: function errorMarkerMissing(options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function errorMarkerReadFailed(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorMarkerRequired(options?: { readonly why?: string; readonly fix?: string; readonly nextActions?: readonly NextAction[]; }): CliStructuredError
 ./errors/execution: function errorMarkerRowCorrupt(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError
-./errors/execution: function errorPoliciesCorrupt(options: { readonly why: string; readonly configLocation: string; }): CliStructuredError
-./errors/execution: function errorPoliciesReadFailed(options: { readonly why: string; readonly configLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorTargetMismatch(expected: string, actual: string, options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function parseMarkerRowSafely<T>(row: unknown, parse: (value: unknown) => T, context: { readonly space: string; readonly markerLocation: string; }): T
@@ -4538,6 +4538,8 @@
 ./errors: function errorContractValidationFailed(reason: string, options?: { readonly where?: { readonly path?: string; readonly line?: number; }; readonly cause?: unknown; readonly meta?: Record<string, unknown> | undefined; readonly artifact?: 'contract' | 'snapshot'; readonly rewrittenBy?: { readonly snapshotDirectory: string; readonly command: string; readonly effect: string; }; }): CliStructuredError
 ./errors: function errorDataTransformContractMismatch(options: { readonly dataTransformName: string; readonly expected: string; readonly actual: string; }): CliStructuredError
 ./errors: function errorDatabaseConnectionRequired(options?: { readonly why?: string; readonly commandName?: string; readonly retryCommand?: string; readonly missingFlags?: readonly string[]; }): CliStructuredError
+./errors: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
+./errors: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorDriverRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorEnumCodecNotInPackStack(options: { readonly codecId: string; }): CliStructuredError
 ./errors: function errorFamilyReadMarkerSqlRequired(options?: { readonly why?: string; }): CliStructuredError
@@ -4559,8 +4561,6 @@
 ./errors: function errorMigrationPlanningFailed(options: { readonly conflicts: readonly CliErrorConflict[]; readonly why?: string; }): CliStructuredError & { readonly why: string; }
 ./errors: function errorMigrationTargetMismatch(options: { readonly migrationTargetId: string; readonly configTargetId: string; }): CliStructuredError
 ./errors: function errorOutputFormatMutex(): CliStructuredError
-./errors: function errorPoliciesCorrupt(options: { readonly why: string; readonly configLocation: string; }): CliStructuredError
-./errors: function errorPoliciesReadFailed(options: { readonly why: string; readonly configLocation: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorPrismaSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; readonly situation: 'missingRow' | 'olderContract' | 'releaseCandidateSchema'; }; }): CliStructuredError
 ./errors: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError

@@ -314,7 +314,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
     );
   });
 
-  it('reports policies it cannot read under the marker lock as a corrupt marker, keeping the row', async () => {
+  it('reports policies it cannot read under the marker lock as corrupt policies, keeping the row', async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         await applyContract(family, driver);
@@ -329,7 +329,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
             [{ plan: selfEdgePlan(), migrationEdges: [] }],
             DEFAULT_DATABASE_POLICIES,
           ),
-        ).rejects.toMatchObject({ code: 'CONTRACT.POLICIES_CORRUPT' });
+        ).rejects.toMatchObject({ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' });
         expect(await recordedPolicies(family, driver)).toBe('strict');
       }),
     );

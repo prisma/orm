@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "71b009109ab267ef",
+    "fingerprint": "ca4c5f6c6b38a738",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also takes the option `whenFileUnreadable`: by default a ref or migration file it cannot read fails the load, and `'report'` keeps the aggregate without it for a command that lists and reports each such file, as `migration list`, `graph`, `status` and `check` do (prisma/orm#31200). `ControlClient` gains `readDatabaseConfig`, the commands read the database's policies through the family's `readDatabaseConfig` rather than from the application space's marker, and `db sign`'s result always carries the change policy in force (the default when the database records none)."
   },
   {

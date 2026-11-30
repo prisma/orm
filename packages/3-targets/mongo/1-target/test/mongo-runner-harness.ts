@@ -54,7 +54,7 @@ export const ALL_POLICY: MigrationOperationPolicy = {
 
 export const NOOP_MARKER_OPS: MarkerOperations = {
   markerLocation: '_prisma_migrations',
-  configLocation: "the application space's marker in _prisma_migrations",
+  databaseConfigLocation: "the application space's marker in _prisma_migrations",
   readMarker: async () => null,
   readDatabaseConfig: async () => ({ policies: undefined }),
   initMarker: async () => {},

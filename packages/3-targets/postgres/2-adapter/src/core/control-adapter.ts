@@ -5,8 +5,8 @@ import type {
   LedgerEntryRecord,
 } from '@internal/contract/types';
 import {
+  errorDatabasePoliciesReadFailed,
   errorMarkerRowCorrupt,
-  errorPoliciesReadFailed,
   rethrowMarkerReadError,
   withMarkerReadErrorHandling,
 } from '@internal/errors/execution';
@@ -162,6 +162,8 @@ import type { PostgresContract } from './types';
 
 const POSTGRES_SIGNATURES_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.signatures);
 const POSTGRES_CONFIG_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.config);
+/** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
+const POSTGRES_DATABASE_CONFIG_LOCATION = `the table ${POSTGRES_CONFIG_TABLE}`;
 const POSTGRES_LEDGER_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.ledger);
 
 /**
@@ -180,9 +182,9 @@ FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamesp
 WHERE n.nspname = $1 AND c.relname = $2`;
 
 function errorConfigUnreadable(why: string, cause?: unknown) {
-  return errorPoliciesReadFailed({
+  return errorDatabasePoliciesReadFailed({
     why,
-    configLocation: POSTGRES_CONFIG_TABLE,
+    databaseConfigLocation: POSTGRES_DATABASE_CONFIG_LOCATION,
     ...ifDefined('cause', cause),
   });
 }
@@ -201,12 +203,12 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
   if (access === undefined) return;
   if (!access.readable) {
     throw errorConfigUnreadable(
-      `The role that runs this command may not read ${POSTGRES_CONFIG_TABLE}, which records the database's policies. Grant it SELECT on ${POSTGRES_CONFIG_TABLE}.`,
+      `The role that runs this command may not read ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies. Grant it SELECT on ${POSTGRES_DATABASE_CONFIG_LOCATION}.`,
     );
   }
   if (access.filtered) {
     throw errorConfigUnreadable(
-      `Row-level security applies to the role that runs this command on ${POSTGRES_CONFIG_TABLE}, which records the database's policies, so Prisma cannot tell whether it hides the policies. Run the command as a role row-level security does not apply to, such as the table's owner, or disable row-level security on ${POSTGRES_CONFIG_TABLE}.`,
+      `Row-level security applies to the role that runs this command on ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies, so Prisma cannot tell whether it hides the policies. Run the command as a role row-level security does not apply to, such as the table's owner, or disable row-level security on ${POSTGRES_DATABASE_CONFIG_LOCATION}.`,
     );
   }
 }
@@ -261,7 +263,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
   readonly markerLocation = POSTGRES_SIGNATURES_TABLE;
-  readonly configLocation = POSTGRES_CONFIG_TABLE;
+  readonly databaseConfigLocation = POSTGRES_DATABASE_CONFIG_LOCATION;
 
   /** `declaredDataTypes` are the stack's data types in assembly order, which introspection resolves each column's reported type over. */
   constructor(
@@ -371,7 +373,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /**
-   * Reads the database's config from the one row of `prisma.config`, whatever `prisma.signatures` holds. A database without the table, or without its policies column, records no policies, unless a release candidate of Prisma 8 left the tables in its own schema, which a command that changes the database brings up to date first. A role that may not read the table, or that row-level security applies to there, gets `CONTRACT.POLICIES_READ_FAILED`, so it never reads the defaults in place of the policies.
+   * Reads the database's config from the one row of `prisma.config`, whatever `prisma.signatures` holds. A database without the table, or without its policies column, records no policies, unless a release candidate of Prisma 8 left the tables in its own schema, which a command that changes the database brings up to date first. A role that may not read the table, or that row-level security applies to there, gets `CONTRACT.DATABASE_POLICIES_READ_FAILED`, so it never reads the defaults in place of the policies.
    */
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<'postgres'>,

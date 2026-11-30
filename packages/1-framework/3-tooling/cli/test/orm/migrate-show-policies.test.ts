@@ -50,6 +50,21 @@ describe('db migrate --show, a ref that declares policies', () => {
     });
   });
 
+  it("compares the ref with the policies the database's config records, not with the markers", async () => {
+    const cwd = await projectWithProductionRef();
+    mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
+
+    const run = await harness(ormConfig(cwd)).run(
+      ['db', 'migrate', '--show', '--to', 'production', '--json'],
+      { cwd },
+    );
+
+    expect({ exitCode: run.exitCode, read: mocks.readDatabaseConfig.mock.calls.length }).toEqual({
+      exitCode: 0,
+      read: 1,
+    });
+  });
+
   it('previews the route when --permit-policy-change consents', async () => {
     const cwd = await projectWithProductionRef();
 

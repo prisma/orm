@@ -2313,7 +2313,7 @@
 ./family/control-adapter: interface Lowerer
 ./family/control-adapter: interface Lowerer, required method lower(ast: AnyQueryAst | DdlNode, context: LowererContext<unknown>): LoweredStatement
 ./family/control-adapter: interface SqlControlAdapter, optional method holdMarkerLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>
-./family/control-adapter: interface SqlControlAdapter, readonly required property configLocation: string
+./family/control-adapter: interface SqlControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface SqlControlAdapter, readonly required property markerLocation: string
 ./family/control-adapter: interface SqlControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./family/control-adapter: interface SqlControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]

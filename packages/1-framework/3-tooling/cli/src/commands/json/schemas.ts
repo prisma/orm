@@ -95,7 +95,7 @@ const markerNotInHistoryDiagnosticSchema = type({
 });
 
 const policiesUnreadableDiagnosticSchema = type({
-  code: '"CONTRACT.POLICIES_CORRUPT" | "CONTRACT.POLICIES_READ_FAILED"',
+  code: '"CONTRACT.DATABASE_POLICIES_CORRUPT" | "CONTRACT.DATABASE_POLICIES_READ_FAILED"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',

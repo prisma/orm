@@ -1,4 +1,4 @@
-import { errorPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
   type ChangeStrategy,
   DATA_PROTECTION_KEYS,
@@ -42,11 +42,11 @@ import {
  */
 export function databasePoliciesInForce(
   config: DatabaseConfigRecord,
-  configLocation: string,
+  databaseConfigLocation: string,
 ): DatabasePolicies {
   const inForce = databasePoliciesOf(config);
   if (!inForce.ok) {
-    throw errorPoliciesCorrupt({ why: inForce.failure.why, configLocation });
+    throw errorDatabasePoliciesCorrupt({ why: inForce.failure.why, databaseConfigLocation });
   }
   return inForce.value;
 }

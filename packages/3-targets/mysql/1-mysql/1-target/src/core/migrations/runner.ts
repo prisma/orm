@@ -224,7 +224,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         ? options.databasePolicies
         : undefined;
     if (onlyPolicies !== undefined) {
-      await this.#recordPoliciesOnly(driver, onlyPolicies);
+      await this.#recordPoliciesOnly(driver, onlyPolicies, progress);
     } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
       const written = await this.#writeMarkerAndLedger(
         driver,
@@ -348,7 +348,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the marker write has. */
-  async #recordPoliciesOnly(driver: Driver, policies: DatabasePolicies): Promise<void> {
+  async #recordPoliciesOnly(
+    driver: Driver,
+    policies: DatabasePolicies,
+    progress: SpaceProgress,
+  ): Promise<void> {
     await driver.query('START TRANSACTION');
     try {
       await this.family.recordDatabasePolicies({ driver, policies });
@@ -357,6 +361,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       throw error;
     }
     await driver.query('COMMIT');
+    progress.changedDatabase = true;
   }
 
   async #writeMarkerAndLedger(

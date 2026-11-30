@@ -59,7 +59,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   readonly markerLocation: string;
 
   /** Where the database records its config, as messages name it to the user, such as `prisma.config` on PostgreSQL. */
-  readonly configLocation: string;
+  readonly databaseConfigLocation: string;
 
   /**
    * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. A target that keeps its policies in the application space's marker builds the record from that marker. See `ControlFamilyInstance.readDatabaseConfig`.

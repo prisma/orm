@@ -106,7 +106,9 @@ describe('MysqlControlAdapter', () => {
   });
 
   it("names the application space's marker as where the policies are recorded", () => {
-    expect(createAdapter().configLocation).toBe("the application space's marker in _prisma_marker");
+    expect(createAdapter().databaseConfigLocation).toBe(
+      "the application space's marker in _prisma_marker",
+    );
   });
 
   it("reads the policies from the application space's marker", async () => {

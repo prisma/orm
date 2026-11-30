@@ -9,7 +9,7 @@ const driver = {} as SqlControlDriverInstance<string>;
 function familyRecording(policies: unknown) {
   const reads: string[] = [];
   const family = {
-    configLocation: 'prisma.config',
+    databaseConfigLocation: 'the table prisma.config',
     readDatabaseConfig: async () => {
       reads.push('config');
       return { policies };
@@ -52,9 +52,9 @@ describe('checkDatabasePoliciesHeld', () => {
     await expect(
       checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.POLICIES_CORRUPT',
-      fix: expect.stringContaining('prisma.config'),
-      meta: { configLocation: 'prisma.config' },
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      fix: expect.stringContaining('the table prisma.config'),
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });
 });

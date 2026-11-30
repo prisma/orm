@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
-import { errorPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
   type DatabaseConfigRecord,
   type DatabasePolicies,
@@ -21,7 +21,7 @@ import { ifDefined } from '@internal/utils/defined';
 import type { Block, Presentations, Text } from '@prisma/cli-engine';
 import { flag } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
-import { type CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
+import { notOk, ok } from '@prisma/cli-engine/protocol';
 import type {
   MigrationStatusResult,
   MigrationStatusSpace,
@@ -62,7 +62,7 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
-import { CliStructuredError as DomainCliError } from '../../utils/cli-errors';
+import { CliStructuredError } from '../../utils/cli-errors';
 import { closeQuietly, maskConnectionUrl, readContractEnvelope } from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
@@ -108,7 +108,7 @@ interface DatabaseState {
   readonly markersBySpace: ReadonlyMap<string, ContractMarkerRecord>;
   readonly ledgersBySpace: ReadonlyMap<string, readonly LedgerEntryRecord[]>;
   /** The database's config, or why a role may not read it, which `migration status` reports and goes on. */
-  readonly config: Result<DatabaseConfigRecord, DomainCliError>;
+  readonly config: Result<DatabaseConfigRecord, CliStructuredError>;
 }
 
 const NO_DATABASE_STATE: DatabaseState = {
@@ -120,11 +120,11 @@ const NO_DATABASE_STATE: DatabaseState = {
 /** The database's config; a role that may not read it is reported, not refused. */
 async function readDatabaseConfig(
   client: ControlClient,
-): Promise<Result<DatabaseConfigRecord, DomainCliError>> {
+): Promise<Result<DatabaseConfigRecord, CliStructuredError>> {
   try {
     return ok(await client.readDatabaseConfig());
   } catch (error) {
-    if (DomainCliError.is(error) && error.code === 'CONTRACT.POLICIES_READ_FAILED') {
+    if (CliStructuredError.is(error) && error.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED') {
       return notOk(error);
     }
     throw error;
@@ -133,14 +133,14 @@ async function readDatabaseConfig(
 
 /** The policies in force, or why they cannot be read: the role may not read them, or they are not valid. */
 function databasePoliciesRead(
-  config: Result<DatabaseConfigRecord, DomainCliError>,
-  configLocation: string,
-): Result<DatabasePolicies, DomainCliError> {
+  config: Result<DatabaseConfigRecord, CliStructuredError>,
+  databaseConfigLocation: string,
+): Result<DatabasePolicies, CliStructuredError> {
   if (!config.ok) return notOk(config.failure);
   const read = databasePoliciesOf(config.value);
   return read.ok
     ? ok(read.value)
-    : notOk(errorPoliciesCorrupt({ why: read.failure.why, configLocation }));
+    : notOk(errorDatabasePoliciesCorrupt({ why: read.failure.why, databaseConfigLocation }));
 }
 
 type ControlClient = ReturnType<typeof createControlClient>;
@@ -152,7 +152,7 @@ async function readDatabaseState(inputs: {
   readonly client: ControlClient;
   readonly connection: ConnectionInput;
   readonly spaceIds: readonly string[];
-}): Promise<Result<DatabaseState, CliStructuredError>> {
+}): Promise<Result<DatabaseState, ReturnType<typeof normalizeError>>> {
   const { client } = inputs;
   try {
     await client.connect(inputs.connection);
@@ -447,7 +447,7 @@ export const migrationStatusCommand = defineOrmCommand({
     if (!loaded.ok) {
       return notOk(normalizeError(loaded.failure));
     }
-    const { aggregate, contractHash, configLocation, contractRefusal } = loaded.value;
+    const { aggregate, contractHash, databaseConfigLocation, contractRefusal } = loaded.value;
     const invocation = cliInvocation(ctx, args.flags.db);
     const refs: Refs = aggregate.app.refs;
     findings.push(
@@ -580,7 +580,7 @@ export const migrationStatusCommand = defineOrmCommand({
     let reportedUnreadablePolicies = false;
     /** The database's policies, or undefined when they cannot be read, which is reported once as a finding. */
     const appPoliciesInForce = (): DatabasePolicies | undefined => {
-      const read = databasePoliciesRead(database.config, configLocation);
+      const read = databasePoliciesRead(database.config, databaseConfigLocation);
       if (read.ok) return read.value;
       if (!reportedUnreadablePolicies) {
         reportedUnreadablePolicies = true;

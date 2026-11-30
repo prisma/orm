@@ -132,9 +132,9 @@ const POLICIES_FIRST =
 export function policiesUnreadableFinding(unreadable: CliStructuredError): StatusFinding {
   const message = `${unreadable.message}: ${unreadable.why ?? ''}`;
   const code =
-    unreadable.code === 'CONTRACT.POLICIES_READ_FAILED'
-      ? 'CONTRACT.POLICIES_READ_FAILED'
-      : 'CONTRACT.POLICIES_CORRUPT';
+    unreadable.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED'
+      ? 'CONTRACT.DATABASE_POLICIES_READ_FAILED'
+      : 'CONTRACT.DATABASE_POLICIES_CORRUPT';
   return {
     document: {
       code,

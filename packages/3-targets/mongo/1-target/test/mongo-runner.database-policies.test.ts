@@ -86,7 +86,7 @@ class MarkerStore {
 
   readonly ops: MarkerOperations = {
     markerLocation: '_prisma_migrations',
-    configLocation: "the application space's marker in _prisma_migrations",
+    databaseConfigLocation: "the application space's marker in _prisma_migrations",
     readMarker: async () => this.marker,
     readDatabaseConfig: async () => ({ policies: this.marker?.meta[DATABASE_POLICIES_META_KEY] }),
     initMarker: async (_space, destination) => {
@@ -162,7 +162,7 @@ function runSpaces(
   const family = {
     createRunnerDependencies: () => dependencies,
     markerLocation: '_prisma_migrations',
-    configLocation: "the application space's marker in _prisma_migrations",
+    databaseConfigLocation: "the application space's marker in _prisma_migrations",
   } as unknown as MongoControlFamilyInstance;
   return mongoTargetDescriptor.migrations.createRunner(family).execute({
     driver: {} as never,
@@ -389,7 +389,7 @@ describe('MongoMigrationRunner database policies', () => {
         ],
         DEFAULT_DATABASE_POLICIES,
       ),
-    ).rejects.toMatchObject({ code: 'CONTRACT.POLICIES_CORRUPT' });
+    ).rejects.toMatchObject({ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' });
     expect(store.marker?.storageHash).toBe('start');
   });
 
@@ -455,8 +455,8 @@ describe('MongoMigrationRunner database policies', () => {
         DEFAULT_DATABASE_POLICIES,
       ),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.POLICIES_CORRUPT',
-      meta: { configLocation: "the application space's marker in _prisma_migrations" },
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      meta: { databaseConfigLocation: "the application space's marker in _prisma_migrations" },
     });
   });
 

@@ -321,7 +321,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c2359c379e4a57c5",
-    "reason": "Its `MarkerOperations` gain the required `configLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
+    "reason": "Its `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
   },
   {
     "path": "./target/control",
@@ -330,6 +330,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c2359c379e4a57c5",
-    "reason": "Its `MarkerOperations` gain the required `configLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
+    "reason": "Its `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
   }
 ]

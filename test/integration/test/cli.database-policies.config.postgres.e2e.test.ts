@@ -122,9 +122,9 @@ withTempDir(({ createTempDir }) => {
             async () => {
               const migrated = await runMigrate(project.ctx, ['--json']);
               expect(errorOf(migrated)).toMatchObject({
-                code: 'CONTRACT.POLICIES_READ_FAILED',
-                why: expect.stringContaining('may not read prisma.config'),
-                meta: { configLocation: 'prisma.config' },
+                code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+                why: expect.stringContaining('may not read the table prisma.config'),
+                meta: { databaseConfigLocation: 'the table prisma.config' },
               });
             },
           );
@@ -144,7 +144,7 @@ withTempDir(({ createTempDir }) => {
           const migrated = await runMigrate(project.ctx, ['--json']);
 
           expect(errorOf(migrated)).toMatchObject({
-            code: 'CONTRACT.POLICIES_CORRUPT',
+            code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
             summary: "The database's policies cannot be read",
             why: expect.stringContaining(
               'The policies the database records are not a valid policy declaration',
@@ -153,10 +153,10 @@ withTempDir(({ createTempDir }) => {
               {
                 kind: 'user-choice',
                 label:
-                  'Ask whoever owns this database to correct the policies recorded in prisma.config.',
+                  'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
               },
             ],
-            meta: { configLocation: 'prisma.config' },
+            meta: { databaseConfigLocation: 'the table prisma.config' },
           });
         });
       },

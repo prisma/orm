@@ -207,7 +207,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         : target.hash;
   const inForce = databasePoliciesInForce(
     await familyInstance.readDatabaseConfig({ driver }),
-    familyInstance.configLocation,
+    familyInstance.databaseConfigLocation,
   );
 
   // Plan every space via graph-walk. App space targets `ref` when

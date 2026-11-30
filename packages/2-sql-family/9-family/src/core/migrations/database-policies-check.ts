@@ -1,4 +1,4 @@
-import { errorPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
   compareDatabasePolicies,
   type DatabasePolicies,
@@ -12,7 +12,7 @@ import type { SqlControlFamilyInstance } from '../control-instance';
 /**
  * Compares the policies a caller checked with those the database's config records. A runner calls it
  * before its first space, under its lock or inside its transaction: a change fails the run as
- * `MIGRATION.MARKER_CAS_FAILURE`, and policies that cannot be read throw `CONTRACT.POLICIES_CORRUPT`.
+ * `MIGRATION.MARKER_CAS_FAILURE`, and policies that cannot be read throw `CONTRACT.DATABASE_POLICIES_CORRUPT`.
  */
 export async function checkDatabasePoliciesHeld(
   family: SqlControlFamilyInstance,
@@ -26,6 +26,9 @@ export async function checkDatabasePoliciesHeld(
     case 'moved':
       return notOk(databasePoliciesMovedFailure(checked, comparison.found));
     case 'unreadable':
-      throw errorPoliciesCorrupt({ why: comparison.why, configLocation: family.configLocation });
+      throw errorDatabasePoliciesCorrupt({
+        why: comparison.why,
+        databaseConfigLocation: family.databaseConfigLocation,
+      });
   }
 }

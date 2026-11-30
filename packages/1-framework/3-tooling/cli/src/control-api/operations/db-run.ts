@@ -282,7 +282,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       markers: markerRows,
       inForce: databasePoliciesInForce(
         await familyInstance.readDatabaseConfig({ driver }),
-        familyInstance.configLocation,
+        familyInstance.databaseConfigLocation,
       ),
       ref: options.ref,
       permitPolicyChange: options.permitPolicyChange,

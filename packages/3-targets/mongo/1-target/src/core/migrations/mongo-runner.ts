@@ -1,5 +1,5 @@
 import { asNamespaceId, type ContractMarkerRecord } from '@internal/contract/types';
-import { errorPoliciesCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import { fieldRewriteOf, markerSwapFailure } from '@internal/family-mongo/control';
 import type {
   MarkerOperations,
@@ -1385,7 +1385,10 @@ export async function checkDatabasePolicies(
 }
 
 function policiesCorrupt(markerOps: MarkerOperations, why: string) {
-  return errorPoliciesCorrupt({ why, configLocation: markerOps.configLocation });
+  return errorDatabasePoliciesCorrupt({
+    why,
+    databaseConfigLocation: markerOps.databaseConfigLocation,
+  });
 }
 
 const MONGO_CONVERSION_FAILURE = 241;

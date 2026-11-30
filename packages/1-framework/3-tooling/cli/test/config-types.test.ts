@@ -32,7 +32,7 @@ describe('defineConfig', () => {
       create: () => ({
         familyId: 'sql',
         markerLocation: 'prisma_contract.marker',
-        configLocation: 'prisma.config',
+        databaseConfigLocation: 'the table prisma.config',
         readDatabaseConfig: async () => ({ policies: undefined }),
         deserializeContract: (contract: unknown) => contract as Contract,
         storageNameOf: (operation) => operation.id,

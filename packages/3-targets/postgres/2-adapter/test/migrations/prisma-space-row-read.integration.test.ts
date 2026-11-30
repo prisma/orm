@@ -19,7 +19,7 @@ const outcome = async (read: () => Promise<unknown>) =>
   );
 
 const refusedConfig = {
-  failed: 'CONTRACT.POLICIES_READ_FAILED',
+  failed: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
   fix: expect.stringContaining('prisma.config'),
 };
 

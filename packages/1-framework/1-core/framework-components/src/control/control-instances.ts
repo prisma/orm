@@ -41,8 +41,8 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
   /** Where the database keeps the contract markers, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. The control adapter names it. */
   readonly markerLocation: string;
 
-  /** Where the database records its config, as messages name it to the user, such as `prisma.config` on PostgreSQL. The control adapter names it. */
-  readonly configLocation: string;
+  /** A phrase that names where the database records its config, for messages that tell the user what to correct or grant access to. The control adapter names it. */
+  readonly databaseConfigLocation: string;
 
   verify(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;

@@ -65,11 +65,11 @@ export function errorTargetMismatch(
   });
 }
 
-const SIGN_NEEDS_RECONCILE =
-  "db sign needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.";
+const NEEDS_RECONCILE =
+  "needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.";
 
 /**
- * Marker row exists but column values fail schema validation. Deleting the row does not loosen the database's policies, so `db sign` is still refused when they do not permit `reconcile`.
+ * Marker row exists but column values fail schema validation.
  */
 export function errorMarkerRowCorrupt(options: {
   readonly why: string;
@@ -82,13 +82,13 @@ export function errorMarkerRowCorrupt(options: {
     'Marker row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker. ${SIGN_NEEDS_RECONCILE}`,
+      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker. db sign ${NEEDS_RECONCILE}`,
       nextActions: [
         {
           kind: 'run-command',
           label: 'Write a fresh marker',
           command: '{bin} db sign --db <url>',
-          reason: `Delete the invalid ${options.markerLocation} row for space "${options.space}" first — this command then writes a valid one. It needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.`,
+          reason: `Delete the invalid ${options.markerLocation} row for space "${options.space}" first — this command then writes a valid one. It ${NEEDS_RECONCILE}`,
         },
       ],
       meta: { space: options.space },
@@ -100,19 +100,19 @@ export function errorMarkerRowCorrupt(options: {
 /**
  * The database records policies that cannot be read. Deleting them would leave the database with the default policies, so the advice keeps them.
  */
-export function errorPoliciesCorrupt(options: {
+export function errorDatabasePoliciesCorrupt(options: {
   readonly why: string;
-  readonly configLocation: string;
+  readonly databaseConfigLocation: string;
 }): CliStructuredError {
-  const advice = `Ask whoever owns this database to correct the policies recorded in ${options.configLocation}.`;
+  const advice = `Ask whoever owns this database to correct the policies recorded in ${options.databaseConfigLocation}.`;
   return new CliStructuredError(
-    'CONTRACT.POLICIES_CORRUPT',
+    'CONTRACT.DATABASE_POLICIES_CORRUPT',
     "The database's policies cannot be read",
     {
       why: options.why,
       fix: `${advice} Do not delete them: the database would then read as having the default policies.`,
       nextActions: [{ kind: 'user-choice', label: advice }],
-      meta: { configLocation: options.configLocation },
+      meta: { databaseConfigLocation: options.databaseConfigLocation },
     },
   );
 }
@@ -120,18 +120,18 @@ export function errorPoliciesCorrupt(options: {
 /**
  * The database's policies could not be read: the role may not read where they are recorded, or the read failed.
  */
-export function errorPoliciesReadFailed(options: {
+export function errorDatabasePoliciesReadFailed(options: {
   readonly why: string;
-  readonly configLocation: string;
+  readonly databaseConfigLocation: string;
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
-    'CONTRACT.POLICIES_READ_FAILED',
+    'CONTRACT.DATABASE_POLICIES_READ_FAILED',
     "Database error while reading the database's policies",
     {
       why: options.why,
-      fix: `Could not read the database's policies from ${options.configLocation}. Verify read permissions, connectivity, and locks, then retry.`,
-      meta: { configLocation: options.configLocation },
+      fix: `Could not read the database's policies from ${options.databaseConfigLocation}. Verify read permissions, connectivity, and locks, then retry.`,
+      meta: { databaseConfigLocation: options.databaseConfigLocation },
       ...ifDefined('cause', options.cause),
     },
   );

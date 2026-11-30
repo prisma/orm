@@ -75,10 +75,10 @@ describe('createMongoFamilyInstance', () => {
       createControlStack({
         family: mongoFamilyDescriptor,
         target: stubMongoTargetDescriptor,
-        adapter: stubAdapterDescriptor({ configLocation: 'stub_config' }),
+        adapter: stubAdapterDescriptor({ databaseConfigLocation: 'stub_config' }),
       }),
     );
-    expect(instance.configLocation).toBe('stub_config');
+    expect(instance.databaseConfigLocation).toBe('stub_config');
   });
 
   it("reads the database's config through its control adapter", async () => {

@@ -2,13 +2,13 @@ import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../src/control';
 import {
+  errorDatabasePoliciesCorrupt,
+  errorDatabasePoliciesReadFailed,
   errorHashMismatch,
   errorMarkerMissing,
   errorMarkerReadFailed,
   errorMarkerRequired,
   errorMarkerRowCorrupt,
-  errorPoliciesCorrupt,
-  errorPoliciesReadFailed,
   errorRuntime,
   errorTargetMismatch,
   parseMarkerRowSafely,
@@ -115,10 +115,10 @@ describe('Runtime Errors', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false);
   });
 
-  it('errorPoliciesCorrupt names where the policies are recorded and keeps them', () => {
-    const error = errorPoliciesCorrupt({
+  it('errorDatabasePoliciesCorrupt names where the policies are recorded and keeps them', () => {
+    const error = errorDatabasePoliciesCorrupt({
       why: 'The policies the database records are not a valid policy declaration',
-      configLocation: 'prisma.config',
+      databaseConfigLocation: 'the table prisma.config',
     });
     expect({
       code: error.code,
@@ -128,26 +128,26 @@ describe('Runtime Errors', () => {
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.POLICIES_CORRUPT',
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
       message: "The database's policies cannot be read",
       why: 'The policies the database records are not a valid policy declaration',
-      fix: 'Ask whoever owns this database to correct the policies recorded in prisma.config. Do not delete them: the database would then read as having the default policies.',
+      fix: 'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct the policies recorded in prisma.config.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
         },
       ],
-      meta: { configLocation: 'prisma.config' },
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });
 
-  it('errorPoliciesReadFailed names where the policies are recorded and keeps the cause', () => {
+  it('errorDatabasePoliciesReadFailed names where the policies are recorded and keeps the cause', () => {
     const cause = new Error('permission denied for table config');
-    const error = errorPoliciesReadFailed({
-      why: 'The role may not read prisma.config.',
-      configLocation: 'prisma.config',
+    const error = errorDatabasePoliciesReadFailed({
+      why: 'The role may not read the table prisma.config.',
+      databaseConfigLocation: 'the table prisma.config',
       cause,
     });
     expect({
@@ -158,11 +158,11 @@ describe('Runtime Errors', () => {
       meta: error.meta,
       cause: error.cause,
     }).toEqual({
-      code: 'CONTRACT.POLICIES_READ_FAILED',
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
       message: "Database error while reading the database's policies",
-      why: 'The role may not read prisma.config.',
-      fix: "Could not read the database's policies from prisma.config. Verify read permissions, connectivity, and locks, then retry.",
-      meta: { configLocation: 'prisma.config' },
+      why: 'The role may not read the table prisma.config.',
+      fix: "Could not read the database's policies from the table prisma.config. Verify read permissions, connectivity, and locks, then retry.",
+      meta: { databaseConfigLocation: 'the table prisma.config' },
       cause,
     });
   });
