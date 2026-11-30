@@ -392,16 +392,6 @@
   {
     "app": "prisma-8-demo",
     "file": "src/extensions/engagement-stats.ts",
-    "line": 24,
-    "code": "TS2307",
-    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "src/extensions/engagement-stats.ts",
     "line": 52,
     "code": "TS7031",
     "message": "Binding element 'expr' implicitly has an 'any' type.",
@@ -1242,26 +1232,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "Follows from a facade import path the file uses that this release removes; it goes once the import is changed as the upgrade instructions say."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/repositories.integration.test.ts",
-    "line": 4,
-    "code": "TS2307",
-    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
-  },
-  {
-    "app": "prisma-8-demo",
-    "file": "test/runtime.offline.integration.test.ts",
-    "line": 6,
-    "code": "TS2307",
-    "message": "Cannot find module '@prisma/orm-postgres/relational-core/ast' or its corresponding type declarations.",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "reason": "The facade no longer forwards @prisma/orm-postgres/relational-core/ast; the upgrade instructions change the import to the platform package that publishes the module, or drop a general helper."
   },
   {
     "app": "prisma-8-demo-mariadb",
