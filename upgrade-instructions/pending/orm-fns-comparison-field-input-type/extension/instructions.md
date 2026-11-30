@@ -2,7 +2,7 @@
 changes:
   - id: orm-fns-comparison-takes-field-input-type
     summary: |
-      In an ORM callback, `fns.eq`, `fns.ne`, `fns.gt`, `fns.gte`, `fns.lt`, `fns.lte`, `fns.in` and `fns.notIn` now type a plain value compared with a model field as that field's input type, such as an enum's member union, as `p.status.eq(...)` and the `where` shorthand object already did. A value that is not of that type, such as `fns.eq(p.status, 'NOT_A_MEMBER')`, no longer compiles. Replace the value only when the member the code means is evident, without changing which rows the query reaches; otherwise ask the user.
+      In an ORM callback, `fns.eq`, `fns.ne`, `fns.gt`, `fns.gte`, `fns.lt`, `fns.lte`, `fns.in` and `fns.notIn` now type a plain value compared with a model field as that field's input type, such as an enum's member union, as `p.status.eq(...)` and the `where` shorthand object already did. A value that is not of that type, such as `fns.eq(p.status, 'NOT_A_MEMBER')`, no longer compiles. Do not edit such a call: report it to the user with the value or narrowing you would propose, note that the condition would then match different rows than before, and ask.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -21,6 +21,6 @@ collection.where((p, { fns }) => fns.eq(p.status, 'NOT_A_MEMBER'));
 
 This compiled before and no longer compiles. Code that queries a contract without `FieldInputTypes` is not affected.
 
-A new type error marks a condition that already ran. On a column that stores the members as text, with a value that is not a member, `fns.eq` and `fns.in` matched no row, `fns.ne` and `fns.notIn` matched every row whose value is not `NULL`, and `fns.gt`, `fns.gte`, `fns.lt` and `fns.lte` compared the text order of the values. Do not change which rows the query reaches, and do not remove the condition. Replace the value with the member the code means only when that is evident, for example a misspelled member. When the value is a variable of a wider type, such as `string`, or the code's intent cannot be told, stop and ask the user.
+A new type error marks a condition that compiled before. On a column that stores the members as text, a value that is not a member matched no row in `fns.eq` and `fns.in`, excluded no row in `fns.ne` and `fns.notIn`, and was compared in text order in `fns.gt`, `fns.gte`, `fns.lt` and `fns.lte`, where it can match rows. Do not edit such a call and do not remove the condition. Report each call that no longer compiles to the user, say which value or narrowing you would propose, say that the condition would then match different rows than before, which before `updateAll` or `deleteAll` changes which rows are written, and ask. This holds for a literal and for a variable of a wider type, such as `string`.
 
 Nothing changes at run time.
