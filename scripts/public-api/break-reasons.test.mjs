@@ -64,6 +64,28 @@ describe('reasonProblems', () => {
     );
   });
 
+  it('checks a claim of the same module against the names that module lost, and its renames', () => {
+    const removedNames = { '@prisma/orm-kept/a': ['one', 'lost'] };
+    const claim = 'import `@prisma/orm-kept/a`, which publishes the same module';
+    deepStrictEqual(
+      reasonProblems(
+        [
+          kept,
+          facade(
+            record('./x', `${claim}.`),
+            record('./y', `${claim}, with \`Two\` renamed \`TwoNew\`.`),
+          ),
+        ],
+        { removedNames, renamed: { Two: 'TwoNew' } },
+      ),
+      [
+        '@prisma/orm-facade: ./x *: @prisma/orm-kept/a does not export lost',
+        '@prisma/orm-facade: ./x *: does not say @prisma/orm-kept/a renamed a name to TwoNew',
+        '@prisma/orm-facade: ./y *: @prisma/orm-kept/a does not export lost',
+      ],
+    );
+  });
+
   it('finds no problem in the repository', async () => {
     const root = resolve(fileURLToPath(import.meta.url), '../../..');
     deepStrictEqual(reasonProblems(publicPackages(root), await repositoryInputs(root)), []);

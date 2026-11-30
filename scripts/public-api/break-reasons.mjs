@@ -4,8 +4,9 @@
  *
  * - every `@prisma/orm-*` path it names, other than the record's own, belongs to a package under
  *   `packages/9-public/@prisma` and is published;
- * - a reason that says its destination "exports the same declarations" names a destination that
- *   exports every name the removed path exported, and names the new name of each one renamed.
+ * - a reason that says its destination "publishes the same module" or "exports the same
+ *   declarations" names a destination that exports every name the path exported, and names the new
+ *   name of each one renamed.
  *
  * The names a removed path exported come from the upgrade test's `removed-paths.json`, and the
  * renames from the platform upgrade script's `RENAMED`.
@@ -19,6 +20,7 @@ import { exportOfLine } from './api-lines.mjs';
 
 const MENTION = /`(@prisma\/orm-[a-z0-9-]+(?:\/[a-z0-9](?:[a-z0-9/_-]*[a-z0-9])?)?)`/g;
 const SAME_DECLARATIONS = /import `([^`]+)`, which exports the same declarations/;
+const SAME_MODULE = /import `([^`]+)`, which publishes the same module/;
 const REMOVED_PATHS =
   'test/integration/test/upgrade-instructions/platform-paths-an-extension-uses/fixtures/removed-paths.json';
 const PLATFORM_SCRIPT =
@@ -58,26 +60,46 @@ export function reasonProblems(packages, { removedNames = {}, renamed = {} } = {
         else if (!Object.hasOwn(target.exports, subpath))
           problems.push(`${where}: names ${mention}, which is not published`);
       }
-      const claim = SAME_DECLARATIONS.exec(record.reason);
-      if (claim === null) continue;
-      const destination = splitPath(claim[1]);
+      const sameModule = SAME_MODULE.exec(record.reason);
+      const sameDeclarations = SAME_DECLARATIONS.exec(record.reason);
+      const claimed = sameModule?.[1] ?? sameDeclarations?.[1];
+      if (claimed === undefined) continue;
+      const destination = splitPath(claimed);
       const exported =
         byName.get(destination.packageName)?.names.get(destination.subpath) ?? new Set();
-      const sources = Object.keys(removedNames).filter(
-        (path) => splitPath(path).subpath === platformSubpath(record.path) || path === own,
-      );
-      if (sources.length !== 1) {
+      const newNames = new Set(Object.values(renamed));
+      // The same module: the destination is the module the path published, so its renamed names were renamed there,
+      // and a name it lost is listed under it as a narrowed path.
+      const sources =
+        sameModule !== null
+          ? Object.hasOwn(removedNames, claimed)
+            ? [claimed]
+            : []
+          : Object.keys(removedNames).filter(
+              (path) =>
+                path !== claimed && splitPath(path).subpath === platformSubpath(record.path),
+            );
+      if (sameDeclarations !== null && sources.length !== 1) {
         problems.push(
           `${where}: claims the same declarations, but no single removed path matches it`,
         );
         continue;
       }
-      for (const old of removedNames[sources[0]]) {
+      const mentioned = (name) => record.reason.includes(`\`${name}\``);
+      for (const old of sources.flatMap((path) => removedNames[path])) {
         const now = renamed[old] ?? old;
-        if (!exported.has(now)) problems.push(`${where}: ${claim[1]} does not export ${now}`);
-        else if (now !== old && !record.reason.includes(`\`${now}\``))
-          problems.push(`${where}: does not say ${old} is now ${now}`);
+        if (!exported.has(now)) problems.push(`${where}: ${claimed} does not export ${now}`);
       }
+      if (sameModule !== null)
+        for (const now of exported)
+          if (newNames.has(now) && !mentioned(now))
+            problems.push(`${where}: does not say ${claimed} renamed a name to ${now}`);
+      if (sameDeclarations !== null)
+        for (const old of removedNames[sources[0]]) {
+          const now = renamed[old] ?? old;
+          if (now !== old && exported.has(now) && !mentioned(now))
+            problems.push(`${where}: does not say ${old} is now ${now}`);
+        }
     }
   }
   return problems;
@@ -129,6 +151,6 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
   if (problems.length > 0) process.exitCode = 1;
   else
     console.log(
-      'api:break-reasons: every break reason names published paths, and each claim of the same declarations holds',
+      'api:break-reasons: every break reason names published paths, and each claim of the same module or declarations holds',
     );
 }
