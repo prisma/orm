@@ -40,7 +40,7 @@ A `--dry-run` of `db init` or `db update` reports the ref an apply would write a
 The warning's next action is a command that writes the ref later:
 
 - When a migration on disk ends at the contract the database is at and its snapshot is stored, it is `migration ref set <name> <hash>`, which needs no database.
-- Otherwise it is the run's command with `--advance-ref <name>` in place of its ref flags and without its statements (`--rename`, `--delete`, `--allow`). It keeps `--to`, `--permit-policy-change`, `--config` and `--db`. It applies nothing if the contract has not changed since, and writes the snapshot and the ref.
+- Otherwise it is the run's command with `--advance-ref <name>` in place of its ref flags and without its statements (`--rename`, `--delete`, `--allow`; `db update` refuses `--convert` and `--backfill`, so a run that got this far carried neither). It keeps `--to`, `--permit-policy-change`, `--config` and `--db`. It applies nothing if the contract has not changed since, and writes the snapshot and the ref.
 
 The choice depends on that fact, not on which command ran: `migration ref set` names only a migration's destination, which a `db migrate` target always is and a `db init` or `db update` target often is not.
 

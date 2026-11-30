@@ -20,7 +20,7 @@ changes:
 | `--db <url>` | None | None |
 | `--advance-ref <name>` | `<name>` | `<name>`, in every case above |
 | `--no-advance-ref` | Not accepted | None, and no notice |
-| `--dry-run` in CI, without `--advance-ref` | Reports `db` as `plannedAdvanceRef` | Reports none, and says an apply would not advance one |
+| `--dry-run` in CI, connection from the config, with neither `--advance-ref` nor `--no-advance-ref` | Reports `db` as `plannedAdvanceRef` | Reports none, and says an apply would not advance one |
 
 Change the commands the project runs:
 

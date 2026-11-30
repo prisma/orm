@@ -2293,10 +2293,11 @@ Statements were given to `db update`, but it has no origin contract to resolve t
 
 To store the snapshot, and for an unreadable snapshot with no good copy:
 
-1. Put the contract source back to the version the database is at and run `contract emit`.
-2. Run `db update --advance-ref <name> --dry-run` with the same `--db`, if any, and check that it plans no operations (if it plans some, the database has drifted from that contract).
-3. Run it without `--dry-run`, which changes nothing in the database and stores the snapshot.
-4. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>`.
+1. For an unreadable snapshot, move the directory the message names out of `migrations/snapshots/` first: the store keeps an entry that exists, so the steps below would otherwise leave the damaged one in place.
+2. Put the contract source back to the version the database is at and run `contract emit`.
+3. Run `db update --advance-ref <name> --dry-run` with the same `--db`, if any, and check that it plans no operations (if it plans some, the database has drifted from that contract).
+4. Run it without `--dry-run`, which changes nothing in the database and stores the snapshot.
+5. Put the new contract source back, emit it, and run the command with the statements again, with `--advance-ref <name>`.
 
 Adding `--advance-ref` to the failing command alone does not help, because it would store the new contract, and `migration plan --from` does not apply to `db update`. Payload: `hash` (`null` when there is no marker), `snapshotDirectory`, and `unreadable` when the snapshot could not be read.
 
