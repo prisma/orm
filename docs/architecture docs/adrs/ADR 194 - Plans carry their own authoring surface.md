@@ -73,7 +73,7 @@ abstract class Migration<TOperation extends MigrationPlanOperation = MigrationPl
 
 ### Planner-produced plans render themselves
 
-Mongo's planner returns a `PlannerProducedMongoMigration` — a `Migration` subclass that also implements `MigrationPlanWithAuthoringSurface`. It holds the planner's calls, typed with the framework's `OpFactoryCall` interface, and uses it for both purposes: `get operations()` lowers the calls to runnable `MongoMigrationPlanOperation[]`, and `renderTypeScript()` renders them back to a TypeScript class the user can edit (see [ADR 195](ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md) for the rendering model).
+Mongo's planner returns a `PlannerProducedMongoMigration` — a `Migration` subclass that also implements `MigrationPlanWithAuthoringSurface`. It holds the planner's calls, typed with the framework's `OpFactoryCall` interface, and uses them for both purposes: `get operations()` lowers the calls to runnable `MongoMigrationPlanOperation[]`, and `renderTypeScript()` renders them back to a TypeScript class the user can edit (see [ADR 195](ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md) for the rendering model).
 
 ```ts
 class PlannerProducedMongoMigration
