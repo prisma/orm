@@ -35,6 +35,8 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - `pnpm api:sets` reads only exported types. A set on a type that is not exported still reaches users when an exported type refers to it, such as a target's error codes or `ConsentVerb`.
 - Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the 65 sets listed in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
 - Read unions of objects told apart by a property other than `kind`, too, such as `ContractSourceProvider`, told apart by `format`. Its formats are `'psl'` and `'typescript'` while `ContractSourceFormat` is open, so a switch over `config.contract.source.format` still checks every format.
+- `ArgTypeKind` is open, because the kinds of argument types grow at our choice. The `kind` of `ArgTypeVariant`, which users switch over, opens with it, so the two agree.
+- Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
 - Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default with a test.
 - Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
 
