@@ -4,7 +4,7 @@ import type { Contract } from '../../1-target/test/fixtures/sqlite-contract.d';
 import contractJson from '../../1-target/test/fixtures/sqlite-contract.json' with { type: 'json' };
 import { defineContract } from '../src/exports/contract-builder';
 import sqlite from '../src/exports/runtime';
-import { contractFromJson } from '../src/exports/static';
+import sqliteStatic, { contractFromJson } from '../src/exports/static';
 
 const withFragmentModel = defineContract({}, ({ field, model, gen, type }) => ({
   models: {
@@ -22,6 +22,14 @@ describe('a model named fragment', () => {
     expectTypeOf(db.orm.fragment).toHaveProperty('all');
     expect(typeof db.fragment).toBe('function');
     expectTypeOf(db.fragment).toBeFunction();
+  });
+});
+
+describe('the static entry', () => {
+  it('has the fragment member of the client', () => {
+    const contract = contractFromJson<Contract>(contractJson);
+
+    expect(sqliteStatic({ contract }).fragment).toBe(sqlite({ contract }).fragment);
   });
 });
 

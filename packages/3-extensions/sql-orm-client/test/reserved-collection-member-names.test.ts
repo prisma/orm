@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { Collection, reservedCollectionMemberNames } from '../src/collection';
 import { orm } from '../src/orm';
 import { createMockRuntime, emptyTableState, getTestContext, type TestContract } from './helpers';
@@ -52,7 +53,10 @@ const namesReservedIn80 = [
   'state',
   'registry',
   'includeRefinementMode',
+  '_row',
 ];
+
+const membersOnlyInTheType = ['_row'];
 
 function contextWith(
   descriptors: readonly SqlAggregateDescriptor[],
@@ -110,9 +114,24 @@ describe('the names reserved for collection members', () => {
   it('are all still members of a collection', () => {
     const posts = liveCollection(contextWith([]));
 
-    expect([...reservedCollectionMemberNames].filter((name) => !(name in posts))).toEqual([]);
+    expect(
+      [...reservedCollectionMemberNames].filter(
+        (name) => !membersOnlyInTheType.includes(name) && !(name in posts),
+      ),
+    ).toEqual([]);
+    expectTypeOf<Collection<TestContract, 'Post'>>().toHaveProperty('_row');
   });
 });
+
+const { version: rootVersion } = JSON.parse(
+  readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8'),
+) as { version: string };
+
+function unreservedMemberAdvice(version: string): string {
+  return version.includes('-')
+    ? 'Every member of a collection must be in reservedCollectionMemberNames. Until 8.0.0 is released, add each new collection member to that list.'
+    : 'A member added after 8.0.0 must not go on reservedCollectionMemberNames: that would refuse every extension that already contributes an aggregate operation with its name. Make it a method, not a field, have our own code call its implementation directly, list it in this test as a member added after 8.0.0, and follow ADR 342, section "An extension\'s aggregate operation keeps its name".';
+}
 
 describe('every member of a collection', () => {
   it('is reserved', () => {
@@ -120,10 +139,21 @@ describe('every member of a collection', () => {
       (name) => !reservedCollectionMemberNames.has(name),
     );
 
-    expect(
-      unreserved,
-      'Every member of a collection must be in reservedCollectionMemberNames. Until 8.0.0 is released, add each new collection member to that list.',
-    ).toEqual([]);
+    expect(unreserved, unreservedMemberAdvice(rootVersion)).toEqual([]);
+  });
+
+  it('tells the author to reserve a new member before 8.0.0, and not to after it', () => {
+    expect({
+      prerelease: unreservedMemberAdvice('8.0.0-rc.25'),
+      release: unreservedMemberAdvice('8.0.0'),
+    }).toEqual({
+      prerelease: expect.stringContaining(
+        'Until 8.0.0 is released, add each new collection member to that list.',
+      ),
+      release: expect.stringContaining(
+        'A member added after 8.0.0 must not go on reservedCollectionMemberNames',
+      ),
+    });
   });
 
   it('that is not reserved is reported', () => {
@@ -153,16 +183,31 @@ describe('a contributed aggregate operation', () => {
   });
 
   it('named like a member added after the reserved list is installed and takes the name', () => {
-    const ours = () => 'ours';
-    const posts = withMemberAddedLater('addedLater', ours, () => {
-      const context = contextWith([operationNamed('addedLater')]);
-      return orm({ runtime: createMockRuntime(), context }).public.Post;
-    });
+    const context = contextWith([operationNamed('addedLater')]);
+    const [posts, refinement] = withMemberAddedLater(
+      'addedLater',
+      () => 'ours',
+      () => [
+        orm({ runtime: createMockRuntime(), context }).public.Post,
+        new Collection({ runtime: createMockRuntime(), context }, 'Post', {
+          namespaceId: 'public',
+          state: emptyTableState(context.contract, 'posts'),
+          includeRefinementMode: true,
+        }),
+      ],
+    );
 
-    const member: unknown = Reflect.get(posts, 'addedLater');
-    expect(Object.hasOwn(posts, 'addedLater')).toBe(true);
-    expect(typeof member).toBe('function');
-    expect(member).not.toBe(ours);
+    expect(() => Reflect.apply(Reflect.get(posts, 'addedLater'), posts, [])).toThrow(
+      expect.objectContaining({
+        code: 'ORM.INCLUDE_INVALID',
+        meta: { action: 'addedLater()' },
+      }),
+    );
+    expect(Reflect.apply(Reflect.get(refinement, 'addedLater'), refinement, [])).toEqual({
+      kind: 'includeScalar',
+      fn: 'addedLater',
+      state: refinement.state,
+    });
   });
 
   it.each([

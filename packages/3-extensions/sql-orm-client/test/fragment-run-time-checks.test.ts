@@ -354,7 +354,6 @@ describe('update and delete change the row first() returns', () => {
 
 describe('the ORM client', () => {
   it('holds only the contract namespaces, and no fragment', () => {
-    const { client } = createFragmentsOrm();
     const ormClient = orm({
       runtime: createMockRuntime(),
       context: buildTestContextFromContract(
@@ -362,7 +361,6 @@ describe('the ORM client', () => {
       ),
     });
     expect(Reflect.get(ormClient, 'fragment')).toBeUndefined();
-    expect(typeof client.fragment).toBe('function');
   });
 });
 

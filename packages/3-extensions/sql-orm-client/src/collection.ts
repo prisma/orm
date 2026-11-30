@@ -2793,6 +2793,7 @@ const reservedCollectionMembers = [
   'state',
   'registry',
   'includeRefinementMode',
+  '_row',
 ] as const;
 
 /**
