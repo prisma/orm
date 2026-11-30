@@ -19,7 +19,7 @@ import pg from 'pg'
 import { name as packageName } from '../package.json'
 import { FIRST_NORMAL_OBJECT_ID } from './constants'
 import { customParsers, fieldToColumnType, mapArg, UnsupportedNativeDataType } from './conversion'
-import { convertDriverError } from './errors'
+import { convertDriverError, isDriverError } from './errors'
 
 const types = pg.types
 
@@ -174,6 +174,7 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
 class PgTransaction extends PgQueryable<TransactionClient> implements Transaction {
   private closed = false
   private runningStatements = 0
+  #releaseError: Error | undefined
 
   constructor(
     client: pg.PoolClient,
@@ -227,7 +228,7 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
       if (this.runningStatements > 0) {
         this.client.release(new Error('Transaction closed with a statement still running'))
       } else {
-        this.client.release()
+        this.client.release(this.#releaseError)
       }
     }
   }
@@ -242,6 +243,13 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
     debug(`[js::rollback]`)
 
     this.close()
+  }
+
+  protected override onError(error: unknown): never {
+    if (this.#releaseError === undefined && !isDriverError(error)) {
+      this.#releaseError = error instanceof Error ? error : new Error(String(error))
+    }
+    super.onError(error)
   }
 
   async createSavepoint(name: string): Promise<void> {
