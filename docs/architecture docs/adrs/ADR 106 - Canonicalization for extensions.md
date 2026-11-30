@@ -40,7 +40,7 @@ Adopt a strict canonicalization procedure for extensions that is applied by the 
   - `payload`: the pack-defined data with keys sorted lexicographically
 - A given ref may appear at most once per decoration array for a namespace
 
-#### 4.1) Reference objects
+#### 3.1) Reference objects
 
 References are canonicalized as compact objects with sorted keys and no derived fields.
 
@@ -59,7 +59,7 @@ References are canonicalized as compact objects with sorted keys and no derived 
 - Names must match deterministic naming from ADR 009
 - Unknown `kind` values are rejected
 
-#### 4.2) Reference sort order
+#### 3.2) Reference sort order
 
 Decorations are sorted by the following comparator:
 1. by `kind` in the order: `table < column < index < unique < fk`

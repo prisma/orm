@@ -2,6 +2,8 @@
 
 > **Update — the hook is removed.** The middleware hook `beforeExecute` this ADR describes no longer exists. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced it with lifecycle events and interceptors on a tree of activities.
 
+> **Not built: mode selection.** The buffer-or-stream selection below, and every rule that reads `canExplain`, `canServerCursor`, `cursorHoldable` or `hasAccurateRowEstimates`, describe a design the code does not have (see "Adapter streaming support").
+
 ## Context
 
 Per ADR 124, all queries return `AsyncIterable<Row>`. But when should the runtime buffer results in memory vs. streaming from a cursor?
@@ -107,20 +109,16 @@ FETCH 256 FROM cursor_xyz;  -- get first 256 rows, estimate total
 -- If streaming: START YIELDING FROM cursor_xyz
 ```
 
-## Adapter streaming support
+## Adapter streaming support (not built)
 
-Adapters declare what they support for streaming. These are properties of the adapter, not capabilities a contract requires:
+No adapter declares the properties below, and the runtime does not read them or choose between buffering and streaming. Today the PostgreSQL driver reads rows through a server-side cursor in batches of 100, and buffers them when its `cursor: { disabled: true }` option is set. The properties below would belong to the adapter; they are not capabilities a contract requires:
 
-```typescript
-interface AdapterStreamingSupport {
-  canExplain: boolean              // EXPLAIN with cost estimates available
-  canServerCursor: boolean         // Server-side cursor support
-  cursorHoldable?: boolean         // Cursors survive transaction boundaries
-  hasAccurateRowEstimates: boolean // EXPLAIN row estimates are reliable
-}
-```
+- `canExplain`: EXPLAIN with cost estimates available
+- `canServerCursor`: server-side cursor support
+- `cursorHoldable` (optional): cursors survive transaction boundaries
+- `hasAccurateRowEstimates`: EXPLAIN row estimates are reliable
 
-At runtime creation, the runtime reads the adapter's streaming support:
+At runtime creation, the runtime would read them:
 - If `canExplain: false`, use probe fetch
 - If `canServerCursor: false`, always buffer (cursors not available)
 - If `cursorHoldable: true`, prefer holdable cursors to avoid pinning transactions
