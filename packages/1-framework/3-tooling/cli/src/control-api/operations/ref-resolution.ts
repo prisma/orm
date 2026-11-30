@@ -5,7 +5,7 @@
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type {
   ContractRef,
-  MigrationPathContext,
+  MigrationDirResolution,
   MigrationRef,
 } from '@internal/migration-tools/ref-resolution';
 import {
@@ -26,8 +26,8 @@ export interface RefResolutionContext {
   readonly graph: MigrationGraph;
   readonly refs: Refs;
   readonly contractHash?: string;
-  /** Where the command ran and where the space keeps its migration directories. */
-  readonly migrationPaths?: MigrationPathContext;
+  /** What a path to a migration directory is resolved against. */
+  readonly migrationDirResolution: MigrationDirResolution;
 }
 
 export function resolveContractRef(

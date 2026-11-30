@@ -8,6 +8,7 @@ import {
 } from '../../src/control-api/operations/plan-resolution';
 
 const A = 'a'.repeat(64);
+const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
 
 function space() {
   const pkg: OnDiskMigrationPackage = {
@@ -36,21 +37,28 @@ function space() {
 
 describe('migration plan with the reserved references @contract and @db', () => {
   it.each(['@contract', '@db'])('refuses --to %s as a reserved reference', async (input) => {
-    const resolved = await resolveToForPlan(input, { space: space() });
+    const resolved = await resolveToForPlan(input, {
+      space: space(),
+      migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+    });
     expect(resolved).toMatchObject({ ok: false });
     expect(!resolved.ok && resolved.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.REF_WRONG_GRAMMAR',
-      why: `"${input}" is a reserved reference; --to takes a contract recorded in the migrations directory (hash, prefix, ref name, migration dir name or path, or <dir>^)`,
+      why: `"${input}" is a reserved reference; --to takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
       meta: { input, expectedGrammar: 'contract' },
     });
   });
 
   it.each(['@contract', '@db'])('refuses --from %s as a reserved reference', async (input) => {
-    const resolved = await resolveFromForPlan({ optionsFrom: input, space: space() });
+    const resolved = await resolveFromForPlan({
+      optionsFrom: input,
+      space: space(),
+      migrationDirResolution: MIGRATION_DIR_RESOLUTION,
+    });
     expect(resolved).toMatchObject({ ok: false });
     expect(!resolved.ok && resolved.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.REF_WRONG_GRAMMAR',
-      why: `"${input}" is a reserved reference; --from takes a contract recorded in the migrations directory, or @empty (hash, prefix, ref name, migration dir name or path, <dir>^, or @empty)`,
+      why: `"${input}" is a reserved reference; --from takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, <dir>^, or @empty)`,
       meta: { input, expectedGrammar: 'contract' },
     });
   });

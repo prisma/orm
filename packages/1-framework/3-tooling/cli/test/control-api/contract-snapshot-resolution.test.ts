@@ -98,6 +98,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: HASH_A,
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -120,6 +121,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -146,6 +148,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -166,6 +169,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -190,6 +194,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       argument: '--to',
       fallbackToEmitted: false,
@@ -217,6 +222,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -238,6 +244,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -259,6 +266,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'floating',
       contractPathAbsolute,
       argument: 'the contract argument',
@@ -279,6 +287,7 @@ describe('resolveContractRefToSnapshot', () => {
     build({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'x',
       argument: 'the contract argument',
       fallbackToEmitted: true,
@@ -291,7 +300,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
-      cwd: join(tempDir, 'src'),
+      migrationDirResolution: { cwd: join(tempDir, 'src'), spaceMigrationsDir: appMigrationsDir },
       refInput: `../migrations/app/${dirName}`,
       argument: '--to',
       fallbackToEmitted: false,
@@ -304,6 +313,7 @@ describe('resolveContractRefToSnapshot', () => {
     const result = await resolveContractRefToSnapshot({
       config,
       migrationsDir,
+      migrationDirResolution: { cwd: tempDir, spaceMigrationsDir: appMigrationsDir },
       refInput: 'no-such-ref',
       contractPathAbsolute,
       argument: 'the contract argument',

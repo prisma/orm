@@ -61,7 +61,12 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
-import { closeQuietly, maskConnectionUrl, readContractEnvelope } from '../../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+  readContractEnvelope,
+} from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../../utils/formatters/migration-graph-palette';
@@ -86,7 +91,7 @@ import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
-import { appMigrationsDirFor, contractPathFor, displayPath, migrationsDirFor } from './paths';
+import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
   markerMissingFinding,
@@ -461,7 +466,7 @@ export const migrationStatusCommand = defineOrmCommand({
       graph: appGraph,
       refs,
       contractHash,
-      migrationPaths: { cwd: ctx.cwd, spaceDir: appMigrationsDirFor(ctx.config) },
+      migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
     };
 
     for (const name of [liveTarget ? undefined : to, liveOrigin ? undefined : from]) {

@@ -11,7 +11,11 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
-import { isReservedContractRef, parseContractRef } from '@internal/migration-tools/ref-resolution';
+import {
+  EMPTY_CONTRACT_REF,
+  isReservedContractRef,
+  parseContractRef,
+} from '@internal/migration-tools/ref-resolution';
 import type { RefEntry } from '@internal/migration-tools/refs';
 import {
   advanceRef,
@@ -32,7 +36,7 @@ import {
   errorRuntime,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
-import { resolveMigrationPaths } from '../../utils/command-helpers';
+import { migrationDirResolutionFor, resolveMigrationPaths } from '../../utils/command-helpers';
 import {
   RECORDED_CONTRACT_REF_FORMS,
   reservedContractRefRefusal,
@@ -81,7 +85,7 @@ export async function executeRefSetCommand(
   if (!validateRefName(name)) {
     return notOk(cliErrorInvalidRefName(name));
   }
-  if (isReservedContractRef(contractInput)) {
+  if (isReservedContractRef(contractInput) && contractInput !== EMPTY_CONTRACT_REF) {
     return notOk(
       mapRefResolutionError(
         reservedContractRefRefusal({
@@ -97,7 +101,7 @@ export async function executeRefSetCommand(
 
   const config = options.config;
   try {
-    const { migrationsDir, appMigrationsDir, refsDir } = resolveMigrationPaths(config, options.cwd);
+    const { migrationsDir, refsDir } = resolveMigrationPaths(config, options.cwd);
     const loaded = await buildReadAggregate(config, { migrationsDir });
     if (!loaded.ok) {
       return notOk(loaded.failure);
@@ -113,7 +117,7 @@ export async function executeRefSetCommand(
       const refResult = parseContractRef(contractInput, {
         graph,
         refs,
-        migrationPaths: { cwd: options.cwd, spaceDir: appMigrationsDir },
+        migrationDirResolution: migrationDirResolutionFor(config, options.cwd),
       });
       if (!refResult.ok) {
         return notOk(mapRefResolutionError(refResult.failure));
@@ -122,7 +126,7 @@ export async function executeRefSetCommand(
     }
 
     if (resolvedHash === EMPTY_CONTRACT_HASH) {
-      return notOk(errorRefSetEmptySentinel(resolvedHash));
+      return notOk(errorRefSetEmptySentinel(contractInput, resolvedHash));
     }
     if (!isGraphNode(resolvedHash, graph)) {
       return notOk(errorRefSetHashNotInGraph(resolvedHash, [...graph.nodes].sort()));

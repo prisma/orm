@@ -1,12 +1,6 @@
-import { isAbsolute, relative, resolve } from 'pathe';
 import type { MigrationEdge, MigrationGraph } from '../graph';
 import type { Refs } from '../refs';
-
-/** Where the command ran, and the directory that holds the migration directories of the space being resolved. */
-export interface MigrationPathContext {
-  readonly cwd: string;
-  readonly spaceDir: string;
-}
+import type { MigrationDirResolution } from './migration-dir-path';
 
 /** Context required to resolve a contract or migration reference. */
 export interface RefResolutionContext {
@@ -18,8 +12,8 @@ export interface RefResolutionContext {
    * "the working contract the app carries."
    */
   readonly contractHash?: string;
-  /** With it, a path to one of the space's migration directories names what its directory name names. */
-  readonly migrationPaths?: MigrationPathContext;
+  /** Without it, a path to a migration directory names nothing. */
+  readonly migrationDirResolution?: MigrationDirResolution;
 }
 
 export type ContractRefProvenance =
@@ -68,6 +62,8 @@ export interface RefResolutionNotFound {
   readonly kind: 'not-found';
   readonly input: string;
   readonly grammar: 'contract' | 'migration';
+  /** Why a path names nothing, when the input looks like one. */
+  readonly reason?: string;
 }
 
 export interface RefResolutionAmbiguous {
@@ -118,19 +114,4 @@ export function findEdgeByDirName(
     }
   }
   return undefined;
-}
-
-export function looksLikePath(input: string): boolean {
-  return input.includes('/') || input.includes('\\');
-}
-
-/** The name of the space's migration directory that `path` points at, or `undefined` when it points anywhere else. */
-export function migrationDirNameAtPath(
-  path: string,
-  paths: MigrationPathContext,
-): string | undefined {
-  const dirName = relative(paths.spaceDir, resolve(paths.cwd, path));
-  const isChild =
-    !['', '.', '..'].includes(dirName) && !isAbsolute(dirName) && !looksLikePath(dirName);
-  return isChild ? dirName : undefined;
 }

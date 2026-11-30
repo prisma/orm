@@ -7,11 +7,14 @@ export {
   RESERVED_CONTRACT_REFS,
   WORKING_CONTRACT_REF,
 } from '../refs/contract-ref';
+export {
+  looksLikePath,
+  type MigrationDirResolution,
+} from '../refs/migration-dir-path';
 export { parseMigrationRef } from '../refs/migration-ref';
 export type {
   ContractRef,
   ContractRefProvenance,
-  MigrationPathContext,
   MigrationRef,
   MigrationRefProvenance,
   RefResolutionAmbiguous,
@@ -21,4 +24,4 @@ export type {
   RefResolutionNotFound,
   RefResolutionWrongGrammar,
 } from '../refs/types';
-export { findEdgeByDirName, looksLikePath } from '../refs/types';
+export { findEdgeByDirName } from '../refs/types';

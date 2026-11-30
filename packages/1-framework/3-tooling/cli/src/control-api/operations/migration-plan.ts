@@ -48,6 +48,7 @@ import {
 import {
   contractTypesModuleOf,
   getTargetMigrations,
+  migrationDirResolutionFor,
   migrationModuleOf,
   resolveContractPath,
   resolveMigrationPaths,
@@ -644,11 +645,11 @@ async function executeMigrationPlanCommandInner(
   }
   const resolutionSpace = tolerantAggregateResult.value.app;
 
-  const migrationPaths = { cwd, spaceDir: appMigrationsDir };
+  const migrationDirResolution = migrationDirResolutionFor(config, cwd);
   const resolutionResult = await resolveFromForPlan({
     optionsFrom: options.from,
     space: resolutionSpace,
-    migrationPaths,
+    migrationDirResolution,
     invocation: invocationOf(options),
   });
 
@@ -709,7 +710,7 @@ async function executeMigrationPlanCommandInner(
   if (options.to !== undefined) {
     const toResolution = await resolveToForPlan(options.to, {
       space: resolutionSpace,
-      migrationPaths,
+      migrationDirResolution,
       invocation: invocationOf(options),
     });
     if (!toResolution.ok) {

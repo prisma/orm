@@ -161,7 +161,7 @@ describe('db update --to bundle resolution', () => {
           ok: false,
           error: {
             code: 'MIGRATION.REF_WRONG_GRAMMAR',
-            why: `"${input}" is a reserved reference; --to takes a migration destination recorded in the migrations directory (hash, prefix, ref name, migration dir name or path, or <dir>^)`,
+            why: `"${input}" is a reserved reference; --to takes a migration destination recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, or <dir>^)`,
             meta: { input, expectedGrammar: 'contract' },
           },
         },

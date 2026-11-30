@@ -17,7 +17,11 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
-import { closeQuietly, resolveMigrationPaths } from '../../utils/command-helpers';
+import {
+  closeQuietly,
+  migrationDirResolutionFor,
+  resolveMigrationPaths,
+} from '../../utils/command-helpers';
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
 import { createControlClient } from '../client';
@@ -100,8 +104,10 @@ export async function executeMigrateShowPlan(
   options: ExecuteMigrateShowPlanOptions,
 ): Promise<Result<MigrateShowPlanSuccess, CliStructuredError>> {
   const config = options.config;
-  const { configPath, migrationsDir, migrationsRelative, appMigrationsDir, refsDir } =
-    resolveMigrationPaths(config, options.cwd);
+  const { configPath, migrationsDir, migrationsRelative, refsDir } = resolveMigrationPaths(
+    config,
+    options.cwd,
+  );
 
   const dbConnection = options.db ?? config.db?.connection;
   const driver = config.driver;
@@ -150,7 +156,7 @@ export async function executeMigrateShowPlan(
     graph: appGraph,
     refs: allRefs,
     contractHash,
-    migrationPaths: { cwd: options.cwd, spaceDir: appMigrationsDir },
+    migrationDirResolution: migrationDirResolutionFor(config, options.cwd),
   };
   if (options.to && !liveTarget) {
     const toResult = resolveContractRef(options.to, refContext);

@@ -7,6 +7,7 @@ import {
   type OfflineProject,
   removeOfflineProjects,
   resetRenderContractDtsMock,
+  seedDbRef,
   seedMigrationPackage,
 } from './fixtures/offline-project';
 
@@ -82,8 +83,8 @@ describe('migration new --from takes every recorded contract reference form', ()
     });
   });
 
-  it.each([`${INITIAL}^`, '@empty'])(
-    'starts from the empty contract for %s, as a baseline',
+  it.each([`${INITIAL}^`, '@empty', 'empty'])(
+    'starts from the empty contract for %s',
     async (from) => {
       expect(await scaffold(await project(), from)).toMatchObject({
         exitCode: 0,
@@ -118,7 +119,7 @@ describe('migration new --from takes every recorded contract reference form', ()
         ok: false,
         error: {
           code: 'MIGRATION.REF_WRONG_GRAMMAR',
-          why: `"${from}" is a reserved reference; --from takes a contract recorded in the migrations directory, or @empty (hash, prefix, ref name, migration dir name or path, <dir>^, or @empty)`,
+          why: `"${from}" is a reserved reference; --from takes a contract recorded in the migrations directory (hash, prefix, ref name, migration directory name or path, <dir>^, or @empty)`,
         },
       },
     });
@@ -137,12 +138,77 @@ describe('migration new --from takes every recorded contract reference form', ()
     });
   });
 
-  it('still refuses --from @empty on an empty migrations directory', async () => {
-    const empty = await createOfflineProject({ storageHash: HASH_TO });
-
-    expect(await scaffold(empty, '@empty')).toMatchObject({
+  it('refuses a full hash no migration records as a contract outside the graph', async () => {
+    expect(await scaffold(await project(), HASH_ABSENT)).toMatchObject({
       exitCode: 2,
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          meta: { input: HASH_ABSENT, resolvedHash: HASH_ABSENT },
+        },
+      },
+    });
+  });
+
+  it('says where a path must point when it names no migration directory', async () => {
+    const target = await project();
+
+    expect(await scaffold(target, `elsewhere/${NEXT}`)).toMatchObject({
+      exitCode: 2,
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.REF_NOT_FOUND',
+          why: `"elsewhere/${NEXT}" resolves to ${join(target.dir, 'elsewhere', NEXT)}, which is not directly inside ${target.appMigrationsDir}, the directory a path must name a migration directory in.`,
+        },
+      },
+    });
+  });
+});
+
+describe('migration new --from on an empty migrations directory', () => {
+  it.each([
+    { from: '@empty', dbRef: false },
+    { from: 'empty', dbRef: false },
+    { from: '@empty', dbRef: true },
+  ])('starts $from from the empty contract (db ref: $dbRef)', async ({ from, dbRef }) => {
+    const empty = await createOfflineProject({ storageHash: HASH_TO });
+    if (dbRef) {
+      await seedDbRef({ appMigrationsDir: empty.appMigrationsDir, storageHash: HASH_FROM });
+    }
+
+    expect(await scaffold(empty, from)).toMatchObject({
+      exitCode: 0,
+      data: { from: null, to: HASH_TO },
+    });
+  });
+
+  it.each([
+    {
+      dbRef: false,
+      fix: 'Omit --from, or pass --from @empty: the first migration starts from an empty database.',
+    },
+    {
+      dbRef: true,
+      fix: 'Pass --from @empty to start from an empty database, or run `prisma-test migration plan` first, which writes the baseline migration for the db ref.',
+    },
+  ])('refuses any other contract, and says what to do (db ref: $dbRef)', async ({ dbRef, fix }) => {
+    const empty = await createOfflineProject({ storageHash: HASH_TO });
+    if (dbRef) {
+      await seedDbRef({ appMigrationsDir: empty.appMigrationsDir, storageHash: HASH_FROM });
+    }
+
+    expect(await scaffold(empty, HASH_FROM)).toMatchObject({
+      exitCode: 2,
+      envelope: {
+        ok: false,
+        error: {
+          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+          why: `--from "${HASH_FROM}" must name a contract a migration in migrations/app records, or @empty, and migrations/app has no migrations yet.`,
+        },
+        nextActions: [{ kind: 'user-choice', label: fix }],
+      },
     });
   });
 });

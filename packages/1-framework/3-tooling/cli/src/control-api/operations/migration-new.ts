@@ -15,9 +15,11 @@ import {
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
-import { parseContractRef } from '@internal/migration-tools/ref-resolution';
+import {
+  EMPTY_CONTRACT_REF,
+  isReservedContractRef,
+} from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
@@ -25,11 +27,11 @@ import {
   type CliStructuredError,
   errorRuntime,
   errorTargetMigrationNotSupported,
-  mapRefResolutionError,
 } from '../../utils/cli-errors';
 import {
   contractTypesModuleOf,
   getTargetMigrations,
+  migrationDirResolutionFor,
   migrationModuleOf,
   resolveContractPath,
   resolveMigrationPaths,
@@ -44,7 +46,7 @@ import {
   loadContractSpaceAggregateForCli,
   refusePackageCorruptionOnAggregate,
 } from './contract-space-aggregate-loader';
-import { reservedOriginRefusal, resolveDefaultOriginHash } from './plan-resolution';
+import { resolveDefaultOriginHash, resolveExplicitOrigin } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 export interface MigrationNewOptions {
@@ -162,37 +164,36 @@ export async function executeMigrationNewCommand(
   let fromHash: string | null = null;
 
   if (options.from !== undefined) {
-    const reserved = reservedOriginRefusal(options.from);
-    if (reserved !== undefined) {
-      return notOk(reserved);
-    }
-    if (packages.length === 0) {
+    const from = options.from;
+    const namesEmptyOrReserved = isReservedContractRef(from) || from === EMPTY_CONTRACT_HASH;
+    if (packages.length === 0 && !namesEmptyOrReserved) {
+      const empty = `--from ${EMPTY_CONTRACT_REF}`;
       return notOk(
-        errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', '--from has no meaning on an empty graph', {
-          why: `--from "${options.from}" was passed, but ${appMigrationsRelative} contains no migrations, so there is no contract it could name.`,
-          fix: 'Omit --from to scaffold the first migration (it records a baseline origin).',
+        errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', '--from names no migration yet', {
+          why: `--from "${from}" must name a contract a migration in ${appMigrationsRelative} records, or ${EMPTY_CONTRACT_REF}, and ${appMigrationsRelative} has no migrations yet.`,
+          fix:
+            aggregate.app.refs['db'] === undefined
+              ? `Omit --from, or pass ${empty}: the first migration starts from an empty database.`
+              : `Pass ${empty} to start from an empty database, or run \`${cliCommand(invocation, 'migration plan')}\` first, which writes the baseline migration for the db ref.`,
+          meta: { input: from },
         }),
       );
     }
-    const graph = aggregate.app.graph();
-    const parsed = parseContractRef(options.from, {
-      graph,
-      refs: aggregate.app.refs,
-      migrationPaths: { cwd, spaceDir: appMigrationsDir },
-    });
-    if (!parsed.ok) {
-      return notOk(mapRefResolutionError(parsed.failure));
-    }
-    if (!isGraphNode(parsed.value.hash, graph)) {
-      return notOk(
+    const origin = resolveExplicitOrigin(from, {
+      space: aggregate.app,
+      migrationDirResolution: migrationDirResolutionFor(config, cwd),
+      invocation,
+      notInGraph: (hash) =>
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
-          why: `--from "${options.from}" names contract ${parsed.value.hash}, which no migration in ${appMigrationsRelative} records.`,
+          why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
           fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
-          meta: { input: options.from, resolvedHash: parsed.value.hash },
+          meta: { input: from, resolvedHash: hash },
         }),
-      );
+    });
+    if (!origin.ok) {
+      return notOk(origin.failure);
     }
-    fromHash = parsed.value.hash === EMPTY_CONTRACT_HASH ? null : parsed.value.hash;
+    fromHash = origin.value.kind === 'empty' ? null : origin.value.ref.hash;
   } else {
     const origin = resolveDefaultOriginHash(aggregate.app, invocation);
     if (!origin.ok) {
@@ -214,7 +215,7 @@ export async function executeMigrationNewCommand(
     return notOk(
       errorRuntime('MIGRATION.NO_CHANGES', 'No changes detected', {
         why: 'The from and to contract hashes are identical — there is nothing to migrate.',
-        fix: `Change the contract and run \`${emit}\` before creating a new migration. To author a data-only migration on the current contract hash, pass \`--from <hash>\` explicitly.`,
+        fix: `Change the contract and run \`${emit}\` before creating a new migration. To author a data-only migration on the current contract hash, pass \`--from <contract>\` explicitly.`,
       }),
     );
   }

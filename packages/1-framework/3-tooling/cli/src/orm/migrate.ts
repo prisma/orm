@@ -65,7 +65,11 @@ import {
   errorContractValidationFailed,
   errorRefTargetEmpty,
 } from '../utils/cli-errors';
-import { closeQuietly, maskConnectionUrl } from '../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+} from '../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../utils/contract-ref-forms';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { toDeclaredExtensionsFromRaw } from '../utils/extension-pack-inputs';
@@ -91,7 +95,7 @@ import { prepareMigrationRun } from './db/prepare';
 import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import { dbFlag, permitPolicyChangeFlag } from './flags';
-import { appMigrationsDirFor, displayPath, migrationsDirFor } from './migration/paths';
+import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
 import { reportPrismaSpaceApplied } from './prisma-space-report';
 import { controlProgressReporter } from './progress';
@@ -579,7 +583,7 @@ export function createMigrateCommand(
             graph: aggregate.app.graph(),
             refs: aggregate.app.refs,
             contractHash: aggregate.app.contract().storage.storageHash,
-            migrationPaths: { cwd: ctx.cwd, spaceDir: appMigrationsDirFor(ctx.config) },
+            migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           });
       if (offlineTarget !== undefined && !offlineTarget.ok) {
         return notOk(offlineTarget.failure);

@@ -240,7 +240,10 @@ describe('parseContractRef', () => {
   });
 
   describe('migration directory path', () => {
-    const migrationPaths = { cwd: '/project', spaceDir: '/project/migrations/app' };
+    const migrationDirResolution = {
+      cwd: '/project',
+      spaceMigrationsDir: '/project/migrations/app',
+    };
 
     it.each([
       'migrations/app/20260101-add-users',
@@ -249,7 +252,7 @@ describe('parseContractRef', () => {
       '/project/migrations/app/20260101-add-users',
       'migrations\\app\\20260101-add-users',
     ])('resolves %s to the to-contract of that migration', (input) => {
-      const result = parseContractRef(input, { ...createContext(), migrationPaths });
+      const result = parseContractRef(input, { ...createContext(), migrationDirResolution });
       expect(result).toMatchObject({
         ok: true,
         value: {
@@ -262,7 +265,7 @@ describe('parseContractRef', () => {
     it('resolves a path relative to a working directory below the project', () => {
       const result = parseContractRef('../migrations/app/20260102-add-posts', {
         ...createContext(),
-        migrationPaths: { ...migrationPaths, cwd: '/project/src' },
+        migrationDirResolution: { ...migrationDirResolution, cwd: '/project/src' },
       });
       expect(result).toMatchObject({ ok: true, value: { hash: HASH_B } });
     });
@@ -270,7 +273,7 @@ describe('parseContractRef', () => {
     it('resolves <path>^ to the from-contract of that migration', () => {
       const result = parseContractRef('migrations/app/20260102-add-posts^', {
         ...createContext(),
-        migrationPaths,
+        migrationDirResolution,
       });
       expect(result).toMatchObject({
         ok: true,
@@ -282,27 +285,72 @@ describe('parseContractRef', () => {
     });
 
     it.each([
-      'other/20260101-add-users',
-      'migrations/ext/20260101-add-users',
-      'migrations/app/20260101-add-users/migration.json',
-      'migrations/app',
-      'migrations/app/nonexistent',
-    ])('does not resolve %s, which is not a migration directory of the space', (input) => {
-      const result = parseContractRef(input, { ...createContext(), migrationPaths });
-      expect(result).toMatchObject({ ok: false, failure: { kind: 'not-found', input } });
+      { input: 'other/20260101-add-users', resolved: '/project/other/20260101-add-users' },
+      {
+        input: 'migrations/ext/20260101-add-users',
+        resolved: '/project/migrations/ext/20260101-add-users',
+      },
+      {
+        input: 'migrations/app/20260101-add-users/migration.json',
+        resolved: '/project/migrations/app/20260101-add-users/migration.json',
+      },
+      { input: 'migrations/app', resolved: '/project/migrations/app' },
+    ])(
+      'does not resolve $input, and says it is not directly inside the space',
+      ({ input, resolved }) => {
+        const result = parseContractRef(input, { ...createContext(), migrationDirResolution });
+        expect(result).toMatchObject({
+          ok: false,
+          failure: {
+            kind: 'not-found',
+            input,
+            reason: `"${input}" resolves to ${resolved}, which is not directly inside /project/migrations/app, the directory a path must name a migration directory in.`,
+          },
+        });
+      },
+    );
+
+    it('says no migration has the directory name a path inside the space names', () => {
+      const result = parseContractRef('migrations/app/nonexistent', {
+        ...createContext(),
+        migrationDirResolution,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: {
+          kind: 'not-found',
+          reason:
+            '"migrations/app/nonexistent" resolves to /project/migrations/app/nonexistent, and no migration in /project/migrations/app has the directory name "nonexistent".',
+        },
+      });
     });
 
     it('does not resolve <path>^ outside the space', () => {
       const result = parseContractRef('other/20260102-add-posts^', {
         ...createContext(),
-        migrationPaths,
+        migrationDirResolution,
       });
-      expect(result).toMatchObject({ ok: false, failure: { kind: 'not-found' } });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: { kind: 'not-found', reason: expect.stringContaining('not directly inside') },
+      });
     });
 
-    it('does not resolve a path when the context does not say where the space lives', () => {
+    it('says a path cannot be resolved when the context does not say where the space lives', () => {
       const result = parseContractRef('migrations/app/20260101-add-users', createContext());
-      expect(result).toMatchObject({ ok: false, failure: { kind: 'not-found' } });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: {
+          kind: 'not-found',
+          reason:
+            '"migrations/app/20260101-add-users" looks like a path, and this argument cannot resolve a path to a migration directory.',
+        },
+      });
+    });
+
+    it('gives no path reason for an input that does not look like a path', () => {
+      const result = parseContractRef('unknown', { ...createContext(), migrationDirResolution });
+      expect(result.ok || result.failure).not.toHaveProperty('reason');
     });
 
     it('reports ambiguity when a path is also a ref name', () => {
@@ -311,7 +359,7 @@ describe('parseContractRef', () => {
       });
       const result = parseContractRef('migrations/app/20260101-add-users', {
         ...ctx,
-        migrationPaths,
+        migrationDirResolution,
       });
       expect(result).toMatchObject({
         ok: false,

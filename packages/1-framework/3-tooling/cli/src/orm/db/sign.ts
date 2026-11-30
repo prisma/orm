@@ -35,7 +35,11 @@ import {
   errorSignRefsNotWritten,
   type UnwrittenRef,
 } from '../../utils/cli-errors';
-import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+} from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
@@ -612,7 +616,7 @@ export function createDbSignCommand(
         const resolvedRef = await resolveContractRefToSnapshot({
           config: ctx.config,
           migrationsDir,
-          cwd: ctx.cwd,
+          migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           refInput: contractRef,
           argument: 'the contract argument',
           contractPathAbsolute: emitted.value.path,

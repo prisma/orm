@@ -8,7 +8,7 @@ const RECORDED_FORMS = [
   'hash',
   'prefix',
   'ref name',
-  'migration dir name or path',
+  'migration directory name or path',
   '<dir>^',
 ] as const;
 

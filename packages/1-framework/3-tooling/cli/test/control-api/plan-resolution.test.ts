@@ -114,11 +114,14 @@ function makeSpace(
   return space;
 }
 
+const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
+
 function baseInput(
   overrides: Partial<ResolveFromForPlanInput> & Pick<ResolveFromForPlanInput, 'space'>,
 ): ResolveFromForPlanInput {
   return {
     optionsFrom: undefined,
+    migrationDirResolution: MIGRATION_DIR_RESOLUTION,
     ...overrides,
   };
 }
@@ -433,7 +436,7 @@ describe('resolveFromForPlan', () => {
     {
       side: '--to',
       run: (space: ResolveToForPlanInput['space']) =>
-        resolveToForPlan('db', { space, invocation: NO_CONNECTION }),
+        resolveToForPlan('db', baseToInput({ space, invocation: NO_CONNECTION })),
     },
   ])(
     'names the database in the db update that advances an unresolvable db ref on $side, when db.connection in the config has no value',
@@ -635,7 +638,7 @@ describe('resolveFromForPlan', () => {
 function baseToInput(
   overrides: Partial<ResolveToForPlanInput> & Pick<ResolveToForPlanInput, 'space'>,
 ): ResolveToForPlanInput {
-  return { ...overrides };
+  return { migrationDirResolution: MIGRATION_DIR_RESOLUTION, ...overrides };
 }
 
 describe('resolveToForPlan', () => {
@@ -833,15 +836,18 @@ describe('origin refusals under --config', () => {
     const orphanDb = { db: { hash: HASH_ORPHAN, invariants: [] }, ...staging };
     const failures = [
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
         invocation,
       }),
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
         optionsFrom: HASH_ORPHAN,
         invocation,
       }),
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace(
           [makePkg(E, HASH_A, 'm1')],
           orphanDb,
