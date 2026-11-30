@@ -115,7 +115,7 @@ export function signatureNotInGraphFinding(
         severity: 'warn',
         summary: message,
         why: `${why} ${POLICIES_FIRST}.`,
-        meta: { space },
+        meta: { spaceId: space },
         nextActions: [],
       },
     };
@@ -136,7 +136,7 @@ export function signatureNotInGraphFinding(
       severity: 'warn',
       summary: message,
       why,
-      meta: { space, change: [...change] },
+      meta: { spaceId: space, change: [...change] },
       nextActions: reconciles
         ? [
             runCommandAction(

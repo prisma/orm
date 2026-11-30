@@ -65,6 +65,7 @@ Nothing in the database changes: no table, column, row or grant is renamed, so n
 | `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED`, `CONTRACT.MARKER_ROW_CORRUPT` | `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED`, `CONTRACT.SIGNATURE_ROW_CORRUPT` |
 | `MIGRATION.MARKER_LOCK_TIMEOUT`, `MIGRATION.MARKER_ORIGIN_MISMATCH` | `MIGRATION.SIGNATURE_LOCK_TIMEOUT`, `MIGRATION.SIGNATURE_ORIGIN_MISMATCH` |
 | `MIGRATION.MARKER_MISMATCH` (`db migrate`) and `MIGRATION.MARKER_NOT_IN_HISTORY` (`migration status`) | one code for the one condition, `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: an error from `db migrate`, a warning from `migration status` |
+| the `meta` of `migration status`'s warning for a signature outside the migration graph: `space` | `spaceId`, as in `db migrate`'s error with the same code |
 | `MIGRATION.MARKER_CAS_FAILURE` | `MIGRATION.CONCURRENT_CHANGE`: another process changed the contract signature or the database's policies during the run |
 | `CONTRACT.MARKER_REQUIRED`, `CONFIG.FAMILY_READ_MARKER_REQUIRED` | gone: no command raised them |
 | `--json` field `marker` (`db verify`, `db init`, `db update`, and each `perSpace` entry of `db init`, `db update` and `db migrate`) | `signature` |

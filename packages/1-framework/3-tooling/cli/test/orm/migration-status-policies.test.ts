@@ -205,7 +205,7 @@ describe('migration status on a signature outside the migration graph', () => {
     expect(run.presented?.diagnostics).toMatchObject([
       {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-        meta: { space: 'app', change: ['migrate'] },
+        meta: { spaceId: 'app', change: ['migrate'] },
         nextActions: [{ kind: 'user-choice', label: advice }],
       },
     ]);
@@ -226,7 +226,7 @@ describe('migration status on a signature outside the migration graph', () => {
     });
 
     expect(run.presented?.diagnostics).toMatchObject([
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', meta: { space: 'app', change: ['migrate'] } },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', meta: { spaceId: 'app', change: ['migrate'] } },
     ]);
   });
 

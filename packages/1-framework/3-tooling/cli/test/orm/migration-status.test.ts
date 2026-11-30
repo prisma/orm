@@ -96,7 +96,7 @@ describe('migration status', () => {
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
       { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
-    expect(run.presented?.diagnostics.at(0)).toMatchObject({ meta: { space: 'app' } });
+    expect(run.presented?.diagnostics.at(0)).toMatchObject({ meta: { spaceId: 'app' } });
     expect(run.presented?.data).toMatchObject({
       summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
     });
