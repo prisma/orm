@@ -55,7 +55,7 @@ A runtime is any executor that accepts Plans and talks to a database.
 
 ### Must
 
-- Verify `meta.coreHash` against the active data contract marker before execution
+- Verify `meta.coreHash` against the active data contract signature before execution
 - Implement the Hook API v1 contract per ADR 014 and call registered plugins in order
 - Enforce lint levels and budget decisions consistently with core semantics:
   - `error` blocks, `warn` logs and continues, `off` ignores

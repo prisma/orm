@@ -7,7 +7,7 @@ Mongo family descriptor and family pack for Prisma 8.
 This package is the Mongo family integration point for both control-plane assembly and authoring-time pack composition. It provides:
 
 - the Mongo `ControlFamilyDescriptor` used by configs and CLI flows
-- the `MongoControlAdapter` SPI that lets adapters supply wire-level marker-ledger and introspection implementations
+- the `MongoControlAdapter` SPI that lets adapters supply wire-level contract signature-ledger and introspection implementations
 - family-shared verification and operation-preview helpers (`verifyMongoSchema`, `formatMongoOperations`)
 - the pure-data Mongo family pack ref used by `contract.ts` authoring
 - a cohesive dependency surface for the Mongo family, including `@internal/mongo-contract-ts`
@@ -16,7 +16,7 @@ This package is the Mongo family integration point for both control-plane assemb
 
 - **Control-plane assembly**: Exposes `mongoFamilyDescriptor` and `createMongoFamilyInstance()` for validation and emission flows.
 - **Family hook integration**: Wires `mongoEmission` from `@internal/mongo-emitter` into the family descriptor.
-- **Adapter SPI**: Defines `MongoControlAdapter` — the contract `@internal/adapter-mongo` implements for marker-ledger CAS, ledger appends, schema introspection, and building the migration runner's dependencies (`createRunnerDependencies`). `MongoControlFamilyInstance` resolves the adapter from the control stack and dispatches wire-level work through it.
+- **Adapter SPI**: Defines `MongoControlAdapter` — the contract `@internal/adapter-mongo` implements for contract signature-ledger CAS, ledger appends, schema introspection, and building the migration runner's dependencies (`createRunnerDependencies`). `MongoControlFamilyInstance` resolves the adapter from the control stack and dispatches wire-level work through it.
 - **Family-shared verification**: Owns `verifyMongoSchema` (the structural diff against introspected `MongoSchemaIR`) and the `MongoSchemaVerifierBase` walk used by per-target verifiers.
 - **Authoring-time family pack**: Exposes `@internal/family-mongo/pack` so `defineContract(...)` can bind a Mongo contract to the Mongo family without importing control-plane code.
 - **Validation and emission**: Delegates Mongo contract validation to `@internal/mongo-contract` and contract emission to the shared emitter pipeline.

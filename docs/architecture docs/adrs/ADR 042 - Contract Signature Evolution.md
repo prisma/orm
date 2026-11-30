@@ -1,21 +1,21 @@
-# ADR 042 — Contract marker evolution
+# ADR 042 — Contract signature evolution
 
-> **Superseded by [ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md).** Prisma's own tables are a contract space the target package carries, and they change by that space's migrations, not by the version check in `meta` this record describes. The columns it added, `canonical_version` and `contract_json`, were never written: on PostgreSQL they are gone, with `app_tag` and `meta`, and each space's marker is a row of `prisma.signatures` ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)). Contracts are kept, where they are kept, in PostgreSQL's `prisma.contract`. This record is kept for its history only.
+> **Superseded by [ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md).** Prisma's own tables are a contract space the target package carries, and they change by that space's migrations, not by the version check in `meta` this record describes. The columns it added, `canonical_version` and `contract_json`, were never written: on PostgreSQL they are gone, with `app_tag` and `meta`, and each space's signature is a row of `prisma.signatures` ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). Contracts are kept, where they are kept, in PostgreSQL's `prisma.contract`. This record is kept for its history only.
 
 ## Context
 
-- The contract marker schema needs to evolve to support contract snapshots and canonicalization versioning
-- Existing deployments must be able to upgrade their marker schema without breaking existing functionality
+- The contract signature schema needs to evolve to support contract snapshots and canonicalization versioning
+- Existing deployments must be able to upgrade their signature schema without breaking existing functionality
 - New fields must be forward-compatible and optional to maintain backward compatibility
-- Migration of existing markers must be safe and atomic
+- Migration of existing signatures must be safe and atomic
 
 ## Decision
 
-- Add canonical_version and optional contract_json fields to the forward-compatible marker schema
-- Define migration from markers without these columns
+- Add canonical_version and optional contract_json fields to the forward-compatible contract signature schema
+- Define migration from signatures without these columns
 - Ensure backward compatibility with existing deployments
 
-## Marker schema evolution
+## Contract signature schema evolution
 
 ### Current schema (v1)
 
@@ -49,14 +49,14 @@ create table if not exists prisma_contract.marker (
 
 ### Automatic migration
 
-- The migration runner detects marker schema version and upgrades automatically
+- The migration runner detects contract signature schema version and upgrades automatically
 - Migration is performed atomically within the same transaction as edge application
 - New columns are added as nullable to maintain backward compatibility
 - Existing data is preserved unchanged
 
 ### Migration steps
 
-1. Check marker schema version in meta field
+1. Check contract signature schema version in meta field
 2. If version < 2, add new columns:
    - `ALTER TABLE prisma_contract.marker ADD COLUMN canonical_version int;`
    - `ALTER TABLE prisma_contract.marker ADD COLUMN contract_json jsonb;`
@@ -67,7 +67,7 @@ create table if not exists prisma_contract.marker (
 
 ### Existing deployments
 
-- Older runtimes continue to work with v1 marker schema
+- Older runtimes continue to work with v1 contract signature schema
 - New columns are ignored by older clients
 - No breaking changes to existing functionality
 - Gradual adoption of new features as deployments upgrade
@@ -94,8 +94,8 @@ create table if not exists prisma_contract.marker (
 
 - If contract_json is present, its coreHash must match core_hash
 - If contract_json is present, its canonicalVersion must match canonical_version
-- Runtime validates consistency on marker reads
-- Inconsistencies are reported as contract/marker-inconsistent errors
+- Runtime validates consistency on contract signature reads
+- Inconsistencies are reported as contract/signature-inconsistent errors
 
 ## Upgrade safety
 
@@ -122,7 +122,7 @@ createRuntime({
   driver,
   verify: 'startup' | 'onFirstUse' | 'always',
   contractStorage?: 'off' | 'compressed' | 'full',
-  markerUpgrade?: 'auto' | 'manual' | 'disabled'
+  signatureUpgrade?: 'auto' | 'manual' | 'disabled'
 })
 ```
 
@@ -132,7 +132,7 @@ createRuntime({
 createRunner({
   adapter,
   adminDriver,
-  markerUpgrade: {
+  signatureUpgrade: {
     enabled: true,
     version: 2,
     contractStorage: 'full'
@@ -144,16 +144,16 @@ createRunner({
 
 ### Migration tests
 
-- Test migration from v1 to v2 marker schema
+- Test migration from v1 to v2 contract signature schema
 - Test backward compatibility with older runtimes
 - Test contract consistency validation
 - Test rollback scenarios
 
 ### Integration tests
 
-- Test marker upgrade during edge application
+- Test contract signature upgrade during edge application
 - Test contract storage modes (off/compressed/full)
-- Test validation with inconsistent marker data
+- Test validation with inconsistent signature data
 
 ## Performance impact
 
@@ -166,25 +166,25 @@ createRunner({
 
 ## Security considerations
 
-### No secrets in marker
+### No secrets in contract signature
 
 - Contract JSON contains only structure, no sensitive data
-- Marker remains safe for replication and backup
+- Signature remains safe for replication and backup
 - Access controls unchanged from existing schema
 
 ## Open questions
 
 - Whether to support schema downgrade for emergency rollbacks
-- Policy for handling inconsistent marker data in production
+- Policy for handling inconsistent contract signature data in production
 - Integration with PPg contract storage features
 
 ## Decision record
 
-- Add canonical_version and contract_json fields to marker schema v2
+- Add canonical_version and contract_json fields to contract signature schema v2
 - Provide automatic migration path from v1 to v2
 - Maintain backward compatibility with existing deployments
 - Enable contract snapshots and enhanced drift analysis
 
 ### Runtime read-side behaviour (TML-2680)
 
-The SQL runtime's response to marker drift on read has shifted from throwing blocking errors to emitting a structured `warn`-level log line once per runtime and proceeding with the query. This does not change marker schema, write paths, or the explicit `db-verify` CLI verification surface — only the runtime's lazy read-side diagnostic during normal query execution.
+The SQL runtime's response to contract signature drift on read has shifted from throwing blocking errors to emitting a structured `warn`-level log line once per runtime and proceeding with the query. This does not change signature schema, write paths, or the explicit `db-verify` CLI verification surface — only the runtime's lazy read-side diagnostic during normal query execution.

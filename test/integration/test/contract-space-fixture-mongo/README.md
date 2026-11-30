@@ -19,7 +19,7 @@ purpose-built scaffolding that exercises:
 - Per-space migration emission under `migrations/<space-id>/`.
 - Pinned per-space artefacts (`contract.json`, `contract.d.ts`,
   `refs/head.json`) for a Mongo contract.
-- The aggregate runner's per-space marker advance with strict
+- The aggregate runner's per-space contract signature advance with strict
   post-apply `db verify`.
 - The verifier's per-space remediation hints when a fixture-owned
   collection drifts from its pinned contract.

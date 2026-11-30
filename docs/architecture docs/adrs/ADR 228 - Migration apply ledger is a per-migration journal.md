@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Builds on [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20%26%20integrity.md) and [ADR 021 — Contract marker storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md).
+Accepted. Builds on [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20%26%20integrity.md) and [ADR 021 — Contract signature storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md).
 
 ## A worked example
 
@@ -43,7 +43,7 @@ The ledger is append-only. Each row is written as its edge is applied, in walk o
 
 ### Reading the ledger
 
-The ledger is exposed as a single read-only primitive on the control-family instance, alongside the other marker reads:
+The ledger is exposed as a single read-only primitive on the control-family instance, alongside the other contract signature reads:
 
 ```ts
 // packages/1-framework/3-tooling/cli/src/control-api/types.ts
@@ -86,7 +86,7 @@ Every adapter implements the same `readLedger(space?: string)` signature and ret
 
 ## Alternatives considered
 
-- **Reconstruct apply history from on-disk state** by walking `findPath(∅ → marker)`. Rejected. In a branching history the reconstruction can pick the wrong branch, and it conflates a migration's *creation* time with its *apply* time. Only the ledger records what actually ran, and when.
+- **Reconstruct apply history from on-disk state** by walking `findPath(∅ → contract signature)`. Rejected. In a branching history the reconstruction can pick the wrong branch, and it conflates a migration's *creation* time with its *apply* time. Only the ledger records what actually ran, and when.
 
 - **One collapsed row per `migrate` invocation**, spanning the whole walked path from origin to destination. Rejected. It cannot answer per-migration questions — `status` can't tell whether one specific migration ran — and it cannot represent the order of the individual edges within a single run, which is exactly what `log` exists to show.
 
@@ -95,5 +95,5 @@ Every adapter implements the same `readLedger(space?: string)` signature and ret
 ## References
 
 - [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20%26%20integrity.md) — the graph walk that produces the edge sequence written to the ledger.
-- [ADR 021 — Contract marker storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md) — the database marker that provides `status`'s origin contract hash.
+- [ADR 021 — Contract signature storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — the database's contract signature that provides `status`'s origin contract hash.
 - [ADR 227 — Migration read commands share one graphical renderer with command-specific annotations](./ADR%20227%20-%20Migration%20read%20commands%20share%20one%20graphical%20renderer%20with%20command-specific%20annotations.md) — how the ledger-derived applied/pending overlay reaches the renderer.

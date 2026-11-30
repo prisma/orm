@@ -27,7 +27,7 @@ Migrations are defined as directed edges in a graph, with rich metadata supporti
 **Note**: ADR 102 defines the squash-first policy and graph hygiene strategy. ADR 101 provides the Advisors framework. ADR 039 defines migration graph path resolution. This ADR focuses on defining what migrations are and what operations can be performed on them.
 
 This ADR complements:
-- ADR 021 Contract marker storage & verification modes
+- ADR 021 Contract signature storage & verification modes
 - ADR 039 Migration graph path resolution & integrity
 - ADR 037 Transactional DDL fallback & compensation
 - ADR 038 Operation idempotency classification & enforcement
@@ -210,7 +210,7 @@ This section aligns lifecycle terminology and commands with the Migration System
 - Draft: `edgeId` missing/stale
 - Attested: `edgeId` computed
 - Preflighted: proofs recorded after shadow/hosted run
-- Applied: DB marker updated; ledger entry written
+- Applied: contract signature updated; ledger entry written
 
 ### Commands (normative surface)
 
@@ -239,7 +239,7 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 - Any edit to `ops`, checks, or referenced contracts changes `edgeId`; run `migration verify` to update deterministically
 - Preflight proofs should persist adapter profile, check outcomes, and timings; hosted runs enforce no-network/no-WASM constraints
-- Runner always halts if DB marker != `from`; after apply, it writes `{ core_hash = to, profile_hash }` atomically
+- Runner always halts if contract signature != `from`; after apply, it writes `{ core_hash = to, profile_hash }` atomically
 
 ## Integrity and validation
 - Canonicalization rules per ADR 010 applied before hashing
@@ -267,7 +267,7 @@ See ADR 102 for how parallel edges matter in the context of graph hygiene policy
 - On conflict, tools re-read migration files and reattempt operations with deterministic edgeId regeneration
 
 ## Runner interaction
-- The database stores a contract marker per ADR 021
+- The database stores a contract signature per ADR 021
 - Runner determines the DB's current coreHash and computes a path to target coreHash by reconstructing graph from migration files
 - Apply migrations along the path in order, honoring per-op transactional boundaries and compensation
 - The DB's coreHash is sufficient to select a path and detect drift; no on-disk ledger required
@@ -275,7 +275,7 @@ See ADR 102 for how parallel edges matter in the context of graph hygiene policy
 ## Squash semantics and safety
 
 **Technical invariants:**
-- Applying a baseline when the DB marker does not match its `from` hash is a hard error
+- Applying a baseline when the database's contract signature does not match its `from` hash is a hard error
 - Baselines can be regenerated at any time from the same contiguous path, yielding the same edgeId due to deterministic canonicalization
 - Archived migrations are preserved for audit/visualization but ignored during pathfinding
 
@@ -295,13 +295,13 @@ See ADR 102 for policy decisions on:
 ## Contract blob management and GC rules
 - Contract blobs are referenced by toContractRef and optionally fromContractRef in migration.json files
 - Migrations persist plannerHints as structured JSON for reproducible planning decisions
-- GC rules for unreferenced contracts: contracts referenced by active migrations, baselines, or DB markers are retained
+- GC rules for unreferenced contracts: contracts referenced by active migrations, baselines, or contract signatures are retained
 - Squash behavior: when squashing migrations, contract references are preserved for audit and visualization
 - Contract blob storage is separate from migration storage to enable sharing across multiple migrations
 - Tools can identify orphaned contract blobs and provide cleanup recommendations
 
 ## Drift detection
-- If the DB marker hash is unknown or differs from any migration node, runner reports drift and refuses to choose a path
+- If the database's contract signature hash is unknown or differs from any migration node, runner reports drift and refuses to choose a path
 - Tools provide reconciliation guidance, including planning a corrective migration or instructing a reset path where policy allows
 
 ## Observability

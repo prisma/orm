@@ -21,7 +21,7 @@ Legend:
 | Multiple migrations in DAG order | ✅ | 🟡 | — | `test/integration/test/cli.migration-apply.e2e.test.ts` (`applies multiple migrations in DAG order`) |
 | Resume after partial apply | ✅ | 🟡 | — | `test/integration/test/cli.migration-apply.e2e.test.ts` (`resumes from last successful migration after failure`) |
 | Drift detection (schema verify reports drift) | ✅ | 🟡 | ✅ | `test/integration/test/cli.migrate-drift-check.e2e.test.ts`; `test/integration/test/mongo/aggregate-e2e.test.ts` (`per-space verify isolates extension drift`) |
-| Pre-DDL guard (apply refuses to run on drift) | ✅ | 🟡 | 🟡 | `test/integration/test/cli.migrate-drift-check.e2e.test.ts` (`refuses cold-clone drift`, `MIGRATION.MARKER_MISMATCH`) |
+| Pre-DDL guard (apply refuses to run on drift) | ✅ | 🟡 | 🟡 | `test/integration/test/cli.migrate-drift-check.e2e.test.ts` (`refuses cold-clone drift`, `MIGRATION.SIGNATURE_MISMATCH`) |
 | Migration ledger / history persistence | ✅ | 🟡 | ✅ | `test/integration/test/migration-ledger/*`; `test/integration/test/mongo/migration-e2e.test.ts` (`records a ledger entry`) |
 | Ref advancement — `ref set` | ✅ | 🟡 | — | `test/integration/test/cli.db-ref-advancement.e2e.test.ts` (`advances an explicit ref on the default database`); `test/integration/test/cli.migrate-ref-advancement.e2e.test.ts` |
 | Ref advancement — `ref delete` | 🟡 | 🟡 | — | |

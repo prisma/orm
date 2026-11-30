@@ -5,13 +5,13 @@
 
 ## Intent
 
-Suppose Postgres needs to emit a `RETURNING` clause and MySQL doesn't, and the framework code that builds an `INSERT` plan needs to know which to do. That code can't ask `if (target === 'postgres')` — the framework is target-agnostic by design. The decision has to live somewhere target-specific, and the **adapter** is where it lives: each target ships an object the framework calls into for anything dialect-shaped — lowering, capability discovery, error mapping, marker reading.
+Suppose Postgres needs to emit a `RETURNING` clause and MySQL doesn't, and the framework code that builds an `INSERT` plan needs to know which to do. That code can't ask `if (target === 'postgres')` — the framework is target-agnostic by design. The decision has to live somewhere target-specific, and the **adapter** is where it lives: each target ships an object the framework calls into for anything dialect-shaped — lowering, capability discovery, error mapping, contract signature reading.
 
 The pattern: declare an `Adapter` interface that the framework consumes uniformly, ship one implementation per target, and route every target-specific call through that interface. The framework never asks which target it is talking to.
 
 ## When to use
 
-- Framework code needs target-specific behaviour at runtime — lowering an AST, rendering a dialect, mapping an error, checking a capability, reading the contract marker.
+- Framework code needs target-specific behaviour at runtime — lowering an AST, rendering a dialect, mapping an error, checking a capability, reading the contract signature.
 - The set of targets is open: more targets land over time and the framework cannot enumerate them at compile time.
 - The variation is _per target_, not per IR kind. (Per-IR-kind variation belongs in [Three-layer polymorphic IR](./three-layer-polymorphic-ir.md); per-layer dispatch is [SPI at the lowest consuming layer](./spi-at-lowest-consuming-layer.md).)
 
@@ -34,13 +34,13 @@ export interface AdapterProfile<TTarget extends string = string> {
   readonly id: string;
   readonly target: TTarget;
   readonly capabilities: Record<string, unknown>;
-  readSignatureStatement(): MarkerStatement;
-  parseMarkerRow(row: unknown): ContractSignatureRecord;
+  readSignatureStatement(): SignatureStatement;
+  parseSignatureRow(row: unknown): ContractSignatureRecord;
 }
 
 // per-target implementer (target package)
 class PostgresAdapterImpl implements Adapter<AnyQueryAst, PostgresContract, PostgresLoweredStatement> {
-  // …per-target lowering, marker SQL, capability profile…
+  // …per-target lowering, contract signature SQL, capability profile…
 }
 
 export function createPostgresAdapter(options?: PostgresAdapterOptions) {
@@ -55,7 +55,7 @@ Framework code that needs target-specific behaviour calls a method on the `Adapt
 | Implementation | Path | Demonstrates |
 |---|---|---|
 | Framework `Adapter` interface | [`packages/2-sql-family/4-lanes/relational-core/src/ast/adapter-types.ts`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/adapter-types.ts) | The SQL family's adapter interface; the framework's only contract for SQL targets. |
-| `PostgresAdapter` (canonical example) | [`packages/3-targets/postgres/2-adapter/src/core/adapter.ts`](../../../packages/3-targets/postgres/2-adapter/src/core/adapter.ts) | The Postgres implementation; private `PostgresAdapterImpl`, factory-exposed; capability profile, marker SQL, and lowering all live here. |
+| `PostgresAdapter` (canonical example) | [`packages/3-targets/postgres/2-adapter/src/core/adapter.ts`](../../../packages/3-targets/postgres/2-adapter/src/core/adapter.ts) | The Postgres implementation; private `PostgresAdapterImpl`, factory-exposed; capability profile, contract signature SQL, and lowering all live here. |
 | Visitor-as-SPI variant | per [ADR 198](../adrs/ADR%20198%20-%20Runner%20decoupled%20from%20driver%20via%20visitor%20SPIs.md) | The runtime layer applies the same shape as a visitor SPI: the runner depends on a visitor interface and the driver implements it. |
 
 ## Related ADRs

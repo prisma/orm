@@ -44,7 +44,7 @@ The principle is older than this codebase: actions are not composable. They are 
 
 | Signal | Domain action | Composable primitive |
 |---|---|---|
-| Return shape | CLI/audit envelope (`...Result` with `summary`, `code`, `meta`, `timings`) | Raw data (IR, marker record, contract, `void`) |
+| Return shape | CLI/audit envelope (`...Result` with `summary`, `code`, `meta`, `timings`) | Raw data (IR, contract signature record, contract, `void`) |
 | Inputs | Caller-context fields like `contractPath`, `configPath`, `expectedTargetId` | Just the data needed to do the work |
 | Audit boundary | Emits one event/log/trace span per call | Does not emit audit events |
 | Caller | A user, an agent, the CLI, or a compound action's outer entry point | A compound action's internal step, or another primitive |

@@ -56,7 +56,7 @@ Both modes share the same job envelope, diagnostics schema, and exit codes, enab
 ### Notes
 - `toHash` is the desired contract for the branch
 - `toContract` provides complete context for preflight analysis and diagnostics
-- `fromHashHint` is optional and used for diagnostics if the runner can't derive it from a remote marker
+- `fromHashHint` is optional and used for diagnostics if the runner can't derive it from a remote contract signature
 - Plans are optional for a migrations-only preflight
 
 ## Lifecycle

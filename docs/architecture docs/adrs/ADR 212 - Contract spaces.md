@@ -85,7 +85,7 @@ export interface SqlControlExtensionDescriptor<TTargetId extends string>
 }
 ```
 
-Whether a value is the application's space or an extension's space is a control-plane concern (the descriptor it travels with, and the `space-id` the runner stamps onto the marker row); the type carries no such distinction. This is what lets the Mongo family adopt the concept by specialising the same generic to `ContractSpace<Contract<MongoStorage>>` without duplicating the structural shape.
+Whether a value is the application's space or an extension's space is a control-plane concern (the descriptor it travels with, and the `space-id` the runner stamps onto the contract signature row); the type carries no such distinction. This is what lets the Mongo family adopt the concept by specialising the same generic to `ContractSpace<Contract<MongoStorage>>` without duplicating the structural shape.
 
 There is **one** migration package shape across the workspace: `MigrationPackage` from `@internal/framework-components/control` (`{ dirName, metadata, ops }`), augmented to `OnDiskMigrationPackage` with a `dirPath` by the on-disk readers in `@internal/migration-tools`. The SQL family, the migration-tools I/O helpers, and the CLI's `runContractSpaceExtensionMigrationsPass` all consume that single shape — earlier parallel types (`ExtensionMigrationPackage`, `MigrationPackageContents`, `DescriptorMigrationPackage`) whose only difference was the absence of `dirPath` have been collapsed onto `MigrationPackage`.
 
@@ -195,9 +195,9 @@ The framework owns the pinned files: every `migrate` invocation overwrites them 
 
 Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe and round-trippable through path manipulation). The Prisma space's name, `_prisma`, is outside that pattern and never names a folder: it is not in the user's repository ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
-### Marker schema gains a `space` column
+### Contract signature schema gains a `space` column
 
-The marker table was a single-row table keyed by `id`. It becomes one row per loaded contract space (on PostgreSQL, a row of `prisma.signatures`), primary-keyed by `space`, plus, on a target that carries the Prisma space (PostgreSQL today), one row for that space. Prisma 8 does not convert a marker of the single-row layout: reading one fails; see [ADR 021 — Contract Marker Storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md).
+The signature table was a single-row table keyed by `id`. It becomes one row per loaded contract space (on PostgreSQL, a row of `prisma.signatures`), primary-keyed by `space`, plus, on a target that carries the Prisma space (PostgreSQL today), one row for that space. Prisma 8 does not convert a signature of the single-row layout: reading one fails; see [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md).
 
 | `space`       | `applied_content_hash` | `applied_invariants`                          |
 | ------------- | ---------------------- | --------------------------------------------- |
@@ -207,16 +207,16 @@ The marker table was a single-row table keyed by `id`. It becomes one row per lo
 
 Three properties hold:
 
-1. **The marker is the truth-of-record** for the live database's per-space applied state.
-2. **The set of marker rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma space's row counted as declared. Mismatches surface as verifier errors with clear remediation.
-3. **A marker never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's marker advances or none does. The Prisma space's marker is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's marker advances only after its operations ran and its schema verified.
+1. **The signature is the truth-of-record** for the live database's per-space applied state.
+2. **The set of signature rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma space's row counted as declared. Mismatches surface as verifier errors with clear remediation.
+3. **A signature never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's signature advances or none does. The Prisma space's signature is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's signature advances only after its operations ran and its schema verified.
 
 ### Per-space planner, runner, verifier
 
 The framework runs the same machinery once per space:
 
 - **Planner.** Diffs the prior contract for that space against the new contract for that space; produces a migration JSON for that space.
-- **Runner.** Applies each space's migrations against the live database, updating the corresponding marker row.
+- **Runner.** Applies each space's migrations against the live database, updating the corresponding contract signature row.
 - **Verifier.** Aggregates all loaded spaces' contracts into an in-memory expected schema, then compares against the live database.
 
 The producer-side helpers (`planAllSpaces`, `concatenateSpaceApplyInputs`, `verifyContractSpaces`, `emitContractSpaceArtifacts`, `gatherDiskContractSpaceState`, `detectSpaceContractDrift`) live in `@internal/migration-tools/spaces` — target-agnostic primitives. The SQL family wires them into `db init` / `db update` / `db verify` at consumption sites; a Mongo or other family would compose them the same way (the contract-space concept is not SQL-specific even though today only the SQL family ships the wiring).
@@ -228,7 +228,7 @@ The producer-side helpers (`planAllSpaces`, `concatenateSpaceApplyInputs`, `veri
 The runner's `execute({ driver, perSpaceOptions })` takes every space's plan in one call.
 
 - **Targets whose DDL is transactional** (Postgres, SQLite). `execute` opens **one** outer transaction and calls `executeOnConnection`, the runner body without `BEGIN`/`COMMIT`, for each space inside it. A failure on any space rolls back every space's writes and reports `databaseUnchanged: true`.
-- **Targets whose DDL is not** (MySQL, MongoDB). The runner applies one space at a time, verifies its schema, and only then writes its marker. A failure reports whether the database changed. The operations that already ran stay applied, including those of the failing space, and the spaces before it keep their advanced markers. Running the apply again skips what already holds and finishes the rest.
+- **Targets whose DDL is not** (MySQL, MongoDB). The runner applies one space at a time, verifies its schema, and only then writes its contract signature. A failure reports whether the database changed. The operations that already ran stay applied, including those of the failing space, and the spaces before it keep their advanced signatures. Running the apply again skips what already holds and finishes the rest.
 
 Either way the failure's payload names the space that failed (`failingSpace`) and says whether the database changed (`databaseUnchanged`). The CLI's `why` names the space when it is not the application's own.
 
@@ -249,7 +249,7 @@ Both flows reduce to the same per-space recipe (per [ADR 208 — Invariant-aware
 1. For each loaded space, read the target ref:
    - app-space: read from the project root contract (or compute inline for greenfield).
    - extension-space: read the pinned `migrations/<space-id>/refs/head.json`.
-2. Compute `effectiveRequired = ref.invariants − marker.invariants`.
+2. Compute `effectiveRequired = ref.invariants − contract signature.invariants`.
 3. Run `findPathWithDecision(currentSignature, ref.hash, effectiveRequired)`.
 4. Concatenate all per-space results in the cross-space ordering convention and apply them in that order.
 
@@ -274,7 +274,7 @@ $ prisma-next migrate     # ✗ MIGRATION.EXTENSION_DESCRIPTOR_NOT_FOUND
 
 `migrate` (authoring-time) needs the descriptor to read the extension's *current* state for diffing. Apply-time (`db init` / `db update`) and verify-time (`db verify`) do not. `contract emit` also writes the pinned files from the descriptors ([ADR 312](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)), so a project that never runs `migrate` can still sign and verify.
 
-**A declared atomicity.** A target does not declare whether an apply is atomic across spaces; each failed apply reports what it left in `databaseUnchanged`, so code that read a field such as `applyAtomicity: 'all-spaces' | 'per-space'` would only repeat that report. And "per space" would wrongly suggest that each space applies all or nothing, when only its marker write is atomic and the operations that ran stay applied.
+**A declared atomicity.** A target does not declare whether an apply is atomic across spaces; each failed apply reports what it left in `databaseUnchanged`, so code that read a field such as `applyAtomicity: 'all-spaces' | 'per-space'` would only repeat that report. And "per space" would wrongly suggest that each space applies all or nothing, when only its contract signature write is atomic and the operations that ran stay applied.
 
 ### Verifier integrity checks
 
@@ -283,10 +283,10 @@ $ prisma-next migrate     # ✗ MIGRATION.EXTENSION_DESCRIPTOR_NOT_FOUND
 | Kind | Cause |
 |---|---|
 | `declaredButUnmigrated` | Extension declared in `extensions` but no pinned `contract.json` on disk. |
-| `orphanSignature` | Marker row for a space not in `extensions`. |
+| `orphanSignature` | Contract signature row for a space not in `extensions`. |
 | `orphanPinnedDir` | Pinned `migrations/<space-id>/` directory for a space not in `extensions`. |
-| `hashMismatch` | Marker row's hash differs from pinned contract's hash (or descriptor's hash, depending on which side is being checked). |
-| `invariantsMismatch` | Pinned contract's required invariants are not all in the marker row's applied invariants set. |
+| `hashMismatch` | Signature row's hash differs from pinned contract's hash (or descriptor's hash, depending on which side is being checked). |
+| `invariantsMismatch` | Pinned contract's required invariants are not all in the signature row's applied invariants set. |
 
 (Replaces the legacy `dependency_missing` `SchemaIssue` kind — see "Reporting" below.)
 
@@ -339,14 +339,14 @@ A single `migrate` invocation produces one migration directory per space whose c
 
 The legacy `dependency_missing` `SchemaIssue` kind is removed. The same diagnostic is now reported through the per-space verifier as one of:
 
-- `EXTENSION_HEAD_REF_DRIFT` — pinned head ref's hash differs from the marker (extension is "behind" or "ahead").
-- `EXTENSION_HEAD_REF_MISSING` — marker row exists but the pinned head ref is absent (or vice versa) — typically `declaredButUnmigrated` or `orphanSignature`.
+- `EXTENSION_HEAD_REF_DRIFT` — pinned head ref's hash differs from the contract signature (extension is "behind" or "ahead").
+- `EXTENSION_HEAD_REF_MISSING` — signature row exists but the pinned head ref is absent (or vice versa) — typically `declaredButUnmigrated` or `orphanSignature`.
 
 The reporting is structurally richer than `dependency_missing` because each kind is independently triggerable and carries a specific remediation hint.
 
 ## Lifecycle: who reads from where
 
-| Operation               | Reads descriptor | Reads on-disk pinned state | Reads marker         |
+| Operation               | Reads descriptor | Reads on-disk pinned state | Reads contract signature         |
 | ----------------------- | ---------------- | -------------------------- | -------------------- |
 | `prisma-next migrate`   | yes              | yes (compare)              | no                   |
 | `prisma-next db init`   | no               | yes                        | yes (writes)         |
@@ -373,7 +373,7 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 
 ### Non-goals (deferred)
 
-- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). No command removes a contract space: the migration loader refuses its leftover folder under `migrations/`, and the verifier reports its leftover marker row as an error. Removing one by hand, by deleting the folder and the marker row, is safe only when nothing in the application's own contract or database depends on objects the space installed, or the application declares those objects itself. Tables and columns the space installed stay in the database, and `db verify --strict` reports them as extras until they are dropped or declared in the application's contract.
+- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). No command removes a contract space: the migration loader refuses its leftover folder under `migrations/`, and the verifier reports its leftover contract signature row as an error. Removing one by hand, by deleting the folder and the signature row, is safe only when nothing in the application's own contract or database depends on objects the space installed, or the application declares those objects itself. Tables and columns the space installed stay in the database, and `db verify --strict` reports them as extras until they are dropped or declared in the application's contract.
 - **Codec-id-changed lifecycle event.** When a user upgrades an extension in a way that changes a codec ID (`cipherstash:string@1` → `@2`), the codec needs a way to emit a "rotate" migration op. Cleanly extends the existing event vocabulary; deferred until needed.
 - **Cross-space dependencies as a first-class concept.** Convention-based ordering (extensions first, app-space second) is sufficient for v1 given the fixed apply order.
 - **Cross-space codec hooks.** Codec-emitted ops are app-space-bound by API shape — the hook signature has no parameter for cross-space context. See [ADR 213](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md).
@@ -381,7 +381,7 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 
 ## Related
 
-- [ADR 021 — Contract Marker Storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md) — marker schema gain of `space` column; PK change to `(space)`.
+- [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — signature schema gain of `space` column; PK change to `(space)`.
 - [ADR 154 — Component-owned database dependencies](./ADR%20154%20-%20Component-owned%20database%20dependencies.md) — superseded by this ADR.
 - [ADR 197 — Migration packages snapshot their own contract](./ADR%20197%20-%20Migration%20packages%20snapshot%20their%20own%20contract.md) — per-package metadata shape used by `MigrationPackage`.
 - [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithDecision` primitive that `db init` / `db update` use per space.
