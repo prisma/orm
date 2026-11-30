@@ -24,7 +24,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "5c252a998da5a735",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./driver/control",
@@ -33,7 +33,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6c270f2ed4955c7d",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and 7 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./driver/runtime",
@@ -42,7 +42,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "7d90ba8fc399e62f",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses AccessWideningLevel, AttributeSymbol.level, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel and 7 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -150,7 +150,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -159,7 +159,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -204,7 +204,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "34c62ef3198e7001",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding and 4 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -285,7 +285,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a436a327bb7f8c82",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -474,7 +474,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "94883abf293e462d",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -672,7 +672,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -681,7 +681,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. The explanation of a schema difference (MismatchExplanation, which gains a member whose cause is '%future added value') now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -726,7 +726,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "34c62ef3198e7001",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Also, prisma/orm#31192 renames the runner's execute option `checkedPolicies` to `policiesInForce` and passes it to every contract space. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding and 4 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -807,7 +807,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a436a327bb7f8c82",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/control",
@@ -1086,7 +1086,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8a8ee57c541cff49",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/prisma6-binding",
@@ -1095,7 +1095,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "94883abf293e462d",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/runtime",
@@ -1104,34 +1104,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4daaae8ac6c48ef0",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./adapter/runtime",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c252a998da5a735",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
-  },
-  {
-    "path": "./target",
-    "export": "MongoMigrationPlanner",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
-  },
-  {
-    "path": "./target",
-    "export": "MongoMigrationPlanner",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
+    "reason": "It uses ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target",
@@ -1140,24 +1113,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a1f56017c2bde9c9",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
-  },
-  {
-    "path": "./target/control",
-    "export": "MongoMigrationPlanner",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
-  },
-  {
-    "path": "./target/control",
-    "export": "MongoMigrationPlanner",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3c7adfefb4d2ccec",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`."
   },
   {

@@ -159,7 +159,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "88dc9ad8c56fd589",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, ContractFieldType, MigrationOperationClass, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./config",
@@ -186,7 +186,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e83d5ee9fb7a4bda",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract/apply-specifier-default-control-policy",
@@ -294,7 +294,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d9bfae8d05878fff",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding and 5 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./control",
@@ -618,7 +618,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4d4f99933a35f4b5",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "It uses ContractEntryInput and ContractSourceFormat, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./migration-tools/contract-snapshot-store",
@@ -753,7 +753,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3049b7077329f581",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and 1 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -762,7 +762,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "3fc35a28bcb6b5f1",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome and 8 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -771,7 +771,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f894d3220ef610d4",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome and 8 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -798,7 +798,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "00838adfef3fae1b",
-    "reason": "The activity a middleware's hooks receive (Activity, which gains a member whose kind is '%future added value' and has no contentHash, so code that narrows to a client activity must also exclude it) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The activity a middleware's hooks receive (Activity, which gains a member whose kind is '%future added value' and has no contentHash, so code that narrows to a client activity must also exclude it) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -807,7 +807,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "209e18f287e13d46",
-    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+    "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and 1 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -825,7 +825,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "4dd88ea7c2f8701e",
-    "reason": "The activity a middleware's hooks receive (Activity, which gains a member whose kind is '%future added value' and has no contentHash, so code that narrows to a client activity must also exclude it) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The activity a middleware's hooks receive (Activity, which gains a member whose kind is '%future added value' and has no contentHash, so code that narrows to a client activity must also exclude it) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./schema-ir/types",
@@ -852,7 +852,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "fa3ef0ee34d713e3",
-    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses AccessWideningLevel, ChangeStrategy, ColumnDefault, ContractFieldType, DataLossLevel, SyntaxKind and 1 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/aggregates",
@@ -1170,48 +1170,12 @@
     "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/types`."
   },
   {
-    "path": "./config",
-    "export": "SqliteConfigOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "88dc9ad8c56fd589",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
     "path": "./contract-builder",
     "export": "defineContract",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f82aec00fcc5dcef",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./control",
-    "export": "SqliteControlClientOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d9bfae8d05878fff",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3fc35a28bcb6b5f1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteOptionsBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f894d3220ef610d4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1226,20 +1190,11 @@
   {
     "path": "./runtime",
     "export": "SqliteRuntimeImpl",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "00838adfef3fae1b",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./runtime",
-    "export": "SqliteRuntimeImpl",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "00838adfef3fae1b",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome and 6 other sets, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1249,15 +1204,6 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "00838adfef3fae1b",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./runtime",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4dd88ea7c2f8701e",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
     "path": "./static",
@@ -1266,15 +1212,6 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "403171fc827fc5f1",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./static",
-    "export": "default",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fa3ef0ee34d713e3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   }
 ]

@@ -1007,7 +1007,7 @@
 ./components/control: interface CapabilityFirstAvailable, readonly required property capability: string
 ./components/control: interface CapabilityFirstAvailable, readonly required property firstVersion: DatabaseVersion
 ./components/control: interface CheckExpectation
-./components/control: interface CheckExpectation, readonly required property expects: 'absent' | 'present' | (string & {})
+./components/control: interface CheckExpectation, readonly required property expects: 'absent' | 'present'
 ./components/control: interface CheckExpectation, readonly required property object: string
 ./components/control: interface ContractSerializer, readonly required property normalizeStorage: NormalizeStorage
 ./components/control: interface ContractSerializer, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
@@ -2525,7 +2525,7 @@
 ./components: interface CapabilityFirstAvailable, readonly required property capability: string
 ./components: interface CapabilityFirstAvailable, readonly required property firstVersion: DatabaseVersion
 ./components: interface CheckExpectation
-./components: interface CheckExpectation, readonly required property expects: 'absent' | 'present' | (string & {})
+./components: interface CheckExpectation, readonly required property expects: 'absent' | 'present'
 ./components: interface CheckExpectation, readonly required property object: string
 ./components: interface ClientActivity, readonly required property kind: K
 ./components: interface ClientActivity, required method contentHash(): Promise<string>
@@ -5573,7 +5573,7 @@
 ./psl-parser: interface UnsupportedAttribute, readonly required property level: 'field' | 'model' | (string & {})
 ./psl-parser: interface UnsupportedAttribute, readonly required property owner: FieldOwner
 ./psl-parser: type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
-./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral' | (string & {})
+./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral'
 ./psl-parser: type AttributeLevel = 'block' | 'field' | 'model'
 ./psl-parser: type AttributeOut<Pos extends readonly PositionalParam<unknown, never>[], Named extends Record<string, Param<unknown, never>>> = Simplify<PosOut<Pos> & NamedOut<Named>>
 ./psl-parser: type BlockAttributeSpecFactory = (ctx: BlockSpecContext) => AttributeSpec<never, BlockAttributeCtx>
