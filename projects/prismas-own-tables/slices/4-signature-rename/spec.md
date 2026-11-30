@@ -25,7 +25,7 @@ Internal names are renamed with the public ones, so the code has one word for th
 Each is open to challenge on evidence.
 
 - **Hashes.** `markerHash`, `currentMarkerHash`, `MarkerHashes` and the like follow the rule: `signatureHash`, `SignatureHashes`. A signature is the hashes a space was signed with, when, and its invariants, so "the signature's hash" is accurate, and one rule with no exceptions is easier to keep than a second vocabulary.
-- **`SpaceSignature` stays** as the outcome of signing a space, and `SpaceMarkerConflict` becomes `SpaceSignatureConflict` by the rule. The two are different names and both are about signing.
+- **`SpaceSignature`, the outcome of signing a space, becomes `SpaceSignOutcome`.** The stored row is `SpaceSignatureRecord` by the rule, and a reader would take `SpaceSignature` for it. The code already says "outcome" for this (`DbSignSpaceOutcome`). `SpaceMarkerConflict` becomes `SpaceSignatureConflict` by the rule.
 - **The two codes nothing raises are removed**, not renamed: `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED`, with their factories, recorded as removed with no replacement. The error reference stops saying the first is raised. A code kept "reserved" would be a name we keep for all of Prisma 8 for nothing.
 - **`MIGRATION.MARKER_MISMATCH` and `CONTRACT.MARKER_MISMATCH` both follow the rule.** They differ only in namespace today as well; renaming one differently is a separate decision this slice does not need.
 - **`bootstrapSignMarkerQueries` and `buildSignMarkerBootstrapQueries` become `bootstrapSignQueries` and `buildSignBootstrapQueries`.** The rule gives "SignSignature", and the word adds nothing.
