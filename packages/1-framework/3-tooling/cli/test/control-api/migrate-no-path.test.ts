@@ -321,6 +321,7 @@ describe('executeMigrate with no path to the target', () => {
           ...invocationIn('/project'),
           rerunArgs: ['--to', 'production', '--advance-ref', 'production'],
         },
+        change: undefined,
       },
     );
 
@@ -361,6 +362,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: undefined,
         invocation: invocationIn('/project'),
+        change: undefined,
       },
     );
 
@@ -396,6 +398,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: undefined,
         invocation: invocationIn('/project'),
+        change: undefined,
       },
     );
 
@@ -415,6 +418,32 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
+  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', () => {
+    const failure = neverPlannedSpaceFailure(
+      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {} },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/project'),
+        change: ['migrate'],
+      },
+    );
+
+    const envelope = failure.toEnvelope();
+    expect(JSON.stringify(envelope)).not.toContain('db sign --db');
+    expect(envelope.nextActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: expect.stringContaining(
+            "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+          ),
+        }),
+      ]),
+    );
+  });
+
   it('plans to the ref db migrate was given when the application space has no migrations', () => {
     const failure = neverPlannedSpaceFailure(
       { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
@@ -424,6 +453,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: { kind: 'ref', ref: { name: 'production', hash: ELSEWHERE, invariants: [] } },
         invocation: { ...invocationIn('/project'), rerunArgs: ['--to', 'production'] },
+        change: undefined,
       },
     );
 
@@ -446,6 +476,7 @@ describe('executeMigrate with no path to the target', () => {
         migrationsDir: 'migrations',
         target: { kind: 'hash', hash: ELSEWHERE },
         invocation: invocationIn('/project'),
+        change: undefined,
       },
     );
 
@@ -494,6 +525,7 @@ describe('executeMigrate with no path to the target', () => {
           appSpace: { graph, refs: {} },
           target: target === APP_HEAD ? undefined : { kind: 'hash', hash: target },
           invocation: invocationIn('/p'),
+          change: undefined,
         },
       )
         .toEnvelope()

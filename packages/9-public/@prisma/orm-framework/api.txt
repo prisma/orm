@@ -4496,7 +4496,7 @@
 ./errors/control: interface CliErrorEnvelope, readonly required property severity: 'error' | 'info' | 'warn'
 ./errors/control: interface CliErrorEnvelope, readonly required property summary: string
 ./errors/execution: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
-./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly cause?: unknown; }): CliStructuredError
+./errors/execution: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors/execution: function errorHashMismatch(options?: { readonly why?: string; readonly expected?: string; readonly actual?: string; }): CliStructuredError
 ./errors/execution: function errorMarkerMissing(options?: { readonly why?: string; }): CliStructuredError
 ./errors/execution: function errorMarkerReadFailed(options: { readonly why: string; readonly space: string; readonly markerLocation: string; readonly cause?: unknown; }): CliStructuredError
@@ -4539,7 +4539,7 @@
 ./errors: function errorDataTransformContractMismatch(options: { readonly dataTransformName: string; readonly expected: string; readonly actual: string; }): CliStructuredError
 ./errors: function errorDatabaseConnectionRequired(options?: { readonly why?: string; readonly commandName?: string; readonly retryCommand?: string; readonly missingFlags?: readonly string[]; }): CliStructuredError
 ./errors: function errorDatabasePoliciesCorrupt(options: { readonly why: string; readonly databaseConfigLocation: string; }): CliStructuredError
-./errors: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly cause?: unknown; }): CliStructuredError
+./errors: function errorDatabasePoliciesReadFailed(options: { readonly why: string; readonly databaseConfigLocation: string; readonly fix?: string; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorDriverRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorEnumCodecNotInPackStack(options: { readonly codecId: string; }): CliStructuredError
 ./errors: function errorFamilyReadMarkerSqlRequired(options?: { readonly why?: string; }): CliStructuredError

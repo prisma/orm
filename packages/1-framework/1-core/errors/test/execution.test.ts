@@ -159,11 +159,23 @@ describe('Runtime Errors', () => {
       cause: error.cause,
     }).toEqual({
       code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-      message: "Database error while reading the database's policies",
+      message: "Could not read the database's policies",
       why: 'The role may not read the table prisma.config.',
       fix: "Could not read the database's policies from the table prisma.config. Verify read permissions, connectivity, and locks, then retry.",
       meta: { databaseConfigLocation: 'the table prisma.config' },
       cause,
+    });
+  });
+
+  it('errorDatabasePoliciesReadFailed gives the fix its caller knows in place of the generic one', () => {
+    const error = errorDatabasePoliciesReadFailed({
+      why: 'The role that runs this command may not read the table prisma.config.',
+      fix: 'Grant the role SELECT on the table prisma.config.',
+      databaseConfigLocation: 'the table prisma.config',
+    });
+    expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
+      fix: 'Grant the role SELECT on the table prisma.config.',
+      nextActions: undefined,
     });
   });
 

@@ -193,6 +193,21 @@ describe('executeDbUpdate, database policies', () => {
     },
   );
 
+  it('advises no db sign for a database with no marker whose change policy permits only migrations', async () => {
+    const result = await update({ mode: 'plan', markers: new Map(), config: MIGRATE_ONLY });
+
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope).toMatchObject({
+      code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+      fix: expect.stringContaining(
+        "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+      ),
+    });
+    expect(JSON.stringify(envelope)).not.toMatch(
+      /\{bin\} db sign|db sign <|--force|--permit-policy-change/,
+    );
+  });
+
   it("refuses by the change policy the database's config records, whatever the markers record", async () => {
     const result = await update({
       mode: 'plan',

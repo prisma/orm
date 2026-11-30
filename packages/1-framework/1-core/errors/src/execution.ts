@@ -65,11 +65,8 @@ export function errorTargetMismatch(
   });
 }
 
-const NEEDS_RECONCILE =
-  "needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.";
-
 /**
- * Marker row exists but column values fail schema validation.
+ * Marker row exists but column values fail schema validation. It carries no next action: the `db sign` that writes a fresh marker fails the same way until the row is deleted, so the fix, which says to do both, is the advice.
  */
 export function errorMarkerRowCorrupt(options: {
   readonly why: string;
@@ -82,15 +79,7 @@ export function errorMarkerRowCorrupt(options: {
     'Marker row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker. db sign ${NEEDS_RECONCILE}`,
-      nextActions: [
-        {
-          kind: 'run-command',
-          label: 'Write a fresh marker',
-          command: '{bin} db sign --db <url>',
-          reason: `Delete the invalid ${options.markerLocation} row for space "${options.space}" first — this command then writes a valid one. It ${NEEDS_RECONCILE}`,
-        },
-      ],
+      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -123,14 +112,18 @@ export function errorDatabasePoliciesCorrupt(options: {
 export function errorDatabasePoliciesReadFailed(options: {
   readonly why: string;
   readonly databaseConfigLocation: string;
+  /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
+  readonly fix?: string;
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
     'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-    "Database error while reading the database's policies",
+    "Could not read the database's policies",
     {
       why: options.why,
-      fix: `Could not read the database's policies from ${options.databaseConfigLocation}. Verify read permissions, connectivity, and locks, then retry.`,
+      fix:
+        options.fix ??
+        `Could not read the database's policies from ${options.databaseConfigLocation}. Verify read permissions, connectivity, and locks, then retry.`,
       meta: { databaseConfigLocation: options.databaseConfigLocation },
       ...ifDefined('cause', options.cause),
     },

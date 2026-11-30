@@ -181,11 +181,15 @@ const CONFIG_ACCESS_SQL = `SELECT pg_catalog.has_column_privilege(c.oid, $3, 'SE
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2`;
 
-function errorConfigUnreadable(why: string, cause?: unknown) {
+function errorConfigUnreadable(
+  why: string,
+  options: { readonly fix?: string; readonly cause?: unknown } = {},
+) {
   return errorDatabasePoliciesReadFailed({
     why,
     databaseConfigLocation: POSTGRES_DATABASE_CONFIG_LOCATION,
-    ...ifDefined('cause', cause),
+    ...ifDefined('fix', options.fix),
+    ...ifDefined('cause', options.cause),
   });
 }
 
@@ -203,12 +207,18 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
   if (access === undefined) return;
   if (!access.readable) {
     throw errorConfigUnreadable(
-      `The role that runs this command may not read ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies. Grant it SELECT on ${POSTGRES_DATABASE_CONFIG_LOCATION}.`,
+      `The role that runs this command may not read ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies.`,
+      {
+        fix: `Grant the role that runs this command SELECT on ${POSTGRES_DATABASE_CONFIG_LOCATION}, or run the command as a role that has it.`,
+      },
     );
   }
   if (access.filtered) {
     throw errorConfigUnreadable(
-      `Row-level security applies to the role that runs this command on ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies, so Prisma cannot tell whether it hides the policies. Run the command as a role row-level security does not apply to, such as the table's owner, or disable row-level security on ${POSTGRES_DATABASE_CONFIG_LOCATION}.`,
+      `Row-level security applies to the role that runs this command on ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies, so Prisma cannot tell whether it hides them.`,
+      {
+        fix: `Run the command as a role that row-level security does not apply to on ${POSTGRES_DATABASE_CONFIG_LOCATION}, such as the table's owner, or disable row-level security on that table.`,
+      },
     );
   }
 }
@@ -382,7 +392,9 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       return await this.readDatabaseConfigResult(driver);
     } catch (error) {
       if (isStructuredError(error)) throw error;
-      throw errorConfigUnreadable(error instanceof Error ? error.message : String(error), error);
+      throw errorConfigUnreadable(error instanceof Error ? error.message : String(error), {
+        cause: error,
+      });
     }
   }
 

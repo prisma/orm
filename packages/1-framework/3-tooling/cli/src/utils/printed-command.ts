@@ -309,7 +309,8 @@ export function printedWayToTarget(
 
 /**
  * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
- * is empty, and how to adopt it when it is not.
+ * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
+ * refuses it.
  */
 function noMarkerText(
   invocation: CliInvocation | undefined,
@@ -317,7 +318,9 @@ function noMarkerText(
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
   return noMarkerReplayText(
-    cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
+    plan.signRefused === true
+      ? undefined
+      : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
     cliCommand(invocation, 'migration list'),
   );
 }

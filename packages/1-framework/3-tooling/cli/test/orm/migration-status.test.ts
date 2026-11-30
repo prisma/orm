@@ -1,4 +1,5 @@
 import { rm } from 'node:fs/promises';
+import { errorMarkerRowCorrupt } from '@internal/errors/execution';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
@@ -513,5 +514,26 @@ describe('migration status', () => {
       kind: 'result',
       envelope: { ok: false, error: { code: 'CLI.UNEXPECTED' } },
     });
+  });
+
+  it('prints the whole advice of a corrupt marker row in plain text, not only a command that fails the same way', async () => {
+    const project = await projectWithOneMigration();
+    const db = fakeDatabase({
+      readMarkersError: errorMarkerRowCorrupt({
+        why: 'Invalid contract marker row: core_hash must be a string (was null)',
+        space: 'app',
+        markerLocation: 'prisma.signatures',
+      }),
+    });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
+      cwd: project.dir,
+    });
+
+    const output = stripAnsi(run.stdout + run.stderr);
+    expect(output).toContain(
+      '→ The prisma.signatures row for space "app" contains invalid data. Delete the row, then run `prisma-test db sign --db <url>` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database\'s does not, report the row to whoever owns the database instead.',
+    );
+    expect(output).not.toContain('Write a fresh marker:');
   });
 });

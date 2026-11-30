@@ -403,7 +403,10 @@ describe('signContractSpaces', () => {
       calls: ['readAllMarkers', 'readDatabaseConfig'],
     });
     expect(JSON.stringify(result.ok ? undefined : result.failure.toEnvelope())).not.toMatch(
-      /--force|--permit-policy-change/,
+      /--force|--permit-policy-change|\{bin\} db sign|db sign </,
+    );
+    expect(result.ok ? undefined : result.failure.toEnvelope().fix).toContain(
+      "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
     );
   });
 

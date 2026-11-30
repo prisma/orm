@@ -74,6 +74,13 @@ export interface MigrationPlanArguments {
    * @internal
    */
   readonly migrationsToTarget?: MigrationsToTarget;
+  /**
+   * Present when the database's change policy does not permit `db sign`, so advice for a database
+   * with no marker does not offer `db sign` to adopt it.
+   *
+   * @internal
+   */
+  readonly signRefused?: true;
 }
 
 /**
@@ -148,22 +155,30 @@ export function migrationPlanChoice(space: PlanSpace | undefined, reason: string
 
 const NO_MARKER = 'The database has no marker';
 const ADOPT_FIRST = 'A database that is not empty needs adopting first';
+const SIGN_REFUSED =
+  "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
 
 /**
  * Why a database with no marker in a space with no migrations gets a plan from `@empty` only as a
- * choice: `sign` is the `db sign` advice prints.
+ * choice: `sign` is the `db sign` advice prints, undefined when the change policy refuses it.
  */
-function noMarkerReason(sign: string): string {
-  return `${NO_MARKER}, so a plan from \`@empty\` fits only an empty database. ${ADOPT_FIRST}: emit the contract that describes it as it is, before your change, and record it with \`${sign}\`, then plan from there`;
+function noMarkerReason(sign: string | undefined): string {
+  const lead = `${NO_MARKER}, so a plan from \`@empty\` fits only an empty database`;
+  return sign === undefined
+    ? `${lead}. ${SIGN_REFUSED}`
+    : `${lead}. ${ADOPT_FIRST}: emit the contract that describes it as it is, before your change, and record it with \`${sign}\`, then plan from there`;
 }
 
 /**
  * Why `db migrate` on a database with no marker, in a space with migrations, fits only an empty
  * database, and how to adopt one that is not: `sign` is the `db sign <contract>` and `list` the
- * `migration list` advice prints.
+ * `migration list` advice prints; with no `sign`, the change policy refuses `db sign`.
  */
-export function noMarkerReplayText(sign: string, list: string): string {
-  return `${NO_MARKER}, so \`db migrate\` applies every migration on disk from the first, which fits only an empty database. ${ADOPT_FIRST}: record the contract it is at with \`${sign}\`, naming the migration whose result it matches (\`${list}\` shows them), and \`db migrate\` then applies only the migrations after it`;
+export function noMarkerReplayText(sign: string | undefined, list: string): string {
+  const lead = `${NO_MARKER}, so \`db migrate\` applies every migration on disk from the first, which fits only an empty database`;
+  return sign === undefined
+    ? `${lead}. ${SIGN_REFUSED}`
+    : `${lead}. ${ADOPT_FIRST}: record the contract it is at with \`${sign}\`, naming the migration whose result it matches (\`${list}\` shows them), and \`db migrate\` then applies only the migrations after it`;
 }
 
 /** A `--from`, and whether it lies past migrations the database has not applied. */
@@ -209,7 +224,7 @@ function startAtPosition(
 }
 
 /** Where a database with no marker starts: `sign` is the `db sign` that adopts it, which advice prints. */
-function startUnmarked(space: PlanSpace, sign: string): Start {
+function startUnmarked(space: PlanSpace, sign: string | undefined): Start {
   return space.graph.nodes.size === 0
     ? at({ kind: 'ambiguous', reason: noMarkerReason(sign), candidates: ['@empty'] })
     : startAtEmptyHistoryEnd(space.graph);
@@ -270,13 +285,13 @@ export function migrationPlanTo(space: PlanSpace, end: PlanEnd): MigrationPlanTa
  * a contract the history records, the plan leaves from where the database is. To the emitted
  * contract, a new one, it extends the history: it starts where the history that continues from the
  * database's contract ends, so `db migrate` applies the migrations after it and then the new one,
- * and the plan forks nothing. `sign` is the `db sign` that adopts a database with no marker.
+ * and the plan forks nothing. `sign` is the `db sign` that adopts a database with no marker, undefined when the change policy refuses it.
  */
 export function migrationPlanArguments(
   space: PlanSpace,
   position: DatabasePosition,
   end: PlanEnd,
-  sign: string,
+  sign: string | undefined,
 ): MigrationPlanArguments {
   const to = migrationPlanTo(space, end);
   const extendsHistory =
@@ -336,13 +351,13 @@ export function migrationPlanReplacing(
 /**
  * The `migration plan` that takes the database at `marker` to `end`, with how it reaches `end`
  * through migrations when the contract `end` names is known. `sign` is the `db sign` that adopts a
- * database with no marker.
+ * database with no marker, undefined when the database's change policy refuses `db sign`.
  */
 export function migrationPlanForDatabase(
   space: PlanSpace,
   marker: ContractMarkerRecordLike | null | undefined,
   end: PlanEnd,
-  sign: string,
+  sign: string | undefined,
 ): MigrationPlanArguments {
   const position = databasePositionOf(marker?.storageHash);
   const plan = migrationPlanArguments(space, position, end, sign);
@@ -350,6 +365,7 @@ export function migrationPlanForDatabase(
   return {
     ...plan,
     position,
+    ...ifDefined('signRefused', sign === undefined ? true : undefined),
     ...ifDefined(
       'migrationsToTarget',
       target === undefined ? undefined : migrationsToTarget(space, marker, target),

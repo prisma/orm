@@ -577,14 +577,15 @@ export const migrationStatusCommand = defineOrmCommand({
     let headlineTargetHash = activeRefHash ?? contractHash;
     let totalPending = 0;
 
+    const policiesRead = databasePoliciesRead(database.config, databaseConfigLocation);
+    const signRefused = policiesRead.ok && !policiesRead.value.change.includes('reconcile');
     let reportedUnreadablePolicies = false;
     /** The database's policies, or undefined when they cannot be read, which is reported once as a finding. */
     const appPoliciesInForce = (): DatabasePolicies | undefined => {
-      const read = databasePoliciesRead(database.config, databaseConfigLocation);
-      if (read.ok) return read.value;
+      if (policiesRead.ok) return policiesRead.value;
       if (!reportedUnreadablePolicies) {
         reportedUnreadablePolicies = true;
-        findings.push(policiesUnreadableFinding(read.failure));
+        findings.push(policiesUnreadableFinding(policiesRead.failure));
       }
       return undefined;
     };
@@ -619,7 +620,7 @@ export const migrationStatusCommand = defineOrmCommand({
                   origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
                 ),
             statusPlanEnd(activeRefName, targetHash),
-            cliCommand(invocation, 'db sign'),
+            signRefused ? undefined : cliCommand(invocation, 'db sign'),
           ),
           ['--name', '<name>'],
         );

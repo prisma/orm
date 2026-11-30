@@ -612,6 +612,7 @@
 ./cli/control-api: interface MigrationPlanArguments
 ./cli/control-api: interface MigrationPlanArguments, readonly optional property migrationsToTarget?: MigrationsToTarget
 ./cli/control-api: interface MigrationPlanArguments, readonly optional property position?: DatabasePosition
+./cli/control-api: interface MigrationPlanArguments, readonly optional property signRefused?: true
 ./cli/control-api: interface MigrationPlanArguments, readonly optional property startsAfterUnapplied?: true
 ./cli/control-api: interface MigrationPlanArguments, readonly required property from: MigrationPlanArgument
 ./cli/control-api: interface MigrationPlanArguments, readonly required property to: MigrationPlanTargetArgument

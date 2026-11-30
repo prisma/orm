@@ -2367,7 +2367,9 @@ describe('PostgresControlAdapter', () => {
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-        why: expect.stringContaining('may not read the table prisma.config'),
+        message: "Could not read the database's policies",
+        why: "The role that runs this command may not read the table prisma.config, which records the database's policies.",
+        fix: 'Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.',
         meta: { databaseConfigLocation: 'the table prisma.config' },
       });
     });
@@ -2377,7 +2379,8 @@ describe('PostgresControlAdapter', () => {
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-        why: expect.stringContaining('Row-level security'),
+        why: "Row-level security applies to the role that runs this command on the table prisma.config, which records the database's policies, so Prisma cannot tell whether it hides them.",
+        fix: "Run the command as a role that row-level security does not apply to on the table prisma.config, such as the table's owner, or disable row-level security on that table.",
       });
     });
 

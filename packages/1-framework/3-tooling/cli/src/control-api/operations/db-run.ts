@@ -289,7 +289,6 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       overrideChangePolicy: false,
       targetHash: contract.storage.storageHash,
       invocation: options.invocation,
-      migrationPlan,
     });
     if (!checked.ok) {
       return notOk(checked.failure);

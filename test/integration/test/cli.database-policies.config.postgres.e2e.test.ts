@@ -86,7 +86,11 @@ withTempDir(({ createTempDir }) => {
               why: 'The database records change: migrate, so db sign may not sign it.',
             },
           });
-          expect(`${update.stdout}${sign.stdout}`).not.toMatch(/--force|--permit-policy-change/);
+          const advice = `${update.stdout}${update.stderr}${sign.stdout}${sign.stderr}`;
+          expect(advice).not.toMatch(/--force|--permit-policy-change|db sign </);
+          expect(advice).toContain(
+            "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+          );
           const signatures = await sql(project.connection, 'select space from prisma.signatures');
           expect(signatures.rows).toEqual([{ space: '_prisma' }]);
         });
