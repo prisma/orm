@@ -41,7 +41,9 @@ export function mapContractAtError(
             : typeof error.meta?.['identifier'] === 'string'
               ? error.meta['identifier']
               : 'unknown';
-        return notOk(errorSnapshotMissing(refName, { cause: error }));
+        return notOk(
+          errorSnapshotMissing(refName, { cause: error, invocation: options?.invocation }),
+        );
       }
       case 'MIGRATION.CONTRACT_DESERIALIZATION_FAILED': {
         const filePath =

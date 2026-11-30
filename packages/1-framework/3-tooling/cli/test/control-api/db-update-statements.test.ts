@@ -173,6 +173,29 @@ describe('executeDbUpdate with statements', () => {
     expect(calls).toEqual([]);
   });
 
+  it('names the database in the db update commands that store a missing snapshot, when given --db', async () => {
+    const { migrations } = recordingMigrations();
+    await expect(
+      update({
+        migrationsDir: await migrationsDirWithSnapshot(undefined),
+        marker: markerAt(ORIGIN_HASH),
+        renames: ['Profile:User'],
+        invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
+        migrations,
+      }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
+      nextActions: [
+        expect.objectContaining({ kind: 'user-choice' }),
+        expect.objectContaining({
+          command: '{bin} db update --advance-ref db --dry-run --db <url>',
+        }),
+        expect.objectContaining({ command: '{bin} db update --advance-ref db --db <url>' }),
+        expect.objectContaining({ kind: 'user-choice' }),
+      ],
+    });
+  });
+
   it('refuses statements when the database has no marker', async () => {
     const { migrations } = recordingMigrations();
     await expect(

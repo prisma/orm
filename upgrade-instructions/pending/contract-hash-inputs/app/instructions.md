@@ -144,7 +144,7 @@ prisma db migrate
 
 Add `--force` to the first line where the change policy permits only migrations. `db sign` takes the directory name of a migration as its contract and signs the contract that migration leads to; `db migrate` then applies the migrations after it. Give the name alone, for example `prisma db sign --no-advance-ref 20261128T0807_add_post_meta`, not a path such as `migrations/app/20261128T0807_add_post_meta`: `db sign` looks the name up among the migrations, and a path matches none of them.
 
-The directory must be that of the migration that brought the database to the contract it is at, usually the last one it applied. To find it, run two commands against the database:
+The directory must be that of the migration that brought the database to the contract it is at, usually the last one it applied. On PostgreSQL, a database a release candidate set up keeps Prisma's own tables in the schema `prisma_contract`, and until a command that changes the database has moved them to `prisma` (see `prisma-tables-in-prisma-schema`), `migration status` and `migration log` stop with `CONTRACT.PRISMA_SPACE_BEHIND`. Run `prisma db migrate` once first: it moves Prisma's tables, then stops with `MIGRATION.MARKER_MISMATCH` and changes nothing else. That error's advice does not apply here; follow this route. To find the directory, run two commands against the database:
 
 - `prisma migration status` warns "Database marker <hash> is not in the on-disk migration graph". That hash, shortened, is the contract the database is at, under the old hash rules.
 - `prisma migration log` lists the migrations the database applied, oldest first, each with its directory name and the contracts it moved the database from and to, under the old hashes and shortened to their first 7 characters. It shows a Space column only when more than one space has run migrations on the database; without it, every row is the application's. Take the directory of the last application row whose second hash is the first 7 characters of the marker's.
@@ -161,7 +161,7 @@ The route does not apply when an extension's migrations are pending on the datab
 
 The database stays usable, but the commands that compare it with the project see a contract they do not know:
 
-- `prisma db migrate` stops before it changes anything, with `MIGRATION.MARKER_MISMATCH`: "The database is at a contract that is not in the migration graph". Its advice does not apply here; sign the database as this step says.
+- `prisma db migrate` stops before it applies any migration, with `MIGRATION.MARKER_MISMATCH` (on PostgreSQL it has first moved Prisma's own tables, as `prisma-tables-in-prisma-schema` describes): "The database is at a contract that is not in the migration graph". Its advice does not apply here; sign the database as this step says.
 - `prisma migration status` warns with `MIGRATION.MARKER_NOT_IN_HISTORY`: "Database was updated outside the migration system".
 - `prisma db verify` fails with `CONTRACT.MARKER_MISMATCH`: "Contract storageHash does not match database marker".
 - At runtime, queries still run. A SQL client that is given a `log` option logs one `CONTRACT.MARKER_MISMATCH` warning; a MongoDB client does not check the marker.
