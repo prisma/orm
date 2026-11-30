@@ -14,6 +14,7 @@ import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
 import {
   emissionSchemaName,
   fkSpecFromNode,
+  foreignKeyActionsMatch,
   issueNode,
   issueSchemaName,
   issueTableName,
@@ -86,13 +87,30 @@ function isTableIssueOf(issue: SchemaDiffIssue, at: ForeignKeyAt): boolean {
   return issueSchemaName(issue) === at.ddlSchemaName && issueTableName(issue) === at.tableName;
 }
 
-function hasOwnIssue(at: ForeignKeyAt, issues: readonly SchemaDiffIssue[]): boolean {
-  return issues.some(
+function ownForeignKeyIssue(
+  at: ForeignKeyAt,
+  issues: readonly SchemaDiffIssue[],
+): SchemaDiffIssue | undefined {
+  return issues.find(
     (issue) =>
       issueNode(issue)?.nodeKind === RelationalSchemaNodeKind.foreignKey &&
       isTableIssueOf(issue, at) &&
       issue.actual?.id === at.foreignKey.id,
   );
+}
+
+/** Whether a foreign-key issue only renames the constraint (so it does not drop it for the PK change). */
+function isNameOnlyForeignKeyIssue(issue: SchemaDiffIssue): boolean {
+  if (issueOutcome(issue) !== 'not-equal') return false;
+  const expected = blindCast<
+    SqlForeignKeyIR,
+    'a not-equal foreign-key issue always carries the expected SqlForeignKeyIR node'
+  >(issue.expected);
+  const actual = blindCast<
+    SqlForeignKeyIR,
+    'a not-equal foreign-key issue always carries the actual SqlForeignKeyIR node'
+  >(issue.actual);
+  return foreignKeyActionsMatch(expected, actual);
 }
 
 function dropsTable(at: ForeignKeyAt, issues: readonly SchemaDiffIssue[]): boolean {
@@ -245,11 +263,15 @@ export function primaryKeyChangeStrategy(
   const startForeignKeys = foreignKeysOf(ctx.startTree);
   const calls: PostgresOpFactoryCall[] = [];
   const conflicts: SqlPlannerConflict[] = [];
+  const consumed = new Set(changes.map((change) => change.issue));
   for (const change of changes) {
     const changeCalls: PostgresOpFactoryCall[] = [];
     const changeConflicts: SqlPlannerConflict[] = [];
+    const changeConsumed: SchemaDiffIssue[] = [];
     for (const at of startForeignKeys) {
-      if (!referencesKey(at, change) || hasOwnIssue(at, ctx.allIssues)) continue;
+      if (!referencesKey(at, change)) continue;
+      const ownIssue = ownForeignKeyIssue(at, ctx.allIssues);
+      if (ownIssue !== undefined && !isNameOnlyForeignKeyIssue(ownIssue)) continue;
       const drop = new DropConstraintCall(
         emissionSchemaName(ctx, at.ddlSchemaName),
         at.tableName,
@@ -271,6 +293,7 @@ export function primaryKeyChangeStrategy(
           drop,
           new AddForeignKeyCall(drop.schemaName, at.tableName, fkSpecFromNode(kept, at.tableName)),
         );
+        if (ownIssue !== undefined) changeConsumed.push(ownIssue);
       } else if (dropsTable(at, ctx.allIssues)) {
         changeCalls.push(drop);
       } else {
@@ -287,9 +310,9 @@ export function primaryKeyChangeStrategy(
       conflicts.push(...changeConflicts);
     } else {
       calls.push(...changeCalls, ...keyCalls(change, ctx));
+      for (const issue of changeConsumed) consumed.add(issue);
     }
   }
-  const consumed = new Set(changes.map((change) => change.issue));
   return {
     kind: 'match',
     issues: issues.filter((issue) => !consumed.has(issue)),

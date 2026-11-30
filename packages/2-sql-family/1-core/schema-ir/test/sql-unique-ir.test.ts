@@ -38,6 +38,25 @@ describe('SqlUniqueIR', () => {
       const b = new SqlUniqueIR({ columns: ['username'] });
       expect(a.isEqualTo(b)).toBe(false);
     });
+
+    it('false when both sides carry names that differ', () => {
+      const a = new SqlUniqueIR({ columns: ['slug'], name: 'post_slug_key' });
+      const b = new SqlUniqueIR({ columns: ['slug'], name: 'post_slug_ref_key' });
+      expect(a.isEqualTo(b)).toBe(false);
+    });
+
+    it('true when both sides carry the same name', () => {
+      const a = new SqlUniqueIR({ columns: ['slug'], name: 'post_slug_key' });
+      const b = new SqlUniqueIR({ columns: ['slug'], name: 'post_slug_key' });
+      expect(a.isEqualTo(b)).toBe(true);
+    });
+
+    it('true when either side has no name', () => {
+      const named = new SqlUniqueIR({ columns: ['slug'], name: 'post_slug_key' });
+      const unnamed = new SqlUniqueIR({ columns: ['slug'] });
+      expect(named.isEqualTo(unnamed)).toBe(true);
+      expect(unnamed.isEqualTo(named)).toBe(true);
+    });
   });
 
   describe('dependsOn', () => {

@@ -35,7 +35,7 @@ function unchangedIn<TNode extends DiffableNode>(
 }
 
 /**
- * The renames of the primary key, unique constraints and foreign keys of one table that the end tree keeps otherwise unchanged but names differently. A constraint's name is its stated name, or the one the planner derives from its table; a start tree read from the database states every name. A constraint whose start and end names differ is renamed to the end name. The diff never compares constraint names, so without these the database keeps the old name. A database may already have the new name, as when Prisma 7 created it and the contract only now states it; the rename's postcheck then holds before it runs, and the runner skips it.
+ * The renames of the primary key, unique constraints and foreign keys of one table that the end tree keeps otherwise unchanged but names differently. A constraint's name is its stated name, or the one the planner derives from its table; a start tree read from the database states every name. A constraint whose start and end names differ is renamed to the end name. Foreign keys and unique constraints whose names differ are already surfaced by the diff as `not-equal` and mapped to renames by the issue planner; primary keys (and any start tree whose foreign keys or uniques are unnamed) still pass through here. A database may already have the new name, as when Prisma 7 created it and the contract only now states it; the rename's postcheck then holds before it runs, and the runner skips it.
  */
 export function constraintNameRenames(
   input: ConstraintNameRenameInput,

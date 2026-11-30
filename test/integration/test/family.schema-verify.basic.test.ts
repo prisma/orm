@@ -30,7 +30,7 @@ describe('family instance schemaVerify - basic', () => {
           CREATE TABLE "user" (
             id SERIAL PRIMARY KEY,
             email TEXT NOT NULL,
-            CONSTRAINT "user_email_unique" UNIQUE (email)
+            CONSTRAINT "user_email_key" UNIQUE (email)
           )
         `);
         await client.query(`

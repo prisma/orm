@@ -14,8 +14,9 @@ import type { SqlColumnIRInput } from '@internal/sql-schema-ir/types';
  * - A contract `@@index` against a live unique *constraint* is a missing index
  *   plus an extra constraint. Under an additive policy the index is created and
  *   the destructive constraint drop is suppressed.
- * - Names never drive equality: a unique constraint compares by id-identity and
- *   an index by its structural options, so name-only differences emit nothing.
+ * - A unique constraint compares its constraint name when both sides carry one,
+ *   so a name-only difference plans a widening rename (refused by additive-only);
+ *   an index is name-identified, so a different index name plans a drop + create.
  */
 
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
@@ -191,7 +192,7 @@ describe('PostgresMigrationPlanner - unique constraints vs indexes (structural n
     ]);
   });
 
-  it('a unique-constraint name difference emits nothing; an index name difference plans the contract index (additive half — rename pairing is a widening pass)', async () => {
+  it('a unique-constraint name difference plans a widening rename (refused by additive-only); an index name difference plans the contract index', async () => {
     const contract = createTestContract({
       user: {
         columns: {
@@ -209,17 +210,35 @@ describe('PostgresMigrationPlanner - unique constraints vs indexes (structural n
       indexes: [{ columns: ['email'], unique: false, name: 'user_email_idx' }],
     });
 
-    const result = planAdditive(contract, schema);
+    const additiveResult = planAdditive(contract, schema);
+    expect(additiveResult.kind).toBe('failure');
+    if (additiveResult.kind !== 'failure') throw new Error('expected additive failure');
+    expect(additiveResult.conflicts).toEqual([
+      expect.objectContaining({
+        kind: 'missingButNonAdditive',
+        refusedOperationClass: 'widening',
+      }),
+    ]);
 
-    expect(result.kind).toBe('success');
-    if (result.kind !== 'success') throw new Error('expected planner success');
-    // Uniques stay tuple-identified: the constraint name difference pairs and
-    // emits nothing. Indexes are name-identified: the differently-named
-    // contract index is missing, so its CREATE is planned (the live index's
-    // DROP is not additive; a widening rename pass converges the pair).
-    const ops = await Promise.all(result.plan.operations);
+    const wideningResult = planner.plan({
+      contract,
+      schema,
+      policy: { allowedOperationClasses: ['additive', 'widening'] },
+      fromContract: null,
+      origin: null,
+      statements: [],
+      frameworkComponents: postgresComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+    expect(wideningResult.kind).toBe('success');
+    if (wideningResult.kind !== 'success') throw new Error('expected planner success');
+    const ops = await Promise.all(wideningResult.plan.operations);
     expect(ops.map((op) => ({ id: op.id, operationClass: op.operationClass }))).toEqual([
+      { id: 'dropIndex.user.user_email_idx', operationClass: 'widening' },
+      { id: 'unique.__unbound__.user.user_email_key.rename', operationClass: 'widening' },
       { id: 'index.user.user_email_index', operationClass: 'additive' },
+      { id: 'primaryKey.__unbound__.user.user_pkey.rename', operationClass: 'widening' },
     ]);
   });
 });

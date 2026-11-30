@@ -44,13 +44,13 @@ export interface SqlForeignKeyIRInput {
  * structural comparison stays explicit about which side it's reading.
  *
  * Implements `DiffableNode` so a foreign key is directly a table's diff-tree
- * child. Foreign keys are frequently unnamed (introspection may not carry a
- * constraint name, and the contract side never invents one), so `id` is
- * derived from the referencing/referenced coordinates rather than `name` —
- * the same tuple that makes two FK constraints the same constraint. This
- * also serves as the comparison key: two FKs with the same coordinates are
- * paired by the differ, and `isEqualTo` then compares the remaining
- * attribute — the referential actions.
+ * child. `id` is derived from the referencing/referenced coordinates rather
+ * than `name` — the same tuple that makes two FK constraints the same
+ * constraint — so two FKs with the same coordinates are paired by the differ
+ * (including on targets like SQLite whose introspected FKs carry no name).
+ * `isEqualTo` then compares the constraint name when both sides carry one,
+ * along with the referential actions, so name drift is surfaced and can be
+ * planned as a rename instead of leaving operations targeting a missing name.
  */
 export class SqlForeignKeyIR extends SqlSchemaIRNode implements DiffableNode {
   override readonly nodeKind = RelationalSchemaNodeKind.foreignKey;
@@ -99,10 +99,10 @@ export class SqlForeignKeyIR extends SqlSchemaIRNode implements DiffableNode {
   }
 
   /**
-   * Referential-action comparison with `this` as the expected side, matching
-   * the relational walk's `getReferentialActionMismatches`: `noAction` is the
-   * database default and equivalent to an undeclared action, and drift is
-   * flagged only when the expected side declares a (normalized) action.
+   * Compares constraint names (when both sides carry one) and referential
+   * actions with `this` as the expected side: `noAction` is the database
+   * default and equivalent to an undeclared action, and drift is flagged only
+   * when `this` (expected) declares a normalized action.
    */
   isEqualTo(other: DiffableNode): boolean {
     const node = blindCast<
@@ -110,6 +110,9 @@ export class SqlForeignKeyIR extends SqlSchemaIRNode implements DiffableNode {
       'every diff-tree node the differ pairs is a SqlSchemaIRNode'
     >(other);
     assertNode(node, 'SqlForeignKeyIR', SqlForeignKeyIR.is);
+    if (this.name !== undefined && node.name !== undefined && this.name !== node.name) {
+      return false;
+    }
     return (
       referentialActionMatches(this.onDelete, node.onDelete) &&
       referentialActionMatches(this.onUpdate, node.onUpdate)

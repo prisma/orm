@@ -50,7 +50,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
       timeout: testTimeout,
     }, async () => {
       await driver!.query(
-        'create table "user" (id uuid primary key, email text not null, constraint "user_email_unique" unique (email))',
+        'create table "user" (id uuid primary key, email text not null, constraint "user_email_key" unique (email))',
       );
       await driver!.query('create index "user_email_idx" on "user"(email)');
 
@@ -135,7 +135,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
       timeout: testTimeout,
     }, async () => {
       await driver!.query(
-        'create table "user" (id uuid primary key, email text not null, constraint "user_email_unique" unique (email))',
+        'create table "user" (id uuid primary key, email text not null, constraint "user_email_key" unique (email))',
       );
       await driver!.query('create index "user_email_idx" on "user"(email)');
 

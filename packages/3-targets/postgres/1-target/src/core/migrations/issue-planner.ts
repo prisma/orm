@@ -99,6 +99,7 @@ import {
   DropTableCall,
   EnableRowLevelSecurityCall,
   type PostgresOpFactoryCall,
+  RenameConstraintCall,
   SetDefaultCall,
   SetExtensionSchemaCall,
   SetNotNullCall,
@@ -879,6 +880,31 @@ function mapPrimaryKeyNodeIssue(
   ]);
 }
 
+function referentialActionMatches(
+  expected: SqlForeignKeyIR['onDelete'],
+  actual: SqlForeignKeyIR['onDelete'],
+): boolean {
+  const normalizedExpected = expected === 'noAction' ? undefined : expected;
+  if (normalizedExpected === undefined) return true;
+  const normalizedActual = actual === 'noAction' ? undefined : actual;
+  return normalizedExpected === normalizedActual;
+}
+
+/**
+ * Whether `actual`'s referential actions satisfy `expected`'s declared actions,
+ * matching `SqlForeignKeyIR.isEqualTo`'s action check so the planner can tell
+ * a name-only foreign-key diff from an action change.
+ */
+export function foreignKeyActionsMatch(
+  expected: SqlForeignKeyIR,
+  actual: SqlForeignKeyIR,
+): boolean {
+  return (
+    referentialActionMatches(expected.onDelete, actual.onDelete) &&
+    referentialActionMatches(expected.onUpdate, actual.onUpdate)
+  );
+}
+
 function mapForeignKeyNodeIssue(
   issue: SchemaDiffIssue,
   schemaName: string,
@@ -899,7 +925,6 @@ function mapForeignKeyNodeIssue(
     const name = fk.name ?? defaultForeignKeyName(tableName, fk.columns);
     return ok([new DropConstraintCall(schemaName, tableName, name, 'foreignKey')]);
   }
-  // Postgres cannot change a foreign key's actions in place.
   const expected = blindCast<
     SqlForeignKeyIR,
     'a not-equal foreign-key issue always carries the expected foreign-key node'
@@ -908,13 +933,16 @@ function mapForeignKeyNodeIssue(
     SqlForeignKeyIR,
     'a not-equal foreign-key issue always carries the actual foreign-key node'
   >(issue.actual);
+  const actualName = actual.name ?? defaultForeignKeyName(tableName, actual.columns);
+  const expectedName = expected.name ?? defaultForeignKeyName(tableName, expected.columns);
+  if (foreignKeyActionsMatch(expected, actual) && actualName !== expectedName) {
+    return ok([
+      new RenameConstraintCall(schemaName, tableName, 'foreignKey', actualName, expectedName),
+    ]);
+  }
+  // Postgres cannot change a foreign key's actions in place.
   return ok([
-    new DropConstraintCall(
-      schemaName,
-      tableName,
-      actual.name ?? defaultForeignKeyName(tableName, actual.columns),
-      'foreignKey',
-    ),
+    new DropConstraintCall(schemaName, tableName, actualName, 'foreignKey'),
     new AddForeignKeyCall(schemaName, tableName, fkSpecFromNode(expected, tableName)),
   ]);
 }
@@ -939,6 +967,21 @@ function mapUniqueNodeIssue(
     >(issue.actual);
     const name = unique.name ?? defaultUniqueName(tableName, unique.columns);
     return ok([new DropConstraintCall(schemaName, tableName, name, 'unique')]);
+  }
+  const expected = blindCast<
+    SqlUniqueIR,
+    'a not-equal unique issue always carries the expected unique node'
+  >(issue.expected);
+  const actual = blindCast<
+    SqlUniqueIR,
+    'a not-equal unique issue always carries the actual unique node'
+  >(issue.actual);
+  const actualName = actual.name ?? defaultUniqueName(tableName, actual.columns);
+  const expectedName = expected.name ?? defaultUniqueName(tableName, expected.columns);
+  if (actualName !== expectedName) {
+    return ok([
+      new RenameConstraintCall(schemaName, tableName, 'unique', actualName, expectedName),
+    ]);
   }
   return notOk(nodeConflict('indexIncompatible', issue.path.join('/')));
 }
