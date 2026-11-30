@@ -394,9 +394,29 @@ function crossShellRewritePlugin(shellName: ShellName) {
         if (!fileName.endsWith('.d.mts') || output.type !== 'chunk') continue;
         if (typeof output.code !== 'string') continue;
         output.code = rewriteInternalModuleNames(output.code, shellName);
+        const built = bundle[fileName.replace(/\.d\.mts$/, '.mjs')];
+        if (built?.type === 'chunk' && typeof built.code === 'string') {
+          output.code = markTypeOnlyStarExports(output.code, built.code);
+        }
       }
     },
   };
+}
+
+const STAR_EXPORT = /^export (type )?\* from (["'])([^"']+)\2;?$/gm;
+
+/**
+ * The dts bundler restores `export type *` only for stars written in the entry module, but a shell entry star-exports an internal module that holds them, so they come out as value stars. A declared star export from a module the built module does not also star-export forwards no values at run time, so it becomes `export type *`.
+ */
+export function markTypeOnlyStarExports(declarations: string, built: string): string {
+  const builtStars = new Set(
+    Array.from(built.matchAll(STAR_EXPORT), (match) => (match[1] ? undefined : match[3])),
+  );
+  return declarations.replace(
+    STAR_EXPORT,
+    (line, typeOnly: string | undefined, _quote: string, source: string) =>
+      typeOnly || builtStars.has(source) ? line : line.replace(/^export \*/, 'export type *'),
+  );
 }
 
 /**
