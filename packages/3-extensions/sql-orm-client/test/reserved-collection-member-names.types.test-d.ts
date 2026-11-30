@@ -3,7 +3,7 @@ import type { CollectionBase, ReservedCollectionMemberName } from '../src/collec
 import type { TestContract } from './helpers';
 
 describe('the names reserved for collection members', () => {
-  it('include every member of the collection type, also one that exists only in the type', () => {
+  it('include every member of the collection type, also one that exists only in the type (a member added after 8.0.0 is exempted here instead, see ADR 342)', () => {
     expectTypeOf<
       Exclude<
         Extract<keyof CollectionBase<TestContract, 'Post'>, string>,

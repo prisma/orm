@@ -130,7 +130,7 @@ const { version: rootVersion } = JSON.parse(
 function unreservedMemberAdvice(version: string): string {
   return version.startsWith('8.0.0-')
     ? 'Every member of a collection must be in reservedCollectionMemberNames. Until 8.0.0 is released, add each new collection member to that list.'
-    : 'A member added after 8.0.0 must not go on reservedCollectionMemberNames: that would refuse every extension that already contributes an aggregate operation with its name. Make it a method, not a field, have our own code call its implementation directly, change this test so the new member is not required on reservedCollectionMemberNames, and follow ADR 342, section "An extension\'s aggregate operation keeps its name".';
+    : 'A member added after 8.0.0 must not go on reservedCollectionMemberNames: that would refuse every extension that already contributes an aggregate operation with its name. Make it a method, not a field, have our own code call its implementation directly, change this test and reserved-collection-member-names.types.test-d.ts so the new member is not required on reservedCollectionMemberNames, and follow ADR 342, section "An extension\'s aggregate operation keeps its name".';
 }
 
 describe('every member of a collection', () => {
