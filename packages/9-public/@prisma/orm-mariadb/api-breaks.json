@@ -96,7 +96,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/builder`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./components",
@@ -267,7 +267,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-framework/contract/resolve-domain-model`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-framework/contract/types`, which exports the same declarations."
   },
   {
     "path": "./contract/validate-domain",
@@ -420,7 +420,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/authored-check-naming`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./family-contract/canonicalization-hooks",
@@ -501,7 +501,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/factories`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./family-contract/foreign-key-materialization",
@@ -537,7 +537,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/index-type-validation`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./family-contract/index-types",
@@ -582,7 +582,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/contract/validators`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./family-contract/value-set-derivation-hook",
@@ -600,7 +600,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-toolchain/migration-tools/contract-snapshot-store`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either, so its names are not published anywhere; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./relational-core",
@@ -654,7 +654,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/functions`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either. Some of its names are published at other paths and the rest are not; the guide of the `platform-paths-an-extension-uses` change, in the same release, says where each of its names went, and its script moves the imports it can."
   },
   {
     "path": "./relational-core/index-reference",
@@ -672,7 +672,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards this path; import `@prisma/orm-family-sql/relational-core/middleware`, which publishes the same module."
+    "reason": "The facade no longer forwards this path, and the platform path it forwarded is no longer published either; import `@prisma/orm-family-sql/relational-core`, which exports the same declarations."
   },
   {
     "path": "./relational-core/plan",
@@ -744,7 +744,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils`."
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import it from its own path under `@prisma/orm-framework/utils/`, such as `@prisma/orm-framework/utils/casts`."
   },
   {
     "path": "./utils/abortable",
@@ -825,7 +825,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/internal-error`."
+    "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/invariant-error`, where `InternalError` and `isInternalError` are now `InvariantError` and `isInvariantError`."
   },
   {
     "path": "./utils/json",
