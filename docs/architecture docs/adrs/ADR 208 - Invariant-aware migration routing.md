@@ -198,7 +198,7 @@ The rules drop a state only when an invariant it lacks has become impossible to 
 
 ### Very large histories
 
-The planner is not meant to plan arbitrarily large histories faster. A history with hundreds of required invariants, or with many alternative routes that each provide some of them, should be squashed or pruned instead. The [squash-first policy](./ADR%20102%20-%20Squash-first%20policy%20&%20squash%20advisor.md) describes baselines and a squash advisor for this, but no squash or prune command ships today; the guidance and tools are planned, not available. The algorithm has no refusal threshold.
+The planner is not meant to plan arbitrarily large histories faster. A history with hundreds of required invariants, or with many alternative routes that each provide some of them, should be squashed or pruned instead. No squash or prune command ships today. The algorithm has no refusal threshold.
 
 ## Alternatives considered
 

@@ -302,7 +302,7 @@ Week 3: Create migration H2 → H3 (add likes)
 - Each stage is a stable, testable milestone
 - Bootstrap speed is a constraint
 
-For most teams, regular migrations suffice and intermediate baselines can be retroactively added via squashing (ADR 102).
+For most teams, regular migrations suffice and intermediate baselines could be added later by squashing, which is not built.
 
 ### Option C: Bulk Update (Not Recommended)
 

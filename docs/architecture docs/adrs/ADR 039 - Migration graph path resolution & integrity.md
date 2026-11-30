@@ -41,11 +41,11 @@ Migrations are modeled as directed edges from `fromHash` to `toHash`. At apply t
 - maintain graph index JSON in repo: `migrations/graph.index.json`
 - Pre-materialized adjacency lists for faster pathfinding on large migration graphs
 - Purely a performance optimization - can be regenerated anytime from migration files
-- Under the squash-first policy (ADR 102), most teams maintain small migration graphs (10-20 active edges) where reconstruction is fast and the index is unnecessary
+- Most teams maintain small migration graphs (10-20 active edges) where reconstruction is fast and the index is unnecessary
 
 ### When to use a committed index (optional)
 
-The graph index is a lockfile optimization that teams can adopt later. **Most teams won't need this initially** when following squash-first hygiene (ADR 102).
+The graph index is a lockfile optimization that teams can adopt later. **Most teams won't need this initially.**
 
 The index acts like a lockfile for the migration graph. It's helpful if you have:
 - Large migration histories you haven't squashed yet
@@ -82,7 +82,7 @@ Not a conflict with reconstruction:
 - `findPath(graph, from, to)` uses BFS to compute minimal-hop paths over adjacency list. Complexity O(V+E).
 - `findPathWithInvariants(graph, from, to, required)` extends the BFS to invariant-aware routing — returns the shortest path whose edges' `invariants` sets collectively cover `required`, or `null`. State-level dedup over `(node, coveredSubset)` is required for correctness; node-only dedup misses paths whose first arrival covered the wrong subset. The state also records the rank of the last self-edge taken since arriving at the node, or `-1`, and the dedup key is `JSON.stringify([node, [...covered].sort(), lastSelfEdgeRank])`. The search prunes states that cannot reach the goal without changing the returned path. When `required = ∅` the implementation delegates to `findPath` so behaviour is byte-identical for callers that don't thread invariants. See [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the pruning rules, why they leave the path unchanged, and their cost.
 - Neighbour ordering is owned by neighbour generation, not by a separate sort step — invariant-aware ordering depends on the source state's still-needed set, and that dependency can't be separated from where neighbours are produced. When `required ≠ ∅`, edges that cover at least one still-needed invariant are explored before edges that don't, with the deterministic tie-break below as the secondary key. When `required = ∅`, ordering matches `findPath` exactly.
-- With squash-first policy (ADR 102), typical V+E < 50, making this trivial
+- With small graphs, typical V+E < 50, making this trivial
 - Optional index pre-materializes adjacency for performance at scale
 
 ### Deterministic tie-breaking
@@ -126,7 +126,6 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 - Reviewable, portable graph state for CI/PPg
 - Simple performance characteristics
 - Simple default: no index overhead for small/medium repos
-- Squash-first policy (ADR 102) keeps migration graph small, reducing need for index
 
 ### Negative
 - Optional index adds maintenance overhead if enabled
@@ -139,7 +138,7 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 
 ## Alternatives considered
 
-- **Pure reconstruction on every run (chosen as default)**: Works well with squash-first hygiene (ADR 102). Small migration graphs make reconstruction negligible. Committed index available as opt-in for scale/compliance.
+- **Pure reconstruction on every run (chosen as default)**: Small migration graphs make reconstruction negligible. Committed index available as opt-in for scale/compliance.
 - **Timestamp-only tie-breaking**: Sensitive to clock skew and FS semantics. Rejected in favor of multi-key deterministic sort.
 - **Always require committed index**: Adds complexity for teams that don't need it. Index remains available as performance optimization.
 
@@ -163,5 +162,4 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 021 — Contract marker storage & verification modes
 - ADR 101 — Advisors framework
-- ADR 102 — Squash-first policy & squash advisor
 - [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `findPathWithInvariants`, the discriminated `FindPathOutcome`, and the `(hash, requiredInvariants)` routing target tuple
