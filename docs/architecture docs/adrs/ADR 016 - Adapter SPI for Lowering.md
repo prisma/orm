@@ -79,7 +79,7 @@ When the contract does not require a capability a traversal needs, the query cli
 
 ## Stability guarantees
 - Given (adapter version, the contract's required capabilities, storage hash, AST), the output (sql, params) is stable
-- A change to emitted SQL follows the versioning policy below: one that changes what a query does or returns is breaking, while the SQL text alone may change in any release. For example, quoting an identifier that was not quoted before changes the text and the `sqlFingerprint`, but not the result, so it may ship in a minor release
+- A change to emitted SQL follows the versioning policy below: one that changes what a query does or returns is breaking, while the SQL text alone may change in any release. For example, quoting a lower-case identifier that was not quoted before, or renaming an internal alias, changes the text and the `sqlFingerprint`, but not the result, so it may ship in a minor release
 
 ## Golden SQL testing obligations
 - Each adapter ships a corpus of golden tests mapping representative ASTs to expected SQL and params
