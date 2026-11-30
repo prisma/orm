@@ -349,7 +349,7 @@ describe('all publish shells packed and installed together', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('declares a value star export only where its built module makes the same star export', () => {
+  it('declares a star export as a value exactly where its built module makes the same star export', () => {
     const starExports = (source: string) =>
       Array.from(
         source.matchAll(/^export (type )?\* (?:as \S+ )?from (["'])([^"']+)\2;?$/gm),
@@ -372,12 +372,11 @@ describe('all publish shells packed and installed together', () => {
           ),
         );
         for (const star of starExports(readFileSync(join(distDir, file), 'utf8'))) {
-          if (star.typeOnly) {
-            typeStars++;
-            continue;
+          if (star.typeOnly) typeStars++;
+          else valueStars++;
+          if (star.typeOnly === built.has(star.source)) {
+            offenders.push(`${name}/dist/${file}: ${star.typeOnly ? 'type ' : ''}${star.source}`);
           }
-          valueStars++;
-          if (!built.has(star.source)) offenders.push(`${name}/dist/${file}: ${star.source}`);
         }
       }
     }
