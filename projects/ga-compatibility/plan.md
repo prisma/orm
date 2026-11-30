@@ -43,18 +43,22 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 
 **Progress:** ✅ done · 🟡 code done, waiting on review · 🔄 in progress · ⏳ not started · ❓ needs a decision from Will. The count is pull requests or slices done of those planned.
 
-| # | Progress | Project | Session | Status | Next | Waits for next ORM release |
-| --- | --- | --- | --- | --- | --- | --- |
-| 2 | 🔄 3/4 | Stored files and records | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Fixed inputs added to the existing parser tests, in the close-out pull request, after prisma/orm#31263 merges | No |
-| 3 | 🔄 2/3 | Reduce exports | gilderoy-93 | Database packages' paths merged (prisma/orm#31256) | Platform packages' exports | No |
-| 4 | ✅ 2/2 | API check in CI | none | Both checks are required on `main` | Follow-ups after GA, below | No |
-| 5 | 🔄 2/5 | Additions that break | niamh-86 | prisma/orm#31257 and #31259 back to drafts for a code review of their last commits | Sets on types that are not exported | No |
-| 6 | 🔄 7/8 | Versions, levels, dependencies | keithrichards-58 | Everything before the release merged | create-prisma lists the platform packages (TML-3956) | Yes: create-prisma needs a release that contains prisma/orm#31204 |
-| 7 | 🔄 0/2 | Prisma's own tables | laozi-26 | prisma/orm#31242 folded into #31234, which merges both as one | Extension schema choice (GA plan, stream 6 row 18) | No |
-| 12 | 🔄 | Published policy | horace-65 | Prisma ORM page live (prisma/web#8959); prisma/orm#31267 points `docs/oss/versioning.md` at it | Review #31267; Will decides on the `prisma` tool and Composer | No |
-| 13 | 🔄 | The `prisma` tool's interface | cli-work | Design being written, nothing open | Design discussion with Will | No |
+| # | Progress | Project | GA | Session | Status | Next | Waits for next ORM release |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 | 🔄 3/4 | Stored files and records | Must | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Fixed inputs added to the existing parser tests, in the close-out pull request, after prisma/orm#31263 merges | No |
+| 3 | 🔄 2/3 | Reduce exports | Must | gilderoy-93 | Database packages' paths merged (prisma/orm#31256) | Platform packages' exports | No |
+| 4 | ✅ 2/2 | API check in CI | Must | none | Both checks are required on `main` | Follow-ups after GA, below | No |
+| 5 | 🔄 2/5 | Additions that break | Must | niamh-86 | prisma/orm#31257 and #31259 back to drafts for a code review of their last commits | Sets on types that are not exported | No |
+| 6 | 🔄 7/8 | Versions, levels, dependencies | Must | keithrichards-58 | Everything before the release merged | create-prisma lists the platform packages (TML-3956) | Yes: create-prisma needs a release that contains prisma/orm#31204 |
+| 7 | 🔄 0/2 | Prisma's own tables | Must | laozi-26 | prisma/orm#31242 folded into #31234, which merges both as one | Extension schema choice (GA plan, stream 6 row 18) | No |
+| 8 | ⏳ | Promised behaviour in reference docs shipped in each package | Later | none | Not started; placed after GA | Choose which packages ship reference docs, and what counts as promised | No |
+| 9 | ⏳ | Each pull request classifies its behaviour changes for the release notes | Aim | none | Not started; wanted at GA, may ship just after | Design how a pull request names its class and how release notes group by it | No |
+| 10 | ⏳ | A deterministic upgrade tool, not a guide | Later | none | Not started; notes from prisma/orm#31263 on the error advice it should replace | Design the tool, starting from the two existing upgrade scripts | No |
+| 11 | ⏳ | Supported Node.js, TypeScript and database versions follow each maker's lifetime, tested in CI | Later | none | Not started; no notes yet | List each maker's support lifetime for Node.js, TypeScript and each database | No |
+| 12 | 🔄 | Published policy | Must | horace-65 | Shared policy at /docs/versioning-and-support (prisma/web#8962); prisma/orm#31267, auto-merge on, points `docs/oss/versioning.md` at it | Merge #31267 | No |
+| 13 | 🔄 | The `prisma` tool's interface | Must | cli-work | Design being written, nothing open | Design discussion with Will | No |
 
-Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved but left the merge queue on conflicts with #31256 and #31258, which heathcliff-78 is resolving. The next release candidate waits for #31263 and #31234.
+Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved but is first in the merge queue. The next release candidate waits for #31263 and #31234.
 
 ## Projects that GA requires
 
