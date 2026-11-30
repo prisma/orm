@@ -284,9 +284,39 @@ describe('planVariantRowRewrites', () => {
       kind: 'statementRefused',
       summary:
         'Cannot rename variant "Bug" to "Defect": "Defect" is not a variant, and the rows of "Bug" in its base table "tasks" would keep value "bug" in column "type", which no variant then has',
-      why: 'A rename keeps the rows where they are, and a model that is not a variant has no rows in "tasks". To let the data of "Bug" go, pass --delete Bug instead. To keep it, first add "Defect" in a table of its own and copy the data of "Bug" into it, then remove "Bug" with --delete Bug.',
+      why: 'A rename keeps the rows where they are, and a model that is not a variant has no rows in "tasks". To let the data of "Bug" go, pass --delete Bug instead. To keep it, make the change in three plans with migration plan. First add "Defect" in a table that no model uses, and copy the data of "Bug" into it in a dataTransform of that plan\'s migration.ts. Then remove "Bug" with --delete Bug. Then give "Defect" table "bugs" again with @@map, which is planned as a rename of its table.',
       refusedStatement: rename,
     });
+  });
+
+  it('refuses a rename of a variant to a model in a table the origin does not have, with a route in two plans', () => {
+    const destination = tasks({ epic: 'Epic' });
+    const defect: ContractModelBase = {
+      fields: { id: { nullable: false, type: text } },
+      relations: {},
+      storage: { table: 'defects', namespaceId: 'app', fields: { id: { column: 'id' } } },
+    };
+    const result = planVariantRowRewrites({
+      statements: [
+        { kind: 'rename', entity: 'model', from: bug, to: { namespaceId: app, model: 'Defect' } },
+      ],
+      fromContract: tasks({ bug: 'Bug', epic: 'Epic' }),
+      contract: {
+        ...destination,
+        domain: {
+          namespaces: {
+            app: {
+              ...destination.domain.namespaces['app'],
+              models: { ...destination.domain.namespaces['app']?.models, Defect: defect },
+            },
+          },
+        },
+      },
+      tables: allTables,
+    });
+    expect(result.ok ? undefined : result.failure.why).toBe(
+      'A rename keeps the rows where they are, and a model that is not a variant has no rows in "tasks". To let the data of "Bug" go, pass --delete Bug instead. To keep it, make the change in two plans with migration plan. First add "Defect", and copy the data of "Bug" into it in a dataTransform of that plan\'s migration.ts. Then remove "Bug" with --delete Bug.',
+    );
   });
 
   it('plans nothing without an origin contract', () => {

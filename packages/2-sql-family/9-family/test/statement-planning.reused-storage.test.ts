@@ -94,6 +94,45 @@ describe('planStatements, a new field stored in the column of a field the change
     ).toEqual([]);
   });
 
+  it.each([
+    [
+      'from the base model to a variant',
+      { Task: { note: 'note' }, Bug: {} },
+      { Task: {}, Bug: { note: 'note' } },
+    ],
+    [
+      'from a variant to the base model',
+      { Task: {}, Bug: { note: 'note' } },
+      { Task: { note: 'note' }, Bug: {} },
+    ],
+    [
+      'between two variants',
+      { Task: {}, Bug: { note: 'note' }, Epic: {} },
+      { Task: {}, Bug: {}, Epic: { note: 'note' } },
+    ],
+  ])('keeps the column of a field moved %s of the same table', (_, from, to) => {
+    const tasks = (fields: Record<string, Record<string, string>>) =>
+      contractOf(
+        Object.fromEntries(
+          Object.entries(fields).map(([name, own]) => [
+            name,
+            name === 'Task'
+              ? { table: 'tasks', fields: { id: 'id', type: 'type', ...own } }
+              : { table: 'tasks', base: 'Task', fields: { id: 'id', ...own } },
+          ]),
+        ),
+      );
+    expect(
+      planned(
+        plan(
+          tasks(from),
+          tasks(to),
+          fakeTarget(['app.tasks'], { 'app.tasks': ['id', 'type', 'note'] }),
+        ),
+      ).calls,
+    ).toEqual([]);
+  });
+
   it('refuses the drop when the command does not plan destructive operations', () => {
     expect(
       rejection(
@@ -103,8 +142,74 @@ describe('planStatements, a new field stored in the column of a field the change
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."n": the plan does not allow "destructive" operations',
-      why: 'Field "app.User.nick" is removed while a new field is stored in column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. Make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+      why: 'Field "app.User.nick" is removed while a new field is stored in column "n", and dropping the column produces a "destructive" operation, which this command does not plan: it plans only "additive", "widening" operations. To keep the values of the column under the new field, pass --rename User.nick:User.alias, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
     });
+  });
+});
+
+describe('planStatements, a new field stored in a key column of a field the change removes', () => {
+  const route =
+    'To give the new field values of its own instead, make the change in three plans. First add the new field in a column of its own, and make it what the key needed, setting the values of every row that refers to the column in a dataTransform of that plan\'s migration.ts. Then remove field "User.id". Then give the new field column "id" with @map, which is planned as a rename.';
+
+  it('refuses the drop of a primary key column, and names the rename that keeps its values', () => {
+    expect(
+      rejection(
+        plan(
+          contractOf({ User: { table: 'users', fields: { id: 'id' }, primaryKey: ['id'] } }),
+          contractOf({ User: { table: 'users', fields: { userId: 'id' }, primaryKey: ['id'] } }),
+          fakeTarget(['app.users'], { 'app.users': ['id'] }),
+        ),
+      ),
+    ).toMatchObject({
+      summary: 'Cannot drop column "users"."id": it is the primary key of table "users"',
+      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route.replace('what the key needed', 'the primary key')}`,
+      location: { namespaceId: 'app', entityKind: 'table', entityName: 'users', column: 'id' },
+    });
+  });
+
+  it('refuses the drop of a column a foreign key of another table references', () => {
+    expect(
+      rejection(
+        plan(
+          contractOf({
+            User: { table: 'users', fields: { id: 'id' } },
+            Post: {
+              table: 'posts',
+              fields: { authorId: 'author_id' },
+              foreignKeys: [{ columns: ['author_id'], table: 'users', references: ['id'] }],
+            },
+          }),
+          contractOf({
+            User: { table: 'users', fields: { userId: 'id' } },
+            Post: {
+              table: 'posts',
+              fields: { authorId: 'author_id' },
+              foreignKeys: [{ columns: ['author_id'], table: 'users', references: ['id'] }],
+            },
+          }),
+          fakeTarget(['app.users', 'app.posts'], {
+            'app.users': ['id'],
+            'app.posts': ['author_id'],
+          }),
+        ),
+      ),
+    ).toMatchObject({
+      summary: 'Cannot drop column "users"."id": the foreign key of table "posts" references it',
+      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route.replace('what the key needed', 'the column the foreign key of table "posts" references')}`,
+    });
+  });
+
+  it('plans nothing for the column when a rename statement pairs the two fields', () => {
+    expect(
+      planned(
+        plan(
+          contractOf({ User: { table: 'users', fields: { id: 'id' }, primaryKey: ['id'] } }),
+          contractOf({ User: { table: 'users', fields: { userId: 'id' }, primaryKey: ['id'] } }),
+          fakeTarget(['app.users'], { 'app.users': ['id'] }),
+          [renameField('User', 'id', 'userId')],
+        ),
+      ).calls,
+    ).toEqual([]);
   });
 });
 
@@ -241,7 +346,7 @@ describe('planStoredRewrites, a removed model whose table a new model keeps', ()
       kind: 'unsupportedOperation',
       summary:
         'Cannot delete the rows of model "app.Account": the plan does not allow "destructive" operations',
-      why: 'Model "app.Account" is removed, and new model "app.Person" is stored in its table "accounts", so the plan deletes its rows first, which is a "destructive" operation, and this command plans only "additive", "widening" operations. Make the change with a command that allows "destructive" operations, such as db update or migration plan.',
+      why: 'Model "app.Account" is removed, and new model "app.Person" is stored in its table "accounts", so the plan deletes its rows first, which is a "destructive" operation, and this command plans only "additive", "widening" operations. To keep its rows under the new model, pass --rename Account:Person, which needs no "destructive" operation. To let them go, make the change with a command that allows "destructive" operations, such as db update or migration plan.',
       refusedOperationClass: 'destructive',
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'accounts' },
     });

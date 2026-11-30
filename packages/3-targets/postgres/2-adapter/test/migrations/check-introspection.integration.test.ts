@@ -76,6 +76,27 @@ describe('check-constraint introspection', { concurrent: false }, () => {
     ]);
   });
 
+  it('depends on only the columns each predicate names', { timeout: testTimeout }, async () => {
+    await driver!.query(
+      `CREATE TABLE t (
+           id int,
+           price numeric,
+           a int,
+           b text,
+           CONSTRAINT t_price_positive CHECK (price > 0),
+           CONSTRAINT t_a_and_b CHECK (a > 0 AND b <> '')
+         )`,
+    );
+
+    const checks = await checksFor('t');
+
+    expect(
+      Object.fromEntries(
+        checks.map((c) => [c.name, (c.dependsOn ?? []).map((ref) => ref.at(-1)?.id)]),
+      ),
+    ).toEqual({ t_a_and_b: ['column:a', 'column:b'], t_price_positive: ['column:price'] });
+  });
+
   it('claims wire naming for a wire-shaped constraint name', { timeout: testTimeout }, async () => {
     await driver!.query(
       `CREATE TABLE t (

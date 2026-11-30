@@ -27,7 +27,7 @@ import {
   sqlModelStorage,
   tableControlPolicy,
 } from './model-storage';
-import { capitalized, fieldsText, modelsText } from './plan-text';
+import { capitalized, fieldsText, joinedList, modelsText } from './plan-text';
 import {
   type ColumnRename,
   type ColumnRenameMismatch,
@@ -129,11 +129,11 @@ export interface SingleOperationCall {
 }
 
 /**
- * A call that lowers to its own operation, then each companion's, in that order: a table or column
- * rename, whether a statement plans it or a hand-written migration calls it. A table move and a
- * column drop have none.
+ * A call the statement planner emits: a table or column rename, a table move or a column drop. It
+ * lowers to its own operation, then each companion's, in that order; a rename's companions rename
+ * what the database names after the table or column.
  */
-export interface CallWithCompanions extends SingleOperationCall {
+export interface StatementPlanningCall extends SingleOperationCall {
   readonly companions?: readonly SingleOperationCall[];
 }
 
@@ -172,7 +172,7 @@ export interface TableRenameByHand {
 }
 
 /** What a target with several namespaces supplies for namespace renames and model moves. */
-export interface NamespaceStatementTarget<TCall extends CallWithCompanions> {
+export interface NamespaceStatementTarget<TCall extends StatementPlanningCall> {
   /**
    * The calls a table moving into `namespaceId` needs first, such as creating the namespace: none
    * when the working schema has it.
@@ -187,7 +187,7 @@ export interface NamespaceStatementTarget<TCall extends CallWithCompanions> {
 }
 
 /** What a target supplies for planning statements against its working schema. */
-export interface StatementPlanningTarget<TCall extends CallWithCompanions> {
+export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
   /** The tables of the working schema as earlier statements have left it. */
   tables(): SchemaTables;
   /** The call that renames a table, with its companions, computed against the working schema. */
@@ -205,7 +205,7 @@ export interface StatementPlanningTarget<TCall extends CallWithCompanions> {
   apply(call: TCall): void;
 }
 
-function operationsOf(call: CallWithCompanions): readonly SingleOperationCall[] {
+function operationsOf(call: StatementPlanningCall): readonly SingleOperationCall[] {
   return [call, ...(call.companions ?? [])];
 }
 
@@ -246,7 +246,7 @@ function plannedAt(operationIndexes: readonly number[]): StatementOperations {
   return { kind: 'planned', operationIndexes };
 }
 
-export interface PlannedStatements<TCall extends CallWithCompanions> {
+export interface PlannedStatements<TCall extends StatementPlanningCall> {
   /**
    * The calls, which a target puts first in its plan: each planned statement's `operationIndexes`
    * count from the first operation of the first call.
@@ -406,7 +406,7 @@ function planned(
   return operationIndexes.ok ? ok(plannedAt(operationIndexes.value)) : operationIndexes;
 }
 
-class StatementPlanner<TCall extends CallWithCompanions> {
+class StatementPlanner<TCall extends StatementPlanningCall> {
   readonly #fromContract: Contract<SqlStorage>;
   readonly #contract: Contract<SqlStorage>;
   readonly #policy: MigrationOperationPolicy;
@@ -482,6 +482,9 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       return ok([]);
     }
     const location = { namespaceId: current.namespaceId, table: current.table, column };
+    const rename = `--rename ${fieldStatementText(this.#fromContract, reused.keptBy.from)}:${fieldStatementText(this.#contract, reused.keptBy.to)}`;
+    const keyed = keyedColumnRefused(this.#fromContract, this.#contract, reused, location, rename);
+    if (keyed !== undefined) return notOk(keyed);
     return this.#emit(
       {
         statement: undefined,
@@ -491,6 +494,8 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       location,
       this.#target.dropColumnCall(location),
       'dropping the column',
+      (refused) =>
+        `To keep the values of the column under the new field, pass ${rename}, which needs no "${refused}" operation. To let them go, make`,
     );
   }
 
@@ -633,6 +638,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
     location: ConflictLocation | undefined,
     call: TCall,
     action = 'the rename',
+    instead: (refused: MigrationOperationClass) => string = () => 'Make',
   ): Result<readonly number[], SqlPlannerConflict> {
     const refused = operationsOf(call)
       .map((operation) => operation.operationClass)
@@ -644,7 +650,7 @@ class StatementPlanner<TCall extends CallWithCompanions> {
           source.statement,
           `${label}: the plan does not allow "${refused}" operations`,
           source.statement === undefined
-            ? `${capitalized(source.change)}, and ${action} produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. Make the change with a command that allows "${refused}" operations, such as db update or migration plan.`
+            ? `${capitalized(source.change)}, and ${action} produces a "${refused}" operation, which this command does not plan: it plans only ${allowed} operations. ${instead(refused)} the change with a command that allows "${refused}" operations, such as db update or migration plan.`
             : `The rename produces a "${refused}" operation, and this command plans only ${allowed} operations. Leave out this statement, or make the change with a command that allows "${refused}" operations, such as migration plan.`,
           location,
           refused,
@@ -963,7 +969,64 @@ class StatementPlanner<TCall extends CallWithCompanions> {
  * The first rename that cannot be planned fails the whole plan; its conflict carries the statement
  * that asks for it, if one does.
  */
-export function planStatements<TCall extends CallWithCompanions>(input: {
+/**
+ * Refuses to drop a reused column that is its table's primary key, or that a foreign key of another
+ * table references: the new field's column could not be given values that the existing rows, or
+ * the rows that refer to them, can keep.
+ */
+function keyedColumnRefused(
+  fromContract: Contract<SqlStorage>,
+  contract: Contract<SqlStorage>,
+  reused: ReusedColumn,
+  location: ConflictLocation & { readonly column: string },
+  rename: string,
+): SqlPlannerConflict | undefined {
+  const { namespaceId, table } = reused.origin;
+  const tables = fromContract.storage.namespaces[namespaceId]?.entries.table ?? {};
+  const primaryKey = tables[table]?.primaryKey?.columns.includes(reused.column) === true;
+  const referencing = Object.entries(tables).flatMap(([name, other]) =>
+    other.foreignKeys.some(
+      (foreignKey) =>
+        foreignKey.target.namespaceId === namespaceId &&
+        foreignKey.target.tableName === table &&
+        foreignKey.target.columns.includes(reused.column),
+    )
+      ? [name]
+      : [],
+  );
+  if (!primaryKey && referencing.length === 0) return undefined;
+  const foreignKeys = `the foreign ${referencing.length === 1 ? 'key' : 'keys'} of ${referencing.length === 1 ? 'table' : 'tables'} ${joinedList(referencing.map((name) => `"${name}"`))}`;
+  const roles = [
+    ...(primaryKey ? [`it is the primary key of table "${table}"`] : []),
+    ...(referencing.length === 0
+      ? []
+      : [`${foreignKeys} ${referencing.length === 1 ? 'references' : 'reference'} it`]),
+  ];
+  const lost = [
+    ...(primaryKey ? ['which a primary key cannot have for rows that already exist'] : []),
+    ...(referencing.length === 0
+      ? []
+      : [
+          `which the rows of ${joinedList(referencing.map((name) => `table "${name}"`))} would no longer find`,
+        ]),
+  ];
+  const needed = [
+    ...(primaryKey ? ['the primary key'] : []),
+    ...(referencing.length === 0
+      ? []
+      : [`the column ${foreignKeys} ${referencing.length === 1 ? 'references' : 'reference'}`]),
+  ];
+  const from = fieldStatementText(fromContract, reused.keptBy.from);
+  const to = fieldStatementText(contract, reused.keptBy.to);
+  return renameRefused(
+    undefined,
+    `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
+    `Field "${from}" is removed while new field "${to}" is stored in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field, ${lost.join(', and ')}. To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, make the change in three plans. First add the new field in a column of its own, and make it ${needed.join(' and ')}, setting the values of every row that refers to the column in a dataTransform of that plan's migration.ts. Then remove field "${from}". Then give the new field column "${reused.column}" with @map, which is planned as a rename.`,
+    location,
+  );
+}
+
+export function planStatements<TCall extends StatementPlanningCall>(input: {
   readonly statements: readonly ResolvedRenameStatement[];
   readonly fromContract: Contract<SqlStorage> | null;
   readonly contract: Contract<SqlStorage>;

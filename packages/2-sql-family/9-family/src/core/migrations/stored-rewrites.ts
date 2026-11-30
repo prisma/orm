@@ -1,11 +1,12 @@
 import type { Contract } from '@internal/contract/types';
 import type { TypeLookups } from '@internal/framework-components/codec';
-import type {
-  MigrationOperationPolicy,
-  ModelCoordinate,
-  OpFactoryCall,
-  ResolvedMigrationStatement,
-  ValueObjectFieldCoordinate,
+import {
+  type MigrationOperationPolicy,
+  type ModelCoordinate,
+  modelStatementText,
+  type OpFactoryCall,
+  type ResolvedMigrationStatement,
+  type ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
@@ -68,18 +69,47 @@ export interface PlannedStoredRewrites<TCall extends OpFactoryCall> {
   readonly removedVariants: readonly ModelCoordinate[];
 }
 
+/**
+ * The rename that keeps a reused table's rows, when one can: to the only new model stored in the
+ * table, which must be a variant of the same base model when the removed one is a variant.
+ */
+function keepingRename(
+  fromContract: Contract<SqlStorage>,
+  contract: Contract<SqlStorage>,
+  reused: ReusedTable,
+  stored: readonly ModelCoordinate[],
+): string | undefined {
+  const [only] = stored;
+  if (only === undefined || stored.length > 1) return undefined;
+  const base = (contract: Contract<SqlStorage>, model: ModelCoordinate) =>
+    contract.domain.namespaces[model.namespaceId]?.models[model.model]?.base;
+  const from = base(fromContract, reused.model);
+  const to = base(contract, only);
+  if (from?.namespace !== to?.namespace || from?.model !== to?.model) return undefined;
+  return `--rename ${modelStatementText(fromContract, reused.model)}:${modelStatementText(contract, only)}`;
+}
+
 function reusedTableRefused(
   reused: ReusedTable,
   call: OpFactoryCall,
   storageRenames: StorageRenames,
   policy: MigrationOperationPolicy,
+  contracts: {
+    readonly fromContract: Contract<SqlStorage>;
+    readonly contract: Contract<SqlStorage>;
+  },
 ): SqlPlannerConflict {
   const allowed = policy.allowedOperationClasses.map((c) => `"${c}"`).join(', ');
   const stored = storageRenames.destinationModelsIn(reused);
+  const rename = keepingRename(contracts.fromContract, contracts.contract, reused, stored);
+  const instead =
+    rename === undefined
+      ? 'Make'
+      : `To keep its rows under the new model, pass ${rename}, which needs no "${call.operationClass}" operation. To let them go, make`;
   return {
     kind: 'unsupportedOperation',
     summary: `Cannot delete the rows of ${modelsText([reused.model])}: the plan does not allow "${call.operationClass}" operations`,
-    why: `${capitalized(modelsText([reused.model]))} is removed, and new ${modelsText(stored)} ${stored.length === 1 ? 'is' : 'are'} stored in its table "${reused.table}", so the plan deletes its rows first, which is a "${call.operationClass}" operation, and this command plans only ${allowed} operations. Make the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
+    why: `${capitalized(modelsText([reused.model]))} is removed, and new ${modelsText(stored)} ${stored.length === 1 ? 'is' : 'are'} stored in its table "${reused.table}", so the plan deletes its rows first, which is a "${call.operationClass}" operation, and this command plans only ${allowed} operations. ${instead} the change with a command that allows "${call.operationClass}" operations, such as db update or migration plan.`,
     refusedOperationClass: call.operationClass,
     location: { namespaceId: reused.namespaceId, entityKind: 'table', entityName: reused.table },
   };
@@ -132,12 +162,18 @@ export function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends
   const reusedTableCalls = new Map<TCall, ReusedTable>();
   const { storageRenames } = input;
   for (const reused of storageRenames?.reusedTables() ?? []) {
-    if (storageRenames === undefined || !tables.hasTable(reused.namespaceId, reused.table)) {
+    if (
+      storageRenames === undefined ||
+      fromContract === null ||
+      !tables.hasTable(reused.namespaceId, reused.table)
+    ) {
       continue;
     }
     const call = input.calls.reusedTableCall(reused);
     if (!input.policy.allowedOperationClasses.includes(call.operationClass)) {
-      return notOk(reusedTableRefused(reused, call, storageRenames, input.policy));
+      return notOk(
+        reusedTableRefused(reused, call, storageRenames, input.policy, { fromContract, contract }),
+      );
     }
     reusedTableCalls.set(call, reused);
   }

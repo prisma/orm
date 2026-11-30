@@ -1207,11 +1207,18 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       table_name: string;
       constraint_name: string;
       check_expression: string;
+      column_names: unknown;
     }>(
       `SELECT
            cl.relname AS table_name,
            c.conname AS constraint_name,
-           pg_get_expr(c.conbin, c.conrelid) AS check_expression
+           pg_get_expr(c.conbin, c.conrelid) AS check_expression,
+           ARRAY(
+             SELECT a.attname::text
+               FROM pg_catalog.pg_attribute a
+              WHERE a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+              ORDER BY a.attnum
+           ) AS column_names
          FROM pg_catalog.pg_constraint c
          JOIN pg_catalog.pg_class cl ON cl.oid = c.conrelid
          JOIN pg_catalog.pg_namespace ns ON ns.oid = cl.relnamespace
@@ -1469,11 +1476,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         (checkRow) => ({
           naming: namingOfLiveName(checkRow.constraint_name),
           expression: checkRow.check_expression,
-          // Every column of the table — the predicate is opaque, so which
-          // columns it constrains is unknowable here. Postgres drops a check
-          // along with any column it covers, so the check must be torn down
-          // first.
-          dependsOn: postgresColumnDependsOn(schema, tableName, Object.keys(columns)),
+          // `conkey`: the columns the predicate names, whose drop drops the check.
+          dependsOn: postgresColumnDependsOn(
+            schema,
+            tableName,
+            parsePgNameArray(checkRow.column_names),
+          ),
         }),
       );
 

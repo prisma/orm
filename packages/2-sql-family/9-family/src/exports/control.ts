@@ -151,7 +151,6 @@ export {
 } from '../core/migrations/sql-text-sources';
 export { sqlTypeLookupsOf } from '../core/migrations/sql-type-lookups';
 export type {
-  CallWithCompanions,
   ColumnOnOneSide,
   FieldStatementColumns,
   FieldStorageEffect,
@@ -166,6 +165,7 @@ export type {
   StatementColumn,
   StatementOperations,
   StatementOwnership,
+  StatementPlanningCall,
   StatementPlanningTarget,
   TableMove,
   TableRenameByHand,

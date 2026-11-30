@@ -466,7 +466,7 @@ export async function removedVariantTableJourney(
       'Cannot rename variant "Bug" to "Defect": "Defect" is not a variant, and the rows of "Bug" in its base table "task" would keep value "bug" in column "type", which no variant then has',
     ]);
     expect(flagsOf(error), 'V1.04: the routes').toEqual([
-      'A rename keeps the rows where they are, and a model that is not a variant has no rows in "task". To let the data of "Bug" go, pass --delete Bug instead. To keep it, first add "Defect" in a table of its own and copy the data of "Bug" into it, then remove "Bug" with --delete Bug.',
+      'A rename keeps the rows where they are, and a model that is not a variant has no rows in "task". To let the data of "Bug" go, pass --delete Bug instead. To keep it, make the change in three plans with migration plan. First add "Defect" in a table that no model uses, and copy the data of "Bug" into it in a dataTransform of that plan\'s migration.ts. Then remove "Bug" with --delete Bug. Then give "Defect" table "bug" again with @@map, which is planned as a rename of its table.',
     ]);
     expect(await stored(), 'V1.05: the rows are unchanged').toEqual([
       [
@@ -534,4 +534,92 @@ export async function reusedTableWithDbFlagJourney(
     'M4.04: a second run asks nothing',
   ).toEqual([]);
   expect(await accounts(journey), 'M4.05: the rows read as Person').toEqual(ACCOUNT_ROWS);
+}
+
+const keyColumnContract = (field: string, referenced: string) => `// use prisma-8
+
+model User {
+  ${field}
+  name  String
+  posts Post[]
+  @@map("users")
+}
+
+model Post {
+  id       Int  @id
+  authorId Int  @map("author_id")
+  author   User @relation(fields: [authorId], references: [${referenced}])
+  @@map("posts")
+}
+`;
+
+/**
+ * Field `User.id`, the primary key that `Post` references, removed and `User.userId` added in its
+ * column: the plan refuses to drop the column, so no question offers `--delete`, and names the
+ * rename, which keeps the values and the references.
+ */
+export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promise<void> {
+  await start(
+    journey,
+    keyColumnContract('id     Int @id', 'id'),
+    `INSERT INTO "users" (id, name) VALUES (1, 'ada'); INSERT INTO "posts" (id, author_id) VALUES (10, 1)`,
+    'K1.01',
+  );
+  await emit(journey, keyColumnContract('userId Int @id @map("id")', 'userId'), 'K1.02');
+  const error = await refusal(journey, [], 'K1.03');
+  expect([error.code, error.why, flagsOf(error)], 'K1.03: the drop is refused').toEqual([
+    'MIGRATION.PLANNING_FAILED',
+    'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
+    [
+      'Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist, and which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, make the change in three plans. First add the new field in a column of its own, and make it the primary key and the column the foreign key of table "posts" references, setting the values of every row that refers to the column in a dataTransform of that plan\'s migration.ts. Then remove field "User.id". Then give the new field column "id" with @map, which is planned as a rename.',
+    ],
+  ]);
+  expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);
+  expect(
+    [
+      await rows(journey, 'SELECT id, name FROM "users" ORDER BY id'),
+      await rows(journey, 'SELECT id, author_id FROM "posts" ORDER BY id'),
+    ],
+    'K1.05: the values and the references are kept',
+  ).toEqual([[{ id: 1, name: 'ada' }], [{ id: 10, author_id: 1 }]]);
+  await expectSettled(journey, 'K1.06');
+}
+
+const checkedFieldContract = (field: string) => `// use prisma-8
+
+enum Status {
+  @@type("pg/text@1")
+  OPEN = "open"
+  DONE = "done"
+}
+
+model User {
+  id     Int     @id
+  ${field} String? @map("n")
+  status Status
+  @@map("users")
+}
+`;
+
+/**
+ * Field `User.nick` removed and `User.alias` added in its column, in a table whose `status` column
+ * has a check: `--delete` drops and adds only the column, and leaves the check of `status` as the
+ * database has it.
+ */
+export async function reusedColumnBesideCheckJourney(journey: StoredNameJourney): Promise<void> {
+  await start(
+    journey,
+    checkedFieldContract('nick '),
+    `INSERT INTO "users" (id, n, status) VALUES (1, 'ada', 'open')`,
+    'C1.01',
+  );
+  await emit(journey, checkedFieldContract('alias'), 'C1.02');
+  expect(await planAndApply(journey, ['--delete', 'User.nick'], 'C1.03')).toEqual([
+    { label: 'Drop column "n" from "users"', operationClass: 'destructive' },
+    { label: 'Add column "n" to "users"', operationClass: 'additive' },
+  ]);
+  expect(await rows(journey, 'SELECT id, n, status FROM "users" ORDER BY id')).toEqual([
+    { id: 1, n: null, status: 'open' },
+  ]);
+  await expectSettled(journey, 'C1.04');
 }

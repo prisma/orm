@@ -17,6 +17,7 @@ import {
   modelsStoring,
   modelTable,
   type SameName,
+  sameModel,
   sameTable,
   sqlModelStorage,
   tableControlPolicy,
@@ -83,6 +84,8 @@ export interface ReusedColumn {
   readonly destination: ModelTable;
   readonly column: string;
   readonly fields: readonly FieldCoordinate[];
+  /** The rename that keeps the column's values: a removed field, and a new field of the same model stored in the column. */
+  readonly keptBy: { readonly from: FieldCoordinate; readonly to: FieldCoordinate };
 }
 
 /**
@@ -478,8 +481,9 @@ export class StorageRenames {
   }
 
   /**
-   * The columns of paired models whose origin fields nothing pairs, where the destination stores
-   * new fields of the same table and no field that comes from the origin.
+   * The columns of paired models whose origin fields nothing pairs, where the destination stores a
+   * new field of the same model and no field that comes from the origin. A field moved to another
+   * model of the same table keeps its column.
    */
   reusedColumns(): readonly ReusedColumn[] {
     const found = new Map<string, ReusedColumn>();
@@ -500,18 +504,22 @@ export class StorageRenames {
         if (this.#renameFrom({ ...model.from, field }) !== undefined) continue;
         const originFields = this.originFieldsIn(origin, column);
         const destinationFields = fieldsStoring(this.#contract, destination, column, this.sameName);
+        const newField = destinationFields.find((stored) => sameModel(stored, model.to));
         if (
-          destinationFields.length === 0 ||
+          newField === undefined ||
           destinationFields.some((stored) => this.#renameTo(stored) !== undefined) ||
           originFields.some((stored) => this.#renameFrom(stored) !== undefined)
         ) {
           continue;
         }
-        found.set(JSON.stringify([origin.namespaceId, origin.table, column]), {
+        const key = JSON.stringify([origin.namespaceId, origin.table, column]);
+        if (found.has(key)) continue;
+        found.set(key, {
           origin,
           destination,
           column,
           fields: originFields,
+          keptBy: { from: { ...model.from, field }, to: newField },
         });
       }
     }

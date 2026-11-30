@@ -11,7 +11,9 @@ import {
   identicalSwapJourney,
   removedVariantTableJourney,
   requiredReusedStoredValueJourney,
+  reusedColumnBesideCheckJourney,
   reusedColumnJourney,
+  reusedKeyColumnJourney,
   reusedReferencedTableJourney,
   reusedStoredValueJourney,
   reusedTableJourney,
@@ -68,6 +70,10 @@ const OTHER_CASES: readonly Case[] = [
     name: 'refuses a swap of identical storage',
     follow: identicalSwapJourney,
   },
+  {
+    name: 'refuses to drop a primary key column another table references, and keeps it with --rename',
+    follow: reusedKeyColumnJourney,
+  },
 ];
 
 withTempDir(({ createTempDir }) => {
@@ -92,6 +98,20 @@ withTempDir(({ createTempDir }) => {
       'names the referencing table in the question, and --delete deletes its rows too',
       async () => {
         await reusedReferencedTableJourney(
+          postgresJourney(db.connectionString, createTempDir, 'db update'),
+        );
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('Reused storage (Postgres) with db update, a column beside a check', () => {
+    const db = useDevDatabase();
+
+    it(
+      'drops and adds only the column with --delete, and plans no check',
+      async () => {
+        await reusedColumnBesideCheckJourney(
           postgresJourney(db.connectionString, createTempDir, 'db update'),
         );
       },

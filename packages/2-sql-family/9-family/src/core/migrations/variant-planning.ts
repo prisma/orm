@@ -15,7 +15,7 @@ import {
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
-import { isSqlModelStorage, tableControlPolicy } from './model-storage';
+import { isSqlModelStorage, sameModel, tableControlPolicy } from './model-storage';
 import type { SchemaTables } from './schema-tables';
 import type { SqlPlannerConflict } from './types';
 
@@ -139,10 +139,6 @@ function cascadingTableOf(
       };
 }
 
-function sameModel(left: ModelCoordinate, right: ModelCoordinate): boolean {
-  return left.namespaceId === right.namespaceId && left.model === right.model;
-}
-
 function originVariants(contract: ContractWithDomain): readonly ModelCoordinate[] {
   return Object.entries(contract.domain.namespaces).flatMap(([namespaceId, namespace]) =>
     Object.entries(namespace.models).flatMap(([model, definition]) =>
@@ -257,10 +253,19 @@ function renamedOutOfBaseRefusal(input: {
     if (renamed === undefined || renamed.base !== undefined || rows === undefined) continue;
     const from = modelStatementText(input.fromContract, variant);
     const to = modelStatementText(input.contract, coordinate);
+    const table = isSqlModelStorage(renamed.storage) ? renamed.storage : undefined;
+    const taken =
+      table !== undefined &&
+      input.fromContract.storage.namespaces[table.namespaceId]?.entries.table?.[table.table] !==
+        undefined;
+    const copy = `copy the data of "${from}" into it in a dataTransform of that plan's migration.ts. Then remove "${from}" with --delete ${from}.`;
+    const route = taken
+      ? `make the change in three plans with migration plan. First add "${to}" in a table that no model uses, and ${copy} Then give "${to}" table "${table.table}" again with @@map, which is planned as a rename of its table.`
+      : `make the change in two plans with migration plan. First add "${to}", and ${copy}`;
     return {
       kind: 'statementRefused',
       summary: `Cannot rename variant "${from}" to "${to}": "${to}" is not a variant, and the rows of "${from}" in its base table "${rows.table}" would keep value "${rows.value}" in column "${rows.column}", which no variant then has`,
-      why: `A rename keeps the rows where they are, and a model that is not a variant has no rows in "${rows.table}". To let the data of "${from}" go, pass --delete ${from} instead. To keep it, first add "${to}" in a table of its own and copy the data of "${from}" into it, then remove "${from}" with --delete ${from}.`,
+      why: `A rename keeps the rows where they are, and a model that is not a variant has no rows in "${rows.table}". To let the data of "${from}" go, pass --delete ${from} instead. To keep it, ${route}`,
       refusedStatement: rename,
     };
   }

@@ -12,6 +12,7 @@ import {
   removedVariantTableJourney,
   requiredReusedStoredValueJourney,
   reusedColumnJourney,
+  reusedKeyColumnJourney,
   reusedStoredValueJourney,
   reusedTableJourney,
   reusedTableWithNewColumnJourney,
@@ -74,6 +75,14 @@ withTempDir(({ createTempDir }) => {
       'plans --rename Role.A:Role.%s when a new member stores the old value of Role.A',
       async (renamedTo) => {
         await roleJourney(sqliteJourney(createTempDir, command), renamedTo, TEXT_TYPE);
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'refuses to drop a primary key column another table references, and keeps it with --rename',
+      async () => {
+        await reusedKeyColumnJourney(sqliteJourney(createTempDir, command));
       },
       timeouts.spinUpPpgDev,
     );
