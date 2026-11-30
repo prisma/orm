@@ -269,7 +269,17 @@ export const PATHS: Readonly<Record<string, Destination>> = {
     },
   },
   '@prisma/orm-family-sql/contract-emitter': { removed: true, to: null },
-  '@prisma/orm-family-sql/contract-psl': { removed: true, to: null },
+  '@prisma/orm-family-sql/contract-psl': {
+    removed: true,
+    to: null,
+    names: {
+      ControlMutationDefaults: '@prisma/orm-framework/components/control',
+      DefaultFunctionLoweringContext: '@prisma/orm-framework/components/control',
+      interpretPslDocumentToSqlContract: null,
+      InterpretPslDocumentToSqlContractInput: null,
+      MutationDefaultGeneratorDescriptor: '@prisma/orm-framework/components/control',
+    },
+  },
   '@prisma/orm-family-sql/contract-psl/attribute-specs': { removed: true, to: null },
   '@prisma/orm-family-sql/contract-psl/default-table-name': { removed: true, to: null },
   '@prisma/orm-family-sql/contract-psl/diagnostics': { removed: true, to: null },
@@ -666,18 +676,18 @@ export const PATHS: Readonly<Record<string, Destination>> = {
     removed: true,
     to: null,
     names: {
-      BinaryExpr: null,
+      BinaryExpr: '@prisma/orm-family-sql/relational-core/ast',
       bitColumn: '@prisma/orm-target-postgres/adapter/column-types',
       boolColumn: '@prisma/orm-target-postgres/adapter/column-types',
       byteaColumn: '@prisma/orm-target-postgres/adapter/column-types',
       charColumn: '@prisma/orm-target-postgres/adapter/column-types',
-      ColumnRef: null,
+      ColumnRef: '@prisma/orm-family-sql/relational-core/ast',
       createPostgresAdapter: '@prisma/orm-target-postgres/adapter/adapter',
       createPostgresBuiltinCodecLookup: '@prisma/orm-target-postgres/adapter/control',
       createPostgresCodecRegistryWithBuiltins: '@prisma/orm-target-postgres/adapter/control',
       dateStringColumn: '@prisma/orm-target-postgres/adapter/column-types',
       dateTemporalColumn: '@prisma/orm-target-postgres/adapter/column-types',
-      Direction: null,
+      Direction: '@prisma/orm-family-sql/relational-core/ast',
       escapeLiteral: '@prisma/orm-target-postgres/target/sql-utils',
       Expr: null,
       float4Column: '@prisma/orm-target-postgres/adapter/column-types',
@@ -690,7 +700,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       jsonbColumn: '@prisma/orm-target-postgres/adapter/column-types',
       numericStringColumn: '@prisma/orm-target-postgres/adapter/column-types',
       OrderClause: null,
-      ParamRef: null,
+      ParamRef: '@prisma/orm-family-sql/relational-core/ast',
       plainJsonColumn: '@prisma/orm-target-postgres/adapter/column-types',
       postgresAdapterCapabilities: '@prisma/orm-target-postgres/adapter/adapter',
       postgresAdapterContractContributions: '@prisma/orm-target-postgres/adapter/adapter',
@@ -704,10 +714,10 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       quoteIdentifier: '@prisma/orm-target-postgres/target/sql-utils',
       rawColumn: '@prisma/orm-target-postgres/adapter/column-types',
       renderLoweredSql: null,
-      SelectAst: null,
+      SelectAst: '@prisma/orm-family-sql/relational-core/ast',
       SqlRuntimeAdapter: '@prisma/orm-target-postgres/adapter/runtime',
-      StorageColumn: null,
-      StorageTable: null,
+      StorageColumn: '@prisma/orm-family-sql/contract/types',
+      StorageTable: '@prisma/orm-family-sql/contract/types',
       textColumn: '@prisma/orm-target-postgres/adapter/column-types',
       timestampInstantColumn: '@prisma/orm-target-postgres/adapter/column-types',
       timestampJsDateColumn: '@prisma/orm-target-postgres/adapter/column-types',
@@ -728,19 +738,19 @@ export const PATHS: Readonly<Record<string, Destination>> = {
     removed: true,
     to: null,
     names: {
-      BinaryExpr: null,
-      ColumnRef: null,
-      Direction: null,
+      BinaryExpr: '@prisma/orm-family-sql/relational-core/ast',
+      ColumnRef: '@prisma/orm-family-sql/relational-core/ast',
+      Direction: '@prisma/orm-family-sql/relational-core/ast',
       Expr: null,
       OrderClause: null,
-      ParamRef: null,
+      ParamRef: '@prisma/orm-family-sql/relational-core/ast',
       PostgresAdapterOptions: null,
       PostgresCodecRegistry: '@prisma/orm-target-postgres/target/codecs',
       PostgresContract: '@prisma/orm-target-postgres/target/types',
       PostgresLoweredStatement: null,
-      SelectAst: null,
-      StorageColumn: null,
-      StorageTable: null,
+      SelectAst: '@prisma/orm-family-sql/relational-core/ast',
+      StorageColumn: '@prisma/orm-family-sql/contract/types',
+      StorageTable: '@prisma/orm-family-sql/contract/types',
     },
   },
   '@prisma/orm-target-postgres/target': {
@@ -1326,7 +1336,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       LIVE_MARKER_REF: null,
       MigrationEdge: null,
       MigrationGraph: null,
-      MigrationMetadata: null,
+      MigrationMetadata: '@prisma/orm-framework/components/control',
       MigrationMetadataDocument: null,
       MigrationRef: null,
       MigrationRefProvenance: null,
@@ -1359,7 +1369,16 @@ export const PATHS: Readonly<Record<string, Destination>> = {
   '@prisma/orm-toolchain/migration-tools/contract-snapshot-store': { removed: true, to: null },
   '@prisma/orm-toolchain/migration-tools/errors': { removed: true, to: null },
   '@prisma/orm-toolchain/migration-tools/graph': { removed: true, to: null },
-  '@prisma/orm-toolchain/migration-tools/metadata': { removed: true, to: null },
+  '@prisma/orm-toolchain/migration-tools/metadata': {
+    removed: true,
+    to: null,
+    names: {
+      MigrationMetadata: '@prisma/orm-framework/components/control',
+      MigrationMetadataDocument: null,
+      parseMigrationMetadataDocument: null,
+      printMigrationMetadataDocument: null,
+    },
+  },
   '@prisma/orm-toolchain/migration-tools/migration-graph': { removed: true, to: null },
   '@prisma/orm-toolchain/migration-tools/ref-resolution': { removed: true, to: null },
 };
@@ -1379,6 +1398,23 @@ export const RENAMED: Readonly<Record<string, string>> = {
 const SAME_MODULE: Readonly<Record<string, string>> = {
   '@prisma/orm-framework/utils/internal-error': '@prisma/orm-framework/utils/invariant-error',
 };
+
+/** Names with no published home that the control client replaces, and how. */
+const CONTROL_CLIENT_HINTS: Readonly<Record<string, string>> = {
+  emit: 'call `createControlClient(…).emit({ contractConfig })` from `@prisma/orm-toolchain/cli/control-api`, which returns `contractJson` and `contractDts`',
+  interpretPslDocumentToSqlContract:
+    'emit through the control client with `prismaContract(…)` from `@prisma/orm-family-sql/contract-psl/provider` as the `contractConfig`',
+  generateContractDts: 'call `renderContractDts({ contract, typesModule })` on the control client',
+  getEmittedArtifactPaths:
+    'read `files` from the result of `executeContractEmit` in `@prisma/orm-toolchain/cli/control-api`',
+};
+
+/** The paths that exported `InternalError` and `isInternalError`. */
+const ERROR_PATHS: ReadonlySet<string> = new Set([
+  '@prisma/orm-framework/utils',
+  '@prisma/orm-framework/utils/internal-error',
+  '@prisma/orm-framework/utils/invariant-error',
+]);
 
 const MARKER = 'isPrismaInternalError';
 const MARKER_RENAMED = 'isPrismaInvariantError';
@@ -1432,6 +1468,8 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
   const renamedBindings = new Map<string, string>();
   const namespaces = new Map<string, string>();
   let importsPrisma = false;
+  /** Whether a Prisma import binds `InternalError` or `isInternalError` in this file, so a check of the old class name means Prisma's error. */
+  let bindsPrismaError = false;
 
   const replace = (node: TS.Node, text: string) =>
     edits.push({ start: node.getStart(file), end: node.getEnd(), text });
@@ -1472,9 +1510,13 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
           );
         } else if (element.propertyName !== undefined) {
           text = `${type}${renamed} as ${local}`;
+          if (imported === 'InternalError' || imported === 'isInternalError')
+            bindsPrismaError = true;
         } else {
           text = `${type}${renamed}`;
           renamedBindings.set(local, renamed);
+          if (imported === 'InternalError' || imported === 'isInternalError')
+            bindsPrismaError = true;
         }
       }
       texts.set(element, text);
@@ -1495,6 +1537,10 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
       return;
     }
     if (lost.length > 0) left.push(`${path}: ${lost.join(', ')}, which no published path exports`);
+    for (const name of lost) {
+      const hint = CONTROL_CLIENT_HINTS[name];
+      if (hint !== undefined) left.push(`${path}: for ${name}, ${hint}`);
+    }
     const quote = quoteOf(literal);
     const type = typeOnly ? ' type' : '';
     const write = (names: readonly string[], target: string, withDefault: boolean) => {
@@ -1545,6 +1591,7 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
     const bindings = clause.namedBindings;
     if (bindings !== undefined && ts.isNamespaceImport(bindings)) {
       namespaces.set(bindings.name.text, literal.text);
+      if (ERROR_PATHS.has(literal.text)) bindsPrismaError = true;
       wholeModule(literal, 'a namespace import');
       return;
     }
@@ -1607,7 +1654,13 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
     }
     if (method !== undefined && MOCKS.has(method)) {
       importsPrisma = true;
-      if (PATHS[path] === undefined) return;
+      if (PATHS[path] === undefined) {
+        if (second !== undefined && RENAMED_EXPORTERS.has(path))
+          left.push(
+            `${path}: a mock with a factory of a path whose names are renamed; rename what its factory returns, as the guide's table says`,
+          );
+        return;
+      }
       const same = SAME_MODULE[path];
       if (same !== undefined && second === undefined) {
         retarget(first, same);
@@ -1682,6 +1735,14 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
       }
     }
     if (
+      ts.isCaseClause(node) &&
+      ts.isStringLiteral(node.expression) &&
+      node.expression.text === OLD_CLASS_NAME &&
+      ts.isPropertyAccessExpression(node.parent.parent.expression) &&
+      node.parent.parent.expression.name.text === 'name'
+    )
+      nameChecks.push(node.expression);
+    if (
       (ts.isStringLiteral(node) && node.text === MARKER) ||
       (ts.isIdentifier(node) && node.text === MARKER)
     )
@@ -1704,8 +1765,12 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
         if (
           specifier.parent.parent.moduleSpecifier === undefined &&
           (specifier.propertyName ?? specifier.name) === node
-        )
+        ) {
           replace(specifier, `${renamed} as ${specifier.name.text}`);
+          left.push(
+            `${specifier.name.text}: this file exports it under its old name; it is now ${renamed}, so rename it where the project imports it`,
+          );
+        }
       }
     }
     if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
@@ -1729,10 +1794,11 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
   rename(file);
 
   for (const literal of nameChecks) {
-    if (importsPrisma) replace(literal, `${quoteOf(literal)}${NEW_CLASS_NAME}${quoteOf(literal)}`);
+    if (bindsPrismaError)
+      replace(literal, `${quoteOf(literal)}${NEW_CLASS_NAME}${quoteOf(literal)}`);
     else
       left.push(
-        `a check of an error's name against '${OLD_CLASS_NAME}', in a file that imports nothing from Prisma; if it means Prisma's error, use isInvariantError`,
+        `a check of an error's name against '${OLD_CLASS_NAME}', in a file with no Prisma import of InternalError; if it means Prisma's error, use isInvariantError`,
       );
   }
   for (const node of markers) {
@@ -1774,7 +1840,7 @@ export function loadTypeScript(root: string): TypeScript {
     } catch {}
   }
   throw new Error(
-    'This script reads code with TypeScript, and found no `typescript` package in the project or beside the script. Install it in the project (`typescript` is a dependency of every Prisma 8 project), then run the script again.',
+    'This script reads code with TypeScript, and found no `typescript` package in the project or beside the script. Prisma lists `typescript` as an optional peer dependency, so the project may not have it: install it in the project, for example as a development dependency, then run the script again.',
   );
 }
 

@@ -10,3 +10,12 @@ export function rethrow(error: unknown): never {
 
 export type Statement = LoweredPreparedStatement;
 export type Admin = SupabaseSchemasDb;
+
+export function describe(error: Error): string {
+  switch (error.name) {
+    case 'InvariantError':
+      return 'a bug in Prisma';
+    default:
+      return error.message;
+  }
+}

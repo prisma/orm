@@ -96,10 +96,7 @@
     "sqlEmission"
   ],
   "@prisma/orm-family-sql/contract-psl": [
-    "ControlMutationDefaults",
-    "DefaultFunctionLoweringContext",
     "InterpretPslDocumentToSqlContractInput",
-    "MutationDefaultGeneratorDescriptor",
     "interpretPslDocumentToSqlContract"
   ],
   "@prisma/orm-family-sql/contract-psl/attribute-specs": [
@@ -124,34 +121,20 @@
     "SubqueryMarker"
   ],
   "@prisma/orm-target-postgres/adapter": [
-    "BinaryExpr",
-    "ColumnRef",
-    "Direction",
     "Expr",
     "OrderClause",
-    "ParamRef",
     "PostgresAdapterOptions",
     "PostgresLoweredStatement",
-    "SelectAst",
-    "StorageColumn",
-    "StorageTable",
     "renderLoweredSql"
   ],
   "@prisma/orm-target-postgres/adapter/sql-renderer": [
     "renderLoweredSql"
   ],
   "@prisma/orm-target-postgres/adapter/types": [
-    "BinaryExpr",
-    "ColumnRef",
-    "Direction",
     "Expr",
     "OrderClause",
-    "ParamRef",
     "PostgresAdapterOptions",
-    "PostgresLoweredStatement",
-    "SelectAst",
-    "StorageColumn",
-    "StorageTable"
+    "PostgresLoweredStatement"
   ],
   "@prisma/orm-target-postgres/target": [
     "AddCheckConstraintCall",
@@ -556,7 +539,6 @@
     "LIVE_MARKER_REF",
     "MigrationEdge",
     "MigrationGraph",
-    "MigrationMetadata",
     "MigrationMetadataDocument",
     "MigrationRef",
     "MigrationRefProvenance",
@@ -644,7 +626,6 @@
     "MigrationGraph"
   ],
   "@prisma/orm-toolchain/migration-tools/metadata": [
-    "MigrationMetadata",
     "MigrationMetadataDocument",
     "parseMigrationMetadataDocument",
     "printMigrationMetadataDocument"

@@ -14,6 +14,8 @@ changes:
         - "(?<![\\w$])(?:ContractRef|ContractRefProvenance|ContractSnapshotInput|EMPTY_CONTRACT_HASH|EMPTY_CONTRACT_REF|LIVE_MARKER_REF|MigrationEdge|MigrationGraph|MigrationMetadata|MigrationMetadataDocument|MigrationRef|MigrationRefProvenance|MigrationToolsError|NoInvariantPathExtensionSpace|NoInvariantPathStructuralEdge|PathDecision|RESERVED_CONTRACT_REFS|RefResolutionAmbiguous|RefResolutionContext|RefResolutionError|RefResolutionInvalidFormat|RefResolutionNotFound|RefResolutionWrongGrammar|SnapshotContentVerifier|WORKING_CONTRACT_REF|assertHashIsGraphNode|contractSnapshotDir|contractSnapshotFiles|createSnapshotContentVerifier|detectCycles|detectOrphans|errorContractDeserializationFailed|errorContractSnapshotHashMismatch|errorContractSnapshotMissing|errorDescriptorHeadHashMismatch|errorInvalidJson|errorInvalidRefFile|errorInvalidRefName|errorNoInvariantPath|errorUnknownInvariant|findEdgeByDirName|findPath|findPathWithDecision|findPathWithInvariants|hasContractSnapshot|historyEndsFrom|isGraphNode|isInSpaceHistory|isLiveMarkerRef|isReservedContractRef|parseContractRef|parseMigrationMetadataDocument|parseMigrationRef|printMigrationMetadataDocument|readContractSnapshotJson|readContractSnapshotJsonTolerant|reconstructGraph|singleLineDeclarations|snapshotsImportPathFrom|writeContractSnapshot)(?![\\w$])[^;]*['\"`]@prisma/orm-toolchain/migration-tools['\"`]"
         - "(?<![\\w$])(?:InternalError|isInternalError|PreparedStatementInternals|SqlParamRefMutatorInternal|MongoParamRefMutatorInternal|SupabaseInternalDb|SupabaseExtensionContract|isPrismaInternalError)(?![\\w$])"
         - "\\.name\\s*[!=]==?\\s*['\"`]InternalError['\"`]"
+        - "case\\s*['\"`]InternalError['\"`]"
+        - "(?:import\\s+(?:type\\s+)?\\*\\s*as\\s+[\\w$]+\\s+from|export\\s+(?:type\\s+)?\\*(?:\\s+as\\s+[\\w$]+)?\\s+from|\\.(?:mock|doMock)\\()\\s*['\"`]@prisma/orm-(?:family-sql/contract|toolchain/migration-tools)['\"`]"
     script: ./scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts
 ---
 
@@ -32,7 +34,7 @@ From release 8.0 every path and name a Prisma package publishes is kept until 9.
 
 Two package-level paths stay but export fewer names: `@prisma/orm-family-sql/contract` and `@prisma/orm-toolchain/migration-tools` now export only the names of the paths their package still publishes.
 
-Where a kept path exports the same declaration, the script sends the import there: `Migration` from `@prisma/orm-target-postgres/target` goes to `target/migration`, `RlsPolicyOperation` from `target/ddl` to `target/rls-canonicalize`, `checkSqlDefaultText` from `@prisma/orm-family-sql/contract` to `family/control`, and `createFunctions` from `relational-core/functions` to `@prisma/orm-family-sql/builder/runtime`. About 590 names, such as the PostgreSQL planner, its DDL nodes and the migration graph tools, are no longer published.
+Where a kept path exports the same declaration, the script sends the import there: `Migration` from `@prisma/orm-target-postgres/target` goes to `target/migration`, `RlsPolicyOperation` from `target/ddl` to `target/rls-canonicalize`, `checkSqlDefaultText` from `@prisma/orm-family-sql/contract` to `family/control`, and `createFunctions` from `relational-core/functions` to `@prisma/orm-family-sql/builder/runtime`. About 570 names, such as the PostgreSQL planner, its DDL nodes and the migration graph tools, are no longer published.
 
 Some names were also renamed, because "internal" says "not for you" while every published name is promised like any other:
 
@@ -78,7 +80,7 @@ The script:
 - moves a namespace import, an `export *`, a side-effect import, a dynamic `import()`, a `require` or an `import()` type only when one path publishes everything the old one did. It moves a dynamic `import()` or a `require` and lists it, so you check the names it uses.
 - renames each name in the table above where it came from a Prisma import: the import itself, every use of that binding in the file, and `ns.InternalError` on a namespace binding. A file that does not import it is left alone, even if it has its own name of that spelling.
 - in a file that re-exports a renamed name, keeps the name the file exports (`export { InvariantError as InternalError } from '…/utils/invariant-error'`), so the files that import from it still compile, and lists the file.
-- in a file that imports from a Prisma package, renames the `isPrismaInternalError` field and a check of an error's `name` against `'InternalError'`. In any other file it lists them, because `InternalError` may be the project's own error.
+- renames the `isPrismaInternalError` field in a file that imports from a Prisma package, and a check of an error's `name` against `'InternalError'`, in a comparison or a `case`, in a file that imports `InternalError` or `isInternalError` from Prisma. Elsewhere it lists them, because `InternalError` may be the project's own error.
 - prints each file it changed, then, under `Not changed:`, each import it left and each place it wants checked.
 
 The script reads only source files. Rename the old names in your Markdown and other docs by hand.
@@ -89,9 +91,19 @@ The script reads only source files. Rename the old names in your Markdown and ot
 - A namespace import, an `export *`, a dynamic `import()` or a `require` of a path whose names are no longer published together, and one it moved, so you check the names it uses.
 - A `vi.mock` or `jest.mock` of a path this change moves. Point the mock at the module the code under test now imports, and rename what its factory returns.
 - A file that re-exports a renamed name under its old name. Rename the name where the project imports it, then drop the alias.
-- A check of `isPrismaInternalError` or of `name` against `'InternalError'` in a file that imports nothing from Prisma. If it means Prisma's error, use `isInvariantError`.
+- A check of `name` against `'InternalError'` in a file with no Prisma import of `InternalError`, or of `isPrismaInternalError` in a file that imports nothing from Prisma. If it means Prisma's error, use `isInvariantError`.
+- A `vi.mock` or `jest.mock` with a factory of a kept path that exports a renamed name, such as `@prisma/orm-family-sql/runtime`. Rename what its factory returns.
 
-Each name that is no longer published was a part of how Prisma builds itself, and nothing outside its package imported it. For a type, write the type your code needs in your own code; for `BuiltinFunctions`, the published `Functions` type from `@prisma/orm-family-sql/builder/types` covers the built-in functions and the extensions' functions together. For a function, copy what your extension uses into it, or open an issue on the Prisma repository that says what you need it for, so we can decide whether to publish it.
+Code that called the emitter or the PSL interpreter directly, usually an extension's test of its own contributions, goes through the control client from `@prisma/orm-toolchain/cli/control-api`, and the script prints the replacement beside each of these names:
+
+| Before | After |
+| --- | --- |
+| `emit(…)` from `@prisma/orm-toolchain/emitter` | `createControlClient(…).emit({ contractConfig })`, whose result carries `contractJson` and `contractDts` |
+| `interpretPslDocumentToSqlContract(…)` from `@prisma/orm-family-sql/contract-psl` | the same `emit`, with `prismaContract(…)` from `@prisma/orm-family-sql/contract-psl/provider` as the `contractConfig` |
+| `generateContractDts(…)` from `@prisma/orm-toolchain/emitter` | `renderContractDts({ contract, typesModule })` on the control client |
+| `getEmittedArtifactPaths(…)` from `@prisma/orm-toolchain/emitter` | the `files` of the result of `executeContractEmit` |
+
+Every other name that is no longer published was a part of how Prisma builds itself. For a type, write the type your code needs in your own code; for `BuiltinFunctions`, the published `Functions` type from `@prisma/orm-family-sql/builder/types` covers the built-in functions and the extensions' functions together. For a function, copy what your extension uses into it, or open an issue on the Prisma repository that says what you need it for, so we can decide whether to publish it.
 
 ### Check the result
 

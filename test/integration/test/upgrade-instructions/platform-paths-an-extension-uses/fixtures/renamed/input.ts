@@ -10,3 +10,12 @@ export function rethrow(error: unknown): never {
 
 export type Statement = PreparedStatementInternals;
 export type Admin = SupabaseInternalDb;
+
+export function describe(error: Error): string {
+  switch (error.name) {
+    case 'InternalError':
+      return 'a bug in Prisma';
+    default:
+      return error.message;
+  }
+}

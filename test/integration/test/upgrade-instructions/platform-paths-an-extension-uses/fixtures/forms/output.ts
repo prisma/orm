@@ -24,3 +24,8 @@ export function isBug(error: unknown): boolean {
 export type Operation = ddl.RlsPolicyOperation;
 export type Statement = rt.LoweredPreparedStatement | LoweredPreparedStatement;
 export const plan = [planIssues, Migration, checkSqlDefaultText, validateSqlContractFully];
+vi.mock('@prisma/orm-family-sql/runtime', () => ({ PreparedStatementInternals: {} }));
+import type { SelectAst } from '@prisma/orm-family-sql/relational-core/ast';
+import type { MigrationMetadata } from '@prisma/orm-framework/components/control';
+import type { emit } from '@prisma/orm-toolchain/emitter';
+export type Moved = SelectAst | MigrationMetadata | typeof emit;

@@ -253,25 +253,7 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
       'src/require.cjs': fixture('forms/require.cjs'),
     });
 
-    expect(run(SCRIPT_PATHS[audience], root)).toBe(
-      [
-        'src/forms.ts',
-        'src/require.cjs',
-        'Not changed: the guide says what to do with each of these.',
-        '  src/forms.ts: @prisma/orm-target-postgres/target/ddl: a namespace import, whose names are not all published on one path',
-        '  src/forms.ts: @prisma/orm-family-sql/relational-core/functions: `export *`, whose names are not all published on one path',
-        "  src/forms.ts: @prisma/orm-framework/utils/internal-error: this file re-exports it with `export *`, so it now exports the new names of the renamed names in the guide's table; rename them where the project imports them",
-        '  src/forms.ts: @prisma/orm-family-sql/contract-emitter: a side-effect import; no published path exports its names',
-        '  src/forms.ts: @prisma/orm-target-postgres/target: planIssues, which no published path exports',
-        '  src/forms.ts: @prisma/orm-family-sql/contract: validateSqlContractFully, which no published path exports',
-        '  src/forms.ts: @prisma/orm-toolchain/cli/init-output: a mock of a path this change moves; point it at the module the code under test now imports, and rename what its factory returns',
-        '  src/forms.ts: @prisma/orm-family-sql/relational-core/middleware: a mock of a path this change moves; point it at the module the code under test now imports, and rename what its factory returns',
-        '  src/forms.ts: @prisma/orm-framework/psl-parser/tokenizer: a dynamic import or `require` of a path whose names are no longer published together',
-        '  src/forms.ts: @prisma/orm-framework/utils/internal-error: a dynamic import or `require`, now of @prisma/orm-framework/utils/invariant-error: check the names it uses',
-        '  src/require.cjs: @prisma/orm-framework/utils/internal-error: a dynamic import or `require`, now of @prisma/orm-framework/utils/invariant-error: check the names it uses',
-        '',
-      ].join('\n'),
-    );
+    expect(run(SCRIPT_PATHS[audience], root)).toBe(fixture('forms/listing.txt'));
     expect(readFileSync(join(root, 'src/forms.ts'), 'utf8')).toBe(fixture('forms/output.ts'));
     expect(readFileSync(join(root, 'src/require.cjs'), 'utf8')).toBe(
       fixture('forms/require.output.cjs'),
@@ -283,6 +265,7 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
       'src/errors.ts': fixture('reexport/errors.ts'),
       'src/app.ts': fixture('reexport/app.ts'),
       'src/both.ts': fixture('reexport/both.ts'),
+      'src/local.ts': fixture('reexport/local.ts'),
     });
 
     const output = run(SCRIPT_PATHS[audience], root);
@@ -298,6 +281,12 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
     expect(readFileSync(join(root, 'src/both.ts'), 'utf8')).toBe(
       fixture('reexport/both.output.ts'),
     );
+    expect(output).toContain(
+      'src/local.ts: InternalError: this file exports it under its old name; it is now InvariantError',
+    );
+    expect(readFileSync(join(root, 'src/local.ts'), 'utf8')).toBe(
+      fixture('reexport/local.output.ts'),
+    );
     expect(readFileSync(join(root, 'src/app.ts'), 'utf8')).toBe(fixture('reexport/app.ts'));
   });
 
@@ -308,23 +297,28 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
     expect(readFileSync(join(root, 'src/renamed.ts'), 'utf8')).toBe(fixture('renamed/output.ts'));
   });
 
-  it('leaves a check of the name of an error, and the marker field, in a file that imports nothing from Prisma, and lists them', () => {
+  it('leaves a check of the name of an error in a file with no Prisma import of InternalError, and the marker field in a file with no Prisma import, and lists them', () => {
     const root = project({
       'src/own.ts': fixture('renamed/own-name-check.ts'),
       'src/marker.ts': fixture('renamed/marker.ts'),
+      'src/with-prisma.ts': fixture('renamed/own-with-prisma.ts'),
     });
 
     expect(run(SCRIPT_PATHS[audience], root)).toBe(
       [
         'Not changed: the guide says what to do with each of these.',
-        "  src/marker.ts: a check of an error's name against 'InternalError', in a file that imports nothing from Prisma; if it means Prisma's error, use isInvariantError",
+        "  src/marker.ts: a check of an error's name against 'InternalError', in a file with no Prisma import of InternalError; if it means Prisma's error, use isInvariantError",
         "  src/marker.ts: isPrismaInternalError, in a file that imports nothing from Prisma; Prisma's error now carries isPrismaInvariantError",
-        "  src/own.ts: a check of an error's name against 'InternalError', in a file that imports nothing from Prisma; if it means Prisma's error, use isInvariantError",
+        "  src/own.ts: a check of an error's name against 'InternalError', in a file with no Prisma import of InternalError; if it means Prisma's error, use isInvariantError",
+        "  src/with-prisma.ts: a check of an error's name against 'InternalError', in a file with no Prisma import of InternalError; if it means Prisma's error, use isInvariantError",
         '',
       ].join('\n'),
     );
     expect(readFileSync(join(root, 'src/own.ts'), 'utf8')).toBe(
       fixture('renamed/own-name-check.ts'),
+    );
+    expect(readFileSync(join(root, 'src/with-prisma.ts'), 'utf8')).toBe(
+      fixture('renamed/own-with-prisma.ts'),
     );
   });
 
@@ -380,8 +374,31 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
     ).toEqual([]);
   });
 
-  it('matches no path the platform packages still publish', () => {
-    expect(keptPaths.filter((path) => detects(`import * as m from '${path}';`))).toEqual([]);
+  // The two package-level paths that lost names are detected in every form that may use one.
+  const narrowed = Object.keys(NAMES_WITHOUT_A_HOME).filter((path) => isPublished(path));
+
+  it('matches no path the platform packages still publish with all its names', () => {
+    expect(narrowed.sort()).toEqual([
+      '@prisma/orm-family-sql/contract',
+      '@prisma/orm-toolchain/migration-tools',
+    ]);
+    expect(
+      keptPaths
+        .filter((path) => !narrowed.includes(path))
+        .filter((path) => detects(`import * as m from '${path}';`)),
+    ).toEqual([]);
+  });
+
+  it('matches a namespace import, an `export *` and a mock of a path that lost names', () => {
+    for (const path of narrowed) {
+      expect(detects(`import * as c from '${path}';`), path).toBe(true);
+      expect(detects(`export * from '${path}';`), path).toBe(true);
+      expect(detects(`vi.mock('${path}', () => ({}));`), path).toBe(true);
+    }
+  });
+
+  it('matches a `case` on the old class name', () => {
+    expect(detects("switch (error.name) { case 'InternalError': break; }")).toBe(true);
   });
 
   it('matches an import of a name a kept path no longer exports, and not one it still exports', () => {
