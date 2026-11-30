@@ -69,7 +69,11 @@ function isContractEntry(contract: object): contract is UntypedEntry {
 }
 
 /** Prisma 8.0 removes its default for a missing `requiredCapabilities`, and the warning. */
-function contractConfigFromEntry(entry: UntypedEntry, output: string): ContractConfig {
+function contractConfigFromEntry(
+  entry: UntypedEntry,
+  output: string,
+  extensions: readonly ControlExtensionDescriptor<'sql', 'postgres'>[],
+): ContractConfig {
   if (extname(entry.path) === '.ts') {
     if (entry.requiredCapabilities !== undefined) {
       throw postgresError(
@@ -97,6 +101,7 @@ function contractConfigFromEntry(entry: UntypedEntry, output: string): ContractC
     createNamespace: postgresCreateNamespace,
     enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
     capabilities,
+    composedExtensionPackRefs: extensions,
   });
   return warnWhenRequiredCapabilitiesDefaulted(
     config,
@@ -105,16 +110,23 @@ function contractConfigFromEntry(entry: UntypedEntry, output: string): ContractC
   );
 }
 
-function resolveContractConfig(options: {
-  readonly contract: string | UntypedEntry | ContractConfig;
-  readonly output?: string | undefined;
-}): ContractConfig {
+function resolveContractConfig(
+  options: {
+    readonly contract: string | UntypedEntry | ContractConfig;
+    readonly output?: string | undefined;
+  },
+  extensions: readonly ControlExtensionDescriptor<'sql', 'postgres'>[],
+): ContractConfig {
   const explicitOutput =
     options.output !== undefined ? join(options.output, 'contract.json') : undefined;
   const contract = options.contract;
   if (typeof contract === 'string' || isContractEntry(contract)) {
     const entry: UntypedEntry = typeof contract === 'string' ? { path: contract } : contract;
-    return contractConfigFromEntry(entry, explicitOutput ?? defaultContractOutputPath(entry.path));
+    return contractConfigFromEntry(
+      entry,
+      explicitOutput ?? defaultContractOutputPath(entry.path),
+      extensions,
+    );
   }
   const firstInput = contract.source.inputs?.[0];
   const output =
@@ -135,10 +147,11 @@ function resolveContractConfig(options: {
 export function defineConfig<const Path extends string>(
   options: PostgresConfigOptions<Path>,
 ): PrismaConfig<'sql', 'postgres'> {
-  const contractConfig = resolveContractConfig(options);
+  const extensions = options.extensions ?? [];
+  const contractConfig = resolveContractConfig(options, extensions);
   return coreDefineConfig({
     ...controlComponents,
-    extensions: options.extensions ?? [],
+    extensions,
     contract: { ...contractConfig, typesModule: contractTypesModule },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },
     ...ifDefined('db', options.db),
