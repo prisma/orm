@@ -50,7 +50,7 @@ The same pattern surfaced when the extension grew non-boolean operators (sort ov
 When an extension's codec output cannot back a framework built-in operator's wire semantics:
 
 1. **Declare zero of the relevant codec traits** on the codec descriptor. This is a contract statement: "for this codec, the framework's built-in lowering is incorrect." The framework's trait-gated synthesis then does not surface the built-in on columns using this codec.
-2. **Ship a namespaced replacement operation** through the operation registry. The operation's name must not shadow the framework built-in — `cipherstashEq`, not a re-binding of `eq`. The flat method-keyed `OperationRegistry` enforces this structurally (the registry refuses a second operation with the same name).
+2. **Ship a namespaced replacement operation** through the operation registry. The operation's name must not shadow the framework built-in — `cipherstashEq`, not a re-binding of `eq`. The built-in stays off the column because the codec declares no `equality` trait; the flat method-keyed `OperationRegistry` separately refuses a second registered operation with the same name.
 3. **The replacement lowers to the extension-correct SQL.** For cipherstash, this is the corresponding `eql_v2.*` function family.
 
 The naming convention is `<extensionPrefix><BuiltInName>` (e.g. `cipherstashEq`, `cipherstashIlike`, `pgvectorDistance`). The prefix flags the divergence at the call site — a user reading `m.email.cipherstashEq(plaintext)` sees that this is *not* the framework built-in, that the wire-level semantics differ, and that the dispatch routes through the cipherstash extension.

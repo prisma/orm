@@ -47,7 +47,7 @@ The compile-time check reads a driver's descriptor and the runtime check reads i
 
 An audit of the docs this project touched deleted the records that describe nothing the code has. These ten describe something real, and nothing else records it, so each needs rewriting to the code rather than deleting:
 
-- ADR 001 (Migrations as Edges): the decision and the self-edge rules ADR 208 relies on are true; the edge artifact shape, `tasks[]`, the shadow-database preflight and the scope sections are not.
+- ADR 001 (Migrations as Edges): the decision and the self-edge rules ADR 208 (Invariant-aware migration routing) relies on are true; the edge artifact shape, `tasks[]`, the shadow-database preflight and the scope sections are not.
 - ADR 005 (Thin Core Fat Targets): the principle is true; the package list, `storage.extensions.<target>` and the removed hooks are not.
 - ADR 112 (Target Extension Packs): extensions are real; its SPIs, `decorations` and `E_PACK_*` codes are not, and no other record says what an extension contributes.
 - ADR 123 (Drift Detection, Recovery & Reconciliation): drift is real and the glossary repeats its taxonomy; the taxonomy IDs, verification modes, marker cache and baseline recoveries are not in the code.
@@ -60,6 +60,29 @@ An audit of the docs this project touched deleted the records that describe noth
 
 Done is each rewritten to the code, keeping what is true.
 
-## Three decision record numbers are used twice
+The review of the deletions found four more of the same kind. Each is to be rewritten to the code, or deleted where nothing in it is true:
 
-ADR 208, ADR 210 and ADR 325 each name two different records (for example "ADR 210 - Index-type registry" and "ADR 210 - Prepared Statements - Author Surface and Driver SPI"), so a bare "ADR 210" is ambiguous. Done is one record of each pair renumbered, with its links updated.
+- ADR 220 (Plan execution identity for middleware correlation): its subject, `planExecutionId`, has no hits in `packages/**/src`, and ADR 271 replaced it; it may be a cull rather than a rewrite.
+- ADR 101 (Advisors Framework): no advisors framework exists in the code.
+- ADR 039 (Migration graph path resolution & integrity), its section on a committed graph index: no `graph.index.json` exists in the code.
+- The comment on the `codecs` key in `packages/1-framework/1-core/framework-components/src/annotations.ts` says the SQL runtime's `decodeRow` reads `meta.annotations.codecs`; nothing in `packages/2-sql-family/5-runtime/src/codecs` reads it.
+
+## Thirteen decision record numbers are used more than once
+
+A bare "ADR NNN" is ambiguous for each of these numbers. ADR 204 names three records; the others name two:
+
+- 159: "Definition-only contracts and type-only codec-operation maps"; "Driver Terminology and Lifecycle"
+- 169: "Declared applicability for mutation default generators"; "On-disk migration persistence"
+- 187: "MongoDB schema representation for migration diffing"; "Transaction-scoped streams use invalidation not buffering"
+- 204: "Domain actions vs composable primitives in the control plane"; "Single-Path Async Codec Runtime"; "Single-tier runtime"
+- 205: "Execution metadata lives on AST"; "SQL cast emission is adapter policy"
+- 207: "Codec call context per-query AbortSignal and column metadata"; "Family-instance capability views for the framework CLI"
+- 208: "Higher-order codecs for parameterized types"; "Invariant-aware migration routing"
+- 210: "Index-type registry"; "Prepared Statements - Author Surface and Driver SPI"
+- 212: "AST-bound codec resolution"; "Contract spaces"
+- 223: "CLI telemetry defaults to opt-out with a first-run notice"; "Target-owned default namespace"
+- 224: "Control Policy — framework-locked vocabulary and family-owned dispatch"; "Namespace concretions address entities by coordinate"
+- 324: "Generated files import from the module the facade names"; "The same coordinate is the same object"
+- 325: "MariaDB is its own target that extends the MySQL target"; "init gets everything about a database from its facade"
+
+Done is one number per record, with the links and bare mentions of each renumbered record updated.

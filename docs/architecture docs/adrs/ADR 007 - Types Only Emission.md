@@ -66,7 +66,7 @@ const rows = await runtime.execute(plan)
 
 - Plans embed `meta.coreHash`
 - Runtime verifier compares with DB marker per ADR 021
-- Plan hashing and caching ignore lane details per ADR 013
+- Plan hashing ignores lane details per ADR 013
 
 ### Lanes and code generation
 

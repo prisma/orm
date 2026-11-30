@@ -61,12 +61,7 @@ Repository operations compose these primitives to implement multi-query workflow
 
 ### 7) Relationship to ORM lane
 
-The repository layer is the **successor** to the ORM lane, not an extension of it:
-
-- An ORM lane that compiles to a single Plan per call and is limited to what a single statement can express
-- The repository layer lifts this limitation by orchestrating multiple Plans
-- The ORM lane will be deprecated once the repository layer reaches feature parity
-- During the transition period, both may coexist; the repository layer may internally use ORM lane or DSL lane to build individual Plans
+An ORM lane that compiled each call to one Plan was designed and never built, so there is nothing to deprecate: the repository layer is the ORM. It builds each Plan's relational AST with `@internal/sql-relational-core`, the same AST the SQL query builder builds.
 
 ### 8) Observability
 

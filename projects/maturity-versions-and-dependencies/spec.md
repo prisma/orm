@@ -118,7 +118,7 @@ No adapter code changes. Every target's published package changes its `package.j
 - A new record: how the published packages depend on each other. It amends ADR 242 and updates ADR 328.
 - A new record: a maturity level is written in a package's version and an API's name, with one release number. It starts from the draft `ADR 330` on the branch `docs/compatibility-policy-records`, which has three levels and leaves the version numbers undecided; the agreed design has four levels and decides them. It also takes the "No feature flags" section of the draft `ADR 329` on that branch.
 - A new record, or a section of the one above: releases and how long a major receives fixes, from the same draft.
-- Notes on ADR 017 (its version matrix was never built) and ADR 016 (no feature flags).
+- Notes on ADR 017 (its version matrix was never built), and on SQL fixes: no feature flag keeps the old SQL ([Versions and support](../../docs/oss/versioning.md#what-stays-compatible)).
 
 ## Done when
 

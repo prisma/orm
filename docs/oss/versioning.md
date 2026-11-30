@@ -122,7 +122,7 @@ Nothing that is GA is removed within a major. When something is replaced, the re
 
 A later release may still change four things. If your application depends on one of them, it may need a change after an upgrade:
 
-1. **A bug.** Behaviour that contradicts the reference documentation, or a defect such as a crash, is fixed.
+1. **A bug.** Behaviour that contradicts the reference documentation, or a defect such as a crash, is fixed. No setting keeps the old behaviour, so a fix that changes the SQL Prisma sends reaches every application that upgrades.
 2. **Detail that the reference documentation does not describe:** the text of the SQL Prisma sends, the order of rows when you gave no `orderBy`, the wording of an error message, output meant for people to read, and timing.
 3. **A security problem.** It is fixed even when that changes described behaviour, and the fix comes with a published notice.
 4. **A version of something Prisma runs on that its maker no longer supports,** such as an old Node.js version. A minor release may stop supporting it, and the release notes say so. Otherwise a minimum version rises only in a new major.
