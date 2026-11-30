@@ -100,7 +100,7 @@ Agreed with the operator on 2026-11-25, through the stream. From the next releas
 
 **After this slice:** a maintainer can cut release `8.0`, published as `8.0.1`, release a fix to one package, and release a fix to an older major, each with one command and a dry run that shows what will be published.
 
-**Built as one pull request, documentation only.** In review. What it does, and what was decided on the way (2026-11-27):
+**Built as one pull request, documentation only.** Merged in prisma/orm#31236. What it does, and what was decided on the way (2026-11-27):
 
 - **The procedure for cutting release `8.0`,** in `docs/oss/releasing.md`, with a short one for later releases. No new command was needed: `node scripts/set-version.ts 8.0.1` already writes the plan, and the release skill is used with the target version set by hand. The release notes tell every user what to write in `package.json`, because an update does not move an exact release-candidate entry.
 - **The old release candidates are deprecated by a command in the procedure,** run by a maintainer after the publish. No script generates the list.
