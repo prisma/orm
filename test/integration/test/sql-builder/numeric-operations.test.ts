@@ -37,47 +37,24 @@ describe('integration: numeric operations', { timeout: timeouts.databaseOperatio
   it('returns null when a side is null', async () => {
     const rows = await runtime().query(
       db()
-        .public.users.select('id')
-        .select('next', (f, fns) => fns.add(f.invited_by_id, 1))
+        .public.users.select('next', (f, fns) => fns.add(f.invited_by_id, 1))
         .orderBy('id')
         .build(),
     );
 
-    expectTypeOf(rows).toEqualTypeOf<{ id: number; next: number | null }[]>();
-    expect(rows).toEqual([
-      { id: 1, next: null },
-      { id: 2, next: 2 },
-      { id: 3, next: 2 },
-      { id: 4, next: 3 },
-    ]);
+    expectTypeOf(rows).toEqualTypeOf<{ next: number | null }[]>();
+    expect(rows).toEqual([{ next: null }, { next: 2 }, { next: 2 }, { next: 3 }]);
   });
 
-  it('filters on an operation in a where', async () => {
-    const rows = await runtime().query(
-      db()
-        .public.posts.select('id')
-        .where((f, fns) => fns.gt(fns.multiply(f.views, 2), 150))
-        .orderBy('id')
-        .build(),
-    );
-
-    expect(rows).toEqual([{ id: 1 }, { id: 3 }]);
-  });
-
-  it('sets a column from an operation in an update', async () => {
+  it('filters on an operation in a where and sets a column from one in an update', async () => {
     await runtime().query(
       db()
         .public.posts.update((f, fns) => ({ views: fns.add(f.views, 5) }))
-        .where((f, fns) => fns.eq(f.id, 4))
+        .where((f, fns) => fns.lt(fns.multiply(f.views, 2), 50))
         .build(),
     );
-    const rows = await runtime().query(
-      db()
-        .public.posts.select('id', 'views')
-        .where((f, fns) => fns.eq(f.id, 4))
-        .build(),
-    );
+    const rows = await runtime().query(db().public.posts.select('views').orderBy('id').build());
 
-    expect(rows).toEqual([{ id: 4, views: 15 }]);
+    expect(rows).toEqual([{ views: 100 }, { views: 50 }, { views: 200 }, { views: 15 }]);
   });
 });
