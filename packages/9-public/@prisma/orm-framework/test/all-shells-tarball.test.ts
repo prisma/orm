@@ -349,6 +349,29 @@ describe('all publish shells packed and installed together', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('declares a value star export only where its built module makes the same star export', () => {
+    const starExports = (source: string) =>
+      new Set(Array.from(source.matchAll(/^export \* from "([^"]+)";$/gm), (match) => match[1]));
+    const offenders: string[] = [];
+    for (const name of allShells) {
+      const distDir = join(scratch, 'node_modules', name, 'dist');
+      const declarationFiles = readdirSync(distDir, { recursive: true, encoding: 'utf8' }).filter(
+        (file) =>
+          file.endsWith('.d.mts') && existsSync(join(distDir, file.replace(/\.d\.mts$/, '.mjs'))),
+      );
+      expect(declarationFiles.length, name).toBeGreaterThan(0);
+      for (const file of declarationFiles) {
+        const built = starExports(
+          readFileSync(join(distDir, file.replace(/\.d\.mts$/, '.mjs')), 'utf8'),
+        );
+        for (const source of starExports(readFileSync(join(distDir, file), 'utf8'))) {
+          if (!built.has(source)) offenders.push(`${name}/dist/${file}: ${source}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('imports no # module in any built or declaration file that its own package does not declare', () => {
     const offenders: string[] = [];
     for (const name of allShells) {
