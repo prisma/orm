@@ -8,7 +8,8 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
 | 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
-| 1c. Sets on types that are not exported | Built on branch `ga-compat-unexported-sets`, not yet in review. The check reads types that are not exported and a set on one member's property, and refuses numbered names; every set it finds is decided in [unexported-sets.md](unexported-sets.md) except `ConsentVerb`, which waits for a decision on how our code keeps reading consent safely. Sets told apart by a property other than `kind`, such as `ContractSourceProvider`, are the next slice | |
+| 1c. Sets on types that are not exported | Built, in review. The check reads types that are not exported, a set on the members of one `kind`, and refuses a numbered name on a set without a catch-all member; every set it finds is decided in [unexported-sets.md](unexported-sets.md) | |
+| 1d. Unions told apart by a property other than `kind` | Not started; must be done before 8.0. | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
@@ -34,12 +35,19 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 - `pnpm api:sets` reads only exported types. A set on a type that is not exported still reaches users when an exported type refers to it, such as a target's error codes or `ConsentVerb`.
 - Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the sets listed (59 after later merges removed or opened seven) in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
-- Read unions of objects told apart by a property other than `kind`, too, such as `ContractSourceProvider`, told apart by `format`. Its formats are `'psl'` and `'typescript'` while `ContractSourceFormat` is open, so a switch over `config.contract.source.format` still checks every format.
 - `ArgTypeKind` is already open (slice 1b). This slice opens the `kind` of `ArgTypeVariant`, the value users actually switch over, and derives one type from the other so they cannot drift.
 - Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
 - Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default, checked as ADR 341 asks: by the compiler for a union of objects, by a test for a union of strings or numbers.
 - Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
 - Open question, to settle before 8.0: whether `ControlPolicy` stays closed. ADR 341 lists it as closed because ADR 224 fixes its four values so the verifier and planner dispatch over each one. Two reviews of slice 1b pointed out that only our own verifier and planner switch over it, and ADR 341 says a set is not closed only because adding a value would be our own change. ADR 224 itself says a fifth value is "a deliberate framework-level change", not that it waits for a major version. Slice 1b left it closed and did not change ADR 224.
+
+### 1d. Unions told apart by a property other than `kind`
+
+- `pnpm api:sets` reads a union of objects only when `kind` tells its members apart. A scan found 26 exported unions told apart by another literal property, such as `DatabasePolicyDifference` (by `setting`), `SpaceMarkerConflict` (by `reason`), `TransactionSettlement` (by `by`), `ContractSourceProvider` (by `format`) and the op-factory-call unions of three targets (by `factoryName`).
+- Extend the check to read them. A union told apart by `true` and `false` is complete by its nature and is skipped; the docs say so.
+- Decide each by ADR 341. An open one gets a member whose discriminating property is `'%future added value'`, as `AppliedStatementReport` has for `verb`.
+- The reason a tagged literal could not be read is open on `ParsedWrittenScalar` and still closed on `TaggedLiteralCanonicalization`, `WrittenScalarResult` and `describeTaggedLiteralFailure`; open the three together here.
+- Must merge before 8.0, for the same reason as 1c.
 
 ### 2. Error codes do not disappear
 
