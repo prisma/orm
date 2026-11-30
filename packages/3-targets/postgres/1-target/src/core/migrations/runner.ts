@@ -793,7 +793,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const serverVersionNumber = await readPostgresServerVersionNumber(driver);
     for (const spaceOptions of perSpaceOptions) {
       const notProvided = postgresDatabaseCapabilitiesNotProvided({
-        capabilities: spaceOptions.destinationContract.capabilities,
+        capabilities: spaceOptions.destinationContract.requiredCapabilities,
         table: this.capabilitiesByVersion,
         serverVersionNumber,
       });

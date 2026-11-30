@@ -274,7 +274,7 @@ function renderSelect(ast: SelectAst, contract: PostgresContract, pim: ParamInde
   const limitClause = renderLimitOffset('LIMIT', ast.limit, contract, pim);
   const offsetClause = renderLimitOffset('OFFSET', ast.offset, contract, pim);
   const lockingClause = (ast.locking ?? [])
-    .map((clause) => renderLockingClause(clause, pim.contract.capabilities))
+    .map((clause) => renderLockingClause(clause, pim.contract.requiredCapabilities))
     .join(' ');
 
   const clauses = [

@@ -104,8 +104,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "80b877908423fde5",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
   },
   {
     "path": "./target/runtime",
@@ -113,8 +113,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "80b877908423fde5",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
   },
   {
     "path": "./target/types",
@@ -385,5 +385,266 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported this path, so it is no longer published. `AdaptedPostgresCodecDescriptor`, `AnyPostgresCodecDescriptor`, `PostgresCodecDescriptor`, `PostgresCodecDescriptorRegistry`, `PostgresCodecOptions`, `buildPostgresCodecDescriptorRegistry`, `definePostgresCodecs`, `isPostgresCodecDescriptor`, `postgresCodec` are published at `@prisma/orm-target-postgres/target/codec-descriptor`; `PgBitDescriptor`, `PgBoolDescriptor`, `PgCharDescriptor`, `PgEnumCodec`, `PgEnumDescriptor`, `PgEnumParams`, `PgFloat4Descriptor`, `PgFloat8Descriptor`, `PgFloatDescriptor`, `PgInetDescriptor`, `PgInt2Descriptor`, `PgInt4Descriptor`, `PgInt8Descriptor`, `PgInt8NumberDescriptor`, `PgIntDescriptor`, `PgIntervalDescriptor`, `PgIntervalStringCodec`, `PgIntervalStringDescriptor`, `PgJsonDescriptor`, `PgJsonbDescriptor`, `PgMoneyDescriptor`, `PgNumericDescriptor`, `PgOidDescriptor`, `PgTextDescriptor`, `PgTimestampDateCodec`, `PgTimestampDateDescriptor`, `PgTimestamptzDateCodec`, `PgTimestamptzDateDescriptor`, `PgTimetzDescriptor`, `PgUnboundedIntDescriptor`, `PgUuidDescriptor`, `PgVarbitDescriptor`, `PgVarcharDescriptor`, `PgXmlDescriptor`, `PostgresCodecRegistry`, `assemblePostgresCodecRegistry`, `assemblePostgresCodecRegistryWithBuiltins`, `isPgEnumParams`, `pgBitColumn`, `pgBoolColumn`, `pgCharColumn`, `pgEnumDescriptor`, `pgFloat4Column`, `pgFloat8Column`, `pgFloatColumn`, `pgInetColumn`, `pgInt2Column`, `pgInt4Column`, `pgInt8Column`, `pgInt8NumberColumn`, `pgIntColumn`, `pgIntervalColumn`, `pgIntervalStringColumn`, `pgIntervalStringDescriptor`, `pgJsonColumn`, `pgJsonbColumn`, `pgMoneyColumn`, `pgNumericColumn`, `pgOidColumn`, `pgTextColumn`, `pgTimestampDateColumn`, `pgTimestampDateDescriptor`, `pgTimestamptzDateColumn`, `pgTimestamptzDateDescriptor`, `pgTimetzColumn`, `pgUnboundedIntColumn`, `pgUuidColumn`, `pgVarbitColumn`, `pgVarcharColumn`, `pgXmlColumn`, `postgresCodecDescriptorRegistry`, `postgresCodecRegistry` are published at `@prisma/orm-target-postgres/target/codecs`; `Bit`, `Char`, `CodecTypes`, `JsonValue`, `Numeric`, `ParameterizedOutputTypesForTypeParams`, `PgInterval`, `TimeString`, `TimestampString`, `TimestamptzString`, `Timetz`, `VarBit`, `Varchar` are published at `@prisma/orm-target-postgres/target/codec-types`; `DataTransformClosure`, `DataTransformOptions`, `Migration`, `MigrationCLI`, `checkExpression`, `col`, `fn`, `foreignKey`, `lit`, `placeholder`, `primaryKey`, `rawSql`, `sql`, `unique` are published at `@prisma/orm-target-postgres/target/migration`; `ContentHashParts`, `POLICY_COMMAND_SQL`, `POLICY_OPERATION_PREDICATES`, `computeContentHash`, `policyRoleList` are published at `@prisma/orm-target-postgres/target/rls-canonicalize`; `CONTROL_PLANE_LC_MONETARY`, `DEFAULT_FULL_TEXT_SEARCH_LANGUAGE`, `escapeLiteral`, `inlineLiteral`, `qualifyName`, `quoteIdentifier`, `quoteQualifiedName`, `renderFullTextIndexDocument`, `validateEnumValueLength` are published at `@prisma/orm-target-postgres/target/sql-utils`; `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `createPostgresBuiltinDataTypeLookup`, `isPgOid`, `moneyTextOfCents`, `pgBit`, `pgBitLengthParams`, `pgBool`, `pgBytea`, `pgChar`, `pgCharacterLengthParams`, `pgDate`, `pgDateStoredText`, `pgEnum`, `pgEnumParams`, `pgFloat4`, `pgFloat8`, `pgInet`, `pgInt2`, `pgInt4`, `pgInt8`, `pgInterval`, `pgJson`, `pgJsonb`, `pgJsonbEnumRefusal`, `pgMoney`, `pgMoneyStoredText`, `pgNumeric`, `pgNumericParams`, `pgOid`, `pgPrecisionParams`, `pgText`, `pgTextArray`, `pgTime`, `pgTimeStoredText`, `pgTimestamp`, `pgTimestampStoredText`, `pgTimestamptz`, `pgTimestamptzStoredText`, `pgTimetz`, `pgTimetzStoredText`, `pgTsquery`, `pgUuid`, `pgVarbit`, `pgVarchar`, `pgXml`, `postgresDataTypeEntries`, `postgresDataTypes`, `postgresTextDataTypes`, `qualifiedEnumName` are published at `@prisma/orm-target-postgres/target/data-types`; `decodePostgresListText`, `parsePostgresListText`, `postgresExplicitTypes`, `postgresNowGeneratorControlDescriptors`, `postgresScalarTypes` are published at `@prisma/orm-target-postgres/target/control`; `FULL_TEXT_INDEX_TYPE`, `FullTextColumnCodecs`, `FullTextFieldsInput`, `FullTextIndexCandidate`, `FullTextIndexDefinition`, `FullTextIndexProblem`, `describeFullTextIndexProblem`, `fullTextIndexProblems`, `postgresCodecTraitsOf`, `weightGroupsOf` are published at `@prisma/orm-target-postgres/target/full-text-index-authoring`; `FullTextDocument`, `FullTextDocumentColumn`, `FullTextDocumentGroups`, `PostgresFullTextMethods`, `PostgresTsqueryArgument`, `TextArgument`, `TsqueryExpression`, `TsqueryParser`, `TsqueryParserOptions`, `TsqueryTag`, `fullTextDocument`, `phrasetoTsquery`, `plaintoTsquery`, `toTsquery`, `tsquery`, `websearchToTsquery` are published at `@prisma/orm-target-postgres/target/full-text`; `FullTextHeadlineOptions`, `FullTextIndexReference`, `FullTextMatchesOptions`, `FullTextRankOptions`, `FullTextSearchLanguage`, `QueryOperationTypes`, `QueryOperationTypesForCodecs`, `TsqueryArgument` are published at `@prisma/orm-target-postgres/target/operation-types`; `PostgresColumnDefault`, `PostgresContract`, `PostgresDatabaseSchemaNode`, `PostgresDatabaseSchemaNodeInput`, `PostgresExtension`, `PostgresExtensionInput`, `PostgresExtensionSchemaNode`, `PostgresExtensionSchemaNodeInput`, `PostgresNamespaceSchemaNode`, `PostgresNamespaceSchemaNodeInput`, `PostgresNativeEnum`, `PostgresNativeEnumInput`, `PostgresNativeEnumSchemaNode`, `PostgresNativeEnumSchemaNodeInput`, `PostgresPolicySchemaNode`, `PostgresPolicySchemaNodeInput`, `PostgresRlsEnablement`, `PostgresRlsEnablementInput`, `PostgresRlsPolicy`, `PostgresRlsPolicyInput`, `PostgresRole`, `PostgresRoleInput`, `PostgresRoleSchemaNode`, `PostgresRoleSchemaNodeInput`, `PostgresSchema`, `PostgresSchemaNodeKind`, `PostgresTableSchemaNode`, `PostgresTableSchemaNodeInput`, `PostgresUnboundSchema`, `RenderedRlsPolicyLiteral`, `SerializedRlsPolicy`, `isPostgresSchema`, `policyInputFromSerialized`, `postgresCreateNamespace`, `postgresRenderCheckExpressions` are published at `@prisma/orm-target-postgres/target/types`; `PG_BIT_CODEC_ID`, `PG_BOOL_CODEC_ID`, `PG_BYTEA_CODEC_ID`, `PG_CHAR_CODEC_ID`, `PG_DATE_STRING_CODEC_ID`, `PG_DATE_TEMPORAL_CODEC_ID`, `PG_ENUM_CODEC_ID`, `PG_FLOAT4_CODEC_ID`, `PG_FLOAT8_CODEC_ID`, `PG_FLOAT_CODEC_ID`, `PG_INET_CODEC_ID`, `PG_INT2_CODEC_ID`, `PG_INT4_CODEC_ID`, `PG_INT8_CODEC_ID`, `PG_INT8_NUMBER_CODEC_ID`, `PG_INTERVAL_CODEC_ID`, `PG_INTERVAL_STRING_CODEC_ID`, `PG_INT_CODEC_ID`, `PG_JSONB_CODEC_ID`, `PG_JSON_CODEC_ID`, `PG_MONEY_CODEC_ID`, `PG_NUMERIC_CODEC_ID`, `PG_OID_CODEC_ID`, `PG_TEXT_ARRAY_CODEC_ID`, `PG_TEXT_CODEC_ID`, `PG_TIMESTAMPTZ_DATE_CODEC_ID`, `PG_TIMESTAMPTZ_STRING_CODEC_ID`, `PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID`, `PG_TIMESTAMP_DATE_CODEC_ID`, `PG_TIMESTAMP_INSTANT_CODEC_ID`, `PG_TIMESTAMP_STRING_CODEC_ID`, `PG_TIMESTAMP_TEMPORAL_CODEC_ID`, `PG_TIMETZ_CODEC_ID`, `PG_TIME_STRING_CODEC_ID`, `PG_TIME_TEMPORAL_CODEC_ID`, `PG_TSQUERY_CODEC_ID`, `PG_UNBOUNDED_INT_CODEC_ID`, `PG_UUID_CODEC_ID`, `PG_VARBIT_CODEC_ID`, `PG_VARCHAR_CODEC_ID`, `PG_XML_CODEC_ID`, `SQL_CHAR_CODEC_ID`, `SQL_FLOAT_CODEC_ID`, `SQL_INT_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_TEXT_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` are published at `@prisma/orm-target-postgres/target/codec-ids`; `POSTGRES_MIN_SERVER_VERSION`, `POSTGRES_NEWEST_VERSION`, `PostgresVersion` are published at `@prisma/orm-target-postgres/target/server-version-range`; `postgresCapabilitiesByVersion`, `postgresRetiredCapabilities`, `readPostgresServerVersionNumber` are published at `@prisma/orm-target-postgres/target/server-version`; `PostgresContractSerializer`, `PostgresContractView`, `PostgresIsolationLevel`, `PostgresListDecoder`, `PostgresRuntimeTargetInstance`, `postgresIsolationLevelSchema`, `postgresIsolationLevels`, `postgresNowGenerators`, `validatePostgresIsolationLevel` are published at `@prisma/orm-target-postgres/target/runtime`; `PostgresPlanTargetDetails` is published at `@prisma/orm-target-postgres/target/planner-target-details`; `prisma7PostgresBinding` is published at `@prisma/orm-target-postgres/target/prisma7-binding`; its other names are no longer published."
+  },
+  {
+    "path": "./adapter",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter",
+    "export": "SqlRuntimeAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b5a9852fd03d998f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter",
+    "export": "createPostgresAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c939c108eb548af",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter",
+    "export": "renderLoweredSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb9f52e523c2da8f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter/adapter",
+    "export": "createPostgresAdapter",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c939c108eb548af",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "SqlRuntimeAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b5a9852fd03d998f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "18a471cef8f92dcb",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter/sql-renderer",
+    "export": "renderLoweredSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb9f52e523c2da8f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./adapter/types",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "FillStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45c073c26222f791",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). Reading a contract also refuses a database capability that no supported PostgreSQL version provides."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "PostgresContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "dataTransform",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "526245c6e6882cc6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "resolveIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d21c7b510b365c09",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target",
+    "export": "stackDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a909f4d9a464dab0",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+  },
+  {
+    "path": "./target/data-transform",
+    "export": "dataTransform",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "526245c6e6882cc6",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "FillStoredKeyCall",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "FillStoredKeyCall",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/op-factory-call",
+    "export": "FillStoredKeyCall",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2e28dfec88c09315",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/planner-identity-values",
+    "export": "resolveIdentityValue",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d21c7b510b365c09",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/planner-sql-checks",
+    "export": "stackDataTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a909f4d9a464dab0",
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/runtime",
+    "export": "PostgresContractView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f1b9e15889492e2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresContract",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6cb4d84b8be7face",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   }
 ]

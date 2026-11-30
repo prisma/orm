@@ -1552,5 +1552,533 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "Follows from the renamed `SupabaseInternalDb` import; it goes once the import is renamed as the upgrade instructions say."
+  },
+  {
+    "app": "prisma-8-cloudflare-worker",
+    "file": "src/worker.ts",
+    "line": 67,
+    "code": "TS2345",
+    "message": "Argument of type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; }>) => Promise<{ committed: boolean; }>' is not assignable to parameter of type 'PostgresTransactionCallback<Contract, { User: typeof UserCollection; Post: typeof PostCollection; }, unknown>'. Type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; }>) => Promise<{ committed: boolean; }>' is not assignable to type '{ readonly \"`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`\": never; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed contract does not require `conn.interactiveTransactions`, which `transaction()` now needs; this release no longer lets a release candidate's contract call it without. The project runs the `contract-hash-inputs` upgrade script, adds the driver's capabilities to its required capabilities as the `capabilities-by-database-version` upgrade instructions say, and emits its contract again."
+  },
+  {
+    "app": "prisma-8-cloudflare-worker",
+    "file": "src/worker.ts",
+    "line": 87,
+    "code": "TS2698",
+    "message": "Spread types may only be created from object types.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed contract does not require `conn.interactiveTransactions`, which `transaction()` now needs; this release no longer lets a release candidate's contract call it without. The project runs the `contract-hash-inputs` upgrade script, adds the driver's capabilities to its required capabilities as the `capabilities-by-database-version` upgrade instructions say, and emits its contract again."
+  },
+  {
+    "app": "prisma-8-cloudflare-worker",
+    "file": "src/worker.ts",
+    "line": 92,
+    "code": "TS2345",
+    "message": "Argument of type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; }>) => Promise<never>' is not assignable to parameter of type 'PostgresTransactionCallback<Contract, { User: typeof UserCollection; Post: typeof PostCollection; }, unknown>'. Type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; }>) => Promise<never>' is not assignable to type '{ readonly \"`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`\": never; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed contract does not require `conn.interactiveTransactions`, which `transaction()` now needs; this release no longer lets a release candidate's contract call it without. The project runs the `contract-hash-inputs` upgrade script, adds the driver's capabilities to its required capabilities as the `capabilities-by-database-version` upgrade instructions say, and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 123,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 141,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 168,
+    "code": "TS2339",
+    "message": "Property 'title' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 168,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 169,
+    "code": "TS2339",
+    "message": "Property 'title' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 169,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 178,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 184,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 190,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 201,
+    "code": "TS2339",
+    "message": "Property 'label' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 201,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 202,
+    "code": "TS2339",
+    "message": "Property 'label' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 202,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 203,
+    "code": "TS2339",
+    "message": "Property 'label' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 203,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 208,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 209,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 210,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "scripts/seed.ts",
+    "line": 211,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/main.ts",
+    "line": 311,
+    "code": "TS2345",
+    "message": "Argument of type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>) => Promise<...>' is not assignable to parameter of type 'PostgresTransactionCallback<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }, unknown>'. Type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>) => Promise<...>' is not assignable to type '{ readonly \"`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`\": never; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed contract does not require `conn.interactiveTransactions`, which `transaction()` now needs; this release no longer lets a release candidate's contract call it without. The project runs the `contract-hash-inputs` upgrade script, adds the driver's capabilities to its required capabilities as the `capabilities-by-database-version` upgrade instructions say, and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/get-latest-user-per-kind.ts",
+    "line": 9,
+    "code": "TS2769",
+    "message": "No overload matches this call. Argument of type '[string]' is not assignable to parameter of type 'never'. Argument of type '[string]' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/orm-client/lock-user-posts.ts",
+    "line": 4,
+    "code": "TS2345",
+    "message": "Argument of type '[]' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/queries/dml-operations.ts",
+    "line": 6,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/queries/dml-operations.ts",
+    "line": 16,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "src/queries/dml-operations.ts",
+    "line": 26,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-consumer.ts",
+    "line": 76,
+    "code": "TS2344",
+    "message": "Type 'Ordered<PostLibrary>' does not satisfy the constraint '{ delete: \"Expected: function, Actual: never\"; search: \"Expected: function, Actual: never\"; max: \"Expected: function, Actual: never\"; min: \"Expected: function, Actual: never\"; ... 94 more ...; _row?: \"Expected: undefined, Actual: never\" | \"Expected: ..., Actual: never\"; }'. Types of property 'delete' are incompatible. Type '<Self extends HasWhere>(this: Self, configure?: ((meta: MetaBuilder<\"write\">) => void) | undefined) => Promise<CollectionRowOf<Self & HasRow<{ id: string; createdAt: { readonly epochMilliseconds: number; ... 12 more ...; readonly [Symbol.toStringTag]: \"Temporal.Instant\"; }; ... 8 more ...; viewCount: number | null; ...' is not assignable to type '\"Expected: function, Actual: never\"'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/fixtures/declaration-library.ts",
+    "line": 114,
+    "code": "TS2769",
+    "message": "No overload matches this call. Overload 1 of 2, '(this: HasOrderBy & WithoutUniqueFilter<Ordered<this>>, ...fields: never): HasOrderBy & WithoutUniqueFilter<Ordered<this>>', gave the following error. The 'this' context of type 'Ordered<this>' is not assignable to method's 'this' of type 'HasOrderBy & WithoutUniqueFilter<Ordered<this>>'. Type 'Ordered<this>' is not assignable to type 'WithoutUniqueFilter<Ordered<this>>'. Argument of type '[string]' is not assignable to parameter of type 'never'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo",
+    "file": "test/row-locking.integration.test.ts",
+    "line": 78,
+    "code": "TS2345",
+    "message": "Argument of type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>) => Promise<...>' is not assignable to parameter of type 'PostgresTransactionCallback<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }, unknown>'. Type '(tx: PostgresTransactionContext<Contract, { User: typeof UserCollection; Post: typeof PostCollection; Tag: typeof TagCollection; Task: typeof TaskCollection; }>) => Promise<...>' is not assignable to type '{ readonly \"`transaction()` is unavailable: your contract declares no dependency on `conn.interactiveTransactions`\": never; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed contract does not require `conn.interactiveTransactions`, which `transaction()` now needs; this release no longer lets a release candidate's contract call it without. The project runs the `contract-hash-inputs` upgrade script, adds the driver's capabilities to its required capabilities as the `capabilities-by-database-version` upgrade instructions say, and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 88,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 102,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 125,
+    "code": "TS2339",
+    "message": "Property 'title' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 125,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 126,
+    "code": "TS2339",
+    "message": "Property 'title' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 126,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 131,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 137,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 143,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 154,
+    "code": "TS2339",
+    "message": "Property 'label' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 154,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 155,
+    "code": "TS2339",
+    "message": "Property 'label' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 155,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 156,
+    "code": "TS2339",
+    "message": "Property 'label' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 156,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 161,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 162,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 163,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "scripts/seed.ts",
+    "line": 164,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type '{}'.",
+    "count": 2,
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-demo-sqlite",
+    "file": "src/queries/dml-operations.ts",
+    "line": 6,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "supabase",
+    "file": "src/profile-queries.ts",
+    "line": 12,
+    "code": "TS2349",
+    "message": "This expression is not callable. Type 'never' has no call signatures.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
   }
 ]

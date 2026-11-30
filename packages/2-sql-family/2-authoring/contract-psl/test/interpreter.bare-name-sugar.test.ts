@@ -54,7 +54,7 @@ const baseInput = {
   authoringContributions,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
   controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
 } as const;
 

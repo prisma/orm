@@ -23,6 +23,7 @@
 (not exported) interface DbSignSpaceMissingInvariants, readonly required property status: 'missing-invariants'
 (not exported) interface DbVerifyOptions
 (not exported) interface DbVerifyOptions, readonly optional property connection?: unknown
+(not exported) interface DbVerifyOptions, readonly optional property invocation?: CliInvocation
 (not exported) interface DbVerifyOptions, readonly optional property onProgress?: OnControlProgress
 (not exported) interface DbVerifyOptions, readonly required property contract: Contract
 (not exported) interface DbVerifyOptions, readonly required property migrationsDir: string
@@ -210,6 +211,7 @@
 (not exported) interface ResolveFromForPlanInput, readonly optional property optionsFrom?: string | undefined
 (not exported) interface ResolveFromForPlanInput, readonly required property space: AggregateContractSpace
 (not exported) interface ResolveToForPlanInput
+(not exported) interface ResolveToForPlanInput, readonly optional property invocation?: CliInvocation
 (not exported) interface ResolveToForPlanInput, readonly required property space: AggregateContractSpace
 (not exported) interface SeedPhaseExtensionInput
 (not exported) interface SeedPhaseExtensionInput, readonly optional property contractSpace?: { readonly contractJson: unknown; readonly headRef: { readonly hash: string; readonly invariants: readonly string[]; }; readonly migrations: readonly DescriptorMigrationPackage[]; }
@@ -355,6 +357,7 @@
 ./cli/control-api: interface CheckSpace, readonly required property unreadableMigrations: readonly { readonly dirName: string; readonly detail: string; }[]
 ./cli/control-api: interface CheckSpace, readonly required property unreadableRefs: readonly Extract<IntegrityViolation, { readonly kind: 'refUnreadable'; }>[]
 ./cli/control-api: interface CliInvocation
+./cli/control-api: interface CliInvocation, readonly optional property configLacksConnection?: boolean
 ./cli/control-api: interface CliInvocation, readonly optional property rerunArgs?: readonly string[]
 ./cli/control-api: interface CliInvocation, readonly optional property statementArgs?: readonly string[]
 ./cli/control-api: interface CliInvocation, readonly optional property targetRef?: string
@@ -556,6 +559,7 @@
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly required property mode: 'apply' | 'plan'
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly required property targetId: TTargetId
 ./cli/control-api: interface ExecuteDbUpdateOptions<TFamilyId extends string, TTargetId extends string> extends PlannerWarningsListener, UnrecordedSnapshotListener
+./cli/control-api: interface ExecuteDbVerifyOptions, readonly optional property invocation?: CliInvocation
 ./cli/control-api: interface ExecuteDbVerifyOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface ExecuteDbVerifyOptions, readonly optional property verifySnapshotContent?: SnapshotContentVerifier
 ./cli/control-api: interface ExecuteDbVerifyOptions, readonly required property contract: Contract
@@ -660,6 +664,7 @@
 ./cli/control-api: interface ResolveContractRefToSnapshotSuccess, readonly required property hash: string
 ./cli/control-api: interface ResolveContractRefToSnapshotSuccess, readonly required property source: 'emitted' | 'snapshot'
 ./cli/control-api: interface ResolveStatementsInput
+./cli/control-api: interface ResolveStatementsInput, readonly optional property invocation?: CliInvocation
 ./cli/control-api: interface ResolveStatementsInput, readonly required property destination: ContractWithDomain
 ./cli/control-api: interface ResolveStatementsInput, readonly required property origin: StatementOrigin
 ./cli/control-api: interface ResolveStatementsInput, readonly required property statements: readonly StatementText[]

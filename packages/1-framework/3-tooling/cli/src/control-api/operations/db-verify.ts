@@ -20,6 +20,7 @@ import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { CliStructuredError } from '../../utils/cli-errors';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { ControlActionName, OnControlProgress } from '../types';
 import {
   type BuildAggregateInputs,
@@ -56,6 +57,8 @@ export interface ExecuteDbVerifyOptions<TFamilyId extends string, TTargetId exte
   readonly mode: 'strict' | 'lenient';
   readonly skipSchema: boolean;
   readonly skipMarker: boolean;
+  /** The command line the advice of a marker mismatch repeats: its `--config` and `--db`. */
+  readonly invocation?: CliInvocation;
   /** Content check for contract snapshots the aggregate loader resolves. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   readonly onProgress?: OnControlProgress;
@@ -157,6 +160,7 @@ export async function executeDbVerify<TFamilyId extends string, TTargetId extend
     skipMarker,
     onProgress,
     migrationsDir: options.migrationsDir,
+    invocation: options.invocation,
   });
 }
 
@@ -270,8 +274,9 @@ function finaliseVerifyResult(args: {
   skipMarker: boolean;
   onProgress: OnControlProgress | undefined;
   migrationsDir: string;
+  invocation: CliInvocation | undefined;
 }): ExecuteDbVerifyResult {
-  const { verifyResult, aggregate, skipMarker, onProgress, migrationsDir } = args;
+  const { verifyResult, aggregate, skipMarker, onProgress, migrationsDir, invocation } = args;
   if (!verifyResult.ok) {
     emitVerifySpan(onProgress, 'spanEndError');
     return notOk(
@@ -288,7 +293,12 @@ function finaliseVerifyResult(args: {
   }
   const markerDrift = skipMarker
     ? null
-    : mapMarkerCheckFailures(aggregate.app.spaceId, verifyResult.value.markerCheck, migrationsDir);
+    : mapMarkerCheckFailures(
+        aggregate.app.spaceId,
+        verifyResult.value.markerCheck,
+        migrationsDir,
+        invocation,
+      );
   emitVerifySpan(onProgress, markerDrift === null ? 'spanEndOk' : 'spanEndError');
   return ok({
     schemaResults: verifyResult.value.schemaCheck.perSpace,
@@ -337,6 +347,7 @@ function mapMarkerCheckFailures(
     readonly orphanMarkers: readonly { readonly spaceId: string; readonly row: unknown }[];
   },
   migrationsDir: string,
+  invocation: CliInvocation | undefined,
 ): CliStructuredError | null {
   const violations: Array<{
     kind: string;
@@ -351,7 +362,7 @@ function mapMarkerCheckFailures(
         spaceId,
         remediation:
           spaceId === appSpaceId
-            ? 'Run `{bin} db update` to advance the marker, or roll the database back to the recorded hash.'
+            ? `Run \`${cliCommand(invocation, 'db update')}\` to advance the marker, or roll the database back to the recorded hash.`
             : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the marker, or remove the conflicting marker row.`,
       });
       continue;

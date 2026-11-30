@@ -4,7 +4,7 @@ A minimal demo showing how to use `@prisma/orm-mariadb`, the package a MariaDB a
 
 `@prisma/orm-mariadb` is Early Access from release 8.0 (see [maturity levels](../../docs/oss/versioning.md#maturity-levels)), and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MariaDB database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. The reads and writes are the MySQL example's, run with `mariadb()`.
 
-MariaDB has its own target, `mariadb`, built on MySQL's. The target id is part of `contract.json`, its hashes and every migration, so the MariaDB example keeps its own contract and migrations instead of sharing the MySQL example's.
+MariaDB has its own target, `mariadb`, built on MySQL's. The target id is part of `contract.json` and every migration, so the MariaDB example keeps its own contract and migrations instead of sharing the MySQL example's.
 
 ## Reading and writing
 

@@ -284,6 +284,7 @@ describe('a namespace rename typed at the prompt, then planned again', () => {
     };
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: first,
       askAccess: false,
       canConvert: false,
@@ -344,6 +345,7 @@ describe('a namespace rename typed at the prompt, then planned again', () => {
     };
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: first,
       askAccess: false,
       canConvert: false,

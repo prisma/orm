@@ -28,7 +28,7 @@ describe('the PostgreSQL family instance and a database that does not provide wh
 
   it('classifies every issue verification returns, the capabilities issue as structural with no entity kind', () => {
     const capabilitiesIssue = result.schema.issues.find(
-      (issue) => issue.path.join('/') === 'capabilities',
+      (issue) => issue.path.join('/') === 'requiredCapabilities',
     );
     expect(capabilitiesIssue).toBeDefined();
     expect(
@@ -37,6 +37,10 @@ describe('the PostgreSQL family instance and a database that does not provide wh
         granularity: familyInstance.classifySubjectGranularity(issue),
         entityKind: familyInstance.classifyEntityKind(issue),
       })),
-    ).toContainEqual({ path: 'capabilities', granularity: 'structural', entityKind: undefined });
+    ).toContainEqual({
+      path: 'requiredCapabilities',
+      granularity: 'structural',
+      entityKind: undefined,
+    });
   });
 });

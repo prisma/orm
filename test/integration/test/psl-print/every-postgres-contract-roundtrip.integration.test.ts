@@ -129,7 +129,7 @@ const serializer = new PostgresContractSerializer();
  */
 function comparable(contract: Contract<SqlStorage>): unknown {
   const {
-    capabilities: _capabilities,
+    requiredCapabilities: _capabilities,
     extensions: _extensions,
     profileHash: _profileHash,
     ...rest

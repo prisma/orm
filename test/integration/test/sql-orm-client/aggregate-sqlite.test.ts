@@ -93,7 +93,7 @@ async function withPostsRuntime(
 // silently stopped applying — or a ParamRef that desynced across the
 // derived-table boundary — would flip these numbers or error.
 //
-// `distinctOn` is out of scope here: it is gated on `postgres.distinctOn`,
+// `distinctOn` is out of scope here: it is gated on `db.distinctOn`,
 // which this contract does not declare, so the ORM refuses the call before
 // it ever reaches the renderer.
 describe('integration/aggregate (sqlite)', { timeout: timeouts.databaseOperation }, () => {

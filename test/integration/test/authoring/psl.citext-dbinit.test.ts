@@ -15,8 +15,8 @@ import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import postgresFacade from '@internal/postgres/runtime';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
@@ -89,7 +89,7 @@ describe('a citext column applied with db init', () => {
     writeFileSync(schemaPath, `// use prisma-8\n\n${schemaText}`, 'utf-8');
     process.chdir(testDir);
     const contractConfig = prismaContract('./schema.prisma', {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     });

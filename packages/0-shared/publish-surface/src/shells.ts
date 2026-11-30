@@ -441,6 +441,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           subpaths: [
             '.',
             'capability-messages',
+            'capability-providers',
             'check-expressions',
             'codec-json-type',
             'contract-view',
