@@ -535,7 +535,7 @@ export function createTestContract(
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),
     roots: rest['roots'] ?? {},
-    capabilities: rest['capabilities'] ?? {},
+    requiredCapabilities: rest['requiredCapabilities'] ?? {},
     extensions: rest['extensions'] ?? {},
     meta: rest['meta'] ?? {},
     ...(execution ? { execution } : {}),

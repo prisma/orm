@@ -412,7 +412,7 @@ function contextForInterpretOptions(
     | 'dataTypes'
     | 'composedExtensions'
     | 'composedExtensionContracts'
-    | 'capabilities'
+    | 'requiredCapabilities'
     | 'scalarColumnDescriptors'
     | 'target'
   >,
@@ -452,7 +452,7 @@ function contextForInterpretOptions(
     },
     generatorFunctions: options.generatorFunctions ?? EMPTY_GENERATOR_FUNCTIONS,
     resolvedInputs: [],
-    capabilities: options.capabilities,
+    capabilities: options.requiredCapabilities,
   };
 }
 
@@ -535,7 +535,7 @@ export function createPostgresTestContext(
     generatorFunctions: fixtureGeneratorFunctions,
     ...fixtureInterpreterTypes,
     resolvedInputs: [],
-    capabilities: { sql: { scalarList: true } },
+    capabilities: { db: { scalarList: true } },
     ...overrides,
   };
 }

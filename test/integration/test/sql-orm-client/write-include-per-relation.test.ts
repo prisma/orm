@@ -45,10 +45,10 @@ const Owner = OwnerBase.relations({
   items: rel.hasMany(() => Item, { by: 'ownerId' }),
 }).sql({ table: 'write_owners' });
 
-// Each case states its list of required capabilities. The lists are typed as `RequiredCapabilities`, which names no key, so both contracts have one type and each case's collections take it; the values differ by `sql.returning`.
+// Each case states its list of required capabilities. The lists are typed as `RequiredCapabilities`, which names no key, so both contracts have one type and each case's collections take it; the values differ by `db.returning`.
 const withReturning: RequiredCapabilities = [...postgres18, ...postgresDriver];
 const withoutReturning: RequiredCapabilities = withReturning.filter(
-  (capability) => capability !== 'sql.returning',
+  (capability) => capability !== 'db.returning',
 );
 const contract = defineContract({
   requiredCapabilities: withReturning,

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mariadb",
-  "profileHash": "540a1b897537c9fc1977259b7519cc4d16f9342fd30dadebba79634fdc5eaaaf",
+  "profileHash": "24cb44283a4e5ad52d58d5e630844955849310e24a7f8ddc1e3bf7adbaff5d95",
   "roots": {
     "Account": {
       "model": "Account",
@@ -1682,12 +1682,14 @@
     },
     "storageHash": "c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
       "defaultInInsert": true,
       "enums": true,
       "foreignKeys": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "limit": true,
       "orderBy": true

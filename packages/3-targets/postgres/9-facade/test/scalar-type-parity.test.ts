@@ -11,7 +11,7 @@ import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
-import { postgres18, postgresContractCapabilities, postgresDriver } from '../src/exports/config';
+import { postgres18, postgresDriver, postgresRequiredCapabilities } from '../src/exports/config';
 
 const stack = createControlStack({
   family: sql,
@@ -43,7 +43,7 @@ function emit() {
   const bound = bindPslSchema(REPRESENTATIVE_SCHEMA, {
     sourceId: 'scalar-type-parity.test.psl',
     context: contractSourceContextFromControlStack(stack, {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      capabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
     }),
   });
   return withSeedDiagnostics(

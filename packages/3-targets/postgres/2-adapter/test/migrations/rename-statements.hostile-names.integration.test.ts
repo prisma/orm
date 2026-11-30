@@ -86,7 +86,7 @@ function contractOf(
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

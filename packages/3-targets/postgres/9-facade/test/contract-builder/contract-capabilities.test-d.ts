@@ -15,34 +15,33 @@ const User = model('User', {
 
 test('a list spread from the version’s and the driver’s keeps each capability in the type', () => {
   const contract = defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] });
-  expectTypeOf(contract.capabilities.sql.interactiveTransactions).toEqualTypeOf<true>();
-  expectTypeOf(contract.capabilities.sql.returning).toEqualTypeOf<true>();
-  expectTypeOf(contract.capabilities.postgres.forNoKeyUpdate).toEqualTypeOf<true>();
-  expectTypeOf(contract.capabilities.postgres).not.toHaveProperty('orderBy');
+  expectTypeOf(contract.requiredCapabilities.conn.interactiveTransactions).toEqualTypeOf<true>();
+  expectTypeOf(contract.requiredCapabilities.db.returning).toEqualTypeOf<true>();
+  expectTypeOf(contract.requiredCapabilities.db.forNoKeyUpdate).toEqualTypeOf<true>();
+  expectTypeOf(contract.requiredCapabilities.db).not.toHaveProperty('orderBy');
 });
 
 test('the list is the type, so a feature it leaves out is not offered', () => {
   expectTypeOf(
-    defineContract({ requiredCapabilities: ['http.batch'] }).capabilities.http.batch,
+    defineContract({ requiredCapabilities: ['conn.pipelining'] }).requiredCapabilities.conn
+      .pipelining,
   ).toEqualTypeOf<true>();
   const contract = defineContract({
-    requiredCapabilities: postgres18.filter(
-      (capability) => capability !== 'postgres.forNoKeyUpdate',
-    ),
+    requiredCapabilities: postgres18.filter((capability) => capability !== 'db.forNoKeyUpdate'),
     models: { User },
   });
   const db = postgres({ contract, url: 'postgres://localhost/db' });
   db.orm.public.User.forUpdate();
-  // @ts-expect-error the list leaves out postgres.forNoKeyUpdate
+  // @ts-expect-error the list leaves out db.forNoKeyUpdate
   db.orm.public.User.forNoKeyUpdate();
 });
 
 test('a list filtered by a comparison leaves what it filters out of the type too', () => {
   const contract = defineContract({
-    requiredCapabilities: postgres18.filter((capability) => capability !== 'sql.returning'),
+    requiredCapabilities: postgres18.filter((capability) => capability !== 'db.returning'),
   });
-  expectTypeOf(contract.capabilities.sql).not.toHaveProperty('returning');
-  expectTypeOf(contract.capabilities.sql.lateral).toEqualTypeOf<true>();
+  expectTypeOf(contract.requiredCapabilities.db).not.toHaveProperty('returning');
+  expectTypeOf(contract.requiredCapabilities.db.lateral).toEqualTypeOf<true>();
 });
 
 test('a list typed as RequiredCapabilities names no capability in the type, and the client is still created', () => {

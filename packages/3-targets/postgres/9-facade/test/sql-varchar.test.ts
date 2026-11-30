@@ -10,7 +10,7 @@ import postgres from '@internal/target-postgres/control';
 import postgresPackRef from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { postgres18, postgresContractCapabilities, postgresDriver } from '../src/exports/config';
+import { postgres18, postgresDriver, postgresRequiredCapabilities } from '../src/exports/config';
 import { defineContract } from '../src/exports/contract-builder';
 
 const stack = createControlStack({ family: sql, target: postgres, adapter: postgresAdapter });
@@ -19,7 +19,7 @@ function emit(schema: string) {
   const bound = bindPslSchema(schema, {
     sourceId: 'sql-varchar.psl',
     context: contractSourceContextFromControlStack(stack, {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      capabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
     }),
   });
   const warnings: ContractSourceDiagnostic[] = [];

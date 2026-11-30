@@ -701,8 +701,8 @@ describe('db verify', () => {
       SchemaDiffIssue,
       'The renderer reads the path, which side is present and the explanation'
     >({
-      path: ['capabilities'],
-      expected: { id: 'capabilities', nodeKind: 'database-capabilities' },
+      path: ['requiredCapabilities'],
+      expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
       explanation: {
         text: OLDER,
         cause: 'database-capabilities-not-provided',
@@ -779,7 +779,7 @@ describe('db verify', () => {
           code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
           severity: 'error',
           summary: OLDER,
-          why: '`db update`, `db init` and `db migrate` refuse this database until it provides what the contract requires. The live schema also differs: missing: public/users/email.',
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for this space says. The live schema also differs: missing: public/users/email.',
           nextActions: [],
           meta: { space: 'app', schemaIssues: [NOT_PROVIDED_ISSUE, MISSING_COLUMN] },
         },
@@ -829,7 +829,7 @@ describe('db verify', () => {
           code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
           severity: 'error',
           summary: 'Database schema does not satisfy contract (1 failure)',
-          why: '`db update`, `db init` and `db migrate` refuse this database until it provides what the contract of another space requires. The live schema differs: missing: public/users/email.',
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract of space "app" is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for that space says. The live schema differs: missing: public/users/email.',
           nextActions: [],
           meta: { space: 'pgvector', schemaIssues: [MISSING_COLUMN] },
         },

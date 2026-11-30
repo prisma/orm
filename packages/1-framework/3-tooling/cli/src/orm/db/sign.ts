@@ -48,16 +48,17 @@ import { normalizeError } from '../normalize-error';
 import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import {
-  databaseRefusedInRun,
   databaseRefusedWhy,
   driftIssues,
   includesDatabaseCapabilitiesNotProvided,
+  isRefusingSpaces,
   issueNodes,
   readEmittedContract,
   requireVerifyConnection,
   type SchemaDriftRecovery,
   schemaDriftNextActions,
   schemaVerdictDiagnostic,
+  spacesRefusingDatabase,
   verificationThrow,
 } from './verification';
 
@@ -333,16 +334,19 @@ function markerConflictDiagnostic(
 
 function missingInvariantsDiagnostic(
   outcome: Extract<DbSignSpaceOutcome, { readonly status: 'missing-invariants' }>,
-  inputs: { readonly migrate: string; readonly databaseRefused: boolean },
+  inputs: { readonly migrate: string; readonly refusingSpaces: readonly string[] },
 ): Diagnostic {
   const missing = outcome.missingInvariants.map((id) => `"${id}"`).join(', ');
   const required =
     outcome.missingInvariants.length === 1
       ? `the invariant ${missing}, which the database marker does not record`
       : `the invariants ${missing}, which the database marker does not record`;
-  const refusal = inputs.databaseRefused
-    ? databaseRefusedWhy(refusedForDatabaseCapabilities(outcome) ? 'its contract' : 'another space')
-    : undefined;
+  const others = inputs.refusingSpaces.filter((space) => space !== outcome.space);
+  const refusal = refusedForDatabaseCapabilities(outcome)
+    ? databaseRefusedWhy('this space')
+    : isRefusingSpaces(others)
+      ? databaseRefusedWhy(others)
+      : undefined;
   return {
     code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
     severity: 'error',
@@ -751,14 +755,17 @@ export function createDbSignCommand(
                   }),
                 ]),
               };
-        const databaseRefused = databaseRefusedInRun(
-          spaces.map((outcome) => failedSchemaOf(outcome)?.schema.issues ?? []),
+        const refusing = spacesRefusingDatabase(
+          spaces.map(
+            (outcome) => [outcome.space, failedSchemaOf(outcome)?.schema.issues ?? []] as const,
+          ),
         );
+        const databaseRefused = refusing.length > 0;
         const verdictDiagnostic = (space: string, schema: VerifyDatabaseSchemaResult) =>
           schemaVerdictDiagnostic({
             result: schema,
             space,
-            databaseRefused,
+            refusingSpaces: refusing.filter((other) => other !== space),
             nextActions: schemaDriftNextActions({
               verb: 'sign',
               contractRef,
@@ -775,7 +782,7 @@ export function createDbSignCommand(
               return [markerConflictDiagnostic(outcome, rerun)];
             case 'missing-invariants':
               return [
-                missingInvariantsDiagnostic(outcome, { migrate, databaseRefused }),
+                missingInvariantsDiagnostic(outcome, { migrate, refusingSpaces: refusing }),
                 ...(outcome.schema === undefined
                   ? []
                   : [verdictDiagnostic(outcome.space, outcome.schema)]),

@@ -2,6 +2,7 @@ import type { ContractRelationThrough } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   assertDistinctOnCapability,
+  assertInsertConflictSkipCapability,
   assertReturningCapability,
   hasContractCapability,
   isToOneCardinality,
@@ -25,29 +26,46 @@ import {
 import { unboundTables } from './unbound-tables';
 
 describe('collection-contract capability detection', () => {
-  it('detects top-level capability flags', () => {
+  it('reads a capability from the database namespace only', () => {
     const contract = getTestContract();
-    const withTopLevelCapability = {
+    const withDatabaseCapability = {
       ...contract,
-      capabilities: { returning: true },
+      requiredCapabilities: { db: { returning: true } },
+    } as typeof contract;
+    const withConnectionCapability = {
+      ...contract,
+      requiredCapabilities: { conn: { returning: true } },
     } as unknown as typeof contract;
 
-    expect(hasContractCapability(withTopLevelCapability, 'returning')).toBe(true);
+    expect(hasContractCapability(withDatabaseCapability, 'returning')).toBe(true);
+    expect(hasContractCapability(withConnectionCapability, 'returning')).toBe(false);
   });
 
-  it('assertReturningCapability throws when returning is unavailable', () => {
-    const contract = { ...getTestContract(), capabilities: {} };
-    expect(() => assertReturningCapability(contract, 'create()')).toThrow(
-      /declares no dependency on `sql\.returning`/,
+  it('assertInsertConflictSkipCapability refuses a flag the contract lists under conn', () => {
+    const contract = {
+      ...getTestContract(),
+      requiredCapabilities: {
+        conn: { insertOnConflictSkip: true, insertOnConflictWithoutTarget: true },
+      },
+    };
+    expect(() => assertInsertConflictSkipCapability(contract, 'createMany()', false)).toThrow(
+      /declares no dependency on `db\.insertOnConflictSkip`/,
     );
   });
 
-  it('assertDistinctOnCapability accepts postgres.distinctOn', () => {
+  it('assertReturningCapability throws when returning is unavailable', () => {
+    const contract = { ...getTestContract(), requiredCapabilities: {} };
+    expect(() => assertReturningCapability(contract, 'create()')).toThrow(
+      /declares no dependency on `db\.returning`/,
+    );
+  });
+
+  it('assertDistinctOnCapability accepts db.distinctOn', () => {
     const contract = getTestContract();
     const withDistinctOn = {
       ...contract,
-      capabilities: {
-        postgres: {
+      requiredCapabilities: {
+        db: {
           distinctOn: true,
         },
       },
@@ -57,9 +75,9 @@ describe('collection-contract capability detection', () => {
   });
 
   it('assertDistinctOnCapability throws ORM.CAPABILITY_MISSING when distinctOn is unavailable', () => {
-    const contract = { ...getTestContract(), capabilities: {} };
+    const contract = { ...getTestContract(), requiredCapabilities: {} };
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
-      '`distinctOn()` is unavailable: your contract declares no dependency on `postgres.distinctOn`',
+      '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
     );
     expect(() => assertDistinctOnCapability(contract, 'distinctOn')).toThrow(
       expect.objectContaining({ code: 'ORM.CAPABILITY_MISSING' }),
@@ -205,29 +223,11 @@ describe('collection-contract capability detection', () => {
     );
   });
 
-  it('hasContractCapability() checks nested object flags and invalid target entries', () => {
-    const contract = getTestContract();
-    const withNestedCapability = {
-      ...contract,
-      capabilities: {
-        postgres: {
-          returning: {
-            enabled: true,
-          },
-        },
-        sqlite: 'unsupported',
-      },
-    } as unknown as typeof contract;
-
-    expect(hasContractCapability(withNestedCapability, 'returning')).toBe(true);
-    expect(hasContractCapability(withNestedCapability, 'jsonAgg')).toBe(false);
-  });
-
   it('hasContractCapability() returns false when no capabilities are set', () => {
     const contract = getTestContract();
     const withEmptyCapabilities = {
       ...contract,
-      capabilities: {},
+      requiredCapabilities: {},
     } as typeof contract;
 
     expect(hasContractCapability(withEmptyCapabilities, 'returning')).toBe(false);
