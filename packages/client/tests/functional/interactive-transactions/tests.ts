@@ -731,6 +731,17 @@ testMatrix.setupTestSuite(
       expect(users).toHaveLength(0)
     })
 
+    testIf(provider === Providers.MONGODB)('mongodb: disallow nested array transactions at runtime', async () => {
+      const result = prisma.$transaction(async (tx) => {
+        await tx.user.create({ data: { email: 'user_1@website.com' } })
+        await (tx as any).$transaction([tx.user.create({ data: { email: 'user_2@website.com' } })])
+      })
+
+      await expect(result).rejects.toThrow('The mongodb provider does not support nested transactions')
+      const users = await prisma.user.findMany()
+      expect(users).toHaveLength(0)
+    })
+
     /**
      * We don't allow certain methods to be called in a transaction
      */
