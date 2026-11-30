@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Usage: node scripts/public-api/signature-levels.mjs
-// Fails when the signature of a GA API names a type below GA. A GA API is an export of a GA package
+// Fails when the signature of a GA API names a type below GA, directly or through a declaration
+// the signature reaches that is not exported itself, which `api.txt` lists as `(not exported)`. A GA API is an export of a GA package
 // whose name, and whose member's name, carries no level word (`ea_`, `preview_`, `rc_`, capitalised
 // on a type). A change to the type below GA would break the GA API's users, and GA promises that
 // does not happen (ADR 330). Reads each GA package's committed `api.txt`, which `pnpm api:check`
@@ -29,7 +30,7 @@ function memberOf(line, name) {
 export function signaturesNamingLevelsOf({ packageName, apiText }) {
   const found = [];
   for (const line of apiText.split('\n')) {
-    if (line === '' || line.startsWith('#') || line.startsWith('(not exported) ')) continue;
+    if (line === '' || line.startsWith('#')) continue;
     const { subpath, name } = exportOfLine(line);
     if (name.startsWith('everything from ') || LEVEL_NAME.test(name)) continue;
     const member = memberOf(line, name);
@@ -37,7 +38,7 @@ export function signaturesNamingLevelsOf({ packageName, apiText }) {
     const types = [...new Set(line.match(LEVEL_TYPE) ?? [])];
     if (types.length > 0)
       found.push(
-        `${packageName}: ${subpath} ${member === undefined ? name : `${name}.${member}`} names ${types.join(', ')}`,
+        `${packageName}: ${subpath ?? '(not exported)'} ${member === undefined ? name : `${name}.${member}`} names ${types.join(', ')}`,
       );
   }
   return found;

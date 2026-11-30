@@ -30,11 +30,24 @@ describe('signaturesNamingLevelsOf', () => {
           './runtime: class Base, protected required method ea_begin(owner: Ea_Start): void',
           './runtime: class Base, required method [ea_query](plan: Ea_Plan): void',
           './runtime: const ea_open: (start: Ea_Start) => void',
-          '(not exported) interface Inner, readonly required property start: Ea_Start',
           './runtime: function plain(): Earth_Rock',
         ),
       }),
       [],
+    );
+  });
+
+  it('finds a type below GA in a declaration a GA signature reaches without exporting it', () => {
+    deepStrictEqual(
+      signaturesNamingLevelsOf({
+        packageName: '@prisma/orm-example',
+        apiText: api(
+          './runtime: function open(options: OpenOptions): void',
+          '(not exported) interface OpenOptions, readonly required property session: Ea_Session',
+          '(not exported) interface Ea_Hidden, readonly required property start: Ea_Start',
+        ),
+      }),
+      ['@prisma/orm-example: (not exported) OpenOptions.session names Ea_Session'],
     );
   });
 });

@@ -375,8 +375,16 @@ describe('all publish shells packed and installed together', () => {
 
   it('sends a telemetry event from the sender of the installed toolchain, which it finds through its own import', async () => {
     const installedDir = join(scratch, 'node_modules', '@prisma/orm-toolchain');
+    // The specifier the installed commands resolve the sender with, read from their own built code, so a
+    // wrong one fails here instead of silently inside the commands' `try`.
+    const specifiers = [
+      ...readFileSync(join(installedDir, 'dist', 'cli.mjs'), 'utf8').matchAll(
+        /import\.meta\.resolve\(\s*(["'])([^"']+)\1\s*\)/g,
+      ),
+    ].map((match) => match[2]);
+    expect(specifiers).toHaveLength(1);
     const probe = join(installedDir, 'dist', 'resolve-telemetry-sender.mjs');
-    writeFileSync(probe, "console.log(import.meta.resolve('#cli-telemetry-sender'));\n");
+    writeFileSync(probe, `console.log(import.meta.resolve(${JSON.stringify(specifiers[0])}));\n`);
     const senderPath = fileURLToPath(
       execFileSync(process.execPath, [probe], { encoding: 'utf8' }).trim(),
     );
