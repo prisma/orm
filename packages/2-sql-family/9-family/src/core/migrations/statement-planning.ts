@@ -161,6 +161,11 @@ export interface ColumnDependent {
    * foreign key into the column, a trigger or another object the target only reports.
    */
   readonly table: ModelTable | undefined;
+  /**
+   * Whether the drop removes the object with the column and nothing creates it again, whatever the
+   * table's control policy, such as a trigger a table rebuild drops: the plan then refuses the drop.
+   */
+  readonly lostByDrop?: boolean;
 }
 
 /** The objects that use a column, as the working schema shows them. */
@@ -677,14 +682,24 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const notDropped = dependents.objects.flatMap(({ object, table }) =>
       table === undefined ? [object] : [],
     );
-    const notCreatedAgain = dependents.objects.flatMap(({ object, table }) => {
+    const notCreatedAgain = dependents.objects.flatMap(({ object, table, lostByDrop }) => {
       if (table === undefined) return [];
+      if (lostByDrop === true) {
+        return [
+          {
+            object,
+            lost: true,
+            uses: `${object} of table "${tableText(table, location.namespaceId)}" would be dropped with it, and nothing creates it again`,
+          },
+        ];
+      }
       const why = this.#notManagedReason(table, location.namespaceId);
       return why === undefined
         ? []
         : [
             {
               object,
+              lost: false,
               uses: `${object} of table "${tableText(table, location.namespaceId)}" uses it, and ${why}`,
             },
           ];
@@ -702,13 +717,17 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
             ]
           : []),
       ];
+      const goneFirst = [
+        ...notCreatedAgain.flatMap(({ object, lost }) => (lost ? [] : [object])),
+        ...notDropped,
+      ];
       return renameRefused(
         undefined,
         `${label}: ${[
           ...notCreatedAgain.map(({ uses }) => uses),
           ...notDropped.map((object) => `${object} uses it, which this plan does not drop first`),
         ].join('; ')}`,
-        `${change}, so answering with --delete would drop the column, which needs ${joinedList([...notCreatedAgain.map(({ object }) => object), ...notDropped])} gone first. ${consequences.join(' ')} ${routes}`,
+        `${change}, so answering with --delete would drop the column${goneFirst.length > 0 ? `, which needs ${joinedList(goneFirst)} gone first` : ''}. ${consequences.join(' ')} ${routes}`,
         location,
       );
     }

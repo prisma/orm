@@ -11,6 +11,7 @@ import {
   SqlUniqueIR,
 } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
+import { withDependentColumnsRenamed } from './column-dependents';
 import {
   DropColumnCall,
   type IndexReplacement,
@@ -152,7 +153,7 @@ function rebuildTable(table: SqlTableIR, edit: TableEdit, rewrite: RefRewrite): 
           }),
       ),
     ),
-    ...ifDefined('annotations', table.annotations),
+    ...ifDefined('annotations', withDependentColumnsRenamed(table.annotations, columnName)),
   });
 }
 

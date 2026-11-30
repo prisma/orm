@@ -43,6 +43,7 @@ import {
   SqlTableIR,
 } from '@internal/sql-schema-ir/types';
 import { ok, type Result } from '@internal/utils/result';
+import { sqliteColumnDependents } from './column-dependents';
 import { buildSqlitePlanDiff, sqliteActualSchema } from './diff-database-schema';
 import { indexNameCaseChange, pairIndexReplacements } from './index-replacements';
 import {
@@ -395,8 +396,17 @@ export class SqliteMigrationPlanner
         dropColumnCalls: ({ table, column }) => [
           sqliteDropColumnCall(working.current, table, column),
         ],
-        // Reads no views or triggers yet; see deferred.md, "SQLite: views and triggers a table rebuild breaks".
-        columnDependents: () => ({ objects: [], complete: true }),
+        columnDependents: ({ table, column }) => {
+          const current = working.current.tables[table];
+          return {
+            objects:
+              current === undefined
+                ? []
+                : sqliteColumnDependents(current, column, columnIsReferenced(current, column)),
+            // A plan with no origin reads the database, whose sqlite_master holds every view and trigger.
+            complete: options.origin === null,
+          };
+        },
         apply: (call) => working.apply(call),
       },
     });

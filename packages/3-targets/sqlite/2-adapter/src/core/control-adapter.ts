@@ -640,6 +640,12 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
        ORDER BY name`,
     );
 
+    const viewsAndTriggers = await driver.query<SqliteSchemaObjectRow>(
+      `SELECT type, name, tbl_name, sql FROM sqlite_master
+       WHERE type IN ('view', 'trigger') AND sql IS NOT NULL
+       ORDER BY type, name`,
+    );
+
     const tables: Record<string, SqlTableIR> = {};
 
     for (const tableRow of tablesResult.rows) {
@@ -777,6 +783,10 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
           foreignKeys,
           uniques,
           indexes,
+          ...ifDefined(
+            'annotations',
+            dependentsAnnotations(tableName, Object.keys(columns), viewsAndTriggers.rows),
+          ),
         }),
       );
     }
@@ -785,6 +795,49 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
       tables,
     });
   }
+}
+
+interface SqliteSchemaObjectRow {
+  readonly type: 'view' | 'trigger';
+  readonly name: string;
+  readonly tbl_name: string;
+  readonly sql: string;
+}
+
+/** Whether SQL text names `identifier`, bare or quoted, ignoring case as SQLite does. It may name one the SQL does not use. */
+function sqlNamesIdentifier(sql: string, identifier: string): boolean {
+  const pattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const name = pattern(identifier);
+  return new RegExp(
+    `"${pattern(identifier.replace(/"/g, '""'))}"|\`${name}\`|\\[${name}\\]|(?<![\\w$])${name}(?![\\w$])`,
+    'i',
+  ).test(sql);
+}
+
+/**
+ * The views and triggers whose SQL names the table, and the triggers on it, as the table's `sqlite`
+ * annotations, with the table's columns each names, for the planner to refuse a drop they would
+ * break; `undefined` when there are none.
+ */
+function dependentsAnnotations(
+  tableName: string,
+  columnNames: readonly string[],
+  objects: readonly SqliteSchemaObjectRow[],
+): { readonly sqlite: { readonly dependents: readonly unknown[] } } | undefined {
+  const dependents = objects.flatMap((object) => {
+    const onTable =
+      object.type === 'trigger' && object.tbl_name.toLowerCase() === tableName.toLowerCase();
+    if (!onTable && !sqlNamesIdentifier(object.sql, tableName)) return [];
+    return [
+      {
+        kind: object.type,
+        name: object.name,
+        onTable,
+        columns: columnNames.filter((column) => sqlNamesIdentifier(object.sql, column)),
+      },
+    ];
+  });
+  return dependents.length === 0 ? undefined : { sqlite: { dependents } };
 }
 
 /** Stores `value` as an own key of `target`, so a name the database returns, such as `__proto__`, is a key rather than the prototype. */

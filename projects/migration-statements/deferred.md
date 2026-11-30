@@ -790,12 +790,12 @@ Why deferred: whether `tolerated` should accept objects the database adds to a t
 
 PostgreSQL's dependents query (`COLUMN_DEPENDENTS_SQL`) misses an object that depends on the column only through something the drop removes by itself, such as another table's default that uses the column's owned `serial` sequence. It also files a view on a partition's column under the partition's name, so the planner does not see it, and lists a foreign key from a partitioned table once per partition. In each case `--delete` is offered and the drop fails at apply inside its transaction, `db update` then offers the rename, and nothing is lost.
 
-## SQLite: views and triggers a table rebuild breaks
+## SQLite: other table rebuilds break views and lose triggers
 
-**Found:** storage takeovers slice, PR 1, CodeRabbit's second review and a follow-up probe against a real SQLite database, 2026-12-01.
+**Found:** storage takeovers slice, PR 1, CodeRabbit's second and third reviews and a probe against a real SQLite database, 2026-12-01.
 
-SQLite's `columnDependents` reads no views or triggers, so `--delete` of a reused column is offered whatever uses it. A view, or a trigger of another table, that names the column makes the rebuild fail at apply; the migration rolls back and the rows are kept. A trigger on the table itself is lost: the rebuild's `DROP TABLE` drops it and nothing creates it again. That holds on `main` for every SQLite table rebuild; this branch adds one more path that rebuilds. Reading SQLite's views and triggers that name the column would let the plan refuse before asking, as PostgreSQL does, and a rebuild should create the table's own triggers again.
+A reused column's drop is now covered: introspection reads the views and triggers from `sqlite_master` into each table's `sqlite` annotations, and the planner refuses `--delete` before asking when a view or trigger names the column, when a rebuild would fail on a view or another table's trigger that names the table, or when a rebuild would drop the table's own triggers. Under `migration plan`, which plans from the contracts, nothing shows views or triggers, as on PostgreSQL, so there the drop fails at apply and rolls back.
 
-Unique indexes are fixed on this branch: SQLite's `CreateIndexCall` and a rebuild's index specs used to ignore `unique` (on `main` too), so an index declared with `constraints.index(..., { unique: true })` was created plain and failed verification; both now create it unique.
+Every other SQLite table rebuild on `main` still has the problem: a view or another table's trigger that names the table makes the rebuild's `ALTER TABLE … RENAME TO` fail at apply (rolled back, no data lost), and a trigger on the table is dropped by the rebuild's `DROP TABLE` and not created again. A rebuild should create the table's own triggers again, and refuse or recreate the views and triggers that name the table.
 
-**Why deferred:** the lost trigger affects every SQLite rebuild on `main`, so it needs its own change across the rebuild; the failing view or trigger rolls back with no data lost.
+**Why deferred:** it affects every SQLite rebuild on `main`, not only this branch's, so it needs its own change across the rebuild.

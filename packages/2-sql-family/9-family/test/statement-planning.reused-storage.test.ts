@@ -369,6 +369,36 @@ describe('planStatements, a new field stored in a column that objects of the dat
     },
   );
 
+  it('refuses the drop when dropping the column loses an object nothing creates again, and plans the rename it offers', () => {
+    const trigger = {
+      object: 'trigger "users_audit"',
+      table: { namespaceId: 'app', table: 'users' },
+      lostByDrop: true,
+    };
+    const blocking = { object: 'view "user_names"', table: undefined };
+    expect(
+      rejection(planWith(undefined, { objects: [trigger], complete: true }, undefined)),
+    ).toMatchObject({
+      summary:
+        'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again',
+      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column. This plan would not create trigger "users_audit" again. ${routes}`,
+    });
+    expect(
+      rejection(planWith(undefined, { objects: [trigger, blocking], complete: true }, undefined)),
+    ).toMatchObject({
+      summary:
+        'Cannot drop column "users"."n": trigger "users_audit" of table "users" would be dropped with it, and nothing creates it again; view "user_names" uses it, which this plan does not drop first',
+      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs view "user_names" gone first. This plan would not create trigger "users_audit" again. This plan does not drop view "user_names", so dropping the column would fail. ${routes}`,
+    });
+    expect(
+      planned(
+        planWith(undefined, { objects: [trigger], complete: true }, undefined, [
+          renameField('User', 'nick', 'alias'),
+        ]),
+      ).calls,
+    ).toEqual([]);
+  });
+
   it('drops the column with an object of a managed table, which the diff creates again', () => {
     expect(
       planned(
