@@ -209,7 +209,13 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
 }
 
 export type PrismaPgOptions = {
-  /** The name of the schema to use in generated queries */
+  /**
+   * The name of the schema to use in generated queries. Raw queries are not affected: they resolve
+   * unqualified names through the connection's `search_path`. Qualify the name in raw SQL
+   * (`"mySchema"."User"`), or set the search path on the database role
+   * (`ALTER ROLE ... SET search_path = ...`). The adapter does not set it itself, because behind a
+   * connection pooler in transaction mode a session setting is shared with the pooler's other clients.
+   */
   schema?: string
   /**
    * Whether to call `pool.end()` on an externally provided pool when the adapter is disposed.
