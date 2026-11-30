@@ -146,7 +146,7 @@
 (not exported) type AnyArgType = ArgType<unknown, AttributeCtx> | ArgType<unknown, FieldAttributeCtx> | ArgType<unknown, ModelAttributeCtx>
 (not exported) type ArgTypeContext = 'attribute' | 'field' | 'model'
 (not exported) type ArgTypeMetadata<Type> = Type extends object ? Omit<Type, keyof ArgTypeOutput<unknown, never>> : never
-(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx>
+(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx> | { readonly kind: '%future added value'; }
 (not exported) type ArgumentOut<Type> = Type extends SignatureArgumentOutput<infer Out> ? Exclude<Out, undefined> : unknown
 (not exported) type BaseType<Override, Base, Side extends ValueTypeSide> = [Override] extends [never] ? Base : Override extends { readonly [S in Side]: infer T; } ? T : Base
 (not exported) type CallArgumentDescriptor = AuthoringArgumentDescriptor | AuthoringTypeChoiceOption
@@ -172,7 +172,7 @@
 (not exported) type EnumMemberEntry = { readonly name: string; readonly value: unknown; }
 (not exported) type ExactlyOneNamespace<T extends Record<string, unknown>> = keyof T extends (infer Only extends keyof T) ? [keyof T] extends [Only] ? Only : never : never
 (not exported) type ExtractFactoryInputAndOutput<Descriptor extends AuthoringEntityTypeDescriptor> = Descriptor['output'] extends { readonly factory: (input: infer Input, ctx: AuthoringEntityContext) => infer Output; } ? { input: Input; output: Output; } : { input: unknown; output: unknown; }
-(not exported) type FieldOwner = CompositeTypeSymbol | MixinSymbol | ModelSymbol
+(not exported) type FieldOwner = CompositeTypeSymbol | MixinSymbol | ModelSymbol | { readonly kind: '%future added value'; readonly name: string; readonly span: PslSpan; }
 (not exported) type FieldValueType<Field, Override, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = Field extends { readonly type: { readonly kind: 'scalar'; readonly codecId: infer CodecId; readonly typeParams?: infer TypeParams; }; readonly many?: infer Many; readonly dict?: infer Dictionary; } ? ScalarValueType<CodecId, TypeParams, Override, NullableFlag<Field>, Many, Dictionary, CodecTypes, ParameterizedOutputs, Side> : Field extends { readonly type: { readonly kind: 'valueObject'; readonly namespaceId: infer Ns; readonly entityName: infer Name; }; readonly many?: infer Many; readonly dict?: infer Dictionary; } ? WithModifiers<BaseType<Override, ValueObjectType<Ns, Name, Parts, CodecTypes, ParameterizedOutputs, Side>, Side>, NullableFlag<Field>, Many, Dictionary> : Field extends { readonly type: infer FieldType; readonly many?: infer Many; readonly dict?: infer Dictionary; } ? WithModifiers<BaseType<Override, ElementType<FieldType, Parts, CodecTypes, ParameterizedOutputs, Side>, Side>, NullableFlag<Field>, Many, Dictionary> : never
 (not exported) type Flatten<T> = { [K in keyof T]: T[K]; }
 (not exported) type FractionForm = 'fixed' | 'trimmed'
@@ -215,7 +215,7 @@
 (not exported) type ShapeOfEach<M, Spec, Narrow extends boolean> = M extends unknown ? Flatten<KeptScalars<M, Spec, Narrow> & { [K in IncludedRelations<M, Spec>]: WrapLike<M[K], ShapeOf<RelatedModel<M, K>, NestedSpec<Spec, K>>>; }> : never
 (not exported) type SignatureObject<Signature> = Signature extends ((...args: never) => infer Built) ? Built : Signature
 (not exported) type TemporalFromTextResult<T> = { readonly kind: 'unreadable'; readonly detail: string; readonly cause: unknown; } | { readonly kind: 'value'; readonly value: T; }
-(not exported) type TemporalToTextResult = { readonly kind: 'non-iso-calendar'; readonly calendarId: string; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }
+(not exported) type TemporalToTextResult = { readonly kind: '%future added value'; } | { readonly kind: 'non-iso-calendar'; readonly calendarId: string; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }
 (not exported) type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace' | (string & {})
 (not exported) type UnionMemberType<Member, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = Member extends { readonly kind: 'scalar'; readonly codecId: infer CodecId; } ? PlainCodecType<CodecTypes, CodecId, Side> : ElementType<Member, Parts, CodecTypes, ParameterizedOutputs, Side>
 (not exported) type UnknownSpecKey<M, K> = [RelationNamesOf<M>] extends [never] ? `'${K & string}' is not a relation of the model, which has none; try '+' or '-'` : `'${K & string}' is not a relation of the model; try '+', '-', or '${RelationNamesOf<M>}'`
@@ -535,7 +535,7 @@
 ./components/authoring: type DiscriminatorRefusal<Key> = { readonly kind: '%future added value'; } | { readonly kind: 'list'; } | { readonly kind: 'not-a-member'; readonly key: Key; readonly stored: JsonValue; readonly members: readonly JsonValue[]; } | { readonly kind: 'not-text'; readonly dataType: DataTypeId | undefined; readonly textDataTypes: readonly DataTypeId[]; } | { readonly kind: 'optional'; }
 ./components/authoring: type DiscriminatorVariantRefusal<Key> = Extract<DiscriminatorRefusal<Key>, { readonly kind: 'not-a-member'; }> | { readonly kind: 'unreadable'; readonly key: Key; readonly refusal: RefusalDescription; }
 ./components/authoring: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: '%future added value'; } | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
-./components/authoring: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string'; }
+./components/authoring: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string' | (string & {}); }
 ./components/authoring: type TaggedLiteralCanonicalization = { readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; } | { readonly ok: true; readonly text: string; }
 ./components/authoring: type WrittenForm = { readonly kind: '%future added value'; readonly phrase: string; } | { readonly kind: 'boolean' | 'number' | 'string'; readonly phrase: string; } | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string; }
 ./components/authoring: type WrittenScalar = Exclude<WrittenValue, { readonly kind: 'list'; }>
@@ -3678,7 +3678,7 @@
 ./components: type PslModelAttribute = PslAttribute
 ./components: type PslNamespaceEntry = PslCompositeType | PslExtensionBlock | PslModel
 ./components: type PslReferentialAction = string
-./components: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string'; }
+./components: type ReadRefusal = { readonly kind: '%future added value'; } | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[]; } | { readonly kind: 'unreadable'; readonly message: string; } | { readonly kind: 'unwritable'; readonly syntax: 'boolean' | 'number' | 'string' | (string & {}); }
 ./components: type RelationNamesOf<M> = Rel<M>
 ./components: type ResolvedMigrationStatement = ResolvedFieldBackfillStatement | ResolvedFieldConvertStatement | ResolvedRenameStatement | ResolvedValueObjectFieldBackfillStatement | ResolvedVariantConvertStatement | { readonly kind: '%future added value'; readonly entity: string; } | { readonly kind: 'backfill' | 'convert'; readonly entity: '%future added value'; }
 ./components: type ResolvedRenameStatement = ResolvedEnumValueRenameStatement | ResolvedFieldRenameStatement | ResolvedModelRenameStatement | ResolvedNamespaceRenameStatement | ResolvedValueObjectFieldRenameStatement | { readonly kind: 'rename'; readonly entity: '%future added value'; }
@@ -5556,7 +5556,7 @@
 ./psl-parser: interface UnsupportedAttribute, readonly required property level: 'field' | 'model' | (string & {})
 ./psl-parser: interface UnsupportedAttribute, readonly required property owner: FieldOwner
 ./psl-parser: type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
-./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral' | (string & {})
+./psl-parser: type ArgTypeKind = (string & {}) | Exclude<ArgTypeVariant<AttributeCtx>['kind'], '%future added value'>
 ./psl-parser: type AttributeLevel = 'block' | 'field' | 'model'
 ./psl-parser: type AttributeOut<Pos extends readonly PositionalParam<unknown, never>[], Named extends Record<string, Param<unknown, never>>> = Simplify<PosOut<Pos> & NamedOut<Named>>
 ./psl-parser: type BlockAttributeSpecFactory = (ctx: BlockSpecContext) => AttributeSpec<never, BlockAttributeCtx>
@@ -5582,7 +5582,7 @@
 ./psl-parser: type NamedOut<N extends Record<string, Param<unknown, never>>> = Simplify<{ [K in keyof N as N[K]['type'] extends OptionalMarker ? never : K]: OutOf<N[K]['type']>; } & { [K in keyof N as N[K]['type'] extends OptionalMarker ? K : never]?: OutOf<N[K]['type']>; }>
 ./psl-parser: type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
 ./psl-parser: type OutOf<P> = P extends SignatureArgumentOutput<infer T> ? T : never
-./psl-parser: type ParsedWrittenScalar = { readonly kind: 'scalar'; readonly written: WrittenScalar; readonly span: PslSpan; } | { readonly kind: 'scalar'; readonly written: undefined; readonly reason: 'nul' | 'too-large'; readonly span: PslSpan; }
+./psl-parser: type ParsedWrittenScalar = { readonly kind: 'scalar'; readonly written: WrittenScalar; readonly span: PslSpan; } | { readonly kind: 'scalar'; readonly written: undefined; readonly reason: 'nul' | 'too-large' | (string & {}); readonly span: PslSpan; }
 ./psl-parser: type PosOut<Pos extends readonly PositionalParam<unknown, never>[]> = Simplify<UnionToIntersection<{ [I in keyof Pos]: PosEntryObject<Pos[I]>; }[number]>>
 ./psl-parser: type PslAttributeArgument = PslAttributeNamedArgument | PslAttributePositionalArgument | { readonly kind: '%future added value'; readonly value: string; readonly span: PslSpan; }
 ./psl-parser: type PslAttributeTarget = 'enum' | 'field' | 'model' | 'namedType' | (string & {})
