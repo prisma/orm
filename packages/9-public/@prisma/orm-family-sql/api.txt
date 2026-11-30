@@ -2463,9 +2463,6 @@
 ./family/control: interface CodecControlHooks, optional property resolveIdentityValue?: (input: ResolveIdentityValueInput) => null | string | undefined
 ./family/control: interface CodecControlHooks, optional property verifyType?: (options: { readonly typeName: string; readonly typeInstance: StorageTypeInstance; readonly schema: SqlSchemaIRNode; readonly schemaName?: string; }) => readonly SchemaDiffIssue[]
 ./family/control: interface CodecControlHooks<TTargetDetails = unknown>
-./family/control: interface ColumnDependent
-./family/control: interface ColumnDependent, readonly required property object: string
-./family/control: interface ColumnDependent, readonly required property table: ModelTable | undefined
 ./family/control: interface ColumnDependents
 ./family/control: interface ColumnDependents, readonly required property complete: boolean
 ./family/control: interface ColumnDependents, readonly required property objects: readonly ColumnDependent[]
@@ -2898,6 +2895,7 @@
 ./family/control: interface WorkingSchemaOrigins
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
+./family/control: type ColumnDependent = { readonly object: string; readonly effect: 'blocking' | 'broken'; readonly reason?: string; } | { readonly object: string; readonly effect: 'dropped' | 'lost'; readonly table: ModelTable; }
 ./family/control: type DefaultResolver = (def: ColumnDefault, column: DefaultResolverColumn) => ColumnDefault
 ./family/control: type DocumentPlace = readonly string[]
 ./family/control: type FieldEvent = 'added' | 'altered' | 'dropped' | (string & {})
