@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15dd8254326360b5",
+    "fingerprint": "359af99255f8216a",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "709fba59855a0acd",
+    "fingerprint": "0778e58087aefae4",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15dd8254326360b5",
+    "fingerprint": "359af99255f8216a",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15dd8254326360b5",
+    "fingerprint": "359af99255f8216a",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "709fba59855a0acd",
+    "fingerprint": "0778e58087aefae4",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "709fba59855a0acd",
+    "fingerprint": "0778e58087aefae4",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -725,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "498125a84d340f5e",
+    "fingerprint": "479ae96fe9fba263",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -1022,7 +1022,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "da9c7b4f7978d46c",
+    "fingerprint": "a11af616978be32b",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1040,7 +1040,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "70d2280b8cfb9ad7",
+    "fingerprint": "999ec04405348f97",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1049,7 +1049,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "70d2280b8cfb9ad7",
+    "fingerprint": "999ec04405348f97",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1177,5 +1177,122 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "81aac9dfdd5fb63f",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./contract/authored-check-naming",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-family-sql/contract`."
+  },
+  {
+    "path": "./contract/factories",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-family-sql/contract`."
+  },
+  {
+    "path": "./contract/index-type-validation",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-family-sql/contract`."
+  },
+  {
+    "path": "./contract/validators",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-family-sql/contract`."
+  },
+  {
+    "path": "./contract-emitter",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./contract-psl/attribute-specs",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./contract-psl/default-table-name",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./contract-psl/diagnostics",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./relational-core/functions",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import `createFunctions` from `@prisma/orm-family-sql/builder/runtime` and `Functions`, `Subquery` and `BooleanCodecType` from `@prisma/orm-family-sql/builder/types`. Its other names are no longer published."
+  },
+  {
+    "path": "./relational-core/middleware",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-family-sql/relational-core`."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlParamRefMutatorInternal",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `SqlRuntimeParamRefMutator`, because a published name says what it is, not \"internal\"."
+  },
+  {
+    "path": "./relational-core/functions",
+    "export": "Functions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `Functions` is published at `@prisma/orm-family-sql/builder/types`."
+  },
+  {
+    "path": "./runtime",
+    "export": "PreparedStatementInternals",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `LoweredPreparedStatement`, because a published name says what it is, not \"internal\"."
   }
 ]

@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "91ad14fd014cf669",
+    "fingerprint": "37b64e8f5c6cbd8d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8515e857c8975b0c",
+    "fingerprint": "76b96c064c4ac143",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9d64c9834ab7fbb6",
+    "fingerprint": "12357e77e6cec0f5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -95,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9d6d31f82fadc1d",
+    "fingerprint": "ee7b83ba645df58e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -131,7 +131,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e28b630bd92e8bc",
+    "fingerprint": "3973220b59b39d38",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also takes the option `whenFileUnreadable`: by default a ref or migration file it cannot read fails the load, and `'report'` keeps the aggregate without it for a command that lists and reports each such file, as `migration list`, `graph`, `status` and `check` do (prisma/orm#31200)."
   },
   {
@@ -140,7 +140,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8d29998b3912a7a8",
+    "fingerprint": "ab4dca31809f48e0",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200)."
   },
   {
@@ -158,7 +158,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5e5b209d8c94f1cf",
+    "fingerprint": "0ff90a1f7ae10a65",
     "reason": "It takes one options object, in which the family's contract reader is required, so a caller cannot get a check that leaves the snapshots unread by leaving out an argument; each check space it returns also carries the space's head and the refs it could not read (prisma/orm#31200)."
   },
   {
@@ -176,7 +176,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d50304fbbf1f1e53",
+    "fingerprint": "adaa2730561b639e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -185,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "36776d35a5b3c8b5",
+    "fingerprint": "46903c9e6e7f621e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records."
   },
   {
@@ -194,7 +194,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "16355eec576542bd",
+    "fingerprint": "17617d60cf5d6786",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6b5968b1f9240a43",
+    "fingerprint": "316ea03f7209ac56",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "79b9d4bee749aab9",
+    "fingerprint": "bf65620f9d2ad7fe",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -266,7 +266,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "83f1915018a0adb8",
+    "fingerprint": "29b443ff497ea13f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -293,44 +293,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f066539a45297620",
+    "fingerprint": "134f755e41cb425d",
     "reason": "`migration check` now reads, through the family's contract reader, each snapshot a later command interprets (each one a ref names, the space's head, and each one no migration of the space starts from), and reports each migration and ref it could not read, so a check space carries the family's reader, the space's head and the unreadable migrations and refs, all required (prisma/orm#31200)."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "ControlClientFixtures",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "97b210676a9bf905",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign`'s success result also gains `changePolicy`, the change policy the database records."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "FixtureControlClient",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42ac9e75fb09aea3",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "createFixtureControlClient",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "491dcae2800d77c9",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign`'s success result also gains `changePolicy`, the change policy the database records, so the fixture's result must give it."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "defaultControlClientFixtures",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13f9fadb235f7419",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign`'s success result also gains `changePolicy`, the change policy the database records."
   },
   {
     "path": "./cli/migration-cli",
@@ -491,7 +455,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42cb35e9f2866742",
+    "fingerprint": "64c12c2607bcf4c6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -518,7 +482,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e61873332c750c1d",
+    "fingerprint": "c9f9cd933c9732c1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -554,7 +518,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77c63ad096b14f4e",
+    "fingerprint": "a37184fe87edb8cc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -572,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a17a4695e7849e4b",
+    "fingerprint": "fd32c9330d1535da",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -581,7 +545,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "861042aabc02ed58",
+    "fingerprint": "bbc42633fc7d7e54",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -590,7 +554,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "02c02d9f3906a069",
+    "fingerprint": "93ac2f240d629ab8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -599,7 +563,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "42cb35e9f2866742",
+    "fingerprint": "64c12c2607bcf4c6",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -617,7 +581,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e61873332c750c1d",
+    "fingerprint": "c9f9cd933c9732c1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -644,7 +608,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "861042aabc02ed58",
+    "fingerprint": "bbc42633fc7d7e54",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
   },
   {
@@ -653,26 +617,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "02c02d9f3906a069",
+    "fingerprint": "93ac2f240d629ab8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`."
-  },
-  {
-    "path": "./migration-tools/contract-snapshot-store",
-    "export": "SnapshotCanonicalizationHooks",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the path patterns the framework used to leave out empty values: each family's `normalizeStorage` now names the defaults it leaves out, and `StorageSort` is renamed `NormalizeStorage` (ADR 010)."
-  },
-  {
-    "path": "./migration-tools/contract-snapshot-store",
-    "export": "createSnapshotContentVerifier",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a17a4695e7849e4b",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
     "path": "./migration-tools/migration",
@@ -725,7 +671,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "77c63ad096b14f4e",
+    "fingerprint": "a37184fe87edb8cc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -761,7 +707,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "655022d4574f9744",
+    "fingerprint": "5a13e387ca27cafc",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -779,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2fb58712c7ba587d",
+    "fingerprint": "4a3a0ba2d4032eff",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -788,7 +734,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28e5aeafe6c2374c",
+    "fingerprint": "d4e3096a547a346e",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -797,7 +743,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "53ccbe1ecbc3c18b",
+    "fingerprint": "6427aa6f95a225e7",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -806,7 +752,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "27398d35c9189a37",
+    "fingerprint": "7d5b6f35a0da42a6",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -815,7 +761,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4618cea9f211a9e",
+    "fingerprint": "595698d79b74fe35",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -824,7 +770,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0a938b272e86298f",
+    "fingerprint": "d0dd7fba8407a56b",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -833,7 +779,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "27398d35c9189a37",
+    "fingerprint": "7d5b6f35a0da42a6",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -842,7 +788,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4618cea9f211a9e",
+    "fingerprint": "595698d79b74fe35",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
   },
   {
@@ -851,7 +797,97 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0a938b272e86298f",
+    "fingerprint": "d0dd7fba8407a56b",
     "reason": "The `contractUnreadable` integrity violation now carries `hash`, the head whose contract snapshot could not be read, so a refusal and `migration check` can name that snapshot and the command that writes it again (prisma/orm#31200)."
+  },
+  {
+    "path": "./cli/control-api/testing",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./cli/init-output",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./emitter/type-expression-safety",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./migration-tools/constants",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+  },
+  {
+    "path": "./migration-tools/contract-snapshot-store",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+  },
+  {
+    "path": "./migration-tools/errors",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+  },
+  {
+    "path": "./migration-tools/graph",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+  },
+  {
+    "path": "./migration-tools/metadata",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+  },
+  {
+    "path": "./migration-tools/migration-graph",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
+  },
+  {
+    "path": "./migration-tools/ref-resolution",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-toolchain/migration-tools`."
   }
 ]

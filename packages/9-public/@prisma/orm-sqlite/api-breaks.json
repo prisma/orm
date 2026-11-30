@@ -1105,5 +1105,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "00838adfef3fae1b",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family-runtime",
+    "export": "PreparedStatementInternals",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `LoweredPreparedStatement`, because a published name says what it is, not \"internal\"."
   }
 ]
