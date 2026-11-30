@@ -1,8 +1,8 @@
 # Versions and support
 
-This page is for people who use Prisma ORM, and for people who publish extensions for it. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how to upgrade. Maintainers will find the release procedures in [Releasing](./releasing.md).
+This page is for people who work on Prisma ORM's repository. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how an application and an extension list Prisma's packages. Maintainers will find the release procedures in [Releasing](./releasing.md).
 
-Prisma ORM's [versioning and support policy](https://www.prisma.io/docs/orm/versioning-and-support) on prisma.io defines the maturity levels, what stays compatible within a major version, the kinds of change a release may still make, and how long a major version is supported. This page does not repeat it.
+Users read Prisma ORM's [versioning and support policy](https://www.prisma.io/docs/orm/versioning-and-support) on prisma.io. This page summarises it and adds what the repository's own work relies on, such as the `v7` branch and the decision records. Where the two disagree, the published policy is right, and this page is corrected to match.
 
 ## Supported versions
 
@@ -49,7 +49,7 @@ A version has three parts: major, minor and patch. In `8.3.1` they are `8`, `3` 
 
 ## Maturity levels
 
-From release 8.0, every Prisma package has one of four maturity levels: Generally Available (GA, a plain version such as `8.3.0`), Release Candidate (`8.3.0-rc.0`), Preview (`8.3.0-preview.0`) and Early Access (`8.3.0-ea.0`). The [policy](https://www.prisma.io/docs/orm/versioning-and-support#maturity-levels) says what each level promises. "Below GA" means any of the last three. Only what is GA is covered by [What stays compatible](#what-stays-compatible).
+From release 8.0, every package published from this repository has one of four maturity levels: Generally Available (GA, a plain version such as `8.3.0`), Release Candidate (`8.3.0-rc.0`), Preview (`8.3.0-preview.0`) and Early Access (`8.3.0-ea.0`). The [policy](https://www.prisma.io/docs/orm/versioning-and-support#maturity-levels) says what each level promises. "Below GA" means any of the last three. Only what is GA is covered by [What stays compatible](#what-stays-compatible).
 
 ### Which packages are at which level
 
@@ -103,7 +103,7 @@ Within a major version, the promise covers:
 
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
-A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), behaviour a security fix removes, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/orm/versioning-and-support#what-may-still-change) describes each one. Every release's notes list each change to behaviour.
+A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/orm/versioning-and-support#what-may-still-change) describes each one. Every release's notes list each change to behaviour.
 
 ## What an application writes
 
