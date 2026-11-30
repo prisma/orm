@@ -1,4 +1,5 @@
 import type { OperationPreview } from '@internal/framework-components/control';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Block, TreeNode } from '@prisma/cli-engine';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import type { MigrationPlanArguments } from '../../control-api/operations/plan-arguments';
@@ -35,7 +36,14 @@ function operationNode(operation: PlannedOperation): TreeNode {
 }
 
 function spaceLabel(space: PerSpaceExecutionEntry): string {
-  return space.kind === 'app' ? 'App space' : `Extension space: ${space.spaceId}`;
+  switch (space.kind) {
+    case 'app':
+      return 'App space';
+    case 'extension':
+      return `Extension space: ${space.spaceId}`;
+    default:
+      throw new InvariantError(`A run reported a contract space of kind "${space.kind}".`);
+  }
 }
 
 /**

@@ -57,7 +57,10 @@ import { ownEntry } from '../own-entry';
 import { PostgresRlsPolicy } from '../postgres-rls-policy';
 import { postgresNodeStorageCoordinate } from '../schema-ir/node-storage-coordinate';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
-import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
+import {
+  knownExtensionLocation,
+  PostgresExtensionSchemaNode,
+} from '../schema-ir/postgres-extension-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
@@ -1210,9 +1213,10 @@ function retainUnownedExtras(
       if (ownership.declaresEntity({ namespaceId: UNBOUND_NAMESPACE_ID, ...coordinate })) {
         return false;
       }
-      if (node.location.kind === 'searchPath') return true;
+      const location = knownExtensionLocation(node.location);
+      if (location.kind === 'searchPath') return true;
       return !ownership.declaresEntity({
-        namespaceId: namespaceIdOf(node.location.schemaName),
+        namespaceId: namespaceIdOf(location.schemaName),
         ...coordinate,
       });
     }

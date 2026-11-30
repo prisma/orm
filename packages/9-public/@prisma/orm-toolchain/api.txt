@@ -7,10 +7,10 @@
 (not exported) interface AnsweredWithoutAsking
 (not exported) interface AnsweredWithoutAsking, readonly optional property removedNamespace?: string
 (not exported) interface AnsweredWithoutAsking, readonly required property subject: string
-(not exported) interface AnsweredWithoutAsking, readonly required property verb: ConsentVerb
+(not exported) interface AnsweredWithoutAsking, readonly required property verb: 'allow' | 'delete' | (string & {})
 (not exported) interface AskedAccessChange extends AskedSubject, MigrationAccessChange
 (not exported) interface ConsentStatementJson
-(not exported) interface ConsentStatementJson, readonly required property kind: ConsentVerb
+(not exported) interface ConsentStatementJson, readonly required property kind: 'allow' | 'delete' | (string & {})
 (not exported) interface ConsentStatementJson, readonly required property subject: MigrationSubjectJson
 (not exported) interface ContractRef
 (not exported) interface ContractRef, readonly required property hash: string
@@ -169,7 +169,7 @@
 (not exported) interface PathDecision, readonly required property toHash: string
 (not exported) interface PerSpaceExecutionEntry
 (not exported) interface PerSpaceExecutionEntry, readonly optional property signature?: { readonly storageHash: string; }
-(not exported) interface PerSpaceExecutionEntry, readonly required property kind: 'app' | 'extension'
+(not exported) interface PerSpaceExecutionEntry, readonly required property kind: 'app' | 'extension' | (string & {})
 (not exported) interface PerSpaceExecutionEntry, readonly required property operations: ReadonlyArray<{ readonly id: string; readonly label: string; readonly operationClass: string; }>
 (not exported) interface PerSpaceExecutionEntry, readonly required property spaceId: string
 (not exported) interface PlannerWarningsListener
@@ -256,7 +256,6 @@
 (not exported) interface UnrecordedSnapshotListener
 (not exported) interface UnrecordedSnapshotListener, readonly optional property onUnrecordedSnapshot?: (unrecorded: UnrecordedSnapshot) => void
 (not exported) type ChangedStorageEntity = Omit<EntityCoordinate, 'namespaceId'> & { readonly namespaceId?: string; }
-(not exported) type ConsentVerb = 'allow' | 'delete'
 (not exported) type ContractEmitDependencies = { readonly emit: typeof emit; }
 (not exported) type ContractRefProvenance = { readonly kind: '%future added value'; } | { readonly kind: 'hash'; readonly input: string; } | { readonly kind: 'migration-from'; readonly dirName: string; } | { readonly kind: 'migration-to'; readonly dirName: string; } | { readonly kind: 'ref'; readonly refName: string; } | { readonly kind: 'reserved-contract'; } | { readonly kind: 'reserved-db'; } | { readonly kind: 'reserved-empty'; }
 (not exported) type CreateControlClient = (options: ControlClientOptions) => ControlClient
@@ -269,8 +268,8 @@
 (not exported) type MigrationRefProvenance = { readonly kind: '%future added value'; } | { readonly kind: 'dir-name'; readonly dirName: string; } | { readonly kind: 'hash'; readonly input: string; }
 (not exported) type MigrationSpaceGraphEntry = typeof migrationSpaceGraphEntrySchema.infer
 (not exported) type MigrationSpaceListEntry = typeof migrationSpaceListEntrySchema.infer
-(not exported) type MigrationsToTarget = { readonly kind: 'at-target-missing-invariants'; readonly missingInvariants: readonly string[]; readonly newMigration?: { readonly from: string; readonly emitFirst: boolean; }; } | { readonly kind: 'none-needed'; } | { readonly kind: 'on-disk'; } | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[]; }
-(not exported) type NamespaceAnswer = 'delete' | 'rename'
+(not exported) type MigrationsToTarget = { readonly kind: '%future added value'; } | { readonly kind: 'at-target-missing-invariants'; readonly missingInvariants: readonly string[]; readonly newMigration?: { readonly from: string; readonly emitFirst: boolean; }; } | { readonly kind: 'none-needed'; } | { readonly kind: 'on-disk'; } | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[]; }
+(not exported) type NamespaceAnswer = 'delete' | 'rename' | (string & {})
 (not exported) type SchemaEntityKindClassifier = (issue: SchemaDiffIssue) => string | undefined
 (not exported) type SchemaSubjectClassifier = (issue: SchemaDiffIssue) => DiffSubjectGranularity | undefined
 ./cli/config-types: export defineConfig from @prisma/orm-framework/config/config-types
@@ -705,9 +704,9 @@
 ./cli/control-api: interface VerifyOptions, readonly optional property onProgress?: OnControlProgress
 ./cli/control-api: interface VerifyOptions, readonly required property contract: unknown
 ./cli/control-api: type AnswerPlanQuestions = (questions: readonly PlanQuestion[], answeredWithoutAsking?: readonly AnsweredWithoutAsking[]) => Promise<readonly (PlanAnswer | undefined)[]>
-./cli/control-api: type AppliedStatementReport = { readonly verb: ConsentVerb; readonly statement: ConsentStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; } | { readonly verb: ResolvedMigrationStatement['kind']; readonly statement: MigrationStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; }
+./cli/control-api: type AppliedStatementReport = { readonly verb: '%future added value'; readonly operationIndexes: readonly number[]; readonly description: string; } | { readonly verb: 'allow' | 'delete'; readonly statement: ConsentStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; } | { readonly verb: Exclude<ResolvedMigrationStatement['kind'], '%future added value'>; readonly statement: MigrationStatementJson; readonly operationIndexes: readonly number[]; readonly description: string; }
 ./cli/control-api: type ControlActionName = 'dbInit' | 'dbSign' | 'dbUpdate' | 'dbVerify' | 'emit' | 'introspect' | 'migrate' | 'schemaVerify' | 'verify' | (string & {})
-./cli/control-api: type ControlProgressEvent = { readonly action: ControlActionName; readonly kind: '%future added value'; readonly spanId: string; } | { readonly action: ControlActionName; readonly kind: 'spanEnd'; readonly spanId: string; readonly outcome: 'error' | 'ok' | 'skipped'; } | { readonly action: ControlActionName; readonly kind: 'spanStart'; readonly spanId: string; readonly parentSpanId?: string; readonly label: string; }
+./cli/control-api: type ControlProgressEvent = { readonly action: ControlActionName; readonly kind: '%future added value'; readonly spanId: string; } | { readonly action: ControlActionName; readonly kind: 'spanEnd'; readonly spanId: string; readonly outcome: 'error' | 'ok' | 'skipped' | (string & {}); } | { readonly action: ControlActionName; readonly kind: 'spanStart'; readonly spanId: string; readonly parentSpanId?: string; readonly label: string; }
 ./cli/control-api: type DbInitResult = Result<DbInitSuccess, CliStructuredError>
 ./cli/control-api: type DbSignSpaceOutcome = DbSignSpaceFailure | DbSignSpaceMissingInvariants | Exclude<SpaceSignOutcome, SpaceDatabasePoliciesConflict>
 ./cli/control-api: type DbUpdateResult = Result<DbUpdateSuccess, CliStructuredError>
@@ -719,7 +718,7 @@
 ./cli/control-api: type MigrationPlanArgument = { readonly kind: '%future added value'; } | { readonly kind: 'ambiguous'; readonly reason: string; readonly candidates: readonly string[]; } | { readonly kind: 'default'; } | { readonly kind: 'none'; readonly reason: string; } | { readonly kind: 'reference'; readonly reference: string; }
 ./cli/control-api: type MigrationPlanTargetArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous'; }>
 ./cli/control-api: type OnControlProgress = (event: ControlProgressEvent) => void
-./cli/control-api: type PlanQuestionVerb = 'convert' | 'rename' | (string & {}) | ConsentVerb
+./cli/control-api: type PlanQuestionVerb = 'allow' | 'convert' | 'delete' | 'rename' | (string & {})
 ./cli/control-api: type RenderContractDtsFailureCode = 'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED' | (string & {})
 ./cli/control-api: type RenderContractDtsResult = Result<RenderContractDtsSuccess, RenderContractDtsFailure>
 ./cli/control-api: type ResolveContractRefToSnapshotOptions = ResolveContractRefToSnapshotBaseOptions & ({ readonly fallbackToEmitted: false; } | { readonly fallbackToEmitted: true; readonly contractPathAbsolute: string; })
@@ -1126,7 +1125,7 @@
 ./migration-tools/spaces: interface VerifyContractSpacesInputs, readonly required property signatureRowsBySpace: ReadonlyMap<string, SpaceSignatureRecord>
 ./migration-tools/spaces: interface VerifyContractSpacesInputs, readonly required property spaceDirsOnDisk: readonly string[]
 ./migration-tools/spaces: type ExtensionSpaceApplyPathOutcome = { readonly kind: '%future added value'; } | { readonly kind: 'contractSpaceHeadRefMissing'; } | { readonly kind: 'ok'; readonly contractSpaceHeadRef: ContractSpaceHeadRef; readonly providedInvariants: readonly string[]; readonly pathOps: MigrationOps; readonly walkedMigrationDirs: readonly string[]; } | { readonly kind: 'unreachable'; readonly contractSpaceHeadRef: ContractSpaceHeadRef; } | { readonly kind: 'unsatisfiable'; readonly contractSpaceHeadRef: ContractSpaceHeadRef; readonly missing: readonly string[]; readonly structuralPath: readonly { readonly dirName: string; readonly to: string; }[]; }
-./migration-tools/spaces: type InstalledSpacePosition = { readonly kind: 'ahead'; } | { readonly kind: 'atHead'; } | { readonly kind: 'behind'; } | { readonly kind: 'unreachable'; readonly reason: 'laterMajor' | 'unknownContract'; readonly signatureHash: string; }
+./migration-tools/spaces: type InstalledSpacePosition = { readonly kind: 'ahead'; } | { readonly kind: 'atHead'; } | { readonly kind: 'behind'; } | { readonly kind: 'unreachable'; readonly reason: 'laterMajor' | 'unknownContract' | (string & {}); readonly signatureHash: string; }
 ./migration-tools/spaces: type SpaceVerifierViolation = { readonly kind: '%future added value'; readonly spaceId: string; readonly remediation: string; } | { readonly kind: 'declaredButUnmigrated'; readonly spaceId: string; readonly remediation: string; } | { readonly kind: 'hashMismatch'; readonly spaceId: string; readonly priorHeadHash: string; readonly signatureHash: string; readonly remediation: string; } | { readonly kind: 'invariantsMismatch'; readonly spaceId: string; readonly onDiskInvariants: readonly string[]; readonly signatureInvariants: readonly string[]; readonly remediation: string; } | { readonly kind: 'orphanSignature'; readonly spaceId: string; readonly remediation: string; } | { readonly kind: 'orphanSpaceDir'; readonly spaceId: string; readonly remediation: string; }
 ./migration-tools/spaces: type ValidSpaceId = string & { readonly __brand: 'ValidSpaceId'; }
 ./migration-tools/spaces: type VerifyContractSpacesResult = { readonly ok: false; readonly violations: readonly SpaceVerifierViolation[]; } | { readonly ok: true; }
@@ -1409,7 +1408,7 @@
 ./migration-tools: type ContractAtResult = { readonly provenance: 'graph-node'; readonly hash: string; readonly contractJson: unknown; readonly contract: Contract; } | { readonly provenance: 'ref'; readonly hash: string; readonly contractJson: unknown; readonly contract: Contract; }
 ./migration-tools: type ContractSignatureCheckResult = { readonly kind: '%future added value'; } | { readonly kind: 'absent'; } | { readonly kind: 'hashMismatch'; readonly signatureHash: string; readonly expected: string; } | { readonly kind: 'missingInvariants'; readonly missing: readonly string[]; } | { readonly kind: 'ok'; }
 ./migration-tools: type ExtensionSpaceApplyPathOutcome = { readonly kind: '%future added value'; } | { readonly kind: 'contractSpaceHeadRefMissing'; } | { readonly kind: 'ok'; readonly contractSpaceHeadRef: ContractSpaceHeadRef; readonly providedInvariants: readonly string[]; readonly pathOps: MigrationOps; readonly walkedMigrationDirs: readonly string[]; } | { readonly kind: 'unreachable'; readonly contractSpaceHeadRef: ContractSpaceHeadRef; } | { readonly kind: 'unsatisfiable'; readonly contractSpaceHeadRef: ContractSpaceHeadRef; readonly missing: readonly string[]; readonly structuralPath: readonly { readonly dirName: string; readonly to: string; }[]; }
-./migration-tools: type InstalledSpacePosition = { readonly kind: 'ahead'; } | { readonly kind: 'atHead'; } | { readonly kind: 'behind'; } | { readonly kind: 'unreachable'; readonly reason: 'laterMajor' | 'unknownContract'; readonly signatureHash: string; }
+./migration-tools: type InstalledSpacePosition = { readonly kind: 'ahead'; } | { readonly kind: 'atHead'; } | { readonly kind: 'behind'; } | { readonly kind: 'unreachable'; readonly reason: 'laterMajor' | 'unknownContract' | (string & {}); readonly signatureHash: string; }
 ./migration-tools: type IntegrityViolation = { readonly kind: '%future added value'; } | { readonly kind: 'contractUnreadable'; readonly spaceId: string; readonly detail: string; readonly hash: string | undefined; } | { readonly kind: 'declaredButUnmigrated'; readonly spaceId: string; } | { readonly kind: 'disjointness'; readonly element: string; readonly claimedBy: readonly string[]; } | { readonly kind: 'duplicateMigrationHash'; readonly spaceId: string; readonly migrationHash: string; readonly dirNames: readonly string[]; } | { readonly kind: 'hashMismatch'; readonly spaceId: string; readonly dirName: string; readonly stored: string; readonly computed: string; } | { readonly kind: 'headRefMissing'; readonly spaceId: string; } | { readonly kind: 'headRefNotInGraph'; readonly spaceId: string; readonly hash: string; } | { readonly kind: 'orphanSpaceDir'; readonly spaceId: string; } | { readonly kind: 'packageUnloadable'; readonly spaceId: string; readonly dirName: string; readonly detail: string; } | { readonly kind: 'providedInvariantsMismatch'; readonly spaceId: string; readonly dirName: string; } | { readonly kind: 'refUnreadable'; readonly spaceId: string; readonly refName: string; readonly path: string; readonly detail: string; readonly policyIssues?: readonly DeclaredDatabasePoliciesIssue[]; } | { readonly kind: 'sameSourceAndTarget'; readonly spaceId: string; readonly dirName: string; readonly hash: string; } | { readonly kind: 'targetMismatch'; readonly spaceId: string; readonly expected: string; readonly actual: string; }
 ./migration-tools: type MigrationOps = readonly MigrationPlanOperation[]
 ./migration-tools: type NamedRef = { readonly name: string; } & RefEntry

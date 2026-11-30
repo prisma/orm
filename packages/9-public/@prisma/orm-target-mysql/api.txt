@@ -906,7 +906,7 @@
 (not exported) type AnyArgType = ArgType<unknown, AttributeCtx> | ArgType<unknown, FieldAttributeCtx> | ArgType<unknown, ModelAttributeCtx>
 (not exported) type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
 (not exported) type ArgTypeMetadata<Type> = Type extends object ? Omit<Type, keyof ArgTypeOutput<unknown, never>> : never
-(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx>
+(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx> | { readonly kind: '%future added value'; }
 (not exported) type AttributeLevel = 'block' | 'field' | 'model'
 (not exported) type BlockMemberAst = FieldDeclarationAst | MixinInclusionAst | ModelAttributeAst
 (not exported) type BoundSpec = AttributeSpec<never, BlockAttributeCtx> | AttributeSpec<never, FieldAttributeCtx> | AttributeSpec<never, ModelAttributeCtx>
@@ -929,7 +929,7 @@
 (not exported) type GreenElement = GreenNode | GreenToken
 (not exported) type IdentifierArgType<Name extends string = string, Ctx extends AttributeCtx = AttributeCtx> = FixedIdentifierArgType<Name, Ctx> | UnrestrictedIdentifierArgType<Ctx>
 (not exported) type MysqlContract = Contract<SqlStorage>
-(not exported) type MysqlObjectType = 'column' | 'foreignKey' | 'index' | 'table' | 'unique'
+(not exported) type MysqlObjectType = 'column' | 'foreignKey' | 'index' | 'table' | 'unique' | (string & {})
 (not exported) type MysqlTargetErrorCode = 'CONTRACT.ARGUMENT_INVALID' | 'CONTRACT.CONSTRAINT_INVALID' | 'CONTRACT.IDENTIFIER_INVALID' | 'CONTRACT.NAMESPACE_INVALID' | 'CONTRACT.TARGET_MISMATCH' | 'CONTRACT.TYPE_PARAMS_INVALID' | 'MIGRATION.CONTRACT_SPACE_VIOLATION' | 'MIGRATION.MYSQL_CONTROL_STACK_MISSING' | 'MIGRATION.SIGNATURE_LOCK_TIMEOUT' | 'RUNTIME.AST_INVALID' | 'RUNTIME.AST_UNSUPPORTED' | 'RUNTIME.CHARACTER_SET_UNSUPPORTED' | 'RUNTIME.DECODE_FAILED' | 'RUNTIME.ENCODE_FAILED' | 'RUNTIME.SQL_MODE_UNSUPPORTED' | 'RUNTIME.TEMPORAL_UNAVAILABLE'
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol

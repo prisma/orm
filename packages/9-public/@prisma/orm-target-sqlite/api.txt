@@ -727,7 +727,7 @@
 (not exported) type AnyArgType = ArgType<unknown, AttributeCtx> | ArgType<unknown, FieldAttributeCtx> | ArgType<unknown, ModelAttributeCtx>
 (not exported) type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
 (not exported) type ArgTypeMetadata<Type> = Type extends object ? Omit<Type, keyof ArgTypeOutput<unknown, never>> : never
-(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx>
+(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx> | { readonly kind: '%future added value'; }
 (not exported) type AttributeLevel = 'block' | 'field' | 'model'
 (not exported) type BlockMemberAst = FieldDeclarationAst | MixinInclusionAst | ModelAttributeAst
 (not exported) type BoundSpec = AttributeSpec<never, BlockAttributeCtx> | AttributeSpec<never, FieldAttributeCtx> | AttributeSpec<never, ModelAttributeCtx>
@@ -748,7 +748,7 @@
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<SqlitePlanTargetDetails>
-(not exported) type OperationClass = 'column' | 'foreignKey' | 'index' | 'primaryKey' | 'table' | 'unique'
+(not exported) type OperationClass = 'column' | 'foreignKey' | 'index' | 'primaryKey' | 'table' | 'unique' | (string & {})
 (not exported) type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
 (not exported) type PslSymbol = BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol | { readonly kind: '%future added value'; readonly name: string; }
 (not exported) type RecreatePostcheck = RecreateSqlPostcheck | { readonly description: string; readonly columnDefault: string; }

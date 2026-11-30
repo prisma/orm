@@ -1,3 +1,4 @@
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type ContractModelBuilder,
   type ModelAttributesSpec,
@@ -64,13 +65,18 @@ function formatRelationModelDisplay(
     | RelationState['toModel']
     | Extract<RelationState, { kind: 'manyToMany' }>['through'],
 ): string {
-  if (relationModel.kind === 'lazyRelationModelName') {
-    return `() => ${relationModel.resolve()}`;
+  switch (relationModel.kind) {
+    case 'lazyRelationModelName':
+      return `() => ${relationModel.resolve()}`;
+    case 'relationModelName':
+      return relationModel.source === 'string'
+        ? `'${relationModel.modelName}'`
+        : relationModel.modelName;
+    default: {
+      const later: '%future added value' = relationModel.kind;
+      throw new InvariantError(`A relation names its model in a form of kind "${later}".`);
+    }
   }
-
-  return relationModel.source === 'string'
-    ? `'${relationModel.modelName}'`
-    : relationModel.modelName;
 }
 
 function formatRelationCall(relation: RelationState, targetModelDisplay: string): string {
@@ -83,6 +89,11 @@ function formatRelationCall(relation: RelationState, targetModelDisplay: string)
   if (relation.kind === 'hasMany' || relation.kind === 'hasOne') {
     const by = formatFieldSelection(normalizeRelationFieldNames(relation.by));
     return `rel.${relation.kind}(${targetModelDisplay}, { by: ${by} })`;
+  }
+
+  if (relation.kind !== 'manyToMany') {
+    const later: '%future added value' = relation.kind;
+    throw new InvariantError(`A relation of kind "${later}" has no call to suggest.`);
   }
 
   const throughDisplay = formatRelationModelDisplay(relation.through);

@@ -47,9 +47,10 @@ export type UnsupportedNameSubject =
   | 'root'
   | 'field'
   | 'valueObjectField'
-  | 'relation';
+  | 'relation'
+  | (string & {});
 
-export type CollectionSetting = 'indexes' | 'collectionOptions' | 'controlPolicy';
+export type CollectionSetting = 'indexes' | 'collectionOptions' | 'controlPolicy' | (string & {});
 
 export type IndexShapeRule =
   | 'unique-wildcard'

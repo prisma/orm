@@ -4,6 +4,8 @@ import { freezeNode } from '@internal/framework-components/ir';
 import { assertNode, SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { postgresError } from '../errors';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
@@ -17,7 +19,35 @@ export type PostgresExtensionLocation =
       readonly schemaName: string;
       /** The connection's search path, as `current_schemas(true)` reports it. */
       readonly searchPath: readonly string[];
-    };
+    }
+  | { readonly kind: '%future added value' };
+
+type KnownExtensionLocation = Exclude<
+  PostgresExtensionLocation,
+  { readonly kind: '%future added value' }
+>;
+
+const KNOWN_LOCATION_KINDS: Readonly<Record<KnownExtensionLocation['kind'], true>> = {
+  declared: true,
+  searchPath: true,
+  installed: true,
+};
+
+function isKnownExtensionLocation(
+  location: PostgresExtensionLocation,
+): location is KnownExtensionLocation {
+  return Object.hasOwn(KNOWN_LOCATION_KINDS, location.kind);
+}
+
+/** The location of a node the constructor accepted, which is always one this release knows. */
+export function knownExtensionLocation(
+  location: PostgresExtensionLocation,
+): KnownExtensionLocation {
+  if (!isKnownExtensionLocation(location)) {
+    throw new InvariantError(`An extension node has a location of kind "${location.kind}".`);
+  }
+  return location;
+}
 
 export interface PostgresExtensionSchemaNodeInput {
   readonly name: string;
@@ -39,13 +69,18 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
   constructor(input: PostgresExtensionSchemaNodeInput) {
     super();
     this.name = input.name;
+    if (!isKnownExtensionLocation(input.location)) {
+      throw postgresError(
+        'MIGRATION.EXTENSION_LOCATION_UNKNOWN',
+        `Extension "${input.name}" has a location of kind "${input.location.kind}", which this version does not read.`,
+        { meta: { extensionName: input.name, kind: input.location.kind } },
+      );
+    }
+    const location = input.location;
     this.location =
-      input.location.kind === 'installed'
-        ? Object.freeze({
-            ...input.location,
-            searchPath: Object.freeze([...input.location.searchPath]),
-          })
-        : Object.freeze({ ...input.location });
+      location.kind === 'installed'
+        ? Object.freeze({ ...location, searchPath: Object.freeze([...location.searchPath]) })
+        : Object.freeze({ ...location });
     if (input.control !== undefined) this.control = input.control;
     freezeNode(this);
   }
@@ -65,11 +100,13 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
     >(other);
     PostgresExtensionSchemaNode.assert(node);
     if (this.name !== node.name) return false;
-    if (this.location.kind === 'searchPath') {
-      return node.location.kind !== 'installed' || isOnSearchPath(node.location);
+    const expected = knownExtensionLocation(this.location);
+    const actual = knownExtensionLocation(node.location);
+    if (expected.kind === 'searchPath') {
+      return actual.kind !== 'installed' || isOnSearchPath(actual);
     }
-    if (node.location.kind === 'searchPath') return false;
-    return this.location.schemaName === node.location.schemaName;
+    if (actual.kind === 'searchPath') return false;
+    return expected.schemaName === actual.schemaName;
   }
 
   explainMismatch(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined {
@@ -78,24 +115,26 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
       actual,
     );
     if (!PostgresExtensionSchemaNode.is(node)) return undefined;
-    if (this.location.kind === 'searchPath') {
+    const expected = knownExtensionLocation(this.location);
+    const found = knownExtensionLocation(node.location);
+    if (expected.kind === 'searchPath') {
       invariant(
-        node.location.kind === 'installed',
+        found.kind === 'installed',
         'an extension left to the search path differs only from an installed extension',
       );
       return {
-        text: `extension "${this.name}" ${offSearchPathText(node.location)}. ${searchPathFix(node.location)}`,
+        text: `extension "${this.name}" ${offSearchPathText(found)}. ${searchPathFix(found)}`,
         cause: 'differs',
       };
     }
-    if (node.location.kind === 'searchPath') {
+    if (found.kind === 'searchPath') {
       return {
-        text: `extension "${this.name}" was left to the search path, so it may be in any schema on it, and the contract declares it in schema "${this.location.schemaName}"`,
+        text: `extension "${this.name}" was left to the search path, so it may be in any schema on it, and the contract declares it in schema "${expected.schemaName}"`,
         cause: 'differs',
       };
     }
     return {
-      text: `extension "${this.name}" is installed in schema "${node.location.schemaName}", and the contract declares it in schema "${this.location.schemaName}"`,
+      text: `extension "${this.name}" is installed in schema "${found.schemaName}", and the contract declares it in schema "${expected.schemaName}"`,
       cause: 'differs',
     };
   }

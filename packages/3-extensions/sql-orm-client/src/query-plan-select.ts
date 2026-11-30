@@ -47,6 +47,7 @@ import {
   requireVariantTable,
   variantColumnLabel,
 } from './collection-tables';
+import { combineBranchEntries } from './combine-branches';
 import { assertLockCompatible } from './lock-guards';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
@@ -60,7 +61,14 @@ import {
 } from './query-plan-source';
 import { augmentSelectionForJoinColumns } from './selection-shaping';
 import type { AliasedTable, TableScope } from './table-scope';
-import type { CollectionState, IncludeCombineBranch, IncludeExpr, IncludeScalar } from './types';
+import type {
+  CollectionState,
+  IncludeCombineBranch,
+  IncludeExpr,
+  IncludeRowsBranch,
+  IncludeScalar,
+  IncludeScalarBranch,
+} from './types';
 
 /**
  * The rule for which JSON projection variant an include entry carries. Every
@@ -1441,7 +1449,7 @@ function buildIncludeChildCombineSelect(
   include: IncludeExpr,
   branches: Readonly<Record<string, IncludeCombineBranch>>,
 ): SelectAst {
-  const branchEntries = Object.entries(branches);
+  const branchEntries = combineBranchEntries(branches);
   if (branchEntries.length === 0) {
     throw ormError(
       'ORM.INCLUDE_INVALID',
@@ -1502,7 +1510,7 @@ function buildIncludeChildCombineBranchSelect(
   scope: TableScope,
   parent: IncludeParent,
   include: IncludeExpr,
-  branch: IncludeCombineBranch,
+  branch: IncludeRowsBranch | IncludeScalarBranch,
 ): SelectAst {
   if (branch.kind === 'scalar') {
     return buildIncludeChildScalarSelect(

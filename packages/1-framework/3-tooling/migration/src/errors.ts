@@ -8,10 +8,12 @@ import {
   type DeclaredDatabasePoliciesIssue,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@internal/utils/structured-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { basename, dirname, relative } from 'pathe';
+import type { InstalledSpacePosition } from './classify-installed-space-row';
 import type { MigrationGraph } from './graph';
 
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
@@ -241,22 +243,36 @@ export function errorDescriptorHeadHashMismatch(args: {
   );
 }
 
+function unreachableAdvice(
+  reason: string,
+  recorded: string,
+  headRefHash: string,
+): { readonly why: string; readonly fix: string } {
+  switch (reason) {
+    case 'laterMajor':
+      return {
+        why: `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
+        fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+      };
+    case 'unknownContract':
+      return {
+        why: `${recorded} The space's ledger never recorded ${headRefHash}, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
+        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+      };
+    default:
+      throw new InvariantError(`An installed space is unreachable for the reason "${reason}".`);
+  }
+}
+
 export function errorInstalledSpaceUnreachable(args: {
   readonly spaceId: string;
   readonly signatureHash: string;
   readonly headRefHash: string;
-  readonly reason: 'laterMajor' | 'unknownContract';
+  readonly reason: Extract<InstalledSpacePosition, { readonly kind: 'unreachable' }>['reason'];
 }): MigrationToolsError {
   const { spaceId, signatureHash, headRefHash, reason } = args;
   const recorded = `The database records contract space "${spaceId}" at ${signatureHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
-  const why =
-    reason === 'laterMajor'
-      ? `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`
-      : `${recorded} The space's ledger never recorded ${headRefHash}, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`;
-  const fix =
-    reason === 'laterMajor'
-      ? 'Use the release of the later major version that changed this database, or a newer one, for every command against it.'
-      : 'Use the Prisma release that last changed this database, or a newer one, and run the command again.';
+  const { why, fix } = unreachableAdvice(reason, recorded, headRefHash);
   return new MigrationToolsError(
     'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     `The database's contract space "${spaceId}" is at a contract the installed Prisma does not know`,
