@@ -4,7 +4,10 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { recordStorageContract } from '../../src/control-api/operations/storage-contract';
+import {
+  recordStorageContract,
+  SHARED_SNAPSHOT_ANSWER,
+} from '../../src/control-api/operations/storage-contract';
 import {
   offlinePlannerSections,
   seedEarlierSnapshot,
@@ -38,6 +41,11 @@ async function record(sections: Record<string, unknown>, answered = false) {
   });
 }
 
+async function writeStoredFile(text: string) {
+  await mkdir(contractSnapshotDir(migrationsDir, HASH), { recursive: true });
+  await writeFile(join(contractSnapshotDir(migrationsDir, HASH), 'contract.json'), text);
+}
+
 const storedJson = () =>
   readFile(join(contractSnapshotDir(migrationsDir, HASH), 'contract.json'), 'utf-8');
 
@@ -61,18 +69,6 @@ describe('recordStorageContract when it cannot tell whether a plan from the stor
         }),
       }),
       reason: 'Cannot rebuild table "accounts"',
-    },
-    {
-      failure: 'the stored contract cannot be deserialized',
-      sections: offlinePlannerSections(false, {
-        deserializeContract: (json) => {
-          if (JSON.stringify(json).includes('"Account"')) {
-            throw new Error('unknown model kind');
-          }
-          return json;
-        },
-      }),
-      reason: 'unknown model kind',
     },
   ])(
     'keeps the stored contract and warns with the reason: $failure',
@@ -104,7 +100,7 @@ describe('recordStorageContract when it cannot tell whether a plan from the stor
     expect(await storedJson()).toContain('"Account"');
   });
 
-  it('keeps the stored contract and warns with the reason when it cannot be read', async () => {
+  it('keeps the stored contract and warns with the reason when this release cannot read its format', async () => {
     await mkdir(contractSnapshotDir(migrationsDir, HASH), { recursive: true });
     await writeFile(
       join(contractSnapshotDir(migrationsDir, HASH), 'contract.json'),
@@ -125,14 +121,52 @@ describe('recordStorageContract when it cannot tell whether a plan from the stor
   });
 });
 
+describe('recordStorageContract when no command can read the stored contract', () => {
+  it.each([
+    {
+      failure: 'its contract.json does not parse',
+      seed: () => writeStoredFile('{ not json'),
+      sections: offlinePlannerSections(true),
+      reason: 'Failed to parse',
+    },
+    {
+      failure: 'it does not deserialize',
+      seed: () => seedEarlierSnapshot(migrationsDir, HASH),
+      sections: offlinePlannerSections(true, {
+        deserializeContract: (json) => {
+          if (JSON.stringify(json).includes('"Account"')) {
+            throw new Error('unknown model kind');
+          }
+          return json;
+        },
+      }),
+      reason: 'unknown model kind',
+    },
+  ])('replaces it and says so in one line: $failure', async ({ seed, sections, reason }) => {
+    await seed();
+
+    const recorded = await record(sections);
+
+    expect(recorded.ok && recorded.value.kind).toBe('replaced-unreadable');
+    const warning = recorded.ok ? (recorded.value.warning ?? '') : '';
+    expect(warning).toContain(reason);
+    expect(warning).not.toContain('\n');
+    expect(await storedJson()).not.toContain('"Account"');
+    expect(await storedJson()).toContain(HASH);
+  });
+});
+
 describe('recordStorageContract when the stored contract asks', () => {
   it('says the answer is recorded for every database at the storage, and to answer on one that holds the earlier data', async () => {
     await seedEarlierSnapshot(migrationsDir, HASH);
 
     const recorded = await record(offlinePlannerSections(true));
 
+    expect(SHARED_SNAPSHOT_ANSWER).toBe(
+      'Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either.',
+    );
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
-      'Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. Every database at this storage plans from that snapshot, so db update asks those questions of each of them, and records the first answer given for all of them. A database created at this contract holds data written for this contract, not data of the earlier one, so give the answer on a database that holds the earlier data; --rename keeps the rows in either.',
+      `Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. ${SHARED_SNAPSHOT_ANSWER}`,
     );
   });
 });

@@ -256,7 +256,7 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toMatch(
-      /its data would read as the new model's\. Every database at this storage plans from one contract snapshot, so db update records this answer for all of them and does not ask the others\. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either\.$/,
+      /its data would read as the new model's\. Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others\. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either\.$/,
     );
   });
 

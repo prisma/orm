@@ -762,14 +762,45 @@ function resolvesWith(
   return ok(resolved.value.at(-1));
 }
 
-/** Why a command cannot carry out a delete of a subject, given as its question names it and as `--delete` takes it, and what the user can do instead. */
+/**
+ * Why a command cannot carry out a delete of a subject, given as its question names it and as
+ * `--delete` takes it, and what the user can do instead. Only a question that offers a rename is
+ * asked with it; one with no rename has no answer, and the command refuses its plan instead.
+ */
 export type DeleteUnavailable = (subject: {
   readonly kind: MigrationSubject['kind'];
   readonly described: string;
   readonly text: string;
-  /** The rename the question offers, as `--rename` takes it, when it offers one. */
-  readonly rename: string | undefined;
+  /** The rename the question offers, as `--rename` takes it. */
+  readonly rename: string;
+  /** For an enum value: the value it stores, as JSON, and the new member that stores it too, if any. */
+  readonly stored: StoredEnumValue | undefined;
 }) => string;
+
+export interface StoredEnumValue {
+  readonly value: string;
+  readonly alsoStoredBy: string | undefined;
+}
+
+function storedEnumValue(
+  subject: MigrationSubject,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): StoredEnumValue | undefined {
+  if (subject.kind !== 'enumValue') return undefined;
+  const value = domainEnum(contracts.origin, subject.namespaceId, subject.enum)?.members.find(
+    ({ name }) => name === subject.member,
+  )?.value;
+  if (value === undefined) return undefined;
+  const member = newMemberStoringValueOf(subject, contracts);
+  const renamed = renamedEnumValue(subject, contracts) ?? subject;
+  return {
+    value: JSON.stringify(value),
+    alsoStoredBy:
+      member === undefined
+        ? undefined
+        : enumValueStatementText(contracts.destination, { ...renamed, member }),
+  };
+}
 
 type DataLossContracts = StatementContracts & {
   readonly destination: ContractWithDomain;
@@ -1095,13 +1126,14 @@ export function dataLossQuestion(
   const deletable = contracts.deleteUnavailable === undefined;
   return {
     question:
-      contracts.deleteUnavailable === undefined
+      contracts.deleteUnavailable === undefined || !renamable
         ? question
         : `${question} ${contracts.deleteUnavailable({
             kind: loss.subject.kind,
             described: `${ENTITY_WORDS[loss.subject.kind]} "${subject}"`,
             text: subject,
-            rename: renamable ? renameForm(loss.subject, subject, contracts) : undefined,
+            rename: renameForm(loss.subject, subject, contracts),
+            stored: storedEnumValue(loss.subject, contracts),
           })}`,
     ...ifDefined('keepDataWays', keepData?.ways),
     subject,

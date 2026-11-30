@@ -213,23 +213,45 @@ describe('db update --rename', () => {
     expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({ statements: [] }));
   });
 
-  it('says another database at an unchanged storage is not asked again, in a project with no migrations', async () => {
-    const deleted = {
-      verb: 'delete',
-      statement: { kind: 'delete', subject: { kind: 'model', namespace: 'app', model: 'Account' } },
-      operationIndexes: [0],
-      description: 'delete model "Account"',
-    };
-    mocks.dbUpdate.mockResolvedValue(
-      ok({ ...applySuccess(), originStorageHash: MARKER_HASH, appliedStatements: [deleted] }),
-    );
-    const run = await harness().run(['db', 'update', '--delete', 'Account'], { cwd: projectDir });
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'The storage did not change, so the project records this answer for every database at this storage: db update does not ask another database at it again, so delete that data in each of them yourself.',
-    });
-  });
+  it.each([
+    {
+      subject: { kind: 'model', model: 'Account' },
+      flag: 'Account',
+      described: 'model "Account"',
+      edit: 'delete the rows of model "Account"',
+    },
+    {
+      subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+      flag: 'Status.CANCELLED',
+      described: 'enum value "Status.CANCELLED"',
+      edit: 'change each value of enum value "Status.CANCELLED" to the value of another member, or to no value where the field is optional',
+    },
+    {
+      subject: { kind: 'field', model: 'User', field: 'nick' },
+      flag: 'User.nick',
+      described: 'field "User.nick"',
+      edit: 'change the values of field "User.nick" to what the new field should hold',
+    },
+  ])(
+    'says another database at an unchanged storage is not asked again, and what to change in it: $subject.kind',
+    async ({ subject, flag, described, edit }) => {
+      const deleted = {
+        verb: 'delete',
+        statement: { kind: 'delete', subject },
+        operationIndexes: [0],
+        description: `delete ${described}`,
+      };
+      mocks.dbUpdate.mockResolvedValue(
+        ok({ ...applySuccess(), originStorageHash: MARKER_HASH, appliedStatements: [deleted] }),
+      );
+      const run = await harness().run(['db', 'update', '--delete', flag], { cwd: projectDir });
+      expect(run.events).toContainEqual({
+        kind: 'message',
+        severity: 'warn',
+        text: `The storage did not change, so this answer is recorded for every database at this storage, and db update does not ask another of them again. In each other database that still holds the earlier data, do by hand what this run did: ${edit}. A database you already changed needs nothing more.`,
+      });
+    },
+  );
 
   it('lists the applied statements after the operations, and in the JSON document', async () => {
     mocks.dbUpdate.mockResolvedValue(
@@ -1415,6 +1437,38 @@ describe('db update', () => {
         ]).toEqual([kept, kept]);
       },
     );
+
+    it('keeps a snapshot of another contract of the storage whose plan asks when it planned without reading it', async () => {
+      const migrationsDir = join(projectDir, 'migrations');
+      await seedEarlierSnapshot(migrationsDir, MARKER_HASH);
+      writeFileSync(
+        join(projectDir, 'contract.json'),
+        JSON.stringify(targetedContractJson(MARKER_HASH)),
+      );
+      mocks.dbUpdate.mockImplementation(
+        async (options: {
+          onUnreadableOrigin?: (file: { path: string; reason: string }) => void;
+        }) => {
+          options.onUnreadableOrigin?.({ path: 'contract.json', reason: 'the file is locked' });
+          return ok({ ...applySuccess(), originStorageHash: MARKER_HASH });
+        },
+      );
+
+      const run = await harness(ormConfig(offlinePlannerSections(true))).run(
+        ['db', 'update', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
+      const stored = await readFile(
+        join(contractSnapshotDir(migrationsDir, MARKER_HASH), 'contract.json'),
+        'utf-8',
+      );
+      expect([
+        stored.includes('"Account"'),
+        JSON.stringify(run.events).includes('Kept the contract snapshot of this storage'),
+      ]).toEqual([true, true]);
+    });
 
     it('replaces the snapshot when --db leaves the ref alone, since the next run against that database plans from it', async () => {
       const run = await harness().run(

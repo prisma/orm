@@ -851,7 +851,7 @@ async function executeMigrationPlanCommandInner(
       answered,
     });
     if (!recorded.ok) throw recorded.failure;
-    if (recorded.value.kind === 'kept') warnings.push(recorded.value.warning);
+    if (recorded.value.warning !== undefined) warnings.push(recorded.value.warning);
   }
 
   try {
@@ -1331,34 +1331,45 @@ async function executeMigrationPlanCommandInner(
 }
 
 /**
- * Why `--delete` is not offered between two contracts of the same storage, and the one route that
- * reaches every database at it. A migration that starts and ends at one storage is one `db migrate`
- * refuses, and a database already at that storage would run none. So the user changes the data by
- * hand in each database first, and one `db update` run then records the answer in the snapshot
- * every database at the storage plans from, changing nothing more. A field's `--delete` removes its
- * stored values and adds it again, which would lose the values set by hand, so a field records them with
- * the rename the question offers.
+ * The route the question gives between two contracts of the same storage, where `--delete` is not
+ * offered: no migration reaches a database already at that storage. The user changes the data by
+ * hand in each database at the storage first. With the data gone, the rename the question offers
+ * records the same contract as the delete would, so answering it records the answer for every
+ * database at the storage with no database at all, which a project whose databases refuse
+ * `db update` needs; `db update --delete` against any one of them does the same. A field's
+ * `--delete` removes its stored values and adds it again, which would lose the values set by hand,
+ * so a field records them with the rename alone.
  */
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
   const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
     `\`${cliCommand(invocation, 'db update', [statementFlag({ verb, text })])}\``;
+  const anyDatabase =
+    'against any one database at this storage whose change policy lets db update change it';
   const records =
     'records the answer for every database at this storage, so db update asks none of them again';
-  return ({ kind, described, text, rename }) => {
+  return ({ kind, described, text, rename, stored }) => {
     const unavailable =
       'The origin and destination contracts have the same storage, so --delete is not offered: no migration can delete the data, since a database already at this storage runs no migration to reach it. To keep the data, pass the rename.';
+    const recordGone = (once: string, deletesNothing: string) =>
+      `${once}, --rename records the same contract as --delete, so answer this question with \`--rename ${rename}\`, which needs no database, or run ${dbUpdate('delete', text)} ${anyDatabase}: ${deletesNothing}. Either ${records}.`;
     switch (kind) {
       case 'field':
       case 'valueObjectField':
-        return rename === undefined
-          ? `${unavailable} To let it go, first clear the values of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: it removes the stored values there and adds the field again empty, and it ${records}.`
-          : `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then run ${dbUpdate('rename', rename)} against one of them: it changes nothing there, and it ${records}. db update --delete would remove the stored values and add the field again empty, losing the values you set.`;
-      case 'enumValue':
-        return `${unavailable} To let it go, first change each value of ${described} to the value of another member, or to no value where the field is optional, by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with no row holding the value it changes nothing there, and it ${records}.`;
+        return `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then answer this question with \`--rename ${rename}\`, which needs no database, or run ${dbUpdate('rename', rename)} ${anyDatabase}: it changes nothing there. Either ${records}. --delete would remove the stored values and add the field again empty, losing the values you set.`;
+      case 'enumValue': {
+        const value = stored?.value ?? `the value of ${described}`;
+        const notTheNewMember =
+          stored?.alsoStoredBy === undefined
+            ? ''
+            : ` Do not change it to the value of enum value "${stored.alsoStoredBy}": that member stores ${value} too, so nothing would change.`;
+        return `${unavailable} To let it go, first change each stored ${value} to the value of another member of the enum, or to no value where the field is optional, by hand in each database at this storage.${notTheNewMember} ${recordGone(`Once no row holds ${value}`, 'it changes nothing there')}`;
+      }
       case 'model':
-        return `${unavailable} To let it go, first delete the rows of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with the rows gone it deletes nothing, and it ${records}.`;
+        return `${unavailable} To let it go, first delete the rows of ${described} by hand in each database at this storage. ${recordGone('Once the rows are gone', 'it deletes nothing there')}`;
       case 'storage':
-        return `${unavailable} To let it go, first delete the data of ${described} by hand in each database at this storage. Then run ${dbUpdate('delete', text)} against one of them: with the data gone it deletes nothing, and it ${records}.`;
+        throw new InvariantError(
+          `Unreachable: data no model stores is never renamed, so its question has no answer to route: ${described}`,
+        );
     }
   };
 }

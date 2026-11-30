@@ -213,7 +213,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
             answered: false,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value.kind === 'kept') {
+          if (recorded.value.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
         }

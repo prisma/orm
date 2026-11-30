@@ -47,9 +47,14 @@ import {
   recordStorageContract,
 } from '../../control-api/operations/storage-contract';
 import { matchConsents } from '../../control-api/statements/plan-questions';
+import type { AppliedStatementReport } from '../../control-api/statements/report-applied-statements';
 import { renamedAndDeleted } from '../../control-api/statements/resolve-statements';
 import { statementFlag } from '../../control-api/statements/statement-flag';
-import { isStatementVerb, type StatementText } from '../../control-api/statements/statement-text';
+import {
+  ENTITY_WORDS,
+  isStatementVerb,
+  type StatementText,
+} from '../../control-api/statements/statement-text';
 import type {
   AskedDataLoss,
   AskedSubject,
@@ -90,8 +95,35 @@ import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun } from './prepare';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
-const UNCHANGED_STORAGE_DELETE_WARNING =
-  'The storage did not change, so the project records this answer for every database at this storage: db update does not ask another database at it again, so delete that data in each of them yourself.';
+/**
+ * Said after `db update --delete` at a storage the run did not change: the answer is recorded for
+ * every database there, so each other one that still holds the earlier data is changed by hand,
+ * as the kind of subject needs.
+ */
+function unchangedStorageDeleteWarning(applied: readonly AppliedStatementReport[]): string {
+  const edits = applied.flatMap(({ verb, statement, description }) => {
+    if (verb !== 'delete' || !('subject' in statement)) return [];
+    const named = description.startsWith('delete ')
+      ? description.slice('delete '.length)
+      : ENTITY_WORDS[statement.subject.kind];
+    return [byHandEdit(statement.subject.kind, named)];
+  });
+  return `The storage did not change, so this answer is recorded for every database at this storage, and db update does not ask another of them again. In each other database that still holds the earlier data, do by hand what this run did: ${edits.join('; ')}. A database you already changed needs nothing more.`;
+}
+
+function byHandEdit(kind: keyof typeof ENTITY_WORDS, named: string): string {
+  switch (kind) {
+    case 'model':
+      return `delete the rows of ${named}`;
+    case 'enumValue':
+      return `change each value of ${named} to the value of another member, or to no value where the field is optional`;
+    case 'field':
+    case 'valueObjectField':
+      return `change the values of ${named} to what the new field should hold`;
+    case 'storage':
+      return `delete the data of ${named}`;
+  }
+}
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -474,6 +506,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
+        let plannedWithoutOrigin = false;
         const statementArgs = [
           ...planned,
           ...previewConsents,
@@ -496,12 +529,14 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
           onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
-          onUnreadableOrigin: ({ path, reason }) =>
+          onUnreadableOrigin: ({ path, reason }) => {
+            plannedWithoutOrigin = true;
             ctx.report({
               kind: 'message',
               severity: 'warn',
               text: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at: ${reason}. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-            }),
+            });
+          },
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -520,10 +555,10 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             migrationsDir,
             hash: advancementHash,
             contractIR: snapshotIR,
-            answered: storageUnchanged,
+            answered: storageUnchanged && !plannedWithoutOrigin,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value.kind === 'kept') {
+          if (recorded.value.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
         }
@@ -549,7 +584,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           ctx.report({
             kind: 'message',
             severity: 'warn',
-            text: UNCHANGED_STORAGE_DELETE_WARNING,
+            text: unchangedStorageDeleteWarning(result.value.appliedStatements),
           });
         }
 

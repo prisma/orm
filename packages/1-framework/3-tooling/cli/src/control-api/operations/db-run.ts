@@ -39,7 +39,6 @@ import {
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   contractSnapshotDir,
-  readContractSnapshotJson,
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
@@ -133,7 +132,11 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
-import { SHARED_SNAPSHOT_ANSWER } from './storage-contract';
+import {
+  readStoredContract,
+  SHARED_SNAPSHOT_ANSWER,
+  type StoredContract,
+} from './storage-contract';
 import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
@@ -772,21 +775,26 @@ async function readAppOrigin(input: {
     };
   }
   const snapshotDirectory = contractSnapshotDir(input.migrationsDir, hash);
-  let json: unknown;
+  let stored: StoredContract;
   try {
-    json = await readContractSnapshotJson(input.migrationsDir, hash, input.verifySnapshotContent);
+    stored = await readStoredContract({
+      migrationsDir: input.migrationsDir,
+      hash,
+      deserializeContract: input.deserializeContract,
+      ...ifDefined('verifySnapshotContent', input.verifySnapshotContent),
+    });
   } catch (error) {
     if (!MigrationToolsError.is(error)) throw error;
-    const unreadable = error.code === 'MIGRATION.CONTRACT_SNAPSHOT_MISSING' ? undefined : error.why;
-    return { origin: { kind: 'missing', hash, snapshotDirectory, unreadable }, contract: null };
+    return {
+      origin: { kind: 'missing', hash, snapshotDirectory, unreadable: error.why },
+      contract: null,
+    };
   }
-  try {
-    const contract = input.deserializeContract(json);
-    return { origin: { kind: 'contract', contract }, contract };
-  } catch (error) {
-    const unreadable = error instanceof Error ? error.message : String(error);
-    return { origin: { kind: 'missing', hash, snapshotDirectory, unreadable }, contract: null };
+  if (stored.kind === 'read') {
+    return { origin: { kind: 'contract', contract: stored.contract }, contract: stored.contract };
   }
+  const unreadable = stored.kind === 'unreadable' ? stored.reason : undefined;
+  return { origin: { kind: 'missing', hash, snapshotDirectory, unreadable }, contract: null };
 }
 
 /**
