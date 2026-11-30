@@ -743,7 +743,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3049b7077329f581",
+    "fingerprint": "b3378527857a1a26",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -752,7 +752,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3fc35a28bcb6b5f1",
+    "fingerprint": "26d94d9b31c31e7b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -770,7 +770,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b4dc7c03c2b40053",
+    "fingerprint": "13c3ec4814de31da",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -779,7 +779,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5cd69f7de588ba9d",
+    "fingerprint": "934f56ed056f1b93",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -797,7 +797,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "00838adfef3fae1b",
+    "fingerprint": "c6a6e58d022526da",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -806,7 +806,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "00838adfef3fae1b",
+    "fingerprint": "c6a6e58d022526da",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -815,7 +815,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "00838adfef3fae1b",
+    "fingerprint": "c6a6e58d022526da",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -824,7 +824,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "209e18f287e13d46",
+    "fingerprint": "031405ac9c0cb851",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -833,7 +833,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9b2f7caf3c554743",
+    "fingerprint": "ddc0845e2cb446b9",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -842,7 +842,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4dd88ea7c2f8701e",
+    "fingerprint": "e1bc6d4ee348df4a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -860,7 +860,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d32beb7504441c7e",
+    "fingerprint": "a0874928d41bb01e",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -869,7 +869,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "403171fc827fc5f1",
+    "fingerprint": "021d8f45dc5521b6",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -878,7 +878,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fa3ef0ee34d713e3",
+    "fingerprint": "e5c24e42105d2fff",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1195,5 +1195,428 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The facade no longer forwards the general helpers; write the helper in your own code, or import `@prisma/orm-framework/utils/types`."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractExecutionSectionSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractFieldTypeSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractValueObjectFieldSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ContractValueObjectSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "CrossReferenceSchema",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "UNBOUND_DOMAIN_NAMESPACE_ID",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "asNamespaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "coreHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "crossRef",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "domainModelsAtDefaultNamespace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "effectiveControlPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "executionHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "governingControlPolicy",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isColumnDefault",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isColumnDefaultLiteralInputValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isExecutionMutationDefaultValue",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "profileHash",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "resolveDomainModel",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "soleDomainNamespaceId",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "valueObjectAt",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "valueObjectsWithCoordinates",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "CODEC_INSTANCE_KIND",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "CheckConstraint",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "DEFAULT_FK_CONSTRAINT",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "DEFAULT_FK_INDEX",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ForeignKey",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "ForeignKeyReference",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "Index",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "PrimaryKey",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "RelationKeys",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "SqlNamespaceBase",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "SqlNode",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "SqlStorage",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageColumn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageTable",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageValueObject",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "StorageValueSet",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "UniqueConstraint",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "applyFkDefaults",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "checkConstraintInputFromSerialized",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "indexInputFromSerialized",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isMaterializedSqlNamespace",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isSqlAuthoringContributions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isStorageTypeInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "isStorageValueSet",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "nonEmptyTypeParams",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
+  },
+  {
+    "path": "./contract-types",
+    "export": "toStorageTypeInstance",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`contract-types` forwards types only, as its source always did: the declarations wrongly listed its values, which the module never exported, so importing one compiled and then failed when the module loaded."
   }
 ]

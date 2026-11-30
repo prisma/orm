@@ -182,7 +182,7 @@ describe('all publish shells packed and installed together', () => {
     const configPackages = targetPackages.filter((name) =>
       Object.hasOwn(installedExports(name), './config'),
     );
-    expect(configPackages).toEqual(expect.arrayContaining(namingGeneratedModules));
+    expect(configPackages).toEqual(expect.arrayContaining([...namingGeneratedModules]));
     const script = [
       `const names = ${JSON.stringify(configPackages)};`,
       'const named = {};',
@@ -349,6 +349,42 @@ describe('all publish shells packed and installed together', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('declares a star export as a value exactly where its built module makes the same star export', () => {
+    const starExports = (source: string) =>
+      Array.from(
+        source.matchAll(/^export (type )?\* (?:as \S+ )?from (["'])([^"']+)\2;?$/gm),
+        (match) => ({ typeOnly: match[1] !== undefined, source: match[3] }),
+      );
+    const offenders: string[] = [];
+    let valueStars = 0;
+    let typeStars = 0;
+    for (const name of allShells) {
+      const distDir = join(scratch, 'node_modules', name, 'dist');
+      const declarationFiles = readdirSync(distDir, { recursive: true, encoding: 'utf8' }).filter(
+        (file) =>
+          file.endsWith('.d.mts') && existsSync(join(distDir, file.replace(/\.d\.mts$/, '.mjs'))),
+      );
+      expect(declarationFiles.length, name).toBeGreaterThan(0);
+      for (const file of declarationFiles) {
+        const built = new Set(
+          starExports(readFileSync(join(distDir, file.replace(/\.d\.mts$/, '.mjs')), 'utf8')).map(
+            (star) => star.source,
+          ),
+        );
+        for (const star of starExports(readFileSync(join(distDir, file), 'utf8'))) {
+          if (star.typeOnly) typeStars++;
+          else valueStars++;
+          if (star.typeOnly === built.has(star.source)) {
+            offenders.push(`${name}/dist/${file}: ${star.typeOnly ? 'type ' : ''}${star.source}`);
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+    expect(valueStars).toBeGreaterThan(0);
+    expect(typeStars).toBeGreaterThan(0);
+  });
+
   it('imports no # module in any built or declaration file that its own package does not declare', () => {
     const offenders: string[] = [];
     for (const name of allShells) {
@@ -374,7 +410,7 @@ describe('all publish shells packed and installed together', () => {
   });
 
   it('states only its own published exports as the modules extension types come from', () => {
-    expect(extensionPackages).toEqual(expect.arrayContaining(statingTypeModules));
+    expect(extensionPackages).toEqual(expect.arrayContaining([...statingTypeModules]));
     const controlEntrypoints = extensionPackages.flatMap((name) =>
       Object.keys(installedExports(name))
         .filter((subpath) => subpath === './control' || subpath.endsWith('/control'))

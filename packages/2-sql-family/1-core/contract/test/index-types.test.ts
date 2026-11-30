@@ -1,5 +1,5 @@
 import { type } from 'arktype';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   accessMethodOf,
   createIndexTypeRegistry,
@@ -51,6 +51,33 @@ describe('defineIndexTypes builder', () => {
     const opts = type({ x: 'string' });
     const builder = defineIndexTypes().add('dup', { options: opts });
     expect(() => builder.add('dup', { options: opts })).toThrow(/already declared/);
+  });
+});
+
+describe('defineIndexTypes with an options validator that transforms its input', () => {
+  it('narrows the options of a morph to its input', () => {
+    const indexTypes = defineIndexTypes().add('m', {
+      options: type({ fill: 'string.numeric.parse' }),
+    });
+    expectTypeOf<(typeof indexTypes.IndexTypes)['m']['options']>().toEqualTypeOf<{
+      fill: string;
+    }>();
+  });
+
+  it('narrows the options of a default to its optional input', () => {
+    const indexTypes = defineIndexTypes().add('m', { options: type({ fill: 'number = 70' }) });
+    expectTypeOf<(typeof indexTypes.IndexTypes)['m']['options']>().toEqualTypeOf<{
+      fill?: number;
+    }>();
+  });
+
+  it('narrows the options of a pipe to its input', () => {
+    const indexTypes = defineIndexTypes().add('m', {
+      options: type({ fill: type('string').pipe((s) => s.length) }),
+    });
+    expectTypeOf<(typeof indexTypes.IndexTypes)['m']['options']>().toEqualTypeOf<{
+      fill: string;
+    }>();
   });
 });
 

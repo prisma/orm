@@ -62,7 +62,7 @@ The PostgreSQL temporal codecs pair a `Temporal`-valued codec with a text one fo
 
 The same three artifacts express the full spectrum: non-parameterized, parameterized with literal preservation, and parameterized with a typed schema.
 
-Case 1 carries the full framework import block; Cases 2 and 3 continue from it and list only the imports each one adds. All three leave out the pack's own helpers, which a real file declares beside them: `parseVector` and the `./data-types` module in Case 2; `ArktypeSchemaLike`, `rehydrateSchema`, `validateSchema`, `serializeWire`, `serializeJson` and `decodeWireValue` in Case 3.
+Case 1 carries the full framework import block; Cases 2 and 3 continue from it and list only the imports each one adds. All three leave out the pack's own helpers, which a real file declares beside them: `parseVector` and the `./data-types` module in Case 2; `ArktypeJsonSchema`, `rehydrateSchema`, `validateSchema`, `serializeWire`, `serializeJson` and `decodeWireValue` in Case 3.
 
 ### Case 1 — Non-parameterized codec (`pg/text@1`)
 
@@ -196,14 +196,14 @@ A codec the map leaves out, or maps to `never` for some parameters, keeps its pl
 
 ### Case 3 — Parameterized codec with typed schema (`arktype/json@1`)
 
-The schema's TypeScript-level inferred type `S['infer']` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives a slightly richer shape than Case 2:
+`ArktypeJsonSchema` is a Standard Schema with arktype's `expression` and `json` members, not an arktype `Type`, so a schema built by another version or copy of arktype is accepted; a `Type` from another version is not assignable to this one's. The schema's TypeScript-level inferred type `StandardSchemaV1.InferOutput<S>` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives a slightly richer shape than Case 2:
 
 ```ts
 import type { ColumnSpec } from '@internal/framework-components/codec';
 import { CastExpr } from '@internal/sql-relational-core/ast';
 import { pgJsonb } from '@internal/target-postgres/data-types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { type Type, type } from 'arktype';
+import { type } from 'arktype';
 
 type ArktypeJsonTypeParams = { readonly expression: string; readonly jsonIr: object };
 
@@ -215,7 +215,7 @@ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
 > {
   constructor(
     descriptor: ArktypeJsonDescriptor,
-    private readonly schema: ArktypeSchemaLike,
+    private readonly schema: ArktypeJsonSchema,
   ) { super(descriptor, pgJsonb); }
   async toWire(value: TInferred, _ctx: CodecCallContext) {
     return serializeWire(value);
@@ -254,14 +254,14 @@ export class ArktypeJsonDescriptor extends PostgresCodecDescriptor<ArktypeJsonTy
 
 export const arktypeJsonDescriptor = new ArktypeJsonDescriptor();
 
-export function arktypeJsonColumn<S extends Type<unknown>>(
+export function arktypeJsonColumn<S extends ArktypeJsonSchema>(
   schema: S,
-): ColumnSpec<ArktypeJsonCodecClass<S['infer']>, ArktypeJsonTypeParams> {
+): ColumnSpec<ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>, ArktypeJsonTypeParams> {
   // Eager serialization captures `expression` (emit-path) and `jsonIr` (runtime rehydration) at the column-author site.
   const params: ArktypeJsonTypeParams = { expression: schema.expression, jsonIr: schema.json };
   return column(
     (_ctx: CodecInstanceContext) =>
-      new ArktypeJsonCodecClass<S['infer']>(arktypeJsonDescriptor, schema),
+      new ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>(arktypeJsonDescriptor, schema),
     arktypeJsonDescriptor.codecId,
     params,
   );
@@ -273,7 +273,7 @@ Three things to note:
 
 1. `pg/jsonb` declares no parameters, so the params schema holds only the codec's own keys. A codec whose data type has parameters and which adds keys of its own writes `dataType.params.and(ownKeys)`.
 2. The descriptor's factory return is `ArktypeJsonCodecClass<unknown>` (the descriptor only sees IR — `S` is erased). The runtime path through `descriptor.factory(params)` always exists (e.g. for `validateContract` re-materialization); it just loses the typed inferred shape.
-3. The column helper bypasses `descriptor.factory(...)` and constructs the typed codec directly so `S['infer']` flows through the column spec into the contract type. It satisfies `ColumnHelperFor<D>` (coarse) but not `ColumnHelperForStrict<D>` — the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<S['infer']>`, and `Codec`'s `TInput` is invariant. Negative type tests cover the literal-preservation property the strict variant would otherwise enforce.
+3. The column helper bypasses `descriptor.factory(...)` and constructs the typed codec directly so `StandardSchemaV1.InferOutput<S>` flows through the column spec into the contract type. It satisfies `ColumnHelperFor<D>` (coarse) but not `ColumnHelperForStrict<D>` — the descriptor's factory return is `ArktypeJsonCodecClass<unknown>` while the helper produces `ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`, and `Codec`'s `TInput` is invariant. Negative type tests cover the literal-preservation property the strict variant would otherwise enforce.
 
 JSON-Schema validation lives **inside `fromWire` and `fromDataTypeValue`**: the rehydrated schema is closure-captured by the codec instance, and both call into it synchronously. The schema is a parameter the codec keeps for itself, so it checks it there; `pg/jsonb` checks only that the value is a document. There is no parallel validator registry — the framework deleted `JsonSchemaValidatorRegistry` when unified descriptors and inline decode validation replaced the parallel registry.
 
@@ -589,7 +589,7 @@ export const pgNumeric = sqlDataType('pg/numeric', {
 });
 ```
 
-`readNumeric` refuses a value `numeric(10,2)` would round, and `spellNumeric` writes the value with exactly the scale's fraction digits, as PostgreSQL prints it. A column with `{ precision: 10 }` is written `numeric(10)`, and one with `{ precision: 10, scale: 2 }` is written `numeric(10,2)`. Parameters that fail the schema, or that no `written` text takes, are refused with `CONTRACT.TYPE_PARAMS_INVALID`. A placeholder is written only with an integer value; any other value is refused with the same code, so a parameter can never write other SQL into a migration. `normalize` returns the normal form of a type's parameters, so that two ways of writing the same database type compare equal: PostgreSQL reports `numeric(10)` as `numeric(10,0)`. A type without `normalize` keeps its parameters as they are. Schema verification writes the contract's side with the normal form, so every normal form needs a `written` text with exactly its parameters, and `sqlDataType` refuses a declaration whose `normalize` gives parameters that no `written` text takes.
+`readNumeric` refuses a value `numeric(10,2)` would round, and `spellNumeric` writes the value with exactly the scale's fraction digits, as PostgreSQL prints it. A column with `{ precision: 10 }` is written `numeric(10)`, and one with `{ precision: 10, scale: 2 }` is written `numeric(10,2)`. Parameters that fail the schema, or that no `written` text takes, are refused with `CONTRACT.TYPE_PARAMS_INVALID`. Build `params` with the same copy of arktype as `@prisma/orm-family-sql`: with a schema from another copy, the framework's check of parameters does not see its errors, and refused parameters reach a migration's DDL. A placeholder is written only with an integer value; any other value is refused with the same code, so a parameter can never write other SQL into a migration. `normalize` returns the normal form of a type's parameters, so that two ways of writing the same database type compare equal: PostgreSQL reports `numeric(10)` as `numeric(10,0)`. A type without `normalize` keeps its parameters as they are. Schema verification writes the contract's side with the normal form, so every normal form needs a `written` text with exactly its parameters, and `sqlDataType` refuses a declaration whose `normalize` gives parameters that no `written` text takes.
 
 A codec's `paramsSchema` is its data type's `params`, referenced and never restated, so a bound has one home, as `PgCharDescriptor` sets `paramsSchema = pgCharacterLengthParams` (see [Reusing generic SQL descriptors in PostgreSQL](#reusing-generic-sql-descriptors-in-postgresql)).
 
