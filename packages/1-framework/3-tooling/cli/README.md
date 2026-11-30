@@ -593,7 +593,7 @@ The printed PSL reads back as the identical contract. Where PSL has no form for 
 
 These checks compare the files the paths name, not the text of the paths: a path through a symbolic link, or one that differs only in case on a volume that ignores case (the macOS default), counts as the same file.
 
-A PSL file cannot carry the contract's default control policy. When the contract has one, the command prints a warning, names it in the JSON result (`sourceSettings.defaultControlPolicy`) and in the next step, and the config must set it on the new PSL source. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed. The facade `defineConfig` has no option for it, so build the PSL source with `prismaContract`, which comes from `@prisma/orm-family-sql` (add that package to the project's dependencies). For Postgres, with the PSL written to `prisma/contract.prisma`:
+A PSL file cannot carry the contract's default control policy. When the contract has one, the command prints a warning, names it in the JSON result (`sourceSettings.defaultControlPolicy`) and in the next step, and the config must set it on the new PSL source. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed. The facade `defineConfig` has no option for it, so build the PSL source with `prismaContract`, which comes from `@prisma/orm-family-sql`, and `postgresCreateNamespace`, which comes from `@prisma/orm-target-postgres` (add those packages to the project's dependencies). For Postgres, with the PSL written to `prisma/contract.prisma`:
 
 ```typescript
 // prisma.config.ts
@@ -606,8 +606,8 @@ import {
   postgresDriver,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
-import postgresPack from '@prisma/orm-postgres/target/pack';
-import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
+import postgresPack from '@prisma/orm-postgres/target';
+import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 
 export default definePrismaConfig({
   orm: ormConfig({
