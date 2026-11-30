@@ -333,6 +333,8 @@ export interface DbVerifyOptions {
   readonly skipSchema: boolean;
   readonly skipMarker: boolean;
   readonly connection?: unknown;
+  /** The command line the advice of a marker mismatch repeats: its `--config` and `--db`. */
+  readonly invocation?: CliInvocation;
   readonly onProgress?: OnControlProgress;
 }
 

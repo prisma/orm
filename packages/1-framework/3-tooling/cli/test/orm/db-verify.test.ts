@@ -311,6 +311,40 @@ describe('db verify', () => {
       });
     });
 
+    it('names the database in the db sign it advises when the run was given --db', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.MARKER_MISMATCH',
+          summary: 'Marker does not match',
+          contract: { storageHash: HASH_A, profileHash: HASH_A },
+          marker: { storageHash: HASH_A, profileHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(
+        ['db', 'verify', '--db', 'postgres://other/db', '--json'],
+        { cwd: dir },
+      );
+
+      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
+        expect.objectContaining({ command: 'prisma-test db sign --db <url>' }),
+      ]);
+    });
+
+    it('passes the aggregate verifier the run, so its marker advice repeats --db', async () => {
+      const dir = await projectDir();
+
+      await harness(ormConfig()).run(['db', 'verify', '--db', 'postgres://other/db', '--json'], {
+        cwd: dir,
+      });
+
+      expect(mocks.dbVerify).toHaveBeenCalledWith(
+        expect.objectContaining({ invocation: expect.objectContaining({ dbGiven: true }) }),
+      );
+    });
+
     it('keeps the migrate advice when the storage hash differs', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(

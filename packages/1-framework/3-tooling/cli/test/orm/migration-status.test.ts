@@ -337,6 +337,21 @@ describe('migration status', () => {
     });
   });
 
+  it('repeats a given --db in the db migrate the run summary line names', async () => {
+    const project = await projectWithOneMigration();
+
+    const run = await harness(driverConfig(project)).run(
+      ['migration', 'status', '--db', 'postgres://other/db'],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect(run.presented?.presentation.human.at(-1)).toEqual({
+      kind: 'summary',
+      status: 'warn',
+      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+    });
+  });
+
   it('never opens a connection when --from asks for an offline preview', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase();

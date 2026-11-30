@@ -594,11 +594,17 @@ export function errorPlanForgotTheFlag(
  */
 export function errorSnapshotMissing(
   identifier: string,
-  options?: { readonly viaRef?: boolean; readonly cause?: unknown },
+  options?: {
+    readonly viaRef?: boolean;
+    readonly cause?: unknown;
+    readonly invocation?: CliInvocation | undefined;
+  },
 ): ActionableCliError {
   const viaRef = options?.viaRef !== false;
+  const invocation = options?.invocation;
+  const advance = cliCommand(invocation, 'db update', ['--advance-ref', identifier]);
   const fix = viaRef
-    ? `Create the ref with "{bin} migration ref set ${identifier} <hash>" (or advance it via "{bin} db update --advance-ref ${identifier}"), or pass a hash that is a node in the migration graph.`
+    ? `Create the ref with "{bin} migration ref set ${identifier} <hash>" (or advance it via "${advance}"), or pass a hash that is a node in the migration graph.`
     : `No contract source exists for hash "${identifier}" on an empty migration graph. Use --from with a ref name (its contract resolves through the snapshot store), or run db update first.`;
   const nextActions = viaRef
     ? [
@@ -606,15 +612,12 @@ export function errorSnapshotMissing(
           `Create the ref "${identifier}"`,
           `{bin} migration ref set ${identifier} <hash>`,
         ),
-        runCommandAction(
-          'Or advance it from the database',
-          `{bin} db update --advance-ref ${identifier}`,
-        ),
+        runCommandAction('Or advance it from the database', advance),
         chooseAction('Or pass a hash that is a node in the migration graph'),
       ]
     : [
         chooseAction('Pass --from a ref name, whose contract resolves through the snapshot store'),
-        runCommandAction('Or populate the graph first', '{bin} db update'),
+        runCommandAction('Or populate the graph first', cliCommand(invocation, 'db update')),
       ];
   return new ActionableCliError(
     'MIGRATION.SNAPSHOT_MISSING',

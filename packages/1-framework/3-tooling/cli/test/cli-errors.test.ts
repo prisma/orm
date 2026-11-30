@@ -13,6 +13,7 @@ import {
   errorPlanOriginUnknown,
   errorRefSetEmptySentinel,
   errorRefSetHashNotInGraph,
+  errorSnapshotMissing,
   errorSpaceNotFound,
   mapRefResolutionError,
   type PathUnreachable,
@@ -488,5 +489,35 @@ describe('typed next actions on the CLI factories', () => {
 
     expect(error.fix).toBeDefined();
     expect(error.nextActions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('errorSnapshotMissing', () => {
+  const noConnection: CliInvocation = {
+    cwd: '/work',
+    configPath: undefined,
+    dbGiven: false,
+    configNamesConnection: false,
+  };
+
+  it('names the database in the db update that advances the ref when the config names no connection', () => {
+    expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions[1]).toEqual(
+      {
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref production --db <url>',
+      },
+    );
+  });
+
+  it('names the database in the db update that populates an empty graph when the config names no connection', () => {
+    expect(
+      errorSnapshotMissing('a'.repeat(64), { viaRef: false, invocation: noConnection })
+        .nextActions[1],
+    ).toEqual({
+      kind: 'run-command',
+      label: 'Or populate the graph first',
+      command: '{bin} db update --db <url>',
+    });
   });
 });

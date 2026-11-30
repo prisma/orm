@@ -275,7 +275,9 @@ export async function resolveFromForPlan(
   if (!refResult.ok) {
     if (looksLikeFullHash(optionsFrom)) {
       if (graphIsEmpty(space)) {
-        return notOk(errorSnapshotMissing(optionsFrom, { viaRef: false }));
+        return notOk(
+          errorSnapshotMissing(optionsFrom, { viaRef: false, invocation: input.invocation }),
+        );
       }
       return notOk(
         errorPlanForgotTheFlag(
