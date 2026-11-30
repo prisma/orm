@@ -80,7 +80,7 @@ export function markerMissingFinding(adoptFirst: string): StatusFinding {
       code: 'CONTRACT.MARKER_MISSING',
       severity: 'info',
       summary: message,
-      why: `${adoptFirst}.`,
+      why: 'No marker is found in the database, and the application has migrations left to apply.',
       nextActions: [chooseAction(adoptFirst)],
     },
   };

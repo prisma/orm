@@ -364,7 +364,7 @@ describe('migration status', () => {
         code: 'CONTRACT.MARKER_MISSING',
         severity: 'info',
         summary: 'Database not signed',
-        why: `${adoptFirst.replaceAll('{bin}', 'prisma-test')}.`,
+        why: 'No marker is found in the database, and the application has migrations left to apply.',
         nextActions: [
           { kind: 'user-choice', label: adoptFirst.replaceAll('{bin}', 'prisma-test') },
         ],
