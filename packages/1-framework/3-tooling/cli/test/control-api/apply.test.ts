@@ -330,7 +330,7 @@ describe('runnerFailureFacts, rows that hold a removed stored value', () => {
     });
   });
 
-  it('names the rename that keeps a reused column whose drop objects in the database block', () => {
+  it('names the rename that keeps the values of a removed field when objects in the database block their removal', () => {
     const userWith = (field: string) => ({
       domain: {
         namespaces: {
@@ -383,7 +383,7 @@ describe('runnerFailureFacts, rows that hold a removed stored value', () => {
         failure,
         collectOrdered(['app'], perSpacePlans),
         userWith('nick') as unknown as ContractWithDomain,
-      ).keepColumnRename,
+      ).keepValuesRename,
     ).toEqual({ deleted: 'User.nick', rename: 'User.nick:User.alias' });
   });
 

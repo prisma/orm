@@ -36,7 +36,7 @@ export function dbUpdateRunnerFailureError(
     ? []
     : blockingObjects !== undefined
       ? [
-          ...keepColumnAdvice(facts.keepColumnRename, invocation),
+          ...keepValuesAdvice(facts.keepValuesRename, invocation),
           ...blockingObjectsAdvice(blockingObjects, update),
         ]
       : facts.failedTypeChange !== undefined
@@ -57,9 +57,9 @@ export function dbUpdateRunnerFailureError(
   return runnerFailureError(failure, advice);
 }
 
-/** The re-run that keeps a reused column under the new field, with the rename in place of the delete. */
-function keepColumnAdvice(
-  keep: RunnerFailureFacts['keepColumnRename'],
+/** The re-run that keeps a removed field's values under the new field, with the rename in place of the delete. */
+function keepValuesAdvice(
+  keep: RunnerFailureFacts['keepValuesRename'],
   invocation: CliInvocation,
 ): RunnerAdvice {
   if (keep === undefined) return [];
@@ -74,7 +74,7 @@ function keepColumnAdvice(
   );
   return [
     chooseAction(
-      `To keep the values of the column under the new field instead, re-run \`${rerun}\``,
+      `To keep the removed field's values under the new field instead, re-run \`${rerun}\``,
     ),
   ];
 }

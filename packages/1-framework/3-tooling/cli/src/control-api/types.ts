@@ -623,8 +623,8 @@ export interface RunnerFailureFacts {
   readonly rowsHoldingValue?: readonly RowsHoldingValueReport[];
   /** The existing rows that a check the failed operation adds refuses. */
   readonly rowsFailingCheck?: RowsFailingCheckReport;
-  /** The rename that keeps a reused column whose drop objects in the database blocked, and the delete it replaces, as statements name them. */
-  readonly keepColumnRename?: { readonly deleted: string; readonly rename: string };
+  /** The rename that keeps the values of a removed field whose storage a new field takes, when objects in the database blocked their removal, and the delete it replaces, as statements name them. */
+  readonly keepValuesRename?: { readonly deleted: string; readonly rename: string };
   /** The written migration of the failed operation, when the runner named the operation, or the last one applied when the schema check after apply failed. */
   readonly failedMigration?: { readonly spaceId: string; readonly edge: AggregateMigrationEdgeRef };
 }

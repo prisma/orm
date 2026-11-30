@@ -33,7 +33,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
-import { reusedColumnRename, subjectText } from '../statements/plan-questions';
+import { reusedStorageRename, subjectText } from '../statements/plan-questions';
 import { isDiscriminatorField } from '../statements/variants';
 import type {
   FailedPrecheckReport,
@@ -140,7 +140,7 @@ function failureReports(
   | 'rowsWithoutValue'
   | 'rowsHoldingValue'
   | 'rowsFailingCheck'
-  | 'keepColumnRename'
+  | 'keepValuesRename'
   | 'failedMigration'
 > {
   const resolution = resolutions.find(({ spaceId }) => spaceId === failure.meta.failingSpace);
@@ -184,7 +184,7 @@ function failureReports(
       ),
     ),
     ...ifDefined('rowsFailingCheck', rowsFailingCheckReport(rowsFailingCheck)),
-    ...ifDefined('keepColumnRename', keepColumnRenameOf(failure, resolution, origin)),
+    ...ifDefined('keepValuesRename', keepValuesRenameOf(failure, resolution, origin)),
     ...ifDefined(
       'failedMigration',
       edge === undefined ? undefined : { spaceId: resolution.spaceId, edge },
@@ -192,19 +192,19 @@ function failureReports(
   };
 }
 
-/** The rename that keeps a reused column, when objects in the database blocked the drop of its column. */
-function keepColumnRenameOf(
+/** The rename that keeps a removed field's values under the new field stored in its place, when objects in the database blocked their removal. */
+function keepValuesRenameOf(
   failure: MigrationRunnerFailure,
   resolution: OrderedResolution,
   origin: ContractWithDomain | undefined,
-): RunnerFailureFacts['keepColumnRename'] {
+): RunnerFailureFacts['keepValuesRename'] {
   if (failure.meta.blockingObjects === undefined || origin === undefined) return undefined;
   const { entry } = resolution;
   const operationIndex = entry.displayOps.findIndex(({ id }) => id === failure.meta['operationId']);
   const lost = entry.dataLoss.find((loss) => loss.operationIndex === operationIndex);
   return lost === undefined
     ? undefined
-    : reusedColumnRename(lost.subject, {
+    : reusedStorageRename(lost.subject, {
         origin,
         destination: entry.destinationContract,
         statements: [],

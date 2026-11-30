@@ -647,10 +647,10 @@ function newModelFieldsStoredAs(
 }
 
 /**
- * For a removed field whose column one new field of its model takes, the field as a statement names
- * it and the rename that keeps the column's values under the new field.
+ * For a removed field whose storage one new field of its model takes, the field as a statement
+ * names it and the rename that keeps its values under the new field.
  */
-export function reusedColumnRename(
+export function reusedStorageRename(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): { readonly deleted: string; readonly rename: string } | undefined {
