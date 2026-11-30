@@ -176,7 +176,7 @@ If the structural seam later proves heavier than the annotational seam in lane c
 
 ### Reuse SQL's `meta.annotations.codecs` / `meta.projectionTypes`
 
-The SQL runtime resolves codecs from two flat alias→codec maps populated by the SQL builder, in `meta`:
+When this was decided, the SQL runtime resolved codecs from two flat alias→codec maps populated by the SQL builder, in `meta`. It has since moved codec identity onto the AST (`ProjectionItem.codec`, `ParamRef.codec`), so these maps are gone:
 
 ```ts
 plan.meta.annotations.codecs = { _id: 'mongo/objectId@1', /* … */ };
@@ -193,7 +193,7 @@ The honest framing is that SQL's `meta.annotations.codecs` was a pragmatic seam,
 
 The structural carrier could just as well live on `SqlQueryPlan`. Migrating SQL to it would unify both runtimes on the same model.
 
-We didn't, deliberately. SQL's `meta.annotations.codecs` is in production and works correctly for every shape SQL plans produce today. The recursion problem that motivates the structural carrier on Mongo doesn't exist on SQL: SQL runs decode against flat aliases. A SQL migration would be a behaviour-preserving refactor with no immediate correctness payoff, while doubling the change's blast radius. Defer until SQL grows a recursion problem of its own (e.g. typed nested JSON aggregates, or cross-family parity becomes load-bearing for some other reason).
+We didn't then, deliberately: SQL's `meta.annotations.codecs` worked for every shape SQL plans produced. SQL has since moved to codecs on the AST instead, so the question no longer arises. The recursion problem that motivates the structural carrier on Mongo doesn't exist on SQL: SQL runs decode against flat aliases. A SQL migration would be a behaviour-preserving refactor with no immediate correctness payoff, while doubling the change's blast radius. Defer until SQL grows a recursion problem of its own (e.g. typed nested JSON aggregates, or cross-family parity becomes load-bearing for some other reason).
 
 ### Have the user thread a `MongoCodecRegistry` through the runtime
 

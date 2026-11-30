@@ -75,13 +75,12 @@ This ensures all runners derive identical keys without sharing configuration
 - Default promotion backoff: max wait 90 s total
 - While waiting, runners query lock introspection where available
 - PostgreSQL: join pg_locks to pg_stat_activity to include blocking PID and application name in diagnostics
-- If the ceiling is reached, return a stable error code LOCK_UNAVAILABLE with domain, key, and suggested next steps
+- If the ceiling is reached, fail with a stable dotted error code; on MySQL that is `MIGRATION.MARKER_LOCK_TIMEOUT`
 
 ## Stale lock mitigation
 
 - Native advisory locks are released on backend termination
-- To detect apparent staleness without unsafe force-release, we emit a heartbeat in the migration ledger table while holding migrate.schema
-- If a different process observes a heartbeat older than a configurable threshold, it fails fast with LOCK_STALE_SUSPECTED and logs details
+- Not built: detecting a stale lock with a heartbeat in the migration ledger, which a runner would write while holding migrate.schema and another process would fail fast on when it is older than a threshold
 - PPg exposes an operator action to clear stale sessions, never an automatic unlock
 
 ## Targets without advisory locks
