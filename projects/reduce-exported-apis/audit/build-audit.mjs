@@ -2,11 +2,12 @@
 // Run from the repository root: node projects/reduce-exported-apis/audit/build-audit.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
+  claimsNoApplication,
+  claimsNoUser,
   facadeOverrides,
   facadeRules,
   gaPackages,
   overrides,
-  unusedByApplications,
   unusedOutside,
 } from './dispositions.mjs';
 
@@ -49,6 +50,7 @@ function evidence(row) {
     docs: 0,
     changeRecords: 0,
     docsSite: 0,
+    maintainerDocs: 0,
     strings: 0,
     extensions: new Set(),
     targets: new Set(),
@@ -66,6 +68,7 @@ function evidence(row) {
       found.changeRecords += earlier;
       found.docs += files.length - earlier;
     } else if (category === 'docs-site') found.docsSite += files.length;
+    else if (category === 'maintainer-docs') found.maintainerDocs += files.length;
     else if (category === 'source-string') found.strings += files.length;
     else if (category === 'generated' || category.endsWith(':generated')) {
       const current = files.filter(
@@ -98,6 +101,7 @@ function describe(found) {
   if (found.app) parts.push(`example applications (${found.app})`);
   if (found.docs || found.outsideDocs.size) parts.push('docs');
   if (found.docsSite) parts.push(`the docs site (${found.docsSite})`);
+  if (found.maintainerDocs) parts.push('maintainer docs');
   if (found.changeRecords) parts.push('release notes and upgrade guides');
   if (found.extensions.size) parts.push(`our extensions (${[...found.extensions].join(', ')})`);
   if (found.targets.size) parts.push(`our targets (${[...found.targets].join(', ')})`);
@@ -111,8 +115,8 @@ function describe(found) {
 }
 
 function firstRule(rules, subpath) {
-  for (const [pattern, decision, reason] of rules ?? [])
-    if (pattern.test(subpath)) return { decision, reason };
+  for (const [pattern, decision, reason, claim] of rules ?? [])
+    if (pattern.test(subpath)) return { decision, reason, claim };
   return undefined;
 }
 
@@ -178,12 +182,17 @@ function decideByEvidence(row) {
     return { decision: 'keep', reason: 'package source names it for generated or loaded code' };
   if (found.docs || found.docsSite || found.outsideDocs.size)
     return { decision: 'remove', reason: 'only documents name it; they change to a kept path' };
+  if (found.maintainerDocs)
+    return {
+      decision: 'remove',
+      reason: 'only our maintainers’ documents name it, by its workspace name',
+    };
   if (found.changeRecords)
     return {
       decision: 'remove',
       reason: 'only release notes and upgrade guides name it, to record what changed',
     };
-  return { decision: 'remove', reason: unusedOutside };
+  return { decision: 'remove', reason: unusedOutside, claim: claimsNoUser };
 }
 
 for (const row of rows)
@@ -265,10 +274,10 @@ const usedByApplications = (found) =>
     found.outsideDocs.size >
   0;
 const contradicted = rows.filter((row) => {
-  const { reason } = decisions.get(row.specifier);
+  const { claim } = decisions.get(row.specifier);
   const found = evidence(row);
-  if (reason === unusedByApplications) return usedByApplications(found);
-  if (reason === unusedOutside) return describe(found) !== 'nobody';
+  if (claim === claimsNoApplication) return usedByApplications(found);
+  if (claim === claimsNoUser) return describe(found) !== 'nobody';
   return false;
 });
 for (const row of contradicted)

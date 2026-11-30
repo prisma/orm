@@ -1,5 +1,6 @@
 // The decisions of the audit. `build-audit.mjs` joins them with the import census and writes ../audit.md.
-// Each rule is [pattern, decision, reason]; the first rule whose pattern matches a path decides it.
+// Each rule is [pattern, decision, reason, claim?]; the first rule whose pattern matches a path decides it.
+// A rule whose reason says no application uses the path carries `claimsNoApplication`, and `build-audit.mjs` refuses it on a row whose census shows one.
 
 export const gaPackages = [
   '@prisma/orm-postgres',
@@ -16,8 +17,9 @@ export const gaPackages = [
 ];
 
 const own = 'the facade’s own code';
-/** The reason that claims no application, generated file or current document uses a path; `build-audit.mjs` refuses it on a row with such evidence. */
-export const unusedByApplications =
+export const claimsNoApplication = 'claims no application';
+export const claimsNoUser = 'claims no user';
+const unusedByApplications =
   'no application, generated file or current document uses it (release notes and upgrade guides may name it); an extension author imports the platform package';
 /** The reason that claims nothing outside a package uses a path; `build-audit.mjs` refuses it on a row with any evidence. */
 export const unusedOutside = 'nothing outside its own package imports it';
@@ -39,8 +41,23 @@ export const facadeRules = [
   [/^migration$/, 'keep', `${own}: the module a generated migration file imports`],
   [/^init$/, 'keep', `${own}: \`prisma orm init\` loads it by name`],
   [/^(family|target)$/, 'keep', `${own}: the pack a TypeScript contract names`],
-  [/^utils(\/|$)/, 'remove', 'general helpers; no application needs Prisma for them'],
-  [/^family-runtime\/internal\//, 'remove', 'named "internal"; no application imports it'],
+  [
+    /^utils\/structured-error$/,
+    'remove',
+    'applications recognise a Prisma error with `isStructuredError`, which the facade’s `runtime` re-exports; the docs site’s error reference moves there',
+  ],
+  [
+    /^utils(\/|$)/,
+    'remove',
+    'general helpers; no application needs Prisma for them',
+    claimsNoApplication,
+  ],
+  [
+    /^family-runtime\/internal\//,
+    'remove',
+    'named "internal"; no application imports it',
+    claimsNoApplication,
+  ],
   [/^contract\/types$/, 'keep', stored],
   [/^family-contract\/types$/, 'keep', stored],
   [/^target\/(codec-types|operation-types)$/, 'keep', stored],
@@ -109,7 +126,7 @@ export const facadeRules = [
     'keep',
     'a middleware that rewrites a query builds its AST nodes; the docs site’s middleware pages import them',
   ],
-  [/./, 'remove', unusedByApplications],
+  [/./, 'remove', unusedByApplications, claimsNoApplication],
 ];
 
 const harness =
@@ -150,6 +167,7 @@ export const overrides = {
       /^contract-psl$/,
       'remove',
       'only our own packages call the PSL interpreter; outside code emits through the control client, with `prismaContract` from `contract-psl/provider` as its contract source',
+      claimsNoApplication,
     ],
     [
       /^runtime\/internal\/prepared-query$/,
@@ -174,11 +192,13 @@ export const overrides = {
       /^emitter$/,
       'remove',
       'only our own commands use it, inside the toolchain; the control client in `cli/control-api` is the published way to emit',
+      claimsNoApplication,
     ],
     [
       /^cli-telemetry$/,
       'remove',
       'only our own commands use it, inside the toolchain; outside code cannot start its sender, which has no published path',
+      claimsNoApplication,
     ],
   ],
   '@prisma/orm-target-postgres': [

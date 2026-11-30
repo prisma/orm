@@ -117,7 +117,9 @@ function categoryOf(file, specifier) {
     if (isDoc(file)) return 'docs';
     return 'app';
   }
-  if (isDoc(file) || file.startsWith('docs/') || file.startsWith('skills')) return 'docs';
+  // A document that names a package by its workspace name is written for our maintainers.
+  if (isDoc(file) || file.startsWith('docs/') || file.startsWith('skills'))
+    return specifier.startsWith('@internal/') ? 'maintainer-docs' : 'docs';
   if (file.startsWith('test/') || file.startsWith('apps/'))
     return isGenerated(file) ? 'generated' : 'tests';
   if (file.startsWith('packages/')) {
@@ -216,6 +218,7 @@ const groups = (row) => {
     sourceString: count((c) => c === 'source-string'),
     docs: count((c) => c === 'docs'),
     docsSite: count((c) => c === 'docs-site'),
+    maintainerDocs: count((c) => c === 'maintainer-docs'),
     tests: count((c) => c === 'tests' || c === 'tooling'),
     extensions: count((c) => c.startsWith('ours:extension') || c.startsWith('ours:integration')),
     facades: count((c) => c.startsWith('ours:facade')),
