@@ -36,7 +36,7 @@ describe('platformEntrypointOf', () => {
       [
         '@internal/cli/control-api',
         '@internal/cli/standalone',
-        '@internal/psl-parser/type-alias-base',
+        '@internal/psl-parser/syntax',
         '@internal/psl-parser/test',
         '@internal/language-server',
         '@internal/cli',

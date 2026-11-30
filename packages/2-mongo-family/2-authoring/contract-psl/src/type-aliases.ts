@@ -44,9 +44,8 @@ import {
   mapPslHelperArgs,
 } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
-import { blockOfAliasBase } from '@internal/psl-parser/type-alias-base';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { InternalError, isInternalError } from '@internal/utils/internal-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { unloweredAttributeHint } from './mongo-attribute-specs';
 
@@ -235,7 +234,10 @@ function aliasType(
     });
     return type === undefined ? undefined : { type, valueSet: undefined };
   }
-  const block = blockOfAliasBase(symbol.name, base);
+  if (base.kind !== 'block') {
+    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${base.kind}".`);
+  }
+  const block = base.symbol;
   if (block.keyword !== 'enum') {
     input.diagnostics.push({
       code: 'PSL_UNSUPPORTED_NAMED_TYPE_BASE',

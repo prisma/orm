@@ -28,12 +28,12 @@ import {
 } from '@internal/psl-parser';
 import { instantiatePslTypeChoice } from '@internal/psl-parser/interpret';
 import type { FieldAttributeAst, PslSources } from '@internal/psl-parser/syntax';
-import { blockOfAliasBase } from '@internal/psl-parser/type-alias-base';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
 import type {
   AuthoredColumnDefault,
   EnumTypeHandle,
 } from '@internal/sql-contract-ts/contract-builder';
+import { InternalError } from '@internal/utils/internal-error';
 import type { DeprecatedTypeNameWarner } from './deprecated-type-names';
 import { formatDbAttributeMigrationMessage } from './psl-attribute-parsing';
 import {
@@ -122,8 +122,10 @@ function aliasDescriptor(
       dataTypes: input.dataTypes,
     });
   }
-  const block = blockOfAliasBase(symbol.name, base);
-  const descriptor = input.enumTypeDescriptors.get(block);
+  if (base.kind !== 'block') {
+    throw new InternalError(`Type alias "${symbol.name}" has a base of kind "${base.kind}".`);
+  }
+  const descriptor = input.enumTypeDescriptors.get(base.symbol);
   if (descriptor === undefined) {
     input.diagnostics.push({
       code: 'PSL_UNSUPPORTED_NAMED_TYPE_BASE',
