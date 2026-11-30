@@ -238,7 +238,7 @@ Plane import constraints are enforced declaratively via `planeRules` in `archite
 The innermost layer containing target-family agnostic types and utilities.
 
 - `packages/1-framework/0-foundation/contract/` → `@internal/contract` - Core contract types + plan metadata
-- `packages/1-framework/1-core/operations/` → `@internal/operations` - Target-neutral operation registry + capability helpers
+- `packages/1-framework/1-core/operations/` → `@internal/operations` - Target-neutral operation registry
 - `packages/1-framework/1-core/framework-components/` → `@internal/framework-components` - Component descriptors, control-plane types (`./control`), execution-plane types (`./execution`), emission SPI types (`./emission`)
 - `packages/1-framework/1-core/errors/` → `@internal/errors` - CLI/runtime error factories and error types (`./control`)
 - `packages/1-framework/1-core/config/` → `@internal/config` - Config authoring types and validation

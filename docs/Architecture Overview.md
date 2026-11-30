@@ -21,7 +21,7 @@ The contract is the center of gravity. A single canonical `contract.json` define
 We don’t execute intent directly; we compile it into immutable Plans. Every query plan lowers to one statement for predictability and guardrails, and every migration is a contract→contract edge with verifiable pre and post conditions. Plans are hashable, auditable, and portable across environments (ADR 002, ADR 003, ADR 001, ADR 011)
 
 ### Thin core, fat targets
-Keep the core small and stable—contracts, plan model, runtime lifecycle, and policy surfaces—while adapters and extension packs carry dialect and capability logic. Capabilities are declared in the contract and verified against the database so behavior is explicit and swappable without touching core (ADR 005, ADR 112, ADR 117)
+Keep the core small and stable—contracts, plan model, runtime lifecycle, and policy surfaces—while targets, adapters and extension packs carry dialect logic. A contract lists the capabilities it requires; signing checks them against the database's version and the client checks them against its connection, so behavior that differs by database is explicit and swappable without touching core (ADR 005, ADR 112, [ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 ### The framework provides affordances; targets implement specifics
 The framework's job is to encode behaviour as *affordances* — interfaces, abstract base classes, shape constraints, SPI contracts (`IRNode`, `Namespace`, `Storage`, `ContractSerializer`, `SchemaVerifier`, `AuthoringContributions.entities`). Targets fill in *specifics* — rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction; the framework never branches on target identity, never carries target-shape fields on framework types, and never implements behaviour the target should implement. The three-layer polymorphic IR (framework interface → family abstract base → target concrete classes) and the entities contribution mechanism are the structural reifications of this principle. See [Three-layer polymorphic IR](architecture%20docs/patterns/three-layer-polymorphic-ir.md) and [SPI at the lowest consuming layer](architecture%20docs/patterns/spi-at-lowest-consuming-layer.md).
@@ -46,7 +46,7 @@ Fast, targeted feedback at authoring, planning, and execution time. AST-first li
 
 ## Architecture at a Glance
 
-Prisma 8 is organized around two planes that share the contract and a pinned capability profile
+Prisma 8 is organized around two planes that share the contract, including the capabilities it requires
 
 - **Control Plane** (build time): authoring, planning, verifying, and applying contract changes
 - **Execution Plane** (runtime): authoring, validating, and executing query plans against live data
@@ -54,7 +54,7 @@ Prisma 8 is organized around two planes that share the contract and a pinned cap
 Both planes operate on the same shared artifacts (produced and consumed via a small Common "shared" plane):
 
 - **Data Contract:** Generated from PSL + TypeScript builders + extension manifests and distributed as JSON alongside TypeScript definitions, including `storageHash` and optional `executionHash` for execution defaults
-- **Capability profile:** The contract lists the capabilities it requires in `requiredCapabilities`, and its `profileHash` covers that list alone ([ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). The runner verifies the database satisfies the contract and writes the same `profileHash` to the marker (ADR 117, ADR 021)
+- **Capability profile:** The contract lists the capabilities it requires in `requiredCapabilities`, and its `profileHash` covers that list alone ([ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). `prisma db sign` and the migration runner check that the database's version provides the contract's `db.` capabilities and write the same `profileHash` to the marker ([ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md), ADR 021)
 - **Plan Factories:** Compile declarative inputs into deterministic plans with hash-stamped metadata (DSL, ORM, Raw SQL, TypedSQL)
 - **Guardrail Plugins:** Applied during plan creation and runtime execution
 - **Marker and ledger:** Database marker storing `storageHash` and `profileHash` plus an append-only ledger of applied edges for verification and audit (ADR 021, ADR 001)
@@ -65,7 +65,7 @@ Both planes operate on the same shared artifacts (produced and consumed via a sm
 flowchart LR
   subgraph Shared
     C[contract.json]
-    Prof[Pinned capability profile
+    Prof[Required capabilities
     profileHash]
     Mk[(Marker + Ledger)]
   end
@@ -111,7 +111,7 @@ Quick links to detailed subsystem specifications:
 - [Contract Emitter & Types](architecture%20docs/subsystems/2.%20Contract%20Emitter%20&%20Types.md) — PSL/TS parsing, canonicalization, hashing, and `.d.ts` surface
 - [Query Lanes](architecture%20docs/subsystems/3.%20Query%20Lanes.md) — Authoring surfaces (SQL DSL, raw SQL, ORM, TypedSQL) compiling to unified Plans
 - [Runtime & Middleware Framework](architecture%20docs/subsystems/4.%20Runtime%20&%20Middleware%20Framework.md) — Execution pipeline, hooks, lints, budgets, and middleware
-- [Adapters & Targets](architecture%20docs/subsystems/5.%20Adapters%20&%20Targets.md) — Adapter SPI for lowering and capability discovery
+- [Adapters & Targets](architecture%20docs/subsystems/5.%20Adapters%20&%20Targets.md) — Adapter SPI for lowering, and who declares which capability
 - [Ecosystem Extensions & Packs](architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20&%20Packs.md) — Pack model, function/operator registry, and branded codecs
 - [Migration System](architecture%20docs/subsystems/7.%20Migration%20System.md) — Contract→contract edges, planner/runner, checks, and idempotency
 - [CI Integration](architecture%20docs/subsystems/8.%20CI%20Integration.md) — Offline artifact verification, deploy preview, and CI flows
@@ -135,7 +135,7 @@ Quick links to detailed subsystem specifications:
 **Verification**
 
 - `migration check` verifies artifact and graph integrity offline; diffing runs against on-disk contract snapshots, never a shadow database
-- Pre- and post-checks, capability gates, and policy checks run at apply time
+- Pre- and post-checks, the check of the database's version against the contract's `db.` capabilities, and policy checks run at apply time
 
 **Execution**
 
@@ -198,7 +198,7 @@ Notes
 **Execution**
 
 - Runtime streams results through adapters while extension codecs decode branded types deterministically
-- Results are exposed as `AsyncIterable<Row>` with pre‑emission buffer vs stream selection based on adapter capabilities and configured thresholds (ADR 124, ADR 125)
+- Results are exposed as `AsyncIterable<Row>` with pre‑emission buffer vs stream selection based on adapter support and configured thresholds (ADR 124, ADR 125)
 - Guardrail plugins observe execution for telemetry, throttling, or policy enforcement
  - Query lanes infer result types from `contract.d.ts` (or builder generics in no‑emit mode) and do not depend on runtime registries for typing; runtime owns encode/decode implementations
 
@@ -251,10 +251,10 @@ sequenceDiagram
 
 Prisma 7 required touching multiple layers of a monolithic Rust/TypeScript codebase to add features. Prisma 8 treats the core as a stable execution kernel and exposes extension hooks instead.
 
-- **Extension packs** supply capabilities, migration operations, codecs, and policies in manifest-driven bundles
-- **Adapters** implement database-specific behavior behind capability interfaces
+- **Extension packs** supply operations, migration operations, codecs, and policies in manifest-driven bundles; they declare no capabilities
+- **Adapters** implement database-specific behavior behind the adapter interface
 - **Plugins** compose runtime guardrails (budgets, telemetry, policy enforcement) without altering the executor
-- **Capability discovery** ensures new behavior is discoverable and opt-in through explicit contract declarations
+- **Capabilities** make behavior that differs by database opt-in: a contract lists the capabilities it requires, and a feature whose capability it does not list is unavailable
 
 Contributors extend behavior by publishing packs or adapters. Core recompilation is not required.
 
@@ -369,7 +369,7 @@ flowchart LR
   end
 
   Contract[contract.json]
-  Profile[Pinned capability profile
+  Profile[Required capabilities
   profileHash]
 
   Contract --> C1

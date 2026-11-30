@@ -10,7 +10,7 @@ SQLite adapter for Prisma 8.
 
 ## Overview
 
-The SQLite adapter implements the adapter SPI for SQLite databases. It provides AST-to-SQL lowering, capability discovery, codec definitions, and error mapping for SQLite-specific behavior. It also exports runtime-plane adapter descriptors for config wiring.
+The SQLite adapter implements the adapter SPI for SQLite databases. It provides AST-to-SQL lowering, codec definitions, and error mapping for SQLite-specific behavior. It also exports runtime-plane adapter descriptors for config wiring.
 
 ## Purpose
 
@@ -21,7 +21,7 @@ Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable
 - **Adapter Implementation**: Implement `Adapter` SPI for SQLite
   - Lower SQL ASTs to SQLite dialect SQL
   - Render JSON aggregation (`json_group_array`, `json_object`) and scalar subqueries
-  - Advertise SQLite capabilities (`jsonAgg`, `returning`; no `lateral`, no `enums`)
+  - Declare SQLite's fixed capability list (`db.jsonAgg`, `db.returning`; no `db.lateral`, no `db.enums`), which emit writes into each contract (see [Capabilities](#capabilities))
   - Provide target-specific marker SQL via `readMarkerStatement()` on `AdapterProfile`
   - Map SQLite errors to `RuntimeError` envelope
 - **Codec Definitions**: Define SQLite codecs for type conversion
@@ -95,7 +95,7 @@ flowchart TD
 - Renders DML operations (INSERT, UPDATE, DELETE) with RETURNING clauses
 - Renders ON CONFLICT (DO NOTHING / DO UPDATE SET) for upserts
 - Uses `CAST(expr AS type)` instead of Postgres `::type` syntax
-- Advertises SQLite capabilities (`returning`, `jsonAgg`)
+- Declares SQLite's capabilities (`db.returning`, `db.jsonAgg`)
 
 **Codecs (`codecs.ts`)**
 - SQLite codec definitions
@@ -133,7 +133,7 @@ flowchart TD
 - [ADR 005 -- Thin Core Fat Targets](../../../../docs/architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [ADR 016 -- Adapter SPI for Lowering](../../../../docs/architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)
 - [ADR 030 -- Result decoding & codecs registry](../../../../docs/architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20&%20codecs%20registry.md)
-- [ADR 065 -- Adapter capability schema & negotiation v1](../../../../docs/architecture%20docs/adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+- [ADR 335 -- A contract lists the capabilities it requires](../../../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 
 ## Custom codec descriptors
 

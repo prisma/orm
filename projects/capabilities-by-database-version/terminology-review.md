@@ -1,6 +1,6 @@
 # Review: how capabilities are named, declared and reported, compared with dependency managers
 
-Written 2026-11-27, at the operator's request, before the client warning's wording is settled. Read for it: the glossary entry "Capability", the capability ownership rule, ADR 031, ADR 065, ADR 117, ADR 207 and ADR 335, and every source file that declares a capability or reports one missing.
+Written 2026-11-27, at the operator's request, before the client warning's wording is settled. Read for it: the glossary entry "Capability", the capability ownership rule, the decision records then on adapter capability discovery, the capability schema and extension capability keys, ADR 207 and ADR 335, and every source file that declares a capability or reports one missing.
 
 ## Our model, stated as a dependency manager would state it
 

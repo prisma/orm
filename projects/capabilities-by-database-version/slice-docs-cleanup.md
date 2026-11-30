@@ -14,7 +14,7 @@ A reader who looks up capabilities meets the current design first, and only it. 
   - its decision is about a capability design the code does not have, and it is deleted, after anything in it that is still true and recorded nowhere else is folded into [ADR 335](../../docs/architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) or another current record.
 
   Gaps in the numbering are fine. Every link to a deleted record, in docs, rules, skills, code comments and `ADR-INDEX.md`, points at the current record or is removed.
-- **Subsystem docs and references.** Data Contract, Adapters & Targets, Runtime & Middleware Framework, Ecosystem Extensions & Packs, Query Lanes, Migration System and `docs/reference/capabilities.md` are checked against the code, and whatever describes an old design is rewritten. This includes the items listed in [deferred.md](deferred.md) under "Docs that still describe capabilities as negotiated when the client connects" and "ADR 065's schema and the subsystem docs' older capability examples".
+- **Subsystem docs and references.** Data Contract, Adapters & Targets, Runtime & Middleware Framework, Ecosystem Extensions & Packs, Query Lanes, Migration System and `docs/reference/capabilities.md` are checked against the code, and whatever describes an old design is rewritten. This includes the items listed in [deferred.md](deferred.md) about docs that still describe capabilities as negotiated when the client connects, and about the older capability schema and the subsystem docs' older capability examples.
 - **The plan** says which slices are done.
 
 ## Who writes what

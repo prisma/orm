@@ -19,7 +19,7 @@ The pattern: the framework declares an `EmissionSpi` interface in its own layer;
 ## When NOT to use
 
 - **The framework can model the variation directly** via abstract methods on a class hierarchy — then use [Three-layer polymorphic IR](./three-layer-polymorphic-ir.md). An SPI declared just to avoid extending a class is over-abstraction.
-- **The variation is target-specific behaviour** (dialect emission, capability discovery, error mapping) — that's [Adapter SPI](./adapter-spi.md), a specialised application of this pattern with a stronger naming convention.
+- **The variation is target-specific behaviour** (dialect emission, error mapping, marker reading) — that's [Adapter SPI](./adapter-spi.md), a specialised application of this pattern with a stronger naming convention.
 - **There is exactly one implementer and no plausible second one.** An SPI with a single permanent implementer is a misnamed concrete type.
 
 ## Structure

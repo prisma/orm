@@ -2,20 +2,13 @@
 
 Work this project found and did not do. Each item says what is wrong today and what done looks like.
 
-## Docs that still describe capabilities as negotiated when the client connects
-
-ADR 335 decides that a contract lists the capabilities it requires, that signing checks the database, and that the client checks only its connection. These files still say an adapter reports or negotiates capabilities at connect time, or show a PostgreSQL contract or config with no `requiredCapabilities`. Each needs its body edited in place to say what is true now.
-
-- Decision records: ADR 010, 016, 105, 114, 115, 116, 117, 118, 123, 157, 202, 210, 252, 261, 313.
-- Subsystem docs: `3. Query Lanes.md`, `6. Ecosystem Extensions & Packs.md`, and the parts of `5. Adapters & Targets.md` outside "Adapter capabilities and discovery". In `5. Adapters & Targets.md` that includes the lines that say extension packs add capability flags, the glossary and startup diagram that show the adapter advertising and negotiating capabilities, and example capabilities that are in no list (`transactionalDDL`, `savepoints`).
-
 ## A contract source given no capabilities is not refused
 
 A config built without the PostgreSQL package's `defineConfig` that forgets `postgresRequiredCapabilities` emits a contract with no database capabilities, and nothing refuses it. Refusing it needs the SQL family to know that a target expects some. Done is a refusal at emit that names the missing call.
 
 ## What the ORM client does without interactive transactions
 
-A contract that does not list `sql.interactiveTransactions` gets a refusal from `db.transaction(...)`. The ORM client's own implicit transactions for writes that take several statements, and `connection().transaction()`, are not refused. No driver without interactive transactions exists yet. Done, with the first such driver, is a decision and a refusal or a documented non-atomic behaviour.
+A contract that does not list `conn.interactiveTransactions` gets a refusal from `db.transaction(...)`. The ORM client's own implicit transactions for writes that take several statements, and `connection().transaction()`, are not refused. No driver without interactive transactions exists yet. Done, with the first such driver, is a decision and a refusal or a documented non-atomic behaviour.
 
 ## The other databases
 
@@ -37,10 +30,10 @@ Verification reports a database that lacks capabilities as one more issue in its
 
 ADR 207 calls an optional method on a family instance a capability (`SchemaViewCapable`, `PslContractInferCapable`), a different concept from the capabilities a contract requires. One user-facing message carries it: `contract infer`'s refusal says "The configured family does not implement the PslContractInferCapable capability". Found in [terminology-review.md](terminology-review.md); outside this project, which is about what a contract requires.
 
-## ADR 065's schema and the subsystem docs' older capability examples
-
-ADR 065's "Capability schema" section and its profile hash formula describe an earlier design: a versioned schema with `schemaVersion` and enum and number values. A contract stores `Record<string, Record<string, boolean>>`, and the profile hash is ADR 004's. `5. Adapters & Targets.md` still lists keys that exist nowhere (`join.lateral`, `index.partial` and others, in its examples after the capability list) and a "Capability stability contract" with reserved namespaces that the code does not have. Done is each describing what the code does, edited in place. Found by the review of this project's documentation; outside what this project changes.
-
 ## A driver instance that does not declare its capabilities
 
 The compile-time check reads a driver's descriptor and the runtime check reads its instance (`SqlDriver.capabilities`, optional). A third-party driver whose descriptor declares a connection capability but whose instance does not gets a type check that passes and a warning at run time that is wrong. It is never silent, and Prisma's own drivers declare both from one constant. Making the field required would change every driver class and about 50 test files for that case, so it is left optional, and the SQL runtime README says the two must match. On MySQL, MariaDB and SQLite the adapter declares the connection's capabilities, so their drivers declare none; that moves when each target is rebuilt the PostgreSQL way.
+
+## ADR 105 and ADR 106 describe an extension encoding the code does not have
+
+Slice 8 removed their capability passages, and the rest of both records still does not describe the code. ADR 105 encodes a pack's contribution under `extensions.<ns>` as `version`, `decorations` and `constructs`, with `EMIT_EXT_*` error codes; ADR 106 gives the canonical order and sort rules for those keys and says the canonical form feeds the storage hash. In the code, an extension's entry in a contract is `kind`, `id`, `familyId`, `targetId`, `version` and `types` (`extractExtensionPackMeta` in `packages/1-framework/3-tooling/cli/src/control-api/contract-enrichment.ts`), no `decorations`, `constructs` or `EMIT_EXT_` code exists in `packages/`, and neither hash covers `extensions` ([ADR 332](../../docs/architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). Done is each record rewritten to the encoding the code has, or deleted with any surviving fact folded into a current record.

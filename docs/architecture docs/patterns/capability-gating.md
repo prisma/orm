@@ -65,9 +65,6 @@ The capability is **a key, not a code path** — gates are explicit, prefixed by
 
 - [ADR 335 — A contract lists the capabilities it requires](../adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) — who declares which capability, how a PostgreSQL contract gets its list, and where each check happens.
 - [ADR 005 — Thin Core Fat Targets](../adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) — the framing principle; capabilities are how a thin core composes with fat targets.
-- [ADR 031 — Adapter capability discovery & negotiation](../adrs/ADR%20031%20-%20Adapter%20capability%20discovery%20&%20negotiation.md) — the earlier negotiation design; ADR 335 says how capabilities reach the contract and are checked today.
-- [ADR 065 — Adapter capability schema & negotiation v1](../adrs/ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md) — the shape of a capability set.
-- [ADR 117 — Extension capability keys](../adrs/ADR%20117%20-%20Extension%20capability%20keys.md) — an earlier design in which extension packs declared capability keys; extension packs now declare none.
 - [ADR 207 — Family-instance capability views for the framework CLI](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md) — the family-instance projection over the cross-cutting profile.
 - [ADR 210 — Prepared Statements: Author Surface and Driver SPI](../adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) — a concrete example of a capability-gated runtime feature.
 
