@@ -265,6 +265,27 @@ describe.each([
     expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('stored no snapshot');
   });
 
+  it('still succeeds in CI when the snapshot store cannot be read, and leaves the snapshot out of the notice', async () => {
+    const snapshotsDir = join(projectDir, 'migrations', 'snapshots');
+    await mkdir(snapshotsDir, { recursive: true });
+    await chmod(snapshotsDir, 0o000);
+
+    const applied = await run(db, { CI: 'true' }).finally(() => chmod(snapshotsDir, 0o755));
+    await chmod(snapshotsDir, 0o000);
+    const previewed = await run([...db, '--dry-run'], { CI: 'true' }).finally(() =>
+      chmod(snapshotsDir, 0o755),
+    );
+
+    for (const settled of [applied, previewed]) {
+      expect(settled.exitCode).toBe(0);
+      expect(envelopeOf(settled.json)).toMatchObject({
+        ok: true,
+        diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
+      });
+      expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('no snapshot');
+    }
+  });
+
   it('writes no ref when a CI service variable is set without CI', async () => {
     const settled = await run(db, { BUILD_NUMBER: '17' });
 

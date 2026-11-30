@@ -21,7 +21,7 @@ Before this decision, `db migrate` never moved the `db` ref unless `--advance-re
 
 ## Decision
 
-`db migrate` follows the rule `db init` and `db update` already have, with one addition for pipelines:
+`db migrate` advances refs by this rule, which [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) also gives `db init` and `db update`:
 
 | Situation | Ref advancement |
 | --- | --- |
@@ -62,7 +62,7 @@ ADR 218 rejected this with three reasons.
 | `db init`, `db update`, `db migrate` | yes | yes | warning, exit 0 |
 | `db sign` | no | no | command fails (`MIGRATION.SIGN_REFS_NOT_WRITTEN`) |
 
-- `db sign` advances under `--db` because adopting a database normally names it with `--db`. It fails on a failed write because signing is cheap to repeat: a second run writes only the refs.
+- `db sign` advances under `--db` because adopting a database normally names it with `--db`. It fails on a failed write; [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) gives the criterion that separates it from the three commands that warn.
 - `db init` and `db update` follow the rule this record gives `db migrate`, CI rule and warning included, as [ADR 343](ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md) decides. That record also says what separates these three commands from `db sign` on a failed write.
 
 ## Consequences

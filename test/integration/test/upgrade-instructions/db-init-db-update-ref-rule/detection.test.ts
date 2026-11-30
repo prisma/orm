@@ -27,6 +27,15 @@ describe('the db-init-db-update-ref-rule detection', () => {
     ]).toEqual([true, true]);
   });
 
+  it('reads the flags of each command on a line that chains several', () => {
+    expect([
+      matches('prisma db update && prisma db migrate --db $URL'),
+      matches('prisma db init; prisma db update --db $URL'),
+      matches('prisma db update --db $URL && echo done'),
+      matches('prisma db migrate && prisma db update --no-advance-ref'),
+    ]).toEqual([true, true, false, false]);
+  });
+
   it('does not match a command that passes --db or --no-advance-ref, or another db command', () => {
     expect([
       matches('prisma db init --db $URL'),

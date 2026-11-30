@@ -335,6 +335,26 @@ describe('migrate', () => {
       });
     });
 
+    it('gives its CI notice without a word about the snapshot when the store lacks the destination', async () => {
+      const cwd = await buildProject();
+
+      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], {
+        cwd,
+        env: { CI: 'true' },
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(envelopeOf(run.json)).toMatchObject({
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
+            why: 'db migrate advances the db ref only outside CI. Unless the CI variable is false, which turns detection off whatever else is set, the CLI detects CI when CI is set or when a variable that CI services set is present, such as BUILD_NUMBER, BUILD_ID or GITHUB_ACTIONS. In a pipeline this is expected, and --no-advance-ref silences this notice. If this is your development machine, a variable in your shell or in a .env file that prisma.config.ts loads turned advancement off.',
+          },
+        ],
+      });
+    });
+
     it('is not advanced when a CI service variable is set without CI', async () => {
       const cwd = await buildProject();
 

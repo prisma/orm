@@ -70,13 +70,6 @@ import {
  */
 const FINDINGS_EXIT_CODE = 4;
 
-/**
- * The ref a signature checkpoints. Unlike `db init` / `db update`, `--db` does
- * not suppress the write: signing does not touch the schema, and adoption is
- * normally done against the real database via `--db`. Only `--no-advance-ref`
- * suppresses it.
- */
-
 /** What advice prints where the user names the directory of the last migration the database applied. */
 const MIGRATION_DIRECTORY_PLACEHOLDER = '<migration directory>';
 

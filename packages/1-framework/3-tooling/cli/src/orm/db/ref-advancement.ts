@@ -187,8 +187,7 @@ export async function advanceRefAfterChange(args: {
       diagnostics: [
         refNotAdvancedInCIDiagnostic({
           command: args.command,
-          hash: args.hash,
-          snapshotStored: await hasContractSnapshot(args.migrationsDir, args.hash),
+          unstoredSnapshot: await unstoredSnapshotOf(args.command, args.migrationsDir, args.hash),
           rerun: cliCommand(args.invocation, args.command, rerunAdvancing(DEFAULT_ADVANCE_REF)),
         }),
       ],
@@ -198,9 +197,34 @@ export async function advanceRefAfterChange(args: {
 }
 
 /**
- * Whether `migration ref set` can point a ref at `hash`: it names only the destination of a
- * migration on disk whose snapshot is stored. A migrations directory that cannot be read counts
- * as no.
+ * The hash whose snapshot a `db init` or `db update` that advanced no ref left out of the store, for
+ * the CI notice to name; a later `db update` with statements reads that snapshot. `db migrate` ends
+ * at a migration's destination, which `migration plan` stores, so its notice says nothing of it. The
+ * notice only words a choice already made, so a store that cannot be read leaves the sentence out
+ * instead of failing a run whose database has changed.
+ */
+async function unstoredSnapshotOf(
+  command: ConfigRefRuleCommand,
+  migrationsDir: string,
+  hash: string,
+): Promise<string | undefined> {
+  if (command === 'db migrate') {
+    return undefined;
+  }
+  try {
+    return (await hasContractSnapshot(migrationsDir, hash)) ? undefined : hash;
+  } catch (error) {
+    if (isInvariantError(error)) {
+      throw error;
+    }
+    return undefined;
+  }
+}
+
+/**
+ * Whether a migration on disk in the application space ends at `hash`: the condition `migration ref
+ * set` checks besides a stored snapshot, which the caller has already established. A migrations
+ * directory that cannot be read counts as no.
  */
 async function isMigrationDestination(migrationsDir: string, hash: string): Promise<boolean> {
   try {
@@ -245,8 +269,11 @@ export async function planOrApplyRefFields(
         ? [
             refNotAdvancedInCIDiagnostic({
               command: change.command,
-              hash: run.destinationHash,
-              snapshotStored: await hasContractSnapshot(change.migrationsDir, run.destinationHash),
+              unstoredSnapshot: await unstoredSnapshotOf(
+                change.command,
+                change.migrationsDir,
+                run.destinationHash,
+              ),
               rerun: undefined,
             }),
           ]
@@ -311,15 +338,16 @@ function refNotWrittenDiagnostic(inputs: {
  */
 function refNotAdvancedInCIDiagnostic(inputs: {
   readonly command: ConfigRefRuleCommand;
-  readonly hash: string;
-  readonly snapshotStored: boolean;
+  /** The hash whose snapshot the run did not store, when the notice should say so. */
+  readonly unstoredSnapshot: string | undefined;
   readonly rerun: string | undefined;
 }): Diagnostic {
   const { command, rerun } = inputs;
   const preview = rerun === undefined;
-  const snapshotClause = inputs.snapshotStored
-    ? ''
-    : ` ${preview ? 'An apply here would also store' : 'It also stored'} no snapshot of contract ${inputs.hash}, which a later db update with statements such as --rename needs.`;
+  const snapshotClause =
+    inputs.unstoredSnapshot === undefined
+      ? ''
+      : ` ${preview ? 'An apply here would also store' : 'It also stored'} no snapshot of contract ${inputs.unstoredSnapshot}, which a later db update with statements such as --rename needs.`;
   return {
     code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
     severity: 'info',
