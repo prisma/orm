@@ -194,6 +194,12 @@ describe('arktypeJsonDescriptor.factory(params)', () => {
     expect(rendered).toBe(productSchema.expression);
   });
 
+  it('does not validate temporary literal keys against index predicates', () => {
+    const schema = type({ '[/^__prisma_arktype_key_/]': 'number', '\\[string]': 'string' });
+    const rendered = arktypeJsonDescriptor.renderOutputType(arktypeJsonColumn(schema).typeParams);
+    expect(rendered).toContain('"[string]": string');
+  });
+
   it.each([
     {
       name: 'string keys',

@@ -187,24 +187,27 @@ function renderArktypeJsonOutputType(params: ArktypeJsonTypeParams): string {
   const literalKeys = new Map<string, string>();
   let nextKey = 0;
   const schema = ark.schema(params.jsonIr);
-  const renderingSchema = schema.internal.transform((kind, inner) => {
-    if (
-      (kind !== 'required' && kind !== 'optional') ||
-      !('key' in inner) ||
-      typeof inner.key !== 'string' ||
-      !/^\\?\[.*\]$/.test(inner.key)
-    ) {
-      return inner;
-    }
+  const renderingSchema = schema.internal.transform(
+    (kind, inner) => {
+      if (
+        (kind !== 'required' && kind !== 'optional') ||
+        !('key' in inner) ||
+        typeof inner.key !== 'string' ||
+        !/^\\?\[.*\]$/.test(inner.key)
+      ) {
+        return inner;
+      }
 
-    // Give literal properties distinct names while ArkType renders the index signatures.
-    let placeholder: string;
-    do {
-      placeholder = `__prisma_arktype_key_${nextKey++}__`;
-    } while (expression.includes(placeholder));
-    literalKeys.set(placeholder, JSON.stringify(inner.key));
-    return { ...inner, key: placeholder };
-  });
+      // Give literal properties distinct names while ArkType renders the index signatures.
+      let placeholder: string;
+      do {
+        placeholder = `__prisma_arktype_key_${nextKey++}__`;
+      } while (expression.includes(placeholder));
+      literalKeys.set(placeholder, JSON.stringify(inner.key));
+      return { ...inner, key: placeholder };
+    },
+    { prereduced: true },
+  );
 
   return (literalKeys.size ? renderingSchema.expression : expression).replace(
     /"(?:\\.|[^"\\])*"|\[((?:string|symbol)(?: \| (?:string|symbol))*)\](?=:)|\b__prisma_arktype_key_\d+__\b(?=\??:)/g,
