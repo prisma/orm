@@ -50,13 +50,25 @@ export interface ShellPackageMapping {
    * package-level aggregate name.
    *
    * When listed, exactly these ship. `'.'` names the package's root export,
-   * or, for a package without one, the aggregate synthesized from every
-   * subpath it exports, listed or not. A subpath left off stays importable by
-   * the other packages of this shell, which bundle it, but has no published
-   * path. `projects/reduce-exported-apis/audit.md` gives the reason for each
-   * path a GA package keeps.
+   * or, for a package without one, the aggregate synthesized from the listed
+   * subpaths. A subpath left off stays importable by the other packages of
+   * this shell, which bundle it, but neither it nor its names are published.
+   * `projects/reduce-exported-apis/audit.md` gives the reason for each path a
+   * GA package keeps.
    */
   readonly subpaths?: readonly string[];
+  /**
+   * Listed subpaths whose names stay out of the package's aggregate: wiring
+   * that other published packages of ours import by its own path, which users
+   * have no reason to reach through the package-level name.
+   */
+  readonly outsideAggregate?: readonly string[];
+  /**
+   * Subpaths built into the shell's `dist` but not exported, for code that
+   * finds a file at run time through the shell's own `imports` field, such as
+   * a script it starts as a separate process.
+   */
+  readonly privateEntries?: readonly string[];
 }
 
 export interface ShellReexportMapping {
@@ -252,6 +264,8 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'validate-once',
             'validate-storage',
           ],
+          // The families and the toolchain read and convert stored files with it.
+          outsideAggregate: ['stored-format'],
         },
         {
           dir: 'packages/1-framework/0-foundation/utils',
@@ -326,6 +340,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/3-tooling/cli-telemetry',
           name: '@internal/cli-telemetry',
           entry: 'cli-telemetry',
+          subpaths: ['.'],
+          // The commands start the sender as a separate process and find it through
+          // the toolchain's `#cli-telemetry-sender` import.
+          privateEntries: ['sender'],
         },
         {
           dir: 'packages/1-framework/3-tooling/config-loader',

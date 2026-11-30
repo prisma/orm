@@ -374,6 +374,7 @@ describe('publicShells', () => {
       '@prisma/orm-toolchain': [
         'cli/control-api/testing',
         'cli/init-output',
+        'cli-telemetry/sender',
         'emitter/type-expression-safety',
         'migration-tools/constants',
         'migration-tools/contract-snapshot-store',
@@ -398,6 +399,50 @@ describe('publicShells', () => {
     });
 
     expect(stillPublished).toEqual([]);
+  });
+
+  // A package with no root module gets a package-level path that re-exports its published
+  // entrypoints, so it promises nothing a single entrypoint does not, and a module the package
+  // leaves unpublished promises none of its names.
+  it('publishes on a package-level path only names its published entrypoints export', () => {
+    const exportedNames = (lines: readonly string[], path: string) =>
+      new Set(
+        lines
+          .filter((line) => line.startsWith(`${path}: `))
+          .map(
+            (line) =>
+              /^(?:deprecated: )?(?:export (?:type )?)?(?:(?:abstract|declare) )*(?:class|interface|type|function|const|let|var|enum|namespace) ([\w$]+)/.exec(
+                line.slice(path.length + 2),
+              )?.[1],
+          )
+          .filter((name): name is string => name !== undefined),
+      );
+    const unpromised = [...publicShells]
+      .filter(([, shell]) => shell.kind === 'platform')
+      .flatMap(([name, shell]) => {
+        const lines = readFileSync(join(repoRoot, shell.dir, 'api.txt'), 'utf8').split('\n');
+        return shell.packages
+          .filter((pkg) => pkg.entry !== '' && pkg.subpaths?.includes('.'))
+          .filter((pkg) => {
+            const manifest: unknown = JSON.parse(
+              readFileSync(join(repoRoot, pkg.dir, 'package.json'), 'utf8'),
+            );
+            return !('.' in ((manifest as { exports?: Record<string, unknown> }).exports ?? {}));
+          })
+          .flatMap((pkg) => {
+            const listed = new Set(
+              (pkg.subpaths ?? [])
+                .filter((subpath) => subpath !== '.' && !pkg.outsideAggregate?.includes(subpath))
+                .flatMap((subpath) => [...exportedNames(lines, `./${pkg.entry}/${subpath}`)]),
+            );
+            if (listed.size === 0) return [];
+            return [...exportedNames(lines, `./${pkg.entry}`)]
+              .filter((exported) => !listed.has(exported))
+              .map((exported) => `${name}/${pkg.entry}: ${exported}`);
+          });
+      });
+
+    expect(unpromised).toEqual([]);
   });
 
   it('gives exactly the facades the re-exports that make one', () => {
