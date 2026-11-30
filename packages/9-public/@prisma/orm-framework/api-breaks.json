@@ -7090,5 +7090,185 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "34856c1fec4797e9",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "ControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d3ff549bfddc991",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "ControlFamilyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d3ff549bfddc991",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "ControlStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d3ff549bfddc991",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "ControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2cbefe6491307705",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "CreateControlStackInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d943bbcf3ce97753",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "MigratableTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2f258de57496d228",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "createControlStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "336739e2f443db7f",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components",
+    "export": "hasMigrations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "fafcca3cc78e25c6",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d3ff549bfddc991",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlFamilyDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d3ff549bfddc991",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d3ff549bfddc991",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "ControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2cbefe6491307705",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "CreateControlStackInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d943bbcf3ce97753",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "MigratableTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2f258de57496d228",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "createControlStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "336739e2f443db7f",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./components/control",
+    "export": "hasMigrations",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "fafcca3cc78e25c6",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./config",
+    "export": "PrismaConfig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7e8c06eb5538db4f",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./config",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb3a327d5199a812",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "PrismaConfig",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7e8c06eb5538db4f",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
+  },
+  {
+    "path": "./config/config-types",
+    "export": "defineConfig",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "bb3a327d5199a812",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). A contract stores the capabilities it requires as `requiredCapabilities`, in place of `capabilities`."
   }
 ]
