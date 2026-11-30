@@ -3,6 +3,7 @@ import type {
   ExtractCodecTypes,
   TypeMapsPhantomKey,
 } from '@internal/sql-contract/types';
+import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
 import type { ScalarUpdateValues } from '../src/exports/index';
@@ -161,6 +162,15 @@ describe('updateAll with a callback, edge cases', () => {
     matching.updateAll((p) => {
       return { title: p.views };
     });
+  });
+
+  test('takes an operation called through fns and refuses it called as a method on a field', () => {
+    const q = websearchToTsquery('draft');
+    expectTypeOf(
+      matching.updateAll((p, { fns }) => ({ title: fns.fullTextHeadline(p.title, q) })),
+    ).not.toBeAny();
+    // @ts-expect-error the method form of an operation is not an expression yet
+    matching.updateAll((p) => ({ title: p.title.fullTextHeadline(q) }));
   });
 
   test('takes the values of a helper typed with ScalarUpdateValues', () => {

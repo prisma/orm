@@ -169,7 +169,7 @@ describe('integration/update() and delete() by a unique key on SQLite', () => {
 
 describe('integration/updateAll and updateAndCount with a callback on SQLite', () => {
   it(
-    'set a plain value, a column and raw SQL in one UPDATE that reads the values the row had before it',
+    'set a plain value, a column and raw SQL in one UPDATE',
     async () => {
       await withSqlite(async ({ users, statements }) => {
         const updated = await users
@@ -186,19 +186,35 @@ describe('integration/updateAll and updateAndCount with a callback on SQLite', (
           id: fns.raw`${u.id} + 10`.returns('sqlite/integer@1'),
         }));
         const sent = statements.splice(0);
-        const swapped = await users.where({ id: 12 }).updateAndCount((u) => ({
+
+        expect({ updated, count, sent, stored: await everyUser(users) }).toEqual({
+          updated: [{ id: 11, name: 'Edited', email: 'Ada' }],
+          count: 1,
+          sent: [`${callbackSet} RETURNING "id", "name", "email"`, callbackSet],
+          stored: [
+            { id: 11, name: 'Edited', email: 'Ada' },
+            { id: 12, name: 'Edited', email: 'Grace' },
+          ],
+        });
+      });
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'reads the values the row had before the update, so two columns assigned from each other swap',
+    async () => {
+      await withSqlite(async ({ users }) => {
+        const count = await users.where({ id: 1 }).updateAndCount((u) => ({
           name: u.email,
           email: u.name,
         }));
 
-        expect({ updated, count, sent, swapped, stored: await everyUser(users) }).toEqual({
-          updated: [{ id: 11, name: 'Edited', email: 'Ada' }],
+        expect({ count, stored: await everyUser(users) }).toEqual({
           count: 1,
-          sent: [`${callbackSet} RETURNING "id", "name", "email"`, callbackSet],
-          swapped: 1,
           stored: [
-            { id: 11, name: 'Edited', email: 'Ada' },
-            { id: 12, name: 'Grace', email: 'Edited' },
+            { id: 1, name: 'ada@example.com', email: 'Ada' },
+            { id: 2, name: 'Grace', email: 'grace@example.com' },
           ],
         });
       });
