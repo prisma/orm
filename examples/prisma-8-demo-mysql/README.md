@@ -64,7 +64,7 @@ model Event {
 
 `src/raw/create-event.ts` inserts an event through the raw SQL lane. Each
 value is a parameter, wrapped in `param(value, { codecId })` from
-`@prisma/orm-mysql/relational-core/expression`, so the column's codec
+`@prisma/orm-mysql/runtime`, so the column's codec
 encodes it: the `Date` is written in UTC, and a date or time MySQL does not
 hold is refused before it reaches the database. `src/orm-client/get-events-on.ts`
 reads the events on a day through the ORM.

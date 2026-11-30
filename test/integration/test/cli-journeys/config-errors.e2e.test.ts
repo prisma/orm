@@ -93,8 +93,8 @@ withTempDir(({ createTempDir }) => {
           `
 import { definePrismaConfig } from '@prisma/cli-engine';
 import sql from '@prisma/orm-postgres/family/control';
-import postgres from '@prisma/orm-postgres/target/control';
-import postgresAdapter from '@prisma/orm-postgres/adapter/control';
+import postgres from '@prisma/orm-target-postgres/target/control';
+import postgresAdapter from '@prisma/orm-target-postgres/adapter/control';
 
 export default definePrismaConfig({
   orm: {
