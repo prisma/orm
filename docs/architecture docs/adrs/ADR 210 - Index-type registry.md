@@ -130,7 +130,7 @@ No `declare module` augmentation is used. A global module augmentation would mea
 The validation seam is the lowering function that turns a `ContractDefinition` (the in-memory IR produced by either authoring chain) into a final `Contract<SqlStorage>`. Both authoring surfaces converge on this seam:
 
 - **TS chain**: `defineContract({…})` → `buildContractFromDsl` → `buildSqlContractFromDefinition`.
-- **PSL chain**: `interpretPslDocumentToSqlContract` constructs a `ContractDefinition` from the PSL AST and calls the same lowering.
+- **PSL chain**: `interpretPslDocumentToSqlContract` constructs a `ContractDefinition` from the PSL AST and calls the same lowering. Its pack list is the config's extensions: a SQL target's `defineConfig` hands them to the Prisma schema source as `composedExtensionPackRefs`. A `prismaContract(…)` built by hand and given to the config ready-made must be given them the same way, or it sees only each extension's id and none of its index types.
 
 At the seam, the lowering builds the per-contract registry from the definition's pack list, walks every index in the storage IR, and rejects:
 

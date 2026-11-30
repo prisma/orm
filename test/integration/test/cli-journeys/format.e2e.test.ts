@@ -19,13 +19,13 @@ ADMIN
 }`;
 
 function pslConfig(): string {
-  return `import postgresAdapter from '@prisma/orm-postgres/adapter/control';
+  return `import postgresAdapter from '@prisma/orm-target-postgres/adapter/control';
 import { definePrismaConfig } from '@prisma/cli-engine';
 import sql from '@prisma/orm-postgres/family/control';
 import { postgresContractCapabilities, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
 import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
-import postgres from '@prisma/orm-postgres/target/control';
-import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
+import postgres from '@prisma/orm-target-postgres/target/control';
+import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 
 export default definePrismaConfig({
   orm: {
@@ -79,10 +79,10 @@ withTempDir(({ createTempDir }) => {
         writeFileSync(sourcePath, MESSY_PSL, 'utf-8');
         writeFileSync(
           ctx.configPath,
-          `import postgresAdapter from '@prisma/orm-postgres/adapter/control';
+          `import postgresAdapter from '@prisma/orm-target-postgres/adapter/control';
 import { definePrismaConfig } from '@prisma/cli-engine';
 import sql from '@prisma/orm-postgres/family/control';
-import postgres from '@prisma/orm-postgres/target/control';
+import postgres from '@prisma/orm-target-postgres/target/control';
 
 export default definePrismaConfig({
   orm: {

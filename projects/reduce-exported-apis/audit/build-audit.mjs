@@ -1,7 +1,7 @@
 // Joins the import census with the decisions and writes the tables of ../audit.md between its markers.
 // Run from the repository root: node projects/reduce-exported-apis/audit/build-audit.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { facadeRules, gaPackages, overrides } from './dispositions.mjs';
+import { facadeOverrides, facadeRules, gaPackages, overrides } from './dispositions.mjs';
 
 const { rows } = JSON.parse(readFileSync('wip/ga3/census.json', 'utf8'));
 const auditFile = 'projects/reduce-exported-apis/audit.md';
@@ -98,7 +98,9 @@ function firstRule(rules, subpath) {
 
 const decisions = new Map();
 function decideFacade(row) {
-  const decided = firstRule(facadeRules.slice(0, -1), subpathOf(row));
+  const decided =
+    firstRule(facadeOverrides[row.package], subpathOf(row)) ??
+    firstRule(facadeRules.slice(0, -1), subpathOf(row));
   if (decided) return decided;
   // A facade below GA has paths the PostgreSQL facade lacks (MongoDB's query modules, for one): the same tests decide them.
   const found = evidence(row);
@@ -214,6 +216,17 @@ writeFileSync(
   auditFile,
   `${current.slice(0, current.indexOf(begin) + begin.length)}\n\n${generated}\n${current.slice(current.indexOf(end))}`,
 );
+// A facade publishes exactly the paths the audit keeps.
+const mismatched = rows.filter(
+  (row) =>
+    facades.includes(row.package) &&
+    (decisions.get(row.specifier).decision === 'keep') !== row.published,
+);
+for (const row of mismatched)
+  console.error(
+    `${row.specifier}: the audit says ${decisions.get(row.specifier).decision}, but the build ${row.published ? 'publishes' : 'does not publish'} it`,
+  );
+if (mismatched.length > 0) process.exitCode = 1;
 const all = [...decisions.values()];
 console.log(
   `keep ${all.filter((d) => d.decision === 'keep').length}, rename ${all.filter((d) => d.decision === 'rename').length}, remove ${all.filter((d) => d.decision === 'remove').length}`,
