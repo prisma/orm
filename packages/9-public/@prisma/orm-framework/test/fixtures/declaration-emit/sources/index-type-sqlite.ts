@@ -1,8 +1,11 @@
 import { defineContract } from '@prisma/orm-sqlite/contract-builder';
-import { sqlite as fixture } from 'declaration-emit-index-type-extension/pack';
+import {
+  sqlite as fixture,
+  sqliteRegistration as fixtureRegistration,
+} from 'declaration-emit-index-type-extension/pack';
 
 export const indexTypeSqlite = defineContract(
-  { extensions: { fixture } },
+  { extensions: { fixture, fixtureRegistration } },
   ({ field, model, type }) => ({
     models: {
       Note: model('Note', {
@@ -14,6 +17,10 @@ export const indexTypeSqlite = defineContract(
         table: 'note',
         indexes: [
           constraints.index([cols.body], { type: 'fixture_am', options: { key_column: 'id' } }),
+          constraints.index([cols.id], {
+            type: 'fixture_registered_am',
+            options: { key_column: 'body' },
+          }),
         ],
       })),
     },

@@ -119,7 +119,7 @@ function packApplicationDependencies(outDir: string): {
   };
 }
 
-/** Packs a stand-in for an extension published outside this repository whose pack registers an index type, as ParadeDB's does. Its manifest is written here because a `package.json` under `packages/` would make it a workspace package. */
+/** Packs a stand-in for an extension published outside this repository whose packs contribute data types, codecs and index types, as ParadeDB's does. Its manifest is written here because a `package.json` under `packages/` would make it a workspace package. */
 function packIndexTypeExtension(outDir: string): PackedShell {
   const packageDir = join(outDir, 'index-type-extension');
   mkdirSync(packageDir);
@@ -131,7 +131,7 @@ function packIndexTypeExtension(outDir: string): PackedShell {
     version: '0.0.0',
     type: 'module',
     exports: { './pack': { types: './pack.d.mts', default: './pack.mjs' } },
-    peerDependencies: { '@prisma/orm-family-sql': '*' },
+    peerDependencies: { '@prisma/orm-family-sql': '*', '@prisma/orm-framework': '*' },
   };
   writeFileSync(join(packageDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return packShell(packageDir, outDir);

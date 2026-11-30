@@ -1,8 +1,11 @@
 import { defineContract } from '@prisma/orm-mariadb/contract-builder';
-import { mariadb as fixture } from 'declaration-emit-index-type-extension/pack';
+import {
+  mariadb as fixture,
+  mariadbRegistration as fixtureRegistration,
+} from 'declaration-emit-index-type-extension/pack';
 
 export const indexTypeMariadb = defineContract(
-  { extensions: { fixture } },
+  { extensions: { fixture, fixtureRegistration } },
   ({ field, model, type }) => ({
     models: {
       Note: model('Note', {
@@ -14,6 +17,10 @@ export const indexTypeMariadb = defineContract(
         table: 'note',
         indexes: [
           constraints.index([cols.body], { type: 'fixture_am', options: { key_column: 'id' } }),
+          constraints.index([cols.id], {
+            type: 'fixture_registered_am',
+            options: { key_column: 'body' },
+          }),
         ],
       })),
     },

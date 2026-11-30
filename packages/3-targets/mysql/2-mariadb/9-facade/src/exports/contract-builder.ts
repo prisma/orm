@@ -1,5 +1,6 @@
 // Besides the authoring API, this entry re-exports the types a contract's inferred type names, so an application's declaration output can name them through it: under pnpm the platform packages that declare them are not reachable from the application.
 export type {
+  CodecDescriptor,
   ColumnDefault,
   ComposedAuthoringHelpers,
   Contract,
@@ -7,6 +8,7 @@ export type {
   ContractExecutionSection,
   ContractInput,
   ContractModelBuilder,
+  DataType,
   ExecutionMutationDefault,
   ExecutionMutationDefaultValue,
   FieldNode,

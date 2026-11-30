@@ -15,6 +15,7 @@
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
+./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ColumnDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type Contract from @prisma/orm-mysql/contract-builder
@@ -22,6 +23,7 @@
 ./contract-builder: export type ContractExecutionSection from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ContractInput from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ContractModelBuilder from @prisma/orm-mysql/contract-builder
+./contract-builder: export type DataType from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ExecutionMutationDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ExecutionMutationDefaultValue from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type FieldNode from @prisma/orm-mysql/contract-builder
