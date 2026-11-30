@@ -107,8 +107,9 @@ function unchangedStorageDeleteWarning(
   applied: readonly AppliedStatementReport[],
   deletedEnumValues: readonly DeletedEnumValue[],
 ): string {
-  const edits = applied.flatMap(({ verb, statement, description }) => {
-    if (verb !== 'delete' || !('subject' in statement)) return [];
+  const edits = applied.flatMap((report) => {
+    if (report.verb !== 'delete' || !('subject' in report.statement)) return [];
+    const { statement, description } = report;
     const { kind } = statement.subject;
     if (kind === '%future added value') {
       throw new InvariantError(`db update applied a statement of the subject kind "${kind}".`);
