@@ -14,7 +14,7 @@ import { NOT_RECORDED, reference } from './plan-origins';
 const TARGET = 'b'.repeat(64);
 const invocation: CliInvocation = { cwd: '/work/app', configPath: undefined, dbGiven: true };
 const SOURCES: readonly PolicySource[] = [
-  { kind: 'marker' },
+  { kind: 'database' },
   { kind: 'ref', refName: 'production' },
 ];
 const DEFAULT_POLICIES = {
@@ -135,12 +135,12 @@ const ALLOWED_SENTENCES: readonly RegExp[] = [
   /^Report the difference to whoever owns the database\.$/,
   /^If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database\.$/,
   /^(\S+ declares a change policy that|This database's change policy) permits only (db update|migrations)$/,
-  /^(\S+ declares|The marker records) change: [a-z, ]+, so (db update|db sign|db migrate) may not (move|sign) it\.$/,
+  /^(\S+ declares|The database records) change: [a-z, ]+, so (db update|db sign|db migrate) may not (move|sign) it\.$/,
   new RegExp(
     `^(\\S+ declares a data protection policy that|This database's data protection policy) forbids ${FORBIDS}( and ${FORBIDS})?$`,
   ),
   new RegExp(
-    `^(\\S+ declares|The marker records) ${SETTING}: (data-loss|access-widening)-forbidden\\.$`,
+    `^(\\S+ declares|The database records) ${SETTING}: (data-loss|access-widening)-forbidden\\.$`,
   ),
   new RegExp(
     `^\\S+ declares a data protection policy that forbids ${FORBIDS}, so these operations cannot run on the database it describes\\.$`,

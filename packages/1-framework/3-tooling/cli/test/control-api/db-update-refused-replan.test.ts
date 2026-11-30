@@ -13,6 +13,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -58,6 +59,7 @@ const marker: ContractMarkerRecord = {
 const family = {
   familyId: 'sql',
   readAllMarkers: async () => new Map([['app', marker]]),
+  readDatabaseConfig: async () => configOfAppMarker(new Map([['app', marker]])),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),

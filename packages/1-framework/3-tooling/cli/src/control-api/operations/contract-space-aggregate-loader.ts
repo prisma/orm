@@ -475,6 +475,8 @@ export async function buildReadAggregate(
       ) => readonly MigrationAccessChange[];
       /** Where the family keeps its markers, which an unreadable marker's error names. */
       readonly markerLocation: string;
+      /** Where the database records its config, which unreadable policies' error names. */
+      readonly databaseConfigLocation: string;
       /** The family's contract reader, for a command that reads a stored contract it holds. */
       readonly deserializeContract: (contractJson: unknown) => Contract;
       /** Why the family refused `contract.json`, when it did; the aggregate then holds a stand-in with only its hash. */
@@ -546,6 +548,7 @@ export async function buildReadAggregate(
       accessChangesOf: (operations: readonly MigrationPlanOperation[]) =>
         familyInstance.accessChangesOf(operations),
       markerLocation: familyInstance.markerLocation,
+      databaseConfigLocation: familyInstance.databaseConfigLocation,
       deserializeContract,
       contractRefusal,
     });

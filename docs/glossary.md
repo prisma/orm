@@ -273,7 +273,11 @@ The [contract space](architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.
 
 ### Marker
 
-A small record stored in the database that tracks which contract the database is currently migrated to. Before running queries or migrations, Prisma 8 checks that the marker matches the contract the application is carrying. This catches situations where the database and application have drifted out of sync — for example, if a migration was run but the application wasn't redeployed. There is one marker per contract space. On PostgreSQL each is a row of `prisma.signatures`, and the database's [change policy](#change-policy) and [data protection policy](#data-protection-policy) are in a table of their own, `prisma.config`; on the other targets the marker also records them, under `meta.policies`.
+A small record stored in the database that tracks which contract the database is currently migrated to. Before running queries or migrations, Prisma 8 checks that the marker matches the contract the application is carrying. This catches situations where the database and application have drifted out of sync — for example, if a migration was run but the application wasn't redeployed. There is one marker per contract space. On PostgreSQL each is a row of `prisma.signatures`. A marker records a space's signature, not the database's policies: those are the [database config](#database-config), which on SQLite, MySQL, MariaDB and MongoDB is still kept in the application space's marker, under `meta.policies`, and is read apart from the markers on every target.
+
+### Database Config
+
+The settings a database records for itself as a whole, one record per database, apart from every contract space's [marker](#marker). Today it holds one setting, the database's policies: its [change policy](#change-policy) and [data protection policy](#data-protection-policy). On PostgreSQL it is the one row of the table `prisma.config`; on SQLite, MySQL, MariaDB and MongoDB it is kept in the application space's marker under `meta.policies`. A family reads it with `readDatabaseConfig` and names where it is kept, for messages, with `databaseConfigLocation`. Not the project's config file, `prisma.config.ts`. See [ADR 320](architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 
 ### Change Policy
 

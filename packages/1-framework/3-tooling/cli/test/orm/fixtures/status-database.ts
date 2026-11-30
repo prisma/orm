@@ -1,7 +1,9 @@
+import type { DatabaseConfigRecord } from '@internal/framework-components/control';
 import { writeRef } from '@internal/migration-tools/refs';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../../src/orm/cli';
+import { configOfAppMarker } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import {
   contractJson,
@@ -15,15 +17,23 @@ import {
 export const HASH_HEAD = `c0ffee${'0'.repeat(58)}`;
 export const HASH_BASE = `beef${'1'.repeat(60)}`;
 export const HASH_UNKNOWN = `dead${'2'.repeat(60)}`;
-const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
+export const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 interface FakeDatabaseScript {
   readonly markers?: ReadonlyMap<
     string,
-    { readonly storageHash: string; readonly invariants: readonly string[] }
+    {
+      readonly storageHash: string;
+      readonly invariants: readonly string[];
+      readonly meta?: Record<string, unknown>;
+    }
   >;
   readonly ledger?: ReadonlyArray<{ readonly migrationHash: string }>;
   readonly readMarkersError?: Error;
+  /** The database's config, when it is not what the application marker records. */
+  readonly config?: DatabaseConfigRecord;
+  /** Thrown by the read of the database's config, as a role that may not read it gets. */
+  readonly readConfigError?: Error;
   readonly closeError?: Error;
 }
 
@@ -34,14 +44,22 @@ interface FakeDatabaseScript {
  * command builds the real client over these descriptors.
  */
 export function fakeDatabase(script: FakeDatabaseScript = {}) {
-  const counters = { connections: 0, closes: 0 };
+  const counters = { connections: 0, closes: 0, configReads: 0 };
   const familyInstance = {
+    databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json: unknown) => json,
     readAllMarkers: async () => {
       if (script.readMarkersError !== undefined) {
         throw script.readMarkersError;
       }
       return script.markers ?? new Map();
+    },
+    readDatabaseConfig: async () => {
+      counters.configReads += 1;
+      if (script.readConfigError !== undefined) {
+        throw script.readConfigError;
+      }
+      return script.config ?? configOfAppMarker(script.markers);
     },
     readLedger: async () => script.ledger ?? [],
   };

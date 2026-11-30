@@ -14,6 +14,7 @@ import {
   errorOf,
   planTo,
   readPolicyRef,
+  recordedPolicies,
   setupPolicyProject,
   writeContract,
 } from './utils/database-policies-journey';
@@ -67,7 +68,7 @@ withTempDir(({ createTempDir }) => {
             invariants: [],
             policies: DECLARED,
           });
-          expect((await appMarker(project))?.meta).toEqual({});
+          expect(await recordedPolicies(project)).toBeUndefined();
 
           const refused = await runMigrate(project.ctx, ['--to', 'production', '--json']);
 
@@ -81,7 +82,7 @@ withTempDir(({ createTempDir }) => {
               },
             ],
           });
-          expect((await appMarker(project))?.meta).toEqual({});
+          expect(await recordedPolicies(project)).toBeUndefined();
 
           const applied = await runMigrate(project.ctx, [
             '--to',
@@ -102,8 +103,9 @@ withTempDir(({ createTempDir }) => {
           );
           expect({
             config: config.rows.map((row) => row.policies),
+            read: await recordedPolicies(project),
             meta: (await appMarker(project))?.meta,
-          }).toEqual({ config: [recorded], meta: { policies: recorded } });
+          }).toEqual({ config: [recorded], read: recorded, meta: {} });
 
           const status = await runMigrationStatus(project.ctx, ['--to', 'production', '--json']);
           const human = await runMigrationStatus(project.ctx, ['--to', 'production']);

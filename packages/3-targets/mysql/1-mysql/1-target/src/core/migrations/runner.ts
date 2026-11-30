@@ -219,17 +219,18 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       existingInvariants.has(id),
     );
     const isSelfEdgeNoOp = isSelfEdge && applied.executedCount === 0 && incomingIsSubsetOfExisting;
-    const recordsPoliciesOnly =
-      options.databasePolicies !== undefined &&
-      applied.executedCount === 0 &&
-      atDestination &&
-      incomingIsSubsetOfExisting;
-    if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
+    const onlyPolicies =
+      applied.executedCount === 0 && atDestination && incomingIsSubsetOfExisting
+        ? options.databasePolicies
+        : undefined;
+    if (onlyPolicies !== undefined) {
+      await this.#recordPoliciesOnly(driver, onlyPolicies, progress);
+    } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
       const written = await this.#writeMarkerAndLedger(
         driver,
         options,
         existingMarker,
-        isSelfEdgeNoOp || recordsPoliciesOnly ? undefined : applied.executed,
+        isSelfEdgeNoOp ? undefined : applied.executed,
         progress,
       );
       if (!written.ok) return written;
@@ -344,6 +345,23 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       }
     }
     return okVoid();
+  }
+
+  /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the marker write has. */
+  async #recordPoliciesOnly(
+    driver: Driver,
+    policies: DatabasePolicies,
+    progress: SpaceProgress,
+  ): Promise<void> {
+    await driver.query('START TRANSACTION');
+    try {
+      await this.family.recordDatabasePolicies({ driver, policies });
+    } catch (error) {
+      await driver.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+    progress.changedDatabase = true;
+    await driver.query('COMMIT');
   }
 
   async #writeMarkerAndLedger(

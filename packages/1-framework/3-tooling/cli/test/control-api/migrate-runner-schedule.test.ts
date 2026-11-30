@@ -24,6 +24,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const EXTERNAL_SPACE = 'external';
@@ -128,12 +129,13 @@ function fakeFamily(
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'accessChangesOf'
+    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'accessChangesOf' | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => markers,
+    readDatabaseConfig: async () => configOfAppMarker(markers),
     accessChangesOf: () => [],
   };
   return blindCast<

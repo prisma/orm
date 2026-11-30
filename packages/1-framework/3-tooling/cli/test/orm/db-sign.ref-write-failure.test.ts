@@ -48,7 +48,10 @@ function settledError(run: { readonly json: readonly { readonly kind: string }[]
 describe('db sign when a ref cannot be written after the markers are written', () => {
   beforeEach(() => {
     mocks.dbSign.mockResolvedValue(
-      ok({ spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+      }),
     );
   });
 
@@ -124,6 +127,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
   it('also names the spaces it did not sign', async () => {
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [
           signedSpace('app', HASH_A),
           failedSpace('pgvector', HASH_EXT),
@@ -155,6 +159,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
   it('says a space it did not sign because the database lacks capabilities was refused for that', async () => {
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [signedSpace('app', HASH_A), failedSpace('pgvector', HASH_EXT, NOT_PROVIDED)],
       }),
     );
@@ -185,7 +190,9 @@ describe('db sign when a ref cannot be written after the markers are written', (
       contract: { storageHash: HASH_EXT, profileHash: PROFILE_HASH },
       missingInvariants: ['pgvector:install-vector-v1'],
     };
-    mocks.dbSign.mockResolvedValue(ok({ spaces: [signedSpace('app', HASH_A), refused] }));
+    mocks.dbSign.mockResolvedValue(
+      ok({ changePolicy: ['migrate', 'reconcile'], spaces: [signedSpace('app', HASH_A), refused] }),
+    );
     const dir = await projectDir();
 
     const run = await withReadOnlyAppRefs(dir, () =>
@@ -231,7 +238,12 @@ describe('db sign when a ref cannot be written after the markers are written', (
       missingInvariants: ['pgvector:install-vector-v1'],
       schema: NOT_PROVIDED,
     };
-    mocks.dbSign.mockResolvedValue(ok({ spaces: [signedSpace('app', HASH_A), refusedAndLacking] }));
+    mocks.dbSign.mockResolvedValue(
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [signedSpace('app', HASH_A), refusedAndLacking],
+      }),
+    );
     const dir = await projectDir();
 
     const run = await withReadOnlyAppRefs(dir, () =>
@@ -264,6 +276,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
   it('keeps the finding of each space it did not sign', async () => {
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [
           signedSpace('app', HASH_A),
           failedSpace('pgvector', HASH_EXT),

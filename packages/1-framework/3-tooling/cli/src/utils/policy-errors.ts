@@ -18,7 +18,7 @@ export function declaredSettingsText(differences: readonly DatabasePolicyDiffere
   return settingsText(differences.map(({ setting, declared }) => [setting, declared] as const));
 }
 
-/** `MIGRATION.POLICY_MISMATCH`: the ref declares policies that differ from those the database's marker records. */
+/** `MIGRATION.POLICY_MISMATCH`: the ref declares policies that differ from those the database records. */
 export function errorPolicyMismatch(args: {
   readonly spaceId: string;
   readonly refName: string;
@@ -46,9 +46,9 @@ export function errorPolicyMismatch(args: {
 
 export type ChangePolicyCheckedCommand = 'db update' | 'db sign' | 'db migrate';
 
-/** Where a refused policy comes from: the database's marker, or the ref a run consents to record or a plan is made for. */
+/** Where a refused policy comes from: the database, or the ref a run consents to record or a plan is made for. */
 export type PolicySource =
-  | { readonly kind: 'marker' }
+  | { readonly kind: 'database' }
   | { readonly kind: 'ref'; readonly refName: string };
 
 /** `MIGRATION.CHANGE_POLICY_FORBIDS`: the change policy does not permit the command's way of changing the database. */
@@ -66,7 +66,7 @@ export function errorChangePolicyForbids(args: {
   readonly invocation: CliInvocation | undefined;
 }): ActionableCliError {
   const { spaceId, command, change, invocation, source } = args;
-  const holder = source.kind === 'ref' ? `${source.refName} declares` : 'The marker records';
+  const holder = source.kind === 'ref' ? `${source.refName} declares` : 'The database records';
   const policyHolder =
     source.kind === 'ref'
       ? `${source.refName} declares a change policy that`
@@ -295,7 +295,7 @@ export function errorDataProtectionForbids(args: {
   const forbidden = refusals.map(({ setting }) => FORBIDDEN_CHANGE[setting]).join(' and ');
   const why = refusals
     .flatMap(({ setting, source, operations }) => [
-      `${source.kind === 'ref' ? `${source.refName} declares` : 'The marker records'} ${setting}: ${FORBIDDEN_LEVEL[setting]}.`,
+      `${source.kind === 'ref' ? `${source.refName} declares` : 'The database records'} ${setting}: ${FORBIDDEN_LEVEL[setting]}.`,
       ...operations.map(refusedOperationText),
     ])
     .join(' ');

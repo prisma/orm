@@ -66,7 +66,7 @@ export function errorTargetMismatch(
 }
 
 /**
- * Marker row exists but column values fail schema validation.
+ * Marker row exists but column values fail schema validation. It carries no next action: the `db sign` that writes a fresh marker fails the same way until the row is deleted, so the fix, which says to do both, is the advice.
  */
 export function errorMarkerRowCorrupt(options: {
   readonly why: string;
@@ -79,15 +79,7 @@ export function errorMarkerRowCorrupt(options: {
     'Marker row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker.`,
-      nextActions: [
-        {
-          kind: 'run-command',
-          label: 'Write a fresh marker',
-          command: '{bin} db sign --db <url>',
-          reason: `Delete the invalid ${options.markerLocation} row for space "${options.space}" first — this command then writes a valid one.`,
-        },
-      ],
+      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker; where it does not, report the row to whoever owns the database.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -95,24 +87,45 @@ export function errorMarkerRowCorrupt(options: {
 }
 
 /**
- * The application space's marker records policies that cannot be read. Deleting the marker would
- * drop the policies and the invariants it records, so the advice keeps it.
+ * The database records policies that cannot be read. Deleting them would leave the database with the default policies, so the advice keeps them.
  */
-export function errorMarkerPoliciesCorrupt(options: {
+export function errorDatabasePoliciesCorrupt(options: {
   readonly why: string;
-  readonly space: string;
-  readonly markerLocation: string;
+  readonly databaseConfigLocation: string;
 }): CliStructuredError {
-  const advice =
-    'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.';
+  const advice = `Ask whoever owns this database to correct the policies recorded in ${options.databaseConfigLocation}.`;
   return new CliStructuredError(
-    'CONTRACT.MARKER_ROW_CORRUPT',
-    "The marker's policies cannot be read",
+    'CONTRACT.DATABASE_POLICIES_CORRUPT',
+    "The database's policies cannot be read",
     {
       why: options.why,
-      fix: `${advice} The marker for space "${options.space}" in ${options.markerLocation} also records the database's contract and invariants.`,
+      fix: `${advice} Do not delete them: the database would then read as having the default policies.`,
       nextActions: [{ kind: 'user-choice', label: advice }],
-      meta: { space: options.space },
+      meta: { databaseConfigLocation: options.databaseConfigLocation },
+    },
+  );
+}
+
+/**
+ * The database's policies could not be read: the role may not read where they are recorded, or the read failed.
+ */
+export function errorDatabasePoliciesReadFailed(options: {
+  readonly why: string;
+  readonly databaseConfigLocation: string;
+  /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
+  readonly fix?: string;
+  readonly cause?: unknown;
+}): CliStructuredError {
+  return new CliStructuredError(
+    'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+    "Could not read the database's policies",
+    {
+      why: options.why,
+      fix:
+        options.fix ??
+        `Could not read the database's policies from ${options.databaseConfigLocation}. Verify read permissions, connectivity, and locks, then retry.`,
+      meta: { databaseConfigLocation: options.databaseConfigLocation },
+      ...ifDefined('cause', options.cause),
     },
   );
 }

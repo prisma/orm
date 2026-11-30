@@ -2,9 +2,10 @@ import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../src/control';
 import {
+  errorDatabasePoliciesCorrupt,
+  errorDatabasePoliciesReadFailed,
   errorHashMismatch,
   errorMarkerMissing,
-  errorMarkerPoliciesCorrupt,
   errorMarkerReadFailed,
   errorMarkerRequired,
   errorMarkerRowCorrupt,
@@ -114,30 +115,67 @@ describe('Runtime Errors', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false);
   });
 
-  it('errorMarkerPoliciesCorrupt keeps the marker, whatever the database stores it in', () => {
-    const error = errorMarkerPoliciesCorrupt({
-      why: 'meta.policies is not a valid policy declaration',
-      space: 'app',
-      markerLocation: '_prisma_migrations',
+  it('errorDatabasePoliciesCorrupt names where the policies are recorded and keeps them', () => {
+    const error = errorDatabasePoliciesCorrupt({
+      why: 'The policies the database records are not a valid policy declaration',
+      databaseConfigLocation: 'the table prisma.config',
     });
     expect({
       code: error.code,
       message: error.message,
+      why: error.why,
       fix: error.fix,
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      message: "The marker's policies cannot be read",
-      fix: 'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker. The marker for space "app" in _prisma_migrations also records the database\'s contract and invariants.',
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      message: "The database's policies cannot be read",
+      why: 'The policies the database records are not a valid policy declaration',
+      fix: 'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
         },
       ],
-      meta: { space: 'app' },
+      meta: { databaseConfigLocation: 'the table prisma.config' },
+    });
+  });
+
+  it('errorDatabasePoliciesReadFailed names where the policies are recorded and keeps the cause', () => {
+    const cause = new Error('permission denied for table config');
+    const error = errorDatabasePoliciesReadFailed({
+      why: 'The role may not read the table prisma.config.',
+      databaseConfigLocation: 'the table prisma.config',
+      cause,
+    });
+    expect({
+      code: error.code,
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      meta: error.meta,
+      cause: error.cause,
+    }).toEqual({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+      message: "Could not read the database's policies",
+      why: 'The role may not read the table prisma.config.',
+      fix: "Could not read the database's policies from the table prisma.config. Verify read permissions, connectivity, and locks, then retry.",
+      meta: { databaseConfigLocation: 'the table prisma.config' },
+      cause,
+    });
+  });
+
+  it('errorDatabasePoliciesReadFailed gives the fix its caller knows in place of the generic one', () => {
+    const error = errorDatabasePoliciesReadFailed({
+      why: 'The role that runs this command may not read the table prisma.config.',
+      fix: 'Grant the role SELECT on the table prisma.config.',
+      databaseConfigLocation: 'the table prisma.config',
+    });
+    expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
+      fix: 'Grant the role SELECT on the table prisma.config.',
+      nextActions: undefined,
     });
   });
 
@@ -149,8 +187,18 @@ describe('Runtime Errors', () => {
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.MARKER_ROW_CORRUPT');
     expect(error.message).toBe('Marker row is corrupt or incompatible');
-    expect(error.fix).toContain('space "app"');
-    expect(error.fix).toContain('{bin} db sign');
+    expect(error.fix).toBe(
+      'The prisma_contract.marker row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh marker; where it does not, report the row to whoever owns the database.',
+    );
+  });
+
+  it('errorMarkerRowCorrupt offers neither --force nor --permit-policy-change', () => {
+    const error = errorMarkerRowCorrupt({
+      why: 'Invalid contract marker row: invariants must be string[]',
+      space: 'app',
+      markerLocation: 'prisma.signatures',
+    });
+    expect(JSON.stringify(error.toEnvelope())).not.toMatch(/--force|--permit-policy-change/);
   });
 
   it('errorMarkerReadFailed creates CONTRACT.MARKER_READ_FAILED envelope', () => {
