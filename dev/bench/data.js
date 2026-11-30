@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795484608022,
+  "lastUpdate": 1796068955450,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -462550,6 +462550,401 @@ window.BENCHMARK_DATA = {
             "range": "±0.92%",
             "unit": "ops/sec",
             "extra": "92 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "hassanabrar202@gmail.com",
+            "name": "Hassan Abrar",
+            "username": "hassanabrar202"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7b02b628c40395e30d7a550ecc36036a3e61d675",
+          "message": "fix(client): run array $transaction inside the outer interactive transaction (#31017)\n\nFixes #30755\n\n## Problem\n\nCalling the array form of `$transaction` on an interactive transaction\nclient sent the queries as a separate batch on their own connection,\noutside the outer transaction:\n\n```ts\nawait prisma.$transaction(async (tx) => {\n  await tx.$transaction([tx.user.create(...), tx.user.create(...)])\n  throw new Error('rollback')\n})\n// both users still exist\n```\n\nThe batch committed on its own, so its writes survived when the outer\ntransaction rolled back, and other connections could see them before the\nouter transaction committed.\n\n## Fix\n\nWhen `_transactionWithArray` runs in a nested itx scope, it now opens a\nnested interactive transaction, using the existing savepoint support,\nand runs the queries in order on the outer transaction's connection. The\ncallback path and the new nested array path share the same\n`_withInteractiveTransaction` helper, so scope and savepoint handling\nare identical. MongoDB has no nested transactions, so the nested array\nform throws a validation error there instead of committing silently.\n\n`PrismaPromise.requestTransaction` is widened to\n`PrismaPromiseTransaction`, so a request can be bound to an interactive\ntransaction as well as a batch.\n\n## Behaviour changes\n\nEach of these matches what the nested callback form already does:\n\n- Two nested array calls on the same `tx` that run at the same time (for\nexample inside `Promise.all`) now throw \"Concurrent nested transactions\nare not supported\". Before, they ran outside the transaction.\n- `isolationLevel` and `timeout` passed to a nested array call are\nignored, because a savepoint takes the outer transaction's settings.\n- On MongoDB a nested array call now throws a validation error.\n\n## Tests\n\nFour functional tests in `interactive-transactions`:\n\n- `sql: nested array transaction rolls back with the outer transaction`\n- `postgresql: nested array transaction is not committed before the\nouter transaction`, which reads from the root client while the outer\ntransaction is open\n- `sql: failed nested array transaction can be caught and the outer\ntransaction commits`\n- `mongodb: disallow nested array transactions at runtime`\n\nThe first two fail on the current `v7` (2 rows and 1 row are left\nbehind), and all pass with this change. The rest of the\n`interactive-transactions` suite also passes (postgresql, `js_pg`).\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **New Features**\n* Array-based transactions can now run within interactive transactions.\nRequests run sequentially, and their results are returned together.\n* Nested transaction changes follow the enclosing transaction’s outcome:\nthey’re rolled back if the outer transaction rolls back and remain\ninvisible to the root client until it commits.\n* If a request in a nested array transaction fails, changes from that\narray are rolled back while the outer transaction can still commit its\nown changes.\n* **Limitations**\n  * Nested array transactions are not supported with MongoDB.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\n---------\n\nSigned-off-by: hassanabrar202 <hassanabrar202@gmail.com>\nSigned-off-by: willbot <w.a.madden+machine@gmail.com>\nSigned-off-by: Will Madden <madden@prisma.io>\nCo-authored-by: willbot <w.a.madden+machine@gmail.com>",
+          "timestamp": "2026-12-01T06:52:03+11:00",
+          "tree_id": "b25e62e26009b23aea93c5af03e21f59f86d549a",
+          "url": "https://github.com/prisma/orm/commit/7b02b628c40395e30d7a550ecc36036a3e61d675"
+        },
+        "date": 1796068915069,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 129485,
+            "range": "±0.80%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 107948,
+            "range": "±0.97%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 60130,
+            "range": "±1.07%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 64263,
+            "range": "±1.32%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 20435,
+            "range": "±0.74%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1558509,
+            "range": "±0.61%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 136000,
+            "range": "±0.25%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 68919,
+            "range": "±0.45%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 995,
+            "range": "±0.64%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 2.38,
+            "range": "±17.51%",
+            "unit": "ops/sec",
+            "extra": "18 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 0.93,
+            "range": "±17.15%",
+            "unit": "ops/sec",
+            "extra": "10 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.0816478729248,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.729552268981934,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.46,
+            "range": "±12.79%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 7657,
+            "range": "±10.38%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 6023,
+            "range": "±0.49%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 1632,
+            "range": "±1.02%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 450650,
+            "range": "±0.64%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 219548,
+            "range": "±0.63%",
+            "unit": "ops/sec",
+            "extra": "92 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 156951,
+            "range": "±0.31%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 4743,
+            "range": "±2.11%",
+            "unit": "ops/sec",
+            "extra": "78 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 5282,
+            "range": "±1.32%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 4991,
+            "range": "±2.34%",
+            "unit": "ops/sec",
+            "extra": "79 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 4920,
+            "range": "±1.12%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 4965,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 5422,
+            "range": "±1.08%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 2985,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 2525,
+            "range": "±1.34%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1353,
+            "range": "±1.02%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1320,
+            "range": "±1.29%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 7441,
+            "range": "±1.04%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 3906,
+            "range": "±1.31%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 4111,
+            "range": "±1.47%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 3341,
+            "range": "±1.71%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 3866,
+            "range": "±1.15%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "count all",
+            "value": 8014,
+            "range": "±1.39%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 6767,
+            "range": "±1.21%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 6474,
+            "range": "±1.02%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 6602,
+            "range": "±1.08%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 3685,
+            "range": "±1.33%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 1834,
+            "range": "±2.11%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 4650,
+            "range": "±1.24%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 5907,
+            "range": "±1.32%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 1703,
+            "range": "±1.83%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 1667,
+            "range": "±1.77%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1049,
+            "range": "±0.67%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1359,
+            "range": "±1.45%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1355,
+            "range": "±0.70%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 2097,
+            "range": "±1.11%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 3836,
+            "range": "±1.66%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
           }
         ]
       }
