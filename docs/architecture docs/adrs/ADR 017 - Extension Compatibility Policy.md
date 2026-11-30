@@ -62,7 +62,7 @@ A runtime is any executor that accepts Plans and talks to a database.
 - Treat Plans as immutable inputs and only return derived results
 - Compute and attach `planId` and `sqlFingerprint` per ADR 013 for telemetry
 - Respect canonicalization rules from ADR 010 when reading the data contract
-- Use adapter profiles conforming to ADR 016 for lowering when the lane provides an AST
+- Use adapter profiles for lowering when the lane provides an AST
 
 ### Should
 

@@ -32,7 +32,7 @@ flowchart LR
 The framework's query surface composes from two layers:
 
 - **Codec traits** (per [ADR 202 — Codec trait system](./ADR%20202%20-%20Codec%20trait%20system.md)). Each codec declares the semantic traits its values back at the wire level (`equality`, `order`, `numeric`, `textual`, `boolean`). Operators are gated on these traits — the built-in `eq` operator is *synthesised* on any column whose codec carries the `equality` trait, and its lowering is plain SQL `=`. The trait set is a contract: it says "for codecs that declare this trait, SQL `=` is the correct lowering."
-- **Operation registry** (per [ADR 113 — Extension function & operator registry](./ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md) and [ADR 206 — Operations as TypeScript functions](./ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md)). Operations are first-class TS functions whose signature is the type surface and whose body builds the AST. The registry is a flat method-keyed map; the model accessor walks the registry per-column and synthesises the corresponding column methods through `QueryOperationTypes`.
+- **Operation registry** (per [ADR 206 — Operations as TypeScript functions](./ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md)). Operations are first-class TS functions whose signature is the type surface and whose body builds the AST. The registry is a flat method-keyed map; the model accessor walks the registry per-column and synthesises the corresponding column methods through `QueryOperationTypes`.
 
 Extensions that ship encrypted, geographic, vector, or otherwise specially-encoded column types face a problem the built-in operator surface cannot solve directly. The cipherstash case is the load-bearing example:
 
@@ -50,7 +50,7 @@ The same pattern surfaced when the extension grew non-boolean operators (sort ov
 When an extension's codec output cannot back a framework built-in operator's wire semantics:
 
 1. **Declare zero of the relevant codec traits** on the codec descriptor. This is a contract statement: "for this codec, the framework's built-in lowering is incorrect." The framework's trait-gated synthesis then does not surface the built-in on columns using this codec.
-2. **Ship a namespaced replacement operation** through the operation registry. The operation's name must not shadow the framework built-in — `cipherstashEq`, not a re-binding of `eq`. The flat method-keyed `OperationRegistry` enforces this structurally (operator overriding is disallowed by [ADR 113](./ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md)).
+2. **Ship a namespaced replacement operation** through the operation registry. The operation's name must not shadow the framework built-in — `cipherstashEq`, not a re-binding of `eq`. The flat method-keyed `OperationRegistry` enforces this structurally (the registry refuses a second operation with the same name).
 3. **The replacement lowers to the extension-correct SQL.** For cipherstash, this is the corresponding `eql_v2.*` function family.
 
 The naming convention is `<extensionPrefix><BuiltInName>` (e.g. `cipherstashEq`, `cipherstashIlike`, `pgvectorDistance`). The prefix flags the divergence at the call site — a user reading `m.email.cipherstashEq(plaintext)` sees that this is *not* the framework built-in, that the wire-level semantics differ, and that the dispatch routes through the cipherstash extension.
@@ -165,7 +165,6 @@ Per-codec coverage and per-operator lowering details live in the package's behav
 
 ## Related
 
-- [ADR 113 — Extension function & operator registry](./ADR%20113%20-%20Extension%20function%20%26%20operator%20registry.md) — the registry mechanism the namespaced replacements register through.
 - [ADR 202 — Codec trait system](./ADR%20202%20-%20Codec%20trait%20system.md) — the trait gating that makes "declare zero traits to block the built-in" the right move.
 - [ADR 203 — Trait-targeted operation arguments](./ADR%20203%20-%20Trait-targeted%20operation%20arguments.md) — the trait-based argument dispatch the multi-codec predicates use.
 - [ADR 206 — Operations as TypeScript functions](./ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md) — the per-operator authoring shape the predicates instantiate.

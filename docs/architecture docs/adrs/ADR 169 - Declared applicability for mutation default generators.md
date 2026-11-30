@@ -136,6 +136,5 @@ Runtime generator implementations remain contributor-owned and are resolved only
 - ADR 112 — Target Extension Packs
 - ADR 150 — Family-Agnostic CLI and Pack Entry Points
 - ADR 155 — Driver Codec Boundary and Lowering Responsibilities
-- ADR 113 — Extension function & operator registry (adjacent pattern: registry as extension seam)
 - ADR 170 — Pack-provided type constructors and field presets (broader column helper pattern that subsumes mutation defaults)
 

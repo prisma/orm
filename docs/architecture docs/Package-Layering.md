@@ -1,6 +1,6 @@
 # Package Layering & Naming Conventions
 
-This document describes the package layering structure and naming conventions for Prisma 8, as defined in [ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md).
+This document describes the package layering structure and naming conventions for Prisma 8. [ADR 278](adrs/ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md) records why each database's packages share one folder.
 
 ## Overview
 
@@ -539,5 +539,4 @@ The numbered prefixes ensure:
 
 ## References
 
-- [ADR 140 - Package Layering & Target-Family Namespacing](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md)
 - [ADR 005 - Thin Core, Fat Targets](adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)

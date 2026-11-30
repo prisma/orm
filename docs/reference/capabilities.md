@@ -146,4 +146,3 @@ Extensions declare no capabilities, and the extension descriptor has no field fo
 
 - [ADR 335: A contract lists the capabilities it requires](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - [Capability gating](../architecture%20docs/patterns/capability-gating.md)
-- [Extensions Glossary](./extensions-glossary.md)

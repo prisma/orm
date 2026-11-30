@@ -7,7 +7,7 @@ Accepted
 
 We need deterministic compile-time result typing for query lanes while keeping the contract JSON code-free and runtime registries out of the typing path. Codecs (encode/decode) are provided by adapters/packs at runtime; lanes must not depend on runtime composition to typecheck in editors/CI or no-emit environments.
 
-Related: ADR 010 (Canonicalization), ADR 011 (Unified Plan), ADR 020 (Result typing rules), ADR 114 (Codecs & branded types).
+Related: ADR 010 (Canonicalization), ADR 011 (Unified Plan), ADR 020 (Result typing rules).
 
 ## Decision
 

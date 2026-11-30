@@ -57,7 +57,7 @@ In other words: Kysely can be an authoring surface, but the plan must speak Pris
 - **Plans are the product** (ADR 002, ADR 011): plans must be immutable, auditable artifacts that can be inspected before execution.
 - **Lane-agnostic plugin interface** (ADR 014): plugins should not depend on a specific authoring library (Kysely) or branch on `meta.lane` to function.
 - **No Kysely-shaped AST in PN**: Prisma Next AST must remain **lane-neutral** and usable by multiple lanes (DSL, ORM, Kysely, future lanes).
-- **Thin core, fat targets** (ADR 005) and **adapter SPI for lowering** (ADR 016): dialect-specific SQL rendering belongs in adapters/targets, not in the AST model or lanes.
+- **Thin core, fat targets** (ADR 005) and **adapters own lowering**: dialect-specific SQL rendering belongs in adapters/targets, not in the AST model or lanes.
 - **Resolved refs**: the lane must emit **canonical** `{ table, column }` references aligned with the contract, not best-effort strings.
 - **Forcing function**: unsupported constructs should throw rather than silently degrade to “raw SQL heuristics”.
 
@@ -150,7 +150,7 @@ For supported query constructs, lowering the transformed PN SQL AST should produ
   - constructs `ExecutionPlan` with PN-native `meta.refs` and `meta.paramDescriptors`
 - **SQL family (core + adapters)**:
   - owns the PN SQL AST model (`QueryAst`)
-  - owns lowering rules and SQL rendering (ADR 016)
+  - owns lowering rules and SQL rendering
   - remains free of Kysely-specific node shapes
 - **Runtime plugins**:
   - inspect `plan.ast` and `plan.meta` in a lane-agnostic way
@@ -216,8 +216,6 @@ const plan: ExecutionPlan = Object.freeze({
 - ADR 002 — Plans are Immutable
 - ADR 011 — Unified Plan Model
 - ADR 014 — Runtime Hook API
-- ADR 016 — Adapter SPI for Lowering
 - ADR 012 — Raw SQL Escape Hatch (the fallback when AST is absent)
 - ADR 013 — Lane Agnostic Plan Identity
-- ADR 022 — Lint Rule Taxonomy
 

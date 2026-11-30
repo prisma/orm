@@ -2,7 +2,7 @@
 
 ## Context
 
-ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. ADR 015 extends this guarantee to the ORM lane, which compiles each call to a single Plan. This constraint is fundamental to verification, guardrails, budgets, and agent ergonomics.
+ADR 003 enforces a strict **one query → one statement** rule at the lane level: every `SqlQueryPlan` compiles to exactly one SQL statement. This constraint is fundamental to verification, guardrails, budgets, and agent ergonomics.
 
 However, a high-level user-facing API needs to support operations that inherently require multiple database round-trips:
 
@@ -10,7 +10,7 @@ However, a high-level user-facing API needs to support operations that inherentl
 - **Nested mutations**: creating a parent and its children requires multiple INSERT statements for most databases (even though can often be lowered to CTEs for Postgres)
 Rather than weaken the lane-level guarantee, we introduce a **Repository Layer** (layer 6) above lanes and runtime that is explicitly permitted to orchestrate multiple Plans per user-facing operation. Each individual Plan still obeys ADR 003. The repository layer orchestrates *sequences* of single-statement Plans.
 
-The existing ORM lane (ADR 015) will eventually be deprecated and removed; the repository layer is its successor.
+The repository layer replaces the earlier design of an ORM lane that compiled each call to one Plan, which was never built.
 
 ## Decision
 
@@ -63,7 +63,7 @@ Repository operations compose these primitives to implement multi-query workflow
 
 The repository layer is the **successor** to the ORM lane, not an extension of it:
 
-- The ORM lane (ADR 015) compiles to a single Plan per call and is limited to what a single statement can express
+- An ORM lane that compiles to a single Plan per call and is limited to what a single statement can express
 - The repository layer lifts this limitation by orchestrating multiple Plans
 - The ORM lane will be deprecated once the repository layer reaches feature parity
 - During the transition period, both may coexist; the repository layer may internally use ORM lane or DSL lane to build individual Plans
@@ -127,13 +127,11 @@ For includes on a database that cannot run the one-query include:
 - **ADR 003** — One Query → One Statement (lane-level guarantee this layer builds above)
 - **ADR 011** — Unified Plan Model (Plan structure used by dispatched queries)
 - **ADR 014** — Runtime Hook API (telemetry and lifecycle hooks for individual Plans)
-- **ADR 015** — ORM as Optional Extension (predecessor this layer supersedes)
 - **ADR 335** — A contract lists the capabilities it requires (the capabilities strategy selection reads)
-- **ADR 140** — Package Layering & Target-Family Namespacing (layer ordering and dependency rules)
 - **ADR 155** — Driver/Codec boundary and lowering responsibilities (codec and driver boundary for Plan execution)
 - **ADR 158** — Execution mutation defaults (execution-plane semantics consumed by repository operations)
 
 ## Open questions
 
 - **Parallel vs sequential dispatch**: can independent queries within a repository operation be dispatched in parallel within a pinned connection, or must they be sequential? What are the connection-protocol constraints per target?
-- **Operation-level budgets**: should there be a budget or limit on the number of Plans a single repository operation can dispatch? How does this interact with existing Plan-level budgets (ADR 023)?
+- **Operation-level budgets**: should there be a budget or limit on the number of Plans a single repository operation can dispatch? How does this interact with existing Plan-level budgets?

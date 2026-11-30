@@ -203,7 +203,7 @@ The cache neither serves nor stores an activity for which `ctx.inTransaction()` 
 
 ## Context
 
-The middleware lifecycle is defined per statement. Each need to reason about something other than the statement was answered by hand: ADR 160 decided a `groupingKey` on each plan of an ORM call (never built); ADR 220 added `planExecutionId` per execution; ADR 260 added `afterTransaction`, where the runtime walks from each statement to its transaction on the statement's behalf; transaction begin and end hooks were agreed for later. A convention copying the call's annotations onto each statement was discussed and rejected.
+The middleware lifecycle is defined per statement. Each need to reason about something other than the statement was answered by hand: an earlier design put a `groupingKey` on each plan of an ORM call (never built); ADR 220 added `planExecutionId` per execution; ADR 260 added `afterTransaction`, where the runtime walks from each statement to its transaction on the statement's behalf; transaction begin and end hooks were agreed for later. A convention copying the call's annotations onto each statement was discussed and rejected.
 
 Most ORM calls send several statements. A single-row `update()` sends a `SELECT` then an `UPDATE` in a transaction the ORM opens. The user annotates the call, and the ORM puts the annotation on the `UPDATE` only. For a write with a relation callback, or a create on a model with multi-table inheritance, the annotation reaches no statement. No statement represents the call, so nothing can observe it, cache it, or act once it has committed.
 
@@ -278,7 +278,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
   | `beforeCompile` | unchanged |
 
   Every middleware is rewritten: the cache, budgets, lints, the demo's slow-query warning, and external middleware. ADR 260 is marked superseded.
-- ADR 160's `groupingKey` is superseded by the parent activity. ADR 160 is marked superseded.
+- The parent activity replaces the `groupingKey` an earlier design proposed.
 - `planExecutionId` (ADR 220) is a statement activity's identity. ADR 220 is marked superseded.
 - ADR 014's hook API is replaced; `beforeCompile` and `onRow` remain. ADR 014 is marked superseded.
 - ADR 215's decision stands under new names: `beforeEncode` runs after lowering and before encoding, with the parameter mutator. ADR 215 is marked amended.
@@ -312,10 +312,10 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
 - **Stop caching only once the transaction has written,** as django-cacheops does. The runtime cannot tell whether a raw SQL statement writes. Rejected for now, in favour of skipping every activity inside a transaction.
 - **Name the hook `activitySettled` or `activityCompleted`.** In JavaScript a promise "settles" when it resolves or rejects, which is when an activity ends, not when its effects are final. "Completed" is a near synonym of "ended", so readers cannot tell which moment comes first; Spring's `afterCompletion` belongs only to a transaction, for which ending and completing are the same moment, and does not carry over to statements and ORM calls. Rejected for "finalized", which says that the effects are final.
 - **Name the leaf activity `execution` or `query`.** "Execution" already means running any plan, and "query" already means both a statement in general and the `query()` method. Rejected.
-- **Name the concept an operation, a scope, a call or a span.** "Operation" has several meanings in this codebase already, "scope" is `ctx.scope`, "call" does not cover a transaction, and ADR 160 keeps OpenTelemetry's words, such as "span", free for a tracing integration. Rejected for "activity", from .NET.
+- **Name the concept an operation, a scope, a call or a span.** "Operation" has several meanings in this codebase already, "scope" is `ctx.scope`, "call" does not cover a transaction, and OpenTelemetry's words, such as "span", stay free for a tracing integration. Rejected for "activity", from .NET.
 - **Two finalization outcomes, as in Rails.** A rejected `COMMIT` and a silently rolled-back `COMMIT` fire nothing, and a cache holds stale rows until expiry. Rejected.
 - **`startActivity` on the user-facing scope.** Users would see a client-only method on `tx`. Rejected.
 - **`startActivity` and `planContentHash` as methods on the public `Runtime` types.** Users of `db.runtime()` would see two client-only methods, and every object that implements the types, including test stubs, would have to provide them. Rejected for members under a symbol, reached through `startActivityOn` and `planContentHashOn`, which a queryable without the member fails clearly.
 - **An explicit field marks a client activity, such as `origin: 'client'`, or a reserved prefix.** A field is one more thing to check before narrowing on `kind`, and a prefix such as `client:` is a rule a reader learns only from the docs. A hyphen keeps the kind a plain readable name, such as `orm-call`, and the type `` `${string}-${string}` `` checks it. Rejected for the hyphen; the cost is that no family may add a runtime kind with a hyphen.
 - **A generic parameter for client result types on the runtime or the middleware.** Every runtime, middleware and helper type would carry it, and middleware written once for every client could not name it. Rejected for module augmentation of `ClientActivityRegistry`, which a client does once and every program sees.
-- **`AsyncLocalStorage` to find the parent.** Rejected by ADR 160 and ADR 220; still rejected.
+- **`AsyncLocalStorage` to find the parent.** Rejected by ADR 220; still rejected.

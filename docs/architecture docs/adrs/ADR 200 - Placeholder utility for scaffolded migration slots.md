@@ -50,7 +50,7 @@ The planner decides where a slot goes; the scaffolder (each target's `renderType
 
 ### Error integration
 
-`PN-MIG-2001` is the first code in the `MIG-2xxx` range (see [ADR 027 — Error Envelope Stable Codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)). The error is a `CliStructuredError` with `domain: 'MIG'`, so it flows through the CLI's structured error formatting identically to any other migration error. Because emit runs in-process, the CLI catches it directly by code.
+`PN-MIG-2001` is the first code in the `MIG-2xxx` range (see [ADR 239](./ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). The error is a `CliStructuredError` with `domain: 'MIG'`, so it flows through the CLI's structured error formatting identically to any other migration error. Because emit runs in-process, the CLI catches it directly by code.
 
 This is what makes the scaffold-then-emit handoff safe: without a structured throw on unfilled slots, the CLI would need a separate "is this migration ready?" check. With `placeholder`, evaluating the scaffolded file with unfilled slots fails cleanly through the normal error path.
 

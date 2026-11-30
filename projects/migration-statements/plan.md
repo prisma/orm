@@ -131,7 +131,7 @@ The first three are entries in [`deferred.md`](./deferred.md), each stating both
 Run it through `/drive-process`, and read `drive/project`, `drive/retro` and the Definition of Done in [`spec.md`](./spec.md) first. A restructured Migration System subsystem doc exists as commit `00e3fabf74` on branch `tml-3900-plan-stop-output` (its pull request, prisma/orm#31147, was closed); the restructure is useful here, the rest of that branch is a rejected redesign.
 
 - [ ] Verify every project DoD item in [`spec.md`](./spec.md); the no-snapshot journey should assert the hash and several statements
-- [ ] Write the project ADR, rewrite the bodies of ADR 001 and ADR 028 (today they carry only a banner), correct the statements in the Migration System doc that contradict each other, and renumber the duplicate ADRs 324 and 325
+- [ ] Write the project ADR, rewrite the body of ADR 001 (today it carries only a banner; ADR 028 was deleted), correct the statements in the Migration System doc that contradict each other, and renumber the duplicate ADRs 324 and 325
 - [ ] Final retro
 - [ ] Migrate long-lived docs into `docs/`
 - [ ] Strip repo-wide references to `projects/migration-statements/**`

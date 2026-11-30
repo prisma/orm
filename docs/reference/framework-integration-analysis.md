@@ -156,11 +156,11 @@ The right next step is a **proof-of-concept**: build a Next.js App Router page w
 
 ## Hard problem 3: Streaming composition
 
-Prisma 8 is designed around streaming (ADR 124, ADR 125). All queries return `AsyncIterable<Row>`. This is a differentiator over Prisma ORM, which always buffers the entire result set. But the streaming story has three layers, and only the first is designed.
+Prisma 8 is designed around streaming. All queries return `AsyncIterable<Row>`. This is a differentiator over Prisma ORM, which always buffers the entire result set. But the streaming story has three layers, and only the first is designed.
 
 ### Layer 1: Database → Runtime (designed)
 
-The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. The runtime decides buffer vs. stream based on EXPLAIN estimates or a probe fetch (ADR 125). When streaming, rows arrive via server-side cursor. Backpressure is natural via the async iterator protocol.
+The runtime returns `AsyncIterableResult<Row>`, wrapping an `AsyncGenerator`. When streaming, rows arrive via server-side cursor. Backpressure is natural via the async iterator protocol.
 
 Well-specified and partially implemented. The adapter SPI defines `openCursor()`, `execute()`, and `explain()`. Capability flags (`canServerCursor`, `canExplain`) let the runtime degrade gracefully.
 
@@ -192,7 +192,7 @@ The bridges are straightforward, but Prisma 8 should provide a `toReadableStream
 
 **What must be built for Layer 2**:
 
-1. **`AbortSignal` integration**: ADR 125 specifies it but `AsyncIterableResult` doesn't implement it. When a client disconnects mid-stream, the signal must propagate to close the cursor and release the connection. Without this, abandoned streams leak connections.
+1. **`AbortSignal` integration**: When a client disconnects mid-stream, the signal must propagate to close the cursor and release the connection. Without this, abandoned streams leak connections.
 
 2. **`ReadableStream` bridge**: `toReadableStream()` helper with serialization options, working across runtimes.
 

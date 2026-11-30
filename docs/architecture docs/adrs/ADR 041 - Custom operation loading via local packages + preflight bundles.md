@@ -36,7 +36,7 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted pr
 - Each op file or package export must co-locate a manifest with:
   - name, version, target (postgres | mysql | mongo | multi)
   - inputsSchema (JSON Schema)
-  - preChecks, postChecks using per-family check vocabulary ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) / [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md))
+  - preChecks, postChecks using per-family check vocabulary ([Migration System](../subsystems/7.%20Migration%20System.md) / [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md))
   - privilege (read | write | admin)
   - safety (idempotent | bestEffort | nonIdempotent)
   - requiresTx optional
@@ -82,7 +82,6 @@ Produced by prisma-next migrate bundle in the user's CI or dev machine
 - Inputs validated against inputsSchema before IO
 - Pre/post checks must pass for applicability and success
 - Idempotency and retry strategy per ADR 038
-- Transaction semantics per ADR 037
 - Privilege limits and resource caps per ADR 040
 - No network egress from ops, enforced by sandbox
 
@@ -139,10 +138,6 @@ For each executed op, record:
 
 ## References
 
-- ADR 028 — Migration structure & operations
-- ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 040 — Node task execution environment & sandboxing
-- ADR 029 — Shadow DB preflight semantics
-- ADR 051 — PPg preflight-as-a-service contract
 

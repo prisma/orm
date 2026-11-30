@@ -33,16 +33,16 @@ Because every target consumes the same framework affordances, a developer fluent
 User-facing APIs speak in application-domain terms — models, fields, relations, identity — not in storage terms. Database-specific details (table names, column types, index configurations, FK constraint names) are available but secondary: they appear in explicit overlay stages or target-specific packs rather than being interleaved with domain intent. This keeps contracts readable as domain documentation and portable across targets (ADR 178, ADR 172)
 
 ### Explicit over implicit
-No hidden multi round-trips, fallbacks, or adapter heuristics. Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Multi-step behavior is expressed as explicit pipelines or transactions, not implicit client behavior (ADR 003, ADR 012, ADR 018, ADR 022)
+No hidden multi round-trips, fallbacks, or adapter heuristics. Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Multi-step behavior is expressed as explicit pipelines or transactions, not implicit client behavior (ADR 003, ADR 012, ADR 018)
 
 ### Compose, don’t configure
-Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and built on the relational DSL; packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 015, ADR 112)
+Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and built on the relational DSL; packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 164, ADR 112)
 
 ### Modular, composable packages
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
 
 ### Feedback before execution
-Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and marker checks catch risks early and explain what to fix. The SQL runtime's marker check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 022, ADR 021, ADR 333, ADR 115, ADR 162)
+Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and marker checks catch risks early and explain what to fix. The SQL runtime's marker check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 021, ADR 333, ADR 162)
 
 ## Architecture at a Glance
 
@@ -115,7 +115,6 @@ Quick links to detailed subsystem specifications:
 - [Ecosystem Extensions & Packs](architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20&%20Packs.md) — Pack model, function/operator registry, and branded codecs
 - [Migration System](architecture%20docs/subsystems/7.%20Migration%20System.md) — Contract→contract edges, planner/runner, checks, and idempotency
 - [CI Integration](architecture%20docs/subsystems/8.%20CI%20Integration.md) — Offline artifact verification, deploy preview, and CI flows
-- [No-Emit Workflow](architecture%20docs/subsystems/9.%20No-Emit%20Workflow.md) — TS-first authoring, watch plugins, and CI trust model
 - [MongoDB Family](architecture%20docs/subsystems/10.%20MongoDB%20Family.md) — Mongo-specific contract, query, and runtime path
 - [CLI](architecture%20docs/subsystems/11.%20CLI.md) — the `orm` command family's distribution, command surface, init flow, and programmatic API
 - [Error Handling](Error%20Handling.md) — Shared taxonomy (failures vs operational errors vs bugs) and boundary conversion patterns
@@ -198,7 +197,7 @@ Notes
 **Execution**
 
 - Runtime streams results through adapters while extension codecs decode branded types deterministically
-- Results are exposed as `AsyncIterable<Row>` with pre‑emission buffer vs stream selection based on adapter support and configured thresholds (ADR 124, ADR 125)
+- Results are exposed as an `AsyncIterableResult`, which the caller can iterate row by row or await for all rows
 - Guardrail plugins observe execution for telemetry, throttling, or policy enforcement
  - Query lanes infer result types from `contract.d.ts` (or builder generics in no‑emit mode) and do not depend on runtime registries for typing; runtime owns encode/decode implementations
 
@@ -209,7 +208,7 @@ Notes
 
 ### Raw lane parity
 
-- Raw SQL authoring uses `root.raw\`...\`` or `root.raw(text, options)` to build the same immutable Plans as the DSL. Plans are normalized to a stable fingerprint (ADR 024) so telemetry, caching, and guardrails apply uniformly across lanes.
+- Raw SQL authoring uses `root.raw\`...\`` or `root.raw(text, options)` to build the same immutable Plans as the DSL. Plans are normalized to a stable fingerprint ([`fingerprint.ts`](../packages/2-sql-family/5-runtime/src/fingerprint.ts)) so telemetry, caching, and guardrails apply uniformly across lanes.
 
 ### Diagram — Query execution
 
@@ -260,7 +259,7 @@ Contributors extend behavior by publishing packs or adapters. Core recompilation
 
 ## Package Layout & Families
 
-To make the "thin core, fat targets" principle enforceable in code, the repository is organized by rings (clean architecture) and by target family (e.g., SQL and Mongo). See ADR 140 for details.
+To make the "thin core, fat targets" principle enforceable in code, the repository is organized by rings (clean architecture) and by target family (e.g., SQL and Mongo). See [Package Layering](architecture%20docs/Package-Layering.md) for details.
 
 Key points:
 - Core owns contracts, plan model, and a target-agnostic runtime kernel.

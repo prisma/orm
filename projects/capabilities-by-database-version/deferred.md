@@ -63,3 +63,7 @@ Done is each rewritten to the code, keeping what is true.
 ## Three decision record numbers are used twice
 
 ADR 208, ADR 210 and ADR 325 each name two different records (for example "ADR 210 - Index-type registry" and "ADR 210 - Prepared Statements - Author Surface and Driver SPI"), so a bare "ADR 210" is ambiguous. Done is one record of each pair renumbered, with its links updated.
+
+## More records that look dead, found while fixing links
+
+Fixing the links to the deleted records showed three more records built on them, which no audit has checked: ADR 040 (Node task execution environment & sandboxing) runs migration `tasks[]`, which do not exist; ADR 041 (Custom operation loading via local packages + preflight bundles) relies on preflight bundles, which do not exist; ADR 102 (Squash-first policy & squash advisor) is a policy over squash and baseline operations that are not built. Two code comments also still cite deleted records: `packages/3-extensions/sql-orm-client/src/collection-dispatch.ts` (ADR 030) and `packages/1-framework/3-tooling/migration/src/errors.ts` (ADR 027, whose convention is now ADR 239). Done is each record audited and deleted or rewritten, and the two comments pointed at ADR 212 and ADR 239.

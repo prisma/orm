@@ -173,7 +173,6 @@ This is the main reason to do this as a shared architecture decision instead of 
 
 - ADR 005 — Thin Core Fat Targets
 - ADR 006 — Dual Authoring Modes
-- ADR 104 — PSL extension namespacing & syntax
 - ADR 112 — Target Extension Packs
 - ADR 158 — Execution mutation defaults
 - ADR 169 — Declared applicability for mutation default generators (mutation defaults are one output that presets can configure; ADR 169 owns the default-specific registry and applicability model)

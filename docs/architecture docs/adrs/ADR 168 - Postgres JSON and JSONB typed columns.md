@@ -81,6 +81,5 @@ Fallback remains `JsonValue` to provide a safe default for untyped JSON columns.
 
 ## Related
 
-- ADR 114 — Extension codecs & branded types
 - ADR 121 — Contract.d.ts structure and relation typing
 - ADR 131 — Codec typing separation

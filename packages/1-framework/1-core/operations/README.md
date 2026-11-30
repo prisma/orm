@@ -88,4 +88,3 @@ This package is part of the **framework domain**, **core layer**, **shared plane
 ## Related Documentation
 
 - [Package Layering](../../../../docs/architecture docs/Package-Layering.md)
-- [ADR 140 - Package Layering & Target-Family Namespacing](../../../../docs/architecture docs/adrs/ADR 140 - Package Layering & Target-Family Namespacing.md)

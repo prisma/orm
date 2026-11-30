@@ -47,8 +47,8 @@ These descriptors are the single source of truth for pack metadata. The CLI and 
 
 ### Contract SPI
 
-- Provides JSON Schemas for `extensions.<namespace>` per ADR 105
-- Marks arrays as set or sequence for canonicalization per ADR 106
+- Provides JSON Schemas for `extensions.<namespace>`
+- Marks arrays as set or sequence for canonicalization
 - Validates decorations against core references
 - Optionally supplies canonical defaulting logic that is applied before hashing
 
@@ -133,11 +133,11 @@ export interface LintSPI {
 
 - Tools operate on `contract.json` only, not packs
 - Hosted services do not load user packs for preflight of queries or schema verification
-- If migration node tasks depend on pack code, that is handled via separate migration bundles per ADR 051
+- If migration node tasks depend on pack code, that is handled via separate migration bundles
 
 ## Error handling
 
-New stable error codes mapped via ADR 027 and ADR 068:
+New stable error codes mapped via ADR 239:
 
 - **E_PACK_NAMESPACE_UNKNOWN**: contract references an extension namespace for which no pack is installed in authoring context
 - **E_PACK_INCOMPATIBLE_PROFILE**: pack does not support the active adapter profile
@@ -160,7 +160,7 @@ New stable error codes mapped via ADR 027 and ADR 068:
 
 ## Conformance and testing
 
-The Conformance Kit (ADR 026) will include pack tests:
+The Conformance Kit will include pack tests:
 
 - Schema validation fixtures
 - Canonicalization golden files
@@ -207,9 +207,3 @@ The Conformance Kit (ADR 026) will include pack tests:
 
 - ADR 010 Canonicalization rules for contract.json
 - ADR 335 A contract lists the capabilities it requires
-- ADR 104 PSL extension namespacing & syntax
-- ADR 105 Contract extension encoding
-- ADR 106 Canonicalization for extensions
-- ADR 026 Conformance Kit & Certification Levels
-- ADR 027 Error envelope & stable codes
-- ADR 068 Error mapping to RuntimeError

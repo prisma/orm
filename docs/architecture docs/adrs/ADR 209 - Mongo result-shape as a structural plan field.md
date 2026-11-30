@@ -141,7 +141,7 @@ RuntimeError {
 }
 ```
 
-The envelope code, fields, and `cause` chain are unchanged from ADR 027.
+The envelope code, fields, and `cause` chain are unchanged (ADR 239).
 
 ## Layer responsibilities
 
@@ -164,7 +164,7 @@ The envelope code, fields, and `cause` chain are unchanged from ADR 027.
 
 ### Negative
 
-- **SQL and Mongo diverge on where codec resolution comes from.** SQL still uses `meta.annotations.codecs` and `meta.projectionTypes`; Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 027 envelopes) staying identical across both.
+- **SQL and Mongo diverge on where codec resolution comes from.** SQL still uses `meta.annotations.codecs` and `meta.projectionTypes`; Mongo uses the structural `resultShape`. A reader looking at one runtime cannot infer the other's pattern by symmetry. Mitigated by this ADR documenting the intentional split, and by the runtime *invocation* pattern (always-await, one `Promise.all` per row, ADR 239 envelopes) staying identical across both.
 - **Lanes carry a small amount of additional value-level work** (reify the existing type-level `DocShape` into a `MongoResultShape` value alongside it). Mostly mechanical translation; the type-level shape is already there.
 - **`kind: 'unknown'` opens a class of "lane forgot to populate" bugs.** A lane that quietly emits `kind: 'unknown'` when it could have produced a concrete shape produces silent pass-through (rows undecoded), not a loud failure. Mitigated by always-on integration tests around the headline cases (ObjectId, vector, Date, scalar arrays, end-to-end roundtrips). A strict-mode codec-registry-completeness check is a planned follow-up.
 
@@ -205,8 +205,8 @@ This is the same shape SQL already uses, applied to Mongo — not a new pattern.
 
 ## References
 
-- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md). Defines the `RUNTIME.DECODE_FAILED` envelope shape used here.
-- [ADR 030 — Result decoding & codecs registry](./ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md). Registry model and error-mapping codes (still in force; this ADR refines decoding for Mongo specifically).
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](./ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the envelope of `RUNTIME.DECODE_FAILED` used here.
+- [ADR 212 — AST-bound codec resolution](./ADR%20212%20-%20AST-bound%20codec%20resolution.md). How SQL finds a codec for each value; this ADR does it for Mongo.
 - [ADR 152 — Execution Plane Descriptors and Instances](./ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md). The execution-stack composition model Mongo joins for codec aggregation.
 - [ADR 204 — Single-Path Async Codec Runtime](./ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). Always-await, one-`Promise.all`-per-row invocation pattern preserved here. Originally deferred Mongo decode; this ADR closes that.
 - SQL reference for runtime invocation parity: `packages/2-sql-family/5-runtime/src/codecs/decoding.ts` and `packages/2-sql-family/4-lanes/sql-builder/src/runtime/builder-base.ts`.

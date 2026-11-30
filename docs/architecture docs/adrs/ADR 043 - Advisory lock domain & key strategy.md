@@ -115,7 +115,7 @@ prisma_lock(
 
 ## Diagnostics
 
-On lock acquisition failure, emit a structured error per ADR 027
+On lock acquisition failure, emit a structured error per ADR 239
 
 - **code**: LOCK_UNAVAILABLE | LOCK_STALE_SUSPECTED | LOCK_TAKEOVER_DENIED
 - **domain**, **key**, **dbUuid**, **tenantId?**, **subject?**
@@ -127,7 +127,7 @@ Runners should also log lock lifecycle events for observability
 ## Security considerations
 
 - Keys contain no secrets and are derived from non-PII identifiers
-- PPg never exposes raw pg_stat_activity details to unprivileged tenants; redact as needed per ADR 024
+- PPg never exposes raw pg_stat_activity details to unprivileged tenants; redact as needed
 - Lease tables require least-privilege DML grants only
 
 ## Implementation guidance

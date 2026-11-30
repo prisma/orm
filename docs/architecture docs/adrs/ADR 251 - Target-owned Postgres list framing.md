@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 
-**Related:** [ADR 030 — Result decoding & codecs registry](ADR%20030%20-%20Result%20decoding%20&%20codecs%20registry.md) makes contract-declared codecs the source of row-value decoding. [ADR 155 — Driver/Codec boundary and lowering responsibilities](ADR%20155%20-%20Driver%20Codec%20Boundary%20and%20Lowering%20Responsibilities.md) separates driver transport from codec semantics. This ADR applies those boundaries to Postgres list framing.
+**Related:** [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md) makes contract-declared codecs the source of row-value decoding. [ADR 155 — Driver/Codec boundary and lowering responsibilities](ADR%20155%20-%20Driver%20Codec%20Boundary%20and%20Lowering%20Responsibilities.md) separates driver transport from codec semantics. This ADR applies those boundaries to Postgres list framing.
 
 ---
 
@@ -23,7 +23,7 @@ Postgres list columns cross two boundaries that do not have the same knowledge. 
 
 That split makes two matching columns behave differently. A builtin list and an enum list can both be declared by the contract and physically present in the database, yet one can be decoded by the driver before Prisma Next sees it while the other reaches the element codec as a raw string. The mismatch is not schema drift; it is an ownership problem at the driver/target boundary.
 
-ADR 155 standardizes the driver/codec boundary so codecs do not depend on arbitrary JavaScript library return shapes. ADR 030 says contract-declared codecs drive result decoding. This decision applies those principles to list framing: the target, not the driver parser table, owns the conversion from a Postgres array literal into element values.
+ADR 155 standardizes the driver/codec boundary so codecs do not depend on arbitrary JavaScript library return shapes. ADR 212 says contract-declared codecs drive result decoding. This decision applies those principles to list framing: the target, not the driver parser table, owns the conversion from a Postgres array literal into element values.
 
 ## Decision
 

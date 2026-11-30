@@ -148,4 +148,3 @@ CI must follow a sandboxed emit protocol when a canonical contract blob is requi
 - ADR 035 — Dual authoring conflict resolution
 - ADR 096 — TS-authored contract parity & purity rules
 - ADR 097 — Tooling runs on canonical JSON only
-- ADR 098 — Runtime accepts contract object or JSON

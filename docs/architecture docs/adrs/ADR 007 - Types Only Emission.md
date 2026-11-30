@@ -27,7 +27,7 @@ Prisma ORM historically generates a large JavaScript client from PSL. In Prisma 
 
 #### contract.d.ts
 - Declares `Contract.Tables`, `Contract.Relations`, codecs, branded types
-- Includes extension-branded types and function/operator typings registered by packs (ADR 113, ADR 114)
+- Includes extension-branded types and function/operator typings registered by packs (ADR 206)
 - Exposes read-only sources projected from pack-owned blocks alongside tables (ADR 126)
 - Drives editor types and inference without shipping JS
 
@@ -57,7 +57,7 @@ const rows = await runtime.execute(plan)
 
 ### Tooling
 
-- Dev-time integration (Vite/Next/esbuild) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 008 and ADR 032
+- Dev-time integration (the Vite plugin) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 032
 - CI treats emission as explicit and reproducible
 - Agents and CLIs consume `contract.json` directly
  - When JSON import isn’t available, a `contract.ts` file may be emitted that `export default` the canonical JSON (identical content to `contract.json`, no code). This preserves determinism and avoids embedding logic in artifacts.
@@ -66,7 +66,7 @@ const rows = await runtime.execute(plan)
 
 - Plans embed `meta.coreHash`
 - Runtime verifier compares with DB marker per ADR 021
-- Plan hashing and caching ignore lane details per ADR 013 and ADR 025
+- Plan hashing and caching ignore lane details per ADR 013
 
 ### Lanes and code generation
 
@@ -120,10 +120,7 @@ const rows = await runtime.execute(plan)
 ## References
 
 - ADR 006 — Dual authoring modes
-- ADR 008 — Dev auto-emit, CI explicit emit
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 011 — Unified Plan model across lanes
 - ADR 021 — Contract marker storage & verification modes
-- ADR 025 — Plan caching & memoization
 - ADR 097 — Tooling runs on canonical JSON only
-- ADR 098 — Runtime accepts contract object or JSON

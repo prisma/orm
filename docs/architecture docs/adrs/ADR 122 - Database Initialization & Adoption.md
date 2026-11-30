@@ -405,7 +405,7 @@ const db_b = connect({
 - Can re-run initialization
 
 **If baseline migration fails:**
-- Rollback transaction (atomic per ADR 037)
+- Rollback transaction (atomic)
 - Database reverts to previous state
 - Marker not written (only written after successful apply)
 
@@ -448,6 +448,5 @@ const db_b = connect({
 
 - **ADR 001** — Migrations as Edges (foundation for initialization model)
 - **ADR 021** — Contract Marker Storage (marker initialization, multi-service locator)
-- **ADR 029** — Shadow DB Preflight Semantics (preflight validation of baselines)
 - **ADR 038** — Operation Idempotency (idempotent edge case 1 adoption)
 - **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, marker inconsistencies)

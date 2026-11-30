@@ -160,8 +160,6 @@ Keys 3 to 5 compare strings by character code, not by the machine's locale, so e
 ## References
 
 - ADR 001 — Migrations as Edges (self-edge rule)
-- ADR 028 — Migration structure & operations
-- ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 021 — Contract marker storage & verification modes
 - ADR 101 — Advisors framework

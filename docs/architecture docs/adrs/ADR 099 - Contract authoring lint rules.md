@@ -127,4 +127,3 @@ Teams can wire this into Husky or lefthook
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 096 — TS-authored contract parity & purity rules
 - ADR 097 — Tooling runs on canonical JSON only
-- ADR 098 — Runtime accepts contract object or JSON

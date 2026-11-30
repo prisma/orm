@@ -141,7 +141,7 @@ Define an optional sidecar JSON manifest that lanes may emit when they generate 
 
 - No raw argument values or PII appear in the manifest
 - Types and refs are structural and safe for CI
-- Follow ADR 024 redaction rules for any optional fields that could expose sensitive info
+- Redact any optional fields that could expose sensitive info
 
 ## Alternatives considered
 
@@ -177,5 +177,4 @@ Define an optional sidecar JSON manifest that lanes may emit when they generate 
 - ADR 012 — Raw SQL escape hatch with required annotations
 - ADR 013 — Lane-agnostic Plan identity and hashing
 - ADR 019 — TypedSQL as a separate CLI that emits Plan factories
-- ADR 024 — Telemetry schema and privacy
 - ADR 047 — Diagnostics artifacts and formats

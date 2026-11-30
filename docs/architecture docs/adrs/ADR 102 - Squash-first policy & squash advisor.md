@@ -27,10 +27,7 @@ Migration histories tend to accumulate branches and long paths, increasing pathf
 
 Adopt a squash-first default posture with a Squash Advisor implemented on the Advisors framework (ADR 101)
 
-**Relationship to ADR 028:**
-- ADR 028 defines the migration structure (file model, schemas, on-disk formats) and available operations (squash, rebase, prune)
-- This ADR defines the policy layer: when, why, and how teams should use those operations
-- Together, these ADRs implement graph hygiene as composable primitives (structure + policy)
+This ADR defines a policy layer over squash and baseline operations, which are not built.
 
 ### Policy defaults
 
@@ -49,7 +46,7 @@ Teams can tune or disable these defaults
 
 ### Suggested actions
 
-- `migrate baseline create` invokes the baseline creation mechanics defined in ADR 028. The advisor recommends when to run this command based on policy thresholds (age, edge count, etc.)
+- `migrate baseline create` invokes the baseline creation mechanics, which are not built. The advisor recommends when to run this command based on policy thresholds (age, edge count, etc.)
 - In PPg, a "Generate baseline PR" action opens a PR with the proposed baseline and a summary of migrations to be collapsed
 
 ### Safety rules
@@ -58,7 +55,7 @@ Teams can tune or disable these defaults
 - The runner treats a baseline migration as a no-op on databases that already have a contract marker
 - CI in enforce mode can block merges when thresholds are exceeded without an accompanying baseline PR
 
-Technical enforcement of these rules is handled in ADR 028 (contract marker checks, baseline application logic).
+Technical enforcement of these rules (contract marker checks, baseline application logic) is not built.
 
 ## Configuration
 
@@ -82,12 +79,6 @@ Technical enforcement of these rules is handled in ADR 028 (contract marker chec
 
 - Teams that prefer long histories can set `advisors.mode: "off"` and optionally adopt a committed graph index
 - Exempt labels may suppress suggestions for specific branches or edges
-
-## Relationship to ADR 028
-
-- **ADR 028** defines: migration structure, file formats, and available operations (squash, rebase, prune)
-- **This ADR** defines: the policy layer that recommends when and how to use those operations
-- **Together**: they form a complete graph hygiene system where 028 provides mechanisms and 102 provides policy
 
 ## Consequences
 
@@ -130,6 +121,4 @@ Technical enforcement of these rules is handled in ADR 028 (contract marker chec
 ## References
 
 - ADR 101 — Advisors framework
-- ADR 028 — Migration ledger & squash semantics
 - ADR 039 — Migration graph path resolution & integrity
-- ADR 051 — PPg preflight-as-a-service contract

@@ -122,7 +122,7 @@ export interface TaskResult {
 ## Transactions
 
 - If `requiresTx: true`, the runner encloses `handler.run` in a single transaction when the adapter supports transactional DDL
-- If the adapter lacks full transactional DDL, the runner follows ADR 037 for compensation steps and surfaces partial-apply risk in logs and ledger
+- If the adapter lacks full transactional DDL, the runner surfaces partial-apply risk in logs and ledger
 
 ## Idempotency and retries
 
@@ -133,19 +133,19 @@ export interface TaskResult {
 ## Logging and audit
 
 - `ctx.log.event({ level, code, message, fields })` produces structured events linked to migration edge, task name, attempt
-- Logs are written to the migration ledger and forwarded to telemetry respecting ADR 024 redaction rules
+- Logs are written to the migration ledger and forwarded to telemetry
 - The final `TaskResult` is stored with checksum and size limits to prevent PII leakage
 
 ## Pre and post checks
 
-- Tasks leverage per-family pre/post checks declaratively ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md), [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md))
+- Tasks leverage per-family pre/post checks declaratively ([Migration System](../subsystems/7.%20Migration%20System.md), [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md))
 - **Pre**: assert preconditions before any work
 - **Post**: assert invariants after successful completion
 - The runner blocks execution if pre-checks fail and marks the edge as not applicable
 
 ## Error handling
 
-- Task exceptions are captured into a `RuntimeError` per ADR 027 with stable codes
+- Task exceptions are captured into a structured error per ADR 239
 - Policy maps specific codes to retry, skip, or block behavior
 - Partial successes emit warnings and are treated as failures unless policy allows degradation
 
@@ -190,10 +190,6 @@ Organization and project policies can set:
 
 ## References
 
-- ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 043 — Advisory lock domain & key strategy
-- ADR 028 — Migration structure & operations
 - ADR 188 — MongoDB migration operation model
-- ADR 024 — Telemetry schema & privacy
-- ADR 028 — Migration structure & operations
