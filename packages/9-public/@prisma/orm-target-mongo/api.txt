@@ -193,6 +193,7 @@
 (not exported) type StoredValue = boolean | number | string
 ./adapter/control: class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'>
 ./adapter/control: class MongoControlAdapterImpl, constructor(codecs?: MongoCodecRegistry)
+./adapter/control: class MongoControlAdapterImpl, readonly required property configLocation = "the application space's marker in _prisma_migrations"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property familyId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property markerLocation = "_prisma_migrations"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
@@ -201,6 +202,7 @@
 ./adapter/control: class MongoControlAdapterImpl, required method initMarker(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: MarkerDestination): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
 ./adapter/control: class MongoControlAdapterImpl, required method readAllMarkers(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter/control: class MongoControlAdapterImpl, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class MongoControlAdapterImpl, required method readLedger(driver: ControlDriverInstance<'mongo', 'mongo'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readMarker(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractMarkerRecord | null>
 ./adapter/control: class MongoControlAdapterImpl, required method updateMarker(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expectedFrom: string, destination: MarkerDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>

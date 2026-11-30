@@ -784,6 +784,7 @@
 ./adapter/column-types: function rawColumn(definition: SqlExpression): ColumnTypeDescriptor<typeof SQL_RAW_CODEC_ID> & { readonly typeParams: { readonly sql: string; }; }
 ./adapter/control: class SqliteControlAdapter implements SqlControlAdapter<'sqlite'>
 ./adapter/control: class SqliteControlAdapter, constructor(codecRegistry: SqliteCodecRegistry, declaredDataTypes: readonly DataType[])
+./adapter/control: class SqliteControlAdapter, readonly required property configLocation = "the application space's marker in _prisma_marker"
 ./adapter/control: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class SqliteControlAdapter, readonly required property markerLocation = "_prisma_marker"
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
@@ -796,9 +797,11 @@
 ./adapter/control: class SqliteControlAdapter, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<unknown>): LoweredStatement
 ./adapter/control: class SqliteControlAdapter, required method lowerToExecuteRequest(ast: AnyQueryAst | SqliteDdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
 ./adapter/control: class SqliteControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<'sqlite'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter/control: class SqliteControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'sqlite'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class SqliteControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'sqlite'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class SqliteControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractMarkerRecord | null>
 ./adapter/control: class SqliteControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<MarkerReadResult>
+./adapter/control: class SqliteControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'sqlite'>, policies: DatabasePolicies): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./adapter/control: class SqliteControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
 ./adapter/control: class SqliteControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'sqlite'>, fn: () => Promise<T>): Promise<T>
@@ -820,6 +823,7 @@
 ./adapter/types: type SqliteLoweredStatement = LoweredStatement
 ./adapter: class SqliteControlAdapter implements SqlControlAdapter<'sqlite'>
 ./adapter: class SqliteControlAdapter, constructor(codecRegistry: SqliteCodecRegistry, declaredDataTypes: readonly DataType[])
+./adapter: class SqliteControlAdapter, readonly required property configLocation = "the application space's marker in _prisma_marker"
 ./adapter: class SqliteControlAdapter, readonly required property familyId: "sql"
 ./adapter: class SqliteControlAdapter, readonly required property markerLocation = "_prisma_marker"
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"
@@ -832,9 +836,11 @@
 ./adapter: class SqliteControlAdapter, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<unknown>): LoweredStatement
 ./adapter: class SqliteControlAdapter, required method lowerToExecuteRequest(ast: AnyQueryAst | SqliteDdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
 ./adapter: class SqliteControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<'sqlite'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter: class SqliteControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'sqlite'>): Promise<DatabaseConfigRecord>
 ./adapter: class SqliteControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'sqlite'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter: class SqliteControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractMarkerRecord | null>
 ./adapter: class SqliteControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<MarkerReadResult>
+./adapter: class SqliteControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'sqlite'>, policies: DatabasePolicies): Promise<void>
 ./adapter: class SqliteControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./adapter: class SqliteControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
 ./adapter: class SqliteControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'sqlite'>, fn: () => Promise<T>): Promise<T>

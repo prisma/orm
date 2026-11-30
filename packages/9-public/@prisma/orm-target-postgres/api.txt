@@ -594,6 +594,7 @@
 ./adapter/column-types: function varcharColumn<const Length extends number>(length: Length): ColumnTypeDescriptor<typeof SQL_VARCHAR_CODEC_ID> & { readonly typeParams: { readonly length: Length; }; }
 ./adapter/control: class PostgresControlAdapter implements SqlControlAdapter<'postgres'>
 ./adapter/control: class PostgresControlAdapter, constructor(codecRegistry: PostgresCodecRegistry, dataTypeLookup: DataTypeLookup, declaredDataTypes: readonly DataType[])
+./adapter/control: class PostgresControlAdapter, readonly required property configLocation: string
 ./adapter/control: class PostgresControlAdapter, readonly required property familyId: "sql"
 ./adapter/control: class PostgresControlAdapter, readonly required property markerLocation: string
 ./adapter/control: class PostgresControlAdapter, readonly required property targetId: "postgres"
@@ -606,10 +607,11 @@
 ./adapter/control: class PostgresControlAdapter, required method lower(ast: AnyQueryAst | PostgresDdlNode, context: LowererContext<unknown>): LoweredStatement
 ./adapter/control: class PostgresControlAdapter, required method lowerToExecuteRequest(ast: AnyQueryAst | PostgresDdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
 ./adapter/control: class PostgresControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<'postgres'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter/control: class PostgresControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'postgres'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class PostgresControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'postgres'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class PostgresControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractMarkerRecord | null>
 ./adapter/control: class PostgresControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<MarkerReadResult>
-./adapter/control: class PostgresControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<MarkerReadResult>
+./adapter/control: class PostgresControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'postgres'>, policies: DatabasePolicies): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
 ./adapter/control: class PostgresControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'postgres'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
 ./adapter/control: class PostgresControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'postgres'>, fn: () => Promise<T>): Promise<T>

@@ -1,0 +1,60 @@
+---
+changes:
+  - id: read-the-database-config
+    summary: |
+      A family's control instance has two new required members, `readDatabaseConfig` and `configLocation`, and so do the SQL family's control adapter (`SqlControlAdapter`, which also gains the required `recordDatabasePolicies`), the MongoDB family's control adapter (`MongoControlAdapter`) and the MongoDB runner's `MarkerOperations`. The database's policies are read from what `readDatabaseConfig` returns, never from a marker's `meta.policies`.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\b(ControlFamilyInstance|SqlControlAdapter|MongoControlAdapter|MarkerOperations|SqlControlFamilyInstance|MongoControlFamilyInstance)\b'
+  - id: policy-helpers-renamed
+    summary: |
+      `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison` are renamed `compareDatabasePolicies` and `DatabasePoliciesComparison`, `databasePoliciesOf` takes the database's config (`DatabaseConfigRecord`) in place of a marker, and `errorMarkerPoliciesCorrupt` is replaced by `errorPoliciesCorrupt`, whose code is `CONTRACT.POLICIES_CORRUPT`; a role that may not read the policies gets the new `CONTRACT.POLICIES_READ_FAILED`.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts}"
+      matches:
+        - '\b(compareMarkerDatabasePolicies|MarkerDatabasePoliciesComparison|databasePoliciesOf|errorMarkerPoliciesCorrupt)\b'
+        - 'CONTRACT\.MARKER_ROW_CORRUPT'
+---
+
+# Commands read the database's policies as its config
+
+A database records two policies, its change policy and its data protection policy, for the whole database. On PostgreSQL they are the one row of `prisma.config`; on SQLite, MySQL, MariaDB and MongoDB they are still under `meta.policies` in the application space's marker. Until this release, the framework read them from the application space's marker, and the PostgreSQL adapter presented `prisma.config` as that marker's `meta.policies`. Now a family reads them as the database's config, one record for the whole database, and a marker read carries no policies on PostgreSQL.
+
+## `read-the-database-config`
+
+These changes reach code that implements a family, a target's control adapter or a migration runner outside Prisma, from `@prisma/orm-framework/components/control`, `@prisma/orm-family-sql/family/control-adapter`, `@prisma/orm-family-mongo/family/control-adapter` and the paths that re-export them. Code that only calls a family or a control client is not affected, apart from `ControlClient`, which gains `readDatabaseConfig()`.
+
+- **`ControlFamilyInstance`** gains `readDatabaseConfig({ driver })`, which returns a `DatabaseConfigRecord`, `{ policies }`, where `policies` is the value the database records, unparsed, or `undefined` when it records none; and `configLocation`, a string that names where the database records it, for messages, as `markerLocation` names where it keeps the markers. A family that delegates to its control adapter, as the SQL and MongoDB families do, reads both from the adapter:
+
+  ```ts
+  get configLocation(): string {
+    return getControlAdapter().configLocation;
+  },
+  async readDatabaseConfig({ driver }) {
+    return getControlAdapter().readDatabaseConfig(driver);
+  },
+  ```
+
+- **`SqlControlAdapter`** gains `configLocation`, `readDatabaseConfig(driver)` and `recordDatabasePolicies(driver, policies)`. A target that keeps the policies in the application space's marker, as the built-in SQLite and MySQL adapters do, builds the record from that marker, names it in `configLocation`, and sets them there, keeping the rest of its `meta` and leaving its signature as it is:
+
+  ```ts
+  readonly configLocation = `the application space's marker in ${MARKER_TABLE}`;
+
+  async readDatabaseConfig(driver) {
+    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
+  }
+  ```
+
+  `recordDatabasePolicies` refuses when the database has no application marker. A runner whose run changes only the policies calls it through the family (`SqlControlFamilyInstance.recordDatabasePolicies({ driver, policies })`) and signs nothing, as the built-in runners do.
+
+- **`MongoControlAdapter`** gains `configLocation` and `readDatabaseConfig(driver)`, and the runner's **`MarkerOperations`** gains `configLocation` and `readDatabaseConfig()`. Build them the same way, from the application space's marker.
+
+- A runner's check of the policies under its lock reads `readDatabaseConfig` and compares with `compareDatabasePolicies`. The SQL family's `checkDatabasePoliciesHeld` does this for you.
+
+## `policy-helpers-renamed`
+
+- Rename `compareMarkerDatabasePolicies` to `compareDatabasePolicies`, and `MarkerDatabasePoliciesComparison` to `DatabasePoliciesComparison`. Both now take the database's config in place of a marker: pass what `readDatabaseConfig` returns. Code that holds a marker of a target that keeps the policies there passes `{ policies: marker.meta[DATABASE_POLICIES_META_KEY] }`.
+- `databasePoliciesOf(config)` takes the same record. Its reason for policies that are not valid no longer names `meta.policies`.
+- Replace `errorMarkerPoliciesCorrupt({ why, space, markerLocation })` with `errorPoliciesCorrupt({ why, configLocation })`, from `@prisma/orm-framework/errors/execution`. Its code is `CONTRACT.POLICIES_CORRUPT`, not `CONTRACT.MARKER_ROW_CORRUPT`, and its payload is `{ configLocation }`. A target that reads the policies from a store of its own reports a read it cannot make with `errorPoliciesReadFailed({ why, configLocation, cause })`, code `CONTRACT.POLICIES_READ_FAILED`. Tests that expected `CONTRACT.MARKER_ROW_CORRUPT` for policies that are not valid expect `CONTRACT.POLICIES_CORRUPT`; `CONTRACT.MARKER_ROW_CORRUPT` still means a marker row that cannot be decoded.

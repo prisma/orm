@@ -5,8 +5,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9dc0aca738d7dc1a",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "fingerprint": "042b6d5135e6a0d2",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker."
   },
   {
     "path": "./adapter",
@@ -14,8 +14,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9dc0aca738d7dc1a",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "fingerprint": "042b6d5135e6a0d2",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker."
   },
   {
     "path": "./adapter",
@@ -86,8 +86,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9dc0aca738d7dc1a",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "fingerprint": "042b6d5135e6a0d2",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker."
   },
   {
     "path": "./adapter/control",
@@ -95,8 +95,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9dc0aca738d7dc1a",
-    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234)."
+    "fingerprint": "042b6d5135e6a0d2",
+    "reason": "The shared SQL-family type for a marker read gained the kind `earlier-release`, which only PostgreSQL returns today (prisma/orm#31234). The class gains `configLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, which read and write the database's policies in the application space's marker."
   },
   {
     "path": "./adapter/adapter",

@@ -313,5 +313,23 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f5cb1b39f24e7650",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./target",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c2359c379e4a57c5",
+    "reason": "Its `MarkerOperations` gain the required `configLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c2359c379e4a57c5",
+    "reason": "Its `MarkerOperations` gain the required `configLocation` and `readDatabaseConfig`, through which the runner checks the database's policies under its lock."
   }
 ]
