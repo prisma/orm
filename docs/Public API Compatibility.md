@@ -173,21 +173,22 @@ An exported type that lists the values of something is a set of values: a union 
 
 Which way the values flow decides the kind. A set users receive from us and may switch over is open or closed: error and refusal codes are open, and so is any set an extension can add to.
 
-A set that flows both ways, written by a target, an extension or the application and received by someone outside our packages who may switch over it, is open. The writer loses the compiler's check of its spelling; that is the accepted cost, and we do not export a second, closed type for the writer.
+A set that flows both ways, written by a target, an extension or the application and received by someone outside our packages who may switch over it, is open. The writer loses the compiler's check of its spelling; that is the accepted cost, and we do not export a second, closed type for the writer. A set that the implementer of one of our interfaces returns and that only our own code reads, such as the cause an implementation of `explainMismatch()` gives, is an input for that implementer.
 
 A set users receive is closed, not open, when one of these holds:
 
-- It is complete by construction: no value can be added without changing what the set describes, such as the ways a to-one relation's nullability can contradict itself.
-- It is read from a stored format, such as a migration's change strategy: the format is versioned, and a new value is a new format version.
-- It must match the command-line tool's protocol, such as an error's severity: the protocol's types are closed, and a new value changes both sides.
-- Its values are fixed outside the release, or a new value is our own change that every reader must handle, made only in a major.
+- It is complete by its nature: no value can be added without changing what the set describes, such as the two answers to a yes-or-no question or the ways a to-one relation's nullability can contradict itself.
+- Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
+- Its values are fixed outside the release, such as SQL's sort directions, or a new value would break code users write against it today, such as a visitor with one required method per kind.
+
+A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
 
 The catch-all member of an open set:
 
 - A union of strings gets `(string & {})`, which keeps the named values in editor completion.
 - A union of codes under a prefix gets a template with an unbounded placeholder, such as `` (`MIGRATION.${string}` & {}) ``.
 - A union of numbers gets `(number & {})`.
-- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working.
+- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working. Where a second property tells the members of one `kind` apart, such as a migration statement's `entity`, each such `kind` also gets a member whose second property is `'%future added value'`.
 
 Limits of the object sentinel:
 

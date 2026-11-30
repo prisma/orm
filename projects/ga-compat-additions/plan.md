@@ -20,10 +20,15 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - List every exported union of literals, and every exported union of objects told apart by `kind`, from the `api.txt` listings under `packages/9-public/@prisma/*/`. About 120 lines match today; many name the same type through two entrypoints.
 - Skip types that project 3 (reducing exports, prisma/orm#31241 and its successors) makes private. Agree the order with that session before editing a type it is changing.
 - Add `(string & {})` to each open union of strings. For a union of objects, decide per type how its catch-all member looks without spoiling narrowing on `kind`, and record the choice.
-- List closed sets, with reasons, in a file the check reads. Expected closed sets: maturity levels, `CodecTrait` (ADR 214 relies on it staying closed), the SQL aggregate alphabet `AggregateFn` (ADR 020).
+- List closed sets, with reasons, in a file the check reads. A set stays closed only when it is complete by its nature or another tool's protocol fixes it; one whose growth is up to us, a stored format's included, is open (ADR 341). Expected closed sets: maturity levels, the SQL aggregate alphabet `AggregateFn` (ADR 020).
 - Add a check, run in CI beside the API check, that fails on an exported set that is neither open nor listed closed. Its test plants an unmarked set and sees it fail.
 - Record the type changes in each package's `api-breaks.json`.
 - Before the cut of 8.0, `packages/9-public/value-sets.json` has no entry with status `pending`. This is item 22 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
+
+### 1b. Sets in the framework domain
+
+- This slice changes types in the framework domain (`packages/1-framework`), which the project's rules otherwise keep unchanged. We agreed to it in the design discussion on 2026-11-29, because the policy holds only when the framework's own exported sets are declared too: an error code or a migration statement the framework exports reaches users as much as a target's does.
+- The change is limited to declaring the framework's own sets and giving its own code default branches. Code is not moved into the framework to share it between families; each family handles a kind it cannot meet itself.
 
 ### 1c. Sets on types that are not exported
 
