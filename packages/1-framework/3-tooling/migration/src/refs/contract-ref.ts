@@ -39,8 +39,10 @@ type MigrationLookup =
   | { readonly edge: MigrationEdge }
   | { readonly edge: undefined; readonly pathReason?: string };
 
+const DIRECTORY_SHORTHANDS = ['.', '..'];
+
 function findMigrationEdge(dirNameOrPath: string, ctx: RefResolutionContext): MigrationLookup {
-  if (!looksLikePath(dirNameOrPath)) {
+  if (!looksLikePath(dirNameOrPath) && !DIRECTORY_SHORTHANDS.includes(dirNameOrPath)) {
     return { edge: findEdgeByDirName(ctx.graph, dirNameOrPath) };
   }
   const resolution = ctx.migrationDirResolution;

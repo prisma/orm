@@ -95,6 +95,7 @@ describe('migration plan --from a ref whose contract no migration records', () =
       space: space({ refs: { staging: { hash: UNRECORDED, invariants: [] } } }),
       migrationDirResolution: MIGRATION_DIR_RESOLUTION,
     });
+    expect(resolved).toMatchObject({ ok: false });
     expect(!resolved.ok && resolved.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.HASH_NOT_IN_GRAPH',
       meta: { resolvedHash: UNRECORDED },

@@ -380,7 +380,34 @@ describe('parseContractRef', () => {
 
     it('gives no path reason for an input that does not look like a path', () => {
       const result = parseContractRef('unknown', { ...createContext(), migrationDirResolution });
-      expect(result.ok || result.failure).not.toHaveProperty('reason');
+      expect(result).toMatchObject({ ok: false, failure: { kind: 'not-found', input: 'unknown' } });
+      expect(!result.ok && result.failure).not.toHaveProperty('reason');
+    });
+
+    it.each([
+      { input: '.', cwd: '/project/migrations/app/20260102-add-posts', hash: HASH_B },
+      { input: '.^', cwd: '/project/migrations/app/20260102-add-posts', hash: HASH_A },
+      { input: '..', cwd: '/project/migrations/app/20260102-add-posts/notes', hash: HASH_B },
+      { input: '..^', cwd: '/project/migrations/app/20260102-add-posts/notes', hash: HASH_A },
+    ])('resolves $input from $cwd as a path', ({ input, cwd, hash }) => {
+      const result = parseContractRef(input, {
+        ...createContext(),
+        migrationDirResolution: { ...migrationDirResolution, cwd },
+      });
+      expect(result).toMatchObject({ ok: true, value: { hash } });
+    });
+
+    it('refuses . from the project root with the path reason', () => {
+      const result = parseContractRef('.', { ...createContext(), migrationDirResolution });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: {
+          kind: 'not-found',
+          input: '.',
+          reason:
+            '"." resolves to /project, which is not directly inside /project/migrations/app, the directory a path must name a migration directory in.',
+        },
+      });
     });
 
     it('reports ambiguity when a path is also a ref name', () => {
