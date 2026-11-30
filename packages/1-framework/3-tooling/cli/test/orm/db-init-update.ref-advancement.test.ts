@@ -391,7 +391,7 @@ describe.each([
           nextActions: [
             {
               kind: 'run-command',
-              label: 'Write ref "db" and its snapshot once the directory is writable',
+              label: `Once the directory is writable, run db ${command} again: it applies nothing unless the contract changed since, and writes ref "db"`,
               command: `prisma-test db ${command} --advance-ref db`,
             },
           ],
@@ -420,7 +420,7 @@ describe.each([
           code: 'MIGRATION.REF_NOT_WRITTEN',
           nextActions: [
             {
-              label: 'Write ref "db" once the directory is writable',
+              label: `Once the directory is writable, run db ${command} again: it applies nothing unless the contract changed since, and writes ref "db"`,
               command: `prisma-test db ${command} --advance-ref db`,
             },
           ],

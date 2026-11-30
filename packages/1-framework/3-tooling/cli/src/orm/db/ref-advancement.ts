@@ -278,6 +278,10 @@ function refNotWrittenDiagnostic(inputs: {
 }): Diagnostic {
   const { ref, failure, rerun } = inputs;
   const advisesRerun = !(failure.failedAt === 'pointer' && inputs.refSetAccepts);
+  const rerunLabel = (migrateLabel: string) =>
+    inputs.command === 'db migrate'
+      ? migrateLabel
+      : `Once the directory is writable, run ${inputs.command} again: it applies nothing unless the contract changed since, and writes ref "${ref.name}"`;
   const rerunNote =
     advisesRerun && inputs.command !== 'db migrate'
       ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since`
@@ -288,9 +292,12 @@ function refNotWrittenDiagnostic(inputs: {
           `Point ref "${ref.name}" at the contract the database is at`,
           cliCommand(inputs.invocation, 'migration ref set', [shellQuoted(ref.name), ref.hash]),
         )
-      : runCommandAction(`Write ref "${ref.name}" once the directory is writable`, rerun),
+      : runCommandAction(
+          rerunLabel(`Write ref "${ref.name}" once the directory is writable`),
+          rerun,
+        ),
     snapshot: runCommandAction(
-      `Write ref "${ref.name}" and its snapshot once the directory is writable`,
+      rerunLabel(`Write ref "${ref.name}" and its snapshot once the directory is writable`),
       rerun,
     ),
     'store-check': chooseAction(

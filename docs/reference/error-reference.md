@@ -2233,7 +2233,7 @@ The next action is the command the warning prints. It depends on the hash the da
 - Otherwise `migration ref set` would refuse, for lack of the snapshot or because it names only a migration's destination. The next action is then the run's command with `--advance-ref <name>` in place of its ref flags and without its statements (`--rename`, `--delete`, `--allow`), keeping `--to`, `--permit-policy-change`, `--config` and `--db`. It applies nothing if the contract has not changed since, and writes the snapshot and the ref.
 - When reading the store itself failed: repair that store entry, then run that command.
 
-Each runs once the directory is writable. Payload: `name`, `hash`, `reason`, and `causeCode`, the code of the error that stopped the write when it had one: a Prisma code such as `MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH`, or a system error code such as `EACCES`.
+Each runs once the directory is writable. On `db init` and `db update`, the re-run's label says so: `Once the directory is writable, run db update again: it applies nothing unless the contract changed since, and writes ref "db"`. Payload: `name`, `hash`, `reason`, and `causeCode`, the code of the error that stopped the write when it had one: a Prisma code such as `MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH`, or a system error code such as `EACCES`.
 
 ### MIGRATION.REF_SET_BUNDLE_NOT_FOUND
 
