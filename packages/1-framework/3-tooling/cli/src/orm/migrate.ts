@@ -636,7 +636,6 @@ export function createMigrateCommand(
           command: 'db migrate',
           changed: 'Migrations applied',
           invocation,
-          pointerWrittenBy: 'migration ref set',
           rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
         });
         const { advancedRef } = refAfterChange;

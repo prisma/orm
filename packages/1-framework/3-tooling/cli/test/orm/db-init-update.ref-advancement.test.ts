@@ -1,6 +1,10 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { chmod, mkdir, readFile } from 'node:fs/promises';
+import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
+import { computeMigrationHash } from '@internal/migration-tools/hash';
+import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
+import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { ok } from '@internal/utils/result';
 import type { StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
@@ -71,7 +75,12 @@ beforeEach(() => {
   writeProjectManifest(projectDir);
   writeFileSync(
     join(projectDir, 'contract.json'),
-    JSON.stringify({ formatVersion: 1, storage: { storageHash: MARKER_HASH } }),
+    JSON.stringify({
+      formatVersion: 1,
+      target: 'postgres',
+      targetFamily: 'sql',
+      storage: { storageHash: MARKER_HASH },
+    }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   mocks.connect.mockReset().mockResolvedValue(undefined);
@@ -92,7 +101,7 @@ function ormConfig(): Record<string, unknown> {
       familyId: 'sql',
       version: '1.0.0',
       emission: {},
-      create: () => ({}),
+      create: () => ({ deserializeContract: (json: unknown) => json }),
     },
     target: { ...DESCRIPTOR, kind: 'target', id: 'postgres', migrations: {} },
     adapter: { ...DESCRIPTOR, kind: 'adapter', id: 'pg' },
@@ -126,6 +135,43 @@ async function refHash(name: string): Promise<string | undefined> {
   const path = join(refsDir(), `${name}.json`);
   if (!existsSync(path)) return undefined;
   return (JSON.parse(await readFile(path, 'utf-8')) as { hash: string }).hash;
+}
+
+async function storeSnapshot(hash: string): Promise<void> {
+  await writeContractSnapshot(join(projectDir, 'migrations'), hash, {
+    contractJson: {
+      formatVersion: 1,
+      target: 'postgres',
+      targetFamily: 'sql',
+      storage: { storageHash: hash },
+    },
+    contractDts: RENDERED_CONTRACT_DTS,
+  });
+}
+
+/** A migration on disk from the empty contract to `to`, so `migration ref set` accepts `to`. */
+async function writeMigrationTo(to: string): Promise<void> {
+  const operation: MigrationPlanOperation = {
+    id: 'table.user',
+    label: 'Create user',
+    operationClass: 'additive',
+  };
+  const base: Omit<MigrationMetadata, 'migrationHash'> = {
+    from: null,
+    to,
+    providedInvariants: [],
+    createdAt: '2026-01-01T10:00:00.000Z',
+  };
+  await writeMigrationPackage(
+    join(
+      projectDir,
+      'migrations',
+      'app',
+      formatMigrationDirName(new Date('2026-01-01T10:00:00Z'), 'init'),
+    ),
+    { ...base, migrationHash: computeMigrationHash(base, [operation]) },
+    [operation],
+  );
 }
 
 /** Runs the first command the settled result's first diagnostic suggests, as printed. */
@@ -194,6 +240,29 @@ describe.each([
         },
       ],
     });
+  });
+
+  it('says in CI that it stored no snapshot, when the store lacks the contract', async () => {
+    const settled = await run(db, { CI: 'true' });
+
+    expect(envelopeOf(settled.json)).toMatchObject({
+      diagnostics: [
+        {
+          code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
+          why: expect.stringContaining(
+            `It also stored no snapshot of contract ${MARKER_HASH}, which a later db update with statements such as --rename needs.`,
+          ),
+        },
+      ],
+    });
+  });
+
+  it('says nothing about a snapshot in CI when the store already holds the contract', async () => {
+    await storeSnapshot(MARKER_HASH);
+
+    const settled = await run(db, { CI: 'true' });
+
+    expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('stored no snapshot');
   });
 
   it('writes no ref when a CI service variable is set without CI', async () => {
@@ -308,11 +377,8 @@ describe.each([
     expect(await refHash('db')).toBe(MARKER_HASH);
   });
 
-  it('suggests the same run again when only the ref file cannot be written, since the contract need not be in the migration graph', async () => {
-    await writeContractSnapshot(join(projectDir, 'migrations'), MARKER_HASH, {
-      contractJson: { formatVersion: 1, storage: { storageHash: MARKER_HASH } },
-      contractDts: RENDERED_CONTRACT_DTS,
-    });
+  it('suggests the same run again when only the ref file cannot be written and no migration ends at the contract', async () => {
+    await storeSnapshot(MARKER_HASH);
     await mkdir(refsDir(), { recursive: true });
     await chmod(refsDir(), 0o555);
 
@@ -337,6 +403,35 @@ describe.each([
     expect(await refHash('db')).toBe(MARKER_HASH);
   });
 
+  it('suggests migration ref set when only the ref file cannot be written and a migration ends at the contract, and that command works', async () => {
+    await writeMigrationTo(MARKER_HASH);
+    await storeSnapshot(MARKER_HASH);
+    await mkdir(refsDir(), { recursive: true });
+    await chmod(refsDir(), 0o555);
+
+    const settled = await run(db).finally(() => chmod(refsDir(), 0o755));
+
+    expect(settled.exitCode).toBe(0);
+    expect(envelopeOf(settled.json)).toMatchObject({
+      diagnostics: [
+        {
+          code: 'MIGRATION.REF_NOT_WRITTEN',
+          nextActions: [
+            {
+              label: 'Point ref "db" at the contract the database is at',
+              command: `prisma-test migration ref set db ${MARKER_HASH}`,
+            },
+          ],
+        },
+      ],
+    });
+    apply.mockClear();
+    const suggested = await runSuggestedCommand(settled.json);
+    expect(suggested.exitCode).toBe(0);
+    expect(apply).not.toHaveBeenCalled();
+    expect(await refHash('db')).toBe(MARKER_HASH);
+  });
+
   describe('--dry-run', () => {
     it('reports the ref an apply would advance, and writes nothing', async () => {
       const settled = await run([...db, '--dry-run']);
@@ -348,10 +443,38 @@ describe.each([
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
 
-    it('reports no ref in CI, and no notice, since nothing was applied', async () => {
+    it('reports no ref in CI, and says an apply would not advance one', async () => {
       const settled = await run([...db, '--dry-run'], { CI: 'true' });
 
       expect(settled.presented?.data).toMatchObject({ plannedAdvanceRef: null });
+      expect(envelopeOf(settled.json)).toMatchObject({
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
+            severity: 'info',
+            summary: 'Ref "db" would not be advanced: the CLI detected CI',
+            why: expect.stringContaining(
+              `An apply here would also store no snapshot of contract ${DEST_HASH}`,
+            ),
+            nextActions: [
+              { kind: 'user-choice' },
+              {
+                kind: 'user-choice',
+                label:
+                  'If this is your development machine and not CI: pass --advance-ref db to the apply to advance ref "db"',
+              },
+              { kind: 'user-choice' },
+            ],
+          },
+        ],
+      });
+      expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
+    });
+
+    it('says nothing about CI on a dry run with --no-advance-ref', async () => {
+      const settled = await run([...db, '--dry-run', '--no-advance-ref'], { CI: 'true' });
+
       expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
     });
 

@@ -544,7 +544,6 @@ export function createDbUpdateCommand(
             command: 'db update',
             changed: 'Database updated',
             invocation: cliInvocation(ctx, args.flags.db),
-            pointerWrittenBy: 'rerun',
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );

@@ -353,6 +353,72 @@ describe('db update --to bundle resolution', () => {
     ]);
   });
 
+  it('prints a ref write it could not finish as the same run with --to, --permit-policy-change and --db, without the statements', async () => {
+    const { cwd } = await setupFixture();
+    await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'production', {
+      hash: HASH_B,
+      invariants: [],
+      policies: { change: ['migrate'] },
+    });
+    const unstoredHash = 'c'.repeat(64);
+    mocks.dbUpdate.mockResolvedValue(
+      ok({
+        ok: true,
+        mode: 'apply',
+        plan: { operations: [ADDITIVE_OP] },
+        destination: { storageHash: HASH_B },
+        execution: { operationsPlanned: 1, operationsExecuted: 1 },
+        marker: { storageHash: unstoredHash },
+        appliedStatements: [],
+        dataLoss: [],
+        accessChanges: [],
+        temporaryValues: [],
+        summary: 'Database updated',
+      }),
+    );
+
+    const run = await harness(cwd).run(
+      [
+        'db',
+        'update',
+        '--to',
+        'production',
+        '--permit-policy-change',
+        '--db',
+        'postgres://user:secret@localhost:5432/other',
+        '--advance-ref',
+        'staging',
+        '--rename',
+        'Profile:User',
+        '--json',
+      ],
+      { cwd },
+    );
+
+    expect(run.exitCode).toBe(0);
+    const envelope = run.json.at(-1);
+    expect(envelope).toMatchObject({
+      kind: 'result',
+      envelope: {
+        ok: true,
+        diagnostics: [
+          {
+            code: 'MIGRATION.REF_NOT_WRITTEN',
+            nextActions: [
+              {
+                kind: 'run-command',
+                command: expect.stringMatching(
+                  /^prisma-test db update --to production --advance-ref staging --permit-policy-change --db \S+$/,
+                ),
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(envelope)).not.toContain('--rename');
+  });
+
   it('hands the client the emitted contract hash, not the hash of the contract --to names', async () => {
     const { cwd } = await setupFixture();
     await writeRef(join(cwd, 'migrations', 'app', 'refs'), 'production', {

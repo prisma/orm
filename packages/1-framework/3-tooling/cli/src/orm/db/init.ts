@@ -249,7 +249,6 @@ export function createDbInitCommand(
             command: 'db init',
             changed: 'Database initialized',
             invocation: cliInvocation(ctx, args.flags.db),
-            pointerWrittenBy: 'rerun',
             rerunAdvancing: (name) => rerunWith({ advanceRef: name }),
           },
         );

@@ -47,6 +47,7 @@ import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
+import { DEFAULT_ADVANCE_REF } from './ref-advancement';
 import {
   databaseRefusedWhy,
   driftIssues,
@@ -75,7 +76,6 @@ const FINDINGS_EXIT_CODE = 4;
  * normally done against the real database via `--db`. Only `--no-advance-ref`
  * suppresses it.
  */
-const DEFAULT_ADVANCE_REF = 'db';
 
 /** What advice prints where the user names the directory of the last migration the database applied. */
 const MIGRATION_DIRECTORY_PLACEHOLDER = '<migration directory>';

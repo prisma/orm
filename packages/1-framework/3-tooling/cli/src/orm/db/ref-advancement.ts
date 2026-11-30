@@ -1,7 +1,11 @@
+import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { hasContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName } from '@internal/migration-tools/errors';
+import { readMigrationsDir } from '@internal/migration-tools/io';
 import { validateRefName } from '@internal/migration-tools/refs';
+import { spaceMigrationDirectory } from '@internal/migration-tools/spaces';
 import { ifDefined } from '@internal/utils/defined';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { ok, type Result } from '@internal/utils/result';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import {
@@ -20,8 +24,11 @@ import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 /** The ref a run that changes the configured database advances by default. */
 export const DEFAULT_ADVANCE_REF = 'db';
 
-/** The commands that change the database and then advance a ref, as the user types them. */
-export type RefAdvancingCommand = 'db init' | 'db update' | 'db migrate';
+/**
+ * The commands that advance refs by the rule in this module, as the user types them. `db sign`
+ * advances refs too, by its own rule: it ignores `--db` and CI, and a ref it cannot write fails it.
+ */
+export type ConfigRefRuleCommand = 'db init' | 'db update' | 'db migrate';
 
 export interface RefAdvancementFlags {
   readonly advanceRef: string | undefined;
@@ -136,17 +143,10 @@ export async function advanceRefAfterChange(args: {
   readonly refsDir: string;
   readonly migrationsDir: string;
   readonly writePointer: RefPointerWriter;
-  readonly command: RefAdvancingCommand;
+  readonly command: ConfigRefRuleCommand;
   /** What the run did to the database, as the warning's summary opens: "Migrations applied". */
   readonly changed: string;
   readonly invocation: CliInvocation;
-  /**
-   * What writes a ref whose snapshot is stored but whose file could not be written. `migration ref
-   * set` names only a contract in the migration graph, which a `db migrate` target always is; a
-   * `db init` or `db update` target need not be, so they advise the same run again, which changes
-   * nothing in the database and writes the ref.
-   */
-  readonly pointerWrittenBy: 'migration ref set' | 'rerun';
   /** The flags of the same run with `--advance-ref <name>` in place of the ref flags it was given. */
   readonly rerunAdvancing: (name: string) => readonly string[];
 }): Promise<RefAfterChange> {
@@ -173,7 +173,9 @@ export async function advanceRefAfterChange(args: {
           failure: written.failure,
           changed: args.changed,
           invocation: args.invocation,
-          pointerWrittenBy: args.pointerWrittenBy,
+          refSetAccepts:
+            written.failure.failedAt === 'pointer' &&
+            (await isMigrationDestination(args.migrationsDir, ref.hash)),
           rerun: cliCommand(args.invocation, args.command, rerunAdvancing(ref.name)),
         }),
       ],
@@ -183,14 +185,36 @@ export async function advanceRefAfterChange(args: {
     return {
       advancedRef: null,
       diagnostics: [
-        refNotAdvancedInCIDiagnostic(
-          args.command,
-          cliCommand(args.invocation, args.command, rerunAdvancing(DEFAULT_ADVANCE_REF)),
-        ),
+        refNotAdvancedInCIDiagnostic({
+          command: args.command,
+          hash: args.hash,
+          snapshotStored: await hasContractSnapshot(args.migrationsDir, args.hash),
+          rerun: cliCommand(args.invocation, args.command, rerunAdvancing(DEFAULT_ADVANCE_REF)),
+        }),
       ],
     };
   }
   return { advancedRef: null, diagnostics: [] };
+}
+
+/**
+ * Whether `migration ref set` can point a ref at `hash`: it names only the destination of a
+ * migration on disk whose snapshot is stored. A migrations directory that cannot be read counts
+ * as no.
+ */
+async function isMigrationDestination(migrationsDir: string, hash: string): Promise<boolean> {
+  try {
+    const { packages } = await readMigrationsDir(
+      spaceMigrationDirectory(migrationsDir, APP_SPACE_ID),
+      { migrationsDir },
+    );
+    return packages.some((migration) => migration.metadata.to === hash);
+  } catch (error) {
+    if (isInvariantError(error)) {
+      throw error;
+    }
+    return false;
+  }
 }
 
 export interface PlanOrApplyRefFields extends RefAfterChange {
@@ -210,13 +234,23 @@ export async function planOrApplyRefFields(
   change: Omit<Parameters<typeof advanceRefAfterChange>[0], 'hash'>,
 ): Promise<PlanOrApplyRefFields> {
   if (run.mode === 'plan') {
+    const inCI = change.decision.kind === 'none' && change.decision.reason === 'ci';
     return {
       advancedRef: null,
       plannedAdvanceRef:
         change.advancement === null
           ? null
           : { name: change.advancement.name, hash: run.destinationHash },
-      diagnostics: [],
+      diagnostics: inCI
+        ? [
+            refNotAdvancedInCIDiagnostic({
+              command: change.command,
+              hash: run.destinationHash,
+              snapshotStored: await hasContractSnapshot(change.migrationsDir, run.destinationHash),
+              rerun: undefined,
+            }),
+          ]
+        : [],
     };
   }
   const written = await advanceRefAfterChange({
@@ -227,26 +261,26 @@ export async function planOrApplyRefFields(
 }
 
 /**
- * The command that writes the ref later: the same command again with `--advance-ref`, which writes
- * the snapshot and the ref, or `migration ref set` when the snapshot is stored and it can.
+ * The command that writes the ref later: `migration ref set` when the snapshot is stored and that
+ * command accepts the hash, which needs no database; otherwise the same command again with
+ * `--advance-ref`, which changes nothing in the database and writes the snapshot and the ref.
  */
 function refNotWrittenDiagnostic(inputs: {
   readonly ref: { readonly name: string; readonly hash: string };
   readonly failure: RefWriteFailure;
   readonly changed: string;
   readonly invocation: CliInvocation;
-  readonly pointerWrittenBy: 'migration ref set' | 'rerun';
+  readonly refSetAccepts: boolean;
   readonly rerun: string;
 }): Diagnostic {
   const { ref, failure, rerun } = inputs;
   const nextAction = {
-    pointer:
-      inputs.pointerWrittenBy === 'migration ref set'
-        ? runCommandAction(
-            `Point ref "${ref.name}" at the contract the database is at`,
-            cliCommand(inputs.invocation, 'migration ref set', [shellQuoted(ref.name), ref.hash]),
-          )
-        : runCommandAction(`Write ref "${ref.name}" once the directory is writable`, rerun),
+    pointer: inputs.refSetAccepts
+      ? runCommandAction(
+          `Point ref "${ref.name}" at the contract the database is at`,
+          cliCommand(inputs.invocation, 'migration ref set', [shellQuoted(ref.name), ref.hash]),
+        )
+      : runCommandAction(`Write ref "${ref.name}" once the directory is writable`, rerun),
     snapshot: runCommandAction(
       `Write ref "${ref.name}" and its snapshot once the directory is writable`,
       rerun,
@@ -270,20 +304,41 @@ function refNotWrittenDiagnostic(inputs: {
   };
 }
 
-function refNotAdvancedInCIDiagnostic(command: RefAdvancingCommand, rerun: string): Diagnostic {
+/**
+ * The notice that CI detection alone kept `db` where it was. A preview (`rerun` undefined) says what
+ * an apply would do and offers no command. When the store lacks the contract's snapshot, it says
+ * the run stored none, since a later `db update` with statements reads it.
+ */
+function refNotAdvancedInCIDiagnostic(inputs: {
+  readonly command: ConfigRefRuleCommand;
+  readonly hash: string;
+  readonly snapshotStored: boolean;
+  readonly rerun: string | undefined;
+}): Diagnostic {
+  const { command, rerun } = inputs;
+  const preview = rerun === undefined;
+  const snapshotClause = inputs.snapshotStored
+    ? ''
+    : ` ${preview ? 'An apply here would also store' : 'It also stored'} no snapshot of contract ${inputs.hash}, which a later db update with statements such as --rename needs.`;
   return {
     code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
     severity: 'info',
-    summary: `Ref "${DEFAULT_ADVANCE_REF}" was not advanced: the CLI detected CI`,
-    why: `${command} advances the db ref only outside CI. Unless the CI variable is false, which turns detection off whatever else is set, the CLI detects CI when CI is set or when a variable that CI services set is present, such as BUILD_NUMBER, BUILD_ID or GITHUB_ACTIONS. In a pipeline this is expected, and --no-advance-ref silences this notice. If this is your development machine, a variable in your shell or in a .env file that prisma.config.ts loads turned advancement off.`,
+    summary: preview
+      ? `Ref "${DEFAULT_ADVANCE_REF}" would not be advanced: the CLI detected CI`
+      : `Ref "${DEFAULT_ADVANCE_REF}" was not advanced: the CLI detected CI`,
+    why: `${command} advances the db ref only outside CI.${snapshotClause} Unless the CI variable is false, which turns detection off whatever else is set, the CLI detects CI when CI is set or when a variable that CI services set is present, such as BUILD_NUMBER, BUILD_ID or GITHUB_ACTIONS. In a pipeline this is expected, and --no-advance-ref silences this notice. If this is your development machine, a variable in your shell or in a .env file that prisma.config.ts loads turned advancement off.`,
     nextActions: [
       chooseAction(
         'If this is your development machine and not CI: unset the variable that made the CLI detect CI, or set CI=false, so later runs advance the db ref',
       ),
-      runCommandAction(
-        `If this is your development machine and not CI: advance ref "${DEFAULT_ADVANCE_REF}" now`,
-        rerun,
-      ),
+      preview
+        ? chooseAction(
+            `If this is your development machine and not CI: pass --advance-ref ${DEFAULT_ADVANCE_REF} to the apply to advance ref "${DEFAULT_ADVANCE_REF}"`,
+          )
+        : runCommandAction(
+            `If this is your development machine and not CI: advance ref "${DEFAULT_ADVANCE_REF}" now`,
+            rerun,
+          ),
       chooseAction('In a pipeline: pass --no-advance-ref to silence this notice'),
     ],
   };

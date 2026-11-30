@@ -18,16 +18,19 @@ export interface ContractIR {
   readonly contractDts: string;
 }
 
+/** The ref fields of a run; the CLI commands no longer build them with this module, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export interface RefAdvancementFields {
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
   readonly plannedAdvanceRef: { readonly name: string; readonly hash: string } | null;
 }
 
+/** No ref advanced or planned; the CLI commands no longer decide with this module, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export const NO_REF_ADVANCEMENT: RefAdvancementFields = {
   advancedRef: null,
   plannedAdvanceRef: null,
 };
 
+/** The ref rule without CI detection or `--no-advance-ref`; the CLI commands no longer decide with it, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`. */
 export function computeRefAdvancementName(options: {
   readonly advanceRef?: string;
   readonly db?: string;
@@ -99,10 +102,7 @@ export async function executeRefAdvancement(
 }
 
 /**
- * Writes a ref after the database work, with the `ContractIR` that `preflightRefAdvancement`
- * produced before it, and returns a failed write as a failure. Plan mode reports the ref that an
- * apply would advance without writing. The CLI's `db init`, `db update` and `db migrate` do not
- * call it: they report a failed write as a warning.
+ * Writes a ref after the database work and returns a failed write as a failure; plan mode reports the ref an apply would advance. The CLI commands no longer decide with it, the rule lives in `refAdvancementDecision` in `orm/db/ref-advancement.ts`.
  */
 export async function buildRefAdvancementFields(options: {
   readonly name: string;

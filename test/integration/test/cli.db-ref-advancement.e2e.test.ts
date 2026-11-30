@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import type { StreamEvent } from '@prisma/cli-engine';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
@@ -48,8 +49,67 @@ function noRefFilesUnder(refsDir: string): boolean {
   return !entries.some((entry) => String(entry).endsWith('.json'));
 }
 
+/** The words of the first command the run's first diagnostic suggests, after `<bin> db <command>`. */
+function suggestedArgs(json: readonly StreamEvent[]): readonly string[] {
+  const terminal = json.at(-1);
+  if (terminal?.kind !== 'result' || !terminal.envelope.ok) {
+    throw new Error('the run did not complete');
+  }
+  const command = terminal.envelope.diagnostics?.[0]?.nextActions?.find(
+    (action) => action.kind === 'run-command',
+  )?.command;
+  if (command === undefined) throw new Error('no command to run');
+  return command.replaceAll("'", '').split(' ').slice(3);
+}
+
+function diagnosticCodes(json: readonly StreamEvent[]): readonly string[] {
+  const terminal = json.at(-1);
+  if (terminal?.kind !== 'result' || !terminal.envelope.ok) return [];
+  return (terminal.envelope.diagnostics ?? []).map((diagnostic) => diagnostic.code);
+}
+
+/** Runs `write` with the refs directory read-only, then makes it writable again. */
+async function withReadOnlyRefsDir<T>(refsDir: string, write: () => Promise<T>): Promise<T> {
+  mkdirSync(refsDir, { recursive: true });
+  chmodSync(refsDir, 0o555);
+  try {
+    return await write();
+  } finally {
+    chmodSync(refsDir, 0o755);
+  }
+}
+
 withTempDir(({ createTempDir }) => {
   describe('db init ref advancement (e2e)', () => {
+    it(
+      'warns when the ref cannot be written, and the command it prints applies nothing and writes the ref',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const { testSetup, configPath } = await setupDbInitFixture(
+            connectionString,
+            createTempDir,
+            fixtureSubdir,
+          );
+          const refsDir = appRefsDir(testSetup.testDir);
+
+          const run = await withReadOnlyRefsDir(refsDir, () =>
+            runDbInit(testSetup, ['--config', configPath, '--json']),
+          );
+
+          expect(run.exitCode).toBe(0);
+          expect(diagnosticCodes(run.json)).toEqual(['MIGRATION.REF_NOT_WRITTEN']);
+          expect(refFilesAbsent(refsDir, 'db')).toBe(true);
+
+          const again = await runDbInit(testSetup, [...suggestedArgs(run.json), '--json']);
+
+          expect(again.exitCode).toBe(0);
+          expect(again.document).toMatchObject({ execution: { operationsExecuted: 0 } });
+          expect(refFilesExist(refsDir, 'db')).toBe(true);
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
     it(
       'advances the implicit db ref on the default database',
       async () => {
@@ -305,6 +365,35 @@ withTempDir(({ createTempDir }) => {
   });
 
   describe('db update ref advancement (e2e)', () => {
+    it(
+      'warns when the ref cannot be written, and the command it prints applies nothing and writes the ref',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          const { testSetup, configPath } = await setupDbUpdateFixture(
+            connectionString,
+            createTempDir,
+            fixtureSubdir,
+          );
+          const refsDir = appRefsDir(testSetup.testDir);
+
+          const run = await withReadOnlyRefsDir(refsDir, () =>
+            runDbUpdate(testSetup, ['--config', configPath, '--json']),
+          );
+
+          expect(run.exitCode).toBe(0);
+          expect(diagnosticCodes(run.json)).toEqual(['MIGRATION.REF_NOT_WRITTEN']);
+          expect(refFilesAbsent(refsDir, 'db')).toBe(true);
+
+          const again = await runDbUpdate(testSetup, [...suggestedArgs(run.json), '--json']);
+
+          expect(again.exitCode).toBe(0);
+          expect(again.document).toMatchObject({ execution: { operationsExecuted: 0 } });
+          expect(refFilesExist(refsDir, 'db')).toBe(true);
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
     it(
       'does not advance any ref when the CI variable is set',
       async () => {

@@ -57,7 +57,7 @@ export interface TelemetryReportingOptions {
 }
 
 /**
- * Resolves the telemetry decision once per process and returns the hook to attach, or nothing at all when telemetry is off — a disabled run carries no hook. A run in CI, detected from `proc.env` by the CLI engine's `detectCI`, the decision commands read as `ctx.isCI`, carries none either. The first-run disclosure prints here, before the command runs, so the user learns what telemetry records before any output.
+ * Resolves the telemetry decision once per process and returns the hook to attach, or nothing at all when telemetry is off — a disabled run carries no hook. A run in CI carries none either: the CLI engine's `detectCI` reads `proc.env` when the CLI starts, by the rules commands read as `ctx.isCI`, but before `prisma.config.ts` loads any `.env`. The first-run disclosure prints here, before the command runs, so the user learns what telemetry records before any output.
  *
  * The event fires from `onSettled`, after settlement, so it carries the exit
  * code. A run killed before settlement, and a run that never reaches a mounted
@@ -99,7 +99,6 @@ export function resolveTelemetryHooks(
           exitCode: summary.exitCode,
           projectRoot: proc.cwd(),
           senderPath: options?.senderPath ?? senderPath(),
-          isCI: false,
           env: proc.env,
           userConfig: config,
         });
