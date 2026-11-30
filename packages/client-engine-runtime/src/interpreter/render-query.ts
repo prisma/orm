@@ -227,9 +227,9 @@ function* pairFragmentsWithParams<Types>(
         const value = params[index]
         const argType = argTypes?.[index]
         const values = Array.isArray(value) ? value : [value]
-        // A tuple is rendered as an `IN` list, where repeated values don't change the result but
-        // still cost a bind parameter each, e.g. the same foreign key of many parent rows. Values
-        // of a tuple-typed argument are flattened tuples, so dropping single elements would split them.
+        // A `parameterTuple` fragment is only ever the list on the right of `IN`/`NOT IN`, so repeated
+        // values don't change the result but would each cost a bind parameter, e.g. the same foreign key
+        // of many parent rows. A tuple-typed argument holds flattened tuples, so it is kept whole.
         const isTupleTyped = argType?.arity === 'tuple'
         yield { ...fragment, value: isTupleTyped ? values : [...new Set(values)], argType }
         index++
