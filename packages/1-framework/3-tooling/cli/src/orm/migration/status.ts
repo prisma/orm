@@ -13,6 +13,7 @@ import {
   type ContractMarkerRecordLike,
   contractHashAtMarker,
 } from '@internal/migration-tools/aggregate';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { isInSpaceHistory } from '@internal/migration-tools/migration-graph';
 import type { ContractRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry, Refs } from '@internal/migration-tools/refs';
@@ -53,6 +54,7 @@ import {
 import {
   databasePositionOf,
   migrationPlanArguments,
+  noMarkerReplayText,
   type PlanEnd,
 } from '../../control-api/operations/plan-arguments';
 import {
@@ -76,6 +78,7 @@ import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
 import {
   type CliInvocation,
+  CONTRACT_PLACEHOLDER,
   cliCommand,
   cliInvocation,
   type PrintedPlan,
@@ -237,6 +240,11 @@ export function buildNoPathSummary(args: {
       ? `the target (${targetShort} via \`${target.refName}\`)`
       : `the target (${targetShort})`;
   return `No migration path from ${markerPart} to ${targetLabel}. ${authorText(target)}, or pass \`--to <contract>\` to pick a reachable target.`;
+}
+
+/** `summary`, then how to adopt a database with no marker that is not empty, which `db migrate` would replay every migration on. */
+export function withAdoptionNote(summary: string, adoptFirst: string): string {
+  return `${summary}${summary.endsWith('.') ? '' : '.'} ${adoptFirst}.`;
 }
 
 export function buildStatusHeadline(args: {
@@ -737,10 +745,27 @@ export const migrationStatusCommand = defineOrmCommand({
             invocation,
           });
 
+    const replaysFromFirst =
+      connects &&
+      liveOrigin &&
+      appMarker === undefined &&
+      scopedSpaces.some((entry) => entry.space === aggregate.app.spaceId) &&
+      (appGraph.forwardChain.get(EMPTY_CONTRACT_HASH)?.length ?? 0) > 0 &&
+      (totalPending > 0 || noPath !== undefined);
+    const stepsSummary = replaysFromFirst
+      ? withAdoptionNote(
+          pathSummary,
+          noMarkerReplayText(
+            cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
+            cliCommand(invocation, 'migration list'),
+          ),
+        )
+      : pathSummary;
+
     const summary =
       differences !== undefined && differences.length > 0 && activeRefName !== undefined
-        ? `${pathSummary}; policies differ from ${activeRefName}`
-        : pathSummary;
+        ? `${stepsSummary}; policies differ from ${activeRefName}`
+        : stepsSummary;
 
     const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
     const documentDiagnostics: StatusDiagnosticJson[] = findings.map((finding) => finding.document);

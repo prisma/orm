@@ -220,6 +220,7 @@ describe('db migrate --permit-policy-change', () => {
         permitPolicyChange: true,
         invocation: expect.objectContaining({
           rerunArgs: ['--to', 'production', '--permit-policy-change'],
+          targetRef: 'production',
         }),
       }),
     );
@@ -236,6 +237,7 @@ describe('db migrate --permit-policy-change', () => {
 
     expect(mocks.migrate.mock.calls[0]?.[0]).not.toHaveProperty('permitPolicyChange');
     expect(mocks.migrate.mock.calls[0]?.[0].invocation.rerunArgs).toEqual([]);
+    expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('targetRef');
   });
 });
 

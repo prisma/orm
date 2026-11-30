@@ -25,6 +25,7 @@ import {
   errorTargetMigrationNotSupported,
   errorUnexpected,
 } from '@internal/errors/control';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { RefResolutionError } from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
@@ -42,6 +43,7 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
+  noMarkerText,
   planAction,
   printedChoicePlan,
   printedPath,
@@ -523,17 +525,25 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
 
 /**
  * The choices a refusal of `migration plan`'s origin gives, for `reason`: a plan from a contract
- * `migration plan` can start from, and the `db` ref pointed at one, which `migration ref set` takes only for a
- * contract a migration records.
+ * `migration plan` can start from, and the `db` ref pointed at the contract the database is at,
+ * which `migration ref set` takes for any contract a migration records. The contracts are listed
+ * when the plan's candidates are all of them.
  */
 function originChoices(space: PlanSpace, reason: string, invocation: CliInvocation | undefined) {
   const choice = migrationPlanChoice(space, reason);
   const refTargets = choice.candidates.filter((candidate) => candidate !== '@empty');
+  const recorded = [...space.graph.nodes].filter((hash) => hash !== EMPTY_CONTRACT_HASH);
+  const listsEveryRecorded =
+    refTargets.length > 0 && recorded.every((hash) => refTargets.includes(hash));
   const refSet = cliCommand(invocation, 'migration ref set', ['db', CONTRACT_PLACEHOLDER]);
   const refChoice = `Point the db ref at the contract your database is at with \`${refSet}\`, replacing ${CONTRACT_PLACEHOLDER} with ${
-    refTargets.length > 0
+    listsEveryRecorded
       ? `one of ${refTargets.map((target) => `\`${target}\``).join(', ')}`
-      : `a contract \`${cliCommand(invocation, 'migration list')}\` shows`
+      : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
+          recorded.length > 0
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` marks the one the database is at)`
+            : ''
+        }`
   }`;
   return { plan: printedChoicePlan(invocation, choice, []), refChoice };
 }
@@ -1130,17 +1140,20 @@ export function planThenApply(
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
+  const adoptFirst = noMarkerText(invocation, plan);
   return {
     fix: [
       'Plan the missing edge, then apply it:',
       `  1. ${planStep}`,
       `  2. ${applyCommand}`,
+      ...(adoptFirst === undefined ? [] : [`${adoptFirst}.`]),
       `${ROLLBACK_IS_DESTRUCTIVE}.`,
       `${RENAMES_AND_DATA_NEED_MORE}.`,
       `Inspect the on-disk graph with \`${listCommand}\`, or \`${showCommand}\` for any bundle in the path you expected.`,
     ].join('\n'),
     nextActions: [
       planAction('Plan the missing edge', printed),
+      ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
       printed.kind === 'runs'
         ? runCommandAction('Apply it', applyCommand)
         : chooseAction(`Then apply it with \`${applyCommand}\``),

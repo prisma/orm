@@ -77,6 +77,13 @@ export function rerunFlags(flags: {
   ];
 }
 
+/** Whether the run was given `--advance-ref` with `ref`. */
+export function rerunAdvancesRef(invocation: CliInvocation, ref: string): boolean {
+  const given = invocation.rerunArgs ?? [];
+  const flag = given.indexOf('--advance-ref');
+  return flag !== -1 && given[flag + 1] === shellQuoted(ref);
+}
+
 /** The `db migrate` the user ran, with the flags they gave. */
 export function dbMigrateRerun(invocation: CliInvocation): string {
   return cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? []);
@@ -311,7 +318,7 @@ export function printedWayToTarget(
  * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
  * is empty, and how to adopt it when it is not.
  */
-function noMarkerText(
+export function noMarkerText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {

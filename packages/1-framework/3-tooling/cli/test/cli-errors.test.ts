@@ -313,6 +313,28 @@ describe('errorPlanOriginUnknown', () => {
   });
 });
 
+describe('the db ref choice when the history ends past contracts the database may be at', () => {
+  const FIRST = 'a'.repeat(64);
+  const END = 'b'.repeat(64);
+  const twoMigrations = {
+    graph: buildGraph([entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'), entry(FIRST, END, 'second')]),
+    refs: {},
+  };
+
+  it.each([
+    ['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], twoMigrations)],
+    ['errorPlanForgotTheFlag', () => errorPlanForgotTheFlag('c'.repeat(64), [], twoMigrations)],
+  ] as const)('%s does not limit the db ref to where the history ends', (_, make) => {
+    const labels = (make().nextActions ?? []).map(({ label }) => label);
+    expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
+      'Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` marks the one the database is at)',
+    ]);
+    expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
+      `with \`{bin} migration plan --from ${END}\`. `,
+    );
+  });
+});
+
 describe('errorPlanOriginUnknown and errorPlanForgotTheFlag with no ref to plan from', () => {
   const END = 'b'.repeat(64);
 

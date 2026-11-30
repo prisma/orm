@@ -337,7 +337,20 @@ describe('migration status', () => {
     );
   });
 
-  it('closes the ends of the run summary line with the pending count', async () => {
+  it('says nothing of adopting a database whose marker a migration records', async () => {
+    const project = await projectWithTwoMigrations();
+    const db = fakeDatabase({ markers: markersAt(HASH_BASE) });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+      cwd: project.dir,
+    });
+
+    expect(run.presented?.data).toMatchObject({
+      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+    });
+  });
+
+  it('closes the ends of the run summary line with the pending count, and says how to adopt a database with no marker that is not empty', async () => {
     const project = await projectWithOneMigration();
 
     const run = await harness(driverConfig(project)).run(['migration', 'status'], {
@@ -348,7 +361,7 @@ describe('migration status', () => {
     expect(run.presented?.presentation.human.at(-1)).toEqual({
       kind: 'summary',
       status: 'warn',
-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\`. The database has no marker, so \`db migrate\` applies every migration on disk from the first, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with \`prisma-test db sign <contract>\`, naming the migration whose result it matches (\`prisma-test migration list\` shows them), and \`db migrate\` then applies only the migrations after it.`,
     });
   });
 
@@ -363,7 +376,7 @@ describe('migration status', () => {
     expect(run.presented?.presentation.human.at(-1)).toEqual({
       kind: 'summary',
       status: 'warn',
-      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\`. The database has no marker, so \`db migrate\` applies every migration on disk from the first, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with \`prisma-test db sign <contract> --db <url>\`, naming the migration whose result it matches (\`prisma-test migration list\` shows them), and \`db migrate\` then applies only the migrations after it.`,
     });
   });
 

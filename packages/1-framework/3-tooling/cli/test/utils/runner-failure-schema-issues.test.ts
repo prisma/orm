@@ -168,11 +168,28 @@ describe('a failed schema check after apply', () => {
         [contractCause('`{bin} db migrate --advance-ref staging`'), migrationCause],
         [
           contractCause(
-            "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to `production`; `production` still names the contract the failed migration went to, so if it should name the new one, run `{bin} migration ref set production <contract>` with the contract the new migration ends at",
+            "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `production` names; `production` keeps naming the contract the run was going to, so if it should name the new one, run `{bin} migration ref set production <contract>` with the contract the new migration ends at",
           ),
           migrationCause,
         ],
       ]);
+    });
+
+    it('says the apply moves the ref when the run advanced the ref its --to named', () => {
+      const failed = { directory: `${PROJECT}/${INITIAL}`, from: FROM };
+      const given = ['--to', 'staging', '--advance-ref', 'staging'];
+      const [contractCause] = (
+        migrateError(schemaCheckFailure([plain]), failed, given, 'staging').nextActions ?? []
+      ).map(({ label }) => label);
+      expect(contractCause).toBe(
+        CONTRACT_CAUSE(
+          `\`${INITIAL}\``,
+          `{bin} migration plan --from ${FROM} --name initial`,
+        ).replace(
+          /`\{bin\} db migrate`$/,
+          "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `staging` names, and then moves `staging` to the new migration's contract",
+        ),
+      );
     });
 
     it('gives each cause its own next action, an edit of a file that names the commands to run after it', () => {
