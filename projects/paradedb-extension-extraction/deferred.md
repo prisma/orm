@@ -22,7 +22,7 @@ Standard Schema cannot read a schema that has been composed into another, so the
 
 ## arktype-json should take arktype as a peer dependency
 
-Found in the same review. arktype-json only works when the application itself uses arktype, which is the case ADR 329 and ADR 219 make a peer dependency for (the database driver). Its contract-loaded path also rebuilds a column's schema from the stored `schema.json`, arktype's internal form, with arktype-json's own copy. A separate pull request in this repository.
+Found in the same review. arktype-json only works when the application itself uses arktype, which is the case ADR 329 and ADR 219 make a peer dependency for (the database driver). Its contract-loaded path also rebuilds a column's schema from the stored `schema.json`, arktype's internal form, with arktype-json's own copy. A separate pull request in this repository. Filed as TML-4015.
 
 ## A `contract.prisma` cannot use an extension's index type through the facade's config
 
@@ -32,7 +32,7 @@ Found 2026-11-29 while building the new repository's tests. Through `defineConfi
 
 Found the same day. With `declaration: true`, any exported `defineContract` contract gets TS2742 ("the inferred type … cannot be named without a reference to `.pnpm/…`; this is likely not portable") when pnpm installed the ORM packages from the registry, even with no extension. The modules involved include `@prisma/orm-framework/contract/types`, `@prisma/orm-target-postgres/target/codec-types` and `temporal-spec`. The repository's declaration-emit test used workspace links, so it did not see it.
 
-Fixed in prisma/orm#31260 and #31266 (both merged 2026-11-30), the pull requests that added `packages/9-public/@prisma/orm-framework/test/declaration-emit.test.ts`, which installs the packed packages with pnpm into an application shaped as ADR 329 describes. Each SQL facade's `contract-builder` entry now re-exports the types an inferred contract names, and a Mongo contract names its packs by interfaces that the family and target pack modules export. Once a release contains it, the new repository's `scripts/check-application.mjs` should require that declaration emit passes, and its `DEVELOPING.md` entry can go.
+Fixed in prisma/orm#31260 and #31266 (both merged 2026-11-30), the pull requests that added `packages/9-public/@prisma/orm-framework/test/declaration-emit.test.ts`, which installs the packed packages with pnpm into an application shaped as ADR 329 describes. Each SQL facade's `contract-builder` entry now re-exports the types an inferred contract names, and a Mongo contract names its packs by interfaces that the family and target pack modules export. They missed one case: a contract that uses an extension's index type names `IndexTypeBuilder` or `IndexTypeRegistration`, which no `contract-builder` entry exported, and the test used no extension that registers an index type. Fixed in the pull request that carries this line. Once a `dev` build contains it, the new repository's `scripts/check-application.mjs` fails on purpose; change it to require that declaration emit passes, and remove its `DEVELOPING.md` entry.
 
 ## The contract-space layout rule has no PSL example in this repository
 
@@ -40,7 +40,7 @@ Found in the same review. The rule's preferred case, a PSL contract in `src/cont
 
 ## The ORM's publish job can be run from any branch
 
-Found 2026-11-29 in the review of the new repository's publish workflow, which had the same exposure and was fixed there. The ORM's `.github/workflows/publish.yml` gives `id-token: write` to a job that a hand dispatch can run from any branch, and it builds that branch's code; the check that a real publish runs only from `main` lives in files the branch controls, and the npm trusted publisher names no GitHub environment. The fix: a publish job in a GitHub environment that only `main` may deploy to, named in each package's npm trusted publisher, publishing tarballs packed in an earlier job without the identity. File it as a ticket.
+Found 2026-11-29 in the review of the new repository's publish workflow, which had the same exposure and was fixed there. The ORM's `.github/workflows/publish.yml` gives `id-token: write` to a job that a hand dispatch can run from any branch, and it builds that branch's code; the check that a real publish runs only from `main` lives in files the branch controls, and the npm trusted publisher names no GitHub environment. The fix: a publish job in a GitHub environment that only `main` may deploy to, named in each package's npm trusted publisher, publishing tarballs packed in an earlier job without the identity. Filed as TML-4014.
 
 ## The framework's data types are tied to arktype
 

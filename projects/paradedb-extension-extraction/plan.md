@@ -4,7 +4,7 @@
 
 Five slices. Slices 1 to 3 build the new repository. Slice 4 and slice 5 land here, and slice 5, the removal, went first (see the spec, "The removal comes first").
 
-**Status (2026-11-30):** slices 1, 4 and 5 done (prisma/orm#31254 merged); slices 2 and 3 are on the new repository's `main` with CI green; prisma/orm#31261, #31258, #31260 and #31266 merged; prisma/orm#31262 (the upgrade skill) waits for Will's approval. The release-day change and the first publish wait for ORM release 8.0. The new repository's settings wait for Will to give the bot's token admin access. See `handover.md`.
+**Status (2026-11-30):** slices 1, 4 and 5 done (prisma/orm#31254 merged); slices 2 and 3 are on the new repository's `main` with CI green; prisma/orm#31261, #31258, #31260 and #31266 merged; prisma/orm#31262 (the upgrade skill) merged. The new repository's settings are set up, apart from team access and the DCO app. prisma/orm-extension-paradedb#5 moves it to the ORM development build `8.0.1-dev.15`. The release-day change and the first publish wait for ORM release 8.0. See `handover.md`.
 
 ```text
 4 test-only pack (here) ──► 5 removal here (done first)
