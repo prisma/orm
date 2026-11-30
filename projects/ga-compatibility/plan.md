@@ -50,7 +50,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | 4 | ✅ 2/2 | API check in CI | Must | none | Both checks are required on `main` | Follow-ups after GA, below | No |
 | 5 | 🔄 2/5 | Additions that break | Must | niamh-86 | prisma/orm#31257 and #31259 back to drafts for a code review of their last commits | Sets on types that are not exported | No |
 | 6 | 🔄 7/8 | Versions, levels, dependencies | Must | keithrichards-58 | Everything before the release merged | create-prisma lists the platform packages (TML-3956) | Yes: create-prisma needs a release that contains prisma/orm#31204 |
-| 7 | 🔄 0/2 | Prisma's own tables | Must | laozi-26 | prisma/orm#31242 folded into #31234, which merges both as one | Extension schema choice (GA plan, stream 6 row 18) | No |
+| 7 | ✅ 2/2 | Prisma's own tables | Must | laozi-26 | prisma/orm#31234 merged 2026-11-30, carrying #31242 | Rollout items 4 (squash at 8.0), 5 (Studio 0.37.0) and 24 (Supabase guide); extension schema is GA plan stream 6 row 18 | No |
 | 8 | ⏳ | Promised behaviour in reference docs shipped in each package | Later | none | Not started; placed after GA | Choose which packages ship reference docs, and what counts as promised | No |
 | 9 | ⏳ | Each pull request classifies its behaviour changes for the release notes | Aim | none | Not started; wanted at GA, may ship just after | Design how a pull request names its class and how release notes group by it | No |
 | 10 | ⏳ | A deterministic upgrade tool, not a guide | Later | none | Not started; notes from prisma/orm#31263 on the error advice it should replace | Design the tool, starting from the two existing upgrade scripts | No |
@@ -58,7 +58,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | 12 | 🔄 | Published policy | Must | horace-65 | Shared policy at /docs/versioning-and-support (prisma/web#8962); prisma/orm#31267, auto-merge on, points `docs/oss/versioning.md` at it | Merge #31267 | No |
 | 13 | 🔄 | The `prisma` tool's interface | Must | cli-work | Design being written, nothing open | Design discussion with Will | No |
 
-Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, merged 2026-11-30; its documentation clean-up, prisma/orm#31269, waits for Will's review. The next release candidate waits only for #31234.
+Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, merged 2026-11-30; its documentation clean-up, prisma/orm#31269, waits for Will's review. Nothing in this stream holds back the next release candidate since #31234 merged.
 
 ## Projects that GA requires
 
