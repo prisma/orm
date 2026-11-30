@@ -157,6 +157,21 @@ describe('migration status', () => {
     });
   });
 
+  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    const db = fakeDatabase({ config: { policies: { change: ['migrate'] } } });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+      cwd: project.dir,
+    });
+
+    const document = JSON.stringify(run.presented);
+    expect(document).toContain(
+      "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+    );
+    expect(document).not.toContain('db sign --db');
+  });
+
   it('warns when the app space has no migrations and the marker is another contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });
@@ -532,7 +547,7 @@ describe('migration status', () => {
 
     const output = stripAnsi(run.stdout + run.stderr);
     expect(output).toContain(
-      '→ The prisma.signatures row for space "app" contains invalid data. Delete the row, then run `prisma-test db sign --db <url>` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database\'s does not, report the row to whoever owns the database instead.',
+      '→ The prisma.signatures row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `prisma-test db sign --db <url>` to write a fresh marker; where it does not, report the row to whoever owns the database.',
     );
     expect(output).not.toContain('Write a fresh marker:');
   });

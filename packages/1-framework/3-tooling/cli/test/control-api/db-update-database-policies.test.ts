@@ -14,6 +14,7 @@ import { ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { configOfAppMarker } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -206,6 +207,26 @@ describe('executeDbUpdate, database policies', () => {
     expect(JSON.stringify(envelope)).not.toMatch(
       /\{bin\} db sign|db sign <|--force|--permit-policy-change/,
     );
+    const shown = result.ok ? [] : (toEngineDiagnostic(result.failure).nextActions ?? []);
+    expect(shown.map((action) => action.label)).toEqual([
+      expect.stringContaining(
+        'so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database',
+      ),
+    ]);
+  });
+
+  it('offers db sign when the database permits it and only the ref it is given declares migrations only', async () => {
+    const result = await update({
+      mode: 'plan',
+      markers: new Map(),
+      ref: { name: 'production', hash: 'dummy', invariants: [], policies: { change: ['migrate'] } },
+      permitPolicyChange: true,
+    });
+
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope).toMatchObject({ code: 'MIGRATION.CHANGE_POLICY_FORBIDS' });
+    expect(envelope?.fix).toContain('record it with `{bin} db sign');
+    expect(envelope?.fix).not.toContain('cannot adopt it');
   });
 
   it("refuses by the change policy the database's config records, whatever the markers record", async () => {

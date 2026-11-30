@@ -76,6 +76,7 @@ function migrateError(
     runnerFailureFacts(failure, []),
     failedMigration === undefined ? undefined : onDisk(failedMigration),
     { ...invocation, rerunArgs, ...(targetRef === undefined ? {} : { targetRef }) },
+    true,
   );
 }
 

@@ -960,6 +960,7 @@ describe('migrate', () => {
           runnerFailureFacts(runnerFailure, []),
           onDisk({ directory: join(cwd, 'migrations', 'app', '20261015T1200_initial'), from: C1 }),
           invocation,
+          true,
         ),
       ),
     );

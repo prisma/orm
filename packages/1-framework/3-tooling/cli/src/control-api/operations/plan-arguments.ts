@@ -155,7 +155,7 @@ export function migrationPlanChoice(space: PlanSpace | undefined, reason: string
 
 const NO_MARKER = 'The database has no marker';
 const ADOPT_FIRST = 'A database that is not empty needs adopting first';
-const SIGN_REFUSED =
+export const SIGN_REFUSED =
   "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
 
 /**
@@ -312,6 +312,7 @@ export function migrationPlanArguments(
     from: start.from,
     to,
     ...ifDefined('startsAfterUnapplied', start.afterUnapplied ? true : undefined),
+    ...ifDefined('signRefused', sign === undefined ? true : undefined),
   };
 }
 
@@ -365,7 +366,6 @@ export function migrationPlanForDatabase(
   return {
     ...plan,
     position,
-    ...ifDefined('signRefused', sign === undefined ? true : undefined),
     ...ifDefined(
       'migrationsToTarget',
       target === undefined ? undefined : migrationsToTarget(space, marker, target),

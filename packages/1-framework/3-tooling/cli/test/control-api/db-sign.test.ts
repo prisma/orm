@@ -17,6 +17,7 @@ import { blindCast } from '@internal/utils/casts';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
+import { toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { configOfAppMarker } from '../helpers/database-config';
 
 function contractFor(table: string): Contract {
@@ -405,9 +406,12 @@ describe('signContractSpaces', () => {
     expect(JSON.stringify(result.ok ? undefined : result.failure.toEnvelope())).not.toMatch(
       /--force|--permit-policy-change|\{bin\} db sign|db sign </,
     );
-    expect(result.ok ? undefined : result.failure.toEnvelope().fix).toContain(
-      "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
-    );
+    const shown = result.ok ? [] : (toEngineDiagnostic(result.failure).nextActions ?? []);
+    expect(shown.map((action) => action.label)).toEqual([
+      expect.stringContaining(
+        "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+      ),
+    ]);
   });
 
   it('signs a database with no marker, whatever policies a later run declares', async () => {

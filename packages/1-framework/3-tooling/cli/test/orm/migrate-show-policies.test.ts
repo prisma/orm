@@ -4,6 +4,7 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   buildProject,
+  buildProjectWithoutMigrations,
   C1,
   C2,
   contractEnvelope,
@@ -63,6 +64,19 @@ describe('db migrate --show, a ref that declares policies', () => {
       exitCode: 0,
       read: 1,
     });
+  });
+
+  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', async () => {
+    const cwd = await buildProjectWithoutMigrations();
+    mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--show'], { cwd });
+
+    const output = run.stdout + run.stderr;
+    expect(output).toContain(
+      "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+    );
+    expect(output).not.toContain('db sign --db');
   });
 
   it('previews the route when --permit-policy-change consents', async () => {

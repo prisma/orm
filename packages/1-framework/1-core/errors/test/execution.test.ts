@@ -188,7 +188,7 @@ describe('Runtime Errors', () => {
     expect(error.toEnvelope().code).toBe('CONTRACT.MARKER_ROW_CORRUPT');
     expect(error.message).toBe('Marker row is corrupt or incompatible');
     expect(error.fix).toBe(
-      'The prisma_contract.marker row for space "app" contains invalid data. Delete the row, then run `{bin} db sign --db <url>` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database\'s does not, report the row to whoever owns the database instead.',
+      'The prisma_contract.marker row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh marker; where it does not, report the row to whoever owns the database.',
     );
   });
 

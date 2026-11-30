@@ -79,7 +79,7 @@ export function errorMarkerRowCorrupt(options: {
     'Marker row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.`,
+      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker; where it does not, report the row to whoever owns the database.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },

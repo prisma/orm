@@ -120,7 +120,7 @@ export function checkRunPolicies(args: {
           ref === undefined
             ? { kind: 'contract', hash: args.targetHash }
             : { kind: 'ref', name: ref.name },
-          change.includes('reconcile') ? cliCommand(args.invocation, 'db sign') : undefined,
+          inForce.change.includes('reconcile') ? cliCommand(args.invocation, 'db sign') : undefined,
         ),
         ref:
           ref === undefined

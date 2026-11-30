@@ -427,6 +427,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
           ? undefined
           : failedMigrationOnDisk(facts.failedMigration, migrationsDir, aggregate.app),
         options.invocation,
+        inForce.change.includes('reconcile'),
       ),
     );
   }
@@ -582,7 +583,15 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
   });
   if (!applied.ok) {
     const facts = runnerFailureFacts(applied.failure, collectOrdered([appSpaceId], perSpacePlans));
-    return notOk(migrateRunnerFailureError(applied.failure, facts, undefined, args.invocation));
+    return notOk(
+      migrateRunnerFailureError(
+        applied.failure,
+        facts,
+        undefined,
+        args.invocation,
+        args.inForce.change.includes('reconcile'),
+      ),
+    );
   }
   const orderedAll = args.canonicalOrder.flatMap((spaceId) => {
     const entry = plans.get(spaceId);
