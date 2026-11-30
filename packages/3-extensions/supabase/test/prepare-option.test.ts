@@ -53,7 +53,7 @@ async function runPreparedQueryAsAnon(prepare: 'client' | 'database' | undefined
   const db = await supabase({
     contract,
     url: 'postgres://localhost/db',
-    verifyMarker: false,
+    verifyContractSignature: false,
     jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
     ...ifDefined('prepare', prepare),
   });

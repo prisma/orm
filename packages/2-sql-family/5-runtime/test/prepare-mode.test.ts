@@ -34,7 +34,7 @@ function setup(prepare: RuntimeOptions['prepare']) {
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, createStubAdapter()),
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     prepare,
   });
   return { runtime, requests };

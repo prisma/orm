@@ -56,7 +56,7 @@ async function runPreparedQueryThroughPostgres(prepare: PrepareMode) {
   await using db = postgres({
     contract: fixtureContract,
     url,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...ifDefined('prepare', prepare),
   });
   const prepared = await db.prepare({ id: 'pg/int4@1' }, (p) =>
@@ -73,7 +73,7 @@ async function runPreparedQueryThroughPostgres(prepare: PrepareMode) {
 async function runPreparedQueryThroughServerless(prepare: PrepareMode) {
   const serverless = postgresServerless({
     contract: fixtureContract,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...ifDefined('prepare', prepare),
   });
   await using db = await serverless.connect({ url });
