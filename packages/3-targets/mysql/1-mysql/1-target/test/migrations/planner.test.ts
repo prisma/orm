@@ -130,6 +130,34 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
+  it('takes a declared restrict for the default action InnoDB enforces the same way and MariaDB reports as restrict', async () => {
+    const post = (action?: 'restrict') => ({
+      columns: { id: int, authorId: int },
+      primaryKey: { columns: ['id'] },
+      foreignKeys: [
+        { ...fk('Post_authorId_fkey'), ...(action === undefined ? {} : { onDelete: action }) },
+      ],
+    });
+    const undeclared = contractOf('undeclared', { User: user, Post: post() });
+    const restrict = contractOf('restrict', { User: user, Post: post('restrict') });
+    const bare = contractOf('bare', {
+      User: user,
+      Post: { columns: { id: int, authorId: int }, primaryKey: { columns: ['id'] } },
+    });
+    expect({
+      fromUndeclared: await sqlOf(plan(undeclared, restrict)),
+      fromRestrict: await sqlOf(plan(restrict, undeclared)),
+      added: (await sqlOf(plan(bare, restrict))).find(({ id }) => id.startsWith('foreignKey.'))
+        ?.sql,
+    }).toEqual({
+      fromUndeclared: [],
+      fromRestrict: [],
+      added: [
+        'ALTER TABLE `Post` ADD CONSTRAINT `Post_authorId_fkey` FOREIGN KEY (`authorId`) REFERENCES `User` (`id`)',
+      ],
+    });
+  });
+
   it("drops the index InnoDB made for a dropped foreign key when the key's columns stay", async () => {
     const from = contractOf('from', {
       User: user,
