@@ -52,6 +52,8 @@ Make a fresh worktree for each branch, under the gitignored `wip/` folder of you
 
 Outside the stream: heathcliff-78 (`local_fcc50a75-cbf5-486c-89f7-314bcc86db8a`) owns stream 6 row 10. The capabilities rename, prisma/orm#31263, merged 2026-11-30. Its documentation clean-up, prisma/orm#31269, is a draft, and the session is asking Will about deleting three decision records whose designs the code does not have.
 
+Sessions that wrote a handover brief, and where it is: gilderoy-93 on branch `handover/reduce-exported-apis-gilderoy-93` (`projects/reduce-exported-apis/handover.md`); keithrichards-58 on `handover-maturity-versions-keithrichards-58` (`projects/maturity-versions-and-dependencies/handover.md`); niamh-86 on `handover-niamh-86`; cli-work on `claude/project-toolchain` in prisma/prisma-cli; horace-65 in the shared notes folder.
+
 Check every state above live before you rely on it. Sessions move fast, and several have been handed over or archived. `mcp__ccd_session_mgmt__list_sessions` lists live sessions. The ids above belong to the old sessions: a handed-over session's successor has a new id, which only Will or that session's brief can tell you.
 
 ## The next release candidate
