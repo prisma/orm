@@ -1231,6 +1231,12 @@
       "reason": "The target's default normalizer builds it from the default SQLite reports, and the planner and verifier read it; adding a value never breaks them, and a catch-all member would remove their spelling check."
     },
     {
+      "package": "@prisma/orm-target-sqlite",
+      "type": "SqliteSchemaObjectRow.type",
+      "status": "input",
+      "reason": "The adapter passes rows of sqlite_master in to sqliteDependentsAnnotations(); nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
       "package": "@prisma/orm-toolchain",
       "type": "BuildAggregateInputs.whenFileUnreadable",
       "status": "input",

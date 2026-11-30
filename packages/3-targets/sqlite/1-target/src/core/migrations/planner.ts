@@ -57,6 +57,7 @@ import {
 import {
   DeleteEveryRowCall,
   DropColumnCall,
+  DropIndexCall,
   RecreateTableCall,
   type RemoveStoredValueCall,
   type SqliteOpFactoryCall,
@@ -394,9 +395,8 @@ export class SqliteMigrationPlanner
             rename,
             frameworkComponents: options.frameworkComponents,
           }),
-        dropColumnCalls: ({ table, column }) => [
-          sqliteDropColumnCall(working.current, table, column),
-        ],
+        dropColumnCalls: ({ table, column }) =>
+          sqliteDropColumnCalls(working.current, table, column),
         columnDependents: ({ table, column }) => {
           const current = working.current.tables[table];
           return {
@@ -531,37 +531,43 @@ function retainUnownedExtras(
 }
 
 /**
- * The call that drops `column` of `table` in the working schema: in place when nothing else of the
+ * The calls that drop `column` of `table` in the working schema: in place when nothing else of the
  * table names it, otherwise a rebuild of the table without it and without what names it, since
  * SQLite cannot drop such a column in place. Either first checks the database for a trigger it
- * would break or lose, which a plan made from the contracts cannot see. The rebuild creates again the indexes it keeps, unique
- * ones as unique. A partial index or an index on an expression is left out, since the rebuild
- * cannot recreate its predicate or expression: when the contract declares it, the diff creates it
- * again.
+ * would break or lose, which a plan made from the contracts cannot see. The rebuild creates again
+ * the indexes it keeps, unique ones as unique. It cannot create again a partial index or an index
+ * on an expression, which no SQLite contract declares, so each is dropped in its own call first and
+ * the plan lists it.
  */
-function sqliteDropColumnCall(
+function sqliteDropColumnCalls(
   schema: SqlSchemaIR,
   tableName: string,
   column: string,
-): DropColumnCall | RecreateTableCall {
+): readonly (DropIndexCall | DropColumnCall | RecreateTableCall)[] {
   const table = schema.tables[tableName];
   if (table === undefined || !columnIsReferenced(table, column)) {
-    return new DropColumnCall(tableName, column, { checkTriggers: true });
+    return [new DropColumnCall(tableName, column, { checkTriggers: true })];
   }
   const rebuilt = tableWithoutColumn(table, column);
-  return new RecreateTableCall({
-    tableName,
-    contractTable: tableSpecFromNode(rebuilt),
-    schemaColumnNames: Object.keys(table.columns),
-    indexes: rebuilt.indexes
-      .filter((index) => !index.partial && !hasExpressionColumn(index))
-      .map((index) => sqliteIndexSpec(index.name, index.columns ?? [], index.unique)),
-    summary: `Recreates table ${tableName} without column ${column}`,
-    label: `Recreate table ${tableName} without column ${column}`,
-    postchecks: [],
-    operationClass: 'destructive',
-    checkTriggers: { droppedColumn: column },
-  });
+  const recreatable = (index: SqlIndexIR) => !index.partial && !hasExpressionColumn(index);
+  return [
+    ...rebuilt.indexes
+      .filter((index) => !recreatable(index))
+      .map((index) => new DropIndexCall(tableName, index.name)),
+    new RecreateTableCall({
+      tableName,
+      contractTable: tableSpecFromNode(rebuilt),
+      schemaColumnNames: Object.keys(table.columns),
+      indexes: rebuilt.indexes
+        .filter(recreatable)
+        .map((index) => sqliteIndexSpec(index.name, index.columns ?? [], index.unique)),
+      summary: `Recreates table ${tableName} without column ${column}`,
+      label: `Recreate table ${tableName} without column ${column}`,
+      postchecks: [],
+      operationClass: 'destructive',
+      checkTriggers: { droppedColumn: column },
+    }),
+  ];
 }
 
 /** Whether introspection read an expression column of `index`, which SQLite reports with no name. */

@@ -30,7 +30,7 @@ export interface SqliteSchemaObjectRow {
 }
 
 /** Whether SQL text names `identifier`, bare or quoted, ignoring case as SQLite does. It may name one the SQL does not use. */
-export function sqlNamesIdentifier(sql: string, identifier: string): boolean {
+function sqlNamesIdentifier(sql: string, identifier: string): boolean {
   const pattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const name = pattern(identifier);
   return new RegExp(

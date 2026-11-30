@@ -1,7 +1,8 @@
 /**
  * Removing a field whose column a new field reuses rebuilds the table when an index names the
  * column, since SQLite cannot drop such a column in place. The rebuild creates again the indexes it
- * keeps, unique ones as unique, and leaves out a partial index, whose predicate it cannot recreate.
+ * keeps, unique ones as unique. A partial or expression index, whose predicate or expression it
+ * cannot recreate, the plan drops in its own step before the rebuild.
  */
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
@@ -203,16 +204,17 @@ describe('SQLite rebuild of a table without a reused column', {
     await expectOnlyDeclaredIndexAndRows();
   });
 
-  it('does not create again, without its predicate, a partial index no contract declares', async () => {
+  it('drops before the rebuild a partial index no contract declares', async () => {
     const { reused, operations } = await planWithUndeclaredIndex(
       `create index "users_email_key" on "users" (email) where email = 'a@example.com'`,
     );
     expect(operations.map((op) => op.label)).toEqual([
+      'Drop index users_email_key on users',
       'Recreate table users without column n',
       'Add column n on users',
       'Create index users_n_idx on users',
     ]);
-    expect(operations[0]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
+    expect(operations[1]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
       'users_email_key',
     );
     await apply(reused, destination);
@@ -222,14 +224,15 @@ describe('SQLite rebuild of a table without a reused column', {
   it.each([
     ['a unique', 'create unique index "users_email_lower_key" on "users" (lower(email))'],
     ['a plain', 'create index "users_email_lower_key" on "users" (lower(email))'],
-  ])('does not create again %s expression index no contract declares', async (_, created) => {
+  ])('drops before the rebuild %s expression index no contract declares', async (_, created) => {
     const { reused, operations } = await planWithUndeclaredIndex(created);
     expect(operations.map((op) => op.label)).toEqual([
+      'Drop index users_email_lower_key on users',
       'Recreate table users without column n',
       'Add column n on users',
       'Create index users_n_idx on users',
     ]);
-    expect(operations[0]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
+    expect(operations[1]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
       'users_email_lower_key',
     );
     await apply(reused, destination);

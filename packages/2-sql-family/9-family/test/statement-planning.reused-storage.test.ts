@@ -337,7 +337,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
     [
       'that belongs to no table',
       undefined,
-      [{ object: 'view "app.user_names"', effect: 'blocks' as const }],
+      [{ object: 'view "app.user_names"', effect: 'blocking' as const }],
       true,
       undefined,
       'view "app.user_names" uses it, which this plan does not drop first',
@@ -350,7 +350,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
         auditPolicy,
         {
           object: 'table constraint "posts_author_n_fkey on app.posts"',
-          effect: 'blocks' as const,
+          effect: 'blocking' as const,
         },
       ],
       true,
@@ -379,7 +379,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       effect: 'lost' as const,
       table: { namespaceId: 'app', table: 'users' },
     };
-    const blocking = { object: 'view "user_names"', effect: 'blocks' as const };
+    const blocking = { object: 'view "user_names"', effect: 'blocking' as const };
     expect(
       rejection(planWith(undefined, { objects: [trigger], complete: true }, undefined)),
     ).toMatchObject({
@@ -406,7 +406,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
   it('refuses the drop when an object that does not use the column blocks it, with the reason the target gives', () => {
     const view = {
       object: 'view "user_emails"',
-      effect: 'blocks' as const,
+      effect: 'blocking' as const,
       reason: 'names table "users", which SQLite rebuilds to drop the column',
     };
     expect(

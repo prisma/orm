@@ -985,7 +985,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           });
           const unshown = first.unshown.map((dependent) =>
             dependent.policyOn === undefined
-              ? { object: `${dependent.kind} "${dependent.name}"`, effect: 'blocks' as const }
+              ? { object: `${dependent.kind} "${dependent.name}"`, effect: 'blocking' as const }
               : policy(dependent.name, dependent.policyOn),
           );
           return {

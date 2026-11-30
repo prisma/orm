@@ -35,17 +35,20 @@ export function sqliteColumnDependents(
         }
         return [
           usesColumn
-            ? { object, effect: 'blocks' }
+            ? { object, effect: 'blocking' }
             : {
                 object,
-                effect: 'blocks',
+                effect: 'blocking',
                 reason: `names table "${table.name}", which SQLite rebuilds to drop the column`,
               },
         ];
       }
       if (usesColumn) {
         return [
-          { object, effect: dependent.kind === 'view' || dependent.onTable ? 'blocks' : 'broken' },
+          {
+            object,
+            effect: dependent.kind === 'view' || dependent.onTable ? 'blocking' : 'broken',
+          },
         ];
       }
       return dependent.updateOf.includes(column)

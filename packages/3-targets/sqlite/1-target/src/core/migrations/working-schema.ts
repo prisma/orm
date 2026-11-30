@@ -14,6 +14,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { withSqliteDependentColumnsRenamed } from '../../contract-free/table-dependents';
 import {
   DropColumnCall,
+  DropIndexCall,
   type IndexReplacement,
   RecreateTableCall,
   RenameColumnCall,
@@ -371,13 +372,14 @@ export interface WorkingSchema {
 }
 
 /**
- * A call the working schema applies: a rename, or a drop of one column, in place or by a rebuild of
- * its table that leaves it out.
+ * A call the working schema applies: a rename, a drop of one column, in place or by a rebuild of its
+ * table that leaves it out, or a drop of an index the rebuild cannot create again.
  */
 export type WorkingSchemaCall =
   | RenameTableCall
   | RenameColumnCall
   | DropColumnCall
+  | DropIndexCall
   | RecreateTableCall;
 
 /** The working schema of a plan or a migration, starting from `initial`. */
@@ -397,6 +399,17 @@ class WorkingSchemaImpl implements WorkingSchema {
   }
 
   apply(call: WorkingSchemaCall): void {
+    if (call instanceof DropIndexCall) {
+      const table = this.#current.tables[call.tableName];
+      this.#current = keepOnlyIndexes(
+        this.#current,
+        call.tableName,
+        new Set(
+          (table?.indexes ?? []).map(({ name }) => name).filter((name) => name !== call.indexName),
+        ),
+      );
+      return;
+    }
     if (call instanceof DropColumnCall) {
       this.#current = dropColumnInSqliteSchema(this.#current, {
         table: call.tableName,

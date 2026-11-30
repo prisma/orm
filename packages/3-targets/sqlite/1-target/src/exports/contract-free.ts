@@ -13,12 +13,6 @@ export {
 } from '../contract-free/control-bootstrap';
 export { createTable } from '../contract-free/ddl';
 export {
-  noTriggerLostByColumnDropSql,
   type SqliteSchemaObjectRow,
-  SqliteTableDependent,
   sqliteDependentsAnnotations,
-  sqliteTableDependents,
-  sqlNamesIdentifier,
-  triggersLostByColumnDropSql,
-  withSqliteDependentColumnsRenamed,
 } from '../contract-free/table-dependents';

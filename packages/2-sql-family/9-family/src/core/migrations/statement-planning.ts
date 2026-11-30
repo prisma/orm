@@ -155,7 +155,7 @@ export interface NamespaceRename {
  * An object that uses a column, or stands in the way of dropping it, by what the drop does to it:
  * - `dropped`: the drop removes it with the column; the diff creates it again when `table` is managed.
  * - `lost`: the drop removes it with the column, and no contract can create it again.
- * - `blocks`: the drop fails while it exists, and the target does not drop it first.
+ * - `blocking`: the drop fails while it exists, and the target does not drop it first.
  * - `broken`: the drop succeeds and leaves it not working.
  */
 export type ColumnDependent =
@@ -163,15 +163,19 @@ export type ColumnDependent =
       /** The object as the target names it to a user, such as `row-level security policy "posts_read"`. */
       readonly object: string;
       readonly effect: 'dropped' | 'lost';
-      /** The table a contract would declare the object on. */
+      /**
+       * The table the object belongs to, which the refusal names. For `dropped`, its control policy
+       * decides whether the diff creates the object again.
+       */
       readonly table: ModelTable;
     }
   | {
       readonly object: string;
-      readonly effect: 'blocks' | 'broken';
+      readonly effect: 'blocking' | 'broken';
       /**
-       * How the object is involved, after its name, when it does not use the column itself, such as
-       * `names table "users", which SQLite rebuilds to drop the column`.
+       * What the refusal says after the object's name in place of "uses it", when that does not say
+       * how the object is involved, such as `names table "users", which SQLite rebuilds to drop the
+       * column` or `fires on updates of it`.
        */
       readonly reason?: string;
     };
@@ -711,7 +715,7 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
           ];
     });
     const notDropped = dependents.objects.flatMap((dependent) =>
-      dependent.effect === 'blocks'
+      dependent.effect === 'blocking'
         ? [
             {
               object: dependent.object,
