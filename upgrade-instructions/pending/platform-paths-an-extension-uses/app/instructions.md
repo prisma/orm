@@ -2,7 +2,7 @@
 changes:
   - id: platform-paths-an-extension-uses
     summary: |
-      The platform packages (`@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` and `@prisma/orm-toolchain`) no longer publish 57 paths that nothing outside their own package imported, among them the package-level paths `@prisma/orm-target-postgres/target` and `/adapter`, `@prisma/orm-framework/utils` and `@prisma/orm-family-sql/family`. `@prisma/orm-family-sql/contract` and `@prisma/orm-toolchain/migration-tools` stay, with fewer names. `@prisma/orm-framework/utils/internal-error` is now `utils/invariant-error`, and the exported names that contained "internal" have new names: `InternalError` is `InvariantError`, `isInternalError` is `isInvariantError`, `PreparedStatementInternals` is `LoweredPreparedStatement`, `SqlParamRefMutatorInternal` is `SqlRuntimeParamRefMutator`, `MongoParamRefMutatorInternal` is `MongoRuntimeParamRefMutator`, `SupabaseInternalDb` is `SupabaseSchemasDb`, and `SupabaseExtensionContract` is `SupabaseSchemasContract`. Most names of the removed paths are no longer published anywhere. Run the `facade-paths-an-application-uses` script first, then this guide's colocated script, which sends each import whose names a kept path still exports to that path, renames the old names where they came from a Prisma import, and lists what it could not change. Then rewrite what it lists, as the guide says.
+      The platform packages (`@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` and `@prisma/orm-toolchain`) no longer publish 57 of the paths release 8.0.0-rc.25 published, the ones nothing outside their own package imported, among them the package-level paths `@prisma/orm-target-postgres/target` and `/adapter`, `@prisma/orm-framework/utils` and `@prisma/orm-family-sql/family`. `@prisma/orm-family-sql/contract` and `@prisma/orm-toolchain/migration-tools` stay, with fewer names. `@prisma/orm-framework/utils/internal-error` is now `utils/invariant-error`, and the exported names that contained "internal" have new names: `InternalError` is `InvariantError`, `isInternalError` is `isInvariantError`, `PreparedStatementInternals` is `LoweredPreparedStatement`, `SqlParamRefMutatorInternal` is `SqlRuntimeParamRefMutator`, `MongoParamRefMutatorInternal` is `MongoRuntimeParamRefMutator`, `SupabaseInternalDb` is `SupabaseSchemasDb`, and `SupabaseExtensionContract` is `SupabaseSchemasContract`. Most names of the removed paths are no longer published anywhere. Run the `facade-paths-an-application-uses` script first, then this guide's colocated script, which sends each import whose names a kept path still exports to that path, renames the old names where they came from a Prisma import, and lists what it could not change. Then rewrite what it lists, as the guide says.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
@@ -95,6 +95,7 @@ The script reads only source files. Rename the old names in your Markdown and ot
 Code that called the emitter or the PSL interpreter directly, usually an extension's test of its own contributions, goes through the control client instead, and the script prints this advice beside each of those names. Give the database package's `defineConfig` the contract: the path of a `.prisma` or `.ts` file, or a contract built in memory, passed through `typescriptContract(contract)` from `@prisma/orm-family-sql/contract-ts/config-types`. Then pass the `source`, `output` and `typesModule` of the config's contract to the control client's `emit`. In a test, the database package is a development dependency:
 
 ```ts
+import assert from 'node:assert/strict';
 import { typescriptContract } from '@prisma/orm-family-sql/contract-ts/config-types';
 import { defineConfig } from '@prisma/orm-postgres/config';
 import { createPostgresControlClient } from '@prisma/orm-postgres/control';
@@ -102,7 +103,7 @@ import { contract } from './contract';
 
 const config = defineConfig({ contract: typescriptContract(contract) });
 const contractConfig = config.contract;
-if (contractConfig?.typesModule === undefined) throw new Error('the config has no contract');
+assert(contractConfig?.typesModule !== undefined, 'the config has no contract');
 
 const client = createPostgresControlClient();
 try {
@@ -113,14 +114,14 @@ try {
       typesModule: contractConfig.typesModule,
     },
   });
-  if (!emitted.ok) throw new Error(emitted.failure.summary);
+  assert(emitted.ok, 'emit failed');
   const { contractJson } = emitted.value;
 
   const rendered = await client.renderContractDts({
     contract: JSON.parse(contractJson),
     typesModule: contractConfig.typesModule,
   });
-  if (!rendered.ok) throw new Error(rendered.failure.summary);
+  assert(rendered.ok, 'renderContractDts failed');
 } finally {
   await client.close();
 }
