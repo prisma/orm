@@ -380,6 +380,9 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
   }
 }
 
+const unsupportedConnectionStringMessage =
+  'Cannot create the shadow database connection: the connection string is not a valid URL'
+
 /**
  * Returns a copy of the pool config that connects to `database`.
  *
@@ -397,16 +400,29 @@ export function withDatabase(config: pg.PoolConfig, database: string): pg.PoolCo
     return { ...config, host, database, connectionString: undefined }
   }
 
-  try {
-    const url = new URL(connectionString)
-    if (url.protocol === 'socket:') {
-      url.searchParams.set('db', database)
-      return { ...config, connectionString: url.toString(), database }
-    }
-    url.pathname = `/${encodeURIComponent(database)}`
+  if (/^socket:/i.test(connectionString)) {
+    const url = parseUrl(connectionString)
+    url.searchParams.set('db', database)
     return { ...config, connectionString: url.toString(), database }
+  }
+
+  const parts = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)[^?#]*(.*)$/i.exec(connectionString)
+  if (parts === null) {
+    throw new Error(unsupportedConnectionStringMessage)
+  }
+  const [, schemeAndAuthority, queryAndFragment] = parts
+  return {
+    ...config,
+    connectionString: `${schemeAndAuthority}/${encodeURIComponent(database)}${queryAndFragment}`,
+    database,
+  }
+}
+
+function parseUrl(connectionString: string): URL {
+  try {
+    return new URL(connectionString)
   } catch {
-    throw new Error('Cannot create the shadow database connection: the connection string is not a valid URL')
+    throw new Error(unsupportedConnectionStringMessage)
   }
 }
 
@@ -456,14 +472,23 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
   }
 
   async connectToShadowDb(): Promise<PrismaPgAdapter> {
-    const conn = await this.connect()
     const database = `prisma_migrate_shadow_db_${globalThis.crypto.randomUUID()}`
+    const shadowConfig = withDatabase(this.config, database)
+
+    const conn = this.externalPool ? new PrismaPgAdapter(this.externalPool, this.options) : await this.connect()
     await conn.executeScript(`CREATE DATABASE "${database}"`)
 
-    const client = new pg.Pool(withDatabase(this.config, database))
+    const client = new pg.Pool(shadowConfig)
     return new PrismaPgAdapter(client, undefined, async () => {
-      await client.end()
-      await conn.executeScript(`DROP DATABASE "${database}"`)
+      try {
+        await client.end()
+      } finally {
+        try {
+          await conn.executeScript(`DROP DATABASE "${database}"`)
+        } finally {
+          await conn.dispose()
+        }
+      }
     })
   }
 }
