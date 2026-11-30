@@ -138,12 +138,24 @@ export const overrides = {
       'rename',
       'named "internal"; the Supabase extension needs it, so its exports move to `runtime` with the Early Access prefix',
     ],
+    [
+      /^contract\/normal-form$/,
+      'keep',
+      'Composer imports it: its import of the facades\u2019 removed `family-contract/canonicalization-hooks` moves here, the module\u2019s name since prisma/orm#31203',
+    ],
   ],
   '@prisma/orm-framework': [
     [
       /^utils\/internal-error$/,
       'rename',
-      'named "internal"; the path and its `InternalError` class get a name without the word',
+      'named "internal"; it is now `utils/invariant-error`, and its `InternalError` class `InvariantError`',
+    ],
+  ],
+  '@prisma/orm-toolchain': [
+    [
+      /^cli-telemetry\/sender$/,
+      'keep',
+      'the `prisma orm` commands start it as a separate process by resolving this path at run time; it exports no names',
     ],
   ],
   '@prisma/orm-target-postgres': [

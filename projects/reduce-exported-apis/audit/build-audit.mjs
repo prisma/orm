@@ -216,10 +216,16 @@ writeFileSync(
   auditFile,
   `${current.slice(0, current.indexOf(begin) + begin.length)}\n\n${generated}\n${current.slice(current.indexOf(end))}`,
 );
-// A facade publishes exactly the paths the audit keeps.
+// A facade and a GA platform package publish exactly the paths the audit keeps.
+const platformPackages = [
+  '@prisma/orm-framework',
+  '@prisma/orm-family-sql',
+  '@prisma/orm-target-postgres',
+  '@prisma/orm-toolchain',
+];
 const mismatched = rows.filter(
   (row) =>
-    facades.includes(row.package) &&
+    (facades.includes(row.package) || platformPackages.includes(row.package)) &&
     (decisions.get(row.specifier).decision === 'keep') !== row.published,
 );
 for (const row of mismatched)
