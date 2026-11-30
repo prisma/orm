@@ -29,7 +29,6 @@ describe('the SQL family operations', () => {
     ['add', '({{self}} + {{arg0}})'],
     ['subtract', '({{self}} - {{arg0}})'],
     ['multiply', '({{self}} * {{arg0}})'],
-    ['divide', '({{self}} / {{arg0}})'],
   ] as const)('%s builds a parenthesized operation on two expressions', (name, template) => {
     const result = call(name, views(), bonus());
 

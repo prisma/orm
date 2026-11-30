@@ -388,8 +388,9 @@ describe('postgres target query operations', () => {
     }
   });
 
-  it('the runtime target descriptor contributes exactly these eight operations', () => {
+  it('the runtime target descriptor contributes exactly these nine operations', () => {
     expect(Object.keys(operations()).sort()).toEqual([
+      'divide',
       'fullTextHeadline',
       'fullTextMatches',
       'fullTextRank',

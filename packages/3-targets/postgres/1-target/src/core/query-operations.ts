@@ -1,5 +1,9 @@
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import { buildOperation, isExpression, toExpr } from '@internal/sql-relational-core/expression';
+import {
+  numericOperationEntry,
+  type SqlFamilyQueryOperationEntry,
+} from '@internal/sql-relational-core/functions';
 import { assertDefined } from '@internal/utils/assertions';
 import { type } from 'arktype';
 import type { QueryOperationTypes } from '../types/operation-types';
@@ -167,8 +171,12 @@ function searchDocument(
   return { self, rest, template, language: languageLiteral(method, language) };
 }
 
-export function postgresQueryOperations<CT extends CodecTypesBase>(): QueryOperationTypes<CT> {
+export function postgresQueryOperations<CT extends CodecTypesBase>(): Omit<
+  QueryOperationTypes<CT>,
+  'divide'
+> & { readonly divide: SqlFamilyQueryOperationEntry } {
   return {
+    divide: numericOperationEntry('divide', '({{self}} / {{arg0}})'),
     ilike: {
       self: { traits: ['textual'] },
       impl: (self, pattern) =>

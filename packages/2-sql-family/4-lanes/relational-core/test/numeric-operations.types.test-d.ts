@@ -14,7 +14,7 @@ type Ops = SqlFamilyQueryOperationTypes<CT>;
 
 test("the family's map names the four operations, each with a field method", () => {
   expectTypeOf<Ops['add']>().toHaveProperty('fieldMethod');
-  expectTypeOf<keyof Ops>().toEqualTypeOf<'add' | 'subtract' | 'multiply' | 'divide'>();
+  expectTypeOf<keyof Ops>().toEqualTypeOf<'add' | 'subtract' | 'multiply'>();
 });
 
 test('the form for codecs applies to the same map', () => {

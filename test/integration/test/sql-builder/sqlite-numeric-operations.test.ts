@@ -39,7 +39,6 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
           added: fns.add(f.views, f.bonus),
           subtracted: fns.subtract(f.views, 3),
           multiplied: fns.multiply(f.views, 2),
-          divided: fns.divide(f.views, f.bonus),
           nested: fns.multiply(fns.add(f.views, 1), 2),
         }))
         .orderBy('id')
@@ -51,13 +50,12 @@ describe('integration: SQLite numeric operations', { timeout: timeouts.databaseO
         added: number | null;
         subtracted: number;
         multiplied: number;
-        divided: number | null;
         nested: number;
       }[]
     >();
     expect(rows).toEqual([
-      { added: 14, subtracted: 7, multiplied: 20, divided: 2, nested: 22 },
-      { added: null, subtracted: 4, multiplied: 14, divided: null, nested: 16 },
+      { added: 14, subtracted: 7, multiplied: 20, nested: 22 },
+      { added: null, subtracted: 4, multiplied: 14, nested: 16 },
     ]);
   });
 

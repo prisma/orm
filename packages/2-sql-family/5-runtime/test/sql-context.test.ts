@@ -235,7 +235,7 @@ describe('the execution context', () => {
 });
 
 describe('the SQL family operations', () => {
-  const familyOperations = ['add', 'subtract', 'multiply', 'divide'];
+  const familyOperations = ['add', 'subtract', 'multiply'];
 
   it('are registered before the operations of the stack, with no self', () => {
     const target: SqlRuntimeTargetDescriptor<'postgres'> = {

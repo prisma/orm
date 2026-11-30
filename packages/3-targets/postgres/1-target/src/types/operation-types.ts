@@ -7,6 +7,7 @@ import type {
   Expression,
   TraitExpression,
 } from '@internal/sql-relational-core/expression';
+import type { NumericOperationEntry } from '@internal/sql-relational-core/functions';
 import type { FullTextDocument } from '../core/full-text-document';
 import type { FULL_TEXT_INDEX_TYPE } from '../core/full-text-index-definition';
 import type {
@@ -117,6 +118,7 @@ export type QueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOperationTy
         options?: FullTextHeadlineOptions,
       ) => Expression<{ codecId: 'pg/text@1'; nullable: false }>;
     };
+    readonly divide: NumericOperationEntry<CT>;
     readonly websearchToTsquery: TsqueryParserOperation;
     readonly toTsquery: TsqueryParserOperation;
     readonly plaintoTsquery: TsqueryParserOperation;

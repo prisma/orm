@@ -2,7 +2,7 @@ import type { ExtractQueryOperationTypes } from '@internal/sql-contract/types';
 import { expectTypeOf, test } from 'vitest';
 import type { Built, Emitted } from './parity-types';
 
-type FamilyOperations = 'add' | 'subtract' | 'multiply' | 'divide';
+type FamilyOperations = 'add' | 'subtract' | 'multiply';
 
 test('a contract written in TypeScript lists the SQL family operations', () => {
   expectTypeOf<

@@ -31,7 +31,7 @@ test('a plain value or an expression of the same codec gives the first argument 
   expectTypeOf(fns.add(views, 1)).toEqualTypeOf<Column<'pg/int4@1', false>>();
   expectTypeOf(fns.subtract(views, views)).toEqualTypeOf<Column<'pg/int4@1', false>>();
   expectTypeOf(fns.multiply(total, 2n)).toEqualTypeOf<Column<'pg/int8@1', false>>();
-  expectTypeOf(fns.divide(price, '1.5')).toEqualTypeOf<Column<'pg/numeric@1', false>>();
+  expectTypeOf(fns.multiply(price, '1.5')).toEqualTypeOf<Column<'pg/numeric@1', false>>();
 });
 
 test('the result is nullable when either side is', () => {
@@ -84,6 +84,7 @@ test('the declaration applied to a codec id and a nullability is the field metho
 test('an emitted contract types the operations through its own query operation types', () => {
   const filter: WhereFilter<Contract, 'public', 'users'> = (fields, fns) => {
     expectTypeOf(fns.add(fields.id, 1)).toEqualTypeOf<Column<'pg/int4@1', false>>();
+    expectTypeOf(fns.divide(fields.id, 3)).toEqualTypeOf<Column<'pg/int4@1', false>>();
     // @ts-expect-error a value of another type
     fns.add(fields.id, 'one');
     return fns.gt(fns.add(fields.id, 1), 10);

@@ -15,10 +15,9 @@ declare const fns: Functions<{
 }>;
 declare const count: Column<'mysql/int@1', false>;
 declare const total: Column<'mysql/bigint@1', false>;
-declare const price: Column<'mysql/decimal@1', false>;
 
 test('a MySQL contract types the operations by the first argument codec', () => {
   expectTypeOf(fns.add(count, 1)).toEqualTypeOf<Column<'mysql/int@1', false>>();
   expectTypeOf(fns.multiply(total, 2n)).toEqualTypeOf<Column<'mysql/bigint@1', false>>();
-  expectTypeOf(fns.divide(price, price)).toEqualTypeOf<Column<'mysql/decimal@1', false>>();
+  expectTypeOf(fns).not.toHaveProperty('divide');
 });

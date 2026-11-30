@@ -76,7 +76,6 @@ export type SqlFamilyQueryOperationTypes<CT extends CodecTypesBase> = SqlQueryOp
     readonly add: NumericOperationEntry<CT>;
     readonly subtract: NumericOperationEntry<CT>;
     readonly multiply: NumericOperationEntry<CT>;
-    readonly divide: NumericOperationEntry<CT>;
   }
 >;
 
@@ -88,7 +87,10 @@ export type SqlFamilyQueryOperationEntry = {
   readonly impl: (self: Expression<ScopeField>, other: unknown) => Expression<ScopeField>;
 };
 
-function numericOperation(method: string, operator: string): SqlFamilyQueryOperationEntry {
+export function numericOperationEntry(
+  method: string,
+  template: string,
+): SqlFamilyQueryOperationEntry {
   return {
     impl: (self, other) =>
       buildOperation({
@@ -99,7 +101,7 @@ function numericOperation(method: string, operator: string): SqlFamilyQueryOpera
           nullable: self.returnType.nullable || (isExpression(other) && other.returnType.nullable),
           ...ifDefined('codec', self.returnType.codec),
         },
-        lowering: { targetFamily: 'sql', template: `({{self}} ${operator} {{arg0}})` },
+        lowering: { targetFamily: 'sql', template },
       }),
   };
 }
@@ -108,9 +110,8 @@ export function sqlFamilyQueryOperations(): Readonly<
   Record<keyof SqlFamilyQueryOperationTypes<CodecTypesBase>, SqlFamilyQueryOperationEntry>
 > {
   return {
-    add: numericOperation('add', '+'),
-    subtract: numericOperation('subtract', '-'),
-    multiply: numericOperation('multiply', '*'),
-    divide: numericOperation('divide', '/'),
+    add: numericOperationEntry('add', '({{self}} + {{arg0}})'),
+    subtract: numericOperationEntry('subtract', '({{self}} - {{arg0}})'),
+    multiply: numericOperationEntry('multiply', '({{self}} * {{arg0}})'),
   };
 }
