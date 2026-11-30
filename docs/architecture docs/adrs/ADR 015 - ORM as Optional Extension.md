@@ -33,7 +33,7 @@ ORM features that leak into the core query builder make it larger and harder to 
 
 ## Consequences
 
-- A statement from the ORM goes through the same middleware, guardrails and marker check as one from the SQL builder.
+- A statement from the ORM goes through the same middleware, guardrails and contract signature check as one from the SQL builder.
 - An ORM feature that needs a new kind of AST node adds it to the shared relational AST, where the builder can use it too, rather than to the ORM alone.
 - The ORM is bundled by the database packages, so an application installs it whether or not it uses `db.orm`.
 

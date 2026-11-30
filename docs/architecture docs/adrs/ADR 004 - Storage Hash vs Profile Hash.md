@@ -37,7 +37,7 @@
 
 #### storageHash mismatch
 - **Migrations**: edge is inapplicable and must be re-planned
-- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH` ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); `prisma db verify` fails on it
+- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH` ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)); `prisma db verify` fails on it
 
 #### profileHash mismatch
 - **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.

@@ -57,7 +57,7 @@ An audit of the docs this project touched found records that describe something 
 - ADR 001 (Migrations as Edges): the decision and the self-edge rules ADR 208 (Invariant-aware migration routing) relies on are true; the edge artifact shape, `tasks[]`, the shadow-database preflight and the scope sections are not.
 - ADR 005 (Thin Core Fat Targets): the principle is true; the package list, `storage.extensions.<target>` and the removed hooks are not.
 - ADR 112 (Target Extension Packs): extensions are real; its SPIs, `decorations` and `E_PACK_*` codes are not, and no other record says what an extension contributes.
-- ADR 123 (Drift Detection, Recovery & Reconciliation): drift is real and the glossary repeats its taxonomy; the taxonomy IDs, verification modes, marker cache and baseline recoveries are not in the code.
+- ADR 123 (Drift Detection, Recovery & Reconciliation): drift is real and the glossary repeats its taxonomy; the taxonomy IDs, verification modes, signature cache and baseline recoveries are not in the code.
 - ADR 161 (Explicit foreign key constraint and index configuration): the first half describes the code; the second half is the abandoned per-foreign-key boolean design under a "superseded" banner.
 - ADR 178 (Value objects in the contract): value objects are real; the contract shape it shows is gone, and nothing else says what a value object is.
 - ADR 182 (Unified contract representation): one canonical `Contract` type is real; every type shape it shows is wrong.
@@ -71,7 +71,7 @@ Later reviews found six more of the same kind. Each is to be rewritten to the co
 
 - ADR 220 (Plan execution identity for middleware correlation): its subject, `planExecutionId`, has no hits in `packages/**/src`, and ADR 271 replaced it.
 - ADR 101 (Advisors Framework): no advisors framework exists in the code.
-- ADR 043 (Advisory lock domain & key strategy): its diagnostics list fields such as `dbUuid` and `tenantId` that appear nowhere in the code; the only lock error built is MySQL's `MIGRATION.MARKER_LOCK_TIMEOUT`.
+- ADR 043 (Advisory lock domain & key strategy): its diagnostics list fields such as `dbUuid` and `tenantId` that appear nowhere in the code; the only lock error built is MySQL's `MIGRATION.SIGNATURE_LOCK_TIMEOUT`.
 - `docs/reference/framework-integration-analysis.md`: it names an adapter `openCursor()` and capability flags `canServerCursor` and `canExplain`, none of which exist.
 - ADR 039 (Migration graph path resolution & integrity), its section on a committed graph index: no `graph.index.json` exists in the code.
 - The comment on the `codecs` key in `packages/1-framework/1-core/framework-components/src/annotations.ts` says the SQL runtime's `decodeRow` reads `meta.annotations.codecs`; nothing in `packages/2-sql-family/5-runtime/src/codecs` reads it.

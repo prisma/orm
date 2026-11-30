@@ -75,7 +75,7 @@ This ensures all runners derive identical keys without sharing configuration
 - Default promotion backoff: max wait 90 s total
 - While waiting, runners query lock introspection where available
 - PostgreSQL: join pg_locks to pg_stat_activity to include blocking PID and application name in diagnostics
-- If the ceiling is reached, fail with a stable dotted error code; on MySQL that is `MIGRATION.MARKER_LOCK_TIMEOUT`
+- If the ceiling is reached, fail with a stable dotted error code; on MySQL that is `MIGRATION.SIGNATURE_LOCK_TIMEOUT`
 
 ## Stale lock mitigation
 
@@ -116,7 +116,7 @@ prisma_lock(
 
 On lock acquisition failure, emit a structured error per ADR 027
 
-- **code**: a dotted `MIGRATION.` code; the one built today is MySQL's `MIGRATION.MARKER_LOCK_TIMEOUT`
+- **code**: a dotted `MIGRATION.` code; the one built today is MySQL's `MIGRATION.SIGNATURE_LOCK_TIMEOUT`
 - **domain**, **key**, **dbUuid**, **tenantId?**, **subject?**
 - **blocking**: adapter-specific metadata when available
 - **retryAfterMs**: backoff suggestion
