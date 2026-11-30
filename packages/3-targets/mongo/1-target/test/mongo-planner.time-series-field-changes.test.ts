@@ -131,42 +131,53 @@ describe('MongoMigrationPlanner, a change to a model in a time-series collection
     },
   );
 
-  it('warns of a value object field that changes type when a collection with a validator also holds the value object', () => {
-    const sensors = (seed: string, sensor: FieldTypeSpec) =>
-      contract(
-        seed,
-        {
-          Reading: {
-            collection: 'readings',
-            fields: ['_id', 'at', 'sensor'],
-            types: { _id: OBJECT_ID, at: DATE, sensor: SENSOR },
+  it.each([
+    { route: 'directly', sensor: SENSOR },
+    { route: 'through a union', sensor: { codecId: '', union: ['Sensor', 'Gauge'] } },
+    { route: 'through a dictionary', sensor: { ...SENSOR, dict: true } },
+    {
+      route: 'through another value object',
+      sensor: { codecId: 'mongo/object@1', valueObject: 'Mount' },
+    },
+  ])(
+    'warns of a value object field that changes type when a collection with a validator also holds the value object $route',
+    ({ sensor }) => {
+      const sensors = (seed: string, id: FieldTypeSpec) =>
+        contract(
+          seed,
+          {
+            Reading: {
+              collection: 'readings',
+              fields: ['_id', 'at', 'sensor'],
+              types: { _id: OBJECT_ID, at: DATE, sensor: SENSOR },
+            },
+            Device: {
+              collection: 'devices',
+              fields: ['_id', 'sensor'],
+              types: { _id: OBJECT_ID, sensor },
+            },
           },
-          Device: {
-            collection: 'devices',
-            fields: ['_id', 'sensor'],
-            types: { _id: OBJECT_ID, sensor: SENSOR },
-          },
-        },
-        { readings: { timeField: 'at' }, devices: {} },
-        { Sensor: { id: sensor } },
-      );
-    const result = plan({
-      from: sensors('from', STRING),
-      to: sensors('to', INT),
-      schema: [...live, schemaCollection('devices')],
-    });
+          { readings: { timeField: 'at' }, devices: {} },
+          { Sensor: { id }, Gauge: { level: INT }, Mount: { sensor: SENSOR } },
+        );
+      const result = plan({
+        from: sensors('from', STRING),
+        to: sensors('to', INT),
+        schema: [...live, schemaCollection('devices')],
+      });
 
-    expect(
-      result.kind === 'success'
-        ? (result.warnings ?? []).map(({ kind, summary }) => ({ kind, summary }))
-        : result.conflicts,
-    ).toEqual([
-      {
-        kind: 'documentsNotRewritten',
-        summary: 'Field "Sensor.id" of a value object changes type',
-      },
-    ]);
-  });
+      expect(
+        result.kind === 'success'
+          ? (result.warnings ?? []).map(({ kind, summary }) => ({ kind, summary }))
+          : result.conflicts,
+      ).toEqual([
+        {
+          kind: 'documentsNotRewritten',
+          summary: 'Field "Sensor.id" of a value object changes type',
+        },
+      ]);
+    },
+  );
 
   it('warns of nothing for a value object field that changes type when only a time-series model holds the value object, through a union', () => {
     const probes = (seed: string, id: FieldTypeSpec) =>

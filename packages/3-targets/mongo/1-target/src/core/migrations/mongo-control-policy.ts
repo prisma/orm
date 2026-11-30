@@ -82,13 +82,7 @@ export function rewritesToFitValidator(contract: MongoContract, collection: stri
   });
 }
 
-/** Whether `contract` declares `collection` as a time-series collection whose control policy is `managed`. */
-export function isManagedTimeSeriesCollection(
-  contract: MongoContract,
-  collection: string,
-): boolean {
-  return (
-    collectionControlPolicy(contract, collection) === 'managed' &&
-    declaredCollection(contract, collection)?.options?.timeseries !== undefined
-  );
+/** Whether `contract` declares `collection` as a time-series collection. */
+export function isTimeSeriesCollection(contract: MongoContract, collection: string): boolean {
+  return declaredCollection(contract, collection)?.options?.timeseries !== undefined;
 }

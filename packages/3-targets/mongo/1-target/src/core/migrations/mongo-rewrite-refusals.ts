@@ -66,15 +66,9 @@ export function earlierMigrationText(
 export const TIME_SERIES_UPDATES =
   'MongoDB updates the documents of a time-series collection only through its metaField';
 
-/** The advice for a statement refused in a time-series collection, the change it would rewrite the documents for needing no rewrite there, ending with what the documents written before keep. */
-export function timeSeriesLeaveOut(documentsKeep: string): string {
-  return `Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and ${documentsKeep}.`;
-}
-
-export const KEEP_THEIR_VALUES = 'the documents written before keep their values';
-
-/** What the documents written before keep when a fill is left out: true whether the field or key is new or was optional. */
-const ARE_NOT_CHANGED = 'the documents written before are not changed';
+/** The advice for a statement refused in a time-series collection, the change it would rewrite the documents for needing no rewrite there. */
+export const TIME_SERIES_LEAVE_OUT =
+  'Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before are not changed.';
 
 /** What a planned rewrite does to a field's documents: a kind an operation's `meta.rewrite` names, or one carried out by an operation that names none. */
 export type RewriteKind = MongoFieldRewriteMeta['kind'] | 'removal' | 'conversion' | 'backfill';
@@ -142,7 +136,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     preposition: 'in',
     reaches: 'holding',
     timeSeries: () =>
-      `so a data transform cannot convert the values of the field. ${timeSeriesLeaveOut(KEEP_THEIR_VALUES)}`,
+      `so a data transform cannot convert the values of the field. ${TIME_SERIES_LEAVE_OUT}`,
     sharedChange: 'the data transform would convert it in the documents',
     sharedGoal: (model) => `To change it in ${model} documents only`,
   },
@@ -162,8 +156,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'backfill',
     preposition: 'in',
     reaches: 'selected',
-    timeSeries: () =>
-      `so a data transform cannot fill the field. ${timeSeriesLeaveOut(ARE_NOT_CHANGED)}`,
+    timeSeries: () => `so a data transform cannot fill the field. ${TIME_SERIES_LEAVE_OUT}`,
     sharedChange: 'the data transform would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -215,8 +208,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'fill a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries: () =>
-      `so a data transform cannot fill the key. ${timeSeriesLeaveOut(ARE_NOT_CHANGED)}`,
+    timeSeries: () => `so a data transform cannot fill the key. ${TIME_SERIES_LEAVE_OUT}`,
     sharedChange: 'filling the key would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },

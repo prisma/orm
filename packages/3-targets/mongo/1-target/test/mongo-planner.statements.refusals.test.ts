@@ -350,8 +350,8 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
       },
       { readings: { timeField: 'at' } },
     );
-  const leaveOut = (documentsKeep: string) =>
-    `Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and ${documentsKeep}.`;
+  const leaveOut =
+    'Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before are not changed.';
 
   it.each([
     {
@@ -367,7 +367,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'typeChangeRefused',
         summary:
           'Cannot convert field "value" in collection "readings": it is a time-series collection',
-        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot convert the values of the field. ${leaveOut('the documents written before keep their values')}`,
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot convert the values of the field. ${leaveOut}`,
       },
     },
     {
@@ -383,7 +383,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'fieldFillRefused',
         summary:
           'Cannot backfill field "unit" in collection "readings": it is a time-series collection',
-        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut('the documents written before are not changed')}`,
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut}`,
       },
     },
     {
@@ -399,7 +399,7 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
         kind: 'fieldFillRefused',
         summary:
           'Cannot backfill field "unit" in collection "readings": it is a time-series collection',
-        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut('the documents written before are not changed')}`,
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${leaveOut}`,
       },
     },
   ] as const)(

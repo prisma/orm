@@ -340,7 +340,7 @@ describe('MongoMigrationPlanner, variant rewrites it refuses', () => {
       {
         kind: 'statementRefused',
         summary: 'Cannot convert variant "Bug": collection "tasks" is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite the documents of a variant there. Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before keep their values.',
+        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the plan does not rewrite the documents of a variant there. Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before are not changed.',
       },
     ]);
   });
