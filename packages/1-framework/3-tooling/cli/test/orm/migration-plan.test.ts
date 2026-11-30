@@ -237,12 +237,12 @@ describe('migration plan', () => {
   it('reports no changes without writing a package', async () => {
     const project = await upToDateProject();
 
-    const run = await harness(project).run(['migration', 'plan'], {
+    const run = await harness(project, { script: { operations: [] } }).run(['migration', 'plan'], {
       cwd: project.dir,
       isTty: { stdout: true },
     });
 
-    expect(run.exitCode).toBe(0);
+    expect(run.exitCode, JSON.stringify(run)).toBe(0);
     expect(run.presented?.data).toMatchObject({ noOp: true, from: HASH_TO, to: HASH_TO });
     expect(run.presented?.presentation.human.at(1)).toEqual({
       kind: 'summary',
@@ -481,6 +481,83 @@ describe('migration plan', () => {
       return project;
     }
 
+    /** A project whose database sits at HASH_TO with model Legacy, and whose contract, of the same storage, has model Archive instead. */
+    async function takeoverProject(): Promise<OfflineProject> {
+      const project = await createOfflineProject({ storageHash: HASH_TO, models: ['Archive'] });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: '20260101T0000_initial',
+        from: null,
+        to: HASH_TO,
+      });
+      await seedContractSnapshot({
+        migrationsDir: project.migrationsDir,
+        storageHash: HASH_TO,
+        models: ['Legacy'],
+      });
+      await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_TO });
+      return project;
+    }
+
+    const takeoverScript: FakePlannerScript = {
+      operations: [{ ...DESTRUCTIVE_OP, label: 'Delete every row of "legacy"' }],
+      dataLoss: [{ operationIndex: 0, subject: LEGACY_LOSS.subject }],
+    };
+
+    it('asks about what a plan between contracts of the same storage would lose', async () => {
+      const project = await takeoverProject();
+
+      const run = await harness(project, { script: takeoverScript }).run(
+        ['migration', 'plan', '--json'],
+        { cwd: project.dir },
+      );
+
+      const envelope = envelopeOf(run) as {
+        readonly error: { readonly code: string; readonly nextActions: readonly unknown[] };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'CLI.CONSENT_REQUIRED']);
+      expect(JSON.stringify(envelope.error.nextActions)).toContain('--rename Legacy:Archive');
+    });
+
+    it('refuses a plan between contracts of the same storage that would change data, with two migrations as the route', async () => {
+      const project = await takeoverProject();
+
+      const run = await harness(project, { script: takeoverScript }).run(
+        ['migration', 'plan', '--delete', 'Legacy', '--json'],
+        { cwd: project.dir },
+      );
+
+      const envelope = envelopeOf(run) as {
+        readonly error: { readonly code: string; readonly why: string };
+      };
+      expect([run.exitCode, envelope.error.code, envelope.error.why]).toEqual([
+        2,
+        'MIGRATION.PLANNING_FAILED',
+        'Cannot write a migration for delete every row of "legacy": the origin and destination contracts have the same storage',
+      ]);
+      expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
+    });
+
+    it('replaces the snapshot of the storage with the contract when a plan between contracts of the same storage needs no operation', async () => {
+      const project = await takeoverProject();
+
+      const run = await harness(project, { script: { operations: [] } }).run(
+        ['migration', 'plan', '--rename', 'Legacy:Archive'],
+        { cwd: project.dir },
+      );
+
+      expect(run.exitCode, run.stderr).toBe(0);
+      const snapshot = await readFile(
+        join(contractSnapshotDir(project.migrationsDir, HASH_TO), 'contract.json'),
+        'utf-8',
+      );
+      expect([snapshot.includes('"Archive"'), snapshot.includes('"Legacy"')]).toEqual([
+        true,
+        false,
+      ]);
+      expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
+    });
+
     /** An empty graph whose db ref demands a baseline, then a delta that loses data. */
     async function losingBaselineProject(): Promise<OfflineProject> {
       const project = await createOfflineProject({
@@ -657,7 +734,7 @@ describe('migration plan', () => {
       expect(envelope.error.code).toBe('CLI.CONSENT_REQUIRED');
       const actions = JSON.stringify(envelope.error.nextActions);
       expect(actions).toContain('--delete Legacy');
-      expect(actions).toContain("--rename 'Legacy:<new name>'");
+      expect(actions).toContain('--rename Legacy:Archive');
       expect(actions).toContain('--delete audit_log');
       expect(actions).not.toContain('--rename audit_log');
       expect(JSON.stringify(envelope)).toContain(

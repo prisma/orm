@@ -30,6 +30,7 @@ import type {
   MigrationPlanner,
   MigrationScaffoldContext,
   MigrationTemporaryValue,
+  ModelCoordinate,
   PlanOrigin,
   ResolvedMigrationStatement,
   SchemaDiffIssue,
@@ -51,11 +52,12 @@ import {
   issueNode,
   planIssues,
 } from './issue-planner';
-import type {
-  RemoveStoredValueCall,
-  RenameColumnCall,
-  RenameTableCall,
-  SqliteOpFactoryCall,
+import {
+  DeleteEveryRowCall,
+  type RemoveStoredValueCall,
+  type RenameColumnCall,
+  type RenameTableCall,
+  type SqliteOpFactoryCall,
 } from './op-factory-call';
 import { sqliteCallSubjects } from './operation-subjects';
 import {
@@ -224,6 +226,12 @@ export class SqliteMigrationPlanner
     if (defaultedBackfill !== undefined) {
       return plannerFailure([defaultedBackfill]);
     }
+    const workingTables = sqliteSchemaTables(statements.value.schema);
+    const takeoverRows = new Map<SqliteOpFactoryCall, ModelCoordinate>(
+      (statements.value.storageRenames?.modelTakeovers() ?? [])
+        .filter(({ namespaceId, table }) => workingTables.hasTable(namespaceId, table))
+        .map(({ model, table }) => [new DeleteEveryRowCall(table), model]),
+    );
     const codecHooks = extractCodecControlHooks(options.frameworkComponents);
     const types = sqlTypeLookupsOf(options.frameworkComponents);
     const { codecLookup } = types;
@@ -231,7 +239,7 @@ export class SqliteMigrationPlanner
       statements: options.statements,
       fromContract: options.fromContract,
       contract: options.contract,
-      tables: sqliteSchemaTables(statements.value.schema),
+      tables: workingTables,
       types,
       policy: options.policy,
       calls: {
@@ -296,6 +304,7 @@ export class SqliteMigrationPlanner
     // as structural ops, no `RawSqlCall` wrap.
     const calls = [
       ...statements.value.calls,
+      ...takeoverRows.keys(),
       ...replacedIndexes.calls,
       ...result.value.calls,
       ...storedRewrites.value.calls,
@@ -333,7 +342,7 @@ export class SqliteMigrationPlanner
           new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
           storedRewrites.value.storedValues,
           storedRewrites.value.storedKeys,
-          storedRewrites.value.variantRows,
+          new Map([...storedRewrites.value.variantRows, ...takeoverRows]),
           (table) => tablesReferencing(options.contract, table),
         ),
         {

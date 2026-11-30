@@ -24,6 +24,7 @@ import { resolveNamespaceIdForDdlSchema } from './control-policy';
 import {
   AddColumnWithTemporaryDefaultCall,
   AlterColumnTypeCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropTableCall,
@@ -43,7 +44,7 @@ interface Locator {
   readonly storedValues?: ReadonlyMap<OpFactoryCall, StoredValueSubject>;
   /** The key removals and fills the planner made for value object fields, each with its value object field. */
   readonly storedKeys?: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>;
-  /** The row deletions the planner made for variants, each with its variant as the origin names it. */
+  /** The row deletions the planner made for variants and for removed models whose table a new model takes, each with its model as the origin names it. */
   readonly variantRows?: ReadonlyMap<OpFactoryCall, ModelCoordinate>;
 }
 
@@ -91,7 +92,7 @@ function knownTarget(locator: Locator, call: OpFactoryCall): SubjectStorage | un
   if (call instanceof DropTableCall) {
     return target(locator, call.schemaName, call.tableName, undefined);
   }
-  if (call instanceof DeleteRowsCall) {
+  if (call instanceof DeleteRowsCall || call instanceof DeleteEveryRowCall) {
     return {
       ...target(locator, call.schemaName, call.tableName, undefined),
       ...ifDefined('model', locator.variantRows?.get(call)),

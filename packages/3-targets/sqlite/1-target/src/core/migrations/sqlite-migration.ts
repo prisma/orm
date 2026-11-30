@@ -33,6 +33,7 @@ import {
   AddColumnCall,
   CreateIndexCall,
   CreateTableCall,
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropIndexCall,
@@ -411,17 +412,24 @@ export abstract class SqliteMigration<
   }
 
   /**
-   * Emit a `DELETE` operation that deletes the rows whose `column` holds the stored value `value`. The value is a stored value, as for `replaceStoredValue`, and is passed as a parameter. The migration runner checks foreign keys after the whole migration, so the apply fails if another table still references a deleted row, unless `cascade` names it. The operation is destructive.
+   * Emit a `DELETE` operation that deletes the rows whose `column` holds the stored value `value`, or, given only a table, every row of it. The value is a stored value, as for `replaceStoredValue`, and is passed as a parameter. The migration runner checks foreign keys after the whole migration, so the apply fails if another table still references a deleted row, unless `cascade` names it. The operation is destructive.
    */
-  protected deleteRows(options: {
-    readonly table: string;
-    readonly column: string;
-    readonly value: string | number;
-    /** The column's codec, as for `replaceStoredValue`. */
-    readonly codecRef?: CodecRef;
-    /** The tables whose foreign key to `table` cascades: their rows that reference a deleted row are deleted first, as the cascade would, since the runner turns foreign keys off. */
-    readonly cascade?: readonly CascadingForeignKey[];
-  }): Promise<Op> {
+  protected deleteRows(
+    options:
+      | {
+          readonly table: string;
+          readonly column: string;
+          readonly value: string | number;
+          /** The column's codec, as for `replaceStoredValue`. */
+          readonly codecRef?: CodecRef;
+          /** The tables whose foreign key to `table` cascades: their rows that reference a deleted row are deleted first, as the cascade would, since the runner turns foreign keys off. */
+          readonly cascade?: readonly CascadingForeignKey[];
+        }
+      | { readonly table: string },
+  ): Promise<Op> {
+    if (!('column' in options)) {
+      return Promise.resolve(new DeleteEveryRowCall(options.table).toOp());
+    }
     return new DeleteRowsCall(
       options.table,
       options.column,

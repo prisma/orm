@@ -73,6 +73,7 @@ import {
 } from './operations/stored-keys';
 import {
   type CascadingForeignKey,
+  deleteEveryRow,
   deleteRows,
   deleteRowsLabel,
   removeStoredValue,
@@ -1415,6 +1416,33 @@ export class DeleteRowsCall extends SqliteOpFactoryCallNode {
       ...(this.cascade.length === 0 ? [] : [`cascade: ${jsonToTsSource(this.cascade)}`]),
     ];
     return `this.deleteRows({ ${opts.join(', ')} })`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [];
+  }
+}
+
+/** Deletes every row of a table. */
+export class DeleteEveryRowCall extends SqliteOpFactoryCallNode {
+  readonly factoryName = 'deleteRows' as const;
+  readonly operationClass = 'destructive' as const;
+  readonly tableName: string;
+  readonly label: string;
+
+  constructor(tableName: string) {
+    super();
+    this.tableName = tableName;
+    this.label = `Delete every row of "${tableName}"`;
+    this.freeze();
+  }
+
+  toOp(): Op {
+    return deleteEveryRow(this.tableName);
+  }
+
+  renderTypeScript(): string {
+    return `this.deleteRows({ table: ${jsonToTsSource(this.tableName)} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {

@@ -64,6 +64,28 @@ export interface ColumnChange {
 }
 
 /**
+ * An origin root model that nothing pairs, whose table the destination keeps for models that are
+ * all new: without a question, its rows would read as theirs. The table is named as the
+ * destination names it.
+ */
+export interface ModelTakeover {
+  readonly model: ModelCoordinate;
+  readonly namespaceId: string;
+  readonly table: string;
+}
+
+/**
+ * An origin column whose fields nothing pairs, where the destination stores only new fields of
+ * the same table: without a question, its values would read as theirs.
+ */
+export interface FieldTakeover {
+  readonly origin: ModelTable;
+  readonly destination: ModelTable;
+  readonly column: string;
+  readonly fields: readonly FieldCoordinate[];
+}
+
+/**
  * Why a table or column cannot be renamed whole: the objects stored in it that move elsewhere, or
  * the objects stored in the name it would move to that come from elsewhere.
  */
@@ -398,10 +420,100 @@ export class StorageRenames {
     );
   }
 
-  #unused(used: readonly string[], name: string): string {
-    let candidate = `prisma_swap_${name}`;
+  #unused(used: readonly string[], name: string, prefix = 'prisma_swap_'): string {
+    let candidate = `${prefix}${name}`;
     while (used.some((existing) => this.sameName(existing, candidate))) candidate = `${candidate}_`;
     return candidate;
+  }
+
+  /**
+   * A name the column of `takeover` moves to, so the plan drops it and adds the new fields a column
+   * of their own: no column of its table has it in either contract.
+   */
+  deletedColumnName(takeover: FieldTakeover, reserved: readonly string[] = []): string {
+    const columns = (contract: Contract<SqlStorage>, table: ModelTable) =>
+      Object.keys(
+        contract.storage.namespaces[table.namespaceId]?.entries.table?.[table.table]?.columns ?? {},
+      );
+    return this.#unused(
+      [
+        ...columns(this.#fromContract, takeover.origin),
+        ...columns(this.#contract, takeover.destination),
+        ...reserved,
+      ],
+      takeover.column,
+      'prisma_deleted_',
+    );
+  }
+
+  /** The removed root models whose table the destination keeps for new models only. */
+  modelTakeovers(): readonly ModelTakeover[] {
+    return Object.entries(this.#fromContract.domain.namespaces).flatMap(
+      ([namespaceId, namespace]) =>
+        Object.entries(namespace.models).flatMap(([name, model]): readonly ModelTakeover[] => {
+          const coordinate = { namespaceId: asNamespaceId(namespaceId), model: name };
+          const origin = modelTable(this.#fromContract, coordinate);
+          if (model.base !== undefined || origin === undefined || this.#renameFrom(coordinate)) {
+            return [];
+          }
+          const kept = {
+            namespaceId: this.namespaceAfterRenames(origin.namespaceId),
+            table: origin.table,
+          };
+          const [first, ...rest] = this.destinationModelsIn(kept);
+          const destination = first === undefined ? undefined : modelTable(this.#contract, first);
+          if (
+            destination === undefined ||
+            [first, ...rest].some((stored) => this.#renameTo(stored) !== undefined) ||
+            tableControlPolicy(this.#fromContract, origin) !== 'managed' ||
+            tableControlPolicy(this.#contract, destination) !== 'managed'
+          ) {
+            return [];
+          }
+          return [{ model: coordinate, ...destination }];
+        }),
+    );
+  }
+
+  /**
+   * The columns of paired models whose origin fields nothing pairs, where the destination stores
+   * new fields of the same table and no field that comes from the origin.
+   */
+  fieldTakeovers(): readonly FieldTakeover[] {
+    const found = new Map<string, FieldTakeover>();
+    for (const model of this.models) {
+      const origin = modelTable(this.#fromContract, model.from);
+      const destination = modelTable(this.#contract, model.to);
+      const storage = sqlModelStorage(this.#fromContract, model.from);
+      if (
+        origin === undefined ||
+        destination === undefined ||
+        storage === undefined ||
+        tableControlPolicy(this.#fromContract, origin) !== 'managed' ||
+        tableControlPolicy(this.#contract, destination) !== 'managed'
+      ) {
+        continue;
+      }
+      for (const [field, { column }] of Object.entries(storage.fields)) {
+        if (this.#renameFrom({ ...model.from, field }) !== undefined) continue;
+        const originFields = this.originFieldsIn(origin, column);
+        const destinationFields = fieldsStoring(this.#contract, destination, column, this.sameName);
+        if (
+          destinationFields.length === 0 ||
+          destinationFields.some((stored) => this.#renameTo(stored) !== undefined) ||
+          originFields.some((stored) => this.#renameFrom(stored) !== undefined)
+        ) {
+          continue;
+        }
+        found.set(JSON.stringify([origin.namespaceId, origin.table, column]), {
+          origin,
+          destination,
+          column,
+          fields: originFields,
+        });
+      }
+    }
+    return [...found.values()];
   }
 
   /** Whether the origin contract has `table`, as the target compares names. */

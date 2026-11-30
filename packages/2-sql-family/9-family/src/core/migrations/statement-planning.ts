@@ -45,6 +45,7 @@ import {
   type ColumnChange,
   type ConflictLocation,
   columnChangeText,
+  type FieldTakeover,
   plannedStorageRenames,
   renameRefused,
   StorageRenames,
@@ -454,6 +455,34 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       change.from,
       { namespaceId: current.namespaceId, table: current.table, from, to: change.to },
     );
+  }
+
+  /**
+   * Moves the column of a field takeover, where the working schema has it, to a name nothing uses:
+   * the diff then drops it, which the plan asks about as the origin fields, and adds the new
+   * fields a column of their own.
+   */
+  planFieldTakeover(takeover: FieldTakeover): Result<readonly number[], SqlPlannerConflict> {
+    const current = this.#current(takeover.origin);
+    const from = this.#currentColumn(takeover.origin, takeover.column);
+    if (!this.#target.tables().hasColumn(current.namespaceId, current.table, from)) return ok([]);
+    const to = this.#storageRenames.deletedColumnName(takeover);
+    const planned = this.#emit(
+      {
+        statement: undefined,
+        change: `${fieldsText(takeover.fields)} ${takeover.fields.length === 1 ? 'is' : 'are'} removed, and a new field takes column "${takeover.column}"`,
+      },
+      `Cannot rename column "${current.table}"."${from}" to "${to}"`,
+      { namespaceId: current.namespaceId, table: current.table, column: from },
+      this.#target.renameColumnCall({
+        namespaceId: current.namespaceId,
+        table: current.table,
+        from,
+        to,
+      }),
+    );
+    if (planned.ok) this.#recordColumn(takeover.origin, takeover.column, to);
+    return planned;
   }
 
   /**
@@ -998,6 +1027,7 @@ export function planStatements<TCall extends CallWithCompanions>(input: {
           planner.recordColumnFound(change, name),
     ),
     ...planned.columns.filter(unstated).map((change) => () => planner.planColumnChange(change)),
+    ...storageRenames.fieldTakeovers().map((takeover) => () => planner.planFieldTakeover(takeover)),
   ];
   for (const step of steps) {
     const result = step();

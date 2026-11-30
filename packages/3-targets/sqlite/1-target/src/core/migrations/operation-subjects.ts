@@ -17,6 +17,7 @@ import type {
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import {
+  DeleteEveryRowCall,
   DeleteRowsCall,
   DropColumnCall,
   DropTableCall,
@@ -109,6 +110,7 @@ export function sqliteCallSubjects(
         !(call instanceof RemoveStoredValueCall) &&
         !(call instanceof RemoveStoredKeyCall) &&
         !(call instanceof DeleteRowsCall) &&
+        !(call instanceof DeleteEveryRowCall) &&
         !fieldEvents.has(call),
     ),
   );
@@ -140,8 +142,10 @@ export function sqliteCallSubjects(
         temporaryValues: [],
       };
     }
-    if (call instanceof DeleteRowsCall) {
-      const cascaded = new Set(call.cascade.map(({ table }) => table));
+    if (call instanceof DeleteRowsCall || call instanceof DeleteEveryRowCall) {
+      const cascaded = new Set(
+        call instanceof DeleteRowsCall ? call.cascade.map(({ table }) => table) : [],
+      );
       const referencing = referencingTables(call.tableName).filter((table) => !cascaded.has(table));
       return {
         operationCount,

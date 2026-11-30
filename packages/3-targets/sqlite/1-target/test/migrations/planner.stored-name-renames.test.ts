@@ -4,6 +4,7 @@ import {
   APP_SPACE_ID,
   type ControlStack,
   planOriginOf,
+  type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
@@ -109,14 +110,18 @@ function contractOf(
   };
 }
 
-function plan(from: Contract<SqlStorage>, to: Contract<SqlStorage>) {
+function plan(
+  from: Contract<SqlStorage>,
+  to: Contract<SqlStorage>,
+  statements: readonly ResolvedMigrationStatement[] = [],
+) {
   return createSqliteMigrationPlanner(stubLowerer).plan({
     contract: to,
     schema: sqliteContractToSchema(from, sqliteTestTypes),
     policy: ALL_CLASSES,
     fromContract: from,
     origin: planOriginOf(from),
-    statements: [],
+    statements,
     frameworkComponents: sqliteTestComponents,
     spaceId: APP_SPACE_ID,
     snapshotsImportPath: '../../snapshots',
@@ -290,5 +295,70 @@ describe('SQLite planner, a table or column whose model or field keeps its name'
     expect(await Promise.all(new HandWritten(stack).operations)).toEqual(
       await Promise.all(result.plan.operations),
     );
+  });
+});
+
+describe('SQLite planner, a new model or field stored where one the change removes was', () => {
+  const account = contractOf('from', {
+    Account: { table: 'accounts', fields: { name: { column: 'name' } } },
+  });
+  const person = contractOf('to', {
+    Person: { table: 'accounts', fields: { name: { column: 'name' } } },
+  });
+  const renameAccount: ResolvedMigrationStatement = {
+    kind: 'rename',
+    entity: 'model',
+    from: { namespaceId: NS, model: 'Account' },
+    to: { namespaceId: NS, model: 'Person' },
+  };
+
+  it('deletes every row of the table first, and asks about the removed model', async () => {
+    const result = plan(
+      contractOf('a'.repeat(64), {
+        Account: { table: 'accounts', fields: { name: { column: 'name' } } },
+      }),
+      contractOf('b'.repeat(64), {
+        Person: {
+          table: 'accounts',
+          fields: { name: { column: 'name' }, age: { column: 'age', nullable: true } },
+        },
+      }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Delete every row of "accounts"',
+      'Add column age on accounts',
+    ]);
+    expect(success(result).dataLoss).toEqual([
+      {
+        operationIndex: 0,
+        subject: { kind: 'model', namespaceId: NS, model: 'Account' },
+        loss: 'drop',
+        label: 'Delete every row of "accounts"',
+      },
+    ]);
+    expect(success(result).plan.renderTypeScript(workspaceMigrationModule.sqlite)).toContain(
+      'this.deleteRows({ table: "accounts" })',
+    );
+  });
+
+  it('keeps the rows when a rename statement pairs the two models', async () => {
+    const result = plan(account, person, [renameAccount]);
+    expect(await labelsOf(result)).toEqual([]);
+    expect(success(result).dataLoss).toEqual([]);
+  });
+
+  it('moves the column of a removed field out of the way and asks about the field', async () => {
+    const result = plan(
+      contractOf('from', { User: { table: 'users', fields: { nick: { column: 'n' } } } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: { column: 'n' } } } }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Rename column n on users to prisma_deleted_n',
+      'Recreate table users',
+      'Drop column "prisma_deleted_n" from "users"',
+    ]);
+    expect(success(result).dataLoss.map(({ subject }) => subject)).toEqual([
+      { kind: 'field', namespaceId: NS, model: 'User', field: 'nick' },
+    ]);
   });
 });

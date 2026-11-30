@@ -1,4 +1,4 @@
-import { type ContractWithDomain, valueObjectAt } from '@internal/contract/types';
+import { asNamespaceId, type ContractWithDomain, valueObjectAt } from '@internal/contract/types';
 import type { CliStructuredError } from '@internal/errors/control';
 import {
   type EnumValueCoordinate,
@@ -544,6 +544,24 @@ function onlyNewModelField(
   return added.length === 1 ? added[0] : undefined;
 }
 
+/** The root models of the destination that the origin does not have and no rename of the plan names. */
+function newRootModels(
+  origin: ContractWithDomain,
+  destination: ContractWithDomain,
+  renamedTo: readonly ModelCoordinate[],
+): readonly ModelCoordinate[] {
+  return Object.entries(destination.domain.namespaces).flatMap(([namespaceId, namespace]) =>
+    Object.entries(namespace.models).flatMap(([model, definition]) => {
+      const coordinate = { namespaceId: asNamespaceId(namespaceId), model };
+      return definition.base === undefined &&
+        domainModel(origin, namespaceId, model) === undefined &&
+        !renamedTo.some((renamed) => sameModel(renamed, coordinate))
+        ? [coordinate]
+        : [];
+    }),
+  );
+}
+
 function renameForm(
   subject: MigrationSubject,
   text: string,
@@ -554,7 +572,10 @@ function renameForm(
     const renamedTo = resolvedRenames(contracts).flatMap((statement) =>
       statement.kind === 'rename' && statement.entity === 'model' ? [statement.to] : [],
     );
-    const added = newVariantsOfBase(contracts.origin, contracts.destination, subject, renamedTo);
+    const added =
+      domainModel(contracts.origin, subject.namespaceId, subject.model)?.base === undefined
+        ? newRootModels(contracts.origin, contracts.destination, renamedTo)
+        : newVariantsOfBase(contracts.origin, contracts.destination, subject, renamedTo);
     const [only] = added;
     return `${text}:${only !== undefined && added.length === 1 ? modelStatementText(contracts.destination, only) : '<new name>'}`;
   }

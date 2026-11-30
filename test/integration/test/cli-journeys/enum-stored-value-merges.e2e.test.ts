@@ -3,8 +3,8 @@
  *
  * The Postgres twin of `enum-stored-value-merges.sqlite.e2e.test.ts`. `Status` types an optional `status` and a list `tags` of `Task`, and an optional `state` of `Note`. Each journey runs once through `migration plan` and `db migrate`, and once through `db update`.
  *
- * - V4: `ARCHIVED` is removed and `ACTIVE` takes its value. The plan is refused, since the rows of both would merge, and the advice is followed: remove `ARCHIVED` in one plan, then change `ACTIVE`.
- * - V5: the same change, where `Status` types the required `status` of `Ticket`. The advice is followed with `--delete Status.ARCHIVED`: the first plan fails its precheck while rows hold `archived`, and applies once those rows are deleted (`migration plan`) or set to `active` (`db update`), as the advice says.
+ * - V4: `ARCHIVED` is removed and `ACTIVE` takes its value. The plan asks about `ARCHIVED`, whose rows would otherwise merge with those of `ACTIVE`, and the two-plan route keeps them apart: remove `ARCHIVED` in one plan, then change `ACTIVE`.
+ * - V5: the same change, where `Status` types the required `status` of `Ticket`. The route is followed with `--delete Status.ARCHIVED`: the first plan fails its precheck while rows hold `archived`, and applies once those rows are deleted (`migration plan`) or set to `active` (`db update`), as the advice says.
  *
  * The journeys V1 to V3, where members keep their names and change stored values with no other member removed, are in `enum-stored-values.e2e.test.ts`.
  *
@@ -26,7 +26,6 @@ import {
   execute,
   expectSettled,
   planAndApply,
-  planningFailure,
   postgresJourney,
   refusal,
   rows,
@@ -126,7 +125,7 @@ withTempDir(({ createTempDir }) => {
       const db = useDevDatabase();
 
       it(
-        'is refused, and removing the member first, then changing the other, keeps each row apart',
+        'asks about the removed member, and removing it first, then changing the other, keeps each row apart',
         async () => {
           const journey = postgresJourney(db.connectionString, createTempDir, command);
           await start(journey, FROM_PSL, SEED, 'V4.01');
@@ -134,13 +133,10 @@ withTempDir(({ createTempDir }) => {
           await emit(journey, merged, 'V4.02');
 
           const refused = await refusal(journey, [], 'V4.03');
-          expect(refused, 'V4.03: a merge').toEqual(
-            planningFailure({
-              summary:
-                'Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"',
-              why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Status.ACTIVE" would hold "archived" as the rows of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans: first remove enum value "Status.ARCHIVED", and plan and apply that; then give "Status.ACTIVE" the stored value "archived", and plan again. The first plan asks about the rows that hold "archived". If you answer it with --delete Status.ARCHIVED, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
-            }),
-          );
+          expect(
+            [refused.code, JSON.stringify(refused.nextActions)],
+            'V4.03: asked about the removed member',
+          ).toEqual(['CLI.CONSENT_REQUIRED', expect.stringContaining('--delete Status.ARCHIVED')]);
 
           await emit(journey, contractWith(members('active', undefined)), 'V4.04');
           const first = await planAndApply(journey, ['--delete', 'Status.ARCHIVED'], 'V4.04');
@@ -247,19 +243,17 @@ withTempDir(({ createTempDir }) => {
       const db = useDevDatabase();
 
       it(
-        'is refused, and the rows the advice names are dealt with before the first plan applies',
+        'asks about the removed member, and its rows are dealt with before the first plan applies',
         async () => {
           const journey = postgresJourney(db.connectionString, createTempDir, command);
           await start(journey, ticketContract(members('active', 'archived')), TICKET_SEED, 'V5.01');
           const merged = ticketContract(members('archived', undefined));
           await emit(journey, merged, 'V5.02');
-          expect(await refusal(journey, [], 'V5.03'), 'V5.03: a merge').toEqual(
-            planningFailure({
-              summary:
-                'Cannot change the stored value of enum value "Status.ACTIVE" from "active" to "archived": the origin enum stores "archived" as enum value "Status.ARCHIVED"',
-              why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Status.ACTIVE" would hold "archived" as the rows of "Status.ARCHIVED" do, and their data would merge. Make the change in two plans: first remove enum value "Status.ARCHIVED", and plan and apply that; then give "Status.ACTIVE" the stored value "archived", and plan again. The first plan asks about the rows that hold "archived". If you answer it with --delete Status.ARCHIVED, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "active" there to merge their data with the data of "Status.ACTIVE" on purpose.',
-            }),
-          );
+          const refused = await refusal(journey, [], 'V5.03');
+          expect(
+            [refused.code, JSON.stringify(refused.nextActions)],
+            'V5.03: asked about the removed member',
+          ).toEqual(['CLI.CONSENT_REQUIRED', expect.stringContaining('--delete Status.ARCHIVED')]);
 
           await emit(journey, ticketContract(members('active', undefined)), 'V5.04');
           const answer = ['--delete', 'Status.ARCHIVED'];

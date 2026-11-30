@@ -111,7 +111,10 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
       why: `${CYCLE_WHY} Make the change in two plans: first give "Status.X" a stored value no member stores, such as "prisma_swap", and give "Status.Y" the stored value "active", and plan and apply that with the same statements; then give "Status.X" the stored value "old", and plan again without them.`,
       refusedStatement: rename('ACTIVE', 'X'),
     });
-    expect(rewrites(plan({ ACTIVE: 'active', OLD: 'old' }, { X: 'old', Y: 'active' }))).toEqual([]);
+    expect(rewrites(plan({ ACTIVE: 'active', OLD: 'old' }, { X: 'old', Y: 'active' }))).toEqual([
+      rewrite('ACTIVE', 'active', undefined),
+      rewrite('OLD', 'old', undefined),
+    ]);
   });
 
   it('plans both plans of the route', () => {
@@ -154,82 +157,62 @@ describe('planEnumValueRewrites refuses rename statements that move stored value
   });
 });
 
-describe('planEnumValueRewrites refuses a change that merges the data of two members', () => {
-  it('when a member that keeps its name takes the stored value of a member the destination removes', () => {
-    expect(refusal(plan({ ARCHIVED: 'archived', DONE: 'done' }, { ARCHIVED: 'done' }))).toEqual({
-      kind: 'unsupportedOperation',
-      summary:
-        'Cannot change the stored value of enum value "Status.ARCHIVED" from "archived" to "done": the origin enum stores "done" as enum value "Status.DONE"',
-      why: `A changed stored value is rewritten in every row that holds it, so the rows of "Status.ARCHIVED" would hold "done" as the rows of "Status.DONE" do, and their data would merge. Make the change in two plans: first remove enum value "Status.DONE", and plan and apply that; then give "Status.ARCHIVED" the stored value "done", and plan again. The first plan asks about the rows that hold "done". If you answer it with --delete Status.DONE, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "archived" there to merge their data with the data of "Status.ARCHIVED" on purpose.`,
-    });
-  });
-
-  it('plans both plans of the route that keeps their data apart', () => {
-    const between = { ARCHIVED: 'archived' };
-    expect(rewrites(plan({ ARCHIVED: 'archived', DONE: 'done' }, between))).toEqual([
+describe('planEnumValueRewrites, a new member that stores the value of a member the change removes', () => {
+  it('removes the value of the removed member before a member that keeps its name takes it', () => {
+    expect(rewrites(plan({ ARCHIVED: 'archived', DONE: 'done' }, { ARCHIVED: 'done' }))).toEqual([
       rewrite('DONE', 'done', undefined),
-    ]);
-    expect(rewrites(plan(between, { ARCHIVED: 'done' }))).toEqual([
       rewrite('ARCHIVED', 'archived', 'done'),
     ]);
   });
 
-  it('when a rename statement takes a stored value another member of the origin enum holds', () => {
-    const statement = rename('ARCHIVED', 'CLOSED');
+  it('rewrites the rows a rename statement moves, and the new member starts with none', () => {
+    const statement = rename('ARCHIVED', 'RETIRED');
     expect(
-      refusal(plan({ ARCHIVED: 'archived', DONE: 'done' }, { CLOSED: 'done' }, [statement])),
-    ).toEqual({
-      kind: 'statementRefused',
-      summary:
-        'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores "done", as enum value "Status.DONE"',
-      why: 'A rename changes "archived" to "done" in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.',
-      refusedStatement: statement,
-    });
+      rewrites(
+        plan({ ARCHIVED: 'archived' }, { RETIRED: 'retired', HIDDEN: 'archived' }, [statement]),
+      ),
+    ).toEqual([rewrite('ARCHIVED', 'archived', 'retired', statement)]);
   });
 
-  it('writes integer stored values without quotes', () => {
+  it('removes the value of a member the change removes before a rename statement gives its value to another', () => {
     const statement = rename('ARCHIVED', 'CLOSED');
     expect(
-      refusal(
-        planEnumValueRewrites({
-          statements: [statement],
-          fromContract: contractWith({
-            members: { ARCHIVED: '3', DONE: '4' },
-            columns: [taskColumn],
-            codecId: BIGINT_CODEC_ID,
-          }),
-          contract: contractWith({
-            members: { CLOSED: '4' },
-            columns: [taskColumn],
-            codecId: BIGINT_CODEC_ID,
-          }),
-          tables: tablesOf(['app.task.status']),
-          codecs: bigintCodecs,
-        }),
-      ),
-    ).toEqual({
-      kind: 'statementRefused',
-      summary:
-        'Cannot rename enum value "Status.ARCHIVED" to "Status.CLOSED": the origin enum already stores 4, as enum value "Status.DONE"',
-      why: 'A rename changes 3 to 4 in every row that holds it, which merges its data with the data of "Status.DONE". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.',
-      refusedStatement: statement,
-    });
+      rewrites(plan({ ARCHIVED: 'archived', DONE: 'done' }, { CLOSED: 'done' }, [statement])),
+    ).toEqual([
+      rewrite('DONE', 'done', undefined),
+      rewrite('ARCHIVED', 'archived', 'done', statement),
+    ]);
+  });
+
+  it('keeps the rows under the new member a rename statement names', () => {
+    expect(
+      rewrites(plan({ A: 'a', B: 'b' }, { V: 'v', N: 'a', B: 'b' }, [rename('A', 'N')])),
+    ).toEqual([]);
+  });
+
+  it('removes the value of a member no statement pairs, whichever new member stores it', () => {
+    expect(rewrites(plan({ A: 'a', B: 'b' }, { V: 'v', N: 'a', B: 'b' }))).toEqual([
+      rewrite('A', 'a', undefined),
+    ]);
   });
 });
 
-describe('planEnumValueRewrites refuses a rename statement', () => {
-  it('whose old stored value the destination enum still has', () => {
-    const statement = rename('ARCHIVED', 'RETIRED');
+describe('planEnumValueRewrites refusals', () => {
+  it('write integer stored values without quotes', () => {
+    const integers = (members: Members) =>
+      contractWith({ members, columns: [taskColumn], codecId: BIGINT_CODEC_ID });
     expect(
       refusal(
-        plan({ ARCHIVED: 'archived' }, { RETIRED: 'retired', HIDDEN: 'archived' }, [statement]),
-      ),
-    ).toEqual({
-      kind: 'statementRefused',
-      summary:
-        'Cannot rename enum value "Status.ARCHIVED" to "Status.RETIRED": the destination enum still stores "archived", as enum value "Status.HIDDEN"',
-      why: 'A rename changes the stored value in every row that holds it, so the rows that hold "archived" for "Status.HIDDEN" would change too. Leave out this statement.',
-      refusedStatement: statement,
-    });
+        planEnumValueRewrites({
+          statements: [],
+          fromContract: integers({ LOW: '3', HIGH: '4' }),
+          contract: integers({ LOW: '4', HIGH: '3' }),
+          tables: tablesOf(['app.task.status']),
+          codecs: bigintCodecs,
+        }),
+      ).summary,
+    ).toBe(
+      'Cannot change the stored values of enum "Status": enum values "Status.LOW" and "Status.HIGH" move stored values in a cycle, 3 to 4 and 4 to 3, and a rewrite of one would overwrite the other before it is read',
+    );
   });
 });

@@ -146,6 +146,64 @@ describe('dataLossQuestion verbs', () => {
   });
 });
 
+describe('dataLossQuestion for a removed model', () => {
+  const app = asNamespaceId('app');
+  const withAccount = contractOf({ app: { models: { Account: { fields: ['name'] } } } });
+
+  function formsFor(
+    destination: typeof origin,
+    statements: readonly { verb: 'rename'; text: string }[] = [],
+    from = withAccount,
+  ) {
+    return dataLossQuestion(
+      {
+        operationIndex: 0,
+        label: 'Delete every row of "accounts"',
+        subject: { kind: 'model', namespaceId: app, model: 'Account' },
+        loss: 'drop',
+      },
+      {
+        origin: from,
+        destination,
+        statements,
+        canConvert: true,
+        originKnown: true,
+        temporaryValues: [],
+      },
+    ).forms;
+  }
+
+  it('offers the rename to the one new model', () => {
+    expect(formsFor(contractOf({ app: { models: { Person: { fields: ['name'] } } } }))).toEqual({
+      rename: 'Account:Person',
+    });
+  });
+
+  it('offers a rename to a new name when the destination has several new models', () => {
+    expect(
+      formsFor(
+        contractOf({
+          app: { models: { Person: { fields: ['name'] }, Team: { fields: ['name'] } } },
+        }),
+      ),
+    ).toEqual({ rename: 'Account:<new name>' });
+  });
+
+  it('leaves out a new model a rename statement of the plan names', () => {
+    expect(
+      formsFor(
+        contractOf({
+          app: { models: { Person: { fields: ['name'] }, Member: { fields: ['name'] } } },
+        }),
+        [{ verb: 'rename', text: 'Old:Member' }],
+        contractOf({
+          app: { models: { Account: { fields: ['name'] }, Old: { fields: ['name'] } } },
+        }),
+      ),
+    ).toEqual({ rename: 'Account:Person' });
+  });
+});
+
 describe('dataLossQuestion for a type change', () => {
   const unbound = asNamespaceId('app');
   const int = { codecId: 'test/int@1' };

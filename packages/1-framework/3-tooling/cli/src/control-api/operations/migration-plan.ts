@@ -4,6 +4,7 @@
 
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { Contract, ContractWithDomain } from '@internal/contract/types';
 import {
   createControlStack,
@@ -12,6 +13,7 @@ import {
   type MigrationPlanNamespaces,
   type MigrationPlannerConflict,
   type MigrationPlanOperation,
+  type MigrationSubject,
   type MigrationTemporaryValue,
   migrationSubjectKey,
   type OperationPreview,
@@ -20,6 +22,8 @@ import {
   type SchemaOwnership,
 } from '@internal/framework-components/control';
 import {
+  contractSnapshotDir,
+  contractSnapshotFiles,
   snapshotsImportPathFrom,
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
@@ -68,6 +72,7 @@ import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
+  labelsText,
   type PlannedAccessChange,
   type PlannedDataLoss,
   type PlannedSubject,
@@ -750,14 +755,17 @@ async function executeMigrationPlanCommandInner(
         resolved,
       });
 
-  let destinationDeclarations: string | null = null;
-  if (!destinationInStore && fromHash !== toStorageHash) {
-    const rendered = await renderSnapshotDeclarations({
+  const sameStorage = fromHash === toStorageHash && fromContract !== null;
+  const renderDestinationDeclarations = () =>
+    renderSnapshotDeclarations({
       client: options.client,
       contractJson: emittedContractJson,
       contractJsonPath: contractPathAbsolute,
       typesModule: typesModule.value,
     });
+  let destinationDeclarations: string | null = null;
+  if (!destinationInStore && fromHash !== toStorageHash) {
+    const rendered = await renderDestinationDeclarations();
     if (!rendered.ok) {
       return notOk(rendered.failure);
     }
@@ -784,7 +792,7 @@ async function executeMigrationPlanCommandInner(
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
   // null → fromHash baseline bundle so migrate can anchor the marker.
-  if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0) {
+  if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0 && !sameStorage) {
     const result: MigrationPlanResult = {
       ok: true,
       noOp: true,
@@ -839,14 +847,19 @@ async function executeMigrationPlanCommandInner(
     [config.target, config.adapter, ...(config.extensions ?? [])],
   );
 
-  async function writeDestinationSnapshot(destHash: string): Promise<void> {
+  async function writeDestinationSnapshot(
+    destHash: string,
+    whenPresent: 'keep' | 'replace' = 'keep',
+  ): Promise<void> {
     if (destinationDeclarations === null) {
       return;
     }
-    await writeContractSnapshot(migrationsDir, destHash, {
-      contractJson: emittedContractJson,
-      contractDts: destinationDeclarations,
-    });
+    await writeContractSnapshot(
+      migrationsDir,
+      destHash,
+      { contractJson: emittedContractJson, contractDts: destinationDeclarations },
+      { whenPresent },
+    );
   }
 
   try {
@@ -1189,11 +1202,26 @@ async function executeMigrationPlanCommandInner(
     const deletes = answered.value.deletes;
     plannerWarnings.push(...deltaLeg.plannerWarnings);
 
+    if (fromHash === toStorageHash && deltaLeg.plannedOps.length > 0) {
+      return notOk(sameStorageRefusal(deltaLeg, fromContract ?? EMPTY_ORIGIN, toContract));
+    }
     if (
       !deltaLeg.hasPlaceholders &&
       deltaLeg.plannedOps.length === 0 &&
       fromHash === toStorageHash
     ) {
+      if (
+        sameStorage &&
+        !destinationInStore &&
+        !(await snapshotHolds(migrationsDir, toStorageHash, emittedContractJson))
+      ) {
+        // The snapshot under this hash still holds the origin's domain: the next run starts from
+        // this contract instead.
+        const rendered = await renderDestinationDeclarations();
+        if (!rendered.ok) return notOk(rendered.failure);
+        destinationDeclarations = rendered.value;
+        await writeDestinationSnapshot(toStorageHash, 'replace');
+      }
       const result: MigrationPlanResult = {
         ok: true,
         noOp: true,
@@ -1206,7 +1234,10 @@ async function executeMigrationPlanCommandInner(
         appliedStatements: [...deltaLeg.appliedStatements, ...deletes],
         temporaryValues: deltaLeg.temporaryValues,
         changedStorageEntities: [],
-        summary: 'No changes to plan: the statements need no operations',
+        summary:
+          statements.length === 0
+            ? 'No changes detected between contracts'
+            : 'No changes to plan: the statements need no operations',
         timings: { total: Date.now() - startTime },
       };
       return ok(result);
@@ -1275,6 +1306,71 @@ async function executeMigrationPlanCommandInner(
       errorFromCaught(error, (message) => `Unexpected error during migration plan: ${message}`),
     );
   }
+}
+
+/** Whether the snapshot under `storageHash` holds `contractJson`, as the store writes it. */
+async function snapshotHolds(
+  migrationsDir: string,
+  storageHash: string,
+  contractJson: unknown,
+): Promise<boolean> {
+  const stored = await readFile(
+    join(contractSnapshotDir(migrationsDir, storageHash), 'contract.json'),
+    'utf-8',
+  ).catch(() => undefined);
+  const written = contractSnapshotFiles({
+    contractJson: convertContractDocument(contractJson),
+    contractDts: '',
+  }).contractJson;
+  return stored === written;
+}
+
+const SUBJECT_NOUNS: Readonly<Record<MigrationSubject['kind'], string>> = {
+  model: 'model',
+  field: 'field',
+  enumValue: 'enum value',
+  valueObjectField: 'value object field',
+  storage: 'storage',
+};
+
+/**
+ * The refusal of a plan whose operations change data between two contracts of the same storage:
+ * `db migrate` refuses a migration that leads to the storage it starts from, so the change is made
+ * in two migrations, through a contract without what the plan would remove.
+ */
+function sameStorageRefusal(
+  leg: PlannerSuccess,
+  origin: ContractWithDomain,
+  destination: ContractWithDomain,
+): CliStructuredError {
+  const removed = [
+    ...new Set(
+      leg.dataLoss.map(
+        ({ subject }) =>
+          `${SUBJECT_NOUNS[subject.kind]} "${subjectText(subject, { origin, destination, statements: [] })}"`,
+      ),
+    ),
+  ];
+  const labels = labelsText(leg.plannedOps.map(({ label }) => label));
+  const first =
+    removed.length === 0
+      ? 'make the part of the change that alters the storage'
+      : `remove ${joinedText(removed)} from the contract`;
+  return errorMigrationPlanningFailed({
+    conflicts: [
+      {
+        kind: 'unsupportedOperation',
+        summary: `Cannot write a migration for ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the origin and destination contracts have the same storage`,
+        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage. Make the change in two migrations: first ${first}, and plan and apply that; then make the rest of the change, and plan again.`,
+      },
+    ],
+  });
+}
+
+function joinedText(items: readonly string[]): string {
+  return items.length <= 1
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
 /**

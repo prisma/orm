@@ -37,6 +37,7 @@ import type {
   MigrationPlanWithAuthoringSurface,
   MigrationScaffoldContext,
   MigrationTemporaryValue,
+  ModelCoordinate,
   PlanOrigin,
   ResolvedMigrationStatement,
   SchemaDiffIssue,
@@ -84,6 +85,7 @@ import {
   AlterColumnTypeCall,
   CreatePostgresRlsPolicyCall,
   CreateSchemaCall,
+  DeleteEveryRowCall,
   DropColumnCall,
   DropNativeEnumTypeCall,
   DropPostgresRlsPolicyCall,
@@ -391,13 +393,23 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         ? schemaIssues
         : schemaIssues.filter((issue) => !renameConsumed.has(issue));
 
+    const workingTables = postgresSchemaTables(schema, options.contract);
+    const takeoverRows = new Map<PostgresOpFactoryCall, ModelCoordinate>(
+      (statements.value.storageRenames?.modelTakeovers() ?? [])
+        .filter(({ namespaceId, table }) => workingTables.hasTable(namespaceId, table))
+        .map(({ model, namespaceId, table }) => [
+          new DeleteEveryRowCall(emissionSchemaForNamespace(options.contract, namespaceId), table),
+          model,
+        ]),
+    );
+
     const codecHooks = extractCodecControlHooks(options.frameworkComponents);
     const types = sqlTypeLookupsOf(options.frameworkComponents);
     const storedRewrites = planStoredRewrites<PostgresOpFactoryCall, RemoveStoredValueCall>({
       statements: options.statements,
       fromContract: options.fromContract,
       contract: options.contract,
-      tables: postgresSchemaTables(schema, options.contract),
+      tables: workingTables,
       types,
       policy: options.policy,
       calls: {
@@ -583,6 +595,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     };
     const calls = [
       ...statements.value.calls,
+      ...takeoverRows.keys(),
       ...renamePartition.kept.filter(beforeStructural),
       ...ordered.structural,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
@@ -632,7 +645,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           fieldEvents: new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
-          variantRows: storedRewrites.value.variantRows,
+          variantRows: new Map([...storedRewrites.value.variantRows, ...takeoverRows]),
         }),
         {
           fromContract: options.fromContract,

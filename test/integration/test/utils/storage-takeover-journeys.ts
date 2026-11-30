@@ -1,0 +1,336 @@
+/**
+ * Journeys where a new model, field or enum member is stored where one the same change removes was, shared by the SQLite and Postgres journey files. Nothing pairs the removed one with the new one, so each command asks about the removed one: `--rename` keeps its data for the new one, and `--delete` lets it go, so the new one starts empty.
+ */
+
+import { expect } from 'vitest';
+import { engineError, getMigrationDirs, parseJsonOutput } from './journey-test-helpers';
+import {
+  emit,
+  expectSettled,
+  type PlannedOperation,
+  planAndApply,
+  refusal,
+  rows,
+  run,
+  type StoredNameJourney,
+  start,
+} from './stored-name-journeys';
+
+/** The labels of the next actions of a consent refusal: one flag per line. */
+function flagsOf(error: { readonly nextActions?: readonly { readonly label?: string }[] }) {
+  return (error.nextActions ?? []).map(({ label }) => label);
+}
+
+async function refusedFlags(journey: StoredNameJourney, label: string) {
+  const error = await refusal(journey, [], label);
+  expect(error.code, `${label}: ${JSON.stringify(error)}`).toBe('CLI.CONSENT_REQUIRED');
+  return flagsOf(error);
+}
+
+/**
+ * Runs the journey's command for contracts of the same storage: `db update` applies, and
+ * `migration plan` writes no migration. Returns the operations `db update` planned.
+ */
+async function applySameStorage(
+  journey: StoredNameJourney,
+  args: readonly string[],
+  label: string,
+): Promise<readonly PlannedOperation[]> {
+  if (journey.command === 'db update') return planAndApply(journey, args, label);
+  const count = getMigrationDirs(journey).length;
+  const result = await run(journey, args);
+  expect(result.exitCode, `${label}: ${JSON.stringify(engineError(result))}`).toBe(0);
+  expect(parseJsonOutput<{ noOp: boolean }>(result).noOp, `${label}: no migration`).toBe(true);
+  expect(getMigrationDirs(journey), `${label}: nothing written`).toHaveLength(count);
+  return [];
+}
+
+/** `migration plan` refuses `--delete` between contracts of the same storage, with two migrations as the route. */
+async function expectSameStorageRefusal(
+  journey: StoredNameJourney,
+  args: readonly string[],
+  removed: string,
+  label: string,
+): Promise<void> {
+  const error = await refusal(journey, args, label);
+  expect([error.code, error.nextActions], label).toEqual([
+    'MIGRATION.PLANNING_FAILED',
+    [
+      {
+        kind: 'user-choice',
+        label: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage. Make the change in two migrations: first remove ${removed} from the contract, and plan and apply that; then make the rest of the change, and plan again.`,
+      },
+    ],
+  ]);
+}
+
+const models = (name: string, extra = '') => `// use prisma-8
+
+model ${name} {
+  id   Int    @id
+  name String${extra}
+  @@map("accounts")
+}
+`;
+
+const ACCOUNT = models('Account');
+const PERSON = models('Person');
+const ACCOUNT_SEED = `INSERT INTO "accounts" (id, name) VALUES (1, 'ada'), (2, 'bob')`;
+const ACCOUNT_ROWS = [
+  { id: 1, name: 'ada' },
+  { id: 2, name: 'bob' },
+];
+const MODEL_FLAGS = [
+  'Run the command again with --rename Account:Person',
+  'Run the command again with --delete Account',
+];
+
+const accounts = (journey: StoredNameJourney) =>
+  rows(journey, 'SELECT id, name FROM "accounts" ORDER BY id');
+
+/** Model `Account` removed and model `Person` added in its table, with the same fields. */
+export async function modelTakeoverJourney(
+  journey: StoredNameJourney,
+  answer: 'rename' | 'delete',
+): Promise<void> {
+  await start(journey, ACCOUNT, ACCOUNT_SEED, 'M1.01');
+  await emit(journey, PERSON, 'M1.02');
+  expect(await refusedFlags(journey, 'M1.03'), 'M1.03: asked about Account').toEqual(MODEL_FLAGS);
+
+  if (answer === 'rename') {
+    expect(await applySameStorage(journey, ['--rename', 'Account:Person'], 'M1.04')).toEqual([]);
+    expect(await accounts(journey), 'M1.05: the rows read as Person').toEqual(ACCOUNT_ROWS);
+    expect(
+      await applySameStorage(journey, [], 'M1.06'),
+      'M1.06: a further run asks nothing',
+    ).toEqual([]);
+    await expectSettled(journey, 'M1.07');
+    return;
+  }
+  if (journey.command === 'migration plan') {
+    await expectSameStorageRefusal(journey, ['--delete', 'Account'], 'model "Account"', 'M1.04');
+    return;
+  }
+  expect(await planAndApply(journey, ['--delete', 'Account'], 'M1.04')).toEqual([
+    { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
+  ]);
+  expect(await accounts(journey), 'M1.05: Person starts with no rows').toEqual([]);
+  await expectSettled(journey, 'M1.06');
+}
+
+/** The same change, where `Person` also adds a column, so the storage changes. */
+export async function modelTakeoverWithNewColumnJourney(
+  journey: StoredNameJourney,
+  answer: 'rename' | 'delete',
+  addColumn: PlannedOperation,
+): Promise<void> {
+  await start(journey, ACCOUNT, ACCOUNT_SEED, 'M2.01');
+  await emit(journey, models('Person', '\n  age  Int?'), 'M2.02');
+  expect(await refusedFlags(journey, 'M2.03'), 'M2.03: asked about Account').toEqual(MODEL_FLAGS);
+
+  if (answer === 'rename') {
+    expect(await planAndApply(journey, ['--rename', 'Account:Person'], 'M2.04')).toEqual([
+      addColumn,
+    ]);
+    expect(
+      await rows(journey, 'SELECT id, name, age FROM "accounts" ORDER BY id'),
+      'M2.05: the rows read as Person',
+    ).toEqual(ACCOUNT_ROWS.map((row) => ({ ...row, age: null })));
+  } else {
+    expect(await planAndApply(journey, ['--delete', 'Account'], 'M2.04')).toEqual([
+      { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
+      addColumn,
+    ]);
+    expect(await accounts(journey), 'M2.05: Person starts with no rows').toEqual([]);
+  }
+  await expectSettled(journey, 'M2.06');
+}
+
+const fieldContract = (field: string) => `// use prisma-8
+
+model User {
+  id  Int     @id
+  ${field} String? @map("n")
+  @@map("users")
+}
+`;
+
+/** Field `User.nick` removed and field `User.alias` added in its column. */
+export async function fieldTakeoverJourney(
+  journey: StoredNameJourney,
+  answer: 'rename' | 'delete',
+  deleteOperations: readonly PlannedOperation[],
+): Promise<void> {
+  await start(
+    journey,
+    fieldContract('nick'),
+    `INSERT INTO "users" (id, n) VALUES (1, 'ada'), (2, NULL)`,
+    'F1.01',
+  );
+  await emit(journey, fieldContract('alias'), 'F1.02');
+  expect(await refusedFlags(journey, 'F1.03'), 'F1.03: asked about User.nick').toEqual([
+    'Run the command again with --rename User.nick:User.alias',
+    'Run the command again with --delete User.nick',
+  ]);
+  const values = () => rows(journey, 'SELECT id, n FROM "users" ORDER BY id');
+
+  if (answer === 'rename') {
+    expect(await applySameStorage(journey, ['--rename', 'User.nick:User.alias'], 'F1.04')).toEqual(
+      [],
+    );
+    expect(await values(), 'F1.05: the values read as alias').toEqual([
+      { id: 1, n: 'ada' },
+      { id: 2, n: null },
+    ]);
+    await expectSettled(journey, 'F1.06');
+    return;
+  }
+  if (journey.command === 'migration plan') {
+    await expectSameStorageRefusal(
+      journey,
+      ['--delete', 'User.nick'],
+      'field "User.nick"',
+      'F1.04',
+    );
+    return;
+  }
+  expect(await planAndApply(journey, ['--delete', 'User.nick'], 'F1.04')).toEqual(deleteOperations);
+  expect(await values(), 'F1.05: alias starts with no values').toEqual([
+    { id: 1, n: null },
+    { id: 2, n: null },
+  ]);
+  await expectSettled(journey, 'F1.06');
+}
+
+const statusContract = (members: string, required = false) => `// use prisma-8
+
+enum Status {
+  @@type("sqlite/text@1")
+${members}}
+
+model Task {
+  id     Int     @id
+  status Status${required ? '' : '?'}
+  @@map("task")
+}
+`;
+
+/** `Status.CANCELLED = "cancelled"` removed and `Status.VOIDED = "cancelled"` added. */
+export async function enumTakeoverJourney(
+  journey: StoredNameJourney,
+  answer: 'rename' | 'delete',
+  typeLine: string,
+): Promise<void> {
+  const contract = (members: string) =>
+    statusContract(members).replace('  @@type("sqlite/text@1")\n', typeLine);
+  await start(
+    journey,
+    contract('  OPEN = "open"\n  CANCELLED = "cancelled"\n'),
+    `INSERT INTO "task" (id, status) VALUES (1, 'open'), (2, 'cancelled')`,
+    'E1.01',
+  );
+  await emit(journey, contract('  OPEN = "open"\n  VOIDED = "cancelled"\n'), 'E1.02');
+  expect(await refusedFlags(journey, 'E1.03'), 'E1.03: asked about Status.CANCELLED').toEqual([
+    'Run the command again with --rename Status.CANCELLED:Status.VOIDED',
+    'Run the command again with --delete Status.CANCELLED',
+  ]);
+  const statuses = () => rows(journey, 'SELECT id, status FROM "task" ORDER BY id');
+
+  if (answer === 'rename') {
+    expect(
+      await applySameStorage(journey, ['--rename', 'Status.CANCELLED:Status.VOIDED'], 'E1.04'),
+    ).toEqual([]);
+    expect(await statuses(), 'E1.05: the row reads as VOIDED').toEqual([
+      { id: 1, status: 'open' },
+      { id: 2, status: 'cancelled' },
+    ]);
+    expect(await applySameStorage(journey, [], 'E1.06'), 'E1.06: asks nothing again').toEqual([]);
+    return;
+  }
+  if (journey.command === 'migration plan') {
+    await expectSameStorageRefusal(
+      journey,
+      ['--delete', 'Status.CANCELLED'],
+      'enum value "Status.CANCELLED"',
+      'E1.04',
+    );
+    return;
+  }
+  expect(await planAndApply(journey, ['--delete', 'Status.CANCELLED'], 'E1.04')).toEqual([
+    {
+      label: 'Remove value "cancelled" from column "status" of "task"',
+      operationClass: 'destructive',
+    },
+  ]);
+  expect(await statuses(), 'E1.05: VOIDED starts with no rows').toEqual([
+    { id: 1, status: 'open' },
+    { id: 2, status: null },
+  ]);
+}
+
+/**
+ * `Role` with `A = "a"` and `B = "b"` becomes `V = "v"`, `N = "a"` and `B = "b"`: `--rename
+ * Role.A:Role.V` moves the rows of `A` to `"v"` and `N` starts with none; `--rename Role.A:Role.N`
+ * keeps them under `N`.
+ */
+export async function roleJourney(
+  journey: StoredNameJourney,
+  renamedTo: 'V' | 'N',
+  typeLine: string,
+): Promise<void> {
+  const contract = (members: string) => `// use prisma-8
+
+enum Role {
+${typeLine}${members}}
+
+model Member {
+  id   Int   @id
+  role Role?
+  @@map("member")
+}
+`;
+  await start(
+    journey,
+    contract('  A = "a"\n  B = "b"\n'),
+    `INSERT INTO "member" (id, role) VALUES (1, 'a'), (2, 'b')`,
+    'R1.01',
+  );
+  await emit(journey, contract('  V = "v"\n  N = "a"\n  B = "b"\n'), 'R1.02');
+  expect(await refusedFlags(journey, 'R1.03'), 'R1.03: asked about Role.A').toEqual([
+    "Run the command again with --rename 'Role.A:Role.<new name>'",
+    'Run the command again with --delete Role.A',
+  ]);
+  const planned = await planAndApply(journey, ['--rename', `Role.A:Role.${renamedTo}`], 'R1.04');
+  expect(planned.map(({ label }) => label)).toEqual(
+    renamedTo === 'V' ? ['Replace value "a" with "v" in column "role" of "member"'] : [],
+  );
+  expect(await rows(journey, 'SELECT id, role FROM "member" ORDER BY id')).toEqual([
+    { id: 1, role: renamedTo === 'V' ? 'v' : 'a' },
+    { id: 2, role: 'b' },
+  ]);
+}
+
+/** A required column: `--delete` of the removed member stops the apply at its check while rows hold the value. */
+export async function requiredEnumTakeoverJourney(
+  journey: StoredNameJourney,
+  typeLine: string,
+): Promise<void> {
+  const contract = (members: string) =>
+    statusContract(members, true).replace('  @@type("sqlite/text@1")\n', typeLine);
+  await start(
+    journey,
+    contract('  OPEN = "open"\n  CANCELLED = "cancelled"\n'),
+    `INSERT INTO "task" (id, status) VALUES (1, 'open'), (2, 'cancelled')`,
+    'E2.01',
+  );
+  await emit(journey, contract('  OPEN = "open"\n  VOIDED = "cancelled"\n'), 'E2.02');
+  const result = await run(journey, ['--delete', 'Status.CANCELLED']);
+  expect(result.exitCode, 'E2.03: the apply stops').not.toBe(0);
+  expect(JSON.stringify(engineError(result)), 'E2.03: the advice names the rename').toContain(
+    '--rename',
+  );
+  expect(await rows(journey, 'SELECT id, status FROM "task" ORDER BY id')).toEqual([
+    { id: 1, status: 'open' },
+    { id: 2, status: 'cancelled' },
+  ]);
+}

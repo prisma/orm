@@ -312,21 +312,20 @@ describe('SQLite planner, stored enum values', { timeout: timeouts.databaseOpera
     ]);
   });
 
-  it('refuses a member that keeps its name and takes the stored value of a removed member', async () => {
+  it('removes the value of a removed member before a member that keeps its name takes it, and asks about the removed member', async () => {
     const from = roleContract({ USER: 'user', GUEST: 'guest' });
     const to = roleContract({ USER: 'guest' });
     await start(from);
 
     const result = await plan(from, to);
 
-    expect(result.kind === 'failure' && result.conflicts).toEqual([
-      {
-        kind: 'unsupportedOperation',
-        summary:
-          'Cannot change the stored value of enum value "Role.USER" from "user" to "guest": the origin enum stores "guest" as enum value "Role.GUEST"',
-        why: 'A changed stored value is rewritten in every row that holds it, so the rows of "Role.USER" would hold "guest" as the rows of "Role.GUEST" do, and their data would merge. Make the change in two plans: first remove enum value "Role.GUEST", and plan and apply that; then give "Role.USER" the stored value "guest", and plan again. The first plan asks about the rows that hold "guest". If you answer it with --delete Role.GUEST, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to "user" there to merge their data with the data of "Role.USER" on purpose.',
-      },
-    ]);
+    expect(await operationKinds(result)).toEqual(['removeStoredValue', 'replaceStoredValue']);
+    expect(
+      result.kind === 'success' &&
+        result.dataLoss.map(({ subject }) =>
+          subject.kind === 'enumValue' ? `${subject.enum}.${subject.member}` : subject.kind,
+        ),
+    ).toEqual(['Role.GUEST']);
   });
 
   it('swaps stored values by the route of the refusal, through a value no member stores in two plans', async () => {

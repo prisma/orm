@@ -30,7 +30,7 @@ const GENUINE_HASH = computeStorageHash({
 afterEach(removeOfflineProjects);
 
 function harness(project: OfflineProject) {
-  const config = offlineConfig({ project });
+  const config = offlineConfig({ project, script: { operations: [] } });
   const target = config['target'] as Record<string, unknown>;
   return createOrmTestCli({
     commands: BIN_COMMANDS,
@@ -82,7 +82,7 @@ describe('contract snapshot content verification', () => {
       cwd: project.dir,
     });
 
-    expect(run.exitCode).toBe(0);
+    expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
     expect(run.presented?.data).toMatchObject({ noOp: true });
   });
 

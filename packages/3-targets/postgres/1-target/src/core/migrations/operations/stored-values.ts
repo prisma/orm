@@ -150,6 +150,25 @@ export function deleteRows(
   };
 }
 
+export function deleteEveryRow(schemaName: string, tableName: string): Op {
+  const table = qualifyTableName(schemaName, tableName);
+  return {
+    id: `deleteRows.${tableName}`,
+    label: `Delete every row of "${tableName}"`,
+    operationClass: 'destructive',
+    target: targetDetails('table', tableName, schemaName),
+    precheck: [],
+    execute: [step(`delete every row of "${tableName}"`, `DELETE FROM ${table}`, [])],
+    postcheck: [
+      step(
+        `verify "${tableName}" has no row`,
+        `SELECT NOT EXISTS (SELECT 1 FROM ${table}) AS result`,
+        [],
+      ),
+    ],
+  };
+}
+
 function schemaSqlExpression(schemaName: string): string {
   return postgresCreateNamespace({ id: schemaName, entries: { table: {} } }).schemaSqlExpression();
 }
