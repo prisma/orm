@@ -63,3 +63,12 @@ export async function report(): Promise<string[]> {
 export function summary({ marker, markerHash }: Out): string {
   return `${marker?.storageHash ?? markerHash}`;
 }
+
+export function withDefault(marker: string, options = { marker }): string {
+  return JSON.stringify(options);
+}
+
+export function pick(ok: boolean, marker: string, other: string): string {
+  return ok ?
+    marker : other;
+}

@@ -112,10 +112,10 @@ const wholeWord = (names) =>
 /** Standalone names the last release published: banned wherever they are written. */
 const OLD_EXPORT = wholeWord(NAMES.exports);
 
-/** Members of published interfaces and options, and `--json` and `meta` keys: banned as a member (`.readMarker`, `markerHash:`, `readMarker(…)`) in code that imports a Prisma package, and in docs. */
+/** Members of published interfaces and options, and `--json` and `meta` keys: banned in code that imports a Prisma package as a property read (`.readMarker`, `?.readMarker`), a key (`verifyMarker: false`) or a quoted key (`'markerHash'`), never as a typed local, a parameter or a call of the project's own function; and in docs inside backticks and code blocks. */
 const OLD_MEMBER = wholeWord(NAMES.members);
 const OLD_MEMBER_USE = new RegExp(
-  `(?:\\?\\.\\s*(?:${OLD_MEMBER.source})|(?:${OLD_MEMBER.source})\\s*\\??\\s*[:(])`,
+  `(?:(?<!\\.\\.)\\.\\s*(?:${OLD_MEMBER.source})|(['"\`])(?:${OLD_MEMBER.source})\\1)`,
 );
 
 /** String values only Prisma's errors and logs carried: banned as strings. */
@@ -128,12 +128,30 @@ const NEVER_RELEASED_NAME = wholeWord(NEVER_RELEASED);
 const IMPORTS_PRISMA = /(?:\bfrom\s*|\bimport\s*\(\s*)['"]@(?:prisma\/orm-|internal\/)/;
 const DOC = /\.(md|mdx)$/;
 
+const OLD_KEY = new RegExp(`(?:^|[{,])\\s*(?:${OLD_MEMBER.source})\\s*\\??\\s*:`, 'g');
+
+/** Whether `text` writes an old member as a key of an object or a type (`{ verifyMarker: false }`, a member on a line of its own), not as a typed local or parameter (`const currentMarker: LatLng`, `function f(a, currentMarker: T)`). */
+function writesOldKey(text) {
+  for (const match of text.matchAll(OLD_KEY)) {
+    const lineBefore = text.slice(0, match.index ?? 0);
+    const lineAfter = text.slice((match.index ?? 0) + match[0].length);
+    if (/\b(?:function|const|let|var)\b/.test(lineBefore)) continue;
+    if (/\)\s*(?::[^=]*)?=>/.test(lineAfter)) continue;
+    return true;
+  }
+  return false;
+}
+
 /** Whether `line`, read as `text`, names an old name where a user or a tool meets it. */
-function namesOldName(relPath, content, line, text) {
+function namesOldName(relPath, content, line, text, docCode) {
   if (OLD_EXPORT.test(text) || OLD_VALUE.test(text)) return true;
-  if (DOC.test(relPath)) return OLD_MEMBER.test(text) || NEVER_RELEASED_NAME.test(line);
+  if (DOC.test(relPath)) return OLD_MEMBER.test(docCode) || NEVER_RELEASED_NAME.test(line);
   if (!IMPORTS_PRISMA.test(content)) return false;
-  return OLD_MEMBER_USE.test(text) || (IMPORTS_PRISMA.test(line) && NEVER_RELEASED_NAME.test(line));
+  return (
+    OLD_MEMBER_USE.test(text) ||
+    writesOldKey(text) ||
+    (IMPORTS_PRISMA.test(line) && NEVER_RELEASED_NAME.test(line))
+  );
 }
 
 /** Phrases only the old meaning used: the words the rename replaced, and the two readings of the new word it must not take ("migration signature", "contract-space signature"). */
@@ -170,6 +188,20 @@ const HISTORY = [
 
 const PENDING_GUIDE = /^upgrade-instructions\/pending\/[^/]+\/[^/]+\/instructions\.md$/;
 
+/** For each line of a doc, the code in it: the whole line in a code block, otherwise its backtick spans. A pending upgrade guide's code names old names on purpose and gives none. */
+function docCodeLines(relPath, content) {
+  const lines = content.split('\n');
+  if (!DOC.test(relPath) || PENDING_GUIDE.test(relPath)) return lines.map(() => '');
+  let inCode = false;
+  return lines.map((line) => {
+    if (/^\s*```/.test(line)) {
+      inCode = !inCode;
+      return '';
+    }
+    return inCode ? line : (line.match(/`[^`]*`/g) ?? []).join(' ');
+  });
+}
+
 /** The lines the word check reads: in a pending upgrade guide, code blocks, backtick spans and detection patterns name old names on purpose and are left out. */
 function checkedLines(relPath, content) {
   const lines = content.split('\n');
@@ -198,9 +230,10 @@ export function violationsIn(relPath, content, allowed = PHRASES_ALLOWED, used =
   if (!/marker|signature|mismatch/i.test(content)) return [];
   const violations = [];
   const original = content.split('\n');
+  const docCode = docCodeLines(relPath, content);
   checkedLines(relPath, content).forEach((text, index) => {
     const line = original[index] ?? '';
-    const oldName = namesOldName(relPath, content, line, text);
+    const oldName = namesOldName(relPath, content, line, text, docCode[index] ?? '');
     if (NAMES_THE_RENAME.test(line) && !(DOC.test(relPath) && NEVER_RELEASED_NAME.test(line)))
       return;
     if (!oldName && !OLD_PHRASES.some((phrase) => phrase.test(text))) return;

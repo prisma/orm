@@ -230,14 +230,20 @@ function isObjectKey(code: string, at: number): boolean {
 function opensClassBody(code: string, open: number): boolean {
   const heading = /\bclass\b(?![\s\S]*\bclass\b)([\s\S]*)$/.exec(code.slice(0, open));
   if (heading === null) return false;
+  const text = heading[1] ?? '';
   let depth = 0;
-  for (const char of heading[1] ?? '') {
+  let angles = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '<') angles++;
+    else if (char === '>' && text[i - 1] !== '=') angles--;
+    else if (char === '{' && depth === 0 && angles === 0) return false;
     if (char === '(' || char === '[' || char === '{') depth++;
     else if (char === ')' || char === ']' || char === '}') depth--;
     else if (depth === 0 && char === ';') return false;
-    if (depth < 0) return false;
+    if (depth < 0 || angles < 0) return false;
   }
-  return depth === 0;
+  return depth === 0 && angles === 0;
 }
 
 /** Whether the name at `at` declares a member of a class, an interface or an object: a field, a property or a method. In a class body, `name = …` is a field; elsewhere it is an assignment, and only a modifier makes it a declaration. */
@@ -349,7 +355,11 @@ function renamedMembers(source: string, code: string): Edit[] {
 function isKey(code: string, at: number, rest: string): boolean {
   if (enclosing(code, at)?.bracket !== '{') return false;
   if (/[{,;]$/.test(before(code, at))) return /^\s*\??\s*:/.test(rest);
-  return /\n[ \t]*$/.test(code.slice(0, at)) && /^[ \t]*\??[ \t]*:/.test(rest);
+  return (
+    /\n[ \t]*$/.test(code.slice(0, at)) &&
+    /[\w$)\]}>'"`]$/.test(before(code, at)) &&
+    /^[ \t]*\??[ \t]*:/.test(rest)
+  );
 }
 
 /** Whether `text` is a type annotation, `: T`, followed by `=`: the type may hold brackets of its own. */
@@ -379,7 +389,7 @@ function isDestructuring(code: string, open: number): boolean {
   const after = code.slice(closing(code, open));
   if (/^\s*=(?![=>])/.test(after) || assignedAfterType(after)) return true;
   const parameters = enclosing(code, open);
-  if (parameters?.bracket !== '(') return false;
+  if (parameters?.bracket !== '(' || /=$/.test(before(code, open))) return false;
   const afterParameters = code.slice(closing(code, parameters.at));
   return /^\s*(?::[^=;{}]*)?=>/.test(afterParameters) || /^\s*(?::[^;{]*)?\{/.test(afterParameters);
 }

@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   NEVER_RELEASED,
@@ -285,5 +295,106 @@ describe('allowances for another meaning', () => {
 
   it('fail when they match no line', () => {
     assert.equal(unusedAllowances(allowed, new Set()).length, 1);
+  });
+});
+
+/** The upgrade script for the rename, pending or already moved into a release's sources. */
+function upgradeScript() {
+  const root = fileURLToPath(new URL('../upgrade-instructions/', import.meta.url));
+  const found = readdirSync(root, { recursive: true }).find((path) =>
+    String(path).endsWith(
+      join('app', 'scripts', 'contract-signature-names', 'contract-signature-names.ts'),
+    ),
+  );
+  assert.ok(found, 'the upgrade script contract-signature-names.ts is under upgrade-instructions/');
+  return pathToFileURL(join(root, String(found))).href;
+}
+
+describe('members of published interfaces', () => {
+  const prisma = "import { postgres } from '@prisma/orm-postgres/runtime';";
+
+  it('fail as a property read of Prisma code', () => {
+    const source = `${prisma}\nconst found = await adapter.read${Word}(driver, 'app');\n`;
+    assert.deepEqual(
+      violationsIn('examples/demo/src/sign.ts', source).map((v) => v.line),
+      [2],
+    );
+  });
+
+  it('pass as a typed local or a call of the project’s own function', () => {
+    const source = [
+      prisma,
+      `const current${Word}: LatLng = map.center;`,
+      `update${Word}(pin);`,
+      `function show(map: Map, current${Word}: LatLng) {}`,
+    ].join('\n');
+    assert.deepEqual(violationsIn('examples/postgis-demo/src/map.ts', source), []);
+  });
+
+  it('fail in a doc only inside backticks or a code block', () => {
+    const doc = [
+      `The map keeps its current${Word} in state.`,
+      `Call \`adapter.read${Word}()\` first.`,
+      '```ts',
+      `await adapter.read${Word}(driver, 'app');`,
+      '```',
+    ].join('\n');
+    assert.deepEqual(
+      violationsIn('docs/guides/maps.md', doc).map((v) => v.line),
+      [2, 4],
+    );
+  });
+});
+
+describe('the ban list and the upgrade script', () => {
+  it('bans every old name the upgrade script renames', async () => {
+    const { EXPORTS, MEMBERS, VALUES } = await import(upgradeScript());
+    const names = JSON.parse(
+      readFileSync(new URL('./lint-marker-word.old-names.json', import.meta.url), 'utf-8'),
+    );
+    assert.deepEqual(
+      Object.keys(EXPORTS).filter((name) => !names.exports.includes(name)),
+      [],
+    );
+    assert.deepEqual(
+      Object.keys(MEMBERS).filter((name) => !names.members.includes(name)),
+      [],
+    );
+    assert.deepEqual(
+      Object.keys(VALUES).filter((name) => !names.values.includes(name)),
+      [],
+    );
+  });
+});
+
+describe('the keys a user or a tool reads', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const sources = execFileSync('git', ['ls-files', 'packages/**/src/**/*.ts'], {
+    cwd: root,
+    encoding: 'utf-8',
+  })
+    .split('\n')
+    .filter(Boolean);
+  const KEY = new RegExp(
+    `(?<![\\w$])${WORD}(?:Hash)?\\??\\s*:|ifDefined\\(\\s*['"]${WORD}(?:Hash)?['"]`,
+  );
+
+  it('have no key named for the old word in the CLI’s --json schemas', () => {
+    const schemas = readFileSync(
+      join(root, 'packages/1-framework/3-tooling/cli/src/commands/json/schemas.ts'),
+      'utf-8',
+    );
+    assert.equal(KEY.test(schemas), false);
+  });
+
+  it('have no key named for the old word in an error’s meta or a --json document', () => {
+    const found = [];
+    for (const file of sources) {
+      const text = readFileSync(join(root, file), 'utf-8');
+      for (const match of text.matchAll(/\bmeta\s*:\s*\{[^{}]*\}/g))
+        if (KEY.test(match[0])) found.push(`${file}: ${match[0].slice(0, 80)}`);
+      if (/ifDefined\(\s*['"]marker(?:Hash)?['"]/.test(text)) found.push(`${file}: ifDefined`);
+    }
+    assert.deepEqual(found, []);
   });
 });

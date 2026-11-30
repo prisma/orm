@@ -13,6 +13,8 @@ export function pin(map: unknown) {
   return { marker, markerHash };
 }
 
+export class Legend {}
+
 export function show(pin: MapPin, contract: Contract): string {
   currentMarker = pin.marker;
   return `${contract.storage.storageHash}:${markerHash(pin)}`;
