@@ -433,6 +433,10 @@
     ]
   },
   {
+    "path": "@prisma/orm-toolchain/cli-telemetry/sender",
+    "names": []
+  },
+  {
     "path": "@prisma/orm-toolchain/emitter/type-expression-safety",
     "names": [
       "isSafeTypeExpression"

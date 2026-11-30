@@ -54,42 +54,13 @@ const forwardedPaths: ReadonlyArray<{ readonly path: string; readonly forwarded:
     ),
   );
 
-/** The names no published path exports any more, so the script leaves their imports and lists them. */
-const NAMES_WITHOUT_A_HOME: Readonly<Record<string, readonly string[]>> = {
-  '@prisma/orm-framework/psl-parser/tokenizer': ['Token', 'TokenKind', 'Tokenizer'],
-  '@prisma/orm-family-sql/contract-emitter': ['sqlEmission'],
-  '@prisma/orm-family-sql/contract-psl/attribute-specs': [
-    'DefaultFunctionCall',
-    'DefaultFunctionSignature',
-    'EnumMemberDefault',
-    'EnumMemberListDefault',
-    'ParsedNullLiteral',
-    'defaultFunctionCall',
-    'describeUnsupportedSqlAttribute',
-    'sqlAttributeSpecs',
-  ],
-  '@prisma/orm-family-sql/contract-psl/default-table-name': ['defaultTableName'],
-  '@prisma/orm-family-sql/contract-psl/diagnostics': ['describeUnresolvedSqlType'],
-  '@prisma/orm-family-sql/relational-core/functions': [
-    'BuiltinFunctions',
-    'FunctionsContext',
-    'SubqueryMarker',
-  ],
-  '@prisma/orm-toolchain/cli/control-api/testing': [
-    'ControlClientFixtures',
-    'FIXTURE_FAMILY_ID',
-    'FIXTURE_MIGRATION_HASH',
-    'FIXTURE_PROFILE_HASH',
-    'FIXTURE_STORAGE_HASH',
-    'FIXTURE_TARGET_ID',
-    'FixtureControlClient',
-    'FixtureControlClientCall',
-    'createFixtureControlClient',
-    'defaultControlClientFixtures',
-  ],
-  '@prisma/orm-toolchain/cli/init-output': ['InitOutput', 'InitOutputSchema'],
-  '@prisma/orm-toolchain/emitter/type-expression-safety': ['isSafeTypeExpression'],
-};
+/**
+ * The names no published path exports any more, by the path that exported them. A name counts as
+ * published only where a path exports the same declaration, so this is the list the script leaves.
+ */
+const NAMES_WITHOUT_A_HOME: Readonly<Record<string, readonly string[]>> = JSON.parse(
+  readFileSync(join(here, 'fixtures/names-without-a-home.json'), 'utf8'),
+);
 
 /** Paths of these packages that other changes in the same release removed, each with its own guide. */
 const REMOVED_BY_OTHER_CHANGES: ReadonlySet<string> = new Set([
@@ -98,6 +69,11 @@ const REMOVED_BY_OTHER_CHANGES: ReadonlySet<string> = new Set([
   // contract-hash-inputs renamed it to contract/normal-form
   '@prisma/orm-family-sql/contract/canonicalization-hooks',
 ]);
+
+/** The text of `fixtures/<path>`, where the test keeps the code it feeds the script and expects back. */
+function fixture(path: string): string {
+  return readFileSync(join(here, 'fixtures', path), 'utf8');
+}
 
 const workDirs: string[] = [];
 
@@ -251,7 +227,7 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
     });
 
     expect(run(SCRIPT_PATHS[audience], root)).toBe(
-      'Not changed: no published path exports these names. The guide says what to do.\n  src/a.ts: @prisma/orm-framework/psl-parser/tokenizer: every name\n',
+      'Not changed: the guide says what to do with each of these.\n  src/a.ts: @prisma/orm-framework/psl-parser/tokenizer: Tokenizer, which no published path exports\n',
     );
   });
 
@@ -267,6 +243,54 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
     );
   });
 });
+
+describe.each(AUDIENCES)(
+  'the %s script, given an import that is not a list of names',
+  (audience) => {
+    it('rewrites a namespace import it can, renames its members, and lists every form it cannot rewrite', () => {
+      const root = project({ 'src/forms.ts': fixture('forms/input.ts') });
+
+      expect(run(SCRIPT_PATHS[audience], root)).toBe(
+        [
+          'src/forms.ts',
+          'Not changed: the guide says what to do with each of these.',
+          '  src/forms.ts: @prisma/orm-target-postgres/target/ddl: a namespace import or `export *`, whose names are not all published on one path',
+          '  src/forms.ts: @prisma/orm-family-sql/relational-core/functions: a namespace import or `export *`, whose names are not all published on one path',
+          '  src/forms.ts: @prisma/orm-family-sql/contract-emitter: no published path exports its names',
+          '  src/forms.ts: @prisma/orm-toolchain/cli/init-output: no published path exports its names',
+          '  src/forms.ts: @prisma/orm-framework/psl-parser/tokenizer: no published path exports its names',
+          '  src/forms.ts: @prisma/orm-toolchain/migration-tools/errors: no published path exports its names',
+          '',
+        ].join('\n'),
+      );
+      expect(readFileSync(join(root, 'src/forms.ts'), 'utf8')).toBe(fixture('forms/output.ts'));
+    });
+
+    it('keeps the names a re-export file exports, so the files that import from it still compile, and lists it', () => {
+      const root = project({
+        'src/errors.ts': fixture('reexport/errors.ts'),
+        'src/app.ts': fixture('reexport/app.ts'),
+      });
+
+      expect(run(SCRIPT_PATHS[audience], root)).toContain(
+        'src/errors.ts: @prisma/orm-framework/utils/internal-error: this file re-exports InternalError, isInternalError under the old name',
+      );
+      expect(readFileSync(join(root, 'src/errors.ts'), 'utf8')).toBe(
+        fixture('reexport/errors.output.ts'),
+      );
+      expect(readFileSync(join(root, 'src/app.ts'), 'utf8')).toBe(fixture('reexport/app.ts'));
+    });
+
+    it('renames the marker field and a check of the old class name in a file that imports nothing from Prisma', () => {
+      const root = project({ 'src/marker.ts': fixture('renamed/marker.ts') });
+
+      expect(run(SCRIPT_PATHS[audience], root)).toBe('src/marker.ts\n');
+      expect(readFileSync(join(root, 'src/marker.ts'), 'utf8')).toBe(
+        fixture('renamed/marker.output.ts'),
+      );
+    });
+  },
+);
 
 describe.each(AUDIENCES)('the %s script’s list of removed paths', (audience) => {
   it('is exactly the paths the last release published that the platform packages no longer publish', async () => {
@@ -313,6 +337,11 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
     expect(keptPaths.filter((path) => detects(`import * as m from '${path}';`))).toEqual([]);
   });
 
+  it('matches the marker field and a check of the old class name', () => {
+    expect(detects("if ('isPrismaInternalError' in error) report(error);")).toBe(true);
+    expect(detects("if (error.name === 'InternalError') report(error);")).toBe(true);
+  });
+
   it('matches an import of each renamed name', () => {
     for (const name of [
       'InternalError',
@@ -321,6 +350,7 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
       'SqlParamRefMutatorInternal',
       'MongoParamRefMutatorInternal',
       'SupabaseInternalDb',
+      'SupabaseExtensionContract',
     ]) {
       expect(detects(`import { ${name} } from '@prisma/orm-example/runtime';`)).toBe(true);
     }
