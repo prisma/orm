@@ -138,7 +138,7 @@ await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
 }));
 ```
 
-`slug` receives the title the row had before the update. The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes. On MySQL and MariaDB the result depends on `slug` being assigned before `title`, because of the order in which assignments are evaluated:
+`slug` receives the title the row had before the update. The example is written for Postgres; on another database only the codec id passed to `.returns(...)` changes (codec ids are explained below). On MySQL and MariaDB the result depends on `slug` being assigned before `title`, as the next two paragraphs explain.
 
 The assignments are sent in the order the callback returns them, followed by the model's update defaults. An update default is a value the contract generates for a field on update, such as a field declared with `@onUpdate(now())` in PSL, or `.onUpdate(gen.now())` in a TypeScript contract; it is generated only for the fields the update does not set.
 
