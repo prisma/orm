@@ -2406,7 +2406,6 @@
 ./family/control: function keepRowsEdit<TRemoval extends OpFactoryCall>(removal: TRemoval, mark: RowsHoldingValueMark, classes: StoredValueCallClasses<TRemoval>): KeepDataEdit
 ./family/control: function keyPathOf(path: JsonPath): JsonKeyPath | undefined
 ./family/control: function modelRenameStorageEffect(statement: ResolvedModelRenameStatement, fromContract: ContractWithDomain, contract: ContractWithDomain): Result<ModelStorageEffect, NoTable>
-./family/control: function modelTable(contract: ContractWithDomain, coordinate: ModelCoordinate): ModelTable | undefined
 ./family/control: function otherSpaceDeclaring(ownership: StatementOwnership, namespaceId: string): string | undefined
 ./family/control: function parseJsonPath(text: string): Result<JsonPath, string>
 ./family/control: function partitionCallsByControlPolicy<TCall>(options: { readonly calls: readonly TCall[]; readonly contract: Contract<SqlStorage>; readonly resolveControlPolicySubject: (call: TCall) => ControlPolicySubject | undefined; readonly resolveFactoryName: (call: TCall) => string; }): { readonly kept: readonly TCall[]; readonly suppressions: readonly SuppressionRecord[]; }
