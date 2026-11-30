@@ -16,7 +16,7 @@ export interface ComponentMetadata {
   /**
    * Capabilities this component provides.
    *
-   * For adapters, capabilities must be declared on the adapter descriptor (so they are emitted into the contract) and also exposed in runtime adapter code (e.g. `adapter.profile.capabilities`); keep these declarations in sync. Targets are identifiers/descriptors and typically do not declare capabilities. Extensions declare none: a contract's required capabilities are what its author writes and its target and adapter provide.
+   * Keyed by provider (`db`, `conn`). Emit merges the target's and adapter's declarations into the contract's required capabilities; on PostgreSQL they declare none, and a contract requires what its author writes. An adapter that declares capabilities exposes the same set at run time (`adapter.profile.capabilities`), and the SQL runtime checks the contract's `conn.` capabilities against it and the driver's; keep the two in sync. Extensions declare none.
    */
   readonly capabilities?: Record<string, unknown>;
 

@@ -1,10 +1,9 @@
 /**
- * Capability matrix merge primitive shared by emit-time and runtime stack composition.
+ * Capability matrix merge primitive shared by emit, contract authoring and the control stack.
  *
- * The CLI's `enrichContract` and the SQL runtime's `createExecutionContext` both need
- * to fold a stack of component descriptors' `capabilities` declarations into a single
- * matrix keyed by namespace. Keeping the primitive here lets both call sites stay
- * byte-for-byte consistent without one depending on the other.
+ * Each folds a stack of component descriptors' `capabilities` declarations into a single
+ * matrix keyed by provider. Keeping the primitive here lets every call site stay
+ * byte-for-byte consistent without one depending on another.
  */
 
 import { compareCodeUnits } from '@internal/contract/hashing-utils';
