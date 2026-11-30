@@ -284,7 +284,7 @@ function refNotWrittenDiagnostic(inputs: {
       : `Once the directory is writable, run ${inputs.command} again: it applies nothing unless the contract changed since, and writes ref "${ref.name}"`;
   const rerunNote =
     advisesRerun && inputs.command !== 'db migrate'
-      ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since`
+      ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since, and applies the change if it has`
       : '';
   const nextAction = {
     pointer: inputs.refSetAccepts

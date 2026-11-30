@@ -385,7 +385,7 @@ describe.each([
           summary: `${changed}, but ref "db" was not written`,
           why: expect.stringMatching(
             new RegExp(
-              `EACCES.*\\. The command below runs db ${command} again: it applies nothing if the contract has not changed since$`,
+              `EACCES.*\\. The command below runs db ${command} again: it applies nothing if the contract has not changed since, and applies the change if it has$`,
             ),
           ),
           nextActions: [
