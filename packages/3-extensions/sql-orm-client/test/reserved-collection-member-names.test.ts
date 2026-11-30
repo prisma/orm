@@ -165,14 +165,22 @@ describe('a contributed aggregate operation', () => {
     expect(member).not.toBe(ours);
   });
 
-  it('named like an Object.prototype member is installed and takes the name', () => {
-    const posts = orm({
-      runtime: createMockRuntime(),
-      context: contextWith([operationNamed('valueOf')]),
-    }).public.Post;
+  it.each([
+    'valueOf',
+    'toString',
+    'toLocaleString',
+    'hasOwnProperty',
+    'isPrototypeOf',
+    'propertyIsEnumerable',
+  ])('named %s, a member every object inherits, is refused at composition', (operation) => {
+    const context = contextWith([operationNamed(operation)]);
 
-    expect(Object.hasOwn(posts, 'valueOf')).toBe(true);
-    expect(Reflect.get(posts, 'valueOf')).not.toBe(Object.prototype.valueOf);
+    expect(() => orm({ runtime: createMockRuntime(), context })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.AGGREGATE_OPERATION_RESERVED',
+        meta: { operation },
+      }),
+    );
   });
 
   it('gives way to a custom class member when the base gains a member of that name later', () => {

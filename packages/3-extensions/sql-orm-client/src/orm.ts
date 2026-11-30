@@ -6,7 +6,12 @@ import type {
 } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { aggregateOperationNames } from './aggregate-operations';
-import { type Collection, CollectionBase, reservedCollectionMemberNames } from './collection';
+import {
+  type Collection,
+  CollectionBase,
+  objectMemberNames,
+  reservedCollectionMemberNames,
+} from './collection';
 import { collectionMethodTables } from './collection-methods';
 import { ormError } from './orm-errors';
 import { domainModelNamesInNamespace, domainModelTableInNamespace } from './storage-resolution';
@@ -102,16 +107,16 @@ type OrmClient<
 > = NamespacedClientMap<TContract, TCollections>;
 
 /**
- * Reject a contributed aggregate operation named like a member every collection has in Prisma 8.0. Aggregate operations surface as reducer methods on the collection, beside its members, so a same-named operation would shadow the member.
+ * Reject a contributed aggregate operation named like a member every collection has in Prisma 8.0, or a member every object inherits from `Object.prototype`. Aggregate operations surface as reducer methods on the collection, beside its members, so a same-named operation would shadow the member.
  */
 function assertAggregateOperationsNotReserved(registry: SqlAggregateDescriptorRegistry): void {
   for (const operation of aggregateOperationNames(registry)) {
-    if (!reservedCollectionMemberNames.has(operation)) {
+    if (!reservedCollectionMemberNames.has(operation) && !objectMemberNames.has(operation)) {
       continue;
     }
     throw ormError(
       'ORM.AGGREGATE_OPERATION_RESERVED',
-      `Aggregate operation '${operation}' is reserved: the name is a collection builder member.`,
+      `Aggregate operation '${operation}' is reserved: the name is a member every collection has.`,
       {
         why: 'Aggregate operations surface as reducer methods on the collection, in one namespace with the query-builder members; a same-named operation would shadow the member it collides with.',
         fix: 'Rename the contributed aggregate operation.',

@@ -385,12 +385,13 @@ export class CollectionBase<
   /**
    * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
    *
-   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A member of this class that is not reserved, which a later 8.x release may add, or of `Object.prototype`, is shadowed by the reducer, so an extension that already used the name keeps working.
+   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. So does a name in {@link objectMemberNames}, which ORM composition refuses too. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A member of this class that is not reserved, which a later 8.x release may add, is shadowed by the reducer, so an extension that already used the name keeps working.
    */
   #installAggregateReducers(): void {
     for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
       if (
         reservedCollectionMemberNames.has(operation) ||
+        objectMemberNames.has(operation) ||
         Object.hasOwn(this, operation) ||
         this.#declaredByCustomClass(operation)
       ) {
@@ -2799,6 +2800,13 @@ const reservedCollectionMembers = [
  */
 export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
+);
+
+/**
+ * The members every object inherits from `Object.prototype`, such as `valueOf` and `toString`. A contributed aggregate operation may not take one of these names either: a reducer of that name would replace the member for any code that reads it from the collection.
+ */
+export const objectMemberNames: ReadonlySet<string> = new Set(
+  Object.getOwnPropertyNames(Object.prototype),
 );
 
 /**
