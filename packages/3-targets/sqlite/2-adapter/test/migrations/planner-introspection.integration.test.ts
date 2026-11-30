@@ -3,7 +3,7 @@
  * (in-memory) SQLite database, then the adapter introspects it back to a
  * `SqlSchemaIR` and we compare against expectations. Exercises the
  * planner ↔ adapter wiring directly — the runner's own behaviour
- * (`BEGIN EXCLUSIVE`, marker / ledger writes, idempotency, FK integrity
+ * (`BEGIN EXCLUSIVE`, signature / ledger writes, idempotency, FK integrity
  * check) lives in the `runner.*.test.ts` siblings.
  */
 

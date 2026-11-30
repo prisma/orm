@@ -81,7 +81,7 @@ function createSetup(options?: {
     stackInstance,
     context,
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(options?.middleware ? { middleware: options.middleware } : {}),
   });
   return { runtime, driver, adapter: Object.assign(adapter, { lower: lowerSpy }) };

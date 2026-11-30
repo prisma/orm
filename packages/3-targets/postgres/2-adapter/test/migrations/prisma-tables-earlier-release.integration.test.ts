@@ -51,12 +51,12 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
   describe('on a database a release candidate set up', () => {
     beforeEach(createReleaseCandidateTables, testTimeout);
 
-    it('refuses to read every marker row', { timeout: testTimeout }, async () => {
-      await expect(familyInstance.readAllMarkers({ driver })).rejects.toEqual(earlierRelease);
+    it('refuses to read every signature row', { timeout: testTimeout }, async () => {
+      await expect(familyInstance.readAllSignatures({ driver })).rejects.toEqual(earlierRelease);
     });
 
-    it("refuses to read a space's marker row", { timeout: testTimeout }, async () => {
-      await expect(familyInstance.readMarker({ driver, space: APP_SPACE_ID })).rejects.toEqual(
+    it("refuses to read a space's signature row", { timeout: testTimeout }, async () => {
+      await expect(familyInstance.readSignature({ driver, space: APP_SPACE_ID })).rejects.toEqual(
         earlierRelease,
       );
     });
@@ -72,16 +72,16 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
       timeout: testTimeout,
     }, async () => {
       expect({
-        marker: await familyInstance.readMarker({ driver, space: PRISMA_SPACE_ID }),
+        signature: await familyInstance.readSignature({ driver, space: PRISMA_SPACE_ID }),
         ledger: await familyInstance.readLedger({ driver, space: PRISMA_SPACE_ID }),
-        read: await adapter.readMarkerDiscriminated(driver, PRISMA_SPACE_ID),
-      }).toEqual({ marker: null, ledger: [], read: { kind: 'no-table' } });
+        read: await adapter.readSignatureDiscriminated(driver, PRISMA_SPACE_ID),
+      }).toEqual({ signature: null, ledger: [], read: { kind: 'no-table' } });
     });
 
-    it("tells the runtime's marker check the tables are in an earlier release's form", {
+    it("tells the runtime's signature check the tables are in an earlier release's form", {
       timeout: testTimeout,
     }, async () => {
-      expect(await adapter.readMarkerDiscriminated(driver, APP_SPACE_ID)).toEqual({
+      expect(await adapter.readSignatureDiscriminated(driver, APP_SPACE_ID)).toEqual({
         kind: 'earlier-release',
       });
     });
@@ -89,10 +89,10 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
 
   it('reads an empty database as having no rows', { timeout: testTimeout }, async () => {
     expect({
-      markers: await familyInstance.readAllMarkers({ driver }),
-      marker: await familyInstance.readMarker({ driver, space: APP_SPACE_ID }),
+      signatures: await familyInstance.readAllSignatures({ driver }),
+      signature: await familyInstance.readSignature({ driver, space: APP_SPACE_ID }),
       ledger: await familyInstance.readLedger({ driver }),
-      read: await adapter.readMarkerDiscriminated(driver, APP_SPACE_ID),
-    }).toEqual({ markers: new Map(), marker: null, ledger: [], read: { kind: 'no-table' } });
+      read: await adapter.readSignatureDiscriminated(driver, APP_SPACE_ID),
+    }).toEqual({ signatures: new Map(), signature: null, ledger: [], read: { kind: 'no-table' } });
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Database policies on MongoDB: a database whose change policy permits only migrations refuses
- * `db update`, its dry run and `db sign`; a database with no marker is still signed; ref writers
+ * `db update`, its dry run and `db sign`; a database with no signature is still signed; ref writers
  * keep what a ref declares; a database with no policies behaves as before; and a run that fails on
  * its second migration leaves the recorded policies as they were.
  */
@@ -15,7 +15,7 @@ import {
   type WithPolicyProject,
 } from './utils/database-policies-enforcement';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   MIGRATE_ONLY_DECLARED,
   planTo,
@@ -82,7 +82,7 @@ withTempDir(({ createTempDir }) => {
         code: 'MIGRATION.EXECUTION_FAILED',
         meta: { failingSpace: 'app' },
       });
-      const afterFailure = await appMarker(project);
+      const afterFailure = await appSignature(project);
       const [usersCollection] = await client.db(name).listCollections({ name: 'users' }).toArray();
       await users.deleteOne({ email: 'a@x.io' });
       const retried = await runMigrate(project.ctx, deploy);
@@ -102,8 +102,8 @@ withTempDir(({ createTempDir }) => {
         nameInValidator: true,
         retried: 0,
       });
-      const marker = await appMarker(project);
-      expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
+      const signature = await appSignature(project);
+      expect({ storageHash: signature?.storageHash, meta: signature?.meta }).toEqual({
         storageHash: unique,
         meta: {
           policies: {

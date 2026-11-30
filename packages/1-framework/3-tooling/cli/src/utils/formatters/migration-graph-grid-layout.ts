@@ -736,7 +736,7 @@ export function buildGrid(
     for (const adj of activeAdjacent) {
       const railCol = adj.lane * colsPerLane;
       const cell = row[railCol];
-      if (cell?.node) continue; // never overlay a node marker
+      if (cell?.node) continue; // never overlay a node glyph
       const line = lineRefFor(adj.edge, adj.lane);
       composeLine(
         row,

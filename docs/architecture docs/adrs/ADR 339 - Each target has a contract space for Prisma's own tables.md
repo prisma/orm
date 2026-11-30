@@ -3,7 +3,7 @@
 **Status:** Proposed
 **Date:** 2026-11-27
 **Domain:** Migration System, Adapters & Targets
-**Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the marker is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Marker%20Evolution.md).
+**Changes:** [ADR 212](ADR%20212%20-%20Contract%20spaces.md) (one space is read from the installed package), [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md) (the tables are created by a migration), [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (a refused command has still brought Prisma's own tables up to date; on PostgreSQL the policies are in `prisma.config`). Each is updated in place. On PostgreSQL the contract signature is split into `prisma.signatures` and `prisma.config` ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). Supersedes [ADR 042](ADR%20042%20-%20Contract%20Signature%20Evolution.md).
 
 ## At a glance
 
@@ -20,7 +20,7 @@ The tables are a contract space, named `_prisma`, that the target package carrie
 
 ## Context
 
-Until this decision each target's runner created these tables itself, with `CREATE … IF NOT EXISTS` statements its adapter supplied, before it read a marker. `db sign` created the marker table by a second route. A table that existed was never changed, so a database kept the form of whichever release first touched it, and a later release that expected a new column failed with a database error. The project kept no code for older forms.
+Until this decision each target's runner created these tables itself, with `CREATE … IF NOT EXISTS` statements its adapter supplied, before it read a contract signature. `db sign` created the signature table by a second route. A table that existed was never changed, so a database kept the form of whichever release first touched it, and a later release that expected a new column failed with a database error. The project kept no code for older forms.
 
 From `8.0.0` the compatibility policy promises that no upgrade within Prisma 8 fails because of these tables. So they need what the user's own tables have: a recorded form, and a way to move from one form to the next.
 
@@ -34,7 +34,7 @@ The space's name is `_prisma` on every target. The framework holds that name as 
 
 Each target has its own contract and migrations, in its own database's terms. The framework has no say in what a target stores or what it calls it, because the target also writes the queries against it.
 
-The space's own row in the marker table (`prisma.signatures` on PostgreSQL) records the hash of its contract, which says which form the tables are in, and the invariants its migrations provided. No version number is needed. Its migrations leave ledger rows like any other space's.
+The space's own row in the contract signature table (`prisma.signatures` on PostgreSQL) records the hash of its contract, which says which form the tables are in, and the invariants its migrations provided. No version number is needed. Its migrations leave ledger rows like any other space's.
 
 ### It is applied in a first phase, from the installed package
 
@@ -70,7 +70,7 @@ If the user's migration fails after the phase, Prisma's own tables stay up to da
 
 Application instances on an earlier release keep reading these tables while a deploy is in progress, and a team may roll a release back. So within a major, a migration of this space after the first adds columns, tables or rows and changes nothing that exists. A test in the target package checks it. A change that is not an addition goes into the next major's migrations and is applied the same way.
 
-One thing must stay fixed for longer than a major: where a release finds the space's own row. Every release reads it from the marker table, through its columns, before it knows which form the tables are in. A later major that moved that table or removed one of those columns would make every earlier release see no row and plan from an empty database. So the marker table and the columns a release reads keep their place and form in every later major. On PostgreSQL that is `prisma.signatures` with `space`, `core_hash`, `profile_hash` and `invariants`, fixed from `8.0.0`. The release candidates' single `marker` table, which also held the policies, was split into `signatures` and `config` before `8.0.0` for that reason: after it, the split could never have been made.
+One thing must stay fixed for longer than a major: where a release finds the space's own row. Every release reads it from the contract signature table, through its columns, before it knows which form the tables are in. A later major that moved that table or removed one of those columns would make every earlier release see no row and plan from an empty database. So the signature table and the columns a release reads keep their place and form in every later major. On PostgreSQL that is `prisma.signatures` with `space`, `core_hash`, `profile_hash` and `invariants`, fixed from `8.0.0`. The release candidates' single `marker` table, which also held the policies, was split into `signatures` and `config` before `8.0.0` for that reason: after it, the split could never have been made.
 
 The migrating role must own Prisma's tables, since a later migration that adds a column needs ownership of the table; it needs only `USAGE` and `CREATE` on the schema itself. Renaming a release candidate's schema is the exception: it needs ownership of `prisma_contract`. The first migration checks that before it renames, and a later migration that alters a table checks it in its own precheck, so the role gets a message with the statement that fixes it rather than a database error.
 
@@ -104,7 +104,7 @@ A user's own `prisma.signatures` that lacks the columns Prisma reads is treated 
 
 The text of a failed check is part of the migration's hash, so it carries no address. The command-line error around it gives the address of the upgrade instructions.
 
-A consequence: a release candidate's command-line tool or application, pointed at a database that `8.0.0` has brought up to date, finds no marker. The application warns and runs ([ADR 333](ADR%20333%20-%20The%20runtime%27s%20marker%20check%20only%20warns.md)). A release candidate's command-line tool must not be used against such a database. It does not see the records, creates a new, empty `prisma_contract`, which later releases ignore, and applies every migration again from the beginning: steps whose result already holds are skipped, but a data migration or raw SQL without such a check runs again. So every service and pipeline that changes a database moves to `8.0.0` together. Nothing in a later release can stop an earlier one doing this; the upgrade instructions say it first.
+A consequence: a release candidate's command-line tool or application, pointed at a database that `8.0.0` has brought up to date, finds no contract signature. The application warns and runs ([ADR 333](ADR%20333%20-%20The%20runtime%27s%20contract%20signature%20check%20only%20warns.md)). A release candidate's command-line tool must not be used against such a database. It does not see the records, creates a new, empty `prisma_contract`, which later releases ignore, and applies every migration again from the beginning: steps whose result already holds are skipped, but a data migration or raw SQL without such a check runs again. So every service and pipeline that changes a database moves to `8.0.0` together. Nothing in a later release can stop an earlier one doing this; the upgrade instructions say it first.
 
 ### Two commands at once
 
@@ -128,7 +128,7 @@ PostgreSQL follows this record. SQLite, MySQL, MariaDB and MongoDB still create 
 
 ## Alternatives considered
 
-- **A version number on the marker and ledger.** Rejected: a contract hash already says which form the tables are in, and a second mechanism for the same job is not needed.
+- **A version number on the contract signature and ledger.** Rejected: a contract hash already says which form the tables are in, and a second mechanism for the same job is not needed.
 - **Copying the space into the user's repository like an extension's.** Rejected: the tables must match the installed release, not the repository.
 - **Adding the space to the list of spaces a command applies, first in the order, in the same transaction.** This is what the design first said. Rejected: the commands read every space's row and the policies before the runner starts, so on a database whose schema is renamed during the run they would plan from an empty database. Holding one transaction across reading, planning and applying would need the caller to own the runner's transaction, and `db update` asks the user questions between planning and applying.
 - **Keeping the space in the list and making every reader look under the earlier names too.** It would keep one transaction and a refused command would change nothing. Rejected: the phase would still be needed for every later change to these tables, since a reader can fall back to an old name but not to a missing column; and every read of these tables, in every release of Prisma 8, would carry the release candidates' form.

@@ -46,7 +46,7 @@ const ledgerTable = createTable({
   columns: ledgerColumns,
 });
 
-export function buildSignMarkerBootstrapQueries(): readonly DdlNode[] {
+export function buildSignBootstrapQueries(): readonly DdlNode[] {
   return [markerTable];
 }
 

@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe('a postgres client with custom collection classes', () => {
   it('runs a class method on db.orm', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
 
     await db.orm.public.Post.titled('Hello').all();
     await db.close();
@@ -68,7 +68,7 @@ describe('a postgres client with custom collection classes', () => {
   });
 
   it('runs a class method on tx.orm, and keeps the class through a row lock', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
 
     const isPostCollection = await db.transaction(async (tx) => {
       await tx.orm.public.Post.titled('Hello').forUpdate().all();
@@ -107,7 +107,11 @@ describe('a client given a class for a model the contract does not have', () => 
 
 describe('a serverless client with custom collection classes', () => {
   it('runs a class method on a connection and on its transactions', async () => {
-    const serverless = postgresServerless({ contract, verifyMarker: false, collections });
+    const serverless = postgresServerless({
+      contract,
+      verifyContractSignature: false,
+      collections,
+    });
     await using db = await serverless.connect({ url });
 
     await db.orm.public.Post.titled('Hello').all();

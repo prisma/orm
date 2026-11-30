@@ -70,7 +70,7 @@ describe('db.enums on SQLite, against node:sqlite', () => {
     const client = sqlite({
       contract: contractFromJson<Contract>(contractJson),
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     try {
       await client.connect();
@@ -105,7 +105,7 @@ describe('db.enums on SQLite, against node:sqlite', () => {
   });
 
   it('finds every value read from a TypeScript contract', async () => {
-    const client = sqlite({ contract: tsContract, path, verifyMarker: false });
+    const client = sqlite({ contract: tsContract, path, verifyContractSignature: false });
     try {
       await client.connect();
       await client.orm.Sample.create({
@@ -133,14 +133,14 @@ describe('db.enums on SQLite, against node:sqlite', () => {
     const psl = sqlite({
       contract: contractFromJson<Contract>(contractJson),
       path,
-      verifyMarker: false,
+      verifyContractSignature: false,
     }).enums;
     expectTypeOf(psl.TextLevel.members.Low).toEqualTypeOf<'low'>();
     expectTypeOf(psl.BigLevel.members.Low).toEqualTypeOf<1n>();
     expectTypeOf(psl.WhenLevel.members.Launch).toEqualTypeOf<Date>();
     expectTypeOf(psl.RealLevel.members.Infinite).toEqualTypeOf<number>();
 
-    const ts = sqlite({ contract: tsContract, path, verifyMarker: false }).enums;
+    const ts = sqlite({ contract: tsContract, path, verifyContractSignature: false }).enums;
     expectTypeOf(ts.Level.members.Low).toEqualTypeOf<1n>();
     expectTypeOf(ts.When.members.Launch).toEqualTypeOf<Date>();
   });

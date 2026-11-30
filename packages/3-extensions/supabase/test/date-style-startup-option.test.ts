@@ -29,7 +29,7 @@ describe('a connection the Supabase client opens from a URL', () => {
         contract,
         url: recorder.url,
         jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
-        verifyMarker: false,
+        verifyContractSignature: false,
       });
       const anon = db.asAnon();
       await anon.execute(anon.raw.sql`SELECT 1`.affectedCount().build()).catch(() => undefined);

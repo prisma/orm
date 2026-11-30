@@ -15,7 +15,7 @@ import {
   type Harness,
   makeHarness,
   makeRunPlan,
-  NOOP_MARKER_OPS,
+  NOOP_SIGNATURE_OPS,
   type Row,
 } from './mongo-runner-harness';
 
@@ -148,9 +148,9 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
   it('says nothing about the copy when the apply fails after its last operation', async () => {
     const harness = makeHarness({
-      markerOps: {
-        ...NOOP_MARKER_OPS,
-        readMarker: async () => ({
+      signatureOps: {
+        ...NOOP_SIGNATURE_OPS,
+        readSignature: async () => ({
           storageHash: 'origin',
           profileHash: 'origin',
           contractJson: null,
@@ -160,7 +160,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
           meta: {},
           invariants: [],
         }),
-        updateMarker: async () => false,
+        updateSignature: async () => false,
       },
     });
     for (const rows of copyAndDelete) harness.driver.queueResponse(rows);
@@ -168,8 +168,8 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const result = await execute(harness, [unionCopy, deletion]);
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
-      why: 'Another process changed the marker and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
     });
   });
 

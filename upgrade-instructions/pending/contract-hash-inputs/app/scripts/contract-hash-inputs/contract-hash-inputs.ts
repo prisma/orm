@@ -1235,7 +1235,7 @@ class HashMap {
 }
 
 /**
- * A MongoDB snapshot may hold a storage hash its content does not give: the index-name and field-storage-name upgrade steps rewrote snapshots in place and kept their hashes, because database markers, the ledger and migrations name a snapshot by its hash. Such a snapshot's directory name is the hash it was kept under. Its stored hash is that hash too, or already the new one when a run of this script stopped before it renamed the directory.
+ * A MongoDB snapshot may hold a storage hash its content does not give: the index-name and field-storage-name upgrade steps rewrote snapshots in place and kept their hashes, because database signatures, the ledger and migrations name a snapshot by its hash. Such a snapshot's directory name is the hash it was kept under. Its stored hash is that hash too, or already the new one when a run of this script stopped before it renamed the directory.
  */
 function keptStorageHash(
   family: Family,
@@ -1868,7 +1868,7 @@ function report(
     );
   if (plan.notes.length > 0)
     lines.push(
-      "Snapshots whose profile or execution hash an earlier release wrote by other rules, which no version of the files corrects. They now have the hashes their content gives, so `prisma db sign <contract reference>`, which copies a snapshot's profile hash into the database marker, copies the right one:",
+      "Snapshots whose profile or execution hash an earlier release wrote by other rules, which no version of the files corrects. They now have the hashes their content gives, so `prisma db sign <contract reference>`, which copies a snapshot's profile hash into the database's contract signature, copies the right one:",
       ...plan.notes.map((note) => `  ${note}`),
     );
   if (plan.merged.length > 0)

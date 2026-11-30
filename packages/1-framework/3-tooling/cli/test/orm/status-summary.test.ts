@@ -12,7 +12,7 @@ describe('buildNoPathSummary', () => {
   it('names the live contract and the plan that reaches it when no --to was passed', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: { storageHash: 'a'.repeat(64), invariants: [] } },
+        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -30,7 +30,7 @@ describe('buildNoPathSummary', () => {
   it('names the ref when --to resolved via ref', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: { storageHash: 'a'.repeat(64), invariants: [] } },
+        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -48,7 +48,7 @@ describe('buildNoPathSummary', () => {
   it('omits via ref when --to was a raw hash', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: { storageHash: 'a'.repeat(64), invariants: [] } },
+        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -63,10 +63,10 @@ describe('buildNoPathSummary', () => {
     );
   });
 
-  it('omits the marker parenthetical when the marker hash is unknown', () => {
+  it('omits the signature parenthetical when the signature hash is unknown', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: undefined },
+        origin: { kind: 'database', signature: undefined },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -102,7 +102,7 @@ describe('buildNoPathSummary', () => {
   it('names the head of an extension space and leaves out the app remedies', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: undefined },
+        origin: { kind: 'database', signature: undefined },
         targetHash: 'b'.repeat(64),
         target: { kind: 'extension', spaceId: 'pgvector' },
       }),
@@ -116,7 +116,7 @@ describe('buildNoPathSummary when no migration plan can author the path', () => 
   it('says why and points at the graph', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: { storageHash: 'a'.repeat(64), invariants: [] } },
+        origin: { kind: 'database', signature: { storageHash: 'a'.repeat(64), invariants: [] } },
         targetHash: 'empty',
         target: {
           kind: 'app',
@@ -134,7 +134,7 @@ describe('buildNoPathSummary when no migration plan can author the path', () => 
   it('says what the placeholder takes', () => {
     expect(
       buildNoPathSummary({
-        origin: { kind: 'database', marker: undefined },
+        origin: { kind: 'database', signature: undefined },
         targetHash: 'b'.repeat(64),
         target: {
           kind: 'app',
@@ -160,8 +160,8 @@ describe('buildStatusHeadline', () => {
       buildStatusHeadline({
         pendingCount: 0,
         targetHash: 'abc',
-        markerDiverged: false,
-        markerHash: 'abc',
+        signatureDiverged: false,
+        signatureHash: 'abc',
         invocation: undefined,
       }),
     ).toBe('Up to date');
@@ -172,8 +172,8 @@ describe('buildStatusHeadline', () => {
       buildStatusHeadline({
         pendingCount: 2,
         targetHash: 'deadbeef',
-        markerDiverged: false,
-        markerHash: 'marker',
+        signatureDiverged: false,
+        signatureHash: 'signature',
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
@@ -185,22 +185,22 @@ describe('buildStatusHeadline', () => {
         pendingCount: 2,
         targetHash: 'deadbeef',
         refName: 'production',
-        markerDiverged: false,
-        markerHash: 'marker',
+        signatureDiverged: false,
+        signatureHash: 'signature',
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to production`');
   });
 
-  it('reports divergence when the marker is not in the on-disk graph', () => {
+  it('reports divergence when the signature is not in the on-disk graph', () => {
     expect(
       buildStatusHeadline({
         pendingCount: 1,
         targetHash: 'b'.repeat(64),
-        markerDiverged: true,
-        markerHash: 'a'.repeat(64),
+        signatureDiverged: true,
+        signatureHash: 'a'.repeat(64),
         invocation: undefined,
       }),
-    ).toBe('Database marker aaaaaaaaaaaa is not in the on-disk migration graph');
+    ).toBe("The database's contract signature aaaaaaaaaaaa is not in the on-disk migration graph");
   });
 });

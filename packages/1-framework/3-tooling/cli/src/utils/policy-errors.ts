@@ -369,7 +369,7 @@ export function errorPermitPolicyChangeNeedsRef(
   });
 }
 
-/** `MIGRATION.MARKER_CAS_FAILURE` for `db sign`: the database's policies changed after it checked them, so it did not sign the application space. */
+/** `MIGRATION.CONCURRENT_CHANGE` for `db sign`: the database's policies changed after it checked them, so it did not sign the application space. */
 export function errorDatabasePoliciesMovedDuringSign(args: {
   readonly spaceId: string;
   readonly checked: DatabasePolicies;
@@ -378,7 +378,7 @@ export function errorDatabasePoliciesMovedDuringSign(args: {
 }): ActionableCliError {
   const rerun = cliCommand(args.invocation, 'db sign', args.invocation.rerunArgs ?? []);
   return new ActionableCliError(
-    'MIGRATION.MARKER_CAS_FAILURE',
+    'MIGRATION.CONCURRENT_CHANGE',
     "The database's policies changed while db sign ran",
     {
       why: `${movedDatabasePoliciesWhy('db sign', args.checked, args.found)} db sign did not sign the application space.`,

@@ -108,7 +108,7 @@ async function move(
         plan: planned.plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: planned.plan.origin?.storageHash,
+            currentSignatureStorageHash: planned.plan.origin?.storageHash,
             destinationStorageHash: planned.plan.destination.storageHash,
             operationCount: operations.length,
           }),

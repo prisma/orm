@@ -565,7 +565,7 @@ function buildCreateTableCallsFromNode(
     const constraintName = unique.name ?? defaultUniqueName(table.name, unique.columns);
     calls.push(new AddUniqueCall(schemaName, table.name, constraintName, [...unique.columns]));
   }
-  // Marker-driven: a newly-created table that is RLS-controlled enables RLS
+  // Driven by the contract's `rls` entry: a newly-created table that is RLS-controlled enables RLS
   // as part of its creation bundle. The policy set never decides this. The
   // resolved schema (not the emission sentinel) binds into the op's
   // relrowsecurity checks.
@@ -754,7 +754,7 @@ function mapTableNodeIssue(
   // when it flipped on, DISABLE when it flipped off, and fail loud when
   // `rlsEnabled` matches on both sides — that means a second table attribute
   // drifted into `isEqualTo` and this mapper does not yet handle it. The
-  // expected side is authoritative (marker-driven, never the policy set).
+  // expected side is authoritative (driven by the contract's `rls` entry, never the policy set).
   const expected = blindCast<
     PostgresTableSchemaNode,
     'a not-equal table issue always carries the expected PostgresTableSchemaNode'

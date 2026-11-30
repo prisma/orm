@@ -132,7 +132,7 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       await db.dropDatabase();
     });
 
-    it('reports error when marker is missing', async () => {
+    it('reports error when signature is missing', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -149,14 +149,14 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       expect(run.exitCode).toBe(4);
       expect(run.presented?.data).toMatchObject({ ok: false });
       expect(run.presented?.diagnostics).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: 'CONTRACT.MARKER_MISSING' })]),
+        expect.arrayContaining([expect.objectContaining({ code: 'CONTRACT.SIGNATURE_MISSING' })]),
       );
     });
 
-    it('verifies matching marker and schema', async () => {
+    it('verifies matching signature and schema', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: testContract.storage.storageHash,
         profileHash: testContract.profileHash!,
       });
@@ -217,8 +217,8 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       expect(run.presented?.data).toMatchObject({ ok: false });
     });
 
-    it('runs marker-only verification with matching marker', async () => {
-      await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    it('runs signature-only verification with matching signature', async () => {
+      await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
         storageHash: testContract.storage.storageHash,
         profileHash: testContract.profileHash!,
       });
@@ -231,12 +231,12 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       );
       writeContractJson(testSetup.testDir, testContract);
 
-      const run = await runOnEngine(testSetup, ['db', 'verify', '--marker-only', '--json']);
+      const run = await runOnEngine(testSetup, ['db', 'verify', '--signature-only', '--json']);
 
       expect(run.exitCode).toBe(0);
       expect(run.presented?.data).toMatchObject({
         ok: true,
-        mode: 'marker-only',
+        mode: 'signature-only',
       });
     });
   });

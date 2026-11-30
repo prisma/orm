@@ -48,7 +48,7 @@ Every database records two policies about itself, and every command that changes
 - a **change policy**: whether the database may be moved by walking the migration graph, by reconciling it directly to a contract, or by both;
 - a **data protection policy**: whether a change may lose data, and whether it may widen who can read or write rows.
 
-The database records them in a table of its own (on PostgreSQL; elsewhere in its marker). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
+The database records them in a table of its own (on PostgreSQL; elsewhere in its contract signature). A ref declares the policies its database should have. A command given a ref refuses to run when the two disagree, and changes the database's policies only when told it may.
 
 ## The two policies
 
@@ -83,15 +83,15 @@ A database that records no policy takes the defaults: `change: ["migrate", "reco
 
 | Target | Where the policies are stored |
 | --- | --- |
-| PostgreSQL | The one row of `prisma.config`, in its `policies` column ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)) |
-| SQLite, MySQL, MariaDB | The application space's marker, under `meta.policies` |
-| MongoDB | The application space's marker document, under `meta.policies` |
+| PostgreSQL | The one row of `prisma.config`, in its `policies` column ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)) |
+| SQLite, MySQL, MariaDB | The application space's contract signature, under `meta.policies` |
+| MongoDB | The application space's signature document, under `meta.policies` |
 
-The marker, the record each database keeps of the contract each space is at, is a row per space, so it is the wrong place for something that describes the whole database; the other targets move to PostgreSQL's tables later. An extension space's marker never carries the policies. A setting the database does not record takes its default.
+The signature, the record each database keeps of the contract each space is at, is a row per space, so it is the wrong place for something that describes the whole database; the other targets move to PostgreSQL's tables later. An extension space's signature never carries the policies. A setting the database does not record takes its default.
 
 **A ref declares the policies its database should have.** A ref is a named pointer at a contract, kept in the repository at `migrations/<space>/refs/<name>.json`. Every key in `policies` is optional, and a ref declares nothing about a key it leaves out. Only a person editing the file changes it; every command that rewrites a ref keeps the fields it does not change.
 
-Both copies exist for different readers. A command connected to a database must know the database's rules without a checkout of the repository, just as the marker records the contract hash so the database can describe itself ([ADR 021](ADR%20021%20-%20Contract%20Marker%20Storage.md)). A plan made offline against a ref must know the rules of the database that ref describes. The ref is the desired state and the marker the actual state, the same split the migration model uses for contracts.
+Both copies exist for different readers. A command connected to a database must know the database's rules without a checkout of the repository, just as the signature records the contract hash so the database can describe itself ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). A plan made offline against a ref must know the rules of the database that ref describes. The ref is the desired state and the signature the actual state, the same split the migration model uses for contracts.
 
 **Nothing is written to the migration ledger.** The ledger records applied migrations ([ADR 228](ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)), and a policy change is not one. The ref file's history in version control records what was declared and when.
 
@@ -109,9 +109,9 @@ The consent is explicit because a command that enforced a policy and also rewrot
 
 No error or advice offers the flag unless the user gave it in the command being repeated. Advice that repeats the user's command, or names the command the ref's policy permits, repeats the flag the user gave, and never adds it. An agent that has run out of ideas acts on whatever an error offers it, and an error that offered `--permit-policy-change` would have that agent loosen production's policy to get its deploy through. The flag is documented in the command's help and in the `prisma-8` skill.
 
-The policies are written when the run succeeds, so a failed deploy never leaves a database with a loosened policy and none of the change that needed it. On Postgres, SQLite and MySQL the write is part of the run's transaction. MongoDB has no transaction around a run, so it writes the policies with the application space's marker after the last migration.
+The policies are written when the run succeeds, so a failed deploy never leaves a database with a loosened policy and none of the change that needed it. On Postgres, SQLite and MySQL the write is part of the run's transaction. MongoDB has no transaction around a run, so it writes the policies with the application space's contract signature after the last migration.
 
-Another process may change the policies while a command runs. The runner therefore compares the policies the command checked with those the database records before it applies the first space, while it holds its lock, as it already does for the contract hash. MongoDB has no lock: it compares them before the first space and writes the application space's marker only while the marker still records them. A concurrent change fails the run with `MIGRATION.MARKER_CAS_FAILURE`; it is never overridden.
+Another process may change the policies while a command runs. The runner therefore compares the policies the command checked with those the database records before it applies the first space, while it holds its lock, as it already does for the contract hash. MongoDB has no lock: it compares them before the first space and writes the application space's signature only while the signature still records them. A concurrent change fails the run with `MIGRATION.CONCURRENT_CHANGE`; it is never overridden.
 
 ## What each command enforces
 
@@ -122,18 +122,18 @@ Another process may change the policies while a command runs. The runner therefo
 | `db sign` | Needs `reconcile` | Not applicable: it changes no schema |
 | `migration plan --to <ref>` | Not applicable | Refuses to write a plan the ref's declared settings forbid |
 
-A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the marker to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database that records no policies takes the defaults, so adopting an existing database with `db sign` and creating one with `db init` are not refused. On SQLite, MySQL, MariaDB and MongoDB the policies are in the application space's marker, so a database with no such marker records none. On PostgreSQL they are in `prisma.config`, which is read whatever `prisma.signatures` holds: deleting the application space's signature does not loosen the database's policies, and `db sign` on such a database still needs `reconcile`.
+A refusal by the change policy is `MIGRATION.CHANGE_POLICY_FORBIDS`; one by the data protection policy is `MIGRATION.DATA_PROTECTION_FORBIDS`. `db sign` is governed because it rewrites the contract signature to whatever contract the database satisfies, which is the move that takes a database off its migration graph. A database that records no policies takes the defaults, so adopting an existing database with `db sign` and creating one with `db init` are not refused. On SQLite, MySQL, MariaDB and MongoDB the policies are in the application space's signature, so a database with no such signature records none. On PostgreSQL they are in `prisma.config`, which is read whatever `prisma.signatures` holds: deleting the application space's signature does not loosen the database's policies, and `db sign` on such a database still needs `reconcile`.
 
-When a database's marker names a contract that is not in the migration graph, the error and the `migration status` warning give the one recovery its change policy permits ([ADR 307](ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)): `db update` where `reconcile` is permitted, otherwise authoring migrations that bring the database back onto the graph.
+When a database's signature names a contract that is not in the migration graph, the error and the `migration status` warning give the one recovery its change policy permits ([ADR 307](ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)): `db update` where `reconcile` is permitted, otherwise authoring migrations that bring the database back onto the graph.
 
 ## Consequences
 
 - A ref file may carry `policies`, and every command that writes a ref keeps the fields it did not change ([ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)).
 - The framework owns the policies' stored form: its key, its parser, the comparison and the defaults. Targets write the value the framework gives them.
-- On SQLite, MySQL and MongoDB every marker write keeps the `meta` keys it does not own.
-- Commands read the policies through one read of the database's configuration (`readDatabaseConfig` on the family instance), which returns one record for the whole database; each target fills it from where it stores the policies. No command takes the policies from a marker read, and on PostgreSQL a marker read does not touch `prisma.config`, so a command that does not use the policies, such as `db verify`, needs no access to it. A later per-database setting is another field of that record.
+- On SQLite, MySQL and MongoDB every contract signature write keeps the `meta` keys it does not own.
+- Commands read the policies through one read of the database's configuration (`readDatabaseConfig` on the family instance), which returns one record for the whole database; each target fills it from where it stores the policies. No command takes the policies from a signature read, and on PostgreSQL a signature read does not touch `prisma.config`, so a command that does not use the policies, such as `db verify`, needs no access to it. A later per-database setting is another field of that record.
 - Policies that cannot be parsed fail with `CONTRACT.DATABASE_POLICIES_CORRUPT`, and a `prisma.config` table the role may not read fails with `CONTRACT.DATABASE_POLICIES_READ_FAILED`; both name where the policies are recorded.
-- MongoDB's guarded marker write is built from the framework's key and value lists, so it accepts exactly the stored values the framework would read as the checked policies.
+- MongoDB's guarded signature write is built from the framework's key and value lists, so it accepts exactly the stored values the framework would read as the checked policies.
 - [ADR 287](ADR%20287%20-%20Prisma%208%20has%20no%20db%20push%20to%20production.md)'s rule that production changes only through migrations becomes something a database states about itself and the tools enforce.
 - A refusal happens before the first operation on the user's schema runs. The command has by then brought Prisma's own tables up to date, which is the one thing a refused command may change; the policies are read from those tables, so that step comes first ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). A refusal cannot be answered: under `forbidden`, `--delete` and `--allow` do not permit the change. Only a statement that says the change loses nothing changes the outcome: `--rename`, and in `migration plan` `--convert`. A migration that copies the data elsewhere and then drops the original still drops it, and is still refused; dropping data from such a database takes a change to its policy first.
 - The policies stop mistakes, not deliberate workarounds. Anyone who can write the tables that record them, or who passes `--permit-policy-change` with an edited ref, can change them.
@@ -144,10 +144,10 @@ When a database's marker names a contract that is not in the migration graph, th
 
 - **Better error and documentation text only.** Rejected. A rule that exists only as prose is one an agent short of ideas will walk past. An agent that believed `db update` was only for local databases proposed resetting a shared development database whose data mattered; the text it read was wrong, and nothing in the tools contradicted it.
 - **A single "protected" flag.** Rejected. It cannot describe a database whose data must be kept but which may be reconciled, such as a shared development database.
-- **The marker names its ref, and the ref holds the rules**, as Rails records an environment name. Rejected: the database could not be read without the repository.
+- **The contract signature names its ref, and the ref holds the rules**, as Rails records an environment name. Rejected: the database could not be read without the repository.
 - **A deploy always applies its ref's policies.** Rejected: the command would override the policy it enforces.
 - **A deploy that runs despite a mismatch and reports it as pending.** Rejected: the ref would stop describing its database, and plans made against it could be refused when applied.
 - **Writing the new policies before the migrations run.** Rejected: on MongoDB a failed deploy would leave a loosened policy behind.
 - **A ledger row for every policy change.** Rejected: the ledger holds applied migrations, its row shape has no upgrade path, and the ref file's history already records what was declared.
 - **A separate `db policy set` command.** Rejected: a pipeline can only deploy, and a second way to change a policy is a second way around review.
-- **The policies in the application space's marker, under `meta`**, as first built. Replaced on PostgreSQL before `8.0.0`: a row that belongs to one space was the wrong place for the database's policies, and the tables could not be split after `8.0.0` ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
+- **The policies in the application space's signature, under `meta`**, as first built. Replaced on PostgreSQL before `8.0.0`: a row that belongs to one space was the wrong place for the database's policies, and the tables could not be split after `8.0.0` ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).

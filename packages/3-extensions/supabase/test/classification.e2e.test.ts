@@ -220,7 +220,7 @@ describe('supabase external-schema classification (db init + db verify)', () => 
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(

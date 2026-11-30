@@ -18,7 +18,7 @@ describe("executeMigrate, data protection, an extension space's migration", () =
   it('refuses a migration of an extension space that loses data, naming the space', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [CREATE_TABLE],
-      markers: forbidding(DATA_LOSS_FORBIDDEN),
+      signatures: forbidding(DATA_LOSS_FORBIDDEN),
       withAuditSpace: true,
     });
 

@@ -82,7 +82,7 @@ describe('a Prisma 7 default a Date cannot hold, migrated by Prisma 8', {
               plan: planned.plan,
               migrationEdges: [
                 buildFabricatedMigrationEdge({
-                  currentMarkerStorageHash: planned.plan.origin?.storageHash,
+                  currentSignatureStorageHash: planned.plan.origin?.storageHash,
                   destinationStorageHash: planned.plan.destination.storageHash,
                   operationCount: planned.plan.operations.length,
                 }),

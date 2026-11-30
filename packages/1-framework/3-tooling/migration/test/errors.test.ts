@@ -426,7 +426,7 @@ describe('errorContractSnapshotContentMismatch', () => {
 });
 
 describe('errorInstalledSpaceUnreachable', () => {
-  const args = { spaceId: 'pgvector', markerHash: 'sha256:a', headRefHash: 'sha256:b' };
+  const args = { spaceId: 'pgvector', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
   const recorded =
     'The database records contract space "pgvector" at sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
 

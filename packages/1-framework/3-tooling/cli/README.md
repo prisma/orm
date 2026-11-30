@@ -316,20 +316,20 @@ prisma contract emit -v
 
 ### `prisma db verify`
 
-Verify that a database instance matches the emitted contract by checking the marker first and, by default, the live schema second.
+Verify that a database instance matches the emitted contract by checking the contract signature first and, by default, the live schema second.
 
 **Command:**
 ```bash
-prisma db verify [--db <url>] [--config <path>] [--marker-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
+prisma db verify [--db <url>] [--config <path>] [--signature-only | --schema-only] [--strict] [--json] [-v] [-q] [--color/--no-color]
 ```
 
 Options:
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
 - `--config <path>`: Optional. Path to `prisma.config.ts` (defaults to `./prisma.config.ts` if present)
-- `--marker-only`: Skip schema verification and only check the database marker
-- `--schema-only`: Skip marker verification and only check whether the live schema satisfies the contract
+- `--signature-only`: Skip schema verification and only check the database's contract signature
+- `--schema-only`: Skip signature verification and only check whether the live schema satisfies the contract
 - `--strict`: When schema verification runs, schema elements not present in the contract are considered an error
-- `--marker-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `PN-CLI-4012`). `--schema-only --strict` is valid.
+- `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `PN-CLI-4012`). `--schema-only --strict` is valid.
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
 - `-v, --verbose`: Verbose output (debug info, timings)
@@ -344,10 +344,10 @@ prisma db verify
 # Specify database URL
 prisma db verify --db postgresql://user:pass@localhost/db
 
-# Marker-only verification when callers accept the trade-off
-prisma db verify --db postgresql://user:pass@localhost/db --marker-only
+# Contract signature-only verification when callers accept the trade-off
+prisma db verify --db postgresql://user:pass@localhost/db --signature-only
 
-# Schema-only verification without relying on marker state
+# Schema-only verification without relying on contract signature state
 prisma db verify --db postgresql://user:pass@localhost/db --schema-only
 
 # Strict schema verification (extras fail)
@@ -395,41 +395,41 @@ export default defineConfig({
 1. **Load Contract**: Reads the emitted `contract.json` from `config.contract.output`
 2. **Connect to Database**: Uses `config.driver.create(url)` to create a driver
 3. **Create Family Instance**: Creates a `ControlStack` via `createControlStack()` and passes it to `config.family.create(stack)` to create a family instance
-4. **Verify Marker**: Calls `familyInstance.verify()` which:
-   - Reads the contract marker from the database
-   - Compares marker presence: Returns `PN-RUN-3001` if marker is missing
+4. **Verify Contract signature**: Calls `familyInstance.verify()` which:
+   - Reads the contract signature from the database
+   - Compares signature presence: Returns `PN-RUN-3001` if signature is missing
    - Compares target compatibility: Returns `PN-RUN-3003` if contract target doesn't match config target
    - Compares storage hash: Returns `PN-RUN-3002` if `storageHash` doesn't match
    - Compares profile hash: Returns `PN-RUN-3002` if `profileHash` doesn't match (when present)
    - Checks codec coverage (optional): Compares contract column types against supported codec types and reports missing codecs
-5. **Verify Schema (default)**: Unless `--marker-only` is provided, calls `familyInstance.schemaVerify()` to catch schema mismatches such as missing tables or columns after manual DDL. By default this runs in tolerant mode; `--strict` treats schema elements not present in the contract as an error.
-6. **Schema-only mode**: `--schema-only` skips marker verification entirely and runs only `schemaVerify()`. This is useful for brownfield adoption and corrupt-marker diagnosis.
+5. **Verify Schema (default)**: Unless `--signature-only` is provided, calls `familyInstance.schemaVerify()` to catch schema mismatches such as missing tables or columns after manual DDL. By default this runs in tolerant mode; `--strict` treats schema elements not present in the contract as an error.
+6. **Schema-only mode**: `--schema-only` skips signature verification entirely and runs only `schemaVerify()`. This is useful for brownfield adoption and corrupt-signature diagnosis.
 
 **Output Format (TTY):**
 
 Success:
 ```text
-✔ Database marker and schema match contract
-  verification: marker + schema
+✔ The database's contract signature and schema match the contract
+  verification: signature + schema
   storageHash: abc123...
   profileHash: def456...
 ```
 
-Marker-only success:
+Signature-only success:
 ```text
-✔ Database marker matches contract
-  verification: marker only (--marker-only)
+✔ The database's contract signature matches the contract
+  verification: signature only (--signature-only)
   storageHash: abc123...
   profileHash: def456...
 
-⚠ Schema verification skipped because --marker-only was provided
+⚠ Schema verification skipped because --signature-only was provided
 ```
 
-Marker failure:
+Signature failure:
 ```text
-✖ Marker missing (PN-RUN-3001)
-  Why: Contract marker not found in database
-  Fix: Run `prisma db sign --db <url>` to create marker
+✖ Signature missing (PN-RUN-3001)
+  Why: Contract signature not found in database
+  Fix: Run `prisma db sign --db <url>` to create signature
 ```
 
 Schema drift failure:
@@ -440,13 +440,13 @@ Schema drift failure:
 ```json
 {
   "ok": true,
-  "summary": "Database marker and schema match contract",
+  "summary": "The database's contract signature and schema match the contract",
   "mode": "full",
   "contract": {
     "storageHash": "abc123...",
     "profileHash": "def456..."
   },
-  "marker": {
+  "signature": {
     "storageHash": "abc123...",
     "profileHash": "def456..."
   },
@@ -478,8 +478,8 @@ Schema drift failure:
 **Error Codes:**
 
 - `PN-CLI-4010`: Missing driver in config — provide a driver descriptor
-- `PN-RUN-3001`: Marker missing - Contract marker not found in database
-- `PN-RUN-3002`: Hash mismatch - Contract hash does not match database marker
+- `PN-RUN-3001`: Signature missing - Contract signature not found in database
+- `PN-RUN-3002`: The database is signed with a different contract
 - `PN-RUN-3003`: Target mismatch - Contract target does not match config target
 - Exit code 1 with schema verification payload: Schema does not match the contract (default mode or `--schema-only`)
 
@@ -514,7 +514,7 @@ interface ControlFamilyInstance {
 
 Use `createControlStack()` from `@internal/framework-components/control` to create the stack with sensible defaults (`driver` defaults to `undefined`, `extensions` defaults to `[]`).
 
-The SQL family provides this via `@internal/family-sql/control`. The `verify()` method handles marker checks, full `db verify` follows it with `schemaVerify()`, `--marker-only` skips that schema step, and `--schema-only` runs `schemaVerify()` without marker checks.
+The SQL family provides this via `@internal/family-sql/control`. The `verify()` method handles signature checks, full `db verify` follows it with `schemaVerify()`, `--signature-only` skips that schema step, and `--schema-only` runs `schemaVerify()` without signature checks.
 
 ### `prisma db schema`
 
@@ -793,7 +793,7 @@ The SQL family provides this via `@internal/family-sql/control`. The `introspect
 
 ### `prisma db sign`
 
-Verify that the database satisfies the contract of every contract space (the application's and each extension's that ships one), then write or update the signature (contract marker) of each space that does. A signature records that this database is aligned with a specific contract version; `migrate` and the runtime compare it with the contract they are given.
+Verify that the database satisfies the contract of every contract space (the application's and each extension's that ships one), then write or update the signature (contract signature) of each space that does. A signature records that this database is aligned with a specific contract version; `migrate` and the runtime compare it with the contract they are given.
 
 **Command:**
 ```bash
@@ -805,7 +805,7 @@ Options:
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
 - `--advance-ref <name>`: Advance the named ref of every signed space instead of `db`
 - `--no-advance-ref`: Sign without writing any ref or snapshot
-- `--force`: Sign even if the database's change policy permits only migrations. It overrides only that refusal (`MIGRATION.CHANGE_POLICY_FORBIDS`), for every space: each space's schema is still verified before its marker is written, and the policies the marker records stay as they are
+- `--force`: Sign even if the database's change policy permits only migrations. It overrides only that refusal (`MIGRATION.CHANGE_POLICY_FORBIDS`), for every space: each space's schema is still verified before its signature is written, and the policies the signature records stay as they are
 - `--config <path>`: Optional. Path to `prisma.config.ts` (defaults to `./prisma.config.ts` if present)
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
@@ -827,12 +827,12 @@ The command needs a `driver` in the config, as `db verify` does.
 **Signing Process:**
 
 1. **Load the contract spaces**: the application contract (emitted, or the one the contract reference names) and the contract space of every extension in `config.extensions`, as `migrate` loads them.
-2. **Read the markers**: the marker of every space is read before the schema is.
+2. **Read the signatures**: the signature of every space is read before the schema is.
 3. **Verify each space**: each space's contract is checked against the live schema without strict mode.
-4. **Sign**: the family's `signSpaces` writes the marker of every space that verified, but only while the marker still holds what step 2 read. On PostgreSQL and SQLite it first takes the lock `migrate` takes (one transaction-scoped advisory lock for the marker table on PostgreSQL, `BEGIN IMMEDIATE` on SQLite), and all markers are written in one transaction, so a failed write leaves every marker as it was. On MongoDB, which has no lock or transaction for this, each space's marker is written on its own with a compare-and-swap, so a failed write leaves the spaces signed before it signed. A marker that already holds the contract's hashes is left unchanged.
-5. **Advance refs**: each signed or unchanged space's `db` ref (or the `--advance-ref` name) is advanced to its contract hash, and the contract is written into that space's snapshot store. `--no-advance-ref` skips this step. A ref or snapshot that cannot be written does not undo the markers: the command still writes every other ref, then fails with `MIGRATION.SIGN_REFS_NOT_WRITTEN`, which says the database was signed, names each ref it could not write and why, and gives the `db sign` command to run again once the cause is fixed. It still names every space it did not sign and carries each one's finding.
+4. **Sign**: the family's `signSpaces` writes the signature of every space that verified, but only while the signature still holds what step 2 read. On PostgreSQL and SQLite it first takes the lock `migrate` takes (one transaction-scoped advisory lock for the signature table on PostgreSQL, `BEGIN IMMEDIATE` on SQLite), and all signatures are written in one transaction, so a failed write leaves every signature as it was. On MongoDB, which has no lock or transaction for this, each space's signature is written on its own with a compare-and-swap, so a failed write leaves the spaces signed before it signed. A signature that already holds the contract's hashes is left unchanged.
+5. **Advance refs**: each signed or unchanged space's `db` ref (or the `--advance-ref` name) is advanced to its contract hash, and the contract is written into that space's snapshot store. `--no-advance-ref` skips this step. A ref or snapshot that cannot be written does not undo the signatures: the command still writes every other ref, then fails with `MIGRATION.SIGN_REFS_NOT_WRITTEN`, which says the database was signed, names each ref it could not write and why, and gives the `db sign` command to run again once the cause is fixed. It still names every space it did not sign and carries each one's finding.
 
-A space that fails verification is not signed. Its differences are reported, the other spaces are still signed, and the command exits with code 4. A space whose marker another process, such as `migrate`, changed after step 2 is not signed either: its marker is left as that process wrote it, the other spaces are still signed, and the command exits with code 4. Running `db sign` again once the other process has finished signs it. A space whose marker lacks invariants its head ref requires is not signed; when its schema also fails verification, both are reported.
+A space that fails verification is not signed. Its differences are reported, the other spaces are still signed, and the command exits with code 4. A space whose signature another process, such as `migrate`, changed after step 2 is not signed either: its signature is left as that process wrote it, the other spaces are still signed, and the command exits with code 4. Running `db sign` again once the other process has finished signs it. A space whose signature lacks invariants its head ref requires is not signed; when its schema also fails verification, both are reported.
 
 **Output Format (TTY):**
 
@@ -872,19 +872,19 @@ database  postgresql://localhost/app
 }
 ```
 
-Each space has `space`, `status` and `contract`. `status` is `created` (the space had no marker), `updated` (with `previous`, the hashes the marker held), `unchanged` (the marker already held the contract's hashes), `failed`, `conflict`, or `missing-invariants` (the space's head ref requires invariants its marker does not record, listed in `missingInvariants`; run `db migrate`). A failed space also carries `schema`, the schema verification result; `ok` is then `false` and `summary` names the failed and the signed spaces, for example `Database schema does not satisfy contract for space "app"; signed "pgvector"`. Each failed space also produces one diagnostic with `space` in its meta, under the verification result's code: `CONTRACT.SCHEMA_VERIFICATION_FAILED` for a SQL schema that does not match, or `CONTRACT.VERIFY_FAILED` when the result carries no dotted code. A space refused because the database does not provide what its contract requires, whether or not its schema also differs, makes `summary` say, for example, `The database does not provide what the contract requires for space "app"; signed nothing`, and produces one `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` diagnostic whose summary is the refusal's text and which has no next actions. While any space is refused, no space in the run gets advice that would change the database, because `db update`, `db init` and `db migrate` refuse it: another space's drift has no next actions and its `why` says so, and a space whose marker lacks invariants gets no `db migrate`. A space in conflict carries `expected` and `found`, the marker hashes `db sign` read and the ones it found when it came to write; `summary` then says, for example, `Marker of space "app" changed while db sign ran; signed "pgvector"`, and the space produces one `MIGRATION.MARKER_CAS_FAILURE` diagnostic with `reason: 'storageHash'`, `space`, `expectedStorageHash`, `foundStorageHash` and `destinationStorageHash` in its meta.
+Each space has `space`, `status` and `contract`. `status` is `created` (the space had no signature), `updated` (with `previous`, the hashes the signature held), `unchanged` (the signature already held the contract's hashes), `failed`, `conflict`, or `missing-invariants` (the space's head ref requires invariants its signature does not record, listed in `missingInvariants`; run `db migrate`). A failed space also carries `schema`, the schema verification result; `ok` is then `false` and `summary` names the failed and the signed spaces, for example `Database schema does not satisfy contract for space "app"; signed "pgvector"`. Each failed space also produces one diagnostic with `space` in its meta, under the verification result's code: `CONTRACT.SCHEMA_VERIFICATION_FAILED` for a SQL schema that does not match, or `CONTRACT.VERIFY_FAILED` when the result carries no dotted code. A space refused because the database does not provide what its contract requires, whether or not its schema also differs, makes `summary` say, for example, `The database does not provide what the contract requires for space "app"; signed nothing`, and produces one `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` diagnostic whose summary is the refusal's text and which has no next actions. While any space is refused, no space in the run gets advice that would change the database, because `db update`, `db init` and `db migrate` refuse it: another space's drift has no next actions and its `why` says so, and a space whose signature lacks invariants gets no `db migrate`. A space in conflict carries `expected` and `found`, the signed contract hashes `db sign` read and the ones it found when it came to write; `summary` then says, for example, `Contract signature of space "app" changed while db sign ran; signed "pgvector"`, and the space produces one `MIGRATION.CONCURRENT_CHANGE` diagnostic with `reason: 'storageHash'`, `space`, `expectedStorageHash`, `foundStorageHash` and `destinationStorageHash` in its meta.
 
 **Exit codes:**
 - `0`: every space signed or already signed
 - `2`: the command could not run (unresolvable contract reference, no emitted contract, unreachable database, missing driver or connection), or it signed the database but could not write every ref (`MIGRATION.SIGN_REFS_NOT_WRITTEN`)
-- `4`: schema verification failed for at least one space, a space's marker lacks invariants its head ref requires (`MIGRATION.SIGN_INVARIANTS_MISSING`), or its marker changed while `db sign` ran; that space's signature was not written
+- `4`: schema verification failed for at least one space, a space's signature lacks invariants its head ref requires (`MIGRATION.SIGN_INVARIANTS_MISSING`), or its signature changed while `db sign` ran; that space's signature was not written
 
 **Relationship to Other Commands:**
-- **`db verify`**: checks that the marker exists and matches the contract, then runs schema verification by default. `db sign` writes the marker that `db verify` checks.
-- **`migrate`**: refuses with `MIGRATION.MARKER_MISMATCH` when the marker names a hash the migration history does not contain, for example after an upgrade that changed every contract's storage hash. `db sign` brings the marker back in step when the database already satisfies the contract.
+- **`db verify`**: checks that the signature exists and matches the contract, then runs schema verification by default. `db sign` writes the signature that `db verify` checks.
+- **`migrate`**: refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when the signature names a hash the migration history does not contain, for example after an upgrade that changed every contract's storage hash. `db sign` brings the signature back in step when the database already satisfies the contract.
 
 **Idempotency:**
-Running `db sign` again changes nothing: every marker already holds its contract's hashes and each ref already points at it. It is safe to run in CI and deployment pipelines.
+Running `db sign` again changes nothing: every signature already holds its contract's hashes and each ref already points at it. It is safe to run in CI and deployment pipelines.
 
 **Family Requirements:**
 The family instance implements `schemaVerify()` and `signSpaces()`:
@@ -907,15 +907,15 @@ interface ControlFamilyInstance {
       expected: { storageHash: string; profileHash: string } | null;
     }[];
     expectedDatabasePolicies?: DatabasePolicies;
-  }): Promise<readonly SpaceSignature[]>;
+  }): Promise<readonly SpaceSignOutcome[]>;
 }
 ```
 
-`signSpaces` writes the marker of each space it is given with its contract's hashes, if the marker still holds `expected`, and returns one `SpaceSignature` per space: `{ status, space, contract }`, where `status` is `created`, `updated` (with `previous`, the hashes the marker held) or `unchanged`, or `{ status: 'conflict', reason: 'storageHash', space, contract, expected, found }` for a space whose marker no longer holds `expected` when it is read or when it is written. Given `expectedDatabasePolicies`, the policies the command checked, it compares them with the application space's marker before it writes any marker; when they no longer hold it signs nothing further and returns `{ status: 'conflict', reason: 'databasePolicies', space, checked, comparison }` for the application space, and `db sign` then fails with `MIGRATION.MARKER_CAS_FAILURE`, naming each setting that moved. It does not verify; the command verifies every space first, and gives the spaces in the order `migrate` applies them, extension spaces first. The SQL family implements it through `SqlControlAdapter.withTransaction` and `SqlControlAdapter.lockMarker`, which takes the one lock the migration runner holds while it reads and writes markers, whatever the space. The Mongo family writes each marker on its own.
+`signSpaces` writes the signature of each space it is given with its contract's hashes, if the signature still holds `expected`, and returns one `SpaceSignOutcome` per space: `{ status, space, contract }`, where `status` is `created`, `updated` (with `previous`, the hashes the signature held) or `unchanged`, or `{ status: 'conflict', reason: 'storageHash', space, contract, expected, found }` for a space whose signature no longer holds `expected` when it is read or when it is written. Given `expectedDatabasePolicies`, the policies the command checked, it compares them with the application space's signature before it writes any signature; when they no longer hold it signs nothing further and returns `{ status: 'conflict', reason: 'databasePolicies', space, checked, comparison }` for the application space, and `db sign` then fails with `MIGRATION.CONCURRENT_CHANGE`, naming each setting that moved. It does not verify; the command verifies every space first, and gives the spaces in the order `migrate` applies them, extension spaces first. The SQL family implements it through `SqlControlAdapter.withTransaction` and `SqlControlAdapter.lockSignature`, which takes the one lock the migration runner holds while it reads and writes signatures, whatever the space. The Mongo family writes each signature on its own.
 
 ### `prisma db init`
 
-Initialize a database schema from the contract. This command plans and applies **additive-only** operations (create missing tables/columns/constraints/indexes) until the database satisfies the contract, then writes the contract marker.
+Initialize a database schema from the contract. This command plans and applies **additive-only** operations (create missing tables/columns/constraints/indexes) until the database satisfies the contract, then writes the contract signature.
 
 **Command:**
 ```bash
@@ -994,7 +994,7 @@ export default defineConfig({
 8. **Apply Migration** (if not `--dry-run`):
    - Calls `runner.execute()` to apply the plan
    - After execution, verifies schema matches contract
-   - Writes contract marker (and records a ledger entry via the target runner)
+   - Writes contract signature (and records a ledger entry via the target runner)
 
 **Output Format (TTY - Plan Mode):**
 
@@ -1030,7 +1030,7 @@ Applying migration plan and verifying schema...
   → Create index user_email_idx on user...
   → Add foreign key post_userId_fkey on post...
 ✔ Applied 4 operation(s)
-  Marker written: abc123...
+  Signature written: abc123...
 ```
 
 **Output Format (JSON):**
@@ -1056,7 +1056,7 @@ Applying migration plan and verifying schema...
     "operationsPlanned": 4,
     "operationsExecuted": 4
   },
-  "marker": {
+  "signature": {
     "storageHash": "abc123..."
   }
 }
@@ -1069,12 +1069,12 @@ Applying migration plan and verifying schema...
 - `PN-CLI-4010`: Missing driver in config
 - `PN-CLI-4020`: Migration planning failed (conflicts)
 - `PN-CLI-4021`: Target does not support migrations
-- `PN-RUN-3000`: Runtime error (includes marker mismatch failures)
+- `PN-RUN-3000`: Runtime error (includes signature mismatch failures)
 
 **Behavior Notes:**
 
-- If the database already has a marker that matches the destination contract, `db init` succeeds as a noop (0 operations planned/executed).
-- If the database has a marker that does **not** match the destination contract, `db init` fails (including in `--dry-run` mode). Use `db init` for bootstrapping; use your migration workflow to reconcile existing databases.
+- If the database already has a signature that matches the destination contract, `db init` succeeds as a noop (0 operations planned/executed).
+- If the database has a signature that does **not** match the destination contract, `db init` fails (including in `--dry-run` mode). Use `db init` for bootstrapping; use your migration workflow to reconcile existing databases.
 
 ### `prisma db update`
 
@@ -1095,7 +1095,7 @@ Update your database schema to match the currently emitted contract.
 prisma db update [--db <url>] [--to <contract>] [--advance-ref <name>] [--config <path>] [--dry-run] [--rename <old:new>]... [--delete <subject>]... [--convert <Variant>]... [--allow <subject>]... [--interactive|--no-interactive] [--json] [-v] [-q] [--color/--no-color]
 ```
 
-**Rename statements (`--rename <old>:<new>`, repeatable):** tell `db update` that a model or field was renamed, so it renames the table or column, or on MongoDB the collection or the field in every document, instead of dropping and creating it. The statements work exactly as they do for `migration plan` (see below), and produce the same operations. The origin contract they resolve against is the contract the database's marker names, read from the local snapshot store (`migrations/snapshots/<hash>/`). The snapshot is read on every run, so the planner sees the prior contract whenever one is stored; a missing or unreadable snapshot fails only a run with `--rename`. Either way the plan applies from whatever state the database is in, as `db update` always has. `db update` keeps a snapshot of the contract it applies whenever it advances a ref: the `db` ref by default, or with `--db <url>` only the ref you name with `--advance-ref <name>`. So to use renames against a database you update with `--db <url>`, give that earlier run `--advance-ref <name>`. Without a readable snapshot, a run with statements fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, naming the hash and the directory it looked in, and gives the steps that store the missing snapshot: emit the contract the database is at, run `db update --advance-ref <name> --dry-run` against it and check that it plans no operations, then run it without `--dry-run`, which changes nothing in the database and stores the snapshot, then emit the new contract and run the rename. A database with no marker has nothing to rename, and fails the same way. Running the same statements a second time fails with `MIGRATION.STATEMENT_UNRESOLVED`, because the database is now at a contract that no longer has the old names. The statements the plan applied are listed under `Statements applied` after the operations (dry run and apply), and as `appliedStatements` in `--json` output, each with its `description` and `operationIndexes`, the positions in `operations` of the operations it accounts for.
+**Rename statements (`--rename <old>:<new>`, repeatable):** tell `db update` that a model or field was renamed, so it renames the table or column, or on MongoDB the collection or the field in every document, instead of dropping and creating it. The statements work exactly as they do for `migration plan` (see below), and produce the same operations. The origin contract they resolve against is the contract the database's contract signature names, read from the local snapshot store (`migrations/snapshots/<hash>/`). The snapshot is read on every run, so the planner sees the prior contract whenever one is stored; a missing or unreadable snapshot fails only a run with `--rename`. Either way the plan applies from whatever state the database is in, as `db update` always has. `db update` keeps a snapshot of the contract it applies whenever it advances a ref: the `db` ref by default, or with `--db <url>` only the ref you name with `--advance-ref <name>`. So to use renames against a database you update with `--db <url>`, give that earlier run `--advance-ref <name>`. Without a readable snapshot, a run with statements fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, naming the hash and the directory it looked in, and gives the steps that store the missing snapshot: emit the contract the database is at, run `db update --advance-ref <name> --dry-run` against it and check that it plans no operations, then run it without `--dry-run`, which changes nothing in the database and stores the snapshot, then emit the new contract and run the rename. A database with no signature has nothing to rename, and fails the same way. Running the same statements a second time fails with `MIGRATION.STATEMENT_UNRESOLVED`, because the database is now at a contract that no longer has the old names. The statements the plan applied are listed under `Statements applied` after the operations (dry run and apply), and as `appliedStatements` in `--json` output, each with its `description` and `operationIndexes`, the positions in `operations` of the operations it accounts for.
 
 **Questions before an apply:** an apply asks one question per model, field or storage name whose data an operation would lose (dropping a table or a column, or a type change that can change values), and one per operation that would change who can read or write a model's data (disabling row-level security or dropping a policy, for example). It asks before it applies anything. Subjects are named through the origin contract read from the snapshot store, as `migration plan` names them; without a readable snapshot each subject is its storage name, which can only be deleted or allowed, and the question says the origin contract is unknown. Recorded migrations of extension spaces are asked about in the same way, for the data they would lose and for the access changes their target recognises in them. Each question is answered with a statement:
 
@@ -1108,11 +1108,11 @@ Where nobody can answer (the run is not interactive, or `--yes` is set), the com
 
 **The database's data protection policy decides whether a question is asked at all.** Under the default, `with-consent`, the questions are asked as above. Under `data-loss-forbidden` or `access-widening-forbidden` the update fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before it applies anything, in a dry run too, and no `--delete`, `--allow` or typed answer permits the change; a `--rename` still applies, because a rename loses nothing. Under `data-loss-permitted` or `access-widening-permitted` nothing is asked about that setting: a loss nobody answered is a delete, and a `--rename` still applies. A `--delete` or `--allow` that names a subject the policy already answered is accepted; one that names nothing in the plan still fails with `CLI.CONSENT_UNUSED`. A dry run does not list those questions under `An apply asks about`; in `--json` output it marks their entries `answered: true` and names the settings in `permitted`, and the apply command it prints carries no flag for them. An apply that deleted or changed access without asking says the policy permitted it, and its `--json` output names the settings in `permitted` too. Each setting is separate: a database that permits data loss and asks about access still asks about access. With `--to <ref> --permit-policy-change` the update is checked against the ref's settings.
 
-**Convert and backfill:** `--convert` of a field and `--backfill` ask for a migration file with a slot to fill, so `db update` refuses them with `MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE` before it plans anything, and prints the `migration plan` command with the run's statements. When the database already exists and a migration on disk ends at the contract its marker names, the command starts with `--from <that hash>`; the command opens only an existing database to read the marker, and never creates one. Without `--backfill`, a new required field gets a temporary value in the existing rows (`''`, `0`, …), and an optional field made required is tightened directly. A field of a value object that becomes required gets the empty value of its JSON type (`""`, `0`, `false`) in every object, or `[]` for a list, when its data type takes that value; a field that holds a value object or an enum value, whose codec has no JSON type, or whose data type refuses the empty value, as a `DateTime` refuses `""`, is refused, naming `migration plan --backfill`. The output names each temporary value: `db update --dry-run` prints, for example, `Field "User.name" would get the temporary value '' where existing data has none. To choose the value, plan a migration with prisma migration plan --backfill User.name instead.`, and an applied `db update` prints `Field "User.name" got the temporary value '' where existing data has none. …` with the same advice. That `migration plan` command starts with `--from` under the same condition as the refusal's. The JSON output lists each as `temporaryValues` (`{ field, value }`), empty when there are none.
+**Convert and backfill:** `--convert` of a field and `--backfill` ask for a migration file with a slot to fill, so `db update` refuses them with `MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE` before it plans anything, and prints the `migration plan` command with the run's statements. When the database already exists and a migration on disk ends at the contract its signature names, the command starts with `--from <that hash>`; the command opens only an existing database to read the signature, and never creates one. Without `--backfill`, a new required field gets a temporary value in the existing rows (`''`, `0`, …), and an optional field made required is tightened directly. A field of a value object that becomes required gets the empty value of its JSON type (`""`, `0`, `false`) in every object, or `[]` for a list, when its data type takes that value; a field that holds a value object or an enum value, whose codec has no JSON type, or whose data type refuses the empty value, as a `DateTime` refuses `""`, is refused, naming `migration plan --backfill`. The output names each temporary value: `db update --dry-run` prints, for example, `Field "User.name" would get the temporary value '' where existing data has none. To choose the value, plan a migration with prisma migration plan --backfill User.name instead.`, and an applied `db update` prints `Field "User.name" got the temporary value '' where existing data has none. …` with the same advice. That `migration plan` command starts with `--from` under the same condition as the refusal's. The JSON output lists each as `temporaryValues` (`{ field, value }`), empty when there are none.
 
 The commands `db update`, `db migrate` and `migration plan` print repeat the `--config` the run was given (a few that never connect, such as some `contract emit` advice, do not yet), and a command that takes `--db` carries `--db <url>` when the run was given `--db`, so it acts on the same database, or when the config's `db.connection` has no value (for example, its environment variable is not set), so it cannot run without one; the URL stays a placeholder because it can hold credentials.
 
-**When rows have no value:** a field made required while rows hold NULL, or a new required field that can be added to an empty table only (unique, part of a key, or from a value set), fails the apply, which changes nothing. The error counts the rows, for example `3 rows of "Item" hold NULL in "note", so it cannot become required.`, and says how to fix them: set a value in those rows, keep the field optional, or plan the change with `migration plan --backfill Item.note`, which names every field of the plan that needs a value. The printed command starts with `--from <hash>` only when a migration on disk ends at the contract the database's marker names; otherwise it has no `--from` and starts from the `db` ref. A `--delete` that answers a type change whose cast fails is reported the same way, with `migration plan --convert <field>`.
+**When rows have no value:** a field made required while rows hold NULL, or a new required field that can be added to an empty table only (unique, part of a key, or from a value set), fails the apply, which changes nothing. The error counts the rows, for example `3 rows of "Item" hold NULL in "note", so it cannot become required.`, and says how to fix them: set a value in those rows, keep the field optional, or plan the change with `migration plan --backfill Item.note`, which names every field of the plan that needs a value. The printed command starts with `--from <hash>` only when a migration on disk ends at the contract the database's signature names; otherwise it has no `--from` and starts from the `db` ref. A `--delete` that answers a type change whose cast fails is reported the same way, with `migration plan --convert <field>`.
 
 **Error codes (additional to shared CLI/runtime codes):**
 - The runner's own `MIGRATION.*` code when it rejects the apply, such as `MIGRATION.PRECHECK_FAILED` or `MIGRATION.SCHEMA_VERIFY_FAILED`, with its `meta`
@@ -1211,7 +1211,7 @@ prisma migration plan [--config <path>] [--name <slug>] [--from <contract>] [--t
 - A field a value object loses is asked about once, however many columns hold it: `--delete GeoPoint.lng` writes `this.removeStoredKey(...)` calls, and the question offers `--rename GeoPoint.lng:GeoPoint.<new name>` first. An enum value inside a value object is asked about with the enum value, and rewritten at every path.
 - `--convert <Model.field>` answers a type change with a conversion you write: the plan has a slot for it, `using: placeholder('User.age:convert')` in Postgres `alterColumnType`, or the column's copy expression in a SQLite table rebuild. Fill it, for example `using: '"age"::integer'`, run `node <package dir>/migration.ts`, and apply with `db migrate`. The field is named by its new name, after any `--rename`. The converted change is classed `data`. On MongoDB it is a data transform whose check and filter select the documents to convert, with the update as `placeholder('User.age:update')`, which you replace with an update document or an aggregation pipeline; `--backfill User.plan` writes the same shape for the documents where the field is missing or `null`. On MongoDB, `--delete User.age` casts the values with `$convert`, a cast that keeps every value is planned with nothing asked, a new required field gets a temporary value with `fillField`, except a variant's discriminator, which no temporary value can name: a discriminator renamed without `--rename` is refused, offering the rename, and a model's first discriminator is left to the validator change's document check, which names `--backfill` while documents lack it, and every validator change checks the documents first (`checkDocuments: true`).
 
-Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it. In a terminal it asks each question in turn: type `delete` to let the data go, or `rename <subject>:<new name>`; a rejected answer is asked again. A typed rename is planned again with the other renames, and when the plan still loses the subject's data the command fails with `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS`. A `--delete` that answers no question fails with `CLI.CONSENT_UNUSED` before anything is written. `--confirm` no longer consents to anything here. The deletes are listed under `Statements applied` after the renames, for example `delete model "Legacy" (1 operation)`, and in `--json` output each `appliedStatements` entry carries its `verb`, `rename` or `delete`; a delete's `statement` is `{ kind: 'delete', subject }`. The `⚠` marker stays on each destructive operation.
+Where nobody can answer (the run is not interactive, or `--yes` is set), the command fails with `CLI.CONSENT_REQUIRED` and lists every unanswered question with the flags that answer it. In a terminal it asks each question in turn: type `delete` to let the data go, or `rename <subject>:<new name>`; a rejected answer is asked again. A typed rename is planned again with the other renames, and when the plan still loses the subject's data the command fails with `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS`. A `--delete` that answers no question fails with `CLI.CONSENT_UNUSED` before anything is written. `--confirm` no longer consents to anything here. The deletes are listed under `Statements applied` after the renames, for example `delete model "Legacy" (1 operation)`, and in `--json` output each `appliedStatements` entry carries its `verb`, `rename` or `delete`; a delete's `statement` is `{ kind: 'delete', subject }`. The `⚠` contract signature stays on each destructive operation.
 
 **Required fields:** a new required field gets a temporary value in the existing rows (`''`, `0`, …), and an optional field made required is tightened with `SET NOT NULL` (on SQLite, a tightening rebuild); nothing is asked. The output says which field takes which value, for example `Field "User.name" gets the temporary value '' where existing data has none. To choose the value, plan again with --backfill User.name.`, and the JSON output lists each as `temporaryValues` (`{ field, value }`). `--backfill <Model.field>` writes a step to fill instead: a data transform with `placeholder(...)` slots, before the column becomes required. A new unique, primary-key or foreign-key field, or one whose values come from a value set, gets no temporary value and can be added to an empty table only. `migration plan` cannot see rows, so such a migration, or a tightening on rows that hold NULL, fails when `db migrate` applies it: the error counts the rows, and says to set the values and re-run, or to copy any code written in the failed `migration.ts`, delete its directory, and plan it again from its origin with the statements it was planned with and the printed `--backfill` flags. Each piece of advice that plans a migration says to fill in the `migration.ts` it writes and run it with the `node` command `migration plan` prints before `db migrate`.
 
@@ -1244,7 +1244,7 @@ prisma migration show [target] [--config <path>] [--json] [-v] [-q] [--color/--n
 
 ### `prisma migration status`
 
-Shows which migrations are pending between the database marker and the target contract. It reads the database marker by default and needs a connection. `--from` names the origin instead and runs offline, unless `--from` or `--to` is `@db`, which reads the database.
+Shows which migrations are pending between the contract the database is signed with and the target contract. It reads the database's contract signature by default and needs a connection. `--from` names the origin instead and runs offline, unless `--from` or `--to` is `@db`, which reads the database.
 
 ```bash
 prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--space <id>] [--legend] [--ascii] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
@@ -1253,7 +1253,7 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 **Options:**
 - `--db <url>`: Database connection string
 - `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). Defaults to the emitted contract.
-- `--from <contract>`: Origin contract reference, with the same forms as `--to`. Defaults to the database marker. With `--from`, the path is computed without reading the database, unless `--from` or `--to` is `@db`.
+- `--from <contract>`: Origin contract reference, with the same forms as `--to`. Defaults to the database's contract signature. With `--from`, the path is computed without reading the database, unless `--from` or `--to` is `@db`.
 - `--space <id>`: Narrow output to a single contract space
 - `--legend`: Print a key for the tree glyphs and lane colors
 - `--ascii`: Use ASCII glyphs
@@ -1262,18 +1262,18 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 - `-q, --quiet`: Quiet mode (errors only)
 - `-v, --verbose`: Verbose output
 
-`@db` in either `--to` or `--from` resolves to the database marker, so the command reads the database and needs a connection. `--from` and `--to` apply to the app space. Each extension space goes to its own head: from its own marker when the command reads the database for the origin (no `--from`, or `--from @db`), and from the empty contract when `--from` names a contract.
+`@db` in either `--to` or `--from` resolves to the database's contract signature, so the command reads the database and needs a connection. `--from` and `--to` apply to the app space. Each extension space goes to its own head: from its own signature when the command reads the database for the origin (no `--from`, or `--from @db`), and from the empty contract when `--from` names a contract.
 
 **What it does:**
 1. Reads migration packages from disk and reconstructs each space's migration graph
-2. Resolves the origin (the database marker, or `--from`) and the target (the emitted contract, or `--to`)
-3. With a database connection, reads each space's marker and ledger to mark migrations applied or pending
+2. Resolves the origin (the database's contract signature, or `--from`) and the target (the emitted contract, or `--to`)
+3. With a database connection, reads each space's signature and ledger to mark migrations applied or pending
 4. Draws each space's graph with `@db`, `@contract` and ref labels, and summarises what is pending
-5. Warns `MIGRATION.MARKER_NOT_IN_HISTORY` when a marker is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.MARKER_MISSING` when the database has no marker and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
+5. Warns `MIGRATION.SIGNATURE_NOT_IN_GRAPH` when a signature is not in its space's history (a graph node, or the head of a space with no migrations), and reports the `info` diagnostic `CONTRACT.SIGNATURE_MISSING` when the database has no signature and the application space has migrations left that start from the empty contract: `db migrate` would apply them from the first one, so a database that is not empty is adopted first with `db sign <contract>`
 
 ### `prisma db migrate`
 
-Apply planned migrations to the database. Executes previously planned migrations (created by `migration plan`). Compares the database marker against the migration graph to determine which migrations are pending, then executes them sequentially. Each migration runs in its own transaction. Does not plan new migrations — run `migration plan` first.
+Apply planned migrations to the database. Executes previously planned migrations (created by `migration plan`). Compares the database's contract signature against the migration graph to determine which migrations are pending, then executes them sequentially. Each migration runs in its own transaction. Does not plan new migrations — run `migration plan` first.
 
 ```bash
 prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-advance-ref] [--show] [--from <contract>] [--config <path>] [--json] [-v] [-q] [--color/--no-color]
@@ -1285,7 +1285,7 @@ prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-ad
 - `--advance-ref <name>`: After a successful apply, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
 - `--no-advance-ref`: Apply without advancing any ref or writing any snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
 - `--show`: Preview the migration route without applying anything (read-only)
-- `--from <contract>`: The origin for the `--show` preview, with the same forms as `--to`. Defaults to the database marker. A contract other than `@db` makes the preview start offline; it still reads the database when `--to` is `@db`.
+- `--from <contract>`: The origin for the `--show` preview, with the same forms as `--to`. Defaults to the database's contract signature. A contract other than `@db` makes the preview start offline; it still reads the database when `--to` is `@db`.
 - `--config <path>`: Path to `prisma.config.ts`
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
@@ -1295,12 +1295,12 @@ prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-ad
 1. Reads migration packages from `config.migrations.dir`. Every package is attested — there is no on-disk draft state. The loader (`readMigrationPackage` in `@internal/migration-tools/io`) rehashes `(metadata, ops)` for each `MigrationPackage` it returns and confirms the result matches the stored `migrationHash`. If a package has been hand-edited or partially written since emit, the load fails with `MIGRATION.HASH_MISMATCH` pointing at the offending directory and asks the developer to re-run `node <package dir>/migration.ts` (or restore from version control).
 2. Reconstructs the migration graph from all loaded packages
 3. Determines the destination hash and apply contract: from `--to`, or from `contract.json` when `--to` is omitted or `@contract`
-4. Connects to the database and reads the current marker hash
-5. Finds the shortest path from the marker hash to the destination using graph pathfinding
+4. Connects to the database and reads the current signed contract hash
+5. Finds the shortest path from the signed contract hash to the destination using graph pathfinding
 6. Executes each pending migration in order using the target's `MigrationRunner`
 7. Each migration runs in its own transaction with prechecks, postchecks, and idempotency checks enabled
-8. After each migration, the runner runs the migration's post-checks and verifies the resulting state matches the target contract's storage hash, then updates the marker/ledger
-9. Advances the `db` ref to the new marker when the connection comes from `config.db.connection` (no `--db`) and the CLI does not detect CI, so the next `migration plan` starts from the contract the database is at. Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`; it then reports `MIGRATION.REF_NOT_ADVANCED_IN_CI`, a notice that a pipeline silences with `--no-advance-ref`. A ref cannot name the empty contract: a run that brings the database there leaves `db` unchanged and, when a `db` ref exists, warns with `MIGRATION.REF_NOT_ADVANCED_TO_EMPTY`, and with `--advance-ref` it is refused before applying (`MIGRATION.REF_TARGET_EMPTY`). A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN` and the command still exits 0; its next action is the command that writes it
+8. After each migration, the runner runs the migration's post-checks and verifies the resulting state matches the target contract's storage hash, then updates the signature/ledger
+9. Advances the `db` ref to the new signature when the connection comes from `config.db.connection` (no `--db`) and the CLI does not detect CI, so the next `migration plan` starts from the contract the database is at. Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`; it then reports `MIGRATION.REF_NOT_ADVANCED_IN_CI`, a notice that a pipeline silences with `--no-advance-ref`. A ref cannot name the empty contract: a run that brings the database there leaves `db` unchanged and, when a `db` ref exists, warns with `MIGRATION.REF_NOT_ADVANCED_TO_EMPTY`, and with `--advance-ref` it is refused before applying (`MIGRATION.REF_TARGET_EMPTY`). A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN` and the command still exits 0; its next action is the command that writes it
 
 **Rollback workflow:** When no on-disk edge reaches the target (for example `db migrate --to <migration-dir>^`), the command refuses with `MIGRATION.PATH_UNREACHABLE` and suggests planning the missing edge with `migration plan --from <current> --to <target> --name <slug>`, then re-running `db migrate --to <target>`. No contract-source edit is required. When the target is the emitted contract, the suggested commands have no `--to`: both target the emitted contract by default, and `migration plan --to` resolves only a contract that a migration or a ref names.
 
@@ -1482,7 +1482,7 @@ See `.cursor/rules/config-validation-and-normalization.mdc` for detailed pattern
 - Family instances provide:
   - `deserializeContract(contractJson)` - Validates and normalizes contract, returns `Contract` without mappings
   - `emitContract(options)` - Emits contract (handles stripping mappings and validation internally)
-  - `verify(options)` - Verifies database marker against contract
+  - `verify(options)` - Verifies contract signature against contract
   - `schemaVerify(options)` - Verifies database schema against contract
   - `introspect(options)` - Introspects database schema
 
@@ -1663,10 +1663,10 @@ try {
 | `connect(url)` | Establishes database connection |
 | `close()` | Closes connection (idempotent) |
 | `bringPrismaSpaceUpToDate()` | Applies the Prisma space, the contract space for what Prisma itself stores in the database that the target's control descriptor carries, as every command that changes a database does first, and throws when that fails. `dbInit` and `dbUpdate` in apply mode, `dbSign` and `migrate` do it themselves and return a failed migration of it, or a row nothing explains, as their own failure; a fault in the installed package itself, such as a migration whose hash does not match, is thrown, as an internal error is by every method. They call their `onPrismaSpaceApplied` option when they applied it; the commands print one line then. Does nothing on a target that carries no such space, or that has no migrations capability to apply one |
-| `readMarker()` | Reads contract marker from database (null if none) |
-| `verify(options)` | Verifies database marker matches contract |
+| `readSignature()` | Reads contract signature from database (null if none) |
+| `verify(options)` | Verifies contract signature matches contract |
 | `schemaVerify(options)` | Verifies database schema satisfies contract |
-| `dbSign(options)` | Verifies every contract space and writes the marker of each space that verified, as `db sign` does |
+| `dbSign(options)` | Verifies every contract space and writes the signature of each space that verified, as `db sign` does |
 | `dbInit(options)` | Initializes database schema from contract |
 | `dbUpdate(options)` | Updates database schema to match contract |
 | `migrate(options)` | Advances the database to the target contract via the migration graph |
@@ -1676,7 +1676,7 @@ try {
 
 Operations return structured result types:
 
-- `readMarker()` → `ContractMarkerRecord | null`
+- `readSignature()` → `ContractSignatureRecord | null`
 - `verify()` → `VerifyDatabaseResult`
 - `schemaVerify()` → `VerifyDatabaseSchemaResult`
 - `dbSign()` → `ExecuteDbSignResult`, a `Result` whose success lists one `DbSignSpaceOutcome` per contract space
