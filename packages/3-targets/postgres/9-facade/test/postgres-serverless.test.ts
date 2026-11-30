@@ -149,7 +149,6 @@ describe('the serverless client', () => {
       version: '0.0.1',
       familyId: 'sql',
       targetId: 'postgres',
-      capabilities: { postgres: { [packId]: true } },
       codecs: () => [],
       types: { aggregateDescriptors: [reservedOperation] },
       create() {
@@ -531,5 +530,29 @@ describe('postgresServerless options', () => {
     const statements = statementsOf(client);
     expect(statements.some((sql) => sql.includes('prisma_contract'))).toBe(false);
     await db.close();
+  });
+});
+
+describe('postgresServerless checks its stack against the contract', () => {
+  it('warns of a connection capability its driver lacks once for each connection, and not when the client is created', async () => {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const requiringPipelining = createContract<SqlStorage>({
+      requiredCapabilities: { conn: { interactiveTransactions: true, pipelining: true } },
+    });
+    const capabilityWarnings = () =>
+      log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED');
+
+    const serverless = postgresServerless({ contract: requiringPipelining, log });
+    expect(capabilityWarnings()).toEqual([]);
+
+    const first = await serverless.connect({ url });
+    const second = await serverless.connect({ url });
+    await first.close();
+    await second.close();
+
+    expect(capabilityWarnings()).toEqual([
+      [expect.objectContaining({ missing: ['conn.pipelining'] })],
+      [expect.objectContaining({ missing: ['conn.pipelining'] })],
+    ]);
   });
 });

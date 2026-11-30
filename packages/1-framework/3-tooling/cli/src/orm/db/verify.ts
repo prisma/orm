@@ -31,12 +31,12 @@ import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { controlProgressReporter } from '../progress';
 import {
-  databaseRefusedInRun,
   readEmittedContract,
   requireVerifyConnection,
   schemaDriftNextActions,
   schemaFindingBlocks,
   schemaVerdictDiagnostic,
+  spacesRefusingDatabase,
   verificationThrow,
 } from './verification';
 
@@ -352,12 +352,15 @@ function driftDiagnostics(inputs: {
   readonly combined: CombinedVerifyResult;
 }): readonly Diagnostic[] {
   const failed = [...inputs.perSpace].filter(([, result]) => !result.ok);
-  const databaseRefused = databaseRefusedInRun(failed.map(([, result]) => result.schema.issues));
+  const refusing = spacesRefusingDatabase(
+    failed.map(([space, result]) => [space, result.schema.issues] as const),
+  );
+  const databaseRefused = refusing.length > 0;
   const perSpace = failed.map(([space, result]) =>
     schemaVerdictDiagnostic({
       result,
       space,
-      databaseRefused,
+      refusingSpaces: refusing.filter((other) => other !== space),
       nextActions: schemaDriftNextActions({
         verb: 'verify',
         contractRef: undefined,
@@ -374,7 +377,7 @@ function driftDiagnostics(inputs: {
     schemaVerdictDiagnostic({
       result: inputs.combined.result,
       space: undefined,
-      databaseRefused: false,
+      refusingSpaces: [],
       nextActions: [
         {
           kind: 'user-choice',

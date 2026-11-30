@@ -53,7 +53,7 @@ export function createEmitterTestContract(
         namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
       }),
     extensions: {},
-    capabilities: {},
+    requiredCapabilities: {},
     meta: {},
     profileHash: profileHash('test'),
     ...rest,

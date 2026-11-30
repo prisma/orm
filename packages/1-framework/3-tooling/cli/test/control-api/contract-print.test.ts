@@ -43,7 +43,8 @@ function configWithMalformedContract(output: string) {
     contract: {
       source: {
         format: 'typescript',
-        load: async () => ok({ domain: { namespaces: {} }, capabilities: {}, extensions: {} }),
+        load: async () =>
+          ok({ domain: { namespaces: {} }, requiredCapabilities: {}, extensions: {} }),
       },
       output,
       typesModule: '@acme/orm-db/contract-types',

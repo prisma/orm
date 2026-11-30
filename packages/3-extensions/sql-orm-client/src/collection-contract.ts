@@ -6,6 +6,7 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { type CapabilityRequirement, missingCapability } from '@internal/sql-relational-core/ast';
 import { isExpression } from '@internal/sql-relational-core/expression';
@@ -945,7 +946,7 @@ export function assertReturningCapability(contract: Contract<SqlStorage>, action
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, ['sql.returning']),
+    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.returning`]),
     {
       meta: { capability: 'returning', action },
     },
@@ -974,7 +975,7 @@ function requireCapability(
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, [`sql.${capability}`]),
+    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.${capability}`]),
     { meta: { capability, action } },
   );
 }
@@ -995,16 +996,14 @@ export function assertDistinctOnCapability(
   contract: Contract<SqlStorage>,
   methodName: string,
 ): void {
-  // Checked against `postgres` specifically, not the generic hasContractCapability
-  // scan: a contract declaring distinctOn under any other group can't render it.
-  if (contract.capabilities['postgres']?.['distinctOn'] === true) {
+  if (hasContractCapability(contract, 'distinctOn')) {
     return;
   }
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${methodName}()\``, ['postgres.distinctOn']),
-    { meta: { capability: 'postgres.distinctOn', method: methodName } },
+    capabilityUnavailableMessage(`\`${methodName}()\``, [`${DATABASE}.distinctOn`]),
+    { meta: { capability: `${DATABASE}.distinctOn`, method: methodName } },
   );
 }
 
@@ -1013,7 +1012,7 @@ export function assertLockCapability(
   requirement: CapabilityRequirement,
   methodName: string,
 ): void {
-  const capability = missingCapability(contract.capabilities, requirement);
+  const capability = missingCapability(contract.requiredCapabilities, requirement);
   if (capability === undefined) {
     return;
   }
@@ -1028,37 +1027,12 @@ export function assertLockCapability(
 }
 
 export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean {
-  return contract.capabilities['sql']?.['defaultInInsert'] === true;
+  return hasContractCapability(contract, 'defaultInInsert');
 }
 
+/** Whether `contract` requires the database capability `capability`. */
 export function hasContractCapability(contract: Contract<SqlStorage>, capability: string): boolean {
-  const capabilities = contract.capabilities;
-  const value = capabilities[capability];
-
-  if (capabilityEnabled(value)) {
-    return true;
-  }
-
-  return Object.values(capabilities).some((targetCapabilities) => {
-    if (typeof targetCapabilities !== 'object' || targetCapabilities === null) {
-      return false;
-    }
-    return capabilityEnabled(targetCapabilities[capability]);
-  });
-}
-
-function capabilityEnabled(value: unknown): boolean {
-  if (value === true) {
-    return true;
-  }
-
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  return Object.values(
-    blindCast<Record<string, unknown>, 'capability object maps names to capability flags'>(value),
-  ).some((flag) => flag === true);
+  return contract.requiredCapabilities[DATABASE]?.[capability] === true;
 }
 
 export function isToOneCardinality(cardinality: RelationCardinalityTag | undefined): boolean {

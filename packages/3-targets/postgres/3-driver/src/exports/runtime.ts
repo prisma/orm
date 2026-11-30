@@ -11,7 +11,7 @@ import type {
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
-import type { postgresDriverCapabilities } from '../core/capabilities';
+import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { driverError } from '../driver-error';
 import {
@@ -54,6 +54,7 @@ const notConnectedMessages: Record<DisconnectedState, string> = {
 class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
+  readonly capabilities = postgresDriverCapabilities;
 
   #delegate: SqlDriver<PostgresBinding> | null = null;
   #disconnectedState: DisconnectedState = 'unbound';

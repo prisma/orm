@@ -39,7 +39,7 @@ function contractOf(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     roots: {},

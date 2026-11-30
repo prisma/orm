@@ -147,7 +147,7 @@ type Models = {
 type NullableUniqueContract = ContractWithTypeMaps<
   Omit<Contract<Storage>, 'domain' | 'capabilities'> & {
     readonly domain: { readonly namespaces: { readonly __unbound__: { readonly models: Models } } };
-    readonly capabilities: { readonly postgres: { readonly returning: true } };
+    readonly requiredCapabilities: { readonly db: { readonly returning: true } };
   },
   NullableUniqueTypeMaps
 >;
