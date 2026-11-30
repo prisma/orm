@@ -209,6 +209,10 @@ function unsupportedNameSubject(
       return refusal.key.kind === 'relation'
         ? `A relation of model "${refusal.key.model}"`
         : 'A relation';
+    default:
+      throw new InvariantError(
+        `The contract builder refused a name of a subject it does not word, "${refusal.subject}".`,
+      );
   }
 }
 

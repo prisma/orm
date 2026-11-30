@@ -13,7 +13,7 @@ export type ParsedWrittenScalar =
   | {
       readonly kind: 'scalar';
       readonly written: undefined;
-      readonly reason: 'nul' | 'too-large';
+      readonly reason: 'nul' | 'too-large' | (string & {});
       readonly span: PslSpan;
     };
 

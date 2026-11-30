@@ -8,6 +8,7 @@ import {
   temporalToText,
   withoutUtcDesignator,
 } from '@internal/type-implementations/temporal-text';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Temporal } from 'temporal-spec';
 import {
   PG_DATE_TEMPORAL_CODEC_ID,
@@ -87,6 +88,10 @@ function encodeTemporalValue(
       throw errorTemporalNonIsoCalendar(identity.codecId, encoded.calendarId);
     case 'text':
       return postgresYearText(encoded.text);
+    default: {
+      const later: '%future added value' = encoded.kind;
+      throw new InvariantError(`temporalToText returned a result of kind "${later}".`);
+    }
   }
 }
 

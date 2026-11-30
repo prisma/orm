@@ -16,7 +16,7 @@ export type InstalledSpacePosition =
   | { readonly kind: 'ahead' }
   | {
       readonly kind: 'unreachable';
-      readonly reason: 'laterMajor' | 'unknownContract';
+      readonly reason: 'laterMajor' | 'unknownContract' | (string & {});
       readonly markerHash: string;
     };
 
