@@ -1438,5 +1438,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Renamed to `LoweredPreparedStatement`, because a published name says what it is, not \"internal\"."
+  },
+  {
+    "path": "./family/control",
+    "export": "CallWithCompanions",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `StatementPlanningCall`, because a call no longer always carries companion calls: a column drop for a reused column has none (prisma/orm#31295)."
   }
 ]

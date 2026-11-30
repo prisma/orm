@@ -2350,6 +2350,8 @@
 ./family/control: class StorageRenames, required method originHasTable(table: ModelTable): boolean
 ./family/control: class StorageRenames, required method originModelsIn(table: ModelTable): readonly ModelCoordinate[]
 ./family/control: class StorageRenames, required method originTableOf(model: ModelCoordinate): ModelTable | undefined
+./family/control: class StorageRenames, required method reusedColumns(): readonly ReusedColumn[]
+./family/control: class StorageRenames, required method reusedTables(): readonly ReusedTable[]
 ./family/control: class StorageRenames, required method sharedColumn(change: ColumnChange): SharedStorage<FieldCoordinate> | undefined
 ./family/control: class StorageRenames, required method sharedTable(change: Pick<TableChange, 'destination' | 'origin'>): SharedStorage<ModelCoordinate> | undefined
 ./family/control: class StorageRenames, required method tableChangeOf(rename: ModelRename): TableChange | undefined
@@ -2405,6 +2407,7 @@
 ./family/control: function keepRowsEdit<TRemoval extends OpFactoryCall>(removal: TRemoval, mark: RowsHoldingValueMark, classes: StoredValueCallClasses<TRemoval>): KeepDataEdit
 ./family/control: function keyPathOf(path: JsonPath): JsonKeyPath | undefined
 ./family/control: function modelRenameStorageEffect(statement: ResolvedModelRenameStatement, fromContract: ContractWithDomain, contract: ContractWithDomain): Result<ModelStorageEffect, NoTable>
+./family/control: function modelTable(contract: ContractWithDomain, coordinate: ModelCoordinate): ModelTable | undefined
 ./family/control: function otherSpaceDeclaring(ownership: StatementOwnership, namespaceId: string): string | undefined
 ./family/control: function parseJsonPath(text: string): Result<JsonPath, string>
 ./family/control: function partitionCallsByControlPolicy<TCall>(options: { readonly calls: readonly TCall[]; readonly contract: Contract<SqlStorage>; readonly resolveControlPolicySubject: (call: TCall) => ControlPolicySubject | undefined; readonly resolveFactoryName: (call: TCall) => string; }): { readonly kept: readonly TCall[]; readonly suppressions: readonly SuppressionRecord[]; }
@@ -2412,8 +2415,8 @@
 ./family/control: function planEnumValueRewrites(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly codecs: CodecSource; }): Result<readonly StoredValueRewrite[], SqlPlannerConflict>
 ./family/control: function planFieldEventCalls(options: PlanFieldEventOperationsOptions): readonly FieldEventCall[]
 ./family/control: function planFieldEventOperations(options: PlanFieldEventOperationsOptions): readonly OpFactoryCall[]
-./family/control: function planStatements<TCall extends CallWithCompanions>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
-./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
+./family/control: function planStatements<TCall extends StatementPlanningCall>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
+./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly storageRenames: StorageRenames | undefined; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function planValueObjectFieldFills(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly unnamed: UnnamedFieldFill; }): Result<readonly StoredKeyFill[], SqlPlannerConflict>
 ./family/control: function planValueObjectFieldRewrites(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; }): Result<readonly StoredKeyRewrite[], SqlPlannerConflict>
 ./family/control: function planVariantRowRewrites(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; }): Result<readonly VariantRowRewrite[], SqlPlannerConflict>
@@ -2455,8 +2458,6 @@
 ./family/control: interface CallSubjects, readonly required property label: string
 ./family/control: interface CallSubjects, readonly required property operationCount: number
 ./family/control: interface CallSubjects, readonly required property temporaryValues: readonly TemporaryColumnValue[]
-./family/control: interface CallWithCompanions extends SingleOperationCall
-./family/control: interface CallWithCompanions, readonly required property companions: readonly SingleOperationCall[]
 ./family/control: interface CodecControlHooks, optional property introspectTypes?: (options: { readonly driver: SqlControlDriverInstance<string>; readonly schemaName?: string; }) => Promise<Record<string, StorageTypeInstance>>
 ./family/control: interface CodecControlHooks, optional property onFieldEvent?: (event: FieldEvent, ctx: FieldEventContext) => readonly OpFactoryCall[]
 ./family/control: interface CodecControlHooks, optional property planTypeOperations?: (options: { readonly typeName: string; readonly typeInstance: StorageTypeInstance; readonly contract: Contract<SqlStorage>; readonly schema: SqlSchemaIRNode; readonly schemaName?: string; readonly policy: MigrationOperationPolicy; }) => StorageTypePlanResult<TTargetDetails>
@@ -2551,7 +2552,7 @@
 ./family/control: interface NamespaceStatementTarget, required method moveTableCall(move: TableMove): TCall
 ./family/control: interface NamespaceStatementTarget, required method namespaceRenameRefusal(rename: NamespaceRename): TargetRefusal | undefined
 ./family/control: interface NamespaceStatementTarget, required method renameNamespaceCall(rename: NamespaceRename): TCall
-./family/control: interface NamespaceStatementTarget<TCall extends CallWithCompanions>
+./family/control: interface NamespaceStatementTarget<TCall extends StatementPlanningCall>
 ./family/control: interface NoTable
 ./family/control: interface NoTable, readonly required property kind: 'noTable'
 ./family/control: interface NoTable, readonly required property model: ModelCoordinate
@@ -2572,12 +2573,13 @@
 ./family/control: interface PlannedStatements, readonly required property plannedStatements: readonly PlannedStatement[]
 ./family/control: interface PlannedStatements, readonly required property storageRenames: StorageRenames | undefined
 ./family/control: interface PlannedStatements, readonly required property tableRenames: readonly TableRename[]
-./family/control: interface PlannedStatements<TCall extends CallWithCompanions>
+./family/control: interface PlannedStatements<TCall extends StatementPlanningCall>
 ./family/control: interface PlannedStoredRewrites, readonly required property calls: readonly TCall[]
 ./family/control: interface PlannedStoredRewrites, readonly required property removedVariants: readonly ModelCoordinate[]
+./family/control: interface PlannedStoredRewrites, readonly required property reusedTableCalls: readonly TCall[]
+./family/control: interface PlannedStoredRewrites, readonly required property rowDeletions: ReadonlyMap<OpFactoryCall, ModelCoordinate>
 ./family/control: interface PlannedStoredRewrites, readonly required property storedKeys: ReadonlyMap<OpFactoryCall, ValueObjectFieldCoordinate>
 ./family/control: interface PlannedStoredRewrites, readonly required property storedValues: ReadonlyMap<OpFactoryCall, StoredValueSubject>
-./family/control: interface PlannedStoredRewrites, readonly required property variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate>
 ./family/control: interface PlannedStoredRewrites, required method operationIndexes(planCalls: readonly OpFactoryCall[], statement: ResolvedMigrationStatement): readonly number[]
 ./family/control: interface PlannedStoredRewrites<TCall extends OpFactoryCall>
 ./family/control: interface RequiredColumn
@@ -2592,6 +2594,16 @@
 ./family/control: interface ResolveIdentityValueInput, readonly optional property codecId?: string
 ./family/control: interface ResolveIdentityValueInput, readonly optional property typeParams?: Record<string, unknown>
 ./family/control: interface ResolveIdentityValueInput, readonly required property dataType: string
+./family/control: interface ReusedColumn
+./family/control: interface ReusedColumn, readonly required property column: string
+./family/control: interface ReusedColumn, readonly required property destination: ModelTable
+./family/control: interface ReusedColumn, readonly required property fields: readonly FieldCoordinate[]
+./family/control: interface ReusedColumn, readonly required property keptBy: { readonly from: FieldCoordinate; readonly to: FieldCoordinate; }
+./family/control: interface ReusedColumn, readonly required property origin: ModelTable
+./family/control: interface ReusedTable
+./family/control: interface ReusedTable, readonly required property model: ModelCoordinate
+./family/control: interface ReusedTable, readonly required property namespaceId: string
+./family/control: interface ReusedTable, readonly required property table: string
 ./family/control: interface RowsHoldingValueMark
 ./family/control: interface RowsHoldingValueMark, readonly optional property codecRef?: CodecRef
 ./family/control: interface RowsHoldingValueMark, readonly optional property path?: string
@@ -2600,6 +2612,10 @@
 ./family/control: interface RowsHoldingValueMark, readonly required property storedValue: number | string
 ./family/control: interface RowsHoldingValueMark, readonly required property table: string
 ./family/control: interface RowsHoldingValueMark, readonly required property value: number | string
+./family/control: interface SchemaColumn
+./family/control: interface SchemaColumn, readonly required property column: string
+./family/control: interface SchemaColumn, readonly required property namespaceId: string
+./family/control: interface SchemaColumn, readonly required property table: string
 ./family/control: interface SchemaTables
 ./family/control: interface SchemaTables, required method columnsNamed(namespaceId: string, table: string, column: string): readonly string[]
 ./family/control: interface SchemaTables, required method hasColumn(namespaceId: string, table: string, column: string): boolean
@@ -2768,12 +2784,15 @@
 ./family/control: interface StatementOwnership
 ./family/control: interface StatementOwnership, readonly required property oracle: SchemaOwnership | undefined
 ./family/control: interface StatementOwnership, readonly required property spaceId: string
+./family/control: interface StatementPlanningCall extends SingleOperationCall
+./family/control: interface StatementPlanningCall, readonly optional property companions?: readonly SingleOperationCall[]
 ./family/control: interface StatementPlanningTarget, readonly optional property namespaces?: NamespaceStatementTarget<TCall> | undefined
 ./family/control: interface StatementPlanningTarget, required method apply(call: TCall): void
+./family/control: interface StatementPlanningTarget, required method dropColumnCalls(column: SchemaColumn): readonly TCall[]
 ./family/control: interface StatementPlanningTarget, required method renameColumnCall(rename: ColumnRename): TCall
 ./family/control: interface StatementPlanningTarget, required method renameTableCall(rename: TableRename): TCall
 ./family/control: interface StatementPlanningTarget, required method tables(): SchemaTables
-./family/control: interface StatementPlanningTarget<TCall extends CallWithCompanions>
+./family/control: interface StatementPlanningTarget<TCall extends StatementPlanningCall>
 ./family/control: interface StorageTypePlanResult, readonly required property operations: readonly SqlMigrationPlanOperation<TTargetDetails>[]
 ./family/control: interface StorageTypePlanResult<TTargetDetails>
 ./family/control: interface StoredKeyFill
@@ -2797,6 +2816,7 @@
 ./family/control: interface StoredKeyRewrite, readonly required property to: string | undefined
 ./family/control: interface StoredKeyRewrite, readonly required property valueObjectField: ValueObjectFieldCoordinate
 ./family/control: interface StoredRewriteCalls, readonly required property storedValueClasses: StoredValueCallClasses<TRemoval>
+./family/control: interface StoredRewriteCalls, required method reusedTableCall(reused: ReusedTable): TCall
 ./family/control: interface StoredRewriteCalls, required method storedKeyCalls(rewrites: readonly StoredKeyRewrite[]): ReadonlyMap<TCall, StoredKeyRewrite>
 ./family/control: interface StoredRewriteCalls, required method storedKeyFillCalls(fills: readonly StoredKeyFill[]): ReadonlyMap<TCall, StoredKeyFill>
 ./family/control: interface StoredRewriteCalls, required method storedValueCalls(rewrites: readonly StoredValueRewrite[]): ReadonlyMap<TCall, StoredValueRewrite>

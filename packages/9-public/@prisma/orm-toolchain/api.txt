@@ -8,6 +8,12 @@
 (not exported) interface AnsweredWithoutAsking, readonly optional property removedNamespace?: string
 (not exported) interface AnsweredWithoutAsking, readonly required property subject: string
 (not exported) interface AnsweredWithoutAsking, readonly required property verb: ConsentVerb
+(not exported) interface AppliedSnapshotSource
+(not exported) interface AppliedSnapshotSource, readonly optional property snapshot?: StoredSnapshotSource
+(not exported) interface AppliedSnapshotSource, readonly required property client: Pick<ControlClient, 'renderContractDts'>
+(not exported) interface AppliedSnapshotSource, readonly required property config: { readonly contract?: { readonly typesModule?: string; }; }
+(not exported) interface AppliedSnapshotSource, readonly required property contractJson: Record<string, unknown>
+(not exported) interface AppliedSnapshotSource, readonly required property contractJsonPath: string
 (not exported) interface AskedAccessChange extends AskedSubject, MigrationAccessChange
 (not exported) interface ConsentStatementJson
 (not exported) interface ConsentStatementJson, readonly required property kind: ConsentVerb
@@ -34,6 +40,10 @@
 (not exported) interface DefaultOriginForks, readonly required property outgoingTo: readonly string[]
 (not exported) interface DefaultOriginForks, readonly required property refHash: string
 (not exported) interface DefaultOriginForks, readonly required property refName: string
+(not exported) interface DeletedEnumValue
+(not exported) interface DeletedEnumValue, readonly required property alsoStoredBy: string | undefined
+(not exported) interface DeletedEnumValue, readonly required property subject: MigrationSubjectJson
+(not exported) interface DeletedEnumValue, readonly required property value: string
 (not exported) interface DeriveStatusEdgeAnnotationsInput
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property appliedMigrationHashes: ReadonlySet<string>
 (not exported) interface DeriveStatusEdgeAnnotationsInput, readonly required property graph: MigrationGraph
@@ -238,9 +248,6 @@
 (not exported) interface TemporaryValueReport
 (not exported) interface TemporaryValueReport, readonly required property field: string
 (not exported) interface TemporaryValueReport, readonly required property value: string
-(not exported) interface UnreadableStoredFile
-(not exported) interface UnreadableStoredFile, readonly required property path: string
-(not exported) interface UnreadableStoredFile, readonly required property reason: string
 (not exported) interface UnrecordedSnapshot
 (not exported) interface UnrecordedSnapshot, readonly required property dirName: string
 (not exported) interface UnrecordedSnapshot, readonly required property path: string
@@ -315,7 +322,7 @@
 ./cli/control-api: function mapContractAtError(error: unknown, options?: { readonly artifactRole?: 'from' | 'to'; readonly atHeadOf?: SnapshotHead; readonly invocation?: CliInvocation; }): Result<never, CliStructuredError>
 ./cli/control-api: function mapIntegrityViolations(violations: readonly IntegrityViolation[], migrationsDir: string): CliStructuredError | null
 ./cli/control-api: function migrationSpaceListEntriesFromAggregate(aggregate: ContractSpaceAggregate, projectMigrationsDir: string): Promise<readonly MigrationSpaceListEntry[]>
-./cli/control-api: function preflightRefAdvancement(args: { readonly name: string; readonly contractJson: Record<string, unknown>; readonly contractJsonPath: string; readonly config: { readonly contract?: { readonly typesModule?: string; }; }; readonly client: Pick<ControlClient, 'renderContractDts'>; readonly snapshot?: StoredSnapshotSource; }): Promise<Result<ContractIR, CliStructuredError>>
+./cli/control-api: function preflightRefAdvancement(args: AppliedSnapshotSource & { readonly name: string; }): Promise<Result<ContractIR, CliStructuredError>>
 ./cli/control-api: function readMigrationRefs(refsDir: string): Promise<Result<Refs, CliStructuredError>>
 ./cli/control-api: function refuseContractSpaceIntegrity(aggregate: ContractSpaceAggregate, options: IntegrityQueryOptions, migrationsDir: string): CliStructuredError | null
 ./cli/control-api: function refuseDeclaredExtensionTargetMismatch<TFamilyId extends string, TTargetId extends string>(inputs: BuildAggregateInputs<TFamilyId, TTargetId>): CliStructuredError | null
@@ -465,7 +472,6 @@
 ./cli/control-api: interface DbUpdateOptions, readonly optional property connection?: unknown
 ./cli/control-api: interface DbUpdateOptions, readonly optional property emittedContractHash?: string
 ./cli/control-api: interface DbUpdateOptions, readonly optional property onProgress?: OnControlProgress
-./cli/control-api: interface DbUpdateOptions, readonly optional property onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void
 ./cli/control-api: interface DbUpdateOptions, readonly optional property permitPolicyChange?: boolean
 ./cli/control-api: interface DbUpdateOptions, readonly optional property ref?: NamedRef
 ./cli/control-api: interface DbUpdateOptions, readonly optional property statements?: readonly StatementText[]
@@ -478,10 +484,12 @@
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property changedStorageEntities?: readonly ChangedStorageEntity[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property databasePoliciesUpdated?: readonly DatabasePolicyDifference[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property databaseStorageHash?: string
+./cli/control-api: interface DbUpdateSuccess, readonly optional property deletedEnumValues?: readonly DeletedEnumValue[]
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property execution?: { readonly operationsPlanned: number; readonly operationsExecuted: number; }
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property marker?: { readonly storageHash: string; readonly profileHash?: string; }
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property migrationPlan?: MigrationPlanArguments
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property namespaces?: MigrationPlanNamespaces
+./cli/control-api: interface DbUpdateSuccess, readonly optional property originStorageHash?: string
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property perSpace?: ReadonlyArray<PerSpaceExecutionEntry>
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property permitted?: readonly DataProtectionKey[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property appliedStatements: readonly AppliedStatementReport[]
@@ -547,7 +555,6 @@
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property emittedContractHash?: string
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property extensions?: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property onProgress?: OnControlProgress
-./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property permitPolicyChange?: boolean
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property ref?: NamedRef
 ./cli/control-api: interface ExecuteDbUpdateOptions, readonly optional property statements?: readonly StatementText[]
@@ -716,7 +723,7 @@
 ./cli/control-api: type RenderContractDtsFailureCode = 'CONTRACT_VALIDATION_FAILED' | 'RENDER_FAILED' | (string & {})
 ./cli/control-api: type RenderContractDtsResult = Result<RenderContractDtsSuccess, RenderContractDtsFailure>
 ./cli/control-api: type ResolveContractRefToSnapshotOptions = ResolveContractRefToSnapshotBaseOptions & ({ readonly fallbackToEmitted: false; } | { readonly fallbackToEmitted: true; readonly contractPathAbsolute: string; })
-./cli/control-api: type StatementOrigin = { readonly kind: 'contract'; readonly contract: ContractWithDomain; } | { readonly kind: 'missing'; readonly hash: null | string; readonly snapshotDirectory: string; readonly unreadable: string | undefined; }
+./cli/control-api: type StatementOrigin = { readonly kind: 'contract'; readonly contract: ContractWithDomain; } | { readonly kind: 'missing'; readonly hash: null | string; readonly snapshotDirectory: string; }
 ./cli/control-api: type StatementVerb = 'allow' | 'backfill' | 'convert' | 'delete' | 'rename'
 ./cli/init-contribution: interface ContractEntryNode extends Pick<TsExpression, 'importRequirements' | 'renderTypeScript'>
 ./cli/init-contribution: interface ContractEntryNode, required method contractValue(configModule: ConfigModuleExports): unknown

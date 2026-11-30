@@ -2689,5 +2689,41 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported this path, so it is no longer published. `deduplicateImports`, `generateCodecTypeIntersection`, `generateHashTypeAliases`, `generateModelRelationsType`, `generateRootsType`, `serializeObjectKey`, `serializeValue`, `typesImportRequirements` are published at `@prisma/orm-toolchain/emitter/domain-type-generation`; its other names are no longer published."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "ResolveStatementsInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "274615a45e5e8830",
+    "reason": "No longer has an `unreadable` field on its missing origin: `db update` now refuses with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE` before it resolves statements when the stored contract cannot be read, so a missing origin always means the snapshot is absent (prisma/orm#31295)."
+  },
+  {
+    "path": "./cli/control-api",
+    "export": "StatementOrigin",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2c7a49f9624b29e9",
+    "reason": "No longer has an `unreadable` field on its missing origin: `db update` now refuses with `MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE` before it resolves statements when the stored contract cannot be read, so a missing origin always means the snapshot is absent (prisma/orm#31295)."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateFieldTypeOverridesMap",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0613f0e1575008f2",
+    "reason": "It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./emitter/domain-type-generation",
+    "export": "generateModelsType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "caa423e9fe9a9131",
+    "reason": "It uses ContractFieldType, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]
