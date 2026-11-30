@@ -206,6 +206,17 @@ function addedRequiredColumn(
     : column;
 }
 
+/**
+ * A column with an expression default, such as `now()`, that the plan adds to a table the database already has. SQLite refuses `ADD COLUMN` with a non-constant default on a table that has rows, so the table is rebuilt instead.
+ */
+function addedExpressionDefaultColumn(
+  issue: SchemaDiffIssue,
+  ctx: StrategyContext,
+): SqlColumnIR | undefined {
+  const column = addedColumn(issue, ctx);
+  return column?.resolvedDefault?.kind === 'function' ? column : undefined;
+}
+
 const CLASS_ORDER: readonly MigrationOperationClass[] = [
   'additive',
   'widening',
@@ -245,6 +256,8 @@ interface TableRebuild {
  *   type has no such value is carried with nothing to copy from: the rebuild succeeds on an empty
  *   table and fails on `NOT NULL` when the table has rows. A column a `--backfill` statement names
  *   was added nullable and filled by earlier calls, so the rebuild copies it like a live column.
+ * - A column with an expression default, such as `now()`, added to an existing table is created by
+ *   a rebuild (`additive`): SQLite refuses to add it with `ADD COLUMN` once the table has rows.
  * - A rebuild that leaves a live column out loses its values, so it is `destructive`.
  * - Any other column added to a table the plan rebuilds, optional or with a default, and an index
  *   on it, are left to the rebuild, which creates them from the new table's spec. The plan has no
@@ -293,6 +306,13 @@ export const recreateTableStrategy: CallMigrationStrategy = (issues, ctx) => {
       const rebuild = rebuildOf(tableName);
       rebuild.issues.push(issue);
       if (fill !== undefined) rebuild.temporaryValues[added.name] = { kind: 'sql', sql: fill };
+      rebuild.classes.push('additive');
+      consumed.add(issue);
+      continue;
+    }
+    if (addedExpressionDefaultColumn(issue, ctx) !== undefined) {
+      const rebuild = rebuildOf(tableName);
+      rebuild.issues.push(issue);
       rebuild.classes.push('additive');
       consumed.add(issue);
       continue;
