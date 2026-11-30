@@ -1,0 +1,536 @@
+[
+  {
+    "path": "@prisma/orm-framework/contract/resolve-domain-model",
+    "names": [
+      "ResolvedDomainModel",
+      "resolveDomainModel"
+    ]
+  },
+  {
+    "path": "@prisma/orm-framework/psl-parser/tokenizer",
+    "names": [
+      "Token",
+      "TokenKind",
+      "Tokenizer"
+    ]
+  },
+  {
+    "path": "@prisma/orm-framework/utils/internal-error",
+    "names": [
+      "InternalError",
+      "assertNever",
+      "isInternalError"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract/authored-check-naming",
+    "names": [
+      "AuthoredCheckInput",
+      "lowerAuthoredCheck"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract/factories",
+    "names": [
+      "col",
+      "fk",
+      "index",
+      "model",
+      "pk",
+      "table",
+      "unique"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract/index-type-validation",
+    "names": [
+      "CodecTraitsLookup",
+      "validateIndexTypes"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract/validators",
+    "names": [
+      "CheckConstraintSchema",
+      "ColumnDefaultFunctionSchema",
+      "ColumnDefaultLiteralSchema",
+      "ColumnDefaultSchema",
+      "ContractEnumSchema",
+      "ForeignKeyReferenceSchema",
+      "ForeignKeySchema",
+      "ForeignKeySourceSchema",
+      "IndexSchema",
+      "ReferentialActionSchema",
+      "SqlToOneRelationStorage",
+      "StorageTableSchema",
+      "StorageValueSetSchema",
+      "ValidateSqlContractFullyOptions",
+      "checkSqlDefaultText",
+      "createNamespaceEntrySchema",
+      "createSqlContractSchema",
+      "createSqlStorageSchema",
+      "reservedSqlDefaultText",
+      "resolveSqlToOneRelationStorage",
+      "validateExecutionDefaultsTargetMappedColumns",
+      "validateModel",
+      "validateModelStorageReferences",
+      "validateRelationJoinFields",
+      "validateSqlContractFully",
+      "validateSqlStorageConsistency",
+      "validateStorage",
+      "validateStorageSemantics",
+      "valueObjectStorageTypeMissingMessage"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract-emitter",
+    "names": [
+      "sqlEmission"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract-psl/attribute-specs",
+    "names": [
+      "DefaultFunctionCall",
+      "DefaultFunctionSignature",
+      "EnumMemberDefault",
+      "EnumMemberListDefault",
+      "ParsedNullLiteral",
+      "defaultFunctionCall",
+      "describeUnsupportedSqlAttribute",
+      "sqlAttributeSpecs"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract-psl/default-table-name",
+    "names": [
+      "defaultTableName"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/contract-psl/diagnostics",
+    "names": [
+      "describeUnresolvedSqlType"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/relational-core/functions",
+    "names": [
+      "BooleanCodecType",
+      "BuiltinFunctions",
+      "Functions",
+      "FunctionsContext",
+      "Subquery",
+      "SubqueryMarker",
+      "createFunctions"
+    ]
+  },
+  {
+    "path": "@prisma/orm-family-sql/relational-core/middleware",
+    "names": [
+      "ParamRefEntry",
+      "ParamRefEntryUnion",
+      "ParamRefHandle",
+      "SqlParamRefMutator",
+      "SqlParamRefMutatorInternal",
+      "createSqlParamRefMutator"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/adapter/sql-renderer",
+    "names": [
+      "renderLoweredSql"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/adapter/types",
+    "names": [
+      "BinaryExpr",
+      "ColumnRef",
+      "Direction",
+      "Expr",
+      "OrderClause",
+      "ParamRef",
+      "PostgresAdapterOptions",
+      "PostgresCodecRegistry",
+      "PostgresContract",
+      "PostgresLoweredStatement",
+      "SelectAst",
+      "StorageColumn",
+      "StorageTable"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/aggregates",
+    "names": [
+      "postgresAggregateDescriptors"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/contract-free",
+    "names": [
+      "ColumnDefaultCheckBuilder",
+      "ColumnExistsCheckBuilder",
+      "ConstraintExistsCheckBuilder",
+      "ExtensionExistsCheckBuilder",
+      "IndexExistsCheckBuilder",
+      "PostgresTableSource",
+      "RlsEnabledCheckBuilder",
+      "RlsPolicyExistsCheckBuilder",
+      "TableExistsCheckBuilder",
+      "TablePrimaryKeyCheckBuilder",
+      "addColumnAction",
+      "addConstraintAction",
+      "alterColumnTypeAction",
+      "alterTable",
+      "buildControlTableBootstrapQueries",
+      "buildSignMarkerBootstrapQueries",
+      "columnDefaultAst",
+      "columnDefaultSequenceAst",
+      "columnExistsAst",
+      "columnNullabilityAst",
+      "columnTypeAst",
+      "constraintExistsAst",
+      "createSchema",
+      "createTable",
+      "dropDefaultAction",
+      "extensionExistsAst",
+      "extensionInSchemaAst",
+      "indexExistsAst",
+      "int4",
+      "int8",
+      "jsonb",
+      "noNullValuesAst",
+      "pgTable",
+      "rlsEnabledAst",
+      "rlsPolicyExistsAst",
+      "sequenceNameAvailableAst",
+      "tableExistsAst",
+      "tableIsEmptyAst",
+      "tablePrimaryKeyAst",
+      "text",
+      "textArray",
+      "timestamptz",
+      "timestamptzJsDate",
+      "toRegclass"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/data-transform",
+    "names": [
+      "dataTransform"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/ddl",
+    "names": [
+      "AddColumnAction",
+      "AddConstraintAction",
+      "AlterColumnTypeAction",
+      "AlterTableActionVisitor",
+      "AnyAlterTableAction",
+      "AnyPostgresDdlNode",
+      "CreateIndexElements",
+      "DdlIndexElements",
+      "DropDefaultAction",
+      "PostgresAlterIndexRename",
+      "PostgresAlterPolicyRename",
+      "PostgresAlterSchemaRename",
+      "PostgresAlterTable",
+      "PostgresAlterTableSetSchema",
+      "PostgresCreateIndex",
+      "PostgresCreatePolicy",
+      "PostgresCreateSchema",
+      "PostgresCreateTable",
+      "PostgresCreateType",
+      "PostgresDdlNode",
+      "PostgresDdlVisitor",
+      "PostgresDisableRowLevelSecurity",
+      "PostgresDropIndex",
+      "PostgresDropPolicy",
+      "PostgresDropSchema",
+      "PostgresDropType",
+      "RlsPolicyOperation"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/default-normalizer",
+    "names": [
+      "PostgresReportedDefault",
+      "postgresResolveDefault",
+      "readPostgresDefault"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/diff-database-schema",
+    "names": [
+      "buildPostgresPlanDiff"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/errors",
+    "names": [
+      "errorPostgresMigrationStackMissing",
+      "postgresError"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/issue-planner",
+    "names": [
+      "coalesceSubtreeIssues",
+      "planIssues"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/marker-lock",
+    "names": [
+      "MARKER_LOCK_KEY",
+      "MARKER_LOCK_SQL"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/native-type-normalizer",
+    "names": [
+      "CatalogColumnType",
+      "IntrospectedTypeText",
+      "introspectedTypeText"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/op-factory-call",
+    "names": [
+      "AddCheckConstraintCall",
+      "AddColumnCall",
+      "AddColumnWithTemporaryDefaultCall",
+      "AddForeignKeyCall",
+      "AddNativeEnumValueCall",
+      "AddPrimaryKeyCall",
+      "AddRequiredColumnToEmptyTableCall",
+      "AddUniqueCall",
+      "AlterColumnTypeCall",
+      "CreateExtensionCall",
+      "CreateIndexCall",
+      "CreateNativeEnumTypeCall",
+      "CreatePostgresRlsPolicyCall",
+      "CreateSchemaCall",
+      "CreateTableCall",
+      "DataTransformCall",
+      "DeleteRowsCall",
+      "DisableRowLevelSecurityCall",
+      "DropCheckConstraintCall",
+      "DropColumnCall",
+      "DropConstraintCall",
+      "DropDefaultCall",
+      "DropExtensionCall",
+      "DropIndexCall",
+      "DropNativeEnumTypeCall",
+      "DropNotNullCall",
+      "DropPostgresRlsPolicyCall",
+      "DropSchemaCall",
+      "DropTableCall",
+      "EnableRowLevelSecurityCall",
+      "FillStoredKeyCall",
+      "MIGRATION_MODULE",
+      "RawSqlCall",
+      "RemoveStoredKeyCall",
+      "RemoveStoredValueCall",
+      "RenameColumnCall",
+      "RenameConstraintCall",
+      "RenameIndexCall",
+      "RenamePostgresRlsPolicyCall",
+      "RenameSchemaCall",
+      "RenameStoredKeyCall",
+      "RenameTableCall",
+      "ReplaceStoredValueCall",
+      "SetDefaultCall",
+      "SetExtensionSchemaCall",
+      "SetNotNullCall",
+      "SetTableSchemaCall"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/planner",
+    "names": [
+      "contractToPostgresDatabaseSchemaNode",
+      "createPostgresMigrationPlanner"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/planner-ddl-builders",
+    "names": [
+      "buildColumnTypeSql"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/planner-identity-values",
+    "names": [
+      "buildBuiltinIdentityValue",
+      "resolveIdentityValue"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/planner-produced-postgres-migration",
+    "names": [
+      "TypeScriptRenderablePostgresMigration"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/planner-schema-lookup",
+    "names": [
+      "buildSchemaLookupMap",
+      "hasForeignKey",
+      "hasIndex",
+      "hasUniqueConstraint"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/planner-sql-checks",
+    "names": [
+      "ColumnTypeCheck",
+      "alterTypeCheck",
+      "qualifyTableName",
+      "stackDataTypes"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/render-ops",
+    "names": [
+      "renderOps"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/render-typescript",
+    "names": [
+      "renderCallsToTypeScript"
+    ]
+  },
+  {
+    "path": "@prisma/orm-target-postgres/target/schema-ir-annotations",
+    "names": [
+      "resolveDdlSchemaForNamespaceStorage"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/cli/control-api/testing",
+    "names": [
+      "ControlClientFixtures",
+      "FIXTURE_FAMILY_ID",
+      "FIXTURE_MIGRATION_HASH",
+      "FIXTURE_PROFILE_HASH",
+      "FIXTURE_STORAGE_HASH",
+      "FIXTURE_TARGET_ID",
+      "FixtureControlClient",
+      "FixtureControlClientCall",
+      "createFixtureControlClient",
+      "defaultControlClientFixtures"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/cli/init-output",
+    "names": [
+      "InitOutput",
+      "InitOutputSchema"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/emitter/type-expression-safety",
+    "names": [
+      "isSafeTypeExpression"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/constants",
+    "names": [
+      "EMPTY_CONTRACT_HASH"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/contract-snapshot-store",
+    "names": [
+      "ContractSnapshotInput",
+      "SnapshotContentVerifier",
+      "contractSnapshotDir",
+      "contractSnapshotFiles",
+      "createSnapshotContentVerifier",
+      "hasContractSnapshot",
+      "readContractSnapshotJson",
+      "readContractSnapshotJsonTolerant",
+      "singleLineDeclarations",
+      "snapshotsImportPathFrom",
+      "writeContractSnapshot"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/errors",
+    "names": [
+      "MigrationToolsError",
+      "NoInvariantPathExtensionSpace",
+      "NoInvariantPathStructuralEdge",
+      "errorContractDeserializationFailed",
+      "errorContractSnapshotHashMismatch",
+      "errorContractSnapshotMissing",
+      "errorDescriptorHeadHashMismatch",
+      "errorInvalidJson",
+      "errorInvalidRefFile",
+      "errorInvalidRefName",
+      "errorNoInvariantPath",
+      "errorUnknownInvariant"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/graph",
+    "names": [
+      "MigrationEdge",
+      "MigrationGraph"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/metadata",
+    "names": [
+      "MigrationMetadata",
+      "MigrationMetadataDocument",
+      "parseMigrationMetadataDocument",
+      "printMigrationMetadataDocument"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/migration-graph",
+    "names": [
+      "PathDecision",
+      "assertHashIsGraphNode",
+      "detectCycles",
+      "detectOrphans",
+      "findPath",
+      "findPathWithDecision",
+      "findPathWithInvariants",
+      "historyEndsFrom",
+      "isGraphNode",
+      "isInSpaceHistory",
+      "reconstructGraph"
+    ]
+  },
+  {
+    "path": "@prisma/orm-toolchain/migration-tools/ref-resolution",
+    "names": [
+      "ContractRef",
+      "ContractRefProvenance",
+      "EMPTY_CONTRACT_REF",
+      "LIVE_MARKER_REF",
+      "MigrationRef",
+      "MigrationRefProvenance",
+      "RESERVED_CONTRACT_REFS",
+      "RefResolutionAmbiguous",
+      "RefResolutionContext",
+      "RefResolutionError",
+      "RefResolutionInvalidFormat",
+      "RefResolutionNotFound",
+      "RefResolutionWrongGrammar",
+      "WORKING_CONTRACT_REF",
+      "findEdgeByDirName",
+      "isLiveMarkerRef",
+      "isReservedContractRef",
+      "parseContractRef",
+      "parseMigrationRef"
+    ]
+  }
+]

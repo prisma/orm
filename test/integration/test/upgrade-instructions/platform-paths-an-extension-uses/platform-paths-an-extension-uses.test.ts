@@ -1,0 +1,328 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'pathe';
+import { afterAll, describe, expect, it } from 'vitest';
+import { detectionPatterns } from '../guide-detections';
+
+const SCRIPT_PATHS = {
+  app: 'upgrade-instructions/pending/platform-paths-an-extension-uses/app/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
+  extension:
+    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts',
+} as const;
+
+const GUIDE_PATHS = {
+  app: 'upgrade-instructions/pending/platform-paths-an-extension-uses/app/instructions.md',
+  extension:
+    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/instructions.md',
+} as const;
+
+/** The script of the step before, whose output this step's script takes in. */
+const FACADE_SCRIPT_PATHS = {
+  app: 'upgrade-instructions/pending/facade-paths-an-application-uses/app/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+  extension:
+    'upgrade-instructions/pending/facade-paths-an-application-uses/extension/scripts/facade-paths-an-application-uses/facade-paths-an-application-uses.ts',
+} as const;
+
+type Audience = keyof typeof SCRIPT_PATHS;
+const AUDIENCES: readonly Audience[] = ['app', 'extension'];
+const PLATFORM = [
+  '@prisma/orm-framework',
+  '@prisma/orm-family-sql',
+  '@prisma/orm-target-postgres',
+  '@prisma/orm-toolchain',
+] as const;
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, '../../../../..');
+
+/**
+ * Each path this change removes or renames, with the names it exported, read from the platform
+ * packages' `api.txt` at the commit before the change.
+ */
+const removedPaths: ReadonlyArray<{ readonly path: string; readonly names: readonly string[] }> =
+  JSON.parse(readFileSync(join(here, 'fixtures/removed-paths.json'), 'utf8'));
+const removedNames = new Map(removedPaths.map(({ path, names }) => [path, names]));
+
+/** The facade paths the step before removed, and the module each forwarded. */
+const forwardedPaths: ReadonlyArray<{ readonly path: string; readonly forwarded: string }> =
+  JSON.parse(
+    readFileSync(
+      join(here, '../facade-paths-an-application-uses/fixtures/forwarded-paths.json'),
+      'utf8',
+    ),
+  );
+
+/** The names no published path exports any more, so the script leaves their imports and lists them. */
+const NAMES_WITHOUT_A_HOME: Readonly<Record<string, readonly string[]>> = {
+  '@prisma/orm-framework/psl-parser/tokenizer': ['Token', 'TokenKind', 'Tokenizer'],
+  '@prisma/orm-family-sql/contract-emitter': ['sqlEmission'],
+  '@prisma/orm-family-sql/contract-psl/attribute-specs': [
+    'DefaultFunctionCall',
+    'DefaultFunctionSignature',
+    'EnumMemberDefault',
+    'EnumMemberListDefault',
+    'ParsedNullLiteral',
+    'defaultFunctionCall',
+    'describeUnsupportedSqlAttribute',
+    'sqlAttributeSpecs',
+  ],
+  '@prisma/orm-family-sql/contract-psl/default-table-name': ['defaultTableName'],
+  '@prisma/orm-family-sql/contract-psl/diagnostics': ['describeUnresolvedSqlType'],
+  '@prisma/orm-family-sql/relational-core/functions': [
+    'BuiltinFunctions',
+    'FunctionsContext',
+    'SubqueryMarker',
+  ],
+  '@prisma/orm-toolchain/cli/control-api/testing': [
+    'ControlClientFixtures',
+    'FIXTURE_FAMILY_ID',
+    'FIXTURE_MIGRATION_HASH',
+    'FIXTURE_PROFILE_HASH',
+    'FIXTURE_STORAGE_HASH',
+    'FIXTURE_TARGET_ID',
+    'FixtureControlClient',
+    'FixtureControlClientCall',
+    'createFixtureControlClient',
+    'defaultControlClientFixtures',
+  ],
+  '@prisma/orm-toolchain/cli/init-output': ['InitOutput', 'InitOutputSchema'],
+  '@prisma/orm-toolchain/emitter/type-expression-safety': ['isSafeTypeExpression'],
+};
+
+/** Paths of these packages that other changes in the same release removed, each with its own guide. */
+const REMOVED_BY_OTHER_CHANGES: ReadonlySet<string> = new Set([
+  // postgres-client-parts-early-access-names
+  '@prisma/orm-family-sql/runtime/internal/prepared-query',
+  // contract-hash-inputs renamed it to contract/normal-form
+  '@prisma/orm-family-sql/contract/canonicalization-hooks',
+]);
+
+const workDirs: string[] = [];
+
+afterAll(() => {
+  for (const dir of workDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function packageOf(specifier: string): string {
+  const [scope = '', name = ''] = specifier.split('/');
+  return `${scope}/${name}`;
+}
+
+function subpathOf(specifier: string): string {
+  const tail = specifier.slice(packageOf(specifier).length);
+  return tail === '' ? '.' : `.${tail}`;
+}
+
+function publishedPaths(packageName: string): ReadonlySet<string> {
+  const manifest: { exports?: Record<string, unknown> } = JSON.parse(
+    readFileSync(join(repoRoot, 'packages/9-public', packageName, 'package.json'), 'utf8'),
+  );
+  return new Set(
+    Object.keys(manifest.exports ?? {})
+      .filter((subpath) => subpath !== './package.json')
+      .map((subpath) => (subpath === '.' ? packageName : `${packageName}/${subpath.slice(2)}`)),
+  );
+}
+
+const isPublished = (specifier: string) => publishedPaths(packageOf(specifier)).has(specifier);
+
+const DECLARED_NAME =
+  /^(?:export\s+)?(?:type\s+)?(?:abstract\s+)?(?:class|function|const|let|type|interface|enum|namespace)\s+([\w$]+)/;
+
+/** The names `specifier` exports in the build, read from its package's `api.txt`. */
+function exportedNames(specifier: string): ReadonlySet<string> {
+  const apiFile = join(repoRoot, 'packages/9-public', packageOf(specifier), 'api.txt');
+  const prefix = `${subpathOf(specifier)}: `;
+  const names = new Set<string>();
+  for (const line of readFileSync(apiFile, 'utf8').split('\n')) {
+    if (!line.startsWith(prefix)) continue;
+    const rest = line.slice(prefix.length);
+    const everything = /^everything from (\S+)$/.exec(rest)?.[1];
+    if (everything !== undefined) {
+      for (const name of exportedNames(everything)) names.add(name);
+      continue;
+    }
+    const reexported = /^export\s+(?:type\s+)?(?:class\s+)?([\w$]+)\s+from\s/.exec(rest)?.[1];
+    const name = reexported ?? DECLARED_NAME.exec(rest)?.[1];
+    if (name !== undefined) names.add(name);
+  }
+  return names;
+}
+
+/** Each import in `source`, with the names it takes and the module it names. */
+function importsIn(source: string): Array<{ readonly names: string[]; readonly from: string }> {
+  return [...source.matchAll(/import\s+(?:type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/g)].map(
+    (match) => {
+      const named = /\{([^}]*)\}/.exec(match[1] ?? '')?.[1] ?? '';
+      return {
+        names: [...named.matchAll(/(?:type\s+)?([\w$]+)(?:\s+as\s+[\w$]+)?/g)].map(
+          (name) => name[1] ?? '',
+        ),
+        from: match[2] ?? '',
+      };
+    },
+  );
+}
+
+/** What the imports in `source` take that no published path exports: an unpublished path, or a name its path does not export. */
+function unpublishedImports(source: string): string[] {
+  return importsIn(source).flatMap(({ names, from }) => {
+    if (!isPublished(from)) return names.map((name) => `${from}: ${name}`);
+    const exported = exportedNames(from);
+    return names.filter((name) => !exported.has(name)).map((name) => `${from}: ${name}`);
+  });
+}
+
+function namedImports(
+  entries: ReadonlyArray<{ readonly from: string; readonly names: readonly string[] }>,
+) {
+  return entries
+    .filter(({ names }) => names.length > 0)
+    .map(({ from, names }) => `import { ${names.join(', ')} } from '${from}';\n`)
+    .join('');
+}
+
+const expectedLeftovers = (paths: readonly string[]) =>
+  paths
+    .flatMap((path) => (NAMES_WITHOUT_A_HOME[path] ?? []).map((name) => `${path}: ${name}`))
+    .sort();
+
+function project(files: Readonly<Record<string, string>>): string {
+  const root = mkdtempSync(join(tmpdir(), 'platform-paths-an-extension-uses-'));
+  workDirs.push(root);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+  return root;
+}
+
+function run(script: string, root: string): string {
+  const result = spawnSync(process.execPath, [join(repoRoot, script), root], {
+    encoding: 'utf8',
+  });
+  expect(result.stderr).toBe('');
+  expect(result.status).toBe(0);
+  return result.stdout;
+}
+
+describe.each(AUDIENCES)('the %s script', (audience) => {
+  it('sends every name of a removed path to a published path that exports it, and a second run changes nothing', () => {
+    const source = namedImports(removedPaths.map(({ path, names }) => ({ from: path, names })));
+    const root = project({ 'src/imports.ts': source });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toMatch(/^src\/imports\.ts\n/);
+    const rewritten = readFileSync(join(root, 'src/imports.ts'), 'utf8');
+
+    expect(unpublishedImports(rewritten).sort()).toEqual(
+      expectedLeftovers(removedPaths.map(({ path }) => path)),
+    );
+    run(SCRIPT_PATHS[audience], root);
+    expect(readFileSync(join(root, 'src/imports.ts'), 'utf8')).toBe(rewritten);
+  });
+
+  it('takes in what the step before wrote, and ends with imports that are all published', () => {
+    const source = namedImports(
+      forwardedPaths.map(({ path, forwarded }) => ({
+        from: path,
+        names: [...(removedNames.get(forwarded) ?? exportedNames(forwarded))],
+      })),
+    );
+    const root = project({ 'src/imports.ts': source });
+
+    run(FACADE_SCRIPT_PATHS[audience], root);
+    const afterFacadeStep = readFileSync(join(root, 'src/imports.ts'), 'utf8');
+    const reachingThisStep = importsIn(afterFacadeStep)
+      .map(({ from }) => from)
+      .filter((from) => removedNames.has(from));
+    expect(new Set(reachingThisStep).size).toBe(31);
+
+    run(SCRIPT_PATHS[audience], root);
+    const rewritten = readFileSync(join(root, 'src/imports.ts'), 'utf8');
+
+    expect(unpublishedImports(rewritten).sort()).toEqual(expectedLeftovers(reachingThisStep));
+  });
+
+  it('lists each import it leaves', () => {
+    const root = project({
+      'src/a.ts': "import { Tokenizer } from '@prisma/orm-framework/psl-parser/tokenizer';\n",
+    });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toBe(
+      'Not changed: no published path exports these names. The guide says what to do.\n  src/a.ts: @prisma/orm-framework/psl-parser/tokenizer: every name\n',
+    );
+  });
+
+  it('renames the names that contained "internal" in a file that imports them, and nothing in a file that does not', () => {
+    const root = project({
+      'src/renamed.ts': readFileSync(join(here, 'fixtures/renamed/input.ts'), 'utf8'),
+      'src/own.ts': readFileSync(join(here, 'fixtures/renamed/own.ts'), 'utf8'),
+    });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toBe('src/renamed.ts\n');
+    expect(readFileSync(join(root, 'src/renamed.ts'), 'utf8')).toBe(
+      readFileSync(join(here, 'fixtures/renamed/output.ts'), 'utf8'),
+    );
+  });
+});
+
+describe.each(AUDIENCES)('the %s script’s list of removed paths', (audience) => {
+  it('is exactly the paths the last release published that the platform packages no longer publish', async () => {
+    const { REMOVED }: { REMOVED: Readonly<Record<string, unknown>> } = await import(
+      join(repoRoot, SCRIPT_PATHS[audience])
+    );
+    const listed = Object.keys(REMOVED).filter((path) => path.startsWith('@prisma/'));
+    const lastRelease = (name: string) => {
+      const result = spawnSync(
+        'git',
+        ['show', `v8.0.0-rc.25:packages/9-public/${name}/package.json`],
+        { cwd: repoRoot, encoding: 'utf8' },
+      );
+      const manifest: { exports?: Record<string, unknown> } = JSON.parse(result.stdout);
+      return Object.keys(manifest.exports ?? {})
+        .filter((subpath) => subpath !== './package.json')
+        .map((subpath) => (subpath === '.' ? name : `${name}/${subpath.slice(2)}`));
+    };
+    const gone = PLATFORM.flatMap((name) =>
+      lastRelease(name).filter((path) => !publishedPaths(name).has(path)),
+    ).filter((path) => !REMOVED_BY_OTHER_CHANGES.has(path));
+
+    expect(listed.sort()).toEqual(gone.sort());
+  });
+});
+
+describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
+  const patterns = detectionPatterns(GUIDE_PATHS[audience], 'platform-paths-an-extension-uses');
+  const detects = (text: string) => patterns.some((pattern) => pattern.test(text));
+  const keptPaths = PLATFORM.flatMap((name) => [...publishedPaths(name)]);
+
+  it('matches every removed path, quoted or in a template literal', () => {
+    expect(
+      removedPaths
+        .map(({ path }) => path)
+        .filter(
+          (path) =>
+            !detects(`import * as m from '${path}';`) || !detects(`await import(\`${path}\`);`),
+        ),
+    ).toEqual([]);
+  });
+
+  it('matches no path the platform packages still publish', () => {
+    expect(keptPaths.filter((path) => detects(`import * as m from '${path}';`))).toEqual([]);
+  });
+
+  it('matches an import of each renamed name', () => {
+    for (const name of [
+      'InternalError',
+      'isInternalError',
+      'PreparedStatementInternals',
+      'SqlParamRefMutatorInternal',
+      'MongoParamRefMutatorInternal',
+      'SupabaseInternalDb',
+    ]) {
+      expect(detects(`import { ${name} } from '@prisma/orm-example/runtime';`)).toBe(true);
+    }
+  });
+});
