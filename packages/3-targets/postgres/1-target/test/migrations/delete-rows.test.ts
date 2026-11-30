@@ -81,13 +81,9 @@ describe('deleteEveryRow', () => {
       ],
       postcheck: [
         {
-          description: 'verify row-level security does not filter the rows of "accounts"',
-          sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AS result`,
-          params: [],
-        },
-        {
-          description: 'verify "accounts" has no row',
-          sql: 'SELECT NOT EXISTS (SELECT 1 FROM "app"."accounts") AS result',
+          description:
+            'verify "accounts" has no row, and row-level security does not filter its rows',
+          sql: `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass('"app"."accounts"')), false) AND NOT EXISTS (SELECT 1 FROM "app"."accounts") AS result`,
           params: [],
         },
       ],

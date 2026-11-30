@@ -8,6 +8,7 @@ import {
 } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
+  type MigrationOperationPolicy,
   type PlanOrigin,
   planOriginOf,
   type ResolvedMigrationStatement,
@@ -253,6 +254,7 @@ interface PlanStart {
   readonly database?: Contract<SqlStorage> | PostgresDatabaseSchemaNode;
   readonly origin?: PlanOrigin | null;
   readonly ownership?: SchemaOwnership;
+  readonly policy?: MigrationOperationPolicy;
 }
 
 function planResult(
@@ -268,7 +270,7 @@ function planResult(
       database instanceof PostgresDatabaseSchemaNode
         ? database
         : postgresContractToSchema(database, postgresTypeComponents),
-    policy: ALL_CLASSES,
+    policy: start.policy ?? ALL_CLASSES,
     fromContract: from,
     origin: start.origin === undefined ? planOriginOf(from) : start.origin,
     statements,
@@ -447,6 +449,59 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     ]);
   });
 
+  it('refuses to plan the drop of a foreign key of a table the change drops when the policy does not allow it', () => {
+    const order = {
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        references: { account_id: { table: 'accounts', onDelete: 'cascade' as const } },
+      },
+    };
+    const result = planResult(
+      contractOf('from', { ...account, ...order }),
+      contractOf('to', person),
+      [],
+      { policy: { allowedOperationClasses: ['additive', 'destructive'] } },
+    );
+    expect(result.kind === 'failure' ? result.conflicts : result.kind).toEqual([
+      expect.objectContaining({
+        summary:
+          'Operation "Drop constraint "orders_account_id_fkey" on "orders"" requires class "widening", but policy allows only: additive, destructive',
+        refusedOperationClass: 'widening',
+      }),
+    ]);
+  });
+
+  it('names the tables that a chain of cascading foreign keys reaches from the deleted rows, each once', () => {
+    const chain = {
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id', lastItemId: 'last_item_id?' },
+        references: {
+          account_id: { table: 'accounts', onDelete: 'cascade' as const },
+          last_item_id: { table: 'order_items', onDelete: 'cascade' as const },
+        },
+      },
+      OrderItem: {
+        table: 'order_items',
+        fields: { orderId: 'order_id' },
+        references: { order_id: { table: 'orders', onDelete: 'cascade' as const } },
+      },
+      Shipment: {
+        table: 'shipments',
+        fields: { itemId: 'item_id?' },
+        references: { item_id: { table: 'order_items', onDelete: 'setNull' as const } },
+      },
+    };
+    const result = plan(
+      contractOf('from', { ...account, ...chain }),
+      contractOf('to', { ...person, ...chain }),
+    );
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "orders" and "order_items" that reference them and sets the reference to NULL in the rows of "shipments" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+    ]);
+  });
+
   it('keeps a foreign key into the table that the change changes in place after deleting the rows, and names its table', async () => {
     const order = (onDelete: ReferentialAction) => ({
       Order: {
@@ -591,6 +646,32 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
       'Deleting these rows also deletes the rows of "comments" that reference them, sets the reference to NULL in the rows of "links" that reference them and fails the delete if a row of "notes" references them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
     ]);
+  });
+
+  it("names no table for a foreign key that the plan replaces around the deletion of a removed variant's rows", async () => {
+    const task = { Task: { table: 'tasks', fields: { type: 'type' } } };
+    const others = (onDelete: ReferentialAction) => ({
+      Comment: {
+        table: 'comments',
+        fields: { taskId: 'task_id' },
+        references: { task_id: { table: 'tasks', onDelete } },
+      },
+      Feature: { table: 'tasks', base: 'Task', fields: {} },
+    });
+    const result = plan(
+      contractOf('from', {
+        ...task,
+        ...others('cascade'),
+        Bug: { table: 'tasks', base: 'Task', fields: {} },
+      }),
+      contractOf('to', { ...task, ...others('restrict') }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop constraint "comments_task_id_fkey" on "comments"',
+      'Delete the rows of "tasks" that hold value "bug" in column "type"',
+      'Add foreign key "comments_task_id_fkey" on "comments"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([undefined]);
   });
 
   it("names a table that the deletion of a removed variant's rows cascades into when the plan also renames the namespace", async () => {

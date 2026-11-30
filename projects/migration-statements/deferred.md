@@ -831,6 +831,16 @@ Why deferred: wording of the advice; no table the delete acts on is left out.
 
 The other case this entry used to hold, a namespace rename in the same plan as a reused table or a removed variant, left out a cascading table entirely. It is fixed: the advice for both a delete of every row and a removed variant's row delete now comes from the foreign keys `foreignKeysBeforePurges` finds in the schema the plan works on, with the plan's renames applied.
 
+## Under `db update`, the question about deleted rows leaves out a foreign key from a schema the plan does not read
+
+**Found:** CodeRabbit's fifth review of the storage takeovers pull request (prisma/orm#31295), comment 4746698481, 2026-12-01, by reading the code; not run.
+
+`db update` introspects only the schemas the contracts name. When `billing.orders` has a foreign key with `ON DELETE CASCADE` into `app.accounts` and no contract names `billing`, the working schema has no `billing.orders`, so `foreignKeysBeforePurges` cannot list the key, and the question about deleting the rows of `accounts` does not say that rows of `billing.orders` go too. The delete itself runs as the user agreed; the cascade is the database's own `ON DELETE`. A key with `NO ACTION` or `RESTRICT` makes the delete fail inside its transaction, with nothing lost.
+
+The database already reports such a key: the adapter's `COLUMN_DEPENDENTS_SQL` lists it among `columnDependents` of the referenced column, across every schema, but `PostgresColumnDependent` carries only its kind and identity, not the table it is on or its `ON DELETE`. Fix: add those two to the dependent (or read incoming keys of each table by `pg_constraint.confrelid`), and build the question's list from them as well.
+
+Why deferred: `PostgresColumnDependent` is public API of `@prisma/orm-target-postgres`, so the fix changes a public type and its introspection query; a key between an application table and a schema no contract names is rare.
+
 ## The row deletes and stored-value updates do not see rows that row-level security hides from the migration role
 
 **Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951587, 2026-12-01, by reading the code; the code review of round 20 (F59) widened it to these operations.

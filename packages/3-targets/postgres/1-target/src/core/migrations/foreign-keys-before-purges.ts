@@ -38,7 +38,8 @@ interface TableCoordinate {
  * its ON DELETE acts on the delete, and `referencesAtDeletes` lists it. For a delete of some rows
  * (`DeleteRowsCall`) in `structural`, no key moves; `referencesAtDeletes` lists the keys in place
  * when it runs, its table's own among them, other than those of a table the plan empties or drops,
- * whose rows go anyway. Schema names go through `ddlSchemaOf`, as calls name the unbound namespace
+ * whose rows go anyway. Each list goes on through the keys into every table a cascading key in
+ * it reaches, since the cascade deletes rows there too. Schema names go through `ddlSchemaOf`, as calls name the unbound namespace
  * by its id.
  */
 export function foreignKeysBeforePurges(input: {
@@ -72,8 +73,8 @@ export function foreignKeysBeforePurges(input: {
               call.constraintName === name &&
               isTable(call, schemaName, table),
           ),
-          addedAgain: structural.some(
-            (call) =>
+          add: structural.find(
+            (call): call is AddForeignKeyCall =>
               call instanceof AddForeignKeyCall &&
               call.fk.name === name &&
               isTable(call, schemaName, table),
@@ -86,41 +87,51 @@ export function foreignKeysBeforePurges(input: {
       }),
     ),
   );
+  type Key = (typeof keys)[number];
   const moved = new Set<PostgresOpFactoryCall>();
   const added: DropConstraintCall[] = [];
-  const referencesAtDeletes = new Map<PostgresOpFactoryCall, ReferenceAtDelete[]>();
+  const droppedFirst = new Set<Key>();
   for (const purge of purges) {
-    const inPlace: ReferenceAtDelete[] = [];
     for (const key of keys) {
       if (key.selfReference || !key.references(purge)) continue;
-      if (key.drop !== undefined && !key.addedAgain) {
+      if (key.drop !== undefined && key.add === undefined) {
         moved.add(key.drop);
+        droppedFirst.add(key);
       } else if (key.drop === undefined && key.tableDrop !== undefined) {
         added.push(
           new DropConstraintCall(key.tableDrop.schemaName, key.table, key.name, 'foreignKey'),
         );
-      } else {
-        inPlace.push({ table: key.table, onDelete: key.onDelete });
+        droppedFirst.add(key);
       }
     }
-    referencesAtDeletes.set(purge, inPlace);
   }
   const ordered = structural.filter((call) => !moved.has(call));
   const runsBefore = (call: PostgresOpFactoryCall | undefined, deletion: PostgresOpFactoryCall) =>
-    call !== undefined && (moved.has(call) || ordered.indexOf(call) < ordered.indexOf(deletion));
-  for (const deletion of ordered) {
-    if (!(deletion instanceof DeleteRowsCall)) continue;
+    call !== undefined && ordered.indexOf(call) < ordered.indexOf(deletion);
+  const inPlaceAt = (key: Key, deletion: PostgresOpFactoryCall) =>
+    !droppedFirst.has(key) && !(runsBefore(key.drop, deletion) && !runsBefore(key.add, deletion));
+  const rowsGoAnyway = (key: Key) =>
+    key.tableDrop !== undefined ||
+    purges.some((purge) => isTable(purge, key.schemaName, key.table));
+  const referencesAtDeletes = new Map<PostgresOpFactoryCall, readonly ReferenceAtDelete[]>();
+  for (const deletion of [...purges, ...ordered.filter((call) => call instanceof DeleteRowsCall)]) {
+    if (!(deletion instanceof DeleteEveryRowCall || deletion instanceof DeleteRowsCall)) continue;
+    const direct = keys.filter((key) =>
+      deletion instanceof DeleteEveryRowCall
+        ? !key.selfReference && key.references(deletion) && inPlaceAt(key, deletion)
+        : key.references(deletion) && !rowsGoAnyway(key) && inPlaceAt(key, deletion),
+    );
     referencesAtDeletes.set(
       deletion,
-      keys
-        .filter(
+      cascadeClosure(direct, deletion, ddlSchemaOf, (table) =>
+        keys.filter(
           (key) =>
-            key.references(deletion) &&
-            key.tableDrop === undefined &&
-            !purges.some((purge) => isTable(purge, key.schemaName, key.table)) &&
-            !(runsBefore(key.drop, deletion) && !key.addedAgain),
-        )
-        .map(({ table, onDelete }) => ({ table, onDelete })),
+            !key.selfReference &&
+            key.references(table) &&
+            !rowsGoAnyway(key) &&
+            inPlaceAt(key, deletion),
+        ),
+      ).map(({ table, onDelete }) => ({ table, onDelete })),
     );
   }
   return {
@@ -128,4 +139,37 @@ export function foreignKeysBeforePurges(input: {
     structural: ordered,
     referencesAtDeletes,
   };
+}
+
+/**
+ * `direct` and, for each key among them whose ON DELETE cascades, the keys into the table it is on,
+ * as `into` gives them, and so on through each table a cascade reaches, each table once.
+ */
+function cascadeClosure<
+  TKey extends {
+    readonly schemaName: string;
+    readonly table: string;
+    readonly onDelete: ReferentialAction | undefined;
+  },
+>(
+  direct: readonly TKey[],
+  deleted: TableCoordinate,
+  ddlSchemaOf: (schemaName: string) => string,
+  into: (table: TableCoordinate) => readonly TKey[],
+): readonly TKey[] {
+  const reached = new Set([JSON.stringify([ddlSchemaOf(deleted.schemaName), deleted.tableName])]);
+  const found: TKey[] = [];
+  let next = direct;
+  while (next.length > 0) {
+    found.push(...next);
+    next = next
+      .filter(({ onDelete }) => onDelete === 'cascade')
+      .flatMap(({ schemaName, table }) => {
+        const key = JSON.stringify([ddlSchemaOf(schemaName), table]);
+        if (reached.has(key)) return [];
+        reached.add(key);
+        return into({ schemaName, tableName: table });
+      });
+  }
+  return found;
 }

@@ -585,6 +585,16 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       schema,
       ddlSchemaOf,
     });
+    const refusedDrops = purgeReferences.drops.filter(
+      (call) => !options.policy.allowedOperationClasses.includes(call.operationClass),
+    );
+    if (refusedDrops.length > 0) {
+      return plannerFailure(
+        refusedDrops.map((call) =>
+          conflictForDisallowedCall(call, options.policy.allowedOperationClasses),
+        ),
+      );
+    }
     const droppedByStructural = droppedRelationNames(ordered.structural, schema, ddlSchemaOf);
     const beforeStructural = (call: PostgresOpFactoryCall) => {
       if (!(call instanceof RenameConstraintCall || call instanceof RenameIndexCall)) return false;

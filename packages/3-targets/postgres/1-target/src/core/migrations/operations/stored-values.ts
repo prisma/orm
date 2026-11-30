@@ -152,7 +152,7 @@ export function deleteRows(
 
 export function deleteEveryRow(schemaName: string, tableName: string): Op {
   const table = qualifyTableName(schemaName, tableName);
-  const rowSecurityFiltersNoRow = `SELECT NOT COALESCE(pg_catalog.row_security_active(to_regclass(${regclassLiteral(schemaName, tableName)})), false) AS result`;
+  const rowSecurityFiltersNoRow = `NOT COALESCE(pg_catalog.row_security_active(to_regclass(${regclassLiteral(schemaName, tableName)})), false)`;
   return {
     id: `deleteEveryRow.${tableName}`,
     label: `Delete every row of "${tableName}"`,
@@ -161,20 +161,15 @@ export function deleteEveryRow(schemaName: string, tableName: string): Op {
     precheck: [
       step(
         `ensure row-level security does not filter the rows of "${tableName}" for this role, which would delete only the rows it can see. Run this migration as a superuser, a role with BYPASSRLS, or the owner of "${tableName}" when the table does not force row-level security`,
-        rowSecurityFiltersNoRow,
+        `SELECT ${rowSecurityFiltersNoRow} AS result`,
         [],
       ),
     ],
     execute: [step(`delete every row of "${tableName}"`, `DELETE FROM ${table}`, [])],
     postcheck: [
       step(
-        `verify row-level security does not filter the rows of "${tableName}"`,
-        rowSecurityFiltersNoRow,
-        [],
-      ),
-      step(
-        `verify "${tableName}" has no row`,
-        `SELECT NOT EXISTS (SELECT 1 FROM ${table}) AS result`,
+        `verify "${tableName}" has no row, and row-level security does not filter its rows`,
+        `SELECT ${rowSecurityFiltersNoRow} AND NOT EXISTS (SELECT 1 FROM ${table}) AS result`,
         [],
       ),
     ],
