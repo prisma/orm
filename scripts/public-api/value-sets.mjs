@@ -23,7 +23,8 @@ export const STATUSES = ['closed', 'input', 'type-parameter', 'pending'];
 export const RECOMMENDATIONS = ['open', 'closed', 'input', 'type-parameter'];
 
 // The public packages whose import paths are built from packages/1-framework, by their tsdown
-// configs; @prisma/orm-framework also publishes two paths built from packages/3-targets/0-shared.
+// configs; @prisma/orm-framework also publishes the paths under `type-implementations/` and
+// `target-package-config/`, which are built from two packages in packages/3-targets/0-shared.
 const FRAMEWORK_DOMAIN = {
   '@prisma/orm-toolchain': () => true,
   '@prisma/orm-framework': (path) =>
