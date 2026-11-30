@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
 import { serialize } from '@prisma/get-platform/src/test-utils/vitest-snapshot-serializer'
 import tempy from 'tempy'
 import { describe, expect, test, vi } from 'vitest'
@@ -44,25 +47,29 @@ describe('formatSchemaEngineError', () => {
     target: 'schema_engine::logger',
     fields: { message },
   })
+  const failure = { stderr: 'raw stderr', exitCode: 1, signal: undefined }
+  const fallback = 'The schema engine stopped with exit code 1 and logged no error message. Its stderr was:\nraw stderr'
 
   test('joins messages from multiple log lines', () => {
-    expect(formatSchemaEngineError([log('first'), log('second')], 'raw stderr')).toBe('first\nsecond')
+    expect(formatSchemaEngineError([log('first'), log('second')], failure)).toBe('first\nsecond')
   })
 
-  test('falls back to the raw stderr when no log line has a message', () => {
-    // e.g. when parseJsonFromStderr's `.slice(1)` drops the engine's only stderr line,
-    // leaving no logs to extract a message from.
-    expect(formatSchemaEngineError([], 'the only line of stderr, with the real error')).toBe(
-      'the only line of stderr, with the real error',
+  test('falls back to the exit code and raw stderr when there are no log lines', () => {
+    expect(formatSchemaEngineError([], failure)).toBe(fallback)
+  })
+
+  test('falls back to the exit code and raw stderr when log lines have empty messages', () => {
+    expect(formatSchemaEngineError([log('')], failure)).toBe(fallback)
+  })
+
+  test('falls back to the exit code and raw stderr when log lines have whitespace-only messages', () => {
+    expect(formatSchemaEngineError([log('   ')], failure)).toBe(fallback)
+  })
+
+  test('reports the signal when the engine was killed', () => {
+    expect(formatSchemaEngineError([], { ...failure, signal: 'SIGKILL' })).toBe(
+      'The schema engine stopped with signal SIGKILL and logged no error message. Its stderr was:\nraw stderr',
     )
-  })
-
-  test('falls back to the raw stderr when log lines have empty messages', () => {
-    expect(formatSchemaEngineError([log('')], 'raw stderr')).toBe('raw stderr')
-  })
-
-  test('falls back to the raw stderr when log lines have whitespace-only messages', () => {
-    expect(formatSchemaEngineError([log('   ')], 'raw stderr')).toBe('raw stderr')
   })
 })
 
@@ -104,6 +111,16 @@ describe('canConnectToDatabase', () => {
       }
     `)
   }, 10_000)
+
+  testIf(process.platform !== 'win32')('engine that writes one stderr line and exits 1', async () => {
+    const dir = tempy.directory()
+    const schemaEnginePath = path.join(dir, 'schema-engine')
+    fs.writeFileSync(schemaEnginePath, "#!/bin/sh\necho 'Starting schema engine CLI' >&2\nexit 1\n", { mode: 0o755 })
+
+    await expect(canConnectToDatabase('file:./dev.db', dir, schemaEnginePath)).rejects.toThrow(
+      'Schema engine error:\nThe schema engine stopped with exit code 1 and logged no error message. Its stderr was:\nStarting schema engine CLI',
+    )
+  })
 })
 
 describe('createDatabase', () => {
