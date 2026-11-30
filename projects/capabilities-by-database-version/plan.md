@@ -11,7 +11,7 @@ Delivers [spec.md](spec.md). Each slice is one pull request. The order is the re
 | 3. Signing checks the database | Merged in prisma/orm#31218 |
 | The author writes one list; release candidate projects keep working | Merged in prisma/orm#31218 |
 | The stored field is `requiredCapabilities`, keyed `db.` and `conn.` | Merged in prisma/orm#31263 |
-| 8. Decision records and docs describe the current design | In this pull request ([slice-docs-cleanup.md](slice-docs-cleanup.md)) |
+| 8. Decision records and docs describe the current design | Merged in prisma/orm#31269 ([slice-docs-cleanup.md](slice-docs-cleanup.md)) |
 | 4. The other targets | Not started; GA does not wait for it |
 | 5. Syntax in the Prisma schema language | Not started; the design is needed before the project closes |
 | 6. Tell a user whose contract leaves out their connection's capabilities | Not started |
