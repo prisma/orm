@@ -34,9 +34,9 @@
       "pattern": "^[a-f0-9]{64}$",
       "description": "SHA-256 hash of the pinned capability profile (capability keys/variants and adapter pins)"
     },
-    "capabilities": {
+    "requiredCapabilities": {
       "type": "object",
-      "description": "Capability flags declared by the contract",
+      "description": "The capabilities the contract requires, as flags grouped by namespace",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": {

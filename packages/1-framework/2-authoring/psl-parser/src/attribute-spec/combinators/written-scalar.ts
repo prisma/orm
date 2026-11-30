@@ -1,6 +1,6 @@
 import type { WrittenScalar } from '@internal/framework-components/authoring';
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { nodePslSpan } from '../../resolve';
 import { readWrittenScalar } from '../../written-scalar';
 import type { ArgType, AttributeCtx } from '../types';
@@ -31,7 +31,7 @@ export function writtenScalar<Ctx extends AttributeCtx>(
     const literal = readWrittenScalar(arg);
     if (literal.ok) return { kind: 'scalar', written: literal.written, span };
     if (literal.reason === 'not-a-literal') {
-      throw new InternalError(`writtenScalar wraps an arm that accepted ${literal.found}.`);
+      throw new InvariantError(`writtenScalar wraps an arm that accepted ${literal.found}.`);
     }
     return { kind: 'scalar', written: undefined, reason: literal.reason, span };
   });

@@ -54,7 +54,7 @@ The direction its values flow.
 - A union of numbers gets `(number & {})`.
 - A union of objects told apart by `kind` gets a member whose `kind` is `'%future added value'`, carrying only the members every kind has. A member with `kind: string & {}` would stop narrowing on `kind` altogether; the sentinel keeps it. It suits only a union users receive: on one they pass in, it would let them pass a value that cannot exist. It cannot carry a class's methods, which is a second reason the unions of syntax-tree classes are closed.
 
-Where our own code switches over an open set, it has a real default branch. A path a user can reach returns an ordinary error. A path the same release cannot reach throws `InternalError`, or returns nothing where its caller already words an unknown value. For a union of objects, each default assigns the value to the sentinel's type, so a kind our own code forgets to handle is still a compile error for us. For a union of strings or numbers no such assignment exists, so our own handling of each value is covered by tests.
+Where our own code switches over an open set, it has a real default branch. A path a user can reach returns an ordinary error. A path the same release cannot reach throws `InvariantError`, or returns nothing where its caller already words an unknown value. For a union of objects, each default assigns the value to the sentinel's type, so a kind our own code forgets to handle is still a compile error for us. For a union of strings or numbers no such assignment exists, so our own handling of each value is covered by tests.
 
 ## How it is checked
 

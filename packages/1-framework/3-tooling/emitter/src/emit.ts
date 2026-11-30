@@ -3,7 +3,7 @@ import type { Contract } from '@internal/contract/types';
 import type { EmissionSpi } from '@internal/framework-components/emission';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { format } from 'prettier';
 import { getEmittedArtifactPaths } from './artifact-paths';
 import type { EmitOptions, EmitResult, EmitStackInput } from './emit-types';
@@ -104,7 +104,7 @@ function requireWrittenStorageToHashTo(
     normalizeStorage: options.normalizeStorage,
   });
   if (writtenHash !== storageHash) {
-    throw new InternalError(
+    throw new InvariantError(
       `The written storage section hashes to ${writtenHash}, but the storage hash of the contract for family "${contract.targetFamily}" and target "${contract.target}" is ${storageHash}. The storage hash was computed with a different normal form of storage, or over storage that changed afterwards, or is a placeholder. Compute \`storage.storageHash\` with \`computeStorageHash\` and the same \`normalizeStorage\` that is passed to \`emit\`, over the storage as it is passed.`,
     );
   }

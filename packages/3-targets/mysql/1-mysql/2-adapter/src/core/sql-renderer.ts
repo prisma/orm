@@ -43,7 +43,7 @@ import type { MysqlCodecDescriptorRegistry } from '@internal/target-mysql/codec-
 import { mysqlError } from '@internal/target-mysql/errors';
 import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-mysql/sql-utils';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { assertPlaceholdersMatchParams } from './placeholders';
 
@@ -246,7 +246,7 @@ export class MysqlSqlRenderer {
       case 'delete':
         return this.renderDelete(ast, ctx);
       default:
-        throw new InternalError(`Unsupported AST node kind: ${nodeKind(ast)}`);
+        throw new InvariantError(`Unsupported AST node kind: ${nodeKind(ast)}`);
     }
   }
 
@@ -410,7 +410,7 @@ export class MysqlSqlRenderer {
   ): string {
     if (table.namespaceId === undefined) return quoteIdentifier(table.name);
     if (ctx.contract === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Table "${table.name}" carries namespace "${table.namespaceId}" but no contract was supplied to resolve it`,
       );
     }
@@ -700,7 +700,7 @@ export class MysqlSqlRenderer {
   private placeholder(ref: AnyParamRef, ctx: RenderContext): string {
     const number = ctx.placeholderNumbers.get(ref);
     if (number === undefined) {
-      throw new InternalError('A param was written that the AST does not collect');
+      throw new InvariantError('A param was written that the AST does not collect');
     }
     return `?${number}`;
   }

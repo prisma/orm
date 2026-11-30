@@ -27,7 +27,7 @@ import type { Preparable } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
 import { isRecord } from '@internal/utils/guards';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
 import {
@@ -267,7 +267,7 @@ function attachedRowsOf(
   if (related === undefined && readsNoRows(read)) {
     return [];
   }
-  throw new InternalError(
+  throw new InvariantError(
     `The rows of include "${read.include.relationName}" were not attached to their parent row`,
   );
 }
@@ -907,7 +907,7 @@ async function decodeIncludedJsonValue(
 }
 
 function wrapIncludedDecodeFailure(error: unknown, ref: DecodedValueRef, codecId: string): never {
-  if (isInternalError(error)) throw error;
+  if (isInvariantError(error)) throw error;
   const message = error instanceof Error ? error.message : String(error);
   const wrapped = runtimeError(
     'RUNTIME.DECODE_FAILED',
@@ -983,13 +983,13 @@ async function decodeCombineIncludePayload(
 
 function parseCombineEnvelope(include: IncludeExpr, raw: unknown): Record<string, unknown> {
   if (raw === null || raw === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `combine() envelope for include "${include.relationName}" is missing (got ${raw === null ? 'null' : 'undefined'}); the correlated subquery should always produce a JSON object — this indicates a planner or decoder bug.`,
     );
   }
   const parsed = parseIncludePayload(raw);
   if (!isRecord(parsed)) {
-    throw new InternalError(
+    throw new InvariantError(
       `combine() envelope for include "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(parsed)}); this indicates a planner or decoder bug.`,
     );
   }
@@ -1064,7 +1064,7 @@ async function consumeScalarInclude(
   }
   const parsed = parseIncludePayload(raw);
   if (!isRecord(parsed)) {
-    throw new InternalError(
+    throw new InvariantError(
       `scalar() envelope for include "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(parsed)}); this indicates a planner or decoder bug.`,
     );
   }
@@ -1096,7 +1096,7 @@ function parseIncludedRows(include: IncludeExpr, value: unknown): Record<string,
   const rows: Record<string, unknown>[] = [];
   for (const item of parsed) {
     if (!isRecord(item)) {
-      throw new InternalError(
+      throw new InvariantError(
         `Include row envelope for relation "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(item)}); this indicates a planner or decoder bug.`,
       );
     }

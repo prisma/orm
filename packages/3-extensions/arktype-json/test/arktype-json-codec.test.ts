@@ -127,7 +127,17 @@ describe('arktypeJsonColumn toWire/toDataTypeValue agreement', () => {
       (_value: unknown): unknown => {
         throw new Error('schema exploded');
       },
-      { expression: 'unknown', json: {} },
+      {
+        expression: 'unknown',
+        json: {},
+        '~standard': {
+          vendor: 'arktype',
+          version: 1,
+          validate: (): never => {
+            throw new Error('schema exploded');
+          },
+        },
+      },
     );
     const codec = arktypeJsonColumn(throwingSchema as never).codecFactory(SYNTH_CTX);
 
@@ -312,7 +322,7 @@ describe('structured error codes', () => {
     expect(error).toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
   });
 
-  it('arktypeJsonColumn with a non-callable schema raises CONTRACT.ARGUMENT_INVALID', () => {
+  it('arktypeJsonColumn with a value lacking `expression` raises CONTRACT.ARGUMENT_INVALID', () => {
     let error: unknown;
     try {
       arktypeJsonColumn({} as never);
@@ -322,7 +332,7 @@ describe('structured error codes', () => {
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
       code: 'CONTRACT.ARGUMENT_INVALID',
-      message: 'arktypeJsonColumn(schema) expects a callable arktype Type.',
+      message: 'arktypeJsonColumn(schema) expects an arktype Type (missing `expression: string`).',
       details: { helperPath: 'arktypeJsonColumn', received: 'object' },
     });
   });

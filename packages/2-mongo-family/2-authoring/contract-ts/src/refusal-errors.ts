@@ -1,7 +1,7 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { MongoContractRefusal } from '@internal/mongo-contract';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type {
   BuildRefusal,
@@ -34,7 +34,7 @@ function codecRefusalError(
     });
   }
   const later: '%future added value' = refusal.kind;
-  throw new InternalError(
+  throw new InvariantError(
     `The contract builder words every codec refusal of its own release, not "${later}".`,
   );
 }
@@ -114,7 +114,7 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
       );
     default: {
       const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      throw new InvariantError(
         `The contract builder words every validator refusal of its own release, not "${later}".`,
       );
     }
@@ -665,7 +665,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       return validatorRefusalError(refusal.refusal);
     default: {
       const later: '%future added value' = refusal.kind;
-      throw new InternalError(
+      throw new InvariantError(
         `The contract builder words every refusal of its own release, not "${later}".`,
       );
     }

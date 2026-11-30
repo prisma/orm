@@ -52,7 +52,7 @@ export function checkOwnValues(
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${method}\` with onConflict "skip" on model "${owner.modelName}"`,
-        ['sql.returning'],
+        ['db.returning'],
         "Without it the rows are read back by key, which finds a skipped row's existing match. Use createAndCount() to skip conflicting rows.",
       ),
       { meta: { capability: 'returning', action: method } },
@@ -84,8 +84,8 @@ function refuseUpsertOfColumnsReadBack(
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${method}\` on model "${owner.modelName}"`,
-        ['sql.returning'],
-        `It ${problem}, and without \`sql.returning\` the row is read back by the create's values for the conflict columns.`,
+        ['db.returning'],
+        `It ${problem}, and without \`db.returning\` the row is read back by the create's values for the conflict columns.`,
       ),
       { meta: { capability: 'returning', action: method } },
     );

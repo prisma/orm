@@ -8,12 +8,12 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { migrationRunnerFailure, schemaCheckWhy } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import {
-  ORIGIN_SNAPSHOT_RECOVERY,
+  originSnapshotRecovery,
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
@@ -715,6 +715,24 @@ describe('executeDbUpdate', () => {
       };
     }
 
+    it('names the database in the recovery steps on its first storage question when given --db', async () => {
+      const asked: string[] = [];
+      await executeDbUpdate(
+        applyInputs({
+          invocation: { ...TEST_INVOCATION, dbGiven: true },
+          answerQuestions: async (questions) => {
+            asked.push(...questions.map(({ question }) => question));
+            return questions.map((question) => ({
+              verb: question.verbs.includes('allow') ? 'allow' : 'delete',
+              text: question.subject,
+            }));
+          },
+        }),
+      );
+
+      expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    });
+
     it('asks about each loss and each access change in one batch before applying', async () => {
       const asked: { question: string; subject: string; verbs: readonly string[] }[] = [];
       const execute = vi.fn().mockResolvedValue(
@@ -742,7 +760,7 @@ describe('executeDbUpdate', () => {
 
       expect(asked).toEqual([
         {
-          question: `Drop column nickname from user would lose the data in "user.nickname", named by its storage name because the origin contract is unknown; --delete loses that data.\n${ORIGIN_SNAPSHOT_RECOVERY}`,
+          question: `Drop column nickname from user would lose the data in "user.nickname", named by its storage name because the origin contract is unknown; --delete loses that data.\n${originSnapshotRecovery(undefined)}`,
           subject: 'user.nickname',
           verbs: ['delete'],
         },
@@ -857,7 +875,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         message:
           'answerQuestions gave 1 answer for 2 questions; answer each question in order, or throw to refuse.',
@@ -878,7 +896,7 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
         message:
           'answerQuestions answered "Disable row-level security on user would widen who can read and write its data." with delete, which it does not accept; it accepts allow.',

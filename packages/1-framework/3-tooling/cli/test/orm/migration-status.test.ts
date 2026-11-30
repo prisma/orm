@@ -141,6 +141,21 @@ describe('migration status', () => {
     });
   });
 
+  it('names the database in the db sign that adopts a database with no marker, when given --db', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+
+    const run = await harness(driverConfig(project, fakeDatabase())).run(
+      ['migration', 'status', '--db', 'postgres://other/db'],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect(run.presented?.data).toMatchObject({
+      summary: expect.stringContaining(
+        'record it with `{bin} db sign --db <url>`, then plan from there',
+      ),
+    });
+  });
+
   it('warns when the app space has no migrations and the marker is another contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });
@@ -334,6 +349,21 @@ describe('migration status', () => {
       kind: 'summary',
       status: 'warn',
       text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+    });
+  });
+
+  it('repeats a given --db in the db migrate the run summary line names', async () => {
+    const project = await projectWithOneMigration();
+
+    const run = await harness(driverConfig(project)).run(
+      ['migration', 'status', '--db', 'postgres://other/db'],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect(run.presented?.presentation.human.at(-1)).toEqual({
+      kind: 'summary',
+      status: 'warn',
+      text: `1 pending — run \`prisma-test db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
     });
   });
 

@@ -132,6 +132,9 @@
 (not exported) interface StoredDatabasePolicies
 (not exported) interface StoredDatabasePolicies, readonly required property change: ChangeStrategy[]
 (not exported) interface StoredDatabasePolicies, readonly required property dataProtection: { readonly dataLoss: DataLossLevel; readonly accessWidening: AccessWideningLevel; }
+(not exported) interface Token
+(not exported) interface Token, readonly required property kind: TokenKind
+(not exported) interface Token, readonly required property text: string
 (not exported) interface TypeAliasAssemblyLookups
 (not exported) interface TypeAliasAssemblyLookups, readonly required property fieldLength: (field: Omit<GeneratorFunctionField, 'length'>) => number | undefined
 (not exported) interface TypeAliasAssemblyLookups, readonly required property generatorFunctions: GeneratorFunctionRegistry
@@ -213,6 +216,7 @@
 (not exported) type SignatureObject<Signature> = Signature extends ((...args: never) => infer Built) ? Built : Signature
 (not exported) type TemporalFromTextResult<T> = { readonly kind: 'unreadable'; readonly detail: string; readonly cause: unknown; } | { readonly kind: 'value'; readonly value: T; }
 (not exported) type TemporalToTextResult = { readonly kind: 'non-iso-calendar'; readonly calendarId: string; } | { readonly kind: 'text'; readonly text: string; } | { readonly kind: 'wrong-type'; readonly received: string; }
+(not exported) type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace'
 (not exported) type UnionMemberType<Member, Parts, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = Member extends { readonly kind: 'scalar'; readonly codecId: infer CodecId; } ? PlainCodecType<CodecTypes, CodecId, Side> : ElementType<Member, Parts, CodecTypes, ParameterizedOutputs, Side>
 (not exported) type UnknownSpecKey<M, K> = [RelationNamesOf<M>] extends [never] ? `'${K & string}' is not a relation of the model, which has none; try '+' or '-'` : `'${K & string}' is not a relation of the model; try '+', '-', or '${RelationNamesOf<M>}'`
 (not exported) type UnwrapRelation<V> = V extends (infer Item)[] ? Item : NonNullable<V>
@@ -789,6 +793,7 @@
 ./components/components: interface DriverInstance, readonly required property familyId: TFamilyId
 ./components/components: interface DriverInstance, readonly required property targetId: TTargetId
 ./components/components: interface DriverInstance<TFamilyId extends string, TTargetId extends string>
+./components/components: interface ExtensionDescriptor, readonly optional property capabilities?: never
 ./components/components: interface ExtensionDescriptor, readonly required property familyId: TFamilyId
 ./components/components: interface ExtensionDescriptor, readonly required property targetId: TTargetId
 ./components/components: interface ExtensionDescriptor<TFamilyId extends string, TTargetId extends string> extends ComponentDescriptor<'extension'>
@@ -881,7 +886,7 @@
 ./components/components: type BindingResolution = { readonly ok: false; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
 ./components/components: type CapabilityMatrix = Record<string, Record<string, boolean>>
 ./components/components: type DriverPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'driver', TFamilyId> & { readonly targetId: TTargetId; }
-./components/components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; }
+./components/components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; readonly capabilities?: never; }
 ./components/components: type ExtensionPackValues<Extensions> = Extensions extends Record<string, infer Pack> ? Pack : never
 ./components/components: type FamilyPackRef<TFamilyId extends string = string> = PackRefBase<'family', TFamilyId>
 ./components/components: type GeneratorFunctionResolution = { readonly ok: false; readonly reason: 'not-bound' | 'unknown-function'; readonly boundCodecIds: readonly string[]; } | { readonly ok: false; readonly reason: 'refused'; readonly message: string; } | { readonly ok: true; readonly generator: ExecutionMutationDefaultValue; }
@@ -915,6 +920,7 @@
 ./components/control: const DATA_LOSS_LEVELS: readonly ["data-loss-forbidden", "data-loss-with-consent", "data-loss-permitted"]
 ./components/control: const DATA_PROTECTION_KEYS: readonly ["dataLoss", "accessWidening"]
 ./components/control: const DEFAULT_DATABASE_POLICIES: DatabasePolicies
+./components/control: const PRISMA_SPACE_ID: "_prisma"
 ./components/control: const TAGGED_LITERAL_MAX_BYTES = 65536
 ./components/control: const VERIFY_CODE_HASH_MISMATCH = "CONTRACT.MARKER_MISMATCH"
 ./components/control: const VERIFY_CODE_MARKER_MISSING = "CONTRACT.MARKER_MISSING"
@@ -958,6 +964,7 @@
 ./components/control: function hasPslContractInfer<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & PslContractInferCapable<TSchemaIR>
 ./components/control: function hasSchemaSubjectClassifier<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & SchemaSubjectClassifierCapable
 ./components/control: function hasSchemaView<TFamilyId extends string, TSchemaIR>(instance: ControlFamilyInstance<TFamilyId, TSchemaIR>): instance is ControlFamilyInstance<TFamilyId, TSchemaIR> & SchemaViewCapable<TSchemaIR>
+./components/control: function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID
 ./components/control: function isRenameStatement(statement: ResolvedMigrationStatement): statement is ResolvedRenameStatement
 ./components/control: function isStorageHashHex(storageHash: string): boolean
 ./components/control: function issueLabel(issue: SchemaDiffIssue): string
@@ -1078,6 +1085,7 @@
 ./components/control: interface ControlStack, readonly required property scalarTypes: ReadonlyArray<string>
 ./components/control: interface ControlStack, readonly required property target: ControlTargetDescriptor<TFamilyId, TTargetId>
 ./components/control: interface ControlStack<TFamilyId extends string = string, TTargetId extends string = string>
+./components/control: interface ControlTargetDescriptor, readonly optional property contractSpace?: ContractSpace
 ./components/control: interface ControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./components/control: interface ControlTargetDescriptor, readonly required property defaultNamespaceId: string
 ./components/control: interface ControlTargetDescriptor, required method create(): TTargetInstance
@@ -1489,7 +1497,7 @@
 ./components/control: type ChangeStrategy = (typeof CHANGE_STRATEGIES)[number]
 ./components/control: type ControlMutationDefaultRegistry = ReadonlyMap<string, ControlMutationDefaultEntry>
 ./components/control: type DataLossLevel = (typeof DATA_LOSS_LEVELS)[number]
-./components/control: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
+./components/control: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[]; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
 ./components/control: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components/control: type DatabaseVersion = number | string
 ./components/control: type DiffSubjectGranularity = 'auxiliary' | 'entity' | 'field' | 'namespace' | 'structural'
@@ -2056,6 +2064,7 @@
 ./components: const EMPTY_GENERATOR_FUNCTIONS: GeneratorFunctionRegistry
 ./components: const INT32_RANGE: IntegerRange
 ./components: const INT64_RANGE: BigIntRange
+./components: const PRISMA_SPACE_ID: "_prisma"
 ./components: const RUNTIME_ABORTED: "RUNTIME.ABORTED"
 ./components: const RelationKeys: unique symbol
 ./components: const SAFE_INTEGER_BIGINT_RANGE: BigIntRange
@@ -2212,6 +2221,7 @@
 ./components: function isNonFiniteText(text: string): boolean
 ./components: function isNumeralText(text: string): boolean
 ./components: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
+./components: function isPrismaSpace(spaceId: string): spaceId is typeof PRISMA_SPACE_ID
 ./components: function isRenameStatement(statement: ResolvedMigrationStatement): statement is ResolvedRenameStatement
 ./components: function isRuntimeError(error: unknown): error is RuntimeErrorEnvelope
 ./components: function isStorageHashHex(storageHash: string): boolean
@@ -2680,6 +2690,7 @@
 ./components: interface ControlStack, readonly required property scalarTypes: ReadonlyArray<string>
 ./components: interface ControlStack, readonly required property target: ControlTargetDescriptor<TFamilyId, TTargetId>
 ./components: interface ControlStack<TFamilyId extends string = string, TTargetId extends string = string>
+./components: interface ControlTargetDescriptor, readonly optional property contractSpace?: ContractSpace
 ./components: interface ControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./components: interface ControlTargetDescriptor, readonly required property defaultNamespaceId: string
 ./components: interface ControlTargetDescriptor, required method create(): TTargetInstance
@@ -2850,6 +2861,7 @@
 ./components: interface ExecutionStackInstance, readonly required property stack: ExecutionStack<TFamilyId, TTargetId, TAdapterInstance, TDriverInstance, TExtensionInstance>
 ./components: interface ExecutionStackInstance, readonly required property target: RuntimeTargetInstance<TFamilyId, TTargetId>
 ./components: interface ExecutionStackInstance<TFamilyId extends string, TTargetId extends string, TAdapterInstance extends RuntimeAdapterInstance<TFamilyId, TTargetId> = RuntimeAdapterInstance<TFamilyId, TTargetId>, TDriverInstance extends RuntimeDriverInstance<TFamilyId, TTargetId> = RuntimeDriverInstance<TFamilyId, TTargetId>, TExtensionInstance extends RuntimeExtensionInstance<TFamilyId, TTargetId> = RuntimeExtensionInstance<TFamilyId, TTargetId>>
+./components: interface ExtensionDescriptor, readonly optional property capabilities?: never
 ./components: interface ExtensionDescriptor, readonly required property familyId: TFamilyId
 ./components: interface ExtensionDescriptor, readonly required property targetId: TTargetId
 ./components: interface ExtensionDescriptor<TFamilyId extends string, TTargetId extends string> extends ComponentDescriptor<'extension'>
@@ -3619,7 +3631,7 @@
 ./components: type DataTypeSpelling = (json: JsonValue, params: DataTypeParams) => JsonValue
 ./components: type DataTypeValue<J extends JsonValue = JsonValue> = DataTypeValueRecord<J>
 ./components: type DataTypeWrittenForm = { readonly kind: 'plain'; readonly syntax: 'boolean' | 'string'; readonly parse: (text: string) => JsonValue; } | { readonly kind: 'plain'; readonly syntax: 'number'; readonly types: readonly DataTypeId[]; readonly classify: (text: string) => undefined | { readonly type: DataTypeId; readonly value: JsonValue; }; } | { readonly kind: 'tag'; readonly tag: string; readonly parse: (text: string) => JsonValue; }
-./components: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
+./components: type DatabaseCapabilitiesNotProvidedFinding = { readonly kind: 'missing-capabilities'; readonly databaseVersion: DatabaseVersion; readonly capabilities: readonly CapabilityFirstAvailable[]; } | { readonly kind: 'older-than-supported'; readonly databaseVersion: DatabaseVersion; readonly oldestSupported: DatabaseVersion; } | { readonly kind: 'unrecognized-capabilities'; readonly capabilities: readonly string[]; } | { readonly kind: 'version-not-read'; readonly versionQuery: string; }
 ./components: type DatabasePolicyDifference = { readonly setting: 'change'; readonly declared: readonly ChangeStrategy[]; readonly inForce: readonly ChangeStrategy[]; } | { readonly setting: 'dataProtection.accessWidening'; readonly declared: AccessWideningLevel; readonly inForce: AccessWideningLevel; } | { readonly setting: 'dataProtection.dataLoss'; readonly declared: DataLossLevel; readonly inForce: DataLossLevel; }
 ./components: type DatabaseVersion = number | string
 ./components: type DateTimeShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
@@ -3631,7 +3643,7 @@
 ./components: type DriverPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'driver', TFamilyId> & { readonly targetId: TTargetId; }
 ./components: type EnumMemberProblem = ({ readonly kind: 'duplicate-member-value'; } & DuplicateStoredValue) | CodecRefusedMember | MemberNotStoredAsWritten | { readonly kind: 'codec-missing'; } | { readonly kind: 'codec-not-for-enums'; readonly refusal: string; }
 ./components: type ExpectationFailureReason = 'not-equal' | 'not-expected' | 'not-found'
-./components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; }
+./components: type ExtensionPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'extension', TFamilyId> & { readonly targetId: TTargetId; readonly capabilities?: never; }
 ./components: type ExtensionPackValues<Extensions> = Extensions extends Record<string, infer Pack> ? Pack : never
 ./components: type FailedTypeChange = FailedCast | FailedConversion
 ./components: type FamilyPackRef<TFamilyId extends string = string> = PackRefBase<'family', TFamilyId>
@@ -3942,7 +3954,7 @@
 ./contract/hashing: function canonicalizeContract(contract: Contract, options: CanonicalizeContractOptions): string
 ./contract/hashing: function canonicalizeContractToObject(contract: Contract, options: CanonicalizeContractOptions): Record<string, unknown>
 ./contract/hashing: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract/hashing: function computeProfileHash(args: { capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract/hashing: function computeProfileHash(args: { requiredCapabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
 ./contract/hashing: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract/hashing: interface AssertContractHashesOptions
 ./contract/hashing: interface AssertContractHashesOptions, readonly required property contracts: readonly SavedContractHashes[]
@@ -3952,7 +3964,7 @@
 ./contract/hashing: interface CanonicalizeContractOptions, readonly required property serializeContract: SerializeContract
 ./contract/hashing: interface HashedContractSections
 ./contract/hashing: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
-./contract/hashing: interface HashedContractSections, readonly required property capabilities: Record<string, Record<string, boolean>>
+./contract/hashing: interface HashedContractSections, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract/hashing: interface HashedContractSections, readonly required property storage: Record<string, unknown>
 ./contract/hashing: interface SavedContractHashes
 ./contract/hashing: interface SavedContractHashes, readonly optional property executionHash?: string
@@ -3962,37 +3974,24 @@
 ./contract/hashing: interface SavedContractHashes, readonly required property storageHash: string
 ./contract/hashing: type NormalizeStorage = (storage: unknown) => unknown
 ./contract/hashing: type SerializeContract = (contract: Contract) => JsonObject
-./contract/internal/format-version: const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
-./contract/internal/format-version: const CONTRACT_FORMAT_VERSIONS_READ: readonly [0, 1]
-./contract/internal/format-version: const NEWEST_CONTRACT_FORMAT_VERSION: NewestContractFormatVersion
-./contract/internal/format-version: function carriesFormatVersion(value: unknown): boolean
-./contract/internal/format-version: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
-./contract/internal/format-version: function formatVersionErrorAt(error: StructuredError, path: string): StructuredError
-./contract/internal/format-version: function isContractBuiltInMemory(value: unknown): boolean
-./contract/internal/format-version: function readStoredDocument<TVersions extends FormatVersionList>(document: unknown, format: StoredFormat<TVersions>, location?: StoredFileLocation): StoredDocumentInNewestVersion<TVersions>
-./contract/internal/format-version: interface ContractFileLocation extends StoredFileLocation
-./contract/internal/format-version: interface ContractFileLocation, readonly optional property snapshot?: boolean | undefined
-./contract/internal/format-version: interface StoredDocumentInNewestVersion, readonly required property document: StoredDocument
-./contract/internal/format-version: interface StoredDocumentInNewestVersion, readonly required property formatVersion: NewestFormatVersion<TVersions>
-./contract/internal/format-version: interface StoredDocumentInNewestVersion<TVersions extends FormatVersionList>
-./contract/internal/format-version: interface StoredFileLocation
-./contract/internal/format-version: interface StoredFileLocation, readonly optional property bundledIn?: string | undefined
-./contract/internal/format-version: interface StoredFileLocation, readonly optional property path?: string | undefined
-./contract/internal/format-version: interface StoredFormat, readonly required property conversions: Readonly<Record<Exclude<TVersions[number], TVersions[0]>, StoredConversion>> & Readonly<Partial<Record<TVersions[0], never>>>
-./contract/internal/format-version: interface StoredFormat, readonly required property kind: StoredFileKind
-./contract/internal/format-version: interface StoredFormat, readonly required property versions: TVersions
-./contract/internal/format-version: interface StoredFormat<TVersions extends FormatVersionList>
-./contract/internal/format-version: type FormatVersionList = readonly [number, ...number[]]
-./contract/internal/format-version: type NewestContractFormatVersion = NewestFormatVersion<typeof CONTRACT_FORMAT_VERSIONS_READ>
-./contract/internal/format-version: type NewestFormatVersion<TVersions extends FormatVersionList> = TVersions extends readonly [...unknown[], infer TNewest extends number] ? TNewest : never
-./contract/internal/format-version: type StoredConversion = (document: StoredDocument) => StoredDocument
-./contract/internal/format-version: type StoredDocument = Readonly<Record<string, unknown>>
-./contract/internal/format-version: type StoredFileKind = 'contract' | 'migration' | 'ref'
 ./contract/is-plain-record: function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>>
-./contract/resolve-domain-model: function resolveDomainModel(domain: ApplicationDomain, modelName: string): ResolvedDomainModel | undefined
-./contract/resolve-domain-model: interface ResolvedDomainModel
-./contract/resolve-domain-model: interface ResolvedDomainModel, readonly required property model: ContractModelBase
-./contract/resolve-domain-model: interface ResolvedDomainModel, readonly required property namespaceId: string
+./contract/stored-format: const CONTRACT_FORMAT: StoredFormat<typeof CONTRACT_FORMAT_VERSIONS_READ>
+./contract/stored-format: const CONTRACT_FORMAT_VERSIONS_READ: readonly [0, 1]
+./contract/stored-format: function carriesFormatVersion(value: unknown): boolean
+./contract/stored-format: function formatVersionErrorAt(error: StructuredError, path: string): StructuredError
+./contract/stored-format: function isContractBuiltInMemory(value: unknown): boolean
+./contract/stored-format: function readStoredDocument<TVersions extends FormatVersionList>(document: unknown, format: StoredFormat<TVersions>, location?: StoredFileLocation): StoredDocumentInNewestVersion<TVersions>
+./contract/stored-format: interface StoredDocumentInNewestVersion, readonly required property document: StoredDocument
+./contract/stored-format: interface StoredDocumentInNewestVersion, readonly required property formatVersion: NewestFormatVersion<TVersions>
+./contract/stored-format: interface StoredDocumentInNewestVersion<TVersions extends FormatVersionList>
+./contract/stored-format: interface StoredFormat, readonly required property conversions: Readonly<Record<Exclude<TVersions[number], TVersions[0]>, StoredConversion>> & Readonly<Partial<Record<TVersions[0], never>>>
+./contract/stored-format: interface StoredFormat, readonly required property kind: StoredFileKind
+./contract/stored-format: interface StoredFormat, readonly required property versions: TVersions
+./contract/stored-format: interface StoredFormat<TVersions extends FormatVersionList>
+./contract/stored-format: type FormatVersionList = readonly [number, ...number[]]
+./contract/stored-format: type NewestFormatVersion<TVersions extends FormatVersionList> = TVersions extends readonly [...unknown[], infer TNewest extends number] ? TNewest : never
+./contract/stored-format: type StoredConversion = (document: StoredDocument) => StoredDocument
+./contract/stored-format: type StoredFileKind = 'contract' | 'migration' | 'ref'
 ./contract/types: const ContractExecutionSectionSchema: ObjectType<ContractExecutionSection, {}>
 ./contract/types: const ContractFieldTypeSchema: ObjectType<{ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }, {}>
 ./contract/types: const ContractValueObjectFieldSchema: ObjectType<{ nullable: boolean; type: { kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "union"; members: ({ kind: "scalar"; codecId: string; typeParams?: Record<string, unknown>; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; })[]; } | { kind: "valueObject"; plane: "storage"; namespaceId: string; entityKind: "valueObject"; entityName: string; }; many?: false | { elementNullable: boolean; }; dict?: true; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }, {}>
@@ -4022,11 +4021,11 @@
 ./contract/types: interface ApplicationDomainNamespace, readonly required property models: Record<string, ContractModelBase>
 ./contract/types: interface Contract, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract/types: interface Contract, readonly optional property execution?: ContractExecutionSection
-./contract/types: interface Contract, readonly required property capabilities: Record<string, Record<string, boolean>>
 ./contract/types: interface Contract, readonly required property domain: ApplicationDomain
 ./contract/types: interface Contract, readonly required property extensions: Record<string, unknown>
 ./contract/types: interface Contract, readonly required property meta: Record<string, unknown>
 ./contract/types: interface Contract, readonly required property profileHash: ProfileHashBase<string>
+./contract/types: interface Contract, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract/types: interface Contract, readonly required property roots: Record<string, CrossReference>
 ./contract/types: interface Contract, readonly required property storage: TStorage
 ./contract/types: interface Contract, readonly required property target: string
@@ -4199,7 +4198,7 @@
 ./contract: function compareByNameProperty(a: unknown, b: unknown): number
 ./contract: function compareCodeUnits(a: string, b: string): number
 ./contract: function computeExecutionHash(args: { execution: Record<string, unknown>; }): ExecutionHashBase<string>
-./contract: function computeProfileHash(args: { capabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
+./contract: function computeProfileHash(args: { requiredCapabilities: Record<string, Record<string, boolean>>; }): ProfileHashBase<string>
 ./contract: function computeStorageHash(args: ComputeStorageHashArgs): StorageHashBase<string>
 ./contract: function convertContractDocument(document: unknown, location?: ContractFileLocation): StoredDocument
 ./contract: function coreHash<const T extends string>(value: T): StorageHashBase<T>
@@ -4237,11 +4236,11 @@
 ./contract: interface CanonicalizeContractOptions, readonly required property serializeContract: SerializeContract
 ./contract: interface Contract, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract: interface Contract, readonly optional property execution?: ContractExecutionSection
-./contract: interface Contract, readonly required property capabilities: Record<string, Record<string, boolean>>
 ./contract: interface Contract, readonly required property domain: ApplicationDomain
 ./contract: interface Contract, readonly required property extensions: Record<string, unknown>
 ./contract: interface Contract, readonly required property meta: Record<string, unknown>
 ./contract: interface Contract, readonly required property profileHash: ProfileHashBase<string>
+./contract: interface Contract, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract: interface Contract, readonly required property roots: Record<string, CrossReference>
 ./contract: interface Contract, readonly required property storage: TStorage
 ./contract: interface Contract, readonly required property target: string
@@ -4318,7 +4317,7 @@
 ./contract: interface FieldType, readonly required property type: string
 ./contract: interface HashedContractSections
 ./contract: interface HashedContractSections, readonly optional property execution?: Record<string, unknown>
-./contract: interface HashedContractSections, readonly required property capabilities: Record<string, Record<string, boolean>>
+./contract: interface HashedContractSections, readonly required property requiredCapabilities: Record<string, Record<string, boolean>>
 ./contract: interface HashedContractSections, readonly required property storage: Record<string, unknown>
 ./contract: interface LedgerEntryRecord
 ./contract: interface LedgerEntryRecord, readonly required property appliedAt: Date
@@ -4461,6 +4460,7 @@
 ./errors/control: function errorMigrationCliUnknownFlag(options: { readonly flag: string; readonly knownFlags: readonly string[]; }): CliStructuredError
 ./errors/control: function errorMigrationPlanningFailed(options: { readonly conflicts: readonly CliErrorConflict[]; readonly why?: string; }): CliStructuredError & { readonly why: string; }
 ./errors/control: function errorOutputFormatMutex(): CliStructuredError
+./errors/control: function errorPrismaSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; readonly situation: 'missingRow' | 'olderContract' | 'releaseCandidateSchema'; }; }): CliStructuredError
 ./errors/control: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors/control: function errorTargetMigrationNotSupported(options?: { readonly why?: string; }): CliStructuredError
 ./errors/control: function errorUnexpected(message: string, options?: { readonly why?: string; readonly fix?: string; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
@@ -4551,6 +4551,7 @@
 ./errors: function errorMigrationPlanningFailed(options: { readonly conflicts: readonly CliErrorConflict[]; readonly why?: string; }): CliStructuredError & { readonly why: string; }
 ./errors: function errorMigrationTargetMismatch(options: { readonly migrationTargetId: string; readonly configTargetId: string; }): CliStructuredError
 ./errors: function errorOutputFormatMutex(): CliStructuredError
+./errors: function errorPrismaSpaceBehind(options: { readonly why: string; readonly meta: { readonly spaceId: string; readonly situation: 'missingRow' | 'olderContract' | 'releaseCandidateSchema'; }; }): CliStructuredError
 ./errors: function errorQueryRunnerFactoryRequired(options?: { readonly why?: string; }): CliStructuredError
 ./errors: function errorRuntime(code: `${string}.${string}`, summary: string, options?: { readonly why?: string; readonly fix?: string; readonly diagnostics?: readonly Diagnostic[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; }): CliStructuredError
 ./errors: function errorTargetMigrationNotSupported(options?: { readonly why?: string; }): CliStructuredError
@@ -5015,14 +5016,6 @@
 ./psl-parser/syntax: type StringLiteralQuote = "'" | '"' | '`'
 ./psl-parser/syntax: type SyntaxElement = SyntaxNode | SyntaxToken
 ./psl-parser/syntax: type SyntaxKind = 'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock'
-./psl-parser/tokenizer: class Tokenizer
-./psl-parser/tokenizer: class Tokenizer, constructor(source: string)
-./psl-parser/tokenizer: class Tokenizer, required method next(): Token
-./psl-parser/tokenizer: class Tokenizer, required method peek(offset?: number): Token
-./psl-parser/tokenizer: interface Token
-./psl-parser/tokenizer: interface Token, readonly required property kind: TokenKind
-./psl-parser/tokenizer: interface Token, readonly required property text: string
-./psl-parser/tokenizer: type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace'
 ./psl-parser: class Scope, abstract protected required method ownNames(): Iterable<string>
 ./psl-parser: class Scope, abstract required method lookup(name: string): ScopeResolution | undefined
 ./psl-parser: class Scope, constructor(parent: Scope | undefined)
@@ -5604,7 +5597,6 @@
 ./psl-parser: type WrittenScalarResult = { readonly ok: false; readonly reason: 'not-a-literal'; readonly found: 'a function call' | 'a list' | 'an expression' | 'an identifier' | 'an object'; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; } | { readonly ok: true; readonly written: WrittenScalar; }
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
-./target-package-config: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
 ./ts-render: abstract class TsExpression
 ./ts-render: class TsExpression, abstract required method importRequirements(): readonly ImportRequirement[]
 ./ts-render: class TsExpression, abstract required method renderTypeScript(): string
@@ -5674,56 +5666,6 @@
 ./type-implementations/temporal: function findTemporal(): TemporalImplementation | undefined
 ./type-implementations/temporal: function setFallbackTemporal(implementation: TemporalImplementation): void
 ./type-implementations/temporal: type TemporalImplementation = typeof Temporal
-./type-implementations: const DATE_STRING_NOW_GENERATOR_ID: "dateStringNow"
-./type-implementations: const INSTANT_NOW_GENERATOR_ID: "instantNow"
-./type-implementations: const INSTANT_STRING_NOW_GENERATOR_ID: "instantStringNow"
-./type-implementations: const ISO_DURATION: RegExp
-./type-implementations: const ISO_DURATION_AS_WRITTEN: RegExp
-./type-implementations: const PLAIN_DATE_NOW_GENERATOR_ID: "plainDateNow"
-./type-implementations: const PLAIN_DATE_TIME_NOW_GENERATOR_ID: "plainDateTimeNow"
-./type-implementations: const PLAIN_TIME_NOW_GENERATOR_ID: "plainTimeNow"
-./type-implementations: const TIME_STRING_NOW_GENERATOR_ID: "timeStringNow"
-./type-implementations: function booleanFromInteger(stored: unknown): boolean | undefined
-./type-implementations: function dateOfThisRealm(date: Date): Date
-./type-implementations: function dateStringNow(): string
-./type-implementations: function dateTimeStringNow(fractionDigits: number, form: FractionForm): string
-./type-implementations: function decimalTextWithoutExponent(text: string): string | undefined
-./type-implementations: function decimalTextWithoutLeadingZeros(text: string): string
-./type-implementations: function describeValue(value: unknown): string
-./type-implementations: function findNonJsonValue(value: unknown, options?: FindNonJsonValueOptions): NonJsonValue | undefined
-./type-implementations: function findTemporal(): TemporalImplementation | undefined
-./type-implementations: function fractionDigitsOf(params: GeneratorParams, maxFractionDigits: number): number
-./type-implementations: function hasDigitsBelow(text: string, fractionDigits: number): boolean
-./type-implementations: function hasDigitsBelowAMillisecond(text: string): boolean
-./type-implementations: function instantNow(temporal: TemporalImplementation, fractionDigits: number): Temporal.Instant
-./type-implementations: function instantStringNow(fractionDigits: number, form: FractionForm): string
-./type-implementations: function integerFromBoolean(value: boolean): 0 | 1
-./type-implementations: function isDate(value: unknown): value is Date
-./type-implementations: function isDecimalText(text: string): boolean
-./type-implementations: function isValidDate(value: unknown): value is Date
-./type-implementations: function plainDateNow(temporal: TemporalImplementation): Temporal.PlainDate
-./type-implementations: function plainDateTimeNow(temporal: TemporalImplementation, fractionDigits: number): Temporal.PlainDateTime
-./type-implementations: function plainTimeNow(temporal: TemporalImplementation, fractionDigits: number): Temporal.PlainTime
-./type-implementations: function printedDecimalText(text: string): string
-./type-implementations: function setFallbackTemporal(implementation: TemporalImplementation): void
-./type-implementations: function temporalFromText<T>(temporal: TemporalImplementation, text: string, parse: (temporal: TemporalImplementation, text: string) => T): TemporalFromTextResult<T>
-./type-implementations: function temporalToText(value: TemporalValue, temporalTag: TemporalTag, isoText?: (value: TemporalValue) => string): TemporalToTextResult
-./type-implementations: function timeStringNow(fractionDigits: number, form: FractionForm): string
-./type-implementations: function utcIsoTextOf(value: Date, earliestMilliseconds: number): string | undefined
-./type-implementations: function withThreeFractionDigits(text: string): string
-./type-implementations: function withoutUtcDesignator(isoText: string): string
-./type-implementations: function withoutZerosBelowAMillisecond(text: string): string
-./type-implementations: interface FindNonJsonValueOptions
-./type-implementations: interface FindNonJsonValueOptions, readonly optional property tagOf?: (value: object) => string | undefined
-./type-implementations: interface NonJsonValue
-./type-implementations: interface NonJsonValue, readonly required property path: string
-./type-implementations: interface NonJsonValue, readonly required property received: string
-./type-implementations: interface TemporalValue
-./type-implementations: interface TemporalValue, readonly optional property calendarId?: string
-./type-implementations: interface TemporalValue, required property toString: () => string
-./type-implementations: type GeneratorParams = Readonly<Record<string, unknown>> | undefined
-./type-implementations: type TemporalImplementation = typeof Temporal
-./type-implementations: type TemporalTag = 'Temporal.Instant' | 'Temporal.PlainDate' | 'Temporal.PlainDateTime' | 'Temporal.PlainTime'
 ./utils/abortable: function abortable(signal: AbortSignal): <T>(promise: Promise<T>) => Promise<T>
 ./utils/array-equal: function isArrayEqual<T>(a: readonly T[], b: readonly T[]): boolean
 ./utils/assertions: function assertDefined<T>(value: T | null | undefined, message: string): asserts value is T
@@ -5734,11 +5676,11 @@
 ./utils/defined: function ifDefined<K extends string, V>(key: K, value: V | undefined): Record<never, never> | { [P in K]: V; }
 ./utils/guards: function isRecord(value: unknown): value is Record<string, unknown>
 ./utils/hash-content: function hashContent(value: string): Promise<string>
-./utils/internal-error: class InternalError extends Error
-./utils/internal-error: class InternalError, constructor(message: string, options?: { readonly cause?: unknown; })
-./utils/internal-error: class InternalError, readonly required property isPrismaInternalError = true
-./utils/internal-error: function assertNever(value: never, message?: string): never
-./utils/internal-error: function isInternalError(e: unknown): e is InternalError
+./utils/invariant-error: class InvariantError extends Error
+./utils/invariant-error: class InvariantError, constructor(message: string, options?: { readonly cause?: unknown; })
+./utils/invariant-error: class InvariantError, readonly required property isPrismaInvariantError = true
+./utils/invariant-error: function assertNever(value: never, message?: string): never
+./utils/invariant-error: function isInvariantError(e: unknown): e is InvariantError
 ./utils/json: type JsonArray = readonly JsonValue[]
 ./utils/json: type JsonObject = { readonly [key: string]: JsonValue; }
 ./utils/json: type JsonPrimitive = boolean | null | number | string
@@ -5816,95 +5758,3 @@
 ./utils/types: type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends ((k: infer I) => void) ? I : never
 ./utils/upgrade-guides: const APP_UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app"
 ./utils/upgrade-guides: const UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading"
-./utils: class InternalError extends Error
-./utils: class InternalError, constructor(message: string, options?: { readonly cause?: unknown; })
-./utils: class InternalError, readonly required property isPrismaInternalError = true
-./utils: const APP_UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app"
-./utils: const DOCS_BASE = "https://docs.prisma.io/docs/orm/v8/reference/error-reference"
-./utils: const DOCS_ERRORS_VERSION = "v8"
-./utils: const UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading"
-./utils: function abortable(signal: AbortSignal): <T>(promise: Promise<T>) => Promise<T>
-./utils: function and<T, U, E>(left: Result<T, readonly E[]>, right: Result<U, readonly E[]>): Result<void, readonly E[]>
-./utils: function assertDefined<T>(value: T | null | undefined, message: string): asserts value is T
-./utils: function assertNever(value: never, message?: string): never
-./utils: function blindCast<TargetType, _Reason extends string>(input: unknown): TargetType
-./utils: function canonicalStringify(value: unknown): string
-./utils: function castAs<Type>(value: Type): Type
-./utils: function clipToUtf8Bytes(text: string, maxBytes: number): string
-./utils: function counted(count: number, noun: string): string
-./utils: function docsUrlFor(code: string): string
-./utils: function hashContent(value: string): Promise<string>
-./utils: function ifDefined<K extends string, V>(key: K, value: V | undefined): Record<never, never> | { [P in K]: V; }
-./utils: function invariant(condition: boolean, message: string): asserts condition
-./utils: function isArrayEqual<T>(a: readonly T[], b: readonly T[]): boolean
-./utils: function isInternalError(e: unknown): e is InternalError
-./utils: function isRecord(value: unknown): value is Record<string, unknown>
-./utils: function isStructuredError(e: unknown): e is StructuredError
-./utils: function isStructuredErrorCode(code: string): code is StructuredError['code']
-./utils: function isThenable<T>(value: PromiseLike<T> | T): value is PromiseLike<T>
-./utils: function notOk<F>(failure: F): NotOk<F>
-./utils: function ok<T>(value: T): Ok<T>
-./utils: function okVoid(): Ok<void>
-./utils: function or<T, U, E>(left: Result<T, readonly E[]>, right: Result<U, readonly E[]>): Result<T | U, readonly E[]>
-./utils: function redactDatabaseUrl(url: string): RedactedDatabaseUrl
-./utils: function structuredError(code: StructuredError['code'], message: string, options?: StructuredErrorOptions): StructuredError
-./utils: function suppressIdleConnectionErrors<T extends ErrorEventSource>(target: T): T
-./utils: function utf8ByteLength(text: string): number
-./utils: function withoutTrailing(text: string, character: string): string
-./utils: interface Diagnostic
-./utils: interface Diagnostic, readonly optional property docsUrl?: string
-./utils: interface Diagnostic, readonly optional property meta?: Record<string, unknown>
-./utils: interface Diagnostic, readonly optional property where?: { readonly path?: string; readonly line?: number; }
-./utils: interface Diagnostic, readonly optional property why?: string
-./utils: interface Diagnostic, readonly required property code: `${string}.${string}`
-./utils: interface Diagnostic, readonly required property nextActions: readonly NextAction[]
-./utils: interface Diagnostic, readonly required property severity: 'error' | 'info' | 'warn'
-./utils: interface Diagnostic, readonly required property summary: string
-./utils: interface NextAction
-./utils: interface NextAction, readonly optional property command?: string
-./utils: interface NextAction, readonly optional property commands?: readonly string[]
-./utils: interface NextAction, readonly optional property reason?: string
-./utils: interface NextAction, readonly optional property url?: string
-./utils: interface NextAction, readonly required property kind: 'done' | 'edit-file' | 'open-url' | 'run-command' | 'user-choice'
-./utils: interface NextAction, readonly required property label: string
-./utils: interface NotOk, readonly required property failure: F
-./utils: interface NotOk, readonly required property ok: false
-./utils: interface NotOk, required method assertNotOk(): F
-./utils: interface NotOk, required method assertOk(): never
-./utils: interface NotOk<F>
-./utils: interface Ok, readonly required property ok: true
-./utils: interface Ok, readonly required property value: T
-./utils: interface Ok, required method assertNotOk(): never
-./utils: interface Ok, required method assertOk(): T
-./utils: interface Ok<T>
-./utils: interface RedactedDatabaseUrl
-./utils: interface RedactedDatabaseUrl, readonly optional property database?: string
-./utils: interface RedactedDatabaseUrl, readonly optional property host?: string
-./utils: interface RedactedDatabaseUrl, readonly optional property port?: string
-./utils: interface RedactedDatabaseUrl, readonly optional property username?: string
-./utils: interface StructuredError extends Error
-./utils: interface StructuredError, readonly optional property docsUrl?: string
-./utils: interface StructuredError, readonly optional property fix?: string
-./utils: interface StructuredError, readonly optional property meta?: Record<string, unknown>
-./utils: interface StructuredError, readonly optional property nextActions?: readonly NextAction[]
-./utils: interface StructuredError, readonly optional property severity?: 'error' | 'info' | 'warn'
-./utils: interface StructuredError, readonly optional property where?: { readonly path?: string; readonly line?: number; }
-./utils: interface StructuredError, readonly optional property why?: string
-./utils: interface StructuredError, readonly required property code: `${string}.${string}`
-./utils: interface StructuredErrorOptions
-./utils: interface StructuredErrorOptions, readonly optional property cause?: unknown
-./utils: interface StructuredErrorOptions, readonly optional property docsUrl?: string
-./utils: interface StructuredErrorOptions, readonly optional property fix?: string
-./utils: interface StructuredErrorOptions, readonly optional property meta?: Record<string, unknown>
-./utils: interface StructuredErrorOptions, readonly optional property nextActions?: readonly NextAction[]
-./utils: interface StructuredErrorOptions, readonly optional property severity?: 'error' | 'info' | 'warn'
-./utils: interface StructuredErrorOptions, readonly optional property where?: { readonly path?: string; readonly line?: number; }
-./utils: interface StructuredErrorOptions, readonly optional property why?: string
-./utils: type JsonArray = readonly JsonValue[]
-./utils: type JsonObject = { readonly [key: string]: JsonValue; }
-./utils: type JsonPrimitive = boolean | null | number | string
-./utils: type JsonValue = JsonArray | JsonObject | JsonPrimitive
-./utils: type Result<T, F> = NotOk<F> | Ok<T>
-./utils: type Simplify<T> = { [K in keyof T]: T[K]; } & {}
-./utils: type SimplifyDeep<T> = T extends readonly (infer Element)[] ? T extends unknown[] ? SimplifyDeep<Element>[] : readonly SimplifyDeep<Element>[] : T extends ((...args: never[]) => unknown) | Date | RegExp | Uint8Array | bigint | boolean | number | string | symbol ? T : T extends object ? { [K in keyof T]: SimplifyDeep<T[K]>; } : T
-./utils: type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends ((k: infer I) => void) ? I : never

@@ -4,6 +4,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { StatusDiagnosticJson } from '../../commands/json/schemas';
 import type { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
 /**
  * One condition `migration status` found while still delivering its full
@@ -38,23 +39,25 @@ export function unreadableFileFinding(diagnostic: Diagnostic): StatusFinding {
   };
 }
 
-const EMIT_CONTRACT = runCommandAction('Regenerate the contract', '{bin} contract emit');
-
-export function contractUnreadableFinding(reason: string): StatusFinding {
+export function contractUnreadableFinding(
+  reason: string,
+  invocation: CliInvocation | undefined,
+): StatusFinding {
   const message = `Could not read contract: ${reason}`;
+  const emit = cliCommand(invocation, 'contract emit');
   return {
     document: {
       code: 'CONTRACT.UNREADABLE',
       severity: 'warn',
       message,
-      hints: ["Run '{bin} contract emit' to generate a valid contract"],
+      hints: [`Run '${emit}' to generate a valid contract`],
     },
     diagnostic: {
       code: 'CONTRACT.UNREADABLE',
       severity: 'warn',
       summary: message,
       why: 'The status tree falls back to the on-disk migration graph when the emitted contract cannot be read.',
-      nextActions: [EMIT_CONTRACT],
+      nextActions: [runCommandAction('Regenerate the contract', emit)],
     },
   };
 }
@@ -70,6 +73,7 @@ const AUTHOR_MIGRATIONS_BACK =
 export function markerNotInHistoryFinding(
   space: string,
   change: readonly ChangeStrategy[] | undefined,
+  invocation: CliInvocation | undefined,
 ): StatusFinding {
   const message = `Database was updated outside the migration system (marker for space "${space}" does not match any migration)`;
   const why = 'The marker the database carries names no contract in the on-disk migration graph.';
@@ -92,10 +96,12 @@ export function markerNotInHistoryFinding(
     };
   }
   const reconciles = change.includes('reconcile');
+  const sign = cliCommand(invocation, 'db sign');
+  const update = cliCommand(invocation, 'db update');
   const hints = reconciles
     ? [
-        "Run '{bin} db sign' to overwrite the marker if the database already matches the contract",
-        "Run '{bin} db update' to push the current contract to the database",
+        `Run '${sign}' to overwrite the marker if the database already matches the contract`,
+        `Run '${update}' to push the current contract to the database`,
       ]
     : [AUTHOR_MIGRATIONS_BACK];
   return {
@@ -110,9 +116,9 @@ export function markerNotInHistoryFinding(
         ? [
             runCommandAction(
               'Overwrite the marker if the database already matches the contract',
-              '{bin} db sign',
+              sign,
             ),
-            runCommandAction('Or push the current contract to the database', '{bin} db update'),
+            runCommandAction('Or push the current contract to the database', update),
           ]
         : [chooseAction(AUTHOR_MIGRATIONS_BACK)],
     },
@@ -146,6 +152,7 @@ export function markerPoliciesUnreadableFinding(corrupt: CliStructuredError): St
 export function missingInvariantsFinding(inputs: {
   readonly missing: readonly string[];
   readonly refName: string | undefined;
+  readonly invocation: CliInvocation | undefined;
 }): StatusFinding {
   const message = `missing invariant(s): ${inputs.missing.join(', ')}`;
   return {
@@ -164,7 +171,12 @@ export function missingInvariantsFinding(inputs: {
         inputs.refName === undefined
           ? 'The database marker does not carry every invariant the target requires.'
           : `The database marker does not carry every invariant \`${inputs.refName}\` requires.`,
-      nextActions: [runCommandAction('Apply the migrations that provide them', '{bin} db migrate')],
+      nextActions: [
+        runCommandAction(
+          'Apply the migrations that provide them',
+          cliCommand(inputs.invocation, 'db migrate'),
+        ),
+      ],
       meta: { invariants: [...inputs.missing], ...ifDefined('ref', inputs.refName) },
     },
   };

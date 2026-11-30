@@ -28,7 +28,7 @@ import {
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createCollectionTables } from '../src/collection-tables';
 import { compileSelect, compileSelectWithIncludes } from '../src/query-plan-select';
@@ -51,7 +51,7 @@ import { unboundTables } from './unbound-tables';
 
 function codecRefFor(table: string, column: string): CodecRef {
   const ref = codecRefForStorageColumn(baseContract.storage, 'public', table, column);
-  if (ref === undefined) throw new InternalError(`no codec ref for ${table}.${column}`);
+  if (ref === undefined) throw new InvariantError(`no codec ref for ${table}.${column}`);
   return ref;
 }
 

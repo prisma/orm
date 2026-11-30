@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import type { StreamEvent } from '@prisma/cli-engine';
 import stripAnsi from 'strip-ansi';
@@ -454,7 +454,7 @@ describe('db schema', () => {
   });
 
   it('lets an internal error reach the engine as a bug at exit 1', async () => {
-    mocks.introspect.mockRejectedValue(new InternalError('an invariant broke'));
+    mocks.introspect.mockRejectedValue(new InvariantError('an invariant broke'));
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 

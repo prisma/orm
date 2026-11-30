@@ -58,9 +58,9 @@ export {
   preparedStatementQuery as ea_preparedStatementQuery,
 } from '../prepared/prepared-query';
 export {
+  type LoweredPreparedStatement,
   PreparedExecutionImpl,
   PreparedStatementImpl,
-  type PreparedStatementInternals,
 } from '../prepared/prepared-statement';
 export type {
   BindSiteParams,
@@ -122,7 +122,6 @@ export {
   type InteractiveTransactionsListed,
   interactiveTransactionsAvailable,
   type StackProvides,
-  warnOfCapabilitiesNotProvided,
 } from '../stack-capabilities';
 export { createToSql, type RenderedSql, type ToSqlMember } from '../to-sql';
 export {

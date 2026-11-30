@@ -17,13 +17,13 @@ import {
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorConsentUnused,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
-  STORE_ORIGIN_SNAPSHOT_STEPS,
+  storeOriginSnapshotSteps,
   type UnusedConsent,
 } from '../../utils/cli-errors';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
@@ -395,12 +395,15 @@ function lossText(
  * How to keep the data of a storage subject that was renamed, when the origin contract is unknown:
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
- * engine does not put the CLI's name in a question's text, so the steps name `prisma`.
+ * engine does not put the CLI's name in a question's text, so the steps name `prisma`. The commands
+ * repeat the `--config` and `--db` of `invocation`.
  */
-export const ORIGIN_SNAPSHOT_RECOVERY = [
-  'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
-  ...STORE_ORIGIN_SNAPSHOT_STEPS.map((step) => step.replaceAll('{bin}', 'prisma')),
-].join('\n');
+export function originSnapshotRecovery(invocation: CliInvocation | undefined): string {
+  return [
+    'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+  ].join('\n');
+}
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
   if (statement.kind !== 'rename' || statement.entity === 'namespace' || subject.kind === 'storage')
@@ -631,7 +634,7 @@ type DataLossContracts = StatementContracts & {
 };
 
 /** Where a `migration plan` a question names starts and ends, and how the CLI was run. */
-export interface QuestionMigrationPlan extends MigrationPlanArguments {
+interface QuestionMigrationPlan extends MigrationPlanArguments {
   readonly invocation: CliInvocation | undefined;
 }
 
@@ -772,7 +775,7 @@ function newFieldText(field: MigrationSubject, destination: ContractWithDomain):
     case 'valueObjectField':
       return valueObjectFieldStatementText(destination, field);
     default:
-      throw new InternalError(
+      throw new InvariantError(
         `A new required field is a field or a value object field, not a ${field.kind}`,
       );
   }
@@ -1016,14 +1019,14 @@ function checkAnswers(
   );
   const open = answers.findIndex((answer) => answer === undefined);
   if (open !== -1 && !plansAgain) {
-    throw new InternalError(
+    throw new InvariantError(
       `answerQuestions left "${questions[open]?.question}" open, which it may do only beside a rename or convert answer that plans again.`,
       { cause: { questions: questions.map(({ subject }) => subject), answers } },
     );
   }
   if (answers.length !== questions.length) {
     const noun = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-    throw new InternalError(
+    throw new InvariantError(
       `answerQuestions gave ${noun(answers.length, 'answer')} for ${noun(questions.length, 'question')}; answer each question in order, or throw to refuse.`,
       { cause: { questions: questions.map(({ subject }) => subject), answers } },
     );
@@ -1033,14 +1036,14 @@ function checkAnswers(
     if (answer === undefined) return;
     const cause = { cause: { question: question.subject, verbs: question.verbs, answer } };
     if (!question.verbs.includes(answer.verb)) {
-      throw new InternalError(
+      throw new InvariantError(
         `answerQuestions answered "${question.question}" with ${answer.verb}, which it does not accept; it accepts ${question.verbs.join(' or ')}.`,
         cause,
       );
     }
     const rejected = question.validate(answer.verb, answer.text);
     if (rejected !== undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `answerQuestions answered "${question.question}" wrongly: ${rejected}`,
         cause,
       );
@@ -1113,13 +1116,14 @@ function acceptingNamespaceAnswers(
 function withRecoveryOnFirstStorageQuestion(
   asked: readonly { readonly loss: PlannedDataLoss; readonly question: PlanQuestion }[],
   recoveryApplies: boolean,
+  invocation: CliInvocation | undefined,
 ): readonly PlanQuestion[] {
   const first = recoveryApplies
     ? asked.findIndex(({ loss }) => loss.subject.kind === 'storage')
     : -1;
   return asked.map(({ question }, index) =>
     index === first
-      ? { ...question, question: `${question.question}\n${ORIGIN_SNAPSHOT_RECOVERY}` }
+      ? { ...question, question: `${question.question}\n${originSnapshotRecovery(invocation)}` }
       : question,
   );
 }
@@ -1149,7 +1153,10 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
   /** The command's words for the edits that keep a subject's data. */
   readonly keepDataEditAdvice?: KeepDataEditAdvice;
-  readonly migrationPlan?: QuestionMigrationPlan;
+  /** Where a `migration plan` a question names starts and ends. */
+  readonly migrationPlan?: MigrationPlanArguments;
+  /** The command line whose `--config` and `--db` the commands the questions print repeat. */
+  readonly invocation: CliInvocation | undefined;
 }): Promise<
   Result<
     {
@@ -1173,7 +1180,12 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       canConvert: input.canConvert,
       statements,
       ...ifDefined('keepDataEditAdvice', input.keepDataEditAdvice),
-      ...ifDefined('migrationPlan', input.migrationPlan),
+      ...ifDefined(
+        'migrationPlan',
+        input.migrationPlan === undefined
+          ? undefined
+          : { ...input.migrationPlan, invocation: input.invocation },
+      ),
       temporaryValues: plan.temporaryValues,
     };
     const pending = <TEntry extends PlannedSubject>(
@@ -1263,6 +1275,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
             ),
           })),
           !input.originKnown,
+          input.invocation,
         ),
         plan.namespaces?.added ?? [],
       ),

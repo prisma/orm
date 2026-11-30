@@ -1,7 +1,7 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
 import { createMigrationPlan } from '@internal/family-sql/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import type { MysqlPlanTargetDetails } from '../../src/core/migrations/planner-target-details';
@@ -274,7 +274,7 @@ describe('the MySQL migration runner, when something throws', () => {
   });
 
   it('rethrows an internal error as it is', async () => {
-    const bug = new InternalError('broken invariant');
+    const bug = new InvariantError('broken invariant');
     const recorded = recorder({ throwOn: (event) => (event === 'introspect' ? bug : undefined) });
     await expect(run(recorded, ['app'])).rejects.toBe(bug);
   });

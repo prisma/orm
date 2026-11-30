@@ -5,10 +5,10 @@ import { expectTypeOf, test } from 'vitest';
 import type { RoleBoundDb, ServiceRoleDb } from '../src/exports/runtime';
 
 type WithInteractiveTransactions = Contract<SqlStorage> & {
-  readonly capabilities: InteractiveTransactionsCapability;
+  readonly requiredCapabilities: InteractiveTransactionsCapability;
 };
 type WithoutInteractiveTransactions = Contract<SqlStorage> & {
-  readonly capabilities: { readonly sql: { readonly returning: true } };
+  readonly requiredCapabilities: { readonly db: { readonly returning: true } };
 };
 
 test('a role-bound client runs transaction() when its contract lists interactive transactions', () => {
@@ -21,8 +21,8 @@ test('a role-bound client runs transaction() when its contract lists interactive
 test('transaction() is a type error on a role-bound client whose contract does not list them', () => {
   const user = {} as RoleBoundDb<WithoutInteractiveTransactions>;
   const service = {} as ServiceRoleDb<WithoutInteractiveTransactions>;
-  // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+  // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
   user.transaction(async () => 1);
-  // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+  // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
   service.transaction(async () => 1);
 });

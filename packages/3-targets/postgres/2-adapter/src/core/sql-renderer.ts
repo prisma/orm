@@ -78,7 +78,7 @@ import {
 import { escapeLiteral, quoteIdentifier } from '@internal/target-postgres/sql-utils';
 import { isDate } from '@internal/type-implementations/date';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { adapterError } from './adapter-errors';
 import type { PostgresContract } from './types';
 
@@ -274,7 +274,7 @@ function renderSelect(ast: SelectAst, contract: PostgresContract, pim: ParamInde
   const limitClause = renderLimitOffset('LIMIT', ast.limit, contract, pim);
   const offsetClause = renderLimitOffset('OFFSET', ast.offset, contract, pim);
   const lockingClause = (ast.locking ?? [])
-    .map((clause) => renderLockingClause(clause, pim.contract.capabilities))
+    .map((clause) => renderLockingClause(clause, pim.contract.requiredCapabilities))
     .join(' ');
 
   const clauses = [
@@ -859,7 +859,7 @@ function renderExpr(expr: AnyExpression, contract: PostgresContract, pim: ParamI
 function renderParamRef(ref: AnyParamRef, pim: ParamIndexMap, forceCast = false): string {
   const index = pim.indexMap.get(ref);
   if (index === undefined) {
-    throw new InternalError('ParamRef not found in index map');
+    throw new InvariantError('ParamRef not found in index map');
   }
   if (ref.kind === 'prepared-param-ref') {
     return renderTypedParam(

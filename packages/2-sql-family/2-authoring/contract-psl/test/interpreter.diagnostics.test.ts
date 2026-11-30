@@ -1,5 +1,5 @@
 import { structBlock } from '@internal/psl-parser';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import {
@@ -32,7 +32,7 @@ const baseInput = {
   ...fixtureInterpreterTypes,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
 } as const;
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
@@ -148,7 +148,7 @@ ${['First', 'Second', 'Third']
         ...document,
         scalarColumnDescriptors: postgresScalarTypeDescriptors,
       } as unknown as InterpretPslDocumentToSqlContractInput),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
   });
 
   it('guards against named type declarations missing both base type and constructor', () => {
@@ -1288,7 +1288,7 @@ namespace auth {}`,
           controlMutationDefaults: builtinControlMutationDefaults,
           createNamespace: createTestSqlNamespace,
           ...fixtureInterpreterTypes,
-          capabilities: { sql: { scalarList: true } },
+          requiredCapabilities: { db: { scalarList: true } },
         },
       );
 
@@ -1323,7 +1323,7 @@ namespace auth {}`,
           controlMutationDefaults: builtinControlMutationDefaults,
           createNamespace: createTestSqlNamespace,
           ...fixtureInterpreterTypes,
-          capabilities: { sql: { scalarList: true } },
+          requiredCapabilities: { db: { scalarList: true } },
         },
       );
 

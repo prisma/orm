@@ -9,7 +9,7 @@ import {
   SelectAst,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   hasContractCapability,
   isAutoIncrementColumn,
@@ -325,7 +325,7 @@ function keepRowsTheDeleteRemoved(
   }
   const found = graph.nodeAt(find);
   if (!(found instanceof Find)) {
-    throw new InternalError(`node ${find} read the rows a Delete removes, and is not a Find`);
+    throw new InvariantError(`node ${find} read the rows a Delete removes, and is not a Find`);
   }
   const { alias } = collection.state.tables.root;
   const identity = sameRowColumns(collection);
@@ -579,7 +579,7 @@ export function requireOnlyCollidingKey(
     'ORM.CAPABILITY_MISSING',
     capabilityUnavailableMessage(
       `\`${action}\` on model "${modelName}"`,
-      ['sql.insertOnConflictTarget'],
+      ['db.insertOnConflictTarget'],
       `Without it the conflict clause applies to every unique key, and the create values can also collide on (${colliding.join(', ')}), which would update a row other than the one conflictOn names.`,
     ),
     { meta: { capability: 'insertOnConflictTarget', action } },

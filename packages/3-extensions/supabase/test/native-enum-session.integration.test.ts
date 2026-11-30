@@ -11,7 +11,7 @@
  *
  *   1. A plain SELECT of `auth.sessions.aal` returns the seeded value and
  *      types as the value union `'aal1' | 'aal2' | 'aal3' | null` — read off
- *      the emitted `SupabaseExtensionContract` (the extension's own emitted
+ *      the emitted `SupabaseSchemasContract` (the extension's own emitted
  *      `contract.d.ts`, reached through `.supabase`, the only surface that
  *      carries `auth.*`), not a hand-built type.
  *   2. `db.asServiceRole().supabase.nativeEnums.auth.AalLevel` exposes the
@@ -26,7 +26,7 @@
 
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { SupabaseInternalDb } from '../src/exports/runtime';
+import type { SupabaseSchemasDb } from '../src/exports/runtime';
 import { createDb } from './fixtures/example-app/db';
 import { findSessionsByAal, readSessionAal } from './fixtures/example-app/session-queries';
 import { setUpSupabaseMockSchema } from './fixtures/supabase-reference/set-up-mock-schema';
@@ -72,12 +72,12 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
 
         const db = await createDb(connectionString);
         try {
-          const internal: SupabaseInternalDb = db.asServiceRole().supabase;
+          const internal: SupabaseSchemasDb = db.asServiceRole().supabase;
 
           const row = await readSessionAal(internal, sessionId);
           expect(row).toEqual({ id: sessionId, aal: 'aal2' });
 
-          // The field's type comes from the emitted SupabaseExtensionContract
+          // The field's type comes from the emitted SupabaseSchemasContract
           // (packages/3-extensions/supabase/src/contract/contract.d.ts) via
           // the `.supabase` secondary root — `auth.sessions` is reachable
           // only through this root (see explicit-namespace-query.integration.test.ts),
@@ -111,7 +111,7 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
 
         const db = await createDb(connectionString);
         try {
-          const internal: SupabaseInternalDb = db.asServiceRole().supabase;
+          const internal: SupabaseSchemasDb = db.asServiceRole().supabase;
           const AalLevel = internal.nativeEnums.auth['AalLevel'];
 
           expect(AalLevel?.values).toEqual(['aal1', 'aal2', 'aal3']);
@@ -156,7 +156,7 @@ describe('native Postgres enum (auth.aal_level) on auth.sessions', () => {
 
         const db = await createDb(connectionString);
         try {
-          const internal: SupabaseInternalDb = db.asServiceRole().supabase;
+          const internal: SupabaseSchemasDb = db.asServiceRole().supabase;
 
           // Before the schema-qualification fix, this failed with:
           //   SqlQueryError: type "aal_level" does not exist

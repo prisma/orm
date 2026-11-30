@@ -1,7 +1,17 @@
 // Joins the import census with the decisions and writes the tables of ../audit.md between its markers.
 // Run from the repository root: node projects/reduce-exported-apis/audit/build-audit.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
-import { facadeRules, gaPackages, overrides } from './dispositions.mjs';
+import {
+  claimsNoApplication,
+  claimsNothing,
+  claimsNoUser,
+  facadeOverrides,
+  facadeRules,
+  gaPackages,
+  overrides,
+  unusedOutside,
+} from './dispositions.mjs';
+import { isChangeRecord } from './documents.mjs';
 
 const { rows } = JSON.parse(readFileSync('wip/ga3/census.json', 'utf8'));
 const auditFile = 'projects/reduce-exported-apis/audit.md';
@@ -36,6 +46,9 @@ function evidence(row) {
     generated: 0,
     stored: 0,
     docs: 0,
+    changeRecords: 0,
+    docsSite: 0,
+    maintainerDocs: 0,
     strings: 0,
     extensions: new Set(),
     targets: new Set(),
@@ -48,7 +61,12 @@ function evidence(row) {
   };
   for (const [category, files] of Object.entries(row.importers)) {
     if (category === 'app') found.app += files.length;
-    else if (category === 'docs') found.docs += files.length;
+    else if (category === 'docs') {
+      const earlier = files.filter(isChangeRecord).length;
+      found.changeRecords += earlier;
+      found.docs += files.length - earlier;
+    } else if (category === 'docs-site') found.docsSite += files.length;
+    else if (category === 'maintainer-docs') found.maintainerDocs += files.length;
     else if (category === 'source-string') found.strings += files.length;
     else if (category === 'generated' || category.endsWith(':generated')) {
       const current = files.filter(
@@ -67,6 +85,7 @@ function evidence(row) {
     } else if (category.startsWith('outside:')) {
       const name = outsideNames[category.split(':')[1]];
       if (files.some(isCode)) found.outside.add(name);
+      else if (files.every(isChangeRecord)) found.changeRecords += files.length;
       else found.outsideDocs.add(name);
     }
   }
@@ -79,6 +98,9 @@ function describe(found) {
   if (found.stored) parts.push('stored generated files');
   if (found.app) parts.push(`example applications (${found.app})`);
   if (found.docs || found.outsideDocs.size) parts.push('docs');
+  if (found.docsSite) parts.push(`the docs site (${found.docsSite})`);
+  if (found.maintainerDocs) parts.push('maintainer docs');
+  if (found.changeRecords) parts.push('release notes and upgrade guides');
   if (found.extensions.size) parts.push(`our extensions (${[...found.extensions].join(', ')})`);
   if (found.targets.size) parts.push(`our targets (${[...found.targets].join(', ')})`);
   if (found.families.size) parts.push(`our families (${[...found.families].join(', ')})`);
@@ -91,14 +113,16 @@ function describe(found) {
 }
 
 function firstRule(rules, subpath) {
-  for (const [pattern, decision, reason] of rules ?? [])
-    if (pattern.test(subpath)) return { decision, reason };
+  for (const [pattern, decision, reason, claim] of rules ?? [])
+    if (pattern.test(subpath)) return { decision, reason, claim };
   return undefined;
 }
 
 const decisions = new Map();
 function decideFacade(row) {
-  const decided = firstRule(facadeRules.slice(0, -1), subpathOf(row));
+  const decided =
+    firstRule(facadeOverrides[row.package], subpathOf(row)) ??
+    firstRule(facadeRules.slice(0, -1), subpathOf(row));
   if (decided) return decided;
   // A facade below GA has paths the PostgreSQL facade lacks (MongoDB's query modules, for one): the same tests decide them.
   const found = evidence(row);
@@ -152,16 +176,34 @@ function decideByEvidence(row) {
       reason:
         'wiring: another package of ours imports it across the package boundary, so it cannot be unpublished',
     };
-  const hasChildren = rows.some(
-    (other) => other.package === row.package && other.subpath.startsWith(`${row.subpath}/`),
-  );
-  if (hasChildren && (found.docs || found.strings))
-    return { decision: 'keep', reason: 'the name for the whole module, which the docs use' };
   if (found.strings)
     return { decision: 'keep', reason: 'package source names it for generated or loaded code' };
-  if (found.docs || found.outsideDocs.size)
-    return { decision: 'remove', reason: 'only documents name it; they change to a kept path' };
-  return { decision: 'remove', reason: 'nothing outside its own package imports it' };
+  if (found.docs || found.docsSite || found.outsideDocs.size)
+    return {
+      decision: 'remove',
+      reason: 'only documents name it; they change to a kept path',
+      claim: claimsNothing,
+    };
+  if (found.maintainerDocs && found.changeRecords)
+    return {
+      decision: 'remove',
+      reason:
+        'only our maintainers’ documents, by its workspace name, and release notes and upgrade guides, to record what changed, name it',
+      claim: claimsNothing,
+    };
+  if (found.maintainerDocs)
+    return {
+      decision: 'remove',
+      reason: 'only our maintainers’ documents name it, by its workspace name',
+      claim: claimsNothing,
+    };
+  if (found.changeRecords)
+    return {
+      decision: 'remove',
+      reason: 'only release notes and upgrade guides name it, to record what changed',
+      claim: claimsNothing,
+    };
+  return { decision: 'remove', reason: unusedOutside, claim: claimsNoUser };
 }
 
 for (const row of rows)
@@ -214,6 +256,56 @@ writeFileSync(
   auditFile,
   `${current.slice(0, current.indexOf(begin) + begin.length)}\n\n${generated}\n${current.slice(current.indexOf(end))}`,
 );
+// A facade and a GA platform package publish exactly the paths the audit keeps.
+const platformPackages = [
+  '@prisma/orm-framework',
+  '@prisma/orm-family-sql',
+  '@prisma/orm-target-postgres',
+  '@prisma/orm-toolchain',
+];
+const mismatched = rows.filter(
+  (row) =>
+    (facades.includes(row.package) || platformPackages.includes(row.package)) &&
+    (decisions.get(row.specifier).decision === 'keep') !== row.published,
+);
+for (const row of mismatched)
+  console.error(
+    `${row.specifier}: the audit says ${decisions.get(row.specifier).decision}, but the build ${row.published ? 'publishes' : 'does not publish'} it`,
+  );
+if (mismatched.length > 0) process.exitCode = 1;
+// A reason that says nobody uses a path must agree with the census.
+const usedByApplications = (found) =>
+  found.app +
+    found.generated +
+    found.stored +
+    found.docs +
+    found.docsSite +
+    found.strings +
+    found.outside.size +
+    found.outsideDocs.size >
+  0;
+const contradicted = rows.filter((row) => {
+  const { claim } = decisions.get(row.specifier);
+  const found = evidence(row);
+  if (claim === claimsNoApplication) return usedByApplications(found);
+  if (claim === claimsNoUser) return describe(found) !== 'nobody';
+  return false;
+});
+for (const row of contradicted)
+  console.error(
+    `${row.specifier}: the reason says nobody uses it, but the census finds ${describe(evidence(row))}`,
+  );
+if (contradicted.length > 0) process.exitCode = 1;
+// Every removal says what its reason claims about the path's users, so the check above sees each claim.
+const unmarked = rows.filter((row) => {
+  const { decision, claim } = decisions.get(row.specifier);
+  return decision === 'remove' && claim === undefined;
+});
+for (const row of unmarked)
+  console.error(
+    `${row.specifier}: removed by a rule with no claim mark; give it one in dispositions.mjs`,
+  );
+if (unmarked.length > 0) process.exitCode = 1;
 const all = [...decisions.values()];
 console.log(
   `keep ${all.filter((d) => d.decision === 'keep').length}, rename ${all.filter((d) => d.decision === 'rename').length}, remove ${all.filter((d) => d.decision === 'remove').length}`,

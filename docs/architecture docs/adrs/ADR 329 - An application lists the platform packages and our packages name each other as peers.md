@@ -100,6 +100,8 @@ TypeScript finds the same problem at compile time, and reports it just as unclea
 
 Two copies do no harm when no value passes from one to the other. Prisma Composer, Prisma's deployment tool, loads a second copy of the ORM beside the application on purpose. It uses that copy for its own start-up work, and hands none of its values to the application.
 
+arktype brings the same problem from outside our packages. Our packages list it as an ordinary dependency, so an application can hold two copies of it, and an error that one copy makes is not an instance of the other copy's error class. So a validator that crosses from one package to another (an extension's index options, an application's JSON schema) is read through its Standard Schema interface, which does not depend on the copy. The framework's check of data-type parameters tests the class of its errors, so a data type's parameter schema must come from the same copy of arktype as `@prisma/orm-family-sql` ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)).
+
 ## Decision
 
 **The application lists the facade, every platform package the facade needs, and the packages from other publishers that they need,** such as the database driver:

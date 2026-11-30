@@ -34,7 +34,7 @@ import type { SnapshotContentVerifier } from '@internal/migration-tools/contract
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { appliedSummary } from '../../utils/applied-summary';
@@ -55,7 +55,7 @@ import { errorMarkerMismatch, readLedgerQuietly } from '../../utils/marker-misma
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { subjectText } from '../statements/plan-questions';
 import type {
@@ -269,7 +269,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   for (const space of allSpaces) {
     const outcome = planned.value.get(space.spaceId);
     if (outcome === undefined) {
-      throw new InternalError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
+      throw new InvariantError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
     }
 
     if (outcome.kind === 'at-head') {
@@ -360,7 +360,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       .map((spaceId) => {
         const entry = perSpacePlans.get(spaceId) ?? plansKeptFromRunner.get(spaceId);
         if (entry === undefined) {
-          throw new InternalError(`Unreachable: missing per-space plan for "${spaceId}"`);
+          throw new InvariantError(`Unreachable: missing per-space plan for "${spaceId}"`);
         }
         return { spaceId, entry };
       });
@@ -442,7 +442,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       }
       const entry = plansKeptFromRunner.get(spaceId);
       if (entry === undefined) {
-        throw new InternalError(`Unreachable: missing per-space plan for "${spaceId}"`);
+        throw new InvariantError(`Unreachable: missing per-space plan for "${spaceId}"`);
       }
       return { spaceId, entry };
     });
@@ -497,7 +497,7 @@ function recordedOperations(
   return subjects.map(({ operationIndex, subject }) => {
     const operation = entry.displayOps[operationIndex];
     if (operation === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Unreachable: space "${spaceId}" names operation ${operationIndex}, which its plan does not hold`,
       );
     }
@@ -562,7 +562,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
   const appSpaceId = aggregate.app.spaceId;
   const appPlan = plans.get(appSpaceId);
   if (appPlan === undefined) {
-    throw new InternalError(`Unreachable: no plan for the application space "${appSpaceId}"`);
+    throw new InvariantError(`Unreachable: no plan for the application space "${appSpaceId}"`);
   }
   const perSpacePlans = new Map([[appSpaceId, appPlan]]);
   const applied = await runMigration({
@@ -851,7 +851,7 @@ export async function planEverySpace(
   for (const space of [aggregate.app, ...aggregate.extensions]) {
     const outcome = planned.get(space.spaceId);
     if (outcome === undefined) {
-      throw new InternalError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
+      throw new InvariantError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
     }
     if (outcome.kind !== 'marker-outside-graph') {
       continuing.set(space.spaceId, outcome);
@@ -1032,6 +1032,7 @@ export function neverPlannedSpaceFailure(
         run.appSpace,
         databasePositionOf(space.liveMarker?.storageHash),
         planEndOf(run.target),
+        cliCommand(run.invocation, 'db sign'),
       ),
       run.invocation,
     );
@@ -1073,6 +1074,7 @@ export function unreachableSpaceFailure(
         run.appSpace,
         space.position ?? databasePositionOf(space.fromHash),
         planEndOf(run.target),
+        cliCommand(run.invocation, 'db sign'),
       ),
       run.invocation,
     );

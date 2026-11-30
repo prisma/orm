@@ -9,7 +9,7 @@
  * The output type is intentionally `unknown` — the precise inference is
  * column-site-local (the no-emit `FieldOutputType` resolver reads the
  * factory's return type from the column descriptor's `type` slot, which
- * carries `(ctx) => Codec<…, S['infer']>`). The emit path renders the
+ * carries `(ctx) => Codec<…, StandardSchemaV1.InferOutput<S>>`). The emit path renders the
  * descriptor's `expression` as the column's TS type (per the descriptor's
  * `renderOutputType`); the codec-id-keyed `CodecTypes` map is the
  * fallback for sites without a column descriptor in scope.

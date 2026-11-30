@@ -9,7 +9,7 @@ import {
   sqlBaseName,
 } from '@internal/sql-contract/data-type';
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import {
   pgBit,
@@ -240,7 +240,7 @@ describe('sqlBaseName', () => {
   });
 
   it('does not exist for the text array, which is never written', () => {
-    expect(() => sqlBaseName(sqlTypeOf(pgTextArray), {})).toThrow(InternalError);
+    expect(() => sqlBaseName(sqlTypeOf(pgTextArray), {})).toThrow(InvariantError);
   });
 });
 

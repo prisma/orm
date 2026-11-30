@@ -11,13 +11,12 @@ An application on a SQL database lists this package beside its database package 
 | Namespace | Surface |
 | --- | --- |
 | `/contract` | SQL contract entities, validators, index and FK modelling |
-| `/schema-ir` | SQL schema intermediate representation |
-| `/contract-psl`, `/contract-ts` | PSL and TypeScript contract authoring for SQL |
-| `/contract-emitter` | SQL contract emission |
-| `/relational-core`, `/builder` | query lanes, relational AST, SQL builder |
+| `/schema-ir/*` | SQL schema intermediate representation |
+| `/contract-psl/*`, `/contract-ts/*` | PSL and TypeScript contract authoring for SQL |
+| `/relational-core`, `/builder/*` | query lanes, relational AST, SQL builder |
 | `/runtime` | SQL runtime |
 | `/orm-client` | the fluent, type-safe ORM client over SQL model collections |
-| `/family` | the family pack: control, migration, diff, IR, verification |
+| `/family/*` | the family pack: control, migration, diff, IR, verification |
 
 ## Responsibilities
 

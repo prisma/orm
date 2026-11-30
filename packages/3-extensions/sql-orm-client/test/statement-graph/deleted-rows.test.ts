@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { DeletedRows } from '../../src/statement-graph/deleted-rows';
 import { recordingRun } from './statements';
@@ -11,7 +11,7 @@ describe('DeletedRows', () => {
         recordingRun(),
       );
 
-    expect(execute).toThrow(InternalError);
+    expect(execute).toThrow(InvariantError);
     expect(execute).toThrow('lacks identity column(s) id');
   });
 });

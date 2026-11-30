@@ -14,7 +14,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { type as arktype, type Type } from 'arktype';
 import { canonicalizeJson } from '../utils/canonicalize-json';
@@ -154,7 +154,7 @@ export function dataType(id: string, spec: DataTypeSpec): DataType {
     try {
       return canonicalizeJson(spelledUnder(json, {})) === canonicalizeJson(json);
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return false;
     }
   };
@@ -229,12 +229,12 @@ export function requireValueOf(
   holder: string,
 ): DataTypeValue {
   if (!DataTypeValueRecord.isConstructed(value)) {
-    throw new InternalError(
+    throw new InvariantError(
       `${holder} takes only values of ${type}, and was handed an object no data type constructed.`,
     );
   }
   if (value.type !== type) {
-    throw new InternalError(
+    throw new InvariantError(
       `${holder} takes only values of ${type}, and was handed a value of ${value.type}.`,
     );
   }

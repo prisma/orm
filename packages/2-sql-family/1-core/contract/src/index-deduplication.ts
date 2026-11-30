@@ -3,7 +3,7 @@ import type {
   AuthoringWarningSink,
 } from '@internal/framework-components/authoring';
 import type { SqlIndexIR } from '@internal/sql-schema-ir/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { contractError } from './contract-errors';
 import { identicalIndexes, indexNodeOf, type ServingKey, servingKey } from './index-equivalence';
@@ -49,7 +49,7 @@ export function deduplicateIndexes(input: {
   );
   const nodeOf = (candidate: IndexCandidate): SqlIndexIR => {
     const node = nodes.get(candidate);
-    if (node === undefined) throw new InternalError('every candidate has a node');
+    if (node === undefined) throw new InvariantError('every candidate has a node');
     return node;
   };
 

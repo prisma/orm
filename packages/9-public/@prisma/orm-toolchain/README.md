@@ -12,11 +12,9 @@ Every application lists this package beside its database package (`@prisma/orm-p
 | --- | --- |
 | `/cli` | The `orm` command family (`ormCommandFamily`, `ormConfigSection`) and CLI programmatic surface |
 | `/cli/init-contribution` | the `InitContribution` type, imported as a type only; a database package's own `/init` entrypoint default-exports an object of that type |
-| `/emitter` | contract emitter |
+| `/emitter/domain-type-generation` | how the emitter writes a domain type |
 | `/config-loader` | `prisma.config.ts` loading |
-| `/language-server` | PSL language server |
 | `/migration-tools` | migration graph, packages, refs, IO |
-| `/cli-telemetry` | CLI telemetry |
 | `/vite-plugin-contract-emit` | Vite plugin for contract emission |
 
 ## Responsibilities
