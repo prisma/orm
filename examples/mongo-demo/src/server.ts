@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
-import type { SimplifyDeep } from '@prisma/orm-mongo/utils/simplify-deep';
 
 if (existsSync('.env')) {
   process.loadEnvFile('.env');
@@ -43,10 +42,10 @@ export function getRoles(enums: Db['enums']) {
   return enums.UserRole.values;
 }
 
-export type PostsResponse = SimplifyDeep<Awaited<ReturnType<typeof getPosts>>>;
-export type ArticlesResponse = SimplifyDeep<Awaited<ReturnType<typeof getArticles>>>;
-export type TutorialsResponse = SimplifyDeep<Awaited<ReturnType<typeof getTutorials>>>;
-export type UsersResponse = SimplifyDeep<Awaited<ReturnType<typeof getUsers>>>;
+export type PostsResponse = Awaited<ReturnType<typeof getPosts>>;
+export type ArticlesResponse = Awaited<ReturnType<typeof getArticles>>;
+export type TutorialsResponse = Awaited<ReturnType<typeof getTutorials>>;
+export type UsersResponse = Awaited<ReturnType<typeof getUsers>>;
 export type RolesResponse = ReturnType<typeof getRoles>;
 
 // ---------------------------------------------------------------------------

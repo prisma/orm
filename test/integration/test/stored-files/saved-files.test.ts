@@ -117,6 +117,36 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/prisma7-rc18-stored/',
     why: 'the files 8.0.0-rc.18 stored, which a journey reads only after running every upgrade step since',
   },
+  ...[
+    'app/src/',
+    'app/migrations/snapshots/',
+    'extension/src/',
+    'extension/migrations/snapshots/',
+  ].map((dir) => ({
+    path: `${upgrade}/stored-files-format-version/fixtures/after/${dir}`,
+    why: 'the contracts after the format version script, which keep `capabilities` until the contract hash script renames it',
+  })),
+  ...[
+    'postgres-app/src/',
+    'postgres-app/migrations/snapshots/',
+    'mongo-app/src/',
+    'mongo-app/migrations/snapshots/',
+    'postgres-emptied-value/src/',
+    'postgres-emptied-value/migrations/snapshots/',
+    'postgres-emptied-value-and-policy/src/',
+    'postgres-emptied-value-and-policy/migrations/snapshots/',
+  ].map((dir) => ({
+    path: `test/integration/test/release-candidate-projects/fixtures/8.0.0-rc.25/${dir}`,
+    why: 'the contracts 8.0.0-rc.25 wrote, kept as it wrote them: this release refuses them until the contract hash script renames their capabilities',
+  })),
+  {
+    path: 'test/e2e/framework/test/fixtures/release-candidate/',
+    why: 'the files 8.0.0-rc.25 stored, which a test shows are refused and rewritten by the contract hash script',
+  },
+  {
+    path: 'packages/3-targets/postgres/9-facade/test/fixtures/emitted-before-capabilities-by-version/',
+    why: 'a contract 8.0.0-rc.25 emitted, which a test shows is refused',
+  },
   {
     path: 'packages/2-mongo-family/7-runtime/test/fixtures/contract.json',
     why: 'a type test fixture: only its contract.d.ts is used',

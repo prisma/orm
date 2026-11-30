@@ -28,7 +28,7 @@ export type StorageHash =
 export type ExecutionHash =
   ExecutionHashBase<'df20266dec0224257db2aeffd21920d2d64611f95004001eb0c1b0224eaaf885'>;
 export type ProfileHash =
-  ProfileHashBase<'3ff7a2718da7c3b2b8dcf5e99d91d607b18f5d0774e12ae7715a8c3ff8e32246'>;
+  ProfileHashBase<'79d15bb0c4823f7cd389ebd5908da31801ee7e0bded9550941d83da5fc6a771c'>;
 
 export type CodecTypes = PgTypes & PgVectorTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -1322,22 +1322,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
+  readonly requiredCapabilities: {
+    readonly db: {
+      readonly checkConstraint: true;
+      readonly defaultInInsert: true;
       readonly distinctOn: true;
       readonly forKeyShare: true;
       readonly forNoKeyUpdate: true;
-      readonly jsonAgg: true;
-      readonly lateral: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly 'pgvector.cosine': true;
-      readonly returning: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly enums: true;
       readonly forShare: true;
       readonly forUpdate: true;
       readonly insertOnConflictSkip: true;

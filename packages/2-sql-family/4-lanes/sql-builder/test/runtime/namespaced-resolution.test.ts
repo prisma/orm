@@ -27,7 +27,7 @@ function table(columns: Record<string, typeof int4 | typeof text>) {
 // that exists in only one namespace, so resolution must discriminate by
 // namespace coordinate rather than fall back to a cross-namespace scan.
 const twoNamespaceContract = {
-  capabilities: {},
+  requiredCapabilities: {},
   target: 'postgres',
   storage: {
     storageHash: 'stub',

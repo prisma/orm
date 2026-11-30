@@ -24,6 +24,7 @@ import { postgresDataTypeSupport } from '../helpers/postgres-data-type-support';
 import {
   controlAdapter,
   createDriver,
+  createPrismaTables,
   createTestDatabase,
   emptySchema,
   familyInstance,
@@ -155,7 +156,7 @@ function buildContractFromPsl(psl: string): Contract<SqlStorage> {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
     },
   });
   const result = withSeedDiagnostics(
@@ -198,6 +199,7 @@ async function applyContract(
   policy: MigrationOperationPolicy = INIT_ADDITIVE_POLICY,
 ): Promise<void> {
   const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
+  await createPrismaTables(driver);
   const runner = postgresTargetDescriptor.createRunner(familyInstance);
   const planResult = planner.plan({
     contract,

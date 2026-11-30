@@ -8,8 +8,9 @@
 // - packages/9-public/removed-packages.json: a released package the repository no longer has, as
 //   { "package", "lastRelease", "reason" }. A removed package is always a break.
 // - examples/last-release-errors.json: an error in a last release's example app, as { "app",
-//   "file", "line", "code", "message", "kind", "lastRelease", "reason" }. The tag's files never
-//   change, so its line and message identify the error.
+//   "file", "line", "code", "message", "count", "kind", "lastRelease", "reason" }. The tag's files
+//   never change, so its line and message identify the error. `count` is there only when several
+//   errors share the line, code and message, which one record then covers together.
 // - packages/9-public/removed-error-codes.json: an error code in the last release's published
 //   code that is not in the build's, as { "code", "lastRelease", "replacedBy", "reason" }.
 //   `replacedBy` is the code that takes its place, or null when none does. A removed code is
@@ -60,6 +61,10 @@ const lineNumber = {
   test: (value) => Number.isInteger(value) && value >= 0,
   says: 'a whole number, 0 for an error with no location',
 };
+const twinCount = {
+  test: (value) => value === undefined || (Number.isInteger(value) && value >= 2),
+  says: 'absent, or the number of errors, 2 or more, that have this line, code and message',
+};
 const errorCode = {
   test: (value) => typeof value === 'string' && /^TS\d+$/.test(value),
   says: 'a code such as TS2322',
@@ -91,6 +96,7 @@ const FIELDS = {
     line: lineNumber,
     code: errorCode,
     message: nonEmpty,
+    count: twinCount,
     kind: oneOf(KINDS),
     lastRelease: version,
     reason,

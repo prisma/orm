@@ -11,7 +11,6 @@ import {
   createExecutionContext,
   createSqlExecutionStack,
   toRuntimeOptions,
-  warnOfCapabilitiesNotProvided,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { InternalError } from '@internal/utils/internal-error';
@@ -93,7 +92,7 @@ function connectionFailedError(url: string, cause: unknown) {
  * or does not answer within 20 seconds. Close the connection with `await using` or `close()`.
  *
  * The client infers its contract type from `contract` and validates it once, when the client is
- * created; connections reuse it.
+ * created; connections reuse it. Each connection has its own runtime, so the signature check and the warning for a connection capability the driver lacks (`CONTRACT.CAPABILITIES_NOT_PROVIDED`) come once per connection.
  *
  * @example
  * ```ts
@@ -128,7 +127,6 @@ export default function postgresServerless<
     contract,
     stack,
   });
-  warnOfCapabilitiesNotProvided(contract, stack, options);
   const { sql, raw, enums, nativeEnums, toSql } = buildPostgresStaticContext<TContract>(
     contract,
     context,

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "68e4d215b9d65e3dfdbc42e0cc77fc572a3c4814920c1cc7c4412db2e11dfd6c",
+  "profileHash": "06db4b2b131f47bd4457381c96495c1a09d5a037d248852f31e698d452c8c853",
   "roots": {
     "t": {
       "model": "T",
@@ -84,8 +84,8 @@
     },
     "storageHash": "b5c947ff219d931f9e91bbbfd44041504a45599f730f7038d14767273d06ff39"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "foreignKeys": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,

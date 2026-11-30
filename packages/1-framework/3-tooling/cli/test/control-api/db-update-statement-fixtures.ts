@@ -21,6 +21,7 @@ import {
   renameStatements,
   type StatementText,
 } from '../../src/control-api/statements/statement-text';
+import type { CliInvocation } from '../../src/utils/printed-command';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 export const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -182,6 +183,7 @@ export function update(options: {
     readonly reason: string;
   }) => void;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  readonly invocation?: CliInvocation;
   readonly migrations: TargetMigrationsCapability<
     'sql',
     'postgres',
@@ -189,7 +191,7 @@ export function update(options: {
   >;
 }) {
   return executeDbUpdate({
-    invocation: TEST_INVOCATION,
+    invocation: options.invocation ?? TEST_INVOCATION,
     driver,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: familyWithMarker(options.marker, {

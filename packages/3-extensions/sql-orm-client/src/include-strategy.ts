@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { ormError } from './orm-errors';
 import type { CollectionState, IncludeExpr } from './types';
@@ -13,10 +14,10 @@ const oneQueryIncludeCapabilities = [
 ] as const;
 
 function oneQueryIncludeCapabilitiesMissing(contract: Contract<SqlStorage>): readonly string[] {
-  const sql = contract.capabilities['sql'];
+  const database = contract.requiredCapabilities[DATABASE];
   return oneQueryIncludeCapabilities
-    .filter((capability) => sql?.[capability] !== true)
-    .map((capability) => `sql.${capability}`);
+    .filter((capability) => database?.[capability] !== true)
+    .map((capability) => `${DATABASE}.${capability}`);
 }
 
 export function selectIncludeStrategy(contract: Contract<SqlStorage>): IncludeStrategy {

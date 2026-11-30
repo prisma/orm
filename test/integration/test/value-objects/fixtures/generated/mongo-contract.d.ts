@@ -40,7 +40,7 @@ type ContractBase = {
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly profileHash: ProfileHash;
-  readonly capabilities: {};
+  readonly requiredCapabilities: {};
   readonly extensions: {};
   readonly meta: {};
   readonly roots: { readonly shop: { readonly model: 'Shop'; readonly namespace: NamespaceId } };

@@ -13,6 +13,7 @@ import {
   errorPlanOriginUnknown,
   errorRefSetEmptySentinel,
   errorRefSetHashNotInGraph,
+  errorSnapshotMissing,
   errorSpaceNotFound,
   mapRefResolutionError,
   type PathUnreachable,
@@ -488,5 +489,47 @@ describe('typed next actions on the CLI factories', () => {
 
     expect(error.fix).toBeDefined();
     expect(error.nextActions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('errorSnapshotMissing', () => {
+  const noConnection: CliInvocation = {
+    cwd: '/work',
+    configPath: undefined,
+    dbGiven: false,
+    configLacksConnection: true,
+  };
+
+  it('repeats --config in the migration ref set it advises', () => {
+    expect(
+      errorSnapshotMissing('production', {
+        invocation: { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false },
+      }).nextActions[0],
+    ).toEqual({
+      kind: 'run-command',
+      label: 'Create the ref "production"',
+      command: '{bin} migration ref set production <hash> --config app/prisma.config.ts',
+    });
+  });
+
+  it('names the database in the db update that advances the ref when db.connection in the config has no value', () => {
+    expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions[1]).toEqual(
+      {
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref production --db <url>',
+      },
+    );
+  });
+
+  it('names the database in the db update that populates an empty graph when db.connection in the config has no value', () => {
+    expect(
+      errorSnapshotMissing('a'.repeat(64), { viaRef: false, invocation: noConnection })
+        .nextActions[1],
+    ).toEqual({
+      kind: 'run-command',
+      label: 'Or populate the graph first',
+      command: '{bin} db update --db <url>',
+    });
   });
 });
