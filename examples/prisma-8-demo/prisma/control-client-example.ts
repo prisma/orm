@@ -17,14 +17,14 @@ try {
       typesModule: contractConfig.typesModule,
     },
   });
-  assert(emitted.ok, 'emit failed');
+  if (!emitted.ok) assert.fail(emitted.failure.summary);
   const { contractJson } = emitted.value;
 
   const rendered = await client.renderContractDts({
     contract: JSON.parse(contractJson),
     typesModule: contractConfig.typesModule,
   });
-  assert(rendered.ok, 'renderContractDts failed');
+  if (!rendered.ok) assert.fail(rendered.failure.summary);
 } finally {
   await client.close();
 }
