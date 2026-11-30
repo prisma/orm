@@ -63,7 +63,7 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
-import { CliStructuredError } from '../../utils/cli-errors';
+import type { CliStructuredError } from '../../utils/cli-errors';
 import { closeQuietly, maskConnectionUrl, readContractEnvelope } from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
@@ -128,14 +128,20 @@ const NO_DATABASE_STATE: DatabaseState = {
 /** The database's config; a role that may not read it is reported, not refused. */
 async function readDatabaseConfig(
   client: ControlClient,
+  connection: string | undefined,
 ): Promise<Result<DatabaseConfigRecord, CliStructuredError>> {
   try {
     return ok(await client.readDatabaseConfig());
   } catch (error) {
-    if (CliStructuredError.is(error) && error.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED') {
-      return notOk(error);
+    const reported = errorFromCaught(
+      error,
+      (message) => `Failed to read the database's config: ${message}`,
+      { connection },
+    );
+    if (reported.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED') {
+      return notOk(reported);
     }
-    throw error;
+    throw reported;
   }
 }
 
@@ -169,12 +175,13 @@ async function readDatabaseState(inputs: {
     for (const spaceId of inputs.spaceIds) {
       ledgersBySpace.set(spaceId, await client.readLedger(spaceId));
     }
+    const connection = typeof inputs.connection === 'string' ? inputs.connection : undefined;
     let config: Promise<Result<DatabaseConfigRecord, CliStructuredError>> | undefined;
     return ok({
       markersBySpace,
       ledgersBySpace,
       readConfig: () => {
-        config ??= readDatabaseConfig(client);
+        config ??= readDatabaseConfig(client, connection);
         return config;
       },
       close: () => closeQuietly(client),

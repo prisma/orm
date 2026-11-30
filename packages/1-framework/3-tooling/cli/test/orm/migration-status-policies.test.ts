@@ -5,6 +5,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
+  CONNECTION,
   driverConfig,
   fakeDatabase,
   HASH_HEAD,
@@ -126,6 +127,37 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     ]);
     expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
+  });
+
+  describe('a config read whose driver error quotes the connection string', () => {
+    const readFailed = () =>
+      errorDatabasePoliciesReadFailed({
+        why: `permission denied for table config on ${CONNECTION}`,
+        databaseConfigLocation: 'the table prisma.config',
+      });
+    const driverFailure = () => new Error(`connection to ${CONNECTION} was reset`);
+
+    it.each([
+      { error: 'the policies read failure', readConfigError: readFailed, json: false },
+      { error: 'the policies read failure', readConfigError: readFailed, json: true },
+      { error: 'any other driver error', readConfigError: driverFailure, json: false },
+      { error: 'any other driver error', readConfigError: driverFailure, json: true },
+    ])('leaves it out of $error (json: $json)', async ({ readConfigError, json }) => {
+      const run = await statusAgainst({
+        policies: undefined,
+        json,
+        readConfigError: readConfigError(),
+      });
+
+      const output = run.stdout + run.stderr + JSON.stringify(run.presented ?? null);
+      expect({
+        configReads: run.configReads,
+        quotesConnection: output.includes(CONNECTION),
+      }).toEqual({
+        configReads: 1,
+        quotesConnection: false,
+      });
+    });
   });
 
   it('does not read the database config when nothing needs the policies, so a role that may not read it runs plain status', async () => {

@@ -17,7 +17,7 @@ import {
 export const HASH_HEAD = `c0ffee${'0'.repeat(58)}`;
 export const HASH_BASE = `beef${'1'.repeat(60)}`;
 export const HASH_UNKNOWN = `dead${'2'.repeat(60)}`;
-const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
+export const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 interface FakeDatabaseScript {
   readonly markers?: ReadonlyMap<
