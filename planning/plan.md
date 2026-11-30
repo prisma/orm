@@ -22,10 +22,10 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Upgrade path from Prisma 7 | 7 of 7 (100%) | `██████████` | 0 | 0 |
 | Editor and tools | 3 of 6 (50%) | `█████░░░░░` | 1 | 2 |
 | Query features | 10 of 11 (91%) | `█████████░` | 1 | 0 |
-| Docs and the new user's first hour | 5 of 7 (71%) | `███████░░░` | 2 | 0 |
+| Docs and the new user's first hour | 6 of 7 (86%) | `████████░░` | 1 | 0 |
 | Work found along the way | 5 of 10 (50%) | `█████░░░░░` | 1 | 4 |
 | Compatibility policy | 2 of 8 (25%) | `██░░░░░░░░` | 6 | 0 |
-| **All streams** | **40 of 57 (70%)** | `███████░░░` | **11** | **6** |
+| **All streams** | **41 of 57 (72%)** | `███████░░░` | **10** | **6** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -102,7 +102,7 @@ Everything here is additive, so nothing here can block a breaking change.
 
 ## Stream 5: Docs and the new user's first hour
 
-**GA readiness:** 5 of 7 Must projects done (71%). 2 in progress, 0 not started.
+**GA readiness:** 6 of 7 Must projects done (86%). 1 in progress, 0 not started.
 
 Test: the getting-started eval passes, in few steps and with no workarounds.
 
@@ -110,7 +110,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | ✅ 2/2 | Docs and the shipped skill stop naming `prisma-composer` | Must, urgent | Will | Done 2026-10-08 |  |
 | 2 | ✅ 3/3 | Correct the query reference in the shipped skill, which promises features that do not exist | Must, urgent | Will | Done 2026-11-18. Back-references merged 2026-11-13. The skill fix merged 2026-11-18: data transforms match the code, the skill names only published packages, and the self-join example is fixed. TML-3346, TML-3440 and TML-3365 are Done |  |
-| 3 | 🔄 7/11 | Docs gaps found by the eval: 11 items, 5 high | Must | Will | As of 2026-11-30 (actaeon-80). prisma/web#8671 (Composer 0.36) closed: main already covers it. The 4 Composer gaps are written in draft prisma/web#8965: a runnable HTTP API example with a `postgres()` database and GET and POST routes, how migrations are applied (`prisma dev` and a deploy apply `migrations/`; `rawPostgres()` gets none), a new API reference with the full signatures of `compute()`, `postgres()`, `rawPostgres()` and `dataContract()`, and a landing page that links all 14 subpages; plus a `prisma deploy list` section. Fact-checked twice against Composer `v0.40.0` and four reader rounds. Held back, not worked around: changing the schema after the first migration, which fails in Composer 0.40.0 because `prisma dev` never moves the ORM's `db` ref and a running `dev` does not pick up a new migration. Five Composer defects are written up for prisma/composer (not filed yet: the session's permission check stopped it) | Merge prisma/web#8965; file the five Composer defects; restore the held schema-change passage when a Composer release fixes the `db` ref |
+| 3 | ✅ 11/11 | Docs gaps found by the eval: 11 items, 5 high | Must | Will | Done 2026-11-30 (actaeon-80). prisma/web#8671 (Composer 0.36) closed: main already covered it. prisma/web#8965 merged 2026-11-30 with the last 4 gaps: a runnable HTTP API example with a `postgres()` database and GET and POST routes, how migrations are applied (`prisma dev` and a deploy apply `migrations/`; `rawPostgres()` gets none), a new API reference with the full signatures of `compute()`, `postgres()`, `rawPostgres()` and `dataContract()`, a landing page that links all 14 subpages, and a `prisma deploy list` section. Held back, not worked around: changing the schema after the first migration, which fails in Composer 0.40.0. Five Composer defects found; the write-ups and the held passage are in `docs/orm-docs-audit/composer-defects.md` and `composer-held-schema-change.md` on prisma/web branch `docs/orm8-docs-audit-design`. Not filed in prisma/composer yet | File the five Composer defects; restore the held passage when a Composer release moves the `db` ref |
 | 4 | ✅ 2/2 | ORM scenario for the eval: decide the project, then build it | Must | Will | Done 2026-11-10. The scenario is the docs' own ORM quickstart pages, run every night with no deploy: MongoDB since 2026-09-28 and PostgreSQL since 2026-11-10. Both passed in the nightly of 2026-11-25, as did the Composer script and 3 of 3 agent attempts. SQLite, MySQL and MariaDB have no Prisma 8 quickstart page, so they have no script; they are Early Access at 8.0 | |
 | 5 | ✅ | Docs restructure, then remove the workarounds for fixed tool defects | Must | Will | Done 2026-11-28 against the releases of that day (ORM rc.25, CLI rc.36, Composer 0.40.0): no checked docs passage still works around a defect whose fix is released (the done-when, Will 2026-11-26). Merged: prisma/web#8896, #8946, #8958 (the rest of the audit inventory) and #8960 (the Composer and Compute rewrite for 0.40). Each later release's docs update removes what that release fixes. The inventory is `docs/orm-docs-audit/workarounds-inventory.md` on the branch of the draft prisma/web#8243; its defects still open are row 10 | |
 | 6 | ✅ | Document that cursor pagination starts after the cursor row | Aim | Will | Done 2026-11-18, in the route-by-route upgrade guide | |
