@@ -157,6 +157,11 @@ describe('updateAll with a callback, edge cases', () => {
       .updateAll(() => ({ priority: 1 }));
   });
 
+  test('refuses a field comparison as a value', () => {
+    // @ts-expect-error a comparison is a condition, not a value of views
+    matching.updateAll((p) => ({ views: p.views.gt(100) }));
+  });
+
   test('refuses one explicit type argument', () => {
     // @ts-expect-error updateAll takes two type arguments
     matching.updateAll<{ title: string }>(() => ({ title: 'x' }));
