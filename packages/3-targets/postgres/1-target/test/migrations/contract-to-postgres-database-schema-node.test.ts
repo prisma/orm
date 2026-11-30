@@ -527,3 +527,68 @@ describe('contractToPostgresDatabaseSchemaNode — native_enum projection', () =
     expect(ns?.children().every((child) => !child.id.startsWith('native_enum:'))).toBe(true);
   });
 });
+
+describe('contractToPostgresDatabaseSchemaNode — check dependencies', () => {
+  function contractWithChecks(checks: Readonly<Record<string, string>>): PostgresContract {
+    const schema = new PostgresSchema({
+      id: SCHEMA_NAME,
+      entries: {
+        table: {
+          [TABLE_NAME]: new StorageTable({
+            columns: {
+              id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              score: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+              user_id: { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false },
+            },
+            primaryKey: { columns: ['id'] },
+            foreignKeys: [],
+            uniques: [],
+            indexes: [],
+            checks: Object.entries(checks).map(([name, expression]) => ({
+              naming: { kind: 'exact' as const, name },
+              expression,
+            })),
+          }),
+        },
+      },
+    });
+    return {
+      target: 'postgres',
+      targetFamily: 'sql',
+      profileHash: profileHash('check-dependencies-test'),
+      storage: new SqlStorage({
+        storageHash: coreHash('check-dependencies-test'),
+        namespaces: { [SCHEMA_NAME]: schema },
+      }),
+      roots: {},
+      domain: applicationDomainOf({ models: {} }),
+      requiredCapabilities: {},
+      extensions: {},
+      meta: {},
+    };
+  }
+
+  const columnRef = (column: string) => [
+    { nodeKind: 'postgres-database', id: 'database' },
+    { nodeKind: 'postgres-namespace', id: 'public' },
+    { nodeKind: 'postgres-table', id: TABLE_NAME },
+    { nodeKind: 'sql-column', id: `column:${column}` },
+  ];
+
+  it('depends on the columns its SQL names, in the form introspection records them', () => {
+    const root = contractToPostgresDatabaseSchemaNode(
+      contractWithChecks({ profiles_score_check: '"score" > 0 AND user_id <> id' }),
+      projectionOptions,
+    );
+    const check = root.namespaces[SCHEMA_NAME]?.tables[TABLE_NAME]?.checks?.[0];
+    expect(check?.dependsOn).toEqual([columnRef('id'), columnRef('score'), columnRef('user_id')]);
+  });
+
+  it('depends on no column when its SQL names none', () => {
+    const root = contractToPostgresDatabaseSchemaNode(
+      contractWithChecks({ profiles_true_check: 'true' }),
+      projectionOptions,
+    );
+    expect(root.namespaces[SCHEMA_NAME]?.tables[TABLE_NAME]?.checks?.[0]?.dependsOn).toEqual([]);
+  });
+});

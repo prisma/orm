@@ -6,6 +6,7 @@ import { namingOf } from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,
   RelationalSchemaNodeKind,
+  SqlCheckConstraintIR,
   SqlForeignKeyIR,
   SqlIndexIR,
   SqlUniqueIR,
@@ -27,6 +28,7 @@ import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-no
 import { PostgresRoleSchemaNode } from '../schema-ir/postgres-role-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
+import { sqlMentionsColumn } from './column-mentions';
 import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 
 /** The database root's fixed sentinel id (`PostgresDatabaseSchemaNode#id`). */
@@ -253,6 +255,22 @@ export function contractToPostgresDatabaseSchemaNode(
             : { ...base, columns: i.columns ?? [] },
         );
       });
+      // A contract keeps only a check's predicate, so its columns are the ones that SQL names:
+      // introspection records the same set from `conkey`.
+      const checks = sqlTable.checks?.map(
+        (check) =>
+          new SqlCheckConstraintIR({
+            naming: namingOf(check.name, check.prefix),
+            expression: check.expression,
+            dependsOn: columnDependsOn(
+              ddlSchema,
+              tableName,
+              Object.keys(sqlTable.columns).filter((column) =>
+                sqlMentionsColumn(check.expression, column),
+              ),
+            ),
+          }),
+      );
       const primaryKey =
         sqlTable.primaryKey !== undefined
           ? new PrimaryKey({
@@ -272,7 +290,7 @@ export function contractToPostgresDatabaseSchemaNode(
           indexes,
           ...ifDefined('primaryKey', primaryKey),
           ...ifDefined('annotations', sqlTable.annotations),
-          ...ifDefined('checks', sqlTable.checks),
+          ...ifDefined('checks', checks),
           policies: policiesByTable.get(tableName) ?? [],
           // Marker-driven, never derived from the policy set: the `rls` entry
           // is the single authored source of enablement.

@@ -11,9 +11,10 @@ export interface SqlCheckConstraintIRInput {
   /** Opaque SQL: the predicate body, without the surrounding `CHECK (…)`. */
   readonly expression: string;
   /**
-   * The check's own column nodes, as root-anchored chains. The derivation
-   * stamps chains to every column of its table — a deterministic
-   * over-approximation, since the opaque predicate is never parsed — so a
+   * The check's own column nodes, as root-anchored chains. The family
+   * derivation stamps chains to every column of its table — a deterministic
+   * over-approximation, since the opaque predicate is never parsed; the
+   * PostgreSQL tree records the columns the predicate names instead — so a
    * check is dropped before the columns it constrains (Postgres drops the
    * constraint along with a covered column, which would strand the
    * constraint's own drop). Never compared by `isEqualTo`.

@@ -587,12 +587,14 @@ export interface SchemaColumnDrop {
 }
 
 /**
- * How a column's drop reaches the objects of its table. An object that lists its columns goes with
- * the column when it lists it. A check, or an index with an expression or a predicate, is opaque
- * SQL whose recorded dependencies are not exact: a contract does not record which columns a check
- * names, and an expression index is recorded as depending on every column of its table. Such an
- * object goes with the column when its SQL names it, and the column drop drops it explicitly
- * first, since Postgres keeps it when the name in its text is not a use of the column.
+ * How a column's drop reaches the objects of its table, read the same way whether the schema was
+ * built from a contract or introspected, so `migration plan` and `db update` drop the same objects.
+ * An object that lists its columns goes with the column when it lists it. A check goes with it when
+ * its SQL names the column or its recorded columns include it: introspection records `conkey`, and
+ * a contract, which keeps only the predicate, records the columns its SQL names. An index with an
+ * expression or a predicate goes with it when its SQL names it, since both sides record such an
+ * index as depending on every column of its table. The column drop drops these opaque objects
+ * explicitly first, since Postgres keeps one when the name in its text is not a use of the column.
  */
 function columnDropReach(dropped: SchemaColumnDrop) {
   const { schemaName, table: tableName, column } = dropped;

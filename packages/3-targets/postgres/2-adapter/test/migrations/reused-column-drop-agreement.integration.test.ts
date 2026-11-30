@@ -1,0 +1,175 @@
+import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  APP_SPACE_ID,
+  type MigrationOperationPolicy,
+  planOriginOf,
+} from '@internal/framework-components/control';
+import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import { postgresCreateNamespace } from '@internal/target-postgres/types';
+import { applicationDomainOf } from '@repo/test-utils';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  controlAdapter,
+  createDriver,
+  createTestDatabase,
+  familyInstance,
+  frameworkComponents,
+  type PostgresControlDriver,
+  postgresTargetDescriptor,
+  resetDatabase,
+  testTimeout,
+} from './fixtures/runner-fixtures';
+
+const ALL_CLASSES: MigrationOperationPolicy = {
+  allowedOperationClasses: ['additive', 'widening', 'destructive'],
+};
+
+const exact = (name: string) => ({ kind: 'exact' as const, name });
+const indexOn = (name: string, expression: string) => ({
+  expression,
+  naming: exact(name),
+  where: undefined,
+  unique: false,
+  type: undefined,
+  options: undefined,
+});
+
+/**
+ * `users (id, n)` with a check and an expression index on each column, written as Postgres reprints
+ * them so the introspected schema equals the one built from the contract. `field` is the field
+ * stored in `n`.
+ */
+function contractOf(seed: string, field: string): Contract<SqlStorage> {
+  const int4 = { dataType: 'pg/int4', codecId: 'pg/int4@1' };
+  return {
+    target: 'postgres',
+    targetFamily: 'sql',
+    profileHash: profileHash(seed),
+    storage: new SqlStorage({
+      storageHash: coreHash(seed),
+      namespaces: {
+        public: postgresCreateNamespace({
+          id: 'public',
+          entries: {
+            table: {
+              users: new StorageTable({
+                columns: { id: { ...int4, nullable: false }, n: { ...int4, nullable: true } },
+                primaryKey: { columns: ['id'] },
+                uniques: [],
+                indexes: [
+                  indexOn('users_n_expr_idx', '(n + 1)'),
+                  indexOn('users_id_expr_idx', '(id + 1)'),
+                ],
+                foreignKeys: [],
+                checks: [
+                  { naming: exact('users_n_check'), expression: '(n > 0)' },
+                  { naming: exact('users_id_check'), expression: '(id > 0)' },
+                ],
+              }),
+            },
+          },
+        }),
+      },
+    }),
+    roots: {},
+    domain: applicationDomainOf({
+      namespaceId: 'public',
+      models: {
+        User: {
+          fields: {
+            id: { nullable: false, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
+            [field]: { nullable: true, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
+          },
+          relations: {},
+          storage: {
+            table: 'users',
+            namespaceId: 'public',
+            fields: { id: { column: 'id' }, [field]: { column: 'n' } },
+          },
+        },
+      },
+    }),
+    requiredCapabilities: {},
+    extensions: {},
+    meta: {},
+  };
+}
+
+describe('a reused column drop planned from the contract and from the database', {
+  concurrent: false,
+}, () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  let driver: PostgresControlDriver | undefined;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+  }, testTimeout);
+
+  afterAll(async () => {
+    await database?.close();
+  }, testTimeout);
+
+  beforeEach(async () => {
+    driver = await createDriver(database.connectionString);
+    await resetDatabase(driver);
+  }, testTimeout);
+
+  afterEach(async () => {
+    await driver?.close();
+    driver = undefined;
+  }, testTimeout);
+
+  it('drops and adds back the same checks and expression indexes, as `migration plan` and `db update` must', {
+    timeout: testTimeout,
+  }, async () => {
+    const origin = contractOf('reused-column-origin', 'nick');
+    const destination = contractOf('reused-column-destination', 'alias');
+    await driver!.query(
+      `CREATE TABLE public.users (
+         id int4 PRIMARY KEY,
+         n int4,
+         CONSTRAINT users_n_check CHECK (n > 0),
+         CONSTRAINT users_id_check CHECK (id > 0)
+       )`,
+    );
+    await driver!.query('CREATE INDEX users_n_expr_idx ON public.users ((n + 1))');
+    await driver!.query('CREATE INDEX users_id_expr_idx ON public.users ((id + 1))');
+
+    const labelsPlannedFrom = async (schema: SqlSchemaIRNode) => {
+      const planned = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
+        contract: destination,
+        schema,
+        policy: ALL_CLASSES,
+        fromContract: origin,
+        origin: planOriginOf(origin),
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts));
+      return (await Promise.all(planned.plan.operations)).map((op) => op.label);
+    };
+
+    const fromContract = await labelsPlannedFrom(
+      postgresTargetDescriptor.migrations.contractToSchema(
+        origin,
+        frameworkComponents,
+      ) as SqlSchemaIRNode,
+    );
+    const fromDatabase = await labelsPlannedFrom(
+      (await familyInstance.introspect({ driver: driver! })) as SqlSchemaIRNode,
+    );
+
+    expect(fromContract).toEqual([
+      'Drop check constraint "users_n_check" on "users"',
+      'Drop index "users_n_expr_idx"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Add check constraint "users_n_check" on "users"',
+      'Create index "users_n_expr_idx" on "users"',
+    ]);
+    expect(fromDatabase).toEqual(fromContract);
+  });
+});
