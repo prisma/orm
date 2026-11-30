@@ -285,7 +285,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "677a8dbfad04ae5c",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts",
@@ -294,7 +294,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0cc8023cfba7fd95",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts",
@@ -447,7 +447,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "677a8dbfad04ae5c",
-    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract."
+    "reason": "An extension declares no capabilities: an extension descriptor or pack ref that declares `capabilities` no longer type-checks, and emit no longer adds an extension’s capabilities to the contract. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -456,7 +456,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "0cc8023cfba7fd95",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too."
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   },
   {
     "path": "./contract-ts/contract-builder",
