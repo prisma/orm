@@ -37,6 +37,7 @@ const plan: PlannedQuestions = {
 async function questionsOf(statements: readonly { verb: 'rename'; text: string }[] = []) {
   const asked: PlanQuestion[] = [];
   await askPlanQuestions({
+    invocation: undefined,
     plan,
     askAccess: false,
     canConvert: false,
@@ -73,6 +74,7 @@ describe('a question about an enum value', () => {
   it('asks once about a value that several columns and paths inside JSON lose, and names every operation', async () => {
     const asked: PlanQuestion[] = [];
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [
           {
@@ -132,6 +134,7 @@ describe('a question about an enum value', () => {
     });
     const asked: PlanQuestion[] = [];
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [
           {
@@ -201,6 +204,7 @@ describe('a question about an enum value', () => {
     const member = (name: string) => ({ ...archived, member: name });
     const asked: PlanQuestion[] = [];
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [
           { operationIndex: 0, label: 'Remove value "archived"', loss: 'drop', subject: archived },
@@ -266,6 +270,7 @@ describe('a question about an enum value', () => {
     const asked: PlanQuestion[] = [];
 
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [{ operationIndex: 0, label: 'Change values', loss: 'drop', subject }],
         accessChanges: [],

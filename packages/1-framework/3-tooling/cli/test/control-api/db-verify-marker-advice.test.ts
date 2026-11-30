@@ -1,0 +1,88 @@
+import { blindCast } from '@internal/utils/casts';
+import { ok } from '@internal/utils/result';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { ExecuteDbVerifyOptions } from '../../src/control-api/operations/db-verify';
+
+const MARKER = 'a'.repeat(64);
+const EXPECTED = 'b'.repeat(64);
+
+vi.mock('../../src/control-api/operations/contract-space-aggregate-loader', () => ({
+  buildContractSpaceAggregate: async () => ok({ app: { spaceId: 'app' }, extensions: [] }),
+}));
+
+vi.mock('@internal/migration-tools/aggregate', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  verifyMigration: () =>
+    ok({
+      markerCheck: {
+        perSpace: new Map([
+          ['app', { kind: 'hashMismatch', markerHash: MARKER, expected: EXPECTED }],
+        ]),
+        orphanMarkers: [],
+      },
+      schemaCheck: { perSpace: new Map(), unclaimed: [] },
+    }),
+}));
+
+function verifyOptions(
+  invocation: ExecuteDbVerifyOptions<'sql', 'postgres'>['invocation'],
+): ExecuteDbVerifyOptions<'sql', 'postgres'> {
+  return blindCast<
+    ExecuteDbVerifyOptions<'sql', 'postgres'>,
+    'the mocked verifier reads only the marker rows'
+  >({
+    driver: {},
+    familyInstance: { readAllMarkers: async () => new Map() },
+    contract: {},
+    migrationsDir: 'migrations',
+    targetId: 'postgres',
+    extensions: [],
+    frameworkComponents: [],
+    mode: 'lenient',
+    skipSchema: true,
+    skipMarker: false,
+    invocation,
+  });
+}
+
+describe('executeDbVerify marker advice', () => {
+  afterAll(() => {
+    vi.doUnmock('../../src/control-api/operations/contract-space-aggregate-loader');
+    vi.doUnmock('@internal/migration-tools/aggregate');
+    vi.resetModules();
+  });
+
+  it.each([
+    {
+      case: 'db.connection in the config has no value',
+      invocation: {
+        cwd: '/work',
+        configPath: undefined,
+        dbGiven: false,
+        configLacksConnection: true,
+      },
+      update: '{bin} db update --db <url>',
+    },
+    {
+      case: 'db.connection in the config has a value and the run was not given --db',
+      invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
+      update: '{bin} db update',
+    },
+  ])(
+    'advises $update for an application marker off its contract when $case',
+    async ({ invocation, update }) => {
+      vi.resetModules();
+      const { executeDbVerify } = await import('../../src/control-api/operations/db-verify');
+      const result = await executeDbVerify(verifyOptions(invocation));
+
+      expect(result).toMatchObject({
+        ok: true,
+        value: {
+          markerDrift: {
+            fix: `Run \`${update}\` to advance the marker, or roll the database back to the recorded hash.`,
+          },
+        },
+      });
+    },
+  );
+});

@@ -683,7 +683,12 @@ describe('db init', () => {
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.dbInit).toHaveBeenCalledWith(
       expect.objectContaining({
-        invocation: { cwd: projectDir, configPath: undefined, dbGiven: false },
+        invocation: {
+          cwd: projectDir,
+          configPath: undefined,
+          dbGiven: false,
+          configLacksConnection: false,
+        },
       }),
     );
   });

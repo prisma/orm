@@ -3,7 +3,7 @@ import { ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import {
   askPlanQuestions,
-  ORIGIN_SNAPSHOT_RECOVERY,
+  originSnapshotRecovery,
   type PlannedDataLoss,
   type PlannedQuestions,
   type PlannedSubject,
@@ -47,6 +47,7 @@ function run(replanned: PlannedQuestions, typed: readonly (readonly string[])[])
   return {
     asked,
     result: askPlanQuestions({
+      invocation: undefined,
       plan: planWith(dropRatio),
       askAccess: false,
       canConvert: true,
@@ -107,6 +108,7 @@ describe('questions about storage when the origin contract is unknown', () => {
       loss: 'drop' as const,
     });
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [storage('Legacy', 0), storage('Profile', 1)],
         accessChanges: [],
@@ -128,20 +130,32 @@ describe('questions about storage when the origin contract is unknown', () => {
     });
 
     expect(asked).toEqual([
-      `Drop table Legacy would lose the data in "Legacy", named by its storage name because the origin contract is unknown; --delete loses that data.\n${ORIGIN_SNAPSHOT_RECOVERY}`,
+      `Drop table Legacy would lose the data in "Legacy", named by its storage name because the origin contract is unknown; --delete loses that data.\n${originSnapshotRecovery(undefined)}`,
       'Drop table Profile would lose the data in "Profile", named by its storage name because the origin contract is unknown; --delete loses that data.',
     ]);
-    expect(ORIGIN_SNAPSHOT_RECOVERY.split('\n').map((line) => line.slice(0, 2))).toEqual([
-      'If',
-      '1.',
-      '2.',
-      '3.',
-    ]);
-    expect(ORIGIN_SNAPSHOT_RECOVERY).toContain('--dry-run');
-    expect(ORIGIN_SNAPSHOT_RECOVERY).toContain('`prisma db update --advance-ref db --dry-run`');
-    expect(ORIGIN_SNAPSHOT_RECOVERY).toContain(
-      'with the same `--db` as this command if it has one',
+    expect(
+      originSnapshotRecovery(undefined)
+        .split('\n')
+        .map((line) => line.slice(0, 2)),
+    ).toEqual(['If', '1.', '2.', '3.']);
+    expect(originSnapshotRecovery(undefined)).toContain('--dry-run');
+    expect(originSnapshotRecovery(undefined)).toContain(
+      '`prisma db update --advance-ref db --dry-run`',
     );
+    expect(originSnapshotRecovery(undefined)).toContain(
+      '2. Replace any `<url>` with the URL of the database, run',
+    );
+  });
+
+  it('names the database in the recovery commands when db.connection in the config has no value', () => {
+    expect(
+      originSnapshotRecovery({
+        cwd: '/work',
+        configPath: undefined,
+        dbGiven: false,
+        configLacksConnection: true,
+      }),
+    ).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
   });
 });
 
@@ -163,6 +177,7 @@ describe('questions about access', () => {
     const subjects: string[] = [];
 
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [
           {
@@ -207,6 +222,7 @@ describe('questions about access', () => {
     const user = { kind: 'model', namespaceId: asNamespaceId('app'), model: 'T' } as const;
     const asked: string[] = [];
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [],
         accessChanges: [
@@ -271,6 +287,7 @@ describe('allow statements given as pre-answers', () => {
   const ask = (preAnswers: readonly { verb: 'allow'; text: string }[]) => {
     const asked: string[] = [];
     const result = askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: true,
       canConvert: false,
@@ -328,6 +345,7 @@ describe('an access change consented before a typed rename', () => {
     const policyDrop = { label: 'Drop RLS policy "readers" on "T"', subject: t, widens: false };
     let rounds = 0;
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [{ ...dropRatio, operationIndex: 0, subject: ratio, loss: 'drop' }],
         accessChanges: [{ ...policyDrop, operationIndex: 1 }],
@@ -383,6 +401,7 @@ describe('a convert typed at the prompt', () => {
   function ask(replanned: PlannedQuestions) {
     const replans: (readonly unknown[])[] = [];
     const result = askPlanQuestions({
+      invocation: undefined,
       plan: planWith(typed),
       askAccess: false,
       canConvert: true,
@@ -425,6 +444,7 @@ describe('a convert typed at the prompt', () => {
 describe('a delete that answers a type change', () => {
   it('is recorded as answering a type change', async () => {
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: planWith(convertRatio),
       askAccess: false,
       canConvert: false,
@@ -448,6 +468,7 @@ describe('consentAll', () => {
   it('asks nothing, and tells the answerer which subjects it answered without asking', async () => {
     const calls: unknown[][] = [];
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: planWith(dropRatio),
       askAccess: true,
       canConvert: false,

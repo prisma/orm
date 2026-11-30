@@ -27,6 +27,7 @@ import {
 } from '../../utils/cli-errors';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { contractPathFor, displayPath } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 
@@ -315,6 +316,8 @@ export function schemaDriftNextActions(inputs: {
   readonly issues: readonly SchemaDiffIssue[];
   readonly recovery: SchemaDriftRecovery;
   readonly databaseRefused: boolean;
+  /** The command line whose `--config` and `--db` the `db update` it advises repeats. */
+  readonly invocation: CliInvocation | undefined;
 }): readonly NextAction[] {
   const { verb, contractRef, recovery } = inputs;
   if (inputs.databaseRefused) return [];
@@ -339,7 +342,11 @@ export function schemaDriftNextActions(inputs: {
       ? [
           runCommandAction(
             `Change the database to match the contract, then ${verb} again`,
-            contractRef === undefined ? '{bin} db update' : `{bin} db update --to "${contractRef}"`,
+            cliCommand(
+              inputs.invocation,
+              'db update',
+              contractRef === undefined ? [] : ['--to', `"${contractRef}"`],
+            ),
           ),
         ]
       : [

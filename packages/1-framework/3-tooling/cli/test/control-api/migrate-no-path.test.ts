@@ -405,6 +405,9 @@ describe('executeMigrate with no path to the target', () => {
             'Plan the missing edge with `{bin} migration plan --from @empty`. The database has no marker',
           ),
         }),
+        expect.objectContaining({
+          label: expect.stringContaining('record it with `{bin} db sign --db <url>`, then plan'),
+        }),
       ]),
       meta: { kind: 'neverPlanned', spaceId: 'app', targetHash: ELSEWHERE },
     });
@@ -471,7 +474,6 @@ describe('executeMigrate with no path to the target', () => {
     const graph = reconstructGraph([
       {
         dirName: '20260101T0000_initial',
-        dirPath: '/project/migrations/app/20260101T0000_initial',
         metadata: {
           migrationHash: 'sha256:initial',
           from: EMPTY_CONTRACT_HASH,
