@@ -129,7 +129,22 @@ export function validateRecords(recordFile, value, label) {
         throw new RecordsError(`${where}: ${key} must be ${field.says}. ${shape}`);
     }
   });
+  if (recordFile === 'breaks') refuseTwins(value, label);
   return value;
+}
+
+function refuseTwins(records, label) {
+  const first = new Map();
+  records.forEach((record, index) => {
+    const key = [record.path, record.export, record.test, record.fingerprint].join('\0');
+    const earlier = first.get(key);
+    if (earlier !== undefined) {
+      throw new RecordsError(
+        `${label}: record ${index + 1} records the same break as record ${earlier + 1}: write one record whose reason names every cause.`,
+      );
+    }
+    first.set(key, index);
+  });
 }
 
 export function readRecords(file, recordFile, label = file) {

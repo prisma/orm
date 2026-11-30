@@ -79,6 +79,20 @@ describe('the reason of a record', () => {
   });
 });
 
+describe('a break recorded twice', () => {
+  it('is rejected: one record, whose reason names every cause, covers each break', () => {
+    throws(
+      () =>
+        validateRecords('breaks', [breakRecord, { ...breakRecord, reason: 'Another cause.' }], 'f'),
+      (error) =>
+        error instanceof RecordsError &&
+        /record 2 records the same break as record 1: write one record whose reason names every cause/.test(
+          error.message,
+        ),
+    );
+  });
+});
+
 describe('byLastRelease', () => {
   it('keeps records of the last release, lists earlier ones as removable, and fails later ones', () => {
     const at = (lastRelease) => ({ ...breakRecord, lastRelease });

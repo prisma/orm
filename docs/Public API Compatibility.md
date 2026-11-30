@@ -211,7 +211,7 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 
 1. Run `pnpm build` and `pnpm api:update`, so that the fingerprint in the printed record is taken from the lists you will commit.
 2. Copy the record the job prints under the break (`to record it: …`) into the package's `api-breaks.json`, which is a JSON array beside its `api.txt`.
-3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`.
+3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`. When two changes break the same export, as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break.
 4. Name the package in your description's `## API changes` section. The `API changes named` job treats a changed record as an API change.
 
 ```json
