@@ -21,6 +21,7 @@
 (not exported) interface FullTextIndexOptionsOf<Groups, Language extends FullTextSearchLanguage> extends IndexOptionsFunction
 (not exported) interface PostgresExecutionOptions extends SqlExecutionOptions<PostgresTargetId>
 (not exported) interface PostgresExecutionOptions, readonly optional property cursor?: PostgresCursorOptions
+(not exported) interface PostgresExecutionOptions, readonly optional property prepare?: 'client' | 'database' | undefined
 (not exported) interface PostgresExecutionOptions, readonly optional property transactionOptions?: PostgresTransactionOptions | undefined
 (not exported) interface PostgresLifecycleMembers
 (not exported) interface PostgresLifecycleMembers, required method [Symbol.asyncDispose](): Promise<void>

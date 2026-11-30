@@ -42,6 +42,10 @@ export interface PostgresCursorOptions {
  */
 export interface PostgresExecutionOptions extends SqlExecutionOptions<PostgresTargetId> {
   readonly cursor?: PostgresCursorOptions;
+  /**
+   * Where statements from `prepare()` are prepared. `'database'` (the default) hands the driver a prepared-statement handle, so a driver that supports it prepares the statement once on each connection and reuses it there. `'client'` keeps the pre-lowered statement but sends it without a handle, so the driver runs it as an unnamed statement; use it behind poolers that do not support database-level prepared statements.
+   */
+  readonly prepare?: 'client' | 'database' | undefined;
   readonly transactionOptions?: PostgresTransactionOptions | undefined;
 }
 

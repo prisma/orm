@@ -142,6 +142,7 @@ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
     mode,
     log,
     closeRefusal,
+    prepare,
   } = options;
   const target = blindCast<
     TargetListDecoderContribution,
@@ -156,6 +157,7 @@ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
       ...ifDefined('middleware', middleware),
       ...ifDefined('mode', mode),
       ...ifDefined('log', log),
+      ...ifDefined('prepare', prepare),
       closeRefusal,
     },
     target.listDecoder?.() ?? sqlNativeArrayListDecoder,

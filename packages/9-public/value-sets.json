@@ -680,6 +680,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "RuntimeOptions.prepare",
+      "status": "input",
+      "reason": "An option users pass when they create a runtime to choose where statements are prepared; only the runtime reads it, so adding a value never breaks them, and a catch-all member would remove their spelling check."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "SharedStorage.kind",
       "status": "closed",
       "reason": "Complete by its nature: storage that cannot be renamed whole is shared because objects stored in it move elsewhere or objects from elsewhere move into its name, and those are the two directions."
@@ -1073,6 +1079,12 @@
       "type": "PostgresBinding",
       "status": "input",
       "reason": "Built from what users pass to the client (a client, a pool or a URL) and read only by the driver; adding a value never breaks them, and a catch-all member would remove their spelling check."
+    },
+    {
+      "package": "@prisma/orm-postgres",
+      "type": "PostgresExecutionOptions.prepare",
+      "status": "input",
+      "reason": "An option users pass to postgres() to choose where statements are prepared; only the runtime reads it, so adding a value never breaks them, and a catch-all member would remove their spelling check."
     },
     {
       "package": "@prisma/orm-target-mongo",
