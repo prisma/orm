@@ -439,5 +439,14 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1584b5498adfa492",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+  },
+  {
+    "path": "./target/pack",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c89107c2bc96b636",
+    "reason": "An index type's options validator is now typed as a Standard Schema (`StandardSchemaV1` from `@standard-schema/spec`) of the options an author writes, so Prisma can check a validator built by another copy of arktype. A registration written with arktype's `type(...)` still compiles, including one with a morph, a default or `.pipe`, whose options are now typed as its input; code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead."
   }
 ]

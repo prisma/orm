@@ -11,24 +11,25 @@ const describe = (name, error) =>
   `${name}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
 
 if (isMainThread) {
-  const job = JSON.parse(process.argv[2]);
-  const thread = new Worker(new URL(import.meta.url), {
-    workerData: job,
-    resourceLimits: { maxOldGenerationSizeMb: HEAP_MB, stackSizeMb: STACK_MB },
+  process.once('message', (job) => {
+    const thread = new Worker(new URL(import.meta.url), {
+      workerData: job,
+      resourceLimits: { maxOldGenerationSizeMb: HEAP_MB, stackSizeMb: STACK_MB },
+    });
+    thread.on('message', (reply) => {
+      process.send(
+        reply.result
+          ? {
+              result: {
+                ...reply.result,
+                maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
+              },
+            }
+          : reply,
+      );
+    });
+    thread.on('error', (error) => process.send({ error: describe(job.name, error) }));
   });
-  thread.on('message', (reply) => {
-    process.send(
-      reply.result
-        ? {
-            result: {
-              ...reply.result,
-              maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
-            },
-          }
-        : reply,
-    );
-  });
-  thread.on('error', (error) => process.send({ error: describe(job.name, error) }));
 } else {
   try {
     parentPort.postMessage({ result: checkPackage(workerData) });

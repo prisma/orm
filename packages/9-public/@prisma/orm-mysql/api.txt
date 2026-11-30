@@ -91,9 +91,9 @@
 ./contract-builder: export type StorageHashBase from @prisma/orm-framework/contract/types
 ./contract-builder: export type Temporal from temporal-spec
 ./contract-builder: export type UniqueConstraintNode from @prisma/orm-family-sql/contract-ts/contract-builder
-./contract-types: everything from @prisma/orm-family-sql/contract/types
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types
+./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types, as types
 ./contract/types: everything from @prisma/orm-framework/contract/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
 ./control: function createMysqlControlClient(options?: MysqlControlClientOptions): ControlClient

@@ -9,8 +9,7 @@
     "**/exports/**",
     "**/types.ts",
     "src/index.ts",
-    "src/pack-types.ts",
-    "src/index-type-validation.ts"
+    "src/pack-types.ts"
   ],
   "thresholds": {
     "lines": 95,

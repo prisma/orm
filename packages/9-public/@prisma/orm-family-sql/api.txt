@@ -694,7 +694,7 @@
 (not exported) type IndexSpecCapture<Map, Type, Where, Unique, IndexTypes extends IndexTypeMap_2> = { readonly map?: Map; readonly where?: Where; readonly unique?: Unique; } & (keyof IndexTypes extends never ? Record<never, never> : { readonly type?: Type; })
 (not exported) type IndexSpecFrom<Map, Type, Where, Unique, IndexTypes extends IndexTypeMap_2> = { readonly map: Map; readonly type: Type; readonly options: Type extends keyof IndexTypes ? IndexTypes[Type]['options'] extends (infer Options extends Record<string, unknown>) ? Options : Record<string, unknown> : undefined; readonly partial: [Where] extends [undefined] ? false : true; readonly unique: Unique; }
 (not exported) type IndexSpecOfConstraint<Constraint> = [Constraint] extends [{ readonly __spec?: infer Spec; }] ? Present<Spec> : never
-(not exported) type IndexTypeDeclaration<TOpts> = { readonly options: Type<TOpts>; readonly accessMethod?: string; readonly columnTraits?: readonly string[]; }
+(not exported) type IndexTypeDeclaration<TOpts> = { readonly options: StandardSchemaV1<TOpts, unknown>; readonly accessMethod?: string; readonly columnTraits?: readonly string[]; }
 (not exported) type IndexTypeMap_2 = Record<string, { readonly options: unknown; }>
 (not exported) type IndexTypeOf<I> = I extends { readonly type: infer Type extends string; } ? Type : undefined
 (not exported) type IndexesNamed<I, Key> = I extends unknown ? AuthoredIndexName<I> extends Key ? I : never : never
@@ -1592,7 +1592,7 @@
 ./contract/index-types: interface IndexTypeBuilder<TMap extends IndexTypeMap = Record<never, never>> extends IndexTypeRegistration<TMap>
 ./contract/index-types: interface IndexTypeEntry, readonly optional property accessMethod?: string
 ./contract/index-types: interface IndexTypeEntry, readonly optional property columnTraits?: readonly string[]
-./contract/index-types: interface IndexTypeEntry, readonly required property options: Type<TOptions>
+./contract/index-types: interface IndexTypeEntry, readonly required property options: StandardSchemaV1<TOptions, unknown>
 ./contract/index-types: interface IndexTypeEntry, readonly required property type: string
 ./contract/index-types: interface IndexTypeEntry<TOptions = unknown>
 ./contract/index-types: interface IndexTypeRegistration, readonly required property IndexTypes: TMap
@@ -2086,7 +2086,7 @@
 ./contract: interface IndexTypeBuilder<TMap extends IndexTypeMap = Record<never, never>> extends IndexTypeRegistration<TMap>
 ./contract: interface IndexTypeEntry, readonly optional property accessMethod?: string
 ./contract: interface IndexTypeEntry, readonly optional property columnTraits?: readonly string[]
-./contract: interface IndexTypeEntry, readonly required property options: Type<TOptions>
+./contract: interface IndexTypeEntry, readonly required property options: StandardSchemaV1<TOptions, unknown>
 ./contract: interface IndexTypeEntry, readonly required property type: string
 ./contract: interface IndexTypeEntry<TOptions = unknown>
 ./contract: interface IndexTypeRegistration, readonly required property IndexTypes: TMap

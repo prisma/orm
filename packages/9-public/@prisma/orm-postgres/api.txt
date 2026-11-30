@@ -226,10 +226,10 @@
 ./contract-builder: type RequiredCapabilities = readonly CapabilityKey[]
 ./contract-builder: type RlsEntityHandle = RlsEnablementHandle | RlsPolicyHandle | RlsRoleHandle
 ./contract-builder: type RlsUsingWithCheckPolicyDescriptor = (RlsPolicyDescriptorBase & { readonly using: SqlExpression; readonly withCheck?: SqlExpression; }) | (RlsPolicyDescriptorBase & { readonly using?: SqlExpression; readonly withCheck: SqlExpression; })
-./contract-types: everything from @prisma/orm-family-sql/contract/types
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-postgres/target/codec-types
-./contract-types: everything from @prisma/orm-target-postgres/target/operation-types
+./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-postgres/target/codec-types, as types
+./contract-types: everything from @prisma/orm-target-postgres/target/operation-types, as types
 ./contract/types: everything from @prisma/orm-framework/contract/types
 ./control: export type ControlClient from @prisma/orm-toolchain/cli/control-api
 ./control: function createPostgresControlClient(options?: PostgresControlClientOptions): ControlClient
