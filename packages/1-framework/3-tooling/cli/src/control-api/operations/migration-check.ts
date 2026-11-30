@@ -22,6 +22,7 @@ import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { verifyMigrationHash } from '@internal/migration-tools/hash';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import {
+  looksLikePath,
   parseMigrationRef,
   type RefResolutionError,
 } from '@internal/migration-tools/ref-resolution';
@@ -54,7 +55,6 @@ import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
 import { integrityViolationToCheckFailure } from '../../utils/integrity-violation-to-check-failure';
 import {
   findPackageByDirPath,
-  looksLikePath,
   resolveAppTargetPath,
   resolveTargetPathAcrossSpaces,
 } from '../../utils/migration-path-target';

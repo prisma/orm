@@ -36,12 +36,13 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
       description:
         'Writes migrations/app/refs/<name>.json so a logical environment name\n' +
         'resolves to a contract hash. The contract is given as a hash or prefix,\n' +
-        'another ref name, a migration directory name, or <dir>^ for that\n' +
+        'another ref name, a migration directory name or path, or <dir>^ for that\n' +
         "migration's source contract. Offline — the contract must already be a\n" +
         'node of the on-disk migration graph, with its snapshot present.',
       examples: [
         'migration ref set staging 4cb4256',
         'migration ref set production 20260101T1000_add_user',
+        'migration ref set production migrations/app/20260101T1000_add_user',
         'migration ref set staging production --json',
       ],
     },

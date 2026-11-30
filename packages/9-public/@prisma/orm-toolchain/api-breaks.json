@@ -446,8 +446,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6b840d5444b6e9e2",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "e2995dbef6a8e170",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
     "path": "./cli/control-api",
@@ -707,8 +707,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0975bf208049bb0d",
-    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "35f34320ee5ea87b",
+    "reason": "It uses AccessWideningLevel, ChangeStrategy, ContractRefProvenance and DataLossLevel, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
     "path": "./cli/control-api",
@@ -716,8 +716,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5e5e22e9daf9afc6",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and ResolveContractRefToSnapshotSuccess.source, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "6005d13f7c1c1ce1",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel and ResolveContractRefToSnapshotSuccess.source, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
     "path": "./cli/control-api",
@@ -725,8 +725,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "150d8e44916347e6",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and FromResolution, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "aa25f3b6abc0d3f5",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It uses AccessWideningLevel, ChangeStrategy, ContractFieldType, DataLossLevel and FromResolution, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
     "path": "./cli/control-api",
@@ -2093,8 +2093,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a4bd20ac6845adc4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284)."
+    "fingerprint": "c257c53d9b613b29",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268). `CliInvocation` also gains the optional `refToAdvance`, the ref a `db migrate` run moves once it has applied, so advice after a failure can say whether the printed command moves a ref (prisma/orm#31284). It now requires `migrationDirResolution`, the directory the command ran in and the space's migrations directory, so a contract reference can be a path to a migration directory (prisma/orm#31288)."
   },
   {
     "path": "./migration-tools",
