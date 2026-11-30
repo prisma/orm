@@ -1002,3 +1002,115 @@ Both find what is left (`ci.yml` and `adapter.ts`); the `upgrading` exclusion ke
 - Scenarios 2 and 5 (not asked).
 - `CONTRACT.SIGNATURE_MISMATCH` with only the profile hash differing.
 - MySQL, MariaDB and MongoDB.
+
+# Re-run after 83c0cabed5
+
+Scenario 3 (the changed parts), scenario 6 on a fresh project with more shapes, and `db sign --help`. No build was run (the coordinator said the build is current). The cluster was started as before and stopped at the end ("server stopped"). Fresh databases `qa8_*`; projects under `wip/qa/s4/q/`. Transcripts: `wip/qa/s4/q/s3.log`, `s6.log`, `help.log`.
+
+Result: all three items pass. Scenario 6 needs three hand fixes the guide leads to, and its wording has two gaps.
+
+## Scenario 3: `CONTRACT.SIGNATURE_MISMATCH` — Pass
+
+The message, identical in all three cases (hashes differ):
+
+```
+✘ [CONTRACT.SIGNATURE_MISMATCH] The database is signed with a different contract
+  why: The database's contract signature records contract 20f81b5c…, and this contract is 9c54bcdd…: the database has not been brought to this contract, or this contract is older than the database's.
+→ If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma db migrate`.
+→ If the database's change policy permits reconcile, change the database to this contract with `prisma db update`.
+→ If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SIGNATURE_MISMATCH
+exit 4
+```
+
+Following each where it applies:
+
+- **Migrations lead to the contract.** `qa8_s3m` brought to v1 with `db migrate --to 89b425ae… --no-advance-ref`; project contract v2. `db verify` gives the message above (database 89b425ae…, contract 20f81b5c…). First choice: `prisma db migrate` → applies `20261130T1115_add_name`, exit 0; `db verify` then exit 0.
+- **No migration leads to the contract.** `qa8_s3a` at v2, project contract v4. Second choice: `prisma db update` → "Add column "age"", "Add column "bio"", "└─ signed with contract 9c54bcdd…", exit 0; `db verify` then exit 0.
+- **The contract is older than the database's.** `qa8_s3a` now at v4, project contract v2. Third choice: run with the newer (v4) contract → `db verify` exit 0. Taking the first choice instead, `db migrate` is refused before any change with `MIGRATION.SIGNATURE_MISMATCH` and advises `db update --to 20f81b5c… --dry-run`, then `db update --to …`.
+
+Wording a user may stumble on: the three choices are conditions the user has to decide, and the output gives no way to tell which holds. Both hashes are opaque, so "this contract is older than the one the database is signed with" cannot be judged from the message, and "If migrations on disk lead from the database's contract to this one" needs `prisma migration status` or `migration list`, which the message does not name. In the older-contract case the second choice (`db update`) also applies by its own condition and would move the database backwards.
+
+## Scenario 3: `CONTRACT.SIGNATURE_READ_FAILED` — Pass
+
+Role `qa8_ins`: `USAGE` on `prisma`, `INSERT` (no `SELECT`) on `prisma.signatures`:
+
+```
+$ prisma db verify
+✘ [CONTRACT.SIGNATURE_READ_FAILED] Could not read the contract signature
+  why: The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for table signatures
+→ Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.
+exit 2
+```
+
+Role `qa8_nouse`: `SELECT` on `prisma.signatures` and `prisma.config`, no `USAGE` on `prisma`:
+
+```
+$ prisma db verify
+✘ [CONTRACT.SIGNATURE_READ_FAILED] Could not read the contract signature
+  why: The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for schema prisma
+→ Grant the role that runs this command USAGE on the schema prisma, or run the command as a role that has it.
+exit 2
+```
+
+`migration status` and `db sign` give the same for each role. Each names the grant the role lacks. Following them literally: `grant select on prisma.signatures to qa8_ins` and `grant usage on schema prisma to qa8_nouse` → `GRANT`; then `db verify` exit 0 and `migration status` "✔ Up to date" exit 0 for both roles.
+
+## `db sign --help` — Pass
+
+```
+│  Exit codes: 0 = signed. 2 = the command could not run (unresolvable
+│  contract reference, no emitted contract, unreachable database), or it
+│  signed the database but could not write every ref.
+│  4 = schema verification failed for a space, or its contract signature
+│  changed while db sign ran; that space was not signed. Also 4 when a space
+│  requires invariants its contract signature does not record; it is not
+│  signed, and db migrate provides them.
+```
+
+The odd breaks are gone, and "contract signature" is used on first mention.
+
+## Scenario 6 again — Pass, with hand fixes the guide leads to
+
+Fresh project `q/s6/proj`: every file from the last run, plus:
+
+- `scripts/report.ts` (runs `db migrate --json`): `interface Out { marker?: …; markerHash?: string }`, `const { marker }: Out = JSON.parse(…)…`, `spaces: Array<{ spaceId: string; marker: { storageHash: string } }>`, `spaces.map(({ marker }) => marker.storageHash)`;
+- `src/adapter2.ts`: `type Reading = Pick<SqlControlAdapter<'postgres'>, 'readMarker' | 'markerLocation'>`, `class FixedAdapter implements Reading` with a field `markerLocation = 'app.signatures'` and an arrow member `readMarker = async () => null`;
+- `src/verify-errors.ts`: imports `errorHashMismatch` from `@prisma/orm-framework/errors/execution` and `VERIFY_CODE_HASH_MISMATCH` from `@prisma/orm-framework/components/control`;
+- `src/pins.ts` (imports a type from `@prisma/orm-framework/contract/types`): the project's own `interface Mine { readMarker(): string }`, `type MineReader = Pick<Mine, 'readMarker'>`, `pinKey()` returning `{ markerHash: … }`, and `reader = { readMarker: () => 'pin' }`;
+- `src/pins-user.ts` (no Prisma import): reads `pinKey(1, 2).markerHash` and calls `reader.readMarker()`.
+
+(My first `pins.ts` imported `Contract` from `@prisma/orm-postgres/static`, which does not export it; I corrected it before running the script.) Before the script, `tsc -p .` reported the expected old-name errors in `adapter.ts`, `adapter2.ts`, `db.ts` and `verify-errors.ts`.
+
+The script changed 12 files; a second run changed nothing. Compared with the last run, it now also renames:
+
+- the `Pick<SqlControlAdapter<'postgres'>, 'readMarker'>` key, and `'readMarker' | 'markerLocation'` with the field and arrow member in `adapter2.ts`;
+- `errorHashMismatch` → `errorSignatureMismatch`, `VERIFY_CODE_HASH_MISMATCH` → `VERIFY_CODE_SIGNATURE_MISMATCH`;
+- in `report.ts`: `Out.marker?` → `signature?`, `const { marker }: Out` → `const { signature: marker }: Out`, `({ marker }) =>` → `({ signature: marker }) =>`;
+- in `pins.ts`, the project's own `readMarker` (interface member, `Pick` key, object key) and `markerHash` key, as the guide's new section says it will.
+
+It left `map.ts` and `list.ts` (own `currentMarker`, `markerHash` function), `pins-user.ts`, and the `ci.yml` `jq .markerHash` line alone.
+
+After the script, `tsc -p .`:
+
+```
+scripts/report.ts(12,30): error TS2339: Property 'signature' does not exist on type '{ spaceId: string; marker: { storageHash: string; }; }'.
+src/pins-user.ts(3,41): error TS2339: Property 'markerHash' does not exist on type '{ signatureHash: string; contract: ContractSignatureRecord | undefined; }'.
+src/pins-user.ts(4,37): error TS2339: Property 'readMarker' does not exist on type 'MineReader'.
+exit 2
+```
+
+Findings:
+
+1. **`report.ts` was changed inconsistently.** The destructuring `({ marker }) =>` became `({ signature: marker }) =>`, but the element type it reads, `{ spaceId: string; marker: {…} }` on the line above, kept `marker:`. The interface `Out` got `signature?` but kept `markerHash?`. The guide says that in a file that runs a command with `--json`, "every `.marker`, `marker:` key, `'marker'` string and destructured `marker` is renamed". The type-literal key `marker:` was not. `tsc` catches the first; the stale `Out.markerHash?` would only read `undefined` at run time if used. The guide's first search lists the two destructurings but not the `marker:` type key; the second lists `Out.markerHash?`.
+2. **`pins-user.ts` breaks, as the guide now warns.** "Names of your own that match Prisma's" says the own `{ markerHash: … }` and members are renamed and to "revert the rename, or rename the other file to match". The second search lists both `pins-user.ts` lines. Following it literally works.
+3. **The guide's section points at "the guide's table" for which names are at risk, but the table does not list most of them.** It says "a member, key or property read whose name is in the guide's table is renamed whoever owns it: your own `{ markerHash: … }`, `pin.currentMarker` or `updateMarker() {}`". The table lists `readMarker`, `readAllMarkers`, `skipMarker`, `verifyMarker`, `VerifyMarkerOption` and the `--json` field `markerHash`, but not `currentMarker`, `updateMarker`, `markerLocation`, `errorHashMismatch` or `VERIFY_CODE_HASH_MISMATCH`. Those appear only inside the second search's pattern. The guide never says what `errorHashMismatch`, `VERIFY_CODE_HASH_MISMATCH` and `markerLocation` became; only the script's diff shows it.
+
+Following the guide by hand: reverted `src/pins.ts` (its own names cross into `pins-user.ts`), changed `report.ts`'s element type `marker:` → `signature:` and `markerHash?` → `signatureHash?`, and `ci.yml`'s `jq -r .markerHash` → `.signatureHash`. Then `tsc -p .` exits 0.
+
+So the instructions can be followed literally to a project that type-checks, with three hand fixes, each found by `tsc` or by the guide's searches.
+
+## Not covered in this re-run
+
+- `CONTRACT.SIGNATURE_MISMATCH` when only the profile hash differs (the `db sign` advice).
+- A role with no privilege at all on `prisma.signatures` (not asked; last run it still read as `CONTRACT.SIGNATURE_MISSING`).
+- `.tsx`/`.jsx` files and template literals, which the guide now warns about.
