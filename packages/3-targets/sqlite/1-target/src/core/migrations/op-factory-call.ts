@@ -1816,6 +1816,7 @@ export type SqliteOpFactoryCall =
   | RemoveStoredKeyCall
   | FillStoredKeyCall
   | DeleteRowsCall
+  | DeleteEveryRowCall
   | DataTransformCall
   | RawSqlCall;
 

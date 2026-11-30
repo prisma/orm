@@ -168,7 +168,12 @@ describe('Postgres planner, stored values of members that keep their names', {
 
     const result = await plan(from, to);
 
-    expect(await operationKinds(result)).toEqual(['removeStoredValue', 'replaceStoredValue']);
+    expect(await operationKinds(result)).toEqual([
+      'dropCheckConstraint',
+      'removeStoredValue',
+      'replaceStoredValue',
+      'checkConstraint',
+    ]);
     expect(
       result.kind === 'success' &&
         result.dataLoss.map(({ subject }) =>

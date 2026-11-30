@@ -538,6 +538,25 @@ describe('migration plan', () => {
       expect(await plannedDirs(project)).toEqual(['20260101T0000_initial']);
     });
 
+    it('reports no change when the planner refuses a change of the same storage that no statement asks for', async () => {
+      const project = await takeoverProject();
+
+      const run = await harness(project, {
+        script: {
+          conflicts: [
+            {
+              kind: 'unsupportedOperation',
+              summary:
+                'Cannot rename table "accounts" to "users": table "users" is renamed in the same plan',
+            },
+          ],
+        },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      expect(run.exitCode).toBe(0);
+      expect(run.presented?.data).toMatchObject({ noOp: true, from: HASH_TO, to: HASH_TO });
+    });
+
     it('replaces the snapshot of the storage with the contract when a plan between contracts of the same storage needs no operation', async () => {
       const project = await takeoverProject();
 

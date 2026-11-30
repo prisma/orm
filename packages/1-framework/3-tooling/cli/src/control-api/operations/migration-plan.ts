@@ -792,23 +792,23 @@ async function executeMigrationPlanCommandInner(
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
   // null → fromHash baseline bundle so migrate can anchor the marker.
+  const noChangesDetected = (): MigrationPlanResult => ({
+    ok: true,
+    noOp: true,
+    from: fromHash,
+    to: toStorageHash,
+    operations: [],
+    emittedExtensionDirs,
+    ...(warnings.length > 0 ? { warnings } : {}),
+    ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
+    appliedStatements: [],
+    temporaryValues: [],
+    changedStorageEntities: [],
+    summary: 'No changes detected between contracts',
+    timings: { total: Date.now() - startTime },
+  });
   if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0 && !sameStorage) {
-    const result: MigrationPlanResult = {
-      ok: true,
-      noOp: true,
-      from: fromHash,
-      to: toStorageHash,
-      operations: [],
-      emittedExtensionDirs,
-      ...(warnings.length > 0 ? { warnings } : {}),
-      ...(plannerWarnings.length > 0 ? { plannerWarnings } : {}),
-      appliedStatements: [],
-      temporaryValues: [],
-      changedStorageEntities: [],
-      summary: 'No changes detected between contracts',
-      timings: { total: Date.now() - startTime },
-    };
-    return ok(result);
+    return ok(noChangesDetected());
   }
 
   // Check target supports migrations
@@ -1192,6 +1192,9 @@ async function executeMigrationPlanCommandInner(
       );
     const plannedDelta = await planDelta(statementTexts, statements);
     if (!plannedDelta.ok) {
+      // A change of the domain alone that the planner refuses, such as two models that swap tables
+      // of the same shape, may be two mappings put right: with no statement it is no change.
+      if (sameStorage && statements.length === 0) return ok(noChangesDetected());
       return plannedDelta;
     }
     const answered = await answerDataLoss(undefined, plannedDelta.value, planDelta);

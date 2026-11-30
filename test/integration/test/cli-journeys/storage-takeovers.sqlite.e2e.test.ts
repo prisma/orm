@@ -10,6 +10,7 @@ import { timeouts } from '../utils/journey-test-helpers';
 import {
   enumTakeoverJourney,
   fieldTakeoverJourney,
+  identicalSwapJourney,
   modelTakeoverJourney,
   modelTakeoverWithNewColumnJourney,
   requiredEnumTakeoverJourney,
@@ -69,6 +70,19 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
+
+  describe.each(COMMANDS)(
+    'Storage takeovers (SQLite) with %s, a swap of identical storage',
+    (command) => {
+      it(
+        'is refused by db update and reported as no change by migration plan',
+        async () => {
+          await identicalSwapJourney(sqliteJourney(createTempDir, command));
+        },
+        timeouts.spinUpPpgDev,
+      );
+    },
+  );
 
   describe('Storage takeovers (SQLite) with db update, a required enum column', () => {
     it(

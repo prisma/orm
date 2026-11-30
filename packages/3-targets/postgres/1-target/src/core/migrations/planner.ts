@@ -397,7 +397,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const takeoverRows = new Map<PostgresOpFactoryCall, ModelCoordinate>(
       (statements.value.storageRenames?.modelTakeovers() ?? [])
         .filter(({ namespaceId, table }) => workingTables.hasTable(namespaceId, table))
-        .map(({ model, namespaceId, table }) => [
+        .map(({ model, namespaceId, table }): [PostgresOpFactoryCall, ModelCoordinate] => [
           new DeleteEveryRowCall(emissionSchemaForNamespace(options.contract, namespaceId), table),
           model,
         ]),

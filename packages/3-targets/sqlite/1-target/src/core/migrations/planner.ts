@@ -230,7 +230,10 @@ export class SqliteMigrationPlanner
     const takeoverRows = new Map<SqliteOpFactoryCall, ModelCoordinate>(
       (statements.value.storageRenames?.modelTakeovers() ?? [])
         .filter(({ namespaceId, table }) => workingTables.hasTable(namespaceId, table))
-        .map(({ model, table }) => [new DeleteEveryRowCall(table), model]),
+        .map(({ model, table }): [SqliteOpFactoryCall, ModelCoordinate] => [
+          new DeleteEveryRowCall(table),
+          model,
+        ]),
     );
     const codecHooks = extractCodecControlHooks(options.frameworkComponents);
     const types = sqlTypeLookupsOf(options.frameworkComponents);

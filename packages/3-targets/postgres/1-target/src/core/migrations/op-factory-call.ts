@@ -3283,6 +3283,7 @@ export type PostgresOpFactoryCall =
   | RemoveStoredKeyCall
   | FillStoredKeyCall
   | DeleteRowsCall
+  | DeleteEveryRowCall
   | CreatePostgresRlsPolicyCall
   | DropPostgresRlsPolicyCall
   | EnableRowLevelSecurityCall

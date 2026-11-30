@@ -460,11 +460,12 @@ export class StorageRenames {
             namespaceId: this.namespaceAfterRenames(origin.namespaceId),
             table: origin.table,
           };
-          const [first, ...rest] = this.destinationModelsIn(kept);
+          const stored = this.destinationModelsIn(kept);
+          const [first] = stored;
           const destination = first === undefined ? undefined : modelTable(this.#contract, first);
           if (
             destination === undefined ||
-            [first, ...rest].some((stored) => this.#renameTo(stored) !== undefined) ||
+            stored.some((model) => this.#renameTo(model) !== undefined) ||
             tableControlPolicy(this.#fromContract, origin) !== 'managed' ||
             tableControlPolicy(this.#contract, destination) !== 'managed'
           ) {

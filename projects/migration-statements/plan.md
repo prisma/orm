@@ -16,6 +16,8 @@
 | Stored-name renames, PR 1 | A model, field or enum member that keeps its name while its stored name or value changes is renamed with no question, on PostgreSQL and SQLite; the refusals of swaps, chains and takeovers; ADR 324 | — | Merged, prisma/orm#31088. Spec: [`slices/stored-name-renames/`](./slices/stored-name-renames/spec.md) |
 | Stored-name renames, PR 2 | The same on MongoDB | PR 1 | Merged, prisma/orm#31192 |
 | Consent error first line | The first line of the consent error in plain words, written by the CLI engine | — | Merged, prisma/prisma-cli#397, #398 and #399 (engine 0.10.4) and prisma/orm#31179 |
+| Storage takeovers, PR 1 | A removed model, field or enum member whose table, column or stored value a new one takes is asked about, on PostgreSQL and SQLite; `migration plan` plans from the snapshot when the storage does not change; ADR 324 | Stored-name renames | Built, in review. Spec: [`slices/storage-takeover/`](./slices/storage-takeover/spec.md) |
+| Storage takeovers, PR 2 | The same on MongoDB, which stops pairing models by storage | PR 1 | Not started |
 | Close-out | See below | All | Not started |
 
 ```text
@@ -23,7 +25,7 @@
        └─ 4a ───────┴─ 4b → close-out
 ```
 
-- Every slice is merged except the close-out.
+- Every slice is merged except the storage takeovers and the close-out.
 - Each slice is one pull request against `main`.
 - Slices 3 and 4 were split on 2026-10-08. Each was too large to review as one pull request.
 

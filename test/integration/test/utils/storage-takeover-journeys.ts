@@ -301,9 +301,10 @@ model Member {
     'Run the command again with --delete Role.A',
   ]);
   const planned = await planAndApply(journey, ['--rename', `Role.A:Role.${renamedTo}`], 'R1.04');
-  expect(planned.map(({ label }) => label)).toEqual(
-    renamedTo === 'V' ? ['Replace value "a" with "v" in column "role" of "member"'] : [],
-  );
+  expect(
+    planned.map(({ label }) => label).filter((label) => !label.includes('check constraint')),
+    'R1.04: the stored values the rename rewrites, besides the enum check on Postgres',
+  ).toEqual(renamedTo === 'V' ? ['Replace value "a" with "v" in column "role" of "member"'] : []);
   expect(await rows(journey, 'SELECT id, role FROM "member" ORDER BY id')).toEqual([
     { id: 1, role: renamedTo === 'V' ? 'v' : 'a' },
     { id: 2, role: 'b' },
@@ -332,5 +333,42 @@ export async function requiredEnumTakeoverJourney(
   expect(await rows(journey, 'SELECT id, status FROM "task" ORDER BY id')).toEqual([
     { id: 1, status: 'open' },
     { id: 2, status: 'cancelled' },
+  ]);
+}
+
+const swapContract = (userTable: string, accountTable: string) => `// use prisma-8
+
+model User {
+  id   Int    @id
+  name String
+  @@map("${userTable}")
+}
+
+model Account {
+  id   Int    @id
+  name String
+  @@map("${accountTable}")
+}
+`;
+
+/**
+ * Two models of the same shape swap tables, which leaves the storage unchanged. `db update` refuses the swap; `migration plan` reports no change, since the change may be two mappings put right.
+ */
+export async function identicalSwapJourney(journey: StoredNameJourney): Promise<void> {
+  await start(
+    journey,
+    swapContract('users', 'accounts'),
+    `INSERT INTO "users" (id, name) VALUES (1, 'user'); INSERT INTO "accounts" (id, name) VALUES (1, 'account')`,
+    'S1.01',
+  );
+  await emit(journey, swapContract('accounts', 'users'), 'S1.02');
+  if (journey.command === 'migration plan') {
+    expect(await applySameStorage(journey, [], 'S1.03'), 'S1.03: no change').toEqual([]);
+    return;
+  }
+  const error = await refusal(journey, [], 'S1.03');
+  expect([error.code, error.why], 'S1.03: the swap is refused').toEqual([
+    'MIGRATION.PLANNING_FAILED',
+    'Cannot rename table "accounts" to "users": table "users" is renamed in the same plan',
   ]);
 }

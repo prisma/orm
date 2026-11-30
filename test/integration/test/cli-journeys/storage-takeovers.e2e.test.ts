@@ -1,0 +1,96 @@
+/**
+ * A new model, field or enum member stored where one the same change removes was (Postgres).
+ *
+ * The Postgres twin of `storage-takeovers.sqlite.e2e.test.ts`. Nothing pairs the removed one with the new one, so each command asks about the removed one. Each journey runs once through `migration plan` and `db migrate`, and once through `db update`, and is followed to the end with each answer: `--rename` keeps the data for the new one, and `--delete` lets it go, so the new one starts empty. Between two contracts of the same storage, `migration plan` writes no migration for `--rename` and refuses `--delete` with a route in two migrations. The scenarios are in `utils/storage-takeover-journeys.ts`. Each journey has a database of its own.
+ */
+
+import { describe, it } from 'vitest';
+import { withTempDir } from '../utils/cli-test-helpers';
+import { timeouts, useDevDatabase } from '../utils/journey-test-helpers';
+import {
+  enumTakeoverJourney,
+  fieldTakeoverJourney,
+  identicalSwapJourney,
+  modelTakeoverJourney,
+  modelTakeoverWithNewColumnJourney,
+  requiredEnumTakeoverJourney,
+  roleJourney,
+} from '../utils/storage-takeover-journeys';
+import { COMMANDS, postgresJourney, type StoredNameJourney } from '../utils/stored-name-journeys';
+
+const TEXT_TYPE = '  @@type("pg/text@1")\n';
+
+interface Case {
+  readonly name: string;
+  readonly follow: (journey: StoredNameJourney) => Promise<void>;
+}
+
+const CASES: readonly Case[] = (['rename', 'delete'] as const).flatMap((answer) => [
+  {
+    name: `asks about a removed model whose table a new model takes, answered with --${answer}`,
+    follow: (journey: StoredNameJourney) => modelTakeoverJourney(journey, answer),
+  },
+  {
+    name: `asks about a removed model whose table a new model with another column takes, answered with --${answer}`,
+    follow: (journey: StoredNameJourney) =>
+      modelTakeoverWithNewColumnJourney(journey, answer, {
+        label: 'Add column "age" to "accounts"',
+        operationClass: 'additive',
+      }),
+  },
+  {
+    name: `asks about a removed field whose column a new field takes, answered with --${answer}`,
+    follow: (journey: StoredNameJourney) =>
+      fieldTakeoverJourney(journey, answer, [
+        { label: 'Rename column "users"."n" to "prisma_deleted_n"', operationClass: 'widening' },
+        { label: 'Drop column "prisma_deleted_n" from "users"', operationClass: 'destructive' },
+        { label: 'Add column "n" to "users"', operationClass: 'additive' },
+      ]),
+  },
+  {
+    name: `asks about a removed enum member whose stored value a new member takes, answered with --${answer}`,
+    follow: (journey: StoredNameJourney) => enumTakeoverJourney(journey, answer, TEXT_TYPE),
+  },
+]);
+
+const OTHER_CASES: readonly Case[] = [
+  ...(['V', 'N'] as const).map((renamedTo) => ({
+    name: `plans --rename Role.A:Role.${renamedTo} when a new member stores the old value of Role.A`,
+    follow: (journey: StoredNameJourney) => roleJourney(journey, renamedTo, TEXT_TYPE),
+  })),
+  {
+    name: 'refuses a swap of identical storage on db update, and reports no change on migration plan',
+    follow: identicalSwapJourney,
+  },
+];
+
+withTempDir(({ createTempDir }) => {
+  describe.each(COMMANDS)('Storage takeovers (Postgres) with %s', (command) => {
+    describe.each([...CASES, ...OTHER_CASES])('$name', ({ follow }) => {
+      const db = useDevDatabase();
+
+      it(
+        'is followed to the end',
+        async () => {
+          await follow(postgresJourney(db.connectionString, createTempDir, command));
+        },
+        timeouts.spinUpPpgDev,
+      );
+    });
+  });
+
+  describe('Storage takeovers (Postgres) with db update, a required enum column', () => {
+    const db = useDevDatabase();
+
+    it(
+      'stops the apply of --delete at its check while rows hold the removed value',
+      async () => {
+        await requiredEnumTakeoverJourney(
+          postgresJourney(db.connectionString, createTempDir, 'db update'),
+          TEXT_TYPE,
+        );
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+});
