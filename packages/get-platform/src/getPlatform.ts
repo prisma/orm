@@ -122,6 +122,7 @@ export function parseDistro(osReleaseInput: string): DistroInfo {
    * Example output of /etc/os-release:
    *
    * Alpine Linux => ID=alpine                                     => targetDistro=musl, familyDistro=alpine
+   * Alpine-based => ID=dhi, ID_LIKE=alpine                        => targetDistro=musl, familyDistro=alpine
    * Raspbian     => ID=raspbian, ID_LIKE=debian                   => targetDistro=arm, familyDistro=debian
    * NixOS        => ID=nixos                                      => targetDistro=debian, familyDistro=nixos
    * Debian       => ID=debian                                     => targetDistro=debian, familyDistro=debian
@@ -180,6 +181,15 @@ export function parseDistro(osReleaseInput: string): DistroInfo {
         ({
           targetDistro: 'rhel',
           familyDistro: 'rhel',
+          originalDistro,
+        }) as const,
+    )
+    .when(
+      ({ idLike }) => idLike.includes('alpine'),
+      ({ id: originalDistro }) =>
+        ({
+          targetDistro: 'musl',
+          familyDistro: 'alpine',
           originalDistro,
         }) as const,
     )
