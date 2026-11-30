@@ -37,6 +37,8 @@ prisma db update --rename Status.CANCELLED:Status.VOIDED
 
 To start the new one empty, pass `--delete Account`, `--delete User.nick` or `--delete Status.CANCELLED`. A script that ran such a change with no flag now fails with `CLI.CONSENT_REQUIRED`; add the flag it prints.
 
+`db init` and `db update` now write `migrations/snapshots/<hash>/` on every apply, even with `--db` and no ref, so a later `db update` against that database plans from it. Commit the folder to version control.
+
 ## `sql-enum-rename-to-a-freed-value`
 
 Before, with `Role { A = "a", B = "b" }` changed to `Role { V = "v", N = "a", B = "b" }`, `--rename Role.A:Role.V` was refused because `N` stores `"a"`. Now it rewrites the rows of `A` to `"v"`, and `N` starts with none. `--rename Role.A:Role.N` keeps them under `N`.

@@ -917,6 +917,8 @@ interface ControlFamilyInstance {
 
 Initialize a database schema from the contract. This command plans and applies **additive-only** operations (create missing tables/columns/constraints/indexes) until the database satisfies the contract, then writes the contract marker.
 
+Every apply of `db init` or `db update` writes the contract snapshot under `migrations/snapshots/<hash>/`, even with `--db` and no ref, so a later `db update` against that database plans from it; commit that folder to version control.
+
 **Command:**
 ```bash
 prisma db init [--db <url>] [--config <path>] [--dry-run] [--json] [-v] [-q] [--color/--no-color]

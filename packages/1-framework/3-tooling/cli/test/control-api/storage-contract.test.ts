@@ -2,12 +2,14 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
+import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   recordStorageContract,
   SHARED_SNAPSHOT_ANSWER,
 } from '../../src/control-api/operations/storage-contract';
+import { CliStructuredError } from '../../src/utils/cli-errors';
 import {
   offlinePlannerSections,
   seedEarlierSnapshot,
@@ -240,5 +242,72 @@ describe('recordStorageContract when the stored contract asks', () => {
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
       `Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. ${SHARED_SNAPSHOT_ANSWER}`,
     );
+  });
+});
+
+describe('recordStorageContract with declarations rendered only if it writes', () => {
+  function pending(render: () => Promise<Result<string, CliStructuredError>>) {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      contractIR: {
+        contract: targetedContractJson(HASH),
+        renderContractDts: () => {
+          calls += 1;
+          return render();
+        },
+      },
+    };
+  }
+
+  it('never renders when it keeps the stored contract', async () => {
+    await seedEarlierSnapshot(migrationsDir, HASH);
+    const deferred = pending(async () => ok('// new\n'));
+
+    const recorded = await recordStorageContract({
+      config: configOf(offlinePlannerSections(true)),
+      migrationsDir,
+      hash: HASH,
+      contractIR: deferred.contractIR,
+      answered: false,
+    });
+
+    expect([recorded.ok && recorded.value.kind, deferred.calls()]).toEqual(['kept', 0]);
+  });
+
+  it('returns the render failure and writes nothing', async () => {
+    const failure = notOk(
+      new CliStructuredError('CONTRACT.TYPES_RENDER_FAILED', 'Failed to render contract types'),
+    );
+    const deferred = pending(async () => failure);
+
+    const recorded = await recordStorageContract({
+      config: configOf(offlinePlannerSections(false)),
+      migrationsDir,
+      hash: HASH,
+      contractIR: deferred.contractIR,
+      answered: false,
+    });
+
+    expect([recorded, deferred.calls()]).toEqual([failure, 1]);
+    expect(await readdir(migrationsDir)).toEqual([]);
+  });
+
+  it('writes the same files as declarations rendered up front', async () => {
+    const eager = await record(offlinePlannerSections(false));
+    expect(eager.ok && eager.value.kind).toBe('written');
+    const written = await filesIn(contractSnapshotDir(migrationsDir, HASH));
+    await rm(contractSnapshotDir(migrationsDir, HASH), { recursive: true });
+
+    const recorded = await recordStorageContract({
+      config: configOf(offlinePlannerSections(false)),
+      migrationsDir,
+      hash: HASH,
+      contractIR: pending(async () => ok('// new\n')).contractIR,
+      answered: false,
+    });
+
+    expect(recorded.ok && recorded.value.kind).toBe('written');
+    expect(await filesIn(contractSnapshotDir(migrationsDir, HASH))).toEqual(written);
   });
 });
