@@ -673,8 +673,9 @@ describe('connectToShadowDb', () => {
       return originalExecuteScript(script)
     }
     const originalDispose = adapter.dispose.bind(adapter)
-    adapter.dispose = async () => {
+    adapter.dispose = () => {
       order.push('dispose admin connection')
+      return Promise.resolve()
     }
     return { created, originalDispose }
   }
