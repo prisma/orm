@@ -19,6 +19,7 @@ import {
   MongoStorage,
   MongoValidator,
 } from '@internal/mongo-contract';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import {
   buildSymbolTable,
@@ -1204,6 +1205,7 @@ model Item {
       // the canonicalize → on-disk contract path.
       const canonical = canonicalizeContractToObject(ir as unknown as Contract, {
         serializeContract: (c) => JSON.parse(JSON.stringify(c)) as JsonObject,
+        normalizeStorage: normalizeMongoStorage,
       });
       const namespaces = (canonical['storage'] as Record<string, Record<string, unknown>>)[
         'namespaces'
@@ -1282,7 +1284,7 @@ model Item {
       `);
 
       expect(ir.extensions).toEqual({});
-      expect(ir.capabilities).toEqual({});
+      expect(ir.requiredCapabilities).toEqual({});
       expect(ir.meta).toEqual({});
     });
   });
@@ -1639,7 +1641,7 @@ model Item {
           },
         }),
         extensions: {},
-        capabilities: {},
+        requiredCapabilities: {},
         meta: {},
       });
     });
@@ -2007,6 +2009,25 @@ model Item {
       `);
       const indexes = getIndexes(ir, 'Events');
       expect(indexes![0]!['wildcardProjection']).toEqual({ metadata: 1, 'nested.path': 1 });
+    });
+
+    it.each(['include', 'exclude'])('refuses an %s path named __proto__', (option) => {
+      const result = interpret(`
+        model Events {
+          id       ObjectId @id @map("_id")
+          metadata String
+          @@index([wildcard()], ${option}: ["__proto__", "metadata"])
+        }
+      `);
+      expect(
+        result.ok ? [] : result.failure.diagnostics.map(({ code, message }) => ({ code, message })),
+      ).toEqual([
+        {
+          code: 'PSL_INVALID_INDEX',
+          message:
+            'A wildcard index cannot include or exclude the path "__proto__", which JavaScript reads as the prototype of an object rather than as a key',
+        },
+      ]);
     });
 
     it('rejects a non-list projection at the attribute boundary', () => {

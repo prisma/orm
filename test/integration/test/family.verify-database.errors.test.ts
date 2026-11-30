@@ -3,14 +3,20 @@ import { dirname, join, resolve } from 'node:path';
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import {
   createControlStack,
   type VerifyDatabaseResult,
 } from '@internal/framework-components/control';
-import { defineContract, field, model } from '@internal/postgres/contract-builder';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import {
+  defineContract,
+  field,
+  model,
+  postgres18,
+  postgresDriver,
+} from '@internal/postgres/contract-builder';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { seedTestMarker } from '@internal/sql-runtime/test/utils';
@@ -27,6 +33,7 @@ import { createIntegrationTestDir } from './utils/cli-test-helpers';
  */
 function createTestContract(): Contract<SqlStorage> {
   const contractObj = defineContract({
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     models: {
       User: model('User', {
         fields: {
@@ -60,7 +67,7 @@ async function emitContract(
     family: sql,
     target: postgres,
     adapter: postgresAdapter,
-    driver: postgresDriver,
+    driver: postgresDriverDescriptor,
     extensions: [],
   });
 
@@ -69,7 +76,7 @@ async function emitContract(
       postgres.contractSerializer.serializeContract(
         c as Parameters<typeof postgres.contractSerializer.serializeContract>[0],
       ),
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
 
   // Write contract files
@@ -98,7 +105,7 @@ function loadContract(testDir: string): { contract: Contract; contractPath: stri
       family: sql,
       target: postgres,
       adapter: postgresAdapter,
-      driver: postgresDriver,
+      driver: postgresDriverDescriptor,
       extensions: [],
     }),
   );
@@ -118,14 +125,14 @@ async function verifyDatabase(options: {
 }): Promise<VerifyDatabaseResult> {
   const { contract, dbUrl, contractPath, configPath } = options;
 
-  const driver = await postgresDriver.create(dbUrl);
+  const driver = await postgresDriverDescriptor.create(dbUrl);
   try {
     const familyInstance = sql.create(
       createControlStack({
         family: sql,
         target: postgres,
         adapter: postgresAdapter,
-        driver: postgresDriver,
+        driver: postgresDriverDescriptor,
         extensions: [],
       }),
     );
@@ -210,8 +217,6 @@ describe('family instance verify - errors', () => {
             await seedTestMarker(client, {
               storageHash: 'different-hash',
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 
@@ -266,8 +271,6 @@ describe('family instance verify - errors', () => {
             await seedTestMarker(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: 'different-profile-hash',
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 
@@ -316,7 +319,7 @@ describe('family instance verify - errors', () => {
 
           // Create an invalid contract IR (missing storageHash/target)
           const invalidContract = {
-            schemaVersion: '1',
+            formatVersion: 1,
             targetFamily: 'sql',
             storage: {
               tables: {},
@@ -360,8 +363,6 @@ describe('family instance verify - errors', () => {
             await seedTestMarker(client, {
               storageHash: contractWithDb.storage.storageHash,
               profileHash: contractWithDb.profileHash ?? contractWithDb.storage.storageHash,
-              contractJson: contractWithDb,
-              canonicalVersion: 1,
             });
           });
 

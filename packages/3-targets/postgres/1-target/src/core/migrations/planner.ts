@@ -50,7 +50,7 @@ import { namingOf, parseWireName } from '@internal/sql-schema-ir/naming';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ok, type Result } from '@internal/utils/result';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { ownEntry } from '../own-entry';
@@ -105,6 +105,7 @@ import {
   postgresPlannerStrategies,
   tableAt,
 } from './planner-strategies';
+import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
   resolveDdlSchemaForNamespaceStorage,
@@ -275,6 +276,19 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     const policyResult = this.ensureAdditivePolicy(options.policy);
     if (policyResult) {
       return policyResult;
+    }
+    const reservedSchemas = reservedSchemaUses(options.spaceId, options.contract.storage);
+    if (reservedSchemas.length > 0) {
+      return plannerFailure(
+        reservedSchemas.map(
+          (use): SqlPlannerConflict => ({
+            kind: 'unsupportedOperation',
+            summary: reservedSchemaSummary(use),
+            why: RESERVED_SCHEMA_WHY,
+            location: { namespaceId: use.namespaceId },
+          }),
+        ),
+      );
     }
     const packExtensions = extensionsDeclaredByPacks(options);
     if (packExtensions.length > 0) {
@@ -896,7 +910,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           },
           moveTableCall: (move) => {
             if (options.fromContract === null) {
-              throw new InternalError('A table move is planned only from an origin contract');
+              throw new InvariantError('A table move is planned only from an origin contract');
             }
             const sourceContract =
               options.contract.storage.namespaces[move.from] === undefined
@@ -911,7 +925,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           namespaceRenameRefusal: postgresNamespaceRenameRefusal,
           renameNamespaceCall: (rename) => {
             if (options.fromContract === null) {
-              throw new InternalError('A namespace rename is planned only from an origin contract');
+              throw new InvariantError(
+                'A namespace rename is planned only from an origin contract',
+              );
             }
             return new RenameSchemaCall(
               resolveDdlSchemaForNamespaceStorage(options.fromContract.storage, rename.from),

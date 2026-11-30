@@ -11,9 +11,14 @@ import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import type { MongoContract } from '@internal/mongo-contract';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import {
+  postgres18,
+  postgresDriver,
+  postgresRequiredCapabilities,
+} from '@internal/postgres/config';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
@@ -166,6 +171,7 @@ describe('side-by-side contract examples', () => {
 
       const fixture = await loadFixture(fixtureCase);
       const provider = prismaContract(fixtureCase.contractPslPath, {
+        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       });
@@ -204,11 +210,11 @@ describe('side-by-side contract examples', () => {
         );
       const emittedTs = await emit(normalizedTs, sqlStack, sql.emission, {
         serializeContract: sqlSerializeContract,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
       const emittedPsl = await emit(normalizedPsl, sqlStack, sql.emission, {
         serializeContract: sqlSerializeContract,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
 
       expect(emittedTs.contractJson).toBe(emittedPsl.contractJson);
@@ -270,24 +276,23 @@ describe('side-by-side contract examples', () => {
       const familyInstance = mongoFamilyDescriptor.create(mongoStack);
       const frameworkComponents = [mongoTargetDescriptor, mongoAdapter];
 
+      const mongoSerializeContract: SerializeContract = (contract) =>
+        mongoTargetDescriptor.contractSerializer.serializeContract(contract as MongoTargetContract);
       const normalizedTs = familyInstance.deserializeContract(
-        enrichContract(fixture.tsContract, frameworkComponents),
+        mongoSerializeContract(enrichContract(fixture.tsContract, frameworkComponents)),
       );
       const normalizedPsl = familyInstance.deserializeContract(
-        enrichContract(providerResult.value, frameworkComponents),
+        mongoSerializeContract(enrichContract(providerResult.value, frameworkComponents)),
       );
 
       expect(normalizedTs).toEqual(normalizedPsl);
-
-      const mongoSerializeContract: SerializeContract = (contract) =>
-        mongoTargetDescriptor.contractSerializer.serializeContract(contract as MongoTargetContract);
       const emittedTs = await emit(normalizedTs, mongoStack, mongoFamilyDescriptor.emission, {
         serializeContract: mongoSerializeContract,
-        ...mongoContractCanonicalizationHooks,
+        normalizeStorage: normalizeMongoStorage,
       });
       const emittedPsl = await emit(normalizedPsl, mongoStack, mongoFamilyDescriptor.emission, {
         serializeContract: mongoSerializeContract,
-        ...mongoContractCanonicalizationHooks,
+        normalizeStorage: normalizeMongoStorage,
       });
 
       expect(JSON.parse(emittedTs.contractJson)).toEqual(JSON.parse(emittedPsl.contractJson));

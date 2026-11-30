@@ -42,7 +42,7 @@ function databaseWith(installed: Readonly<Record<string, string>>): PostgresData
         }),
     ),
     existingSchemas: ['public'],
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -62,7 +62,7 @@ function packDeclaring(extension: string): SqlDescribedContractSpace {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

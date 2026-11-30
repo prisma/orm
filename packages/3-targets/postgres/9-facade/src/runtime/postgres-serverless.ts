@@ -13,7 +13,7 @@ import {
   toRuntimeOptions,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
 import { postgresError } from '../errors';
 import { validatePostgresContract } from '../static/contract-from-json';
@@ -35,6 +35,7 @@ import {
 } from './postgres-options';
 import { PostgresRuntimeImpl } from './postgres-runtime';
 import type { PostgresTargetId } from './postgres-target-id';
+import type { PostgresStackProvides } from './stack-capabilities';
 
 export interface PostgresServerlessConnection<
   TContract extends Contract<SqlStorage>,
@@ -91,7 +92,7 @@ function connectionFailedError(url: string, cause: unknown) {
  * or does not answer within 20 seconds. Close the connection with `await using` or `close()`.
  *
  * The client infers its contract type from `contract` and validates it once, when the client is
- * created; connections reuse it.
+ * created; connections reuse it. Each connection has its own runtime, so the signature check and the warning for a connection capability the driver lacks (`CONTRACT.CAPABILITIES_NOT_PROVIDED`) come once per connection.
  *
  * @example
  * ```ts
@@ -110,7 +111,7 @@ export default function postgresServerless<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 >(
-  options: PostgresServerlessOptions<TContract, TCollections>,
+  options: PostgresServerlessOptions<TContract, TCollections> & PostgresStackProvides<TContract>,
 ): PostgresServerlessClient<TContract, TCollections> {
   const cursor = validateCursorOptions(options.cursor, 'postgresServerless');
   const transactionOptions = validateTransactionOptions(options.transactionOptions);
@@ -125,7 +126,6 @@ export default function postgresServerless<
   const context = createExecutionContext<TContract, PostgresTargetId>({
     contract,
     stack,
-    driver: postgresDriver,
   });
   const { sql, raw, enums, nativeEnums, toSql } = buildPostgresStaticContext<TContract>(
     contract,
@@ -150,7 +150,7 @@ export default function postgresServerless<
   // The ORM checks the execution context when it is built. Building the members once here makes
   // a contract or extension the ORM rejects fail at the factory call, as it does for postgres().
   const noRuntime = (): never => {
-    throw new InternalError('The serverless client has no runtime');
+    throw new InvariantError('The serverless client has no runtime');
   };
   buildRuntimeBoundMembers(noRuntime, noRuntime);
 

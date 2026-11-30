@@ -127,7 +127,17 @@ describe('arktypeJsonColumn toWire/toDataTypeValue agreement', () => {
       (_value: unknown): unknown => {
         throw new Error('schema exploded');
       },
-      { expression: 'unknown', json: {} },
+      {
+        expression: 'unknown',
+        json: {},
+        '~standard': {
+          vendor: 'arktype',
+          version: 1,
+          validate: (): never => {
+            throw new Error('schema exploded');
+          },
+        },
+      },
     );
     const codec = arktypeJsonColumn(throwingSchema as never).codecFactory(SYNTH_CTX);
 
@@ -210,6 +220,16 @@ describe('arktypeJsonDescriptor.factory(params)', () => {
   });
 });
 
+describe('arktypeJsonDescriptor.paramsSchema', () => {
+  it('refuses a key the parameters do not define', () => {
+    const { typeParams } = arktypeJsonColumn(productSchema);
+    const validate = (params: unknown) =>
+      arktypeJsonDescriptor.paramsSchema['~standard'].validate(params);
+    expect(validate(typeParams)).not.toHaveProperty('issues');
+    expect(validate({ ...typeParams, unexpected: 1 })).toHaveProperty('issues');
+  });
+});
+
 describe('structured error codes', () => {
   it('encode of a non-JSON-representable value raises RUNTIME.ENCODE_FAILED', async () => {
     const codec = arktypeJsonColumn(type('object')).codecFactory(SYNTH_CTX);
@@ -259,7 +279,7 @@ describe('structured error codes', () => {
     expect(error).toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
   });
 
-  it('arktypeJsonColumn with a non-callable schema raises CONTRACT.ARGUMENT_INVALID', () => {
+  it('arktypeJsonColumn with a value lacking `expression` raises CONTRACT.ARGUMENT_INVALID', () => {
     let error: unknown;
     try {
       arktypeJsonColumn({} as never);
@@ -269,7 +289,7 @@ describe('structured error codes', () => {
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
       code: 'CONTRACT.ARGUMENT_INVALID',
-      message: 'arktypeJsonColumn(schema) expects a callable arktype Type.',
+      message: 'arktypeJsonColumn(schema) expects an arktype Type (missing `expression: string`).',
       details: { helperPath: 'arktypeJsonColumn', received: 'object' },
     });
   });

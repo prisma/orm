@@ -18,7 +18,7 @@ import sqliteTargetControl from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import sqliteTarget from '@internal/target-sqlite/runtime';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -84,7 +84,12 @@ async function authorContract(directory: string) {
   const contract = sql
     .create(stack)
     .deserializeContract(
-      enrichContract(result.value, [sqliteTargetControl, sqliteControlAdapter]),
+      sqliteTargetControl.contractSerializer.serializeContract(
+        enrichContract(result.value, [
+          sqliteTargetControl,
+          sqliteControlAdapter,
+        ]) as Contract<SqlStorage>,
+      ),
     ) as Contract<SqlStorage>;
   return { contract, namespaceId: stack.target.defaultNamespaceId };
 }
@@ -119,7 +124,7 @@ describe('integration/nested variant disconnect on SQLite', () => {
         const context = createExecutionContext({ contract, stack });
         const { adapter, driver } = instantiateExecutionStack(stack);
         if (adapter === undefined || driver === undefined) {
-          throw new InternalError('SQLite execution stack is missing its adapter or driver');
+          throw new InvariantError('SQLite execution stack is missing its adapter or driver');
         }
         await driver.connect({ kind: 'path', path });
         const runtime = new SqliteRuntimeImpl({

@@ -3,9 +3,14 @@ import { int4Column } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import { createControlClient } from '@internal/cli/control-api';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
+import {
+  postgres18,
+  postgresDriver,
+  postgresRequiredCapabilities,
+} from '@internal/postgres/config';
 import {
   defineContract,
   enumType,
@@ -15,7 +20,7 @@ import {
 } from '@internal/postgres/contract-builder';
 import postgresClient from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -92,7 +97,7 @@ function createClient() {
     family: sql,
     target: postgres,
     adapter: postgresAdapter,
-    driver: postgresDriver,
+    driver: postgresDriverDescriptor,
     extensions: [],
   });
 }
@@ -173,7 +178,7 @@ async function emitTypeScriptContract(contract: Contract): Promise<Record<string
         postgres.contractSerializer.serializeContract(
           c as Parameters<typeof postgres.contractSerializer.serializeContract>[0],
         ),
-      ...sqlContractCanonicalizationHooks,
+      normalizeStorage: normalizeSqlStorage,
     },
   );
   return JSON.parse(emitted.contractJson) as Record<string, unknown>;
@@ -185,6 +190,7 @@ function emitPsl(testDir: string, source: string) {
   return createClient().emit({
     contractConfig: {
       source: prismaContract(schemaPath, {
+        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       }).source,
@@ -309,6 +315,7 @@ describe(
       'in the TypeScript builder, emit as the lower-case text Postgres stores, are created by db init, and pass db verify --strict',
       async () => {
         const contract = defineContract({
+          requiredCapabilities: [...postgres18, ...postgresDriver],
           models: {
             T: model('T', {
               fields: {
@@ -358,6 +365,7 @@ describe(
           member('B', 'b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
         );
         const contract = defineContract({
+          requiredCapabilities: [...postgres18, ...postgresDriver],
           enums: { Key },
           models: {
             T: model('T', {

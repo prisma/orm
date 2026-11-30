@@ -380,7 +380,7 @@ export type QueryOperationTypesOf<T> = [T] extends [never]
       : Record<string, never>
     : Record<string, never>;
 
-export type TypeMapsPhantomKey = '__@internal/sql-contract/typeMaps@__';
+export type TypeMapsPhantomKey = '__prismaSqlTypeMaps__';
 
 export type ContractWithTypeMaps<TContract, TTypeMaps> = TContract & {
   readonly [K in TypeMapsPhantomKey]?: TTypeMaps;

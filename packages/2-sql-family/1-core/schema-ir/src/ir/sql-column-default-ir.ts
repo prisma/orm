@@ -1,9 +1,10 @@
 import type { ColumnDefault, JsonValue } from '@internal/contract/types';
 import type { CodecRef, DataTypeValue } from '@internal/framework-components/codec';
-import type { DiffableNode, MismatchExplanation } from '@internal/framework-components/control';
+import type { DiffableNode, NodeMismatchExplanation } from '@internal/framework-components/control';
 import { freezeNode } from '@internal/framework-components/ir';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import { type SqlDefaultValue, sqlDefaultValuesEqual } from './sql-default-value';
 import { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-ir-node';
@@ -133,6 +134,10 @@ export class SqlColumnDefaultIR extends SqlSchemaIRNode implements DiffableNode 
       return node.raw !== undefined && sameExpression(expected.expression, node.raw);
     }
     if (actual.kind !== 'literal') return false;
+    if (expected.kind !== 'literal') {
+      const later: '%future added value' = expected.kind;
+      throw new InvariantError(`A column default has the kind "${later}".`);
+    }
     if (this.value !== undefined && node.value !== undefined) {
       return sqlDefaultValuesEqual(this.value, node.value);
     }
@@ -145,7 +150,7 @@ export class SqlColumnDefaultIR extends SqlSchemaIRNode implements DiffableNode 
    * in a form of its own. Otherwise why the column's codec could not read the database's default, or
    * the value each side holds.
    */
-  explainMismatch(actual: DiffableNode | undefined): MismatchExplanation | undefined {
+  explainMismatch(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined {
     if (!(actual instanceof SqlColumnDefaultIR)) return undefined;
     if (actual.unreadable !== undefined) return { text: actual.unreadable, cause: 'differs' };
     return (
@@ -156,7 +161,7 @@ export class SqlColumnDefaultIR extends SqlSchemaIRNode implements DiffableNode 
     );
   }
 
-  private storedExpressionForm(actual: SqlColumnDefaultIR): MismatchExplanation | undefined {
+  private storedExpressionForm(actual: SqlColumnDefaultIR): NodeMismatchExplanation | undefined {
     if (this.resolved?.kind !== 'function' || actual.resolved?.kind !== 'function')
       return undefined;
     const literalFor = this.sqlExpressionLiteralFor;
@@ -182,6 +187,10 @@ function describeDefault(node: SqlColumnDefaultIR): string {
   const resolved = node.resolved;
   if (resolved === undefined) return node.raw ?? 'no default';
   if (resolved.kind === 'function') return resolved.expression;
+  if (resolved.kind !== 'literal') {
+    const later: '%future added value' = resolved.kind;
+    throw new InvariantError(`A column default has the kind "${later}".`);
+  }
   const shown = JSON.stringify(
     node.value === undefined ? resolved.value : jsonOfDefaultValue(node.value),
   );

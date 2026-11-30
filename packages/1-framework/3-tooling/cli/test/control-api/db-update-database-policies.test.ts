@@ -3,15 +3,19 @@ import type {
   ControlAdapterInstance,
   ControlDriverInstance,
   ControlFamilyInstance,
+  DatabaseConfigRecord,
   MigrationPlannerResult,
   MigrationRunnerResult,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { toEngineDiagnostic } from '../../src/orm/normalize-error';
+import { configOfAppMarker } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -20,9 +24,9 @@ const FAKE_MIGRATIONS_DIR = '/tmp/__test-db-update-migrations';
 const noQuestions = async (questions: readonly PlanQuestion[]) =>
   questions.map((question) => ({ verb: 'delete' as const, text: question.subject }));
 
-function markerRecord(meta: Record<string, unknown>): ContractMarkerRecord {
+function markerRecord(meta: Record<string, unknown>, storageHash = 'origin'): ContractMarkerRecord {
   return {
-    storageHash: 'origin',
+    storageHash,
     profileHash: '',
     contractJson: null,
     canonicalVersion: null,
@@ -44,12 +48,16 @@ const STUB_ADAPTER = {} as unknown as ControlAdapterInstance<'sql', 'postgres'>;
 
 function createMockFamilyInstance(overrides?: {
   readAllMarkers?: () => Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  config?: DatabaseConfigRecord;
   introspect?: () => Promise<unknown>;
 }) {
   return {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
     readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    readDatabaseConfig: async () =>
+      overrides?.config ??
+      configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -119,7 +127,7 @@ function createMockMigrations(overrides?: {
 }
 
 const dummyContract = {
-  schemaVersion: '1',
+  formatVersion: 1,
   target: 'postgres',
   storage: { storageHash: 'dummy', tables: {}, namespaces: {} },
 } as unknown as Contract;
@@ -129,6 +137,7 @@ const MIGRATE_ONLY = { policies: { change: ['migrate'] } };
 function update(args: {
   readonly mode: 'plan' | 'apply';
   readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly permitPolicyChange?: boolean;
   readonly executeSpy?: ReturnType<typeof vi.fn>;
@@ -137,7 +146,10 @@ function update(args: {
     invocation: TEST_INVOCATION,
     driver: createMockDriver(),
     adapter: STUB_ADAPTER,
-    familyInstance: createMockFamilyInstance({ readAllMarkers: async () => args.markers }),
+    familyInstance: createMockFamilyInstance({
+      readAllMarkers: async () => args.markers,
+      ...(args.config === undefined ? {} : { config: args.config }),
+    }),
     contract: dummyContract,
     mode: args.mode,
     migrations: createMockMigrations(
@@ -155,7 +167,7 @@ function update(args: {
 }
 
 const RECOVERY =
-  'Author a migration with {bin} migration plan, then apply it with {bin} db migrate.';
+  'No migration can be planned to move it. No ref names contract origin, and with no migrations `migration plan` starts only from `@empty` or a ref.';
 
 describe('executeDbUpdate, database policies', () => {
   it.each(['plan', 'apply'] as const)(
@@ -173,7 +185,7 @@ describe('executeDbUpdate, database policies', () => {
         code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
         severity: 'error',
         summary: "This database's change policy permits only migrations",
-        why: 'The marker records change: migrate, so db update may not move it.',
+        why: 'The database records change: migrate, so db update may not move it.',
         fix: RECOVERY,
         nextActions: [{ kind: 'user-choice', label: RECOVERY }],
         meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
@@ -181,6 +193,66 @@ describe('executeDbUpdate, database policies', () => {
       expect(execute).not.toHaveBeenCalled();
     },
   );
+
+  it('advises no db sign for a database with no marker whose change policy permits only migrations', async () => {
+    const result = await update({ mode: 'plan', markers: new Map(), config: MIGRATE_ONLY });
+
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope).toMatchObject({
+      code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+      fix: expect.stringContaining(
+        "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+      ),
+    });
+    expect(JSON.stringify(envelope)).not.toMatch(
+      /\{bin\} db sign|db sign <|--force|--permit-policy-change/,
+    );
+    const shown = result.ok ? [] : (toEngineDiagnostic(result.failure).nextActions ?? []);
+    expect(shown.map((action) => action.label)).toEqual([
+      expect.stringContaining(
+        'so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database',
+      ),
+    ]);
+  });
+
+  it('offers db sign when the database permits it and only the ref it is given declares migrations only', async () => {
+    const result = await update({
+      mode: 'plan',
+      markers: new Map(),
+      ref: { name: 'production', hash: 'dummy', invariants: [], policies: { change: ['migrate'] } },
+      permitPolicyChange: true,
+    });
+
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope).toMatchObject({ code: 'MIGRATION.CHANGE_POLICY_FORBIDS' });
+    expect(envelope?.fix).toContain('record it with `{bin} db sign');
+    expect(envelope?.fix).not.toContain('cannot adopt it');
+  });
+
+  it("refuses by the change policy the database's config records, whatever the markers record", async () => {
+    const result = await update({
+      mode: 'plan',
+      markers: new Map([['app', markerRecord({})]]),
+      config: MIGRATE_ONLY,
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
+      code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
+      meta: { command: 'db update', change: ['migrate'] },
+    });
+  });
+
+  it('ends the plan it advises at the ref db update was given', async () => {
+    const result = await update({
+      mode: 'plan',
+      markers: new Map([['app', markerRecord(MIGRATE_ONLY, EMPTY_CONTRACT_HASH)]]),
+      ref: { name: 'dev', hash: 'dummy', invariants: [] },
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope().fix).toBe(
+      'Author a migration with `{bin} migration plan --from @empty --to dev`, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --to dev`.',
+    );
+  });
 
   it('refuses a ref whose policies differ without consent', async () => {
     const result = await update({

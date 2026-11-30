@@ -73,7 +73,7 @@ function contractWith(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -95,7 +95,7 @@ function liveDatabase(
         }),
     ),
     existingSchemas,
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 

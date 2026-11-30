@@ -25,17 +25,17 @@ import {
   type ContractSpaceAggregate,
   contractHashAtMarker,
   type PerSpacePlan,
+  type ResolveRecordedPathOutcome,
   requireHeadRef,
   resolveRecordedPath,
   spacesInApplyOrder,
 } from '@internal/migration-tools/aggregate';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
-import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { appliedSummary } from '../../utils/applied-summary';
@@ -44,6 +44,7 @@ import {
   type CliStructuredError,
   errorMigrationHasUnfilledPlaceholders,
   errorPathUnreachable,
+  type PathUnreachable,
   type PathUnreachableMeta,
   planThenApply,
 } from '../../utils/cli-errors';
@@ -55,7 +56,8 @@ import { errorMarkerMismatch, readLedgerQuietly } from '../../utils/marker-misma
 import { migrateRunnerFailureError } from '../../utils/migrate-failure';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
+import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { subjectText } from '../statements/plan-questions';
 import type {
   MigratePathDecision,
@@ -64,6 +66,7 @@ import type {
   MigrateTarget,
   OnControlProgress,
   PerSpaceExecutionEntry,
+  UnrecordedSnapshotListener,
 } from '../types';
 import {
   type BuildAggregateInputs,
@@ -79,12 +82,23 @@ import {
 } from './database-policies';
 import { noInvariantPathError } from './no-invariant-path';
 import {
+  appSpaceOf,
+  type DatabasePosition,
+  databasePositionOf,
+  type MigrationPlanArguments,
+  migrationPlanArguments,
+  migrationPlanReplacing,
+  type PlanEnd,
+  type PlanSpace,
+} from './plan-arguments';
+import {
   buildPerSpaceBreakdown,
   collectOrdered,
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
 import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
+import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Inputs for the aggregate-walking `migrate` control-api
@@ -95,7 +109,8 @@ import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
  * is the single descriptor-free seam between the CLI and the
  * aggregate runtime.
  */
-export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId extends string> {
+export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId extends string>
+  extends UnrecordedSnapshotListener {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
@@ -192,9 +207,8 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         ? target.ref.hash
         : target.hash;
   const inForce = databasePoliciesInForce(
-    markerRows,
-    aggregate.app.spaceId,
-    familyInstance.markerLocation,
+    await familyInstance.readDatabaseConfig({ driver }),
+    familyInstance.databaseConfigLocation,
   );
 
   // Plan every space via graph-walk. App space targets `ref` when
@@ -223,10 +237,12 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   // recovery the change policy permits.
   const checkedPolicies = checkRunPolicies({
     command: 'db migrate',
-    appSpaceId: aggregate.app.spaceId,
+    app: appSpaceOf(aggregate),
+    markers: markerRows,
     inForce,
     ref,
     permitPolicyChange: options.permitPolicyChange ?? false,
+    overrideChangePolicy: false,
     targetHash: appTargetHash,
     invocation: options.invocation,
   });
@@ -253,7 +269,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   for (const space of allSpaces) {
     const outcome = planned.value.get(space.spaceId);
     if (outcome === undefined) {
-      throw new InternalError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
+      throw new InvariantError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
     }
 
     if (outcome.kind === 'at-head') {
@@ -264,8 +280,11 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       return notOk(
         neverPlannedSpaceFailure(outcome, {
           appSpaceId: aggregate.app.spaceId,
+          appSpace: appSpaceOf(aggregate),
           migrationsDir,
+          target,
           invocation: options.invocation,
+          change: inForce.change,
         }),
       );
     }
@@ -276,11 +295,14 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
             spaceId: outcome.spaceId,
             fromHash: contractHashAtMarker(outcome.liveMarker),
             targetHash: outcome.targetHash,
+            position: databasePositionOf(outcome.liveMarker?.storageHash),
           },
           {
             appSpaceId: aggregate.app.spaceId,
-            toArgument: toArgumentFor(target, aggregate.app.graph()),
+            appSpace: appSpaceOf(aggregate),
+            target,
             invocation: options.invocation,
+            change: inForce.change,
           },
         ),
       );
@@ -340,7 +362,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       .map((spaceId) => {
         const entry = perSpacePlans.get(spaceId) ?? plansKeptFromRunner.get(spaceId);
         if (entry === undefined) {
-          throw new InternalError(`Unreachable: missing per-space plan for "${spaceId}"`);
+          throw new InvariantError(`Unreachable: missing per-space plan for "${spaceId}"`);
         }
         return { spaceId, entry };
       });
@@ -373,6 +395,12 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     return notOk(errorMigrationHasUnfilledPlaceholders(unfilled, options.invocation));
   }
 
+  await reportUnrecordedSnapshots(
+    collectOrdered(applyOrder, perSpacePlans),
+    migrationsDir,
+    options.verifySnapshotContent,
+    options.onUnrecordedSnapshot,
+  );
   const applied = await runMigration({
     aggregate,
     perSpacePlans,
@@ -398,8 +426,9 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         facts,
         facts.failedMigration === undefined
           ? undefined
-          : failedMigrationOnDisk(facts.failedMigration, migrationsDir),
+          : failedMigrationOnDisk(facts.failedMigration, migrationsDir, aggregate.app),
         options.invocation,
+        inForce.change.includes('reconcile'),
       ),
     );
   }
@@ -416,7 +445,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       }
       const entry = plansKeptFromRunner.get(spaceId);
       if (entry === undefined) {
-        throw new InternalError(`Unreachable: missing per-space plan for "${spaceId}"`);
+        throw new InvariantError(`Unreachable: missing per-space plan for "${spaceId}"`);
       }
       return { spaceId, entry };
     });
@@ -471,7 +500,7 @@ function recordedOperations(
   return subjects.map(({ operationIndex, subject }) => {
     const operation = entry.displayOps[operationIndex];
     if (operation === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Unreachable: space "${spaceId}" names operation ${operationIndex}, which its plan does not hold`,
       );
     }
@@ -536,7 +565,7 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
   const appSpaceId = aggregate.app.spaceId;
   const appPlan = plans.get(appSpaceId);
   if (appPlan === undefined) {
-    throw new InternalError(`Unreachable: no plan for the application space "${appSpaceId}"`);
+    throw new InvariantError(`Unreachable: no plan for the application space "${appSpaceId}"`);
   }
   const perSpacePlans = new Map([[appSpaceId, appPlan]]);
   const applied = await runMigration({
@@ -555,7 +584,15 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
   });
   if (!applied.ok) {
     const facts = runnerFailureFacts(applied.failure, collectOrdered([appSpaceId], perSpacePlans));
-    return notOk(migrateRunnerFailureError(applied.failure, facts, undefined, args.invocation));
+    return notOk(
+      migrateRunnerFailureError(
+        applied.failure,
+        facts,
+        undefined,
+        args.invocation,
+        args.inForce.change.includes('reconcile'),
+      ),
+    );
   }
   const orderedAll = args.canonicalOrder.flatMap((spaceId) => {
     const entry = plans.get(spaceId);
@@ -588,7 +625,12 @@ async function runPolicyOnly<TFamilyId extends string, TTargetId extends string>
 export type SpacePathOutcome =
   | { readonly kind: 'ok'; readonly plan: PerSpacePlan }
   | { readonly kind: 'at-head'; readonly plan: PerSpacePlan }
-  | { readonly kind: 'never-planned'; readonly spaceId: string; readonly targetHash: string }
+  | {
+      readonly kind: 'never-planned';
+      readonly spaceId: string;
+      readonly liveMarker: ContractMarkerRecordLike | null;
+      readonly targetHash: string;
+    }
   | MarkerOutsideGraphOutcome
   | {
       readonly kind: 'unreachable';
@@ -709,7 +751,7 @@ export function planSpacePath({
         }),
       };
     }
-    return { kind: 'never-planned', spaceId: space.spaceId, targetHash };
+    return { kind: 'never-planned', spaceId: space.spaceId, liveMarker, targetHash };
   }
 
   const targetInvariants =
@@ -728,22 +770,51 @@ export function planSpacePath({
     accessChangesOf,
   });
 
+  return spacePathOfRecordedPath(walked, {
+    spaceId: space.spaceId,
+    isAppSpace,
+    liveMarker,
+    targetHash,
+    targetInvariants,
+    targetSpace,
+    refName,
+  });
+}
+
+/** A space's path from the outcome of resolving its recorded path. */
+export function spacePathOfRecordedPath(
+  walked: ResolveRecordedPathOutcome,
+  space: {
+    readonly spaceId: string;
+    readonly isAppSpace: boolean;
+    readonly liveMarker: ContractMarkerRecordLike | null;
+    readonly targetHash: string;
+    readonly targetInvariants: readonly string[];
+    readonly targetSpace: AggregateContractSpace;
+    readonly refName: string | undefined;
+  },
+): SpacePathOutcome {
+  const { spaceId, isAppSpace, liveMarker, targetHash, targetInvariants, targetSpace, refName } =
+    space;
   if (walked.kind === 'unreachable') {
-    return { kind: 'unreachable', spaceId: space.spaceId, liveMarker, targetHash };
+    return { kind: 'unreachable', spaceId, liveMarker, targetHash };
   }
   if (walked.kind === 'unsatisfiable') {
-    const liveHash = liveMarker?.storageHash ?? EMPTY_CONTRACT_HASH;
     return {
       kind: 'unsatisfiable',
-      spaceId: space.spaceId,
+      spaceId,
       isAppSpace,
       targetHash,
       missing: walked.missing,
       targetInvariants,
       targetSpace,
-      liveHash,
+      liveHash: liveMarker?.storageHash ?? EMPTY_CONTRACT_HASH,
       refName,
     };
+  }
+  if (walked.kind !== 'ok') {
+    const later: '%future added value' = walked.kind;
+    throw new InvariantError(`Resolving a recorded path gave an outcome of kind "${later}".`);
   }
   return { kind: 'ok', plan: walked.result };
 }
@@ -820,7 +891,7 @@ export async function planEverySpace(
   for (const space of [aggregate.app, ...aggregate.extensions]) {
     const outcome = planned.get(space.spaceId);
     if (outcome === undefined) {
-      throw new InternalError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
+      throw new InvariantError(`Unreachable: no planned outcome for space "${space.spaceId}"`);
     }
     if (outcome.kind !== 'marker-outside-graph') {
       continuing.set(space.spaceId, outcome);
@@ -973,17 +1044,36 @@ function buildSuccess(args: BuildSuccessArgs): MigrateSuccess {
   };
 }
 
+/** The `db sign` advice may offer to adopt a database, or none when the change policy `change` does not permit it. */
+function signCommand(
+  invocation: CliInvocation,
+  change: readonly ChangeStrategy[] | undefined,
+): string | undefined {
+  return change === undefined || change.includes('reconcile')
+    ? cliCommand(invocation, 'db sign')
+    : undefined;
+}
+
 /**
  * `MIGRATION.PATH_UNREACHABLE` for a space with managed storage and no migrations. The application
  * space is advised to plan its first migration; an extension space's advice is to install a version
  * of the extension that ships them.
  */
 export function neverPlannedSpaceFailure(
-  space: { readonly spaceId: string; readonly targetHash: string },
+  space: {
+    readonly spaceId: string;
+    readonly liveMarker: ContractMarkerRecordLike | null;
+    readonly targetHash: string;
+    readonly position?: DatabasePosition;
+  },
   run: {
     readonly appSpaceId: string;
+    readonly appSpace: PlanSpace;
     readonly migrationsDir: string;
+    readonly target: MigrateTarget | undefined;
     readonly invocation: CliInvocation;
+    /** The change policy in force, when the database was read; advice offers `db sign` only when it permits `reconcile`. */
+    readonly change: readonly ChangeStrategy[] | undefined;
   },
 ): CliStructuredError {
   if (space.spaceId === run.appSpaceId) {
@@ -991,6 +1081,12 @@ export function neverPlannedSpaceFailure(
       space.spaceId,
       space.targetHash,
       run.migrationsDir,
+      migrationPlanArguments(
+        run.appSpace,
+        space.position ?? databasePositionOf(space.liveMarker?.storageHash),
+        planEndOf(run.target),
+        signCommand(run.invocation, run.change),
+      ),
       run.invocation,
     );
   }
@@ -1009,11 +1105,19 @@ export function neverPlannedSpaceFailure(
  * contract the path would start from: the one the marker names, or an offline `--from`.
  */
 export function unreachableSpaceFailure(
-  space: { readonly spaceId: string; readonly fromHash: string; readonly targetHash: string },
+  space: {
+    readonly spaceId: string;
+    readonly fromHash: string;
+    readonly targetHash: string;
+    readonly position?: DatabasePosition;
+  },
   run: {
     readonly appSpaceId: string;
-    readonly toArgument: string | undefined;
+    readonly appSpace: PlanSpace;
+    readonly target: MigrateTarget | undefined;
     readonly invocation: CliInvocation;
+    /** The change policy in force, when the database was read; advice offers `db sign` only when it permits `reconcile`. */
+    readonly change: readonly ChangeStrategy[] | undefined;
   },
 ): CliStructuredError {
   if (space.spaceId === run.appSpaceId) {
@@ -1021,7 +1125,12 @@ export function unreachableSpaceFailure(
       space.spaceId,
       space.fromHash,
       space.targetHash,
-      run.toArgument,
+      migrationPlanArguments(
+        run.appSpace,
+        space.position ?? databasePositionOf(space.fromHash),
+        planEndOf(run.target),
+        signCommand(run.invocation, run.change),
+      ),
       run.invocation,
     );
   }
@@ -1034,18 +1143,12 @@ export function unreachableSpaceFailure(
   });
 }
 
-/**
- * What `--to` takes to name the application space's target: a ref's name, or the hash of a contract
- * a migration names. `undefined` for the emitted contract, and for a hash no migration names, which
- * `--to` cannot resolve and which only the emitted contract can be.
- */
-export function toArgumentFor(
-  target: MigrateTarget | undefined,
-  appGraph: MigrationGraph,
-): string | undefined {
-  if (target === undefined) return undefined;
-  if (target.kind === 'ref') return target.ref.name;
-  return isGraphNode(target.hash, appGraph) ? target.hash : undefined;
+/** Where `db migrate` goes, as `migration plan` would end there: the emitted contract when it was given no other target. */
+export function planEndOf(target: MigrateTarget | undefined): PlanEnd {
+  if (target === undefined) return { kind: 'emitted' };
+  return target.kind === 'ref'
+    ? { kind: 'ref', name: target.ref.name }
+    : { kind: 'contract', hash: target.hash };
 }
 
 /**
@@ -1062,6 +1165,7 @@ export function buildNeverPlannedFailure(
   spaceId: string,
   targetHash: string,
   migrationsDir: string,
+  plan: MigrationPlanArguments,
   invocation: CliInvocation,
 ): CliStructuredError {
   const meta: PathUnreachableMeta = { spaceId, targetHash, kind: 'neverPlanned' };
@@ -1071,7 +1175,7 @@ export function buildNeverPlannedFailure(
       why: `migrate is replay-only: a contract space that declares managed storage elements must have an authored migration graph on disk. Space "${spaceId}" has no migrations under \`${migrationsDir}/${spaceId}/\` but its head ref targets "${targetHash}".`,
       meta,
     },
-    planThenApply(meta, undefined, invocation),
+    planThenApply(plan, invocation),
   );
 }
 
@@ -1089,27 +1193,33 @@ export function buildPathNotFoundFailure(
   spaceId: string,
   fromHash: string,
   targetHash: string,
-  toArgument: string | undefined,
+  plan: MigrationPlanArguments,
   invocation: CliInvocation,
 ): CliStructuredError {
+  const failure = pathNotFound(spaceId, fromHash, targetHash);
+  return errorPathUnreachable(failure, planThenApply(plan, invocation));
+}
+
+function pathNotFound(spaceId: string, fromHash: string, targetHash: string): PathUnreachable {
   const fromText = fromHash === EMPTY_CONTRACT_HASH ? 'the empty contract' : `"${fromHash}"`;
-  const meta: PathUnreachableMeta = { spaceId, fromHash, targetHash, kind: 'pathUnreachable' };
-  return errorPathUnreachable(
-    {
-      summary: 'Current contract has no planned migration path',
-      why: `No migration edge connects ${fromText} to the target "${targetHash}" in contract space "${spaceId}". The on-disk migration graph does not join the two, and migrate replays existing edges — it never invents one.`,
-      meta,
-    },
-    planThenApply(meta, toArgument, invocation),
-  );
+  return {
+    summary: 'Current contract has no planned migration path',
+    why: `No migration edge connects ${fromText} to the target "${targetHash}" in contract space "${spaceId}". The on-disk migration graph does not join the two, and migrate replays existing edges — it never invents one.`,
+    meta: { spaceId, fromHash, targetHash, kind: 'pathUnreachable' },
+  };
 }
 
 function failedMigrationOnDisk(
   failed: { readonly spaceId: string; readonly edge: AggregateMigrationEdgeRef },
   migrationsDir: string,
-): { readonly directory: string; readonly from: string } {
+  app: AggregateContractSpace,
+): FailedMigrationOnDisk {
   return {
     directory: join(migrationsDir, failed.spaceId, failed.edge.dirName),
-    from: failed.edge.from,
+    replanFrom: migrationPlanReplacing(
+      { graph: app.graph(), refs: app.refs, packages: app.packages },
+      failed.edge,
+    ),
+    ...(failed.spaceId === app.spaceId ? {} : { extensionSpaceId: failed.spaceId }),
   };
 }

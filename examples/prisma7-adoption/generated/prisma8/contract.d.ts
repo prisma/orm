@@ -19,11 +19,11 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'504f70472e4d50e1f0c634058f6e4ef9966d34c019e7778b58c0f35d2091b1cb'>;
+  StorageHashBase<'6742e609caa7235d8f471771bef7e031e8711c5bd48cb4ff3b0e7069fb88f848'>;
 export type ExecutionHash =
-  ExecutionHashBase<'9a5883a46a0f8f232598bc988951650620bebba27bb6d25c01513cb5e3fd94b9'>;
+  ExecutionHashBase<'ca1db206ab948980eb4c846b0b2f2d095ac266f988fc0a5039aa7a1b40945695'>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622'>;
 
 export type CodecTypes = PgTypes & CitextTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -577,11 +577,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: '_PostToTag';
-                    readonly columns: readonly ['A'];
+                    readonly columns: readonly ['B'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'Post';
+                    readonly tableName: 'Tag';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -589,11 +589,11 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: '_PostToTag';
-                    readonly columns: readonly ['B'];
+                    readonly columns: readonly ['A'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'Tag';
+                    readonly tableName: 'Post';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -837,21 +837,14 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
+  readonly requiredCapabilities: {
+    readonly conn: { readonly interactiveTransactions: true };
+    readonly db: {
+      readonly checkConstraint: true;
+      readonly defaultInInsert: true;
       readonly distinctOn: true;
       readonly forKeyShare: true;
       readonly forNoKeyUpdate: true;
-      readonly jsonAgg: true;
-      readonly lateral: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly returning: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly enums: true;
       readonly forShare: true;
       readonly forUpdate: true;
       readonly insertOnConflictSkip: true;

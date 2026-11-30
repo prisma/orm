@@ -1,5 +1,4 @@
 import { fork } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { ifDefined } from '@internal/utils/defined';
 import { resolveTelemetryEndpoint } from './endpoint';
 import { resolveGating } from './gating';
@@ -128,15 +127,4 @@ export function runTelemetry(inputs: RunTelemetryInputs): TelemetryRunOutcome {
     }
     return { spawned: false, reason: 'fork-failed' };
   }
-}
-
-/**
- * Resolve the path to the compiled sender entry relative to a consumer
- * that has captured its own `import.meta.url`. The CLI's
- * `tsdown`-emitted entry sits at `<package>/dist/sender.mjs`; the
- * consumer asks `senderModuleUrl()` and forwards the result to
- * `runTelemetry({ senderPath })`.
- */
-export function senderModuleUrl(importMetaUrl: string): string {
-  return fileURLToPath(new URL('./sender.mjs', importMetaUrl));
 }

@@ -10,7 +10,7 @@ This ADR's worked example is CipherStash as it was on version 2 of its Encrypt Q
 
 ## At a glance
 
-A Prisma Next application's database is the integration point for many parties: the application itself, plus every schema-contributing extension installed in `prisma.config.ts`. This ADR makes each of those parties a **contract space** — a disjoint `(contract.json, migration-graph, head-ref)` tuple — and runs the same per-space planner, runner, and verifier across all of them. The user's repo holds a pinned mirror of every space the database depends on, so apply-time and verify-time flows never need to read an extension package from `node_modules`.
+A Prisma Next application's database is the integration point for many parties: the application itself, plus every schema-contributing extension installed in `prisma.config.ts`. This ADR makes each of those parties a **contract space** — a disjoint `(contract.json, migration-graph, head-ref)` tuple — and runs the same per-space planner, runner, and verifier across all of them. The user's repo holds a pinned mirror of every space the application and its extensions own, so apply-time and verify-time flows never need to read an extension package from `node_modules`. One space is the exception: the Prisma space, `_prisma`, holds the tables Prisma keeps for itself, is carried by the target package, and is read from the installed package; on PostgreSQL, every command that changes a database applies it before it reads anything, and commands that only read do not apply it ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
 ```mermaid
 flowchart TB
@@ -120,7 +120,7 @@ Key rules (these are the spots where mistakes recur, so the convention spells th
 
 - **Pick the contract source by what the space contributes.** Three cases, each wired in `prisma.config.ts`:
   - *App-visible schema* (models, storage types, namespaces) → author PSL in `src/contract.prisma`; wire `prismaContract('./src/contract.prisma', { output: 'src/contract.json', target })`. PSL is the canonical authoring surface: it reads as a schema (not as builder calls), interoperates with brownfield Prisma schemas, and keeps the contract decoupled from the workspace's TS type system.
-  - *Migrations only* — installs invariants (e.g. a Postgres extension) but ships no tables or native types → omit the contract source entirely; wire `emptyContract({ output: 'src/contract.json', target })`. Example: `@internal/extension-paradedb`.
+  - *Migrations only* — ships no tables, native types or database extensions → omit the contract source entirely; wire `emptyContract({ output: 'src/contract.json', target })`. A pack that installs a Postgres extension is not this case: it declares the extension in its own contract, so `db sign` and strict verification see it (ADR 312), as pgvector's `src/contract.ts` does with `extension('vector', …)`.
   - *Typed objects PSL can't yet express* (e.g. pgvector's parameterised `vector` registration under `storage.types` — `types {}` blocks instantiate, they don't register a parameterised base type) → keep `src/contract.ts`; wire `typescriptContract(contract, 'src/contract.json')`, with a comment in the source naming the missing PSL surface.
 - **No `<space-id>` subdirectory inside `migrations/`.** A package owns exactly one contract space, so the space-id directory adds no information. Migration directories sit *directly* under `migrations/`, and `refs/` sits at `migrations/refs/`. Configure this with `migrations.dir: 'migrations'` (not `migrations/<space-id>`).
 - **No `src/contract/` subdirectory.** The contract source, emitted `contract.json`, and emitted `contract.d.ts` sit *directly* in `src/`.
@@ -193,11 +193,11 @@ App-space's current `contract.json` continues to live at the project root (today
 
 The framework owns the pinned files: every `migrate` invocation overwrites them from each loaded extension's descriptor `contractSpace` values, alongside materialising any new migration directories. The user reviews the resulting diff in their PR.
 
-Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe and round-trippable through path manipulation).
+Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe and round-trippable through path manipulation). The Prisma space's name, `_prisma`, is outside that pattern and never names a folder: it is not in the user's repository ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)).
 
 ### Marker schema gains a `space` column
 
-`prisma_contract.marker` was a single-row table keyed by `id`. It becomes one row per loaded contract space, primary-keyed by `space`. See [ADR 021 — Contract Marker Storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md) for the migration path (idempotent across fresh / legacy single-row / already-migrated databases).
+The marker table was a single-row table keyed by `id`. It becomes one row per loaded contract space (on PostgreSQL, a row of `prisma.signatures`), primary-keyed by `space`, plus, on a target that carries the Prisma space (PostgreSQL today), one row for that space. Prisma 8 does not convert a marker of the single-row layout: reading one fails; see [ADR 021 — Contract Marker Storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md).
 
 | `space`       | `applied_content_hash` | `applied_invariants`                          |
 | ------------- | ---------------------- | --------------------------------------------- |
@@ -208,8 +208,8 @@ Space identifiers are constrained to `[a-z][a-z0-9_-]{0,63}` (filesystem-safe an
 Three properties hold:
 
 1. **The marker is the truth-of-record** for the live database's per-space applied state.
-2. **The set of marker rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`). Mismatches surface as verifier errors with clear remediation.
-3. **A marker never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every marker advances or none does. On a target whose DDL is not, a space's marker advances only after its operations ran and its schema verified.
+2. **The set of marker rows must equal the set of loaded spaces** (`'app'` plus every entry in `extensions`), with the Prisma space's row counted as declared. Mismatches surface as verifier errors with clear remediation.
+3. **A marker never records migrations that did not apply.** On a target whose DDL is transactional, a multi-space apply runs in one outer transaction, so either every application and extension space's marker advances or none does. The Prisma space's marker is not part of that transaction: it is brought up to date and committed before the apply starts, and stays when the apply fails ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). On a target whose DDL is not, a space's marker advances only after its operations ran and its schema verified.
 
 ### Per-space planner, runner, verifier
 
@@ -232,7 +232,7 @@ The runner's `execute({ driver, perSpaceOptions })` takes every space's plan in 
 
 Either way the failure's payload names the space that failed (`failingSpace`) and says whether the database changed (`databaseUnchanged`). The CLI's `why` names the space when it is not the application's own.
 
-**Cross-space ordering**: extension spaces alphabetical-by-spaceId first, app-space last. The convention is sufficient for v1 (a formal cross-space dependency graph is deferred), and matches the implicit dependency direction — application schema may reference extension-provided types (`Encrypted<String>` → `eql_v2_encrypted`), so extension types must exist before the app's `CREATE TABLE` runs.
+**Cross-space ordering**: extension spaces alphabetical-by-spaceId first, app-space last. The Prisma space is not in this order: it is brought up to date in a phase of its own before the command reads any row ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). The convention is sufficient for v1 (a formal cross-space dependency graph is deferred), and matches the implicit dependency direction — application schema may reference extension-provided types (`Encrypted<String>` → `eql_v2_encrypted`), so extension types must exist before the app's `CREATE TABLE` runs.
 
 ### Disjoint per-space ownership: schema-prune
 
@@ -261,7 +261,7 @@ At family-create time the framework asserts `hash(canonicalize(descriptor.contra
 
 ### What apply-time does not need
 
-Once `migrate` has run, the user's repo carries everything `db init` / `db apply` / `db verify` need: app-space `contract.json` at the project root, plus pinned per-space `contract.json` / `contract.d.ts` / `refs/head.json` and migration directories under `migrations/<space-id>/`. Apply-time and verify-time paths read **only** the user's repo — they never import an extension descriptor module. This is what makes the system work in CI / production environments where the extension package may not even be installed:
+Once `migrate` has run, the user's repo carries everything `db init` / `db apply` / `db verify` need: app-space `contract.json` at the project root, plus pinned per-space `contract.json` / `contract.d.ts` / `refs/head.json` and migration directories under `migrations/<space-id>/`. Apply-time and verify-time paths read **only** the user's repo for these spaces — they never import an extension descriptor module. The Prisma space is read from the target descriptor, which is always loaded when migrations are applied because the runner is in the target package. This is what makes the system work in CI / production environments where the extension package may not even be installed:
 
 ```bash
 $ rm -rf node_modules/@internal/extension-cipherstash
@@ -367,13 +367,13 @@ The asymmetry between `migrate` (authoring) and the apply/verify path is what ma
 
 ### Trade-offs
 
-- **Extension authors must ship a contract + migration graph**, not just an init-SQL string. The contract-space package layout convention reuses the same CLI pipeline app authors use, so the authoring story is symmetrical: write a TS or PSL schema, run `prisma-next contract emit` + `prisma-next migration plan`, and the descriptor module JSON-imports the resulting artefacts. The framework helpers `emitContractSpaceArtifacts` / `materialiseExtensionMigrationPackageIfMissing` cover the consuming application's repo half; pgvector, PostGIS, ParadeDB and citext ship this convention.
+- **Extension authors must ship a contract + migration graph**, not just an init-SQL string. The contract-space package layout convention reuses the same CLI pipeline app authors use, so the authoring story is symmetrical: write a TS or PSL schema, run `prisma-next contract emit` + `prisma-next migration plan`, and the descriptor module JSON-imports the resulting artefacts. The framework helpers `emitContractSpaceArtifacts` / `materialiseExtensionMigrationPackageIfMissing` cover the consuming application's repo half; pgvector, PostGIS and citext ship this convention.
 - **`migrate` becomes the canonical way to materialise extension bumps.** Bumping an extension in `node_modules` without running `migrate` produces stale pinned artefacts; the drift-detection helper surfaces a non-fatal warning at the next `migrate` invocation.
 - **One outer transaction across spaces**, on a target whose DDL is transactional, is a stronger correctness guarantee than the per-extension `databaseDependencies.init` path provided. Such a target inherits the constraint that all SQL across all spaces in a single emit must be transactionally compatible (which is already true of the existing single-space path). A target whose DDL is not transactional gives a resumable apply instead.
 
 ### Non-goals (deferred)
 
-- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). Until addressed, removal is unsupported and the verifier reports orphan marker rows as errors.
+- **Extension removal semantics.** Removing an extension from `extensions` while user schema still depends on extension-installed types (e.g. `Encrypted<String>` columns referencing `eql_v2_encrypted`). No command removes a contract space: the migration loader refuses its leftover folder under `migrations/`, and the verifier reports its leftover marker row as an error. Removing one by hand, by deleting the folder and the marker row, is safe only when nothing in the application's own contract or database depends on objects the space installed, or the application declares those objects itself. Tables and columns the space installed stay in the database, and `db verify --strict` reports them as extras until they are dropped or declared in the application's contract.
 - **Codec-id-changed lifecycle event.** When a user upgrades an extension in a way that changes a codec ID (`cipherstash:string@1` → `@2`), the codec needs a way to emit a "rotate" migration op. Cleanly extends the existing event vocabulary; deferred until needed.
 - **Cross-space dependencies as a first-class concept.** Convention-based ordering (extensions first, app-space second) is sufficient for v1 given the fixed apply order.
 - **Cross-space codec hooks.** Codec-emitted ops are app-space-bound by API shape — the hook signature has no parameter for cross-space context. See [ADR 213](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md).

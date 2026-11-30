@@ -62,7 +62,7 @@ async function projectDir(options: { readonly contract?: boolean } = {}): Promis
     await mkdir(join(dir, 'output'), { recursive: true });
     await writeFile(
       join(dir, 'output', 'contract.json'),
-      JSON.stringify({ storage: { storageHash: HASH_A }, target: 'postgres' }),
+      JSON.stringify({ formatVersion: 1, storage: { storageHash: HASH_A }, target: 'postgres' }),
       'utf-8',
     );
   }
@@ -275,6 +275,92 @@ describe('db verify', () => {
 
       expect(run.exitCode).toBe(4);
       expect(diagnosticsOf(run).map((entry) => entry.code)).toEqual(['CONTRACT.MARKER_MISMATCH']);
+    });
+
+    it('advises signing, not migrating, when only the profile hash differs', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.MARKER_MISMATCH',
+          summary: 'Marker does not match',
+          contract: { storageHash: HASH_A, profileHash: HASH_A },
+          marker: { storageHash: HASH_A, profileHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+      const [finding] = diagnosticsOf(run);
+
+      expect(run.exitCode).toBe(4);
+      expect({
+        code: finding?.code,
+        why: finding?.why,
+        nextActions: finding?.nextActions,
+      }).toEqual({
+        code: 'CONTRACT.MARKER_MISMATCH',
+        why: "Contract profileHash does not match database marker. The database matches the contract's storage, but it was signed for another list of capabilities.",
+        nextActions: [
+          {
+            kind: 'run-command',
+            label:
+              "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its marker",
+            command: 'prisma-test db sign',
+          },
+        ],
+      });
+    });
+
+    it('names the database in the db sign it advises when the run was given --db', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.MARKER_MISMATCH',
+          summary: 'Marker does not match',
+          contract: { storageHash: HASH_A, profileHash: HASH_A },
+          marker: { storageHash: HASH_A, profileHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(
+        ['db', 'verify', '--db', 'postgres://other/db', '--json'],
+        { cwd: dir },
+      );
+
+      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
+        expect.objectContaining({ command: 'prisma-test db sign --db <url>' }),
+      ]);
+    });
+
+    it('passes the aggregate verifier the run, so its marker advice repeats --db', async () => {
+      const dir = await projectDir();
+
+      await harness(ormConfig()).run(['db', 'verify', '--db', 'postgres://other/db', '--json'], {
+        cwd: dir,
+      });
+
+      expect(mocks.dbVerify).toHaveBeenCalledWith(
+        expect.objectContaining({ invocation: expect.objectContaining({ dbGiven: true }) }),
+      );
+    });
+
+    it('keeps the migrate advice when the storage hash differs', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({
+          ok: false,
+          code: 'CONTRACT.MARKER_MISMATCH',
+          summary: 'Marker does not match',
+          marker: { storageHash: HASH_B },
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
+        { kind: 'user-choice', label: 'Migrate database or re-sign if intentional' },
+      ]);
     });
 
     it('reports a target mismatch under its own code', async () => {
@@ -639,6 +725,149 @@ describe('db verify', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('the database does not provide what the contract requires', () => {
+    const OLDER =
+      'This release of Prisma requires PostgreSQL 15 or later. This database runs PostgreSQL 14.10. Upgrade the database to PostgreSQL 15 or later.';
+    const NOT_PROVIDED_ISSUE = blindCast<
+      SchemaDiffIssue,
+      'The renderer reads the path, which side is present and the explanation'
+    >({
+      path: ['requiredCapabilities'],
+      expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
+      explanation: {
+        text: OLDER,
+        cause: 'database-capabilities-not-provided',
+        notProvided: {
+          database: 'PostgreSQL',
+          findings: [
+            { kind: 'older-than-supported', databaseVersion: '14.10', oldestSupported: 15 },
+          ],
+        },
+      },
+    });
+    const NOT_PROVIDED = schemaResult({
+      ok: false,
+      code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+      summary: OLDER,
+      schema: { issues: [NOT_PROVIDED_ISSUE] },
+    });
+
+    it('carries the text as the summary, with no drift advice', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', NOT_PROVIDED]] }));
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      expect(run.exitCode).toBe(4);
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          severity: 'error',
+          summary: OLDER,
+          nextActions: [],
+          meta: { space: 'app', schemaIssues: [NOT_PROVIDED_ISSUE] },
+        },
+      ]);
+    });
+
+    it('prints the text under its code, and no db update line', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(aggregateOk({ perSpace: [['app', NOT_PROVIDED]] }));
+
+      const run = await harness(ormConfig()).run(['db', 'verify'], {
+        cwd: dir,
+        isTty: { stdout: true, stderr: true },
+      });
+      const shown = stripAnsi(`${run.stderr}\n${run.stdout}`);
+
+      expect(shown).toContain(`✘ [CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED] ${OLDER}`);
+      expect(shown).not.toContain('db update');
+    });
+
+    it('leads with the refusal, draws the drift, and offers no command that changes the database', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(
+        aggregateOk({
+          perSpace: [
+            [
+              'app',
+              schemaResult({
+                ...NOT_PROVIDED,
+                schema: { issues: [NOT_PROVIDED_ISSUE, MISSING_COLUMN] },
+              }),
+            ],
+          ],
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify'], {
+        cwd: dir,
+        isTty: { stdout: true },
+      });
+
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          severity: 'error',
+          summary: OLDER,
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for this space says. The live schema also differs: missing: public/users/email.',
+          nextActions: [],
+          meta: { space: 'app', schemaIssues: [NOT_PROVIDED_ISSUE, MISSING_COLUMN] },
+        },
+      ]);
+      expect(run.presented?.presentation.human[1]).toEqual({
+        kind: 'tree',
+        roots: [
+          {
+            label: 'Schema issues',
+            status: 'error',
+            children: [{ label: 'missing: public/users/email', status: 'error' }],
+          },
+        ],
+      });
+    });
+
+    it('offers no drift advice for the drift of another space either, and says why', async () => {
+      const dir = await projectDir();
+      mocks.dbVerify.mockResolvedValue(
+        aggregateOk({
+          perSpace: [
+            ['app', NOT_PROVIDED],
+            [
+              'pgvector',
+              schemaResult({
+                ok: false,
+                code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+                summary: 'Database schema does not satisfy contract (1 failure)',
+                schema: { issues: [MISSING_COLUMN] },
+              }),
+            ],
+          ],
+        }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
+
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+          severity: 'error',
+          summary: OLDER,
+          nextActions: [],
+          meta: { space: 'app', schemaIssues: [NOT_PROVIDED_ISSUE] },
+        },
+        {
+          code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
+          severity: 'error',
+          summary: 'Database schema does not satisfy contract (1 failure)',
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract of space "app" is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for that space says. The live schema differs: missing: public/users/email.',
+          nextActions: [],
+          meta: { space: 'pgvector', schemaIssues: [MISSING_COLUMN] },
+        },
+      ]);
     });
   });
 

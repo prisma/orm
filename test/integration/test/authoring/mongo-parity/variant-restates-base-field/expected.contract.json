@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "roots": {
     "tasks": {
       "model": "Task",
@@ -164,9 +164,9 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "ddc2f5da6fc5481c7e7803fc49ffb58bcd158f87fcb58d5496c9c6193fdc373b"
+    "storageHash": "fae050a6b4b796ada7899b1e05424ee7855826d73d5d952191aa0dd35f857538"
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
   "meta": {},
   "_generated": {

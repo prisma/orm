@@ -35,6 +35,7 @@ function ask(preAnswers: readonly { verb: 'delete'; text: string }[]) {
   return {
     asked,
     result: askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: false,
       canConvert: false,
@@ -86,6 +87,7 @@ describe('--delete with a namespace of the origin contract', () => {
   it('says once, on the first question about the removed namespace, that --delete of it answers them all', async () => {
     const questions: string[] = [];
     await askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: false,
       canConvert: false,
@@ -115,6 +117,7 @@ describe('--delete with a namespace of the origin contract', () => {
     const questions: string[] = [];
     const withAdded = { ...plan, namespaces: { removed: ['billing'], added } };
     await askPlanQuestions({
+      invocation: undefined,
       plan: withAdded,
       askAccess: false,
       canConvert: false,
@@ -180,6 +183,7 @@ describe('--delete with a namespace of the origin contract', () => {
     const asked: string[] = [];
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: keptPlan,
       askAccess: false,
       canConvert: false,
@@ -214,6 +218,7 @@ describe('a namespace answer typed at the prompt', () => {
 
   it('accepts delete of the removed namespace for each of its questions', async () => {
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: false,
       canConvert: false,
@@ -239,6 +244,7 @@ describe('a namespace answer typed at the prompt', () => {
   it('accepts a rename of the removed namespace, and plans it once', async () => {
     const replanned: (readonly string[])[] = [];
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: false,
       canConvert: false,
@@ -281,6 +287,7 @@ describe('a namespace rename answered at one question', () => {
       namespaces: { removed: ['billing'], added: ['finance'] },
     };
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: false,
       canConvert: false,
@@ -346,6 +353,7 @@ describe('a field of a model in a namespace the run renames', () => {
     const asked: { subject: string; verbs: readonly string[]; renames: string | undefined }[] = [];
 
     await askPlanQuestions({
+      invocation: undefined,
       plan: notePlan,
       askAccess: false,
       canConvert: false,
@@ -403,6 +411,7 @@ describe('a --delete of a subject beside a --delete of its namespace', () => {
     };
     const prompt = { statements: vi.fn(async () => []) } as unknown as PromptSurface;
     const apply = askPlanQuestions({
+      invocation: undefined,
       plan: onlyInvoice,
       askAccess: false,
       canConvert: false,
@@ -437,6 +446,7 @@ describe('the namespaces the planner reports', () => {
     const questions: string[] = [];
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: notRemoved,
       askAccess: false,
       canConvert: false,

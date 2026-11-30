@@ -12,14 +12,18 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { statementFlag } from './mongo-statement-flags';
 import { modelAt } from './mongo-statement-planning';
+import type { FieldRename } from './mongo-storage-renames';
 
 interface Contracts {
   readonly fromContract: ContractWithDomain;
   readonly contract: ContractWithDomain;
   /** The statements the plan carries out. */
   readonly statements: readonly ResolvedMigrationStatement[];
+  /** The field renames the plan makes, those of its statements and those no statement asks for. */
+  readonly fieldRenames: readonly FieldRename[];
 }
 
 /**
@@ -48,6 +52,8 @@ function subjectText(subject: MigrationSubject, contracts: Contracts): string {
       return valueObjectFieldStatementText(contracts.fromContract, subject);
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -63,6 +69,8 @@ function newFieldText(subject: MigrationSubject, contract: ContractWithDomain): 
       return enumValueStatementText(contract, subject);
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -78,6 +86,8 @@ function removalText(subject: MigrationSubject, text: string): string {
       return `value object field "${text}", which the plan removes`;
     case 'storage':
       return `"${text}", which the plan removes`;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -143,12 +153,9 @@ function newModelFields(subject: FieldCoordinate, contracts: Contracts): readonl
   return added(
     Object.keys(modelAt(contracts.contract, destination)?.fields ?? {}),
     Object.keys(modelAt(contracts.fromContract, subject)?.fields ?? {}),
-    contracts.statements.flatMap((statement) =>
-      statement.kind === 'rename' &&
-      statement.entity === 'field' &&
-      statement.to.namespaceId === destination.namespaceId &&
-      statement.to.model === destination.model
-        ? [statement.to.field]
+    contracts.fieldRenames.flatMap((rename) =>
+      rename.to.namespaceId === destination.namespaceId && rename.to.model === destination.model
+        ? [rename.to.field]
         : [],
     ),
   );
@@ -245,6 +252,8 @@ function answerOf(subject: MigrationSubject, text: string, contracts: Contracts)
       return { canKeep: false, keeping: renaming(only(newValueObjectFields(subject, contracts))) };
     case 'storage':
       return { canKeep: false, keeping: statementFlag('rename', `${text}:<new name>`) };
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -254,7 +263,12 @@ const ORDER: Readonly<Record<MigrationSubject['kind'], number>> = {
   enumValue: 2,
   storage: 3,
   model: 4,
+  '%future added value': 5,
 };
+
+function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
+}
 
 /**
  * What a plan-wide refusal leads with when the plan holds changes no statement carries: those

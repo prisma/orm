@@ -168,9 +168,32 @@ describe('executeDbUpdate with statements', () => {
     ).rejects.toMatchObject({
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
       meta: { hash: ORIGIN_HASH, snapshotDirectory: join(migrationsDir, 'snapshots', ORIGIN_HASH) },
-      fix: expect.stringContaining('--advance-ref <name>'),
+      fix: expect.stringContaining('--advance-ref db'),
     });
     expect(calls).toEqual([]);
+  });
+
+  it('names the database in the db update commands that store a missing snapshot, when given --db', async () => {
+    const { migrations } = recordingMigrations();
+    await expect(
+      update({
+        migrationsDir: await migrationsDirWithSnapshot(undefined),
+        marker: markerAt(ORIGIN_HASH),
+        renames: ['Profile:User'],
+        invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
+        migrations,
+      }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
+      nextActions: [
+        expect.objectContaining({ kind: 'user-choice' }),
+        expect.objectContaining({
+          command: '{bin} db update --advance-ref db --dry-run --db <url>',
+        }),
+        expect.objectContaining({ command: '{bin} db update --advance-ref db --db <url>' }),
+        expect.objectContaining({ kind: 'user-choice' }),
+      ],
+    });
   });
 
   it('refuses statements when the database has no marker', async () => {
@@ -291,5 +314,42 @@ describe('executeDbUpdate with statements', () => {
     });
     expect(without.calls).toEqual([{ fromContract: null, origin: null, statements: [] }]);
     expect(withoutSnapshot.ok && withoutSnapshot.value.appliedStatements).toEqual([]);
+  });
+
+  it('says which origin snapshot it could not read and why, and plans on without it', async () => {
+    const { migrations, calls } = recordingMigrations();
+    const migrationsDir = await migrationsDirWithSnapshot(origin);
+    const warnings: { readonly path: string; readonly reason: string }[] = [];
+    const result = await update({
+      migrationsDir,
+      marker: markerAt(ORIGIN_HASH),
+      renames: [],
+      unreadableOrigin: true,
+      onUnreadableOrigin: (unreadable) => warnings.push(unreadable),
+      migrations,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(calls).toEqual([{ fromContract: null, origin: null, statements: [] }]);
+    expect(warnings).toEqual([
+      {
+        path: join(contractSnapshotDir(migrationsDir, ORIGIN_HASH), 'contract.json'),
+        reason: expect.stringContaining('unknown contract format'),
+      },
+    ]);
+  });
+
+  it('says nothing when the origin snapshot is absent', async () => {
+    const { migrations } = recordingMigrations();
+    const warnings: unknown[] = [];
+    await update({
+      migrationsDir: await migrationsDirWithSnapshot(undefined),
+      marker: markerAt(ORIGIN_HASH),
+      renames: [],
+      onUnreadableOrigin: (unreadable) => warnings.push(unreadable),
+      migrations,
+    });
+
+    expect(warnings).toEqual([]);
   });
 });

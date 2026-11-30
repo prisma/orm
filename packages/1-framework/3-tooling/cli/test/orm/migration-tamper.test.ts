@@ -49,7 +49,9 @@ function driverConfig(project: OfflineProject): {
         ...(base['family'] as Record<string, unknown>),
         create: () => ({
           deserializeContract: (json: unknown) => json,
+          bringPrismaSpaceUpToDate: async () => undefined,
           readAllMarkers: async () => new Map(),
+          readDatabaseConfig: async () => ({ policies: undefined }),
           readLedger: async () => [],
         }),
       },

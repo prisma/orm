@@ -16,10 +16,10 @@ import type {
 } from '@prisma/orm-mariadb/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8a090b49a6a45e10bb29d909e12cb460ddee912d908102948b32b8a636a7d41c'>;
+  StorageHashBase<'51b96fc3f3cec922ebb38d9868ec0ff63b9dbe3c6339193b8edd3c329266019f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'c3165876e6069b3fd8cde4fadadb0b534082345d678b2c81c8c83e9225ce21d8'>;
+  ProfileHashBase<'24cb44283a4e5ad52d58d5e630844955849310e24a7f8ddc1e3bf7adbaff5d95'>;
 
 export type CodecTypes = MariadbTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -764,8 +764,9 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
+  readonly requiredCapabilities: {
+    readonly conn: { readonly interactiveTransactions: true };
+    readonly db: {
       readonly defaultInInsert: true;
       readonly enums: true;
       readonly foreignKeys: true;

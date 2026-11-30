@@ -25,7 +25,6 @@
  *     the live database.
  */
 
-import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   mkdirSync,
@@ -58,6 +57,7 @@ import {
   contractSnapshotFile,
   mongoDataMigrationImports,
   mongoMigrationModule,
+  snapshotDeclarations,
 } from '../utils/journey-workspace-helpers';
 
 const INVARIANT_ID = 'lowercase-user-name';
@@ -73,7 +73,7 @@ function writeRefFile(
   mkdirSync(refsDir, { recursive: true });
   writeFileSync(
     join(refsDir, `${name}.json`),
-    `${JSON.stringify({ hash, invariants }, null, 2)}\n`,
+    `${JSON.stringify({ formatVersion: 1, hash, invariants }, null, 2)}\n`,
     'utf-8',
   );
 }
@@ -150,24 +150,6 @@ function findMigrationDirBySlug(ctx: JourneyContext, slugFragment: string): stri
   return join(migrationsDir, match);
 }
 
-const SINGLE_LINE_DECLARATIONS_SCRIPT = `
-import { readFileSync } from 'node:fs';
-import { singleLineDeclarations } from '@prisma/orm-mongo/migration-tools/contract-snapshot-store';
-process.stdout.write(singleLineDeclarations(readFileSync(0, 'utf-8')));
-`;
-
-/**
- * The store's single-line form of `text`, computed in a child process: loading the published package into this
- * process beside the CLI's own copy makes the CLI refuse to run with `RUNTIME.MULTIPLE_ORM_COPIES`.
- */
-function singleLineDeclarations(text: string): string {
-  return execFileSync(
-    process.execPath,
-    ['--input-type=module', '--eval', SINGLE_LINE_DECLARATIONS_SCRIPT],
-    { cwd: import.meta.dirname, input: text, encoding: 'utf-8' },
-  );
-}
-
 /** Path to a `migrations/snapshots/<hex>/contract.{json,d.ts}` store entry. */
 function contractSnapshotPath(
   ctx: JourneyContext,
@@ -222,7 +204,7 @@ describe('Journey: Mongo migration authoring (offline)', { timeout: timeouts.spi
     ).toEqual(JSON.parse(readFileSync(join(ctx.outputDir, 'contract.json'), 'utf-8')));
     expect(
       readFileSync(contractSnapshotPath(ctx, draftManifest.to, 'contract.d.ts'), 'utf-8'),
-    ).toBe(singleLineDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')));
+    ).toBe(snapshotDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')));
 
     // Plan leaves a draft migration; self-emit by running migration.ts in-process to
     // produce `ops.json` and the attested `migration.json`.
@@ -300,7 +282,7 @@ describe('Journey: Mongo migration authoring (offline)', { timeout: timeouts.spi
       JSON.parse(readFileSync(contractSnapshotPath(ctx, manifest.to, 'contract.json'), 'utf-8')),
     ).toEqual(JSON.parse(readFileSync(join(ctx.outputDir, 'contract.json'), 'utf-8')));
     expect(readFileSync(contractSnapshotPath(ctx, manifest.to, 'contract.d.ts'), 'utf-8')).toBe(
-      singleLineDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')),
+      snapshotDeclarations(readFileSync(join(ctx.outputDir, 'contract.d.ts'), 'utf-8')),
     );
 
     const ops = JSON.parse(readFileSync(join(migrationDir, 'ops.json'), 'utf-8'));

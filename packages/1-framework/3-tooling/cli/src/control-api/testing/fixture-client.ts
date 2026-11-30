@@ -3,6 +3,7 @@ import { CliStructuredError } from '@internal/errors/control';
 import type { AuthoringPslBlockDescriptorNamespace } from '@internal/framework-components/authoring';
 import type {
   CoreSchemaView,
+  DatabaseConfigRecord,
   MigrationPlanOperation,
   OperationPreview,
   VerifyDatabaseResult,
@@ -10,6 +11,7 @@ import type {
 } from '@internal/framework-components/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
+import type { InstalledContractSpaceApplied } from '@internal/migration-tools/spaces';
 import { ok } from '@internal/utils/result';
 import type { ExecuteDbSignResult } from '../operations/db-sign';
 import type { ExecuteDbVerifyResult } from '../operations/db-verify';
@@ -57,8 +59,10 @@ export interface ControlClientFixtures {
   readonly dbUpdate: DbUpdateResult;
   readonly dbVerify: ExecuteDbVerifyResult;
   readonly dbSign: ExecuteDbSignResult;
+  readonly bringPrismaSpaceUpToDate: InstalledContractSpaceApplied | undefined;
   readonly readMarker: ContractMarkerRecord | null;
   readonly readAllMarkers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly readDatabaseConfig: DatabaseConfigRecord;
   readonly readLedger: readonly LedgerEntryRecord[];
   readonly migrate: MigrateResult;
   readonly introspect: unknown;
@@ -170,9 +174,12 @@ export function defaultControlClientFixtures(): ControlClientFixtures {
           contract: { storageHash: contract.storageHash, profileHash: contract.profileHash },
         },
       ],
+      changePolicy: ['migrate', 'reconcile'],
     }),
+    bringPrismaSpaceUpToDate: undefined,
     readMarker: fixtureMarker(),
     readAllMarkers: new Map([[APP_SPACE_ID, fixtureMarker()]]),
+    readDatabaseConfig: { policies: undefined },
     readLedger: [
       {
         space: APP_SPACE_ID,
@@ -309,12 +316,24 @@ class FixtureControlClientImpl implements FixtureControlClient {
     return this.recordConnected('dbSign', options, this.fixtures.dbSign);
   }
 
+  async bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined> {
+    return this.recordConnected(
+      'bringPrismaSpaceUpToDate',
+      undefined,
+      this.fixtures.bringPrismaSpaceUpToDate,
+    );
+  }
+
   async readMarker(): Promise<ContractMarkerRecord | null> {
     return this.recordConnected('readMarker', undefined, this.fixtures.readMarker);
   }
 
   async readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
     return this.recordConnected('readAllMarkers', undefined, this.fixtures.readAllMarkers);
+  }
+
+  async readDatabaseConfig(): Promise<DatabaseConfigRecord> {
+    return this.recordConnected('readDatabaseConfig', undefined, this.fixtures.readDatabaseConfig);
   }
 
   async readLedger(space?: string): Promise<readonly LedgerEntryRecord[]> {

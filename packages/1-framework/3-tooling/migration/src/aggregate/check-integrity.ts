@@ -1,5 +1,7 @@
+import { isFormatVersionError } from '@internal/contract/format-version';
 import { coordinateKey, elementCoordinates } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { EMPTY_CONTRACT_HASH } from '../constants';
 import { MigrationToolsError } from '../errors';
 import type {
@@ -142,6 +144,10 @@ export function loadProblemToViolation(
         dirName: problem.dirName,
         detail: problem.detail,
       };
+    default: {
+      const later: '%future added value' = problem.kind;
+      throw new InvariantError(`Loading a migration package gave a problem of kind "${later}".`);
+    }
   }
 }
 
@@ -209,12 +215,19 @@ function contractViolations(input: IntegrityComputationInput): readonly Integrit
   const elementClaimedBy = new Map<string, string[]>();
   const elementLabel = new Map<string, string>();
 
-  for (const { space } of input.spaces) {
+  for (const { space, headRefProblem } of input.spaces) {
+    if (headRefProblem !== null) continue;
     let contract: ReturnType<AggregateContractSpace['contract']>;
     try {
       contract = space.contract();
     } catch (error) {
-      out.push({ kind: 'contractUnreadable', spaceId: space.spaceId, detail: detailOf(error) });
+      if (isFormatVersionError(error)) throw error;
+      out.push({
+        kind: 'contractUnreadable',
+        spaceId: space.spaceId,
+        detail: detailOf(error),
+        hash: space.headRef?.hash,
+      });
       continue;
     }
 

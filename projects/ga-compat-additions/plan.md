@@ -1,0 +1,68 @@
+# Additions never break user code: plan
+
+Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on branch `ga-compatibility`, project 5.
+
+## Status
+
+| Slice | State | Pull request |
+| --- | --- | --- |
+| 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
+| 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
+| 1c. Sets on types that are not exported | Not started; must be done before 8.0. 59 sets in 8 packages, listed in [unexported-sets.md](unexported-sets.md); about 10 are received by users and may grow, such as the database targets' error codes | |
+| 2. Error codes do not disappear | Merged | prisma/orm#31245 |
+| 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
+| 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
+
+## Slices
+
+### 1. Open and closed sets
+
+- List every exported union of literals, and every exported union of objects told apart by `kind`, from the `api.txt` listings under `packages/9-public/@prisma/*/`. About 120 lines match today; many name the same type through two entrypoints.
+- Skip types that project 3 (reducing exports, prisma/orm#31241 and its successors) makes private. Agree the order with that session before editing a type it is changing.
+- Add `(string & {})` to each open union of strings. For a union of objects, decide per type how its catch-all member looks without spoiling narrowing on `kind`, and record the choice.
+- List closed sets, with reasons, in a file the check reads. A set stays closed only on one of the grounds ADR 341 lists; one whose growth is up to us, a stored format's included, is open. Expected closed sets: maturity levels, the SQL aggregate alphabet `AggregateFn` (ADR 020).
+- Add a check, run in CI beside the API check, that fails on an exported set that is neither open nor listed closed. Its test plants an unmarked set and sees it fail.
+- Record the type changes in each package's `api-breaks.json`.
+- Slice 1c merges before the cut of 8.0. This is item 23 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
+
+### 1b. Sets in the framework domain
+
+- This slice changes types in the framework domain (`packages/1-framework`), which the project's rules otherwise keep unchanged. We agreed to it in the design discussion on 2026-11-29, because the policy holds only when the framework's own exported sets are declared too: an error code or a migration statement the framework exports reaches users as much as a target's does.
+- The change is limited to declaring the framework's own sets and giving its own code default branches. Code is not moved into the framework to share it between families; each family handles a kind it cannot meet itself.
+
+### 1c. Sets on types that are not exported
+
+- `pnpm api:sets` reads only exported types. A set on a type that is not exported still reaches users when an exported type refers to it, such as a target's error codes or `ConsentVerb`.
+- Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the sets listed (59 after later merges removed or opened seven) in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
+- Read unions of objects told apart by a property other than `kind`, too, such as `ContractSourceProvider`, told apart by `format`. Its formats are `'psl'` and `'typescript'` while `ContractSourceFormat` is open, so a switch over `config.contract.source.format` still checks every format.
+- `ArgTypeKind` is already open (slice 1b). This slice opens the `kind` of `ArgTypeVariant`, the value users actually switch over, and derives one type from the other so they cannot drift.
+- Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
+- Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default, checked as ADR 341 asks: by the compiler for a union of objects, by a test for a union of strings or numbers.
+- Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
+- Open question, to settle before 8.0: whether `ControlPolicy` stays closed. ADR 341 lists it as closed because ADR 224 fixes its four values so the verifier and planner dispatch over each one. Two reviews of slice 1b pointed out that only our own verifier and planner switch over it, and ADR 341 says a set is not closed only because adding a value would be our own change. ADR 224 itself says a fifth value is "a deliberate framework-level change", not that it waits for a major version. Slice 1b left it closed and did not change ADR 224.
+
+### 2. Error codes do not disappear
+
+- Before this slice, `pnpm check:error-reference` failed when a code in source was missing from `docs/reference/error-reference.md`, and nothing failed when a code stopped being raised.
+- `pnpm api:compat:error-codes`, a step of the API compatibility job, compares the codes in the `dist` of the last release's published packages with the codes in the build. A missing code fails unless `packages/9-public/removed-error-codes.json` records it, or `removed-packages.json` records its package. A stale record fails. A change to the records must be named in the pull request description.
+- The build side is the built JavaScript, not the source: three codes are defined in source but in no published bundle.
+- The session building Prisma's own tables removes no code in prisma/orm#31234 or #31242. It will record its later rename of the marker's codes itself.
+
+### 3. The name rule
+
+Waits for Will's answer on the proposal in the spec.
+
+- `db.fragment` and `tx.fragment` on the PostgreSQL, SQLite and Supabase clients; remove `fragment` from `orm()`'s client and the SQLite special case. Check the MongoDB client for any of our names beside model names.
+- Contributed aggregate operations' reducers under `using`; remove `ORM.AGGREGATE_OPERATION_RESERVED` and its reserved-name list.
+- Decide the shared registries (column operators, aggregate operations, `using` methods), with evidence.
+- A new decision record for the rule; update ADRs 020, 259 and 272, the ORM client README, the aggregate descriptor guide and the error reference; add the client half to section 5.1 of the stream spec.
+- An upgrade-instruction entry for `db.orm.fragment` → `db.fragment` and for extension reducers under `using`.
+
+### 4. Interfaces users implement
+
+- No list. Plant a required member on one interface users implement, in a package few others depend on, run the API check for that package only, and confirm it fails. Record the result in the stream plan and in this plan.
+- Done as part of slice 1's verification; it needs no pull request of its own unless slice 1's inventory finds an implemented interface that no exported function accepts.
+
+## Machine load
+
+Every build, install, type check, multi-package lint and test runs through `lockf -t 3600 /Users/Shared/claude-shared/heavy-command.lock <command>`. No whole test suite, whole-repository build or check over every package runs locally; CI runs those.

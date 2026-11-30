@@ -1,3 +1,4 @@
+import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { materialiseExtensionMigrationPackageIfMissing } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import type { MigrationOps } from '@internal/migration-tools/package';
@@ -49,19 +50,19 @@ export interface ContractSpaceSeedPhaseInputs {
  * extension contract space. Surfaced verbatim by the caller (typically
  * `migration plan`) so users see a single line per touched extension.
  *
- * - `action: 'updated'` — either the on-disk head pointer changed, or
- *   one or more new descriptor-shipped migration packages were
- *   materialised into `migrations/<spaceId>/<dirName>/`.
- * - `action: 'unchanged'` — the on-disk head already matched the
- *   descriptor and no new migration packages needed to be written.
- *
- * Either way, the artifacts (`contract.json`, `contract.d.ts`,
- * `refs/head.json`) are re-emitted: the framework owns those files and
- * makes the re-emit observably idempotent at the byte level.
+ * - `action: 'updated'` — the seed phase wrote a file for the space: the
+ *   head ref, because the head moved or the file was missing or
+ *   unreadable; the head snapshot, because it was absent or its
+ *   `contract.json` differed from the descriptor's (another target or
+ *   capability list under the same storage hash); or a descriptor-shipped
+ *   migration package new under `migrations/<spaceId>/<dirName>/`.
+ *   `writtenPaths` names each one.
+ * - `action: 'unchanged'` — every one of those files already held what
+ *   the descriptor gives, and nothing was written.
  */
 export interface ContractSpaceSeedPhaseRecord {
   readonly spaceId: string;
-  readonly action: 'updated' | 'unchanged';
+  readonly action: 'updated' | 'unchanged' | (string & {});
   readonly priorHash: string | null;
   readonly newHash: string;
   readonly newMigrationDirs: readonly string[];
@@ -81,10 +82,11 @@ export interface ContractSpaceSeedPhaseResult {
  *
  * 1. Read the on-disk head ref (returns `null` on first emit).
  * 2. Write the head contract into the migrations-root snapshot store
- *    (write-if-absent, keyed by hash) and unconditionally re-emit
- *    `refs/head.json`, via {@link emitContractSpaceArtifacts}. The
- *    framework owns `refs/head.json`; re-emit is the contract for that
- *    file. The snapshot itself is only written once per distinct hash.
+ *    (keyed by storage hash, and replaced when the snapshot there differs
+ *    from the descriptor's contract) and re-emit `refs/head.json`, via
+ *    {@link emitContractSpaceArtifacts}. The framework owns both files;
+ *    the storage hash names only `storage`, so a snapshot under it can
+ *    still hold another target or capability list.
  * 3. Materialise any descriptor-shipped migration packages not yet on
  *    disk via {@link materialiseExtensionMigrationPackageIfMissing}.
  *    Existing packages are left untouched (by-existence skip).
@@ -149,8 +151,7 @@ export async function runContractSpaceSeedPhase(
     if (descriptor === undefined) continue;
 
     inputs.signal?.throwIfAborted();
-    const onDiskHeadRef = await readContractSpaceHeadRef(inputs.migrationsDir, space.spaceId);
-    const priorHash = onDiskHeadRef?.hash ?? null;
+    const priorHash = await priorHeadHash(inputs.migrationsDir, space.spaceId);
 
     const artifacts = await emitContractSpaceArtifacts(inputs.migrationsDir, space.spaceId, {
       contract: descriptor.contractJson,
@@ -167,9 +168,7 @@ export async function runContractSpaceSeedPhase(
     }
 
     const action: ContractSpaceSeedPhaseRecord['action'] =
-      priorHash !== descriptor.headRef.hash || newMigrationDirs.length > 0
-        ? 'updated'
-        : 'unchanged';
+      artifacts.writtenPaths.length > 0 || newMigrationDirs.length > 0 ? 'updated' : 'unchanged';
 
     seeded.push({
       spaceId: space.spaceId,
@@ -185,6 +184,21 @@ export async function runContractSpaceSeedPhase(
   }
 
   return { seeded };
+}
+
+/** The head the space's `refs/head.json` holds before the seed phase writes it; null when it is absent or its content cannot be read, since the seed phase writes it again from the installed extension. A format version this release does not read is still refused. */
+async function priorHeadHash(migrationsDir: string, spaceId: string): Promise<string | null> {
+  try {
+    return (await readContractSpaceHeadRef(migrationsDir, spaceId))?.hash ?? null;
+  } catch (error) {
+    if (
+      MigrationToolsError.is(error) &&
+      (error.code === 'MIGRATION.INVALID_JSON' || error.code === 'MIGRATION.INVALID_REF_FILE')
+    ) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**

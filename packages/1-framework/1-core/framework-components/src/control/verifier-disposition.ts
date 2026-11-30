@@ -1,6 +1,6 @@
 import type { ControlPolicy } from '@internal/contract/types';
 
-export type VerificationStatus = 'pass' | 'warn' | 'fail';
+export type VerificationStatus = 'pass' | 'warn' | 'fail' | (string & {});
 
 export type VerifierOutcome = VerificationStatus | 'suppress';
 

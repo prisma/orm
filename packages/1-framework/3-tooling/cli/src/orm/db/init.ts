@@ -5,7 +5,6 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
-import { createControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   buildRefAdvancementFields,
@@ -23,10 +22,12 @@ import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/print
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
+import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun } from './prepare';
+import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -64,6 +65,7 @@ function initPresentations(inputs: {
 }
 
 function initDocument(inputs: {
+  readonly mode: 'plan' | 'apply';
   readonly value: DbInitSuccess;
   readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -74,7 +76,7 @@ function initDocument(inputs: {
   const { value } = inputs;
   return {
     ok: true,
-    mode: value.mode,
+    mode: inputs.mode,
     plan: {
       targetId: inputs.targetId,
       destination: {
@@ -175,17 +177,20 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         advancement = { name: refName, contractIR: preflight.value };
       }
 
+      const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       try {
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
         const result = await client.dbInit({
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db init', ctx.cwd),
           contract: contractJson,
-          mode: args.flags.dryRun ? 'plan' : 'apply',
+          mode,
           migrationsDir,
           invocation: cliInvocation(ctx, args.flags.db),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
+          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -194,7 +199,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         }
 
         const advancementHash =
-          result.value.mode === 'apply'
+          mode === 'apply'
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         const advanced =
@@ -205,7 +210,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
                 refsDir,
                 migrationsDir,
                 contractIR: advancement.contractIR,
-                mode: result.value.mode,
+                mode,
                 hash: advancementHash,
               });
         if (!advanced.ok) {
@@ -213,6 +218,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         }
 
         document = initDocument({
+          mode,
           value: result.value,
           targetId: ctx.config.target.targetId,
           advancedRef: advanced.value.advancedRef,
@@ -267,5 +273,3 @@ export function createDbInitCommand(createClient: CreateControlClient) {
     },
   });
 }
-
-export const dbInitCommand = createDbInitCommand(createControlClient);

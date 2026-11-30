@@ -16,7 +16,9 @@ import type { Block, Presentations, Span, Text, TreeNode } from '@prisma/cli-eng
 import { flag, positional } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
+import { dirname, relative } from 'pathe';
 import { createControlClient } from '../../control-api/client';
+import { readFailureReportedAsItself } from '../../control-api/operations/caught-errors';
 import { resolveContractRefToSnapshot } from '../../control-api/operations/contract-snapshot-resolution';
 import type { DbSignSpaceOutcome } from '../../control-api/operations/db-sign';
 import {
@@ -36,19 +38,27 @@ import {
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
+import { type SnapshotHead, snapshotRewriteAt } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { dataLine } from '../data-lines';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { appRefsDirFor, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
+import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import {
+  databaseRefusedWhy,
+  driftIssues,
+  includesDatabaseCapabilitiesNotProvided,
+  isRefusingSpaces,
   issueNodes,
   readEmittedContract,
   requireVerifyConnection,
+  type SchemaDriftRecovery,
   schemaDriftNextActions,
   schemaVerdictDiagnostic,
+  spacesRefusingDatabase,
   verificationThrow,
 } from './verification';
 
@@ -66,6 +76,9 @@ const FINDINGS_EXIT_CODE = 4;
  * suppresses it.
  */
 const DEFAULT_ADVANCE_REF = 'db';
+
+/** What advice prints where the user names the directory of the last migration the database applied. */
+const MIGRATION_DIRECTORY_PLACEHOLDER = '<migration directory>';
 
 const CONTRACT_REF_BRIEF = `Contract reference (${RECORDED_CONTRACT_REF_FORMS})`;
 
@@ -162,13 +175,13 @@ function spaceNode(outcome: DbSignSpaceOutcome): TreeNode {
       };
     case 'failed':
       return {
-        label: `${outcome.space}: not signed, the schema does not satisfy its contract`,
+        label: `${outcome.space}: not signed, ${verificationFailure(outcome.schema)}`,
         status: 'error',
-        children: issueNodes(outcome.schema.schema.issues, 'error'),
+        children: issueNodes(driftIssues(outcome.schema.schema.issues), 'error'),
       };
     case 'missing-invariants':
       return {
-        label: `${outcome.space}: not signed, its marker does not record invariants its head ref requires${outcome.schema === undefined ? '' : ', and the schema does not satisfy its contract'}`,
+        label: `${outcome.space}: not signed, its marker does not record invariants its head ref requires${outcome.schema === undefined ? '' : `, and ${verificationFailure(outcome.schema)}`}`,
         status: 'error',
         children: [
           ...outcome.missingInvariants.map(
@@ -176,7 +189,7 @@ function spaceNode(outcome: DbSignSpaceOutcome): TreeNode {
           ),
           ...(outcome.schema === undefined
             ? []
-            : issueNodes(outcome.schema.schema.issues, 'error')),
+            : issueNodes(driftIssues(outcome.schema.schema.issues), 'error')),
         ],
       };
     case 'conflict':
@@ -207,18 +220,39 @@ function quotedList(spaces: readonly DbSignSpaceOutcome[]): string {
   return spaces.map((outcome) => `"${outcome.space}"`).join(', ');
 }
 
-function failsVerification(outcome: DbSignSpaceOutcome): boolean {
-  return (
-    outcome.status === 'failed' ||
-    (outcome.status === 'missing-invariants' && outcome.schema !== undefined)
-  );
+/** Why a space's verification failed, as a clause: the database lacks capabilities, or its schema does not match. The refusal's own text is in the space's diagnostic. */
+function verificationFailure(schema: VerifyDatabaseSchemaResult): string {
+  return includesDatabaseCapabilitiesNotProvided(schema.schema.issues)
+    ? 'the database does not provide what its contract requires'
+    : 'the schema does not satisfy its contract';
+}
+
+function failedSchemaOf(outcome: DbSignSpaceOutcome): VerifyDatabaseSchemaResult | undefined {
+  if (outcome.status === 'failed') return outcome.schema;
+  if (outcome.status === 'missing-invariants') return outcome.schema;
+  return undefined;
+}
+
+function refusedForDatabaseCapabilities(outcome: DbSignSpaceOutcome): boolean {
+  const schema = failedSchemaOf(outcome);
+  return schema !== undefined && includesDatabaseCapabilitiesNotProvided(schema.schema.issues);
+}
+
+function failsSchema(outcome: DbSignSpaceOutcome): boolean {
+  return failedSchemaOf(outcome) !== undefined && !refusedForDatabaseCapabilities(outcome);
 }
 
 function signSummary(spaces: readonly DbSignSpaceOutcome[]): string {
-  const failed = spaces.filter(failsVerification);
+  const failed = spaces.filter(failsSchema);
+  const lacking = spaces.filter(refusedForDatabaseCapabilities);
   const conflicts = spaces.filter((outcome) => outcome.status === 'conflict');
   const refused = spaces.filter((outcome) => outcome.status === 'missing-invariants');
-  if (failed.length === 0 && conflicts.length === 0 && refused.length === 0) {
+  if (
+    failed.length === 0 &&
+    lacking.length === 0 &&
+    conflicts.length === 0 &&
+    refused.length === 0
+  ) {
     return 'Database signed';
   }
   const signed = spaces.filter(isSigned);
@@ -227,6 +261,11 @@ function signSummary(spaces: readonly DbSignSpaceOutcome[]): string {
       ? []
       : [
           `${refused.length === 1 ? 'space' : 'spaces'} ${quotedList(refused)} ${refused.length === 1 ? 'requires invariants its marker does' : 'require invariants their markers do'} not record`,
+        ]),
+    ...(lacking.length === 0
+      ? []
+      : [
+          `the database does not provide what the contract requires for ${lacking.length === 1 ? 'space' : 'spaces'} ${quotedList(lacking)}`,
         ]),
     ...(failed.length === 0
       ? []
@@ -248,11 +287,13 @@ function signRerunArgs(args: {
   readonly contractRef: string | undefined;
   readonly advanceRef: string | undefined;
   readonly noAdvanceRef: boolean;
+  readonly force: boolean;
 }): readonly string[] {
   return [
     ...(args.contractRef === undefined ? [] : ['--contract', shellQuoted(args.contractRef)]),
     ...(args.advanceRef === undefined ? [] : ['--advance-ref', shellQuoted(args.advanceRef)]),
     ...(args.noAdvanceRef ? ['--no-advance-ref'] : []),
+    ...(args.force ? ['--force'] : []),
   ];
 }
 
@@ -293,25 +334,34 @@ function markerConflictDiagnostic(
 
 function missingInvariantsDiagnostic(
   outcome: Extract<DbSignSpaceOutcome, { readonly status: 'missing-invariants' }>,
-  migrate: string,
+  inputs: { readonly migrate: string; readonly refusingSpaces: readonly string[] },
 ): Diagnostic {
   const missing = outcome.missingInvariants.map((id) => `"${id}"`).join(', ');
   const required =
     outcome.missingInvariants.length === 1
       ? `the invariant ${missing}, which the database marker does not record`
       : `the invariants ${missing}, which the database marker does not record`;
+  const others = inputs.refusingSpaces.filter((space) => space !== outcome.space);
+  const refusal = refusedForDatabaseCapabilities(outcome)
+    ? databaseRefusedWhy('this space')
+    : isRefusingSpaces(others)
+      ? databaseRefusedWhy(others)
+      : undefined;
   return {
     code: 'MIGRATION.SIGN_INVARIANTS_MISSING',
     severity: 'error',
     summary: `Space "${outcome.space}" requires invariants its marker does not record`,
-    why: `The head ref of space "${outcome.space}" requires ${required}. An invariant records that a migration ran, and db sign never runs migrations, so it did not sign this space.`,
-    nextActions: [
-      {
-        kind: 'run-command',
-        label: 'Run the migrations that provide the invariants, then sign again',
-        command: migrate,
-      },
-    ],
+    why: `The head ref of space "${outcome.space}" requires ${required}. An invariant records that a migration ran, and \`db sign\` never runs migrations, so it did not sign this space.${refusal === undefined ? '' : ` ${refusal}`}`,
+    nextActions:
+      refusal === undefined
+        ? [
+            {
+              kind: 'run-command',
+              label: 'Run the migrations that provide the invariants, then sign again',
+              command: inputs.migrate,
+            },
+          ]
+        : [],
     meta: { space: outcome.space, missingInvariants: outcome.missingInvariants },
   };
 }
@@ -367,14 +417,36 @@ function hydrateContract(
   config: PrismaConfig,
   json: unknown,
   path: string,
+  snapshot:
+    | { readonly head: SnapshotHead | undefined; readonly invocation: CliInvocation }
+    | undefined,
 ): Result<Contract, CliStructuredError> {
   try {
     return okResult(config.family.create(createControlStack(config)).deserializeContract(json));
   } catch (error) {
+    const asItself = readFailureReportedAsItself(error, path);
+    if (asItself !== undefined) return notOkResult(asItself);
     return notOkResult(
       errorContractValidationFailed(
-        `Contract JSON is invalid: ${error instanceof Error ? error.message : String(error)}`,
-        { where: { path }, meta: contractValidationMeta(error) },
+        `Contract at ${path} failed to deserialize: ${error instanceof Error ? error.message : String(error)}`,
+        {
+          where: { path },
+          meta: contractValidationMeta(error),
+          ...(snapshot === undefined
+            ? {}
+            : {
+                artifact: 'snapshot' as const,
+                ...(snapshot.head === undefined
+                  ? {}
+                  : {
+                      rewrittenBy: snapshotRewriteAt(
+                        snapshot.head,
+                        relative(process.cwd(), dirname(path)),
+                        snapshot.invocation,
+                      ),
+                    }),
+              }),
+        },
       ),
     );
   }
@@ -467,7 +539,10 @@ export function createDbSignCommand(
         '4 = schema verification failed for a space,\n' +
         'or its marker changed while db sign ran; its signature was not written.\n' +
         'Also 4 when a space requires invariants its marker does not record;\n' +
-        'its signature is not written, and db migrate provides them.',
+        'its signature is not written, and db migrate provides them.\n' +
+        '--force signs a database whose change policy permits only migrations.\n' +
+        'It overrides only that refusal: the schema is still verified against\n' +
+        "every contract, and the database's recorded policies stay as they are.",
       examples: [
         'db sign',
         'db sign --db $DATABASE_URL',
@@ -493,6 +568,10 @@ export function createDbSignCommand(
         }),
         noAdvanceRef: flag.boolean({
           brief: 'Sign without advancing any ref (no ref file or snapshot is written)',
+        }),
+        force: flag.boolean({
+          brief:
+            "Sign even if the database's change policy permits only migrations; the schema is still verified and the policies are kept",
         }),
       },
     },
@@ -545,6 +624,18 @@ export function createDbSignCommand(
           ctx.config,
           resolvedRef.value.contractJson,
           resolvedRef.value.contractJsonPath,
+          resolvedRef.value.source === 'snapshot'
+            ? {
+                head:
+                  resolvedRef.value.hash === emitted.value.contract.storage.storageHash
+                    ? {
+                        spaceId: APP_SPACE_ID,
+                        reachedByMigration: true,
+                      }
+                    : undefined,
+                invocation: cliInvocation(ctx, args.flags.db),
+              }
+            : undefined,
         );
         if (!hydrated.ok) {
           return notOk(normalizeError(hydrated.failure));
@@ -599,6 +690,7 @@ export function createDbSignCommand(
           contractRef,
           advanceRef: args.flags.advanceRef,
           noAdvanceRef: args.flags.noAdvanceRef,
+          force: args.flags.force,
         }),
       };
       const rerun = rerunCommand(invocation);
@@ -614,6 +706,8 @@ export function createDbSignCommand(
           migrationsDir,
           invocation,
           connection: dbConnection,
+          force: args.flags.force,
+          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!signed.ok) {
@@ -645,14 +739,39 @@ export function createDbSignCommand(
           }
         }
         const migrate = cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate');
+        const changePolicy = signed.value.changePolicy;
+        const recovery: SchemaDriftRecovery = changePolicy.includes('reconcile')
+          ? { kind: 'db-update' }
+          : {
+              kind: 'migrations',
+              signEarlier: cliCommand(cliInvocation(ctx, args.flags.db), 'db sign', [
+                MIGRATION_DIRECTORY_PLACEHOLDER,
+                ...signRerunArgs({
+                  contractRef: undefined,
+                  advanceRef: args.flags.advanceRef,
+                  noAdvanceRef: args.flags.noAdvanceRef,
+                  force: args.flags.force,
+                }),
+              ]),
+            };
+        const refusing = spacesRefusingDatabase(
+          spaces.map(
+            (outcome) => [outcome.space, failedSchemaOf(outcome)?.schema.issues ?? []] as const,
+          ),
+        );
+        const databaseRefused = refusing.length > 0;
         const verdictDiagnostic = (space: string, schema: VerifyDatabaseSchemaResult) =>
           schemaVerdictDiagnostic({
             result: schema,
             space,
+            refusingSpaces: refusing.filter((other) => other !== space),
             nextActions: schemaDriftNextActions({
               verb: 'sign',
               contractRef,
               issues: schema.schema.issues,
+              recovery,
+              databaseRefused,
+              invocation: cliInvocation(ctx, args.flags.db),
             }),
           });
         const diagnostics: Diagnostic[] = spaces.flatMap((outcome) => {
@@ -663,7 +782,7 @@ export function createDbSignCommand(
               return [markerConflictDiagnostic(outcome, rerun)];
             case 'missing-invariants':
               return [
-                missingInvariantsDiagnostic(outcome, migrate),
+                missingInvariantsDiagnostic(outcome, { migrate, refusingSpaces: refusing }),
                 ...(outcome.schema === undefined
                   ? []
                   : [verdictDiagnostic(outcome.space, outcome.schema)]),
@@ -678,7 +797,10 @@ export function createDbSignCommand(
               errorSignRefsNotWritten({
                 signedSpaces: spaces.filter(isSigned).map((outcome) => outcome.space),
                 failedSpaces: spaces
-                  .filter((outcome) => outcome.status === 'failed')
+                  .filter((outcome) => outcome.status === 'failed' && failsSchema(outcome))
+                  .map((outcome) => outcome.space),
+                lackingSpaces: spaces
+                  .filter(refusedForDatabaseCapabilities)
                   .map((outcome) => outcome.space),
                 conflictSpaces: spaces
                   .filter((outcome) => outcome.status === 'conflict')
@@ -696,7 +818,7 @@ export function createDbSignCommand(
                 })),
                 advancedRefs: advanced.map(({ space, name, hash }) => ({ space, name, hash })),
                 rerunCommand: rerun,
-                migrateCommand: migrate,
+                migrateCommand: databaseRefused ? undefined : migrate,
                 diagnostics,
                 cause: unwritten[0]?.cause,
               }),
@@ -735,5 +857,3 @@ export function createDbSignCommand(
     },
   });
 }
-
-export const dbSignCommand = createDbSignCommand();

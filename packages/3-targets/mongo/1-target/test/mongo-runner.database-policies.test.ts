@@ -5,7 +5,8 @@ import type {
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
+  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationOperationPolicy,
@@ -85,7 +86,9 @@ class MarkerStore {
 
   readonly ops: MarkerOperations = {
     markerLocation: '_prisma_migrations',
+    databaseConfigLocation: "the application space's marker in _prisma_migrations",
     readMarker: async () => this.marker,
+    readDatabaseConfig: async () => ({ policies: this.marker?.meta[DATABASE_POLICIES_META_KEY] }),
     initMarker: async (_space, destination) => {
       this.marker = {
         storageHash: destination.storageHash,
@@ -102,7 +105,10 @@ class MarkerStore {
       if (this.marker?.storageHash !== expectedFrom) return false;
       if (
         checkedPolicies !== undefined &&
-        compareMarkerDatabasePolicies(this.marker, checkedPolicies).kind !== 'held'
+        compareDatabasePolicies(
+          { policies: this.marker.meta[DATABASE_POLICIES_META_KEY] },
+          checkedPolicies,
+        ).kind !== 'held'
       ) {
         return false;
       }
@@ -151,10 +157,12 @@ function runSpaces(
     readonly databasePolicies?: DatabasePolicies;
   }>,
   expectedDatabasePolicies: DatabasePolicies,
+  executionChecks = { prechecks: false, postchecks: false, idempotencyChecks: false },
 ) {
   const family = {
     createRunnerDependencies: () => dependencies,
     markerLocation: '_prisma_migrations',
+    databaseConfigLocation: "the application space's marker in _prisma_migrations",
   } as unknown as MongoControlFamilyInstance;
   return mongoTargetDescriptor.migrations.createRunner(family).execute({
     driver: {} as never,
@@ -165,7 +173,7 @@ function runSpaces(
       policy: ALL_POLICY,
       frameworkComponents: [],
       strictVerification: false,
-      executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+      executionChecks,
     })),
     expectedDatabasePolicies,
   });
@@ -363,7 +371,7 @@ describe('MongoMigrationRunner database policies', () => {
     });
   });
 
-  it('reports policies that become unreadable after the check as a corrupt marker, not a moved storage hash', async () => {
+  it('reports policies that become unreadable after the check as corrupt policies, not a moved storage hash', async () => {
     const store = new MarkerStore(markerAt('start', {}));
 
     await expect(
@@ -381,7 +389,7 @@ describe('MongoMigrationRunner database policies', () => {
         ],
         DEFAULT_DATABASE_POLICIES,
       ),
-    ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+    ).rejects.toMatchObject({ code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' });
     expect(store.marker?.storageHash).toBe('start');
   });
 
@@ -437,7 +445,7 @@ describe('MongoMigrationRunner database policies', () => {
     });
   });
 
-  it('reports policies it cannot read as a corrupt marker, keeping the marker', async () => {
+  it('reports policies it cannot read as corrupt policies, naming where they are recorded', async () => {
     const store = new MarkerStore(markerAt('start', { policies: 'strict' }));
 
     await expect(
@@ -447,14 +455,71 @@ describe('MongoMigrationRunner database policies', () => {
         DEFAULT_DATABASE_POLICIES,
       ),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      nextActions: [
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      meta: { databaseConfigLocation: "the application space's marker in _prisma_migrations" },
+    });
+  });
+
+  it("guards the application space's marker with the policies in force, and leaves an extension space's marker unguarded", async () => {
+    const appStore = new MarkerStore(markerAt('start', { policies: MIGRATE_ONLY }));
+    const extensionStore = new MarkerStore(markerAt('start', {}));
+    const runWith = (store: MarkerStore, policiesInForce: DatabasePolicies, spaceId?: string) =>
+      makeRunner(store).execute({
+        plan: {
+          ...makePlan([createCollection('items')], 'start'),
+          ...ifDefined('spaceId', spaceId),
+        },
+        migrationEdges: [edge('start', DEST, '002_items')],
+        destinationContract: makeContract(),
+        policy: ALL_POLICY,
+        frameworkComponents: [],
+        strictVerification: false,
+        executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
+        policiesInForce,
+      });
+
+    const app = await runWith(appStore, DEFAULT_DATABASE_POLICIES);
+    const extension = await runWith(extensionStore, MIGRATE_ONLY, 'audit');
+
+    expect({
+      app: app.ok ? 'applied' : app.failure.meta?.['reason'],
+      appHash: appStore.marker?.storageHash,
+      extension: extension.ok ? 'applied' : extension.failure,
+      extensionHash: extensionStore.marker?.storageHash,
+    }).toEqual({
+      app: 'databasePolicies',
+      appHash: 'start',
+      extension: 'applied',
+      extensionHash: DEST,
+    });
+  });
+
+  it("gives an extension space's refusal the ways the database's policies permit, as the application space's", async () => {
+    const store = new MarkerStore(markerAt('start', { policies: MIGRATE_ONLY }));
+    const inspection = new StubInspectionExecutor();
+    inspection.collections = [{ name: 'audit_log' }];
+
+    const result = await runSpaces(
+      makeDependencies(store, inspection),
+      [
         {
-          kind: 'user-choice',
-          label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+          space: 'audit',
+          plan: {
+            ...makePlan([{ ...createCollection('audit_log'), postcheck: [] }], 'start'),
+            spaceId: 'audit',
+          },
+          migrationEdges: [edge('start', DEST, '001_audit')],
         },
       ],
+      MIGRATE_ONLY,
+      { prechecks: true, postchecks: true, idempotencyChecks: true },
+    );
+
+    const failure = result.assertNotOk();
+    expect(failure).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      why: expect.stringContaining('moving the collection aside'),
     });
+    expect(failure.why).not.toContain('db sign');
   });
 });

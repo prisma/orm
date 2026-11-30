@@ -215,8 +215,8 @@ withTempDir(({ createTempDir }) => {
 
         const asked = await refusal(ctx, via, 'O1.04');
         if (via === 'db update') {
-          expect(asked, 'O1.04: one question, the rename offered').toContain(
-            '\\"GeoPoint.lat\\" needs a statement',
+          expect(asked, 'O1.04: one question, about GeoPoint.lat').toContain(
+            '"unanswered":[{"subject":"GeoPoint.lat","verbs":["rename","delete"]}]',
           );
           expect(asked, 'O1.04: what --delete leaves in the new field').toContain(
             'the existing objects get a temporary value in the new required field \\"GeoPoint.latitude\\"',

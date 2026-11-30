@@ -6,8 +6,6 @@ import arktypeJsonControl from '@internal/extension-arktype-json/control';
 import arktypeJsonPack from '@internal/extension-arktype-json/pack';
 import citextControl from '@internal/extension-citext/control';
 import citextPack from '@internal/extension-citext/pack';
-import paradedbControl from '@internal/extension-paradedb/control';
-import paradedbPack from '@internal/extension-paradedb/pack';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import pgvectorPack from '@internal/extension-pgvector/pack';
 import postgisControl from '@internal/extension-postgis/control';
@@ -41,7 +39,6 @@ const [slugidDefaultsPack] = slugidExtensions;
 const extensionPacks: ReadonlyMap<string, ExtensionPack> = new Map<string, ExtensionPack>([
   ['arktype-json', { control: arktypeJsonControl, packRef: arktypeJsonPack }],
   ['citext', { control: citextControl, packRef: citextPack }],
-  ['paradedb', { control: paradedbControl, packRef: paradedbPack }],
   ['pgvector', { control: pgvectorControl, packRef: pgvectorPack }],
   ['postgis', { control: postgisControl, packRef: postgisPack }],
   ['supabase', { control: supabasePack, packRef: supabasePack }],
@@ -125,22 +122,23 @@ function compositionFor(contract: Contract<SqlStorage>): Composition {
 const serializer = new PostgresContractSerializer();
 
 /**
- * The contract as `contract emit` writes it, without `capabilities` and
- * `extensions`: both are written from the composed stack, not from the source,
+ * The contract as `contract emit` writes it, without `capabilities`,
+ * `extensions` and `profileHash`: the first two are written from the composed
+ * stack, not from the source, and `profileHash` is the hash of `capabilities`,
  * so the printed file has no say over them.
  */
 function comparable(contract: Contract<SqlStorage>): unknown {
   const {
-    capabilities: _capabilities,
+    requiredCapabilities: _capabilities,
     extensions: _extensions,
+    profileHash: _profileHash,
     ...rest
   } = canonicalizeContractToObject(contract, {
     serializeContract: (value) =>
       serializer.serializeContract(
         blindCast<Contract<SqlStorage>, 'this test canonicalizes Postgres contracts only'>(value),
       ),
-    shouldPreserveEmpty: serializer.shouldPreserveEmpty,
-    sortStorage: serializer.sortStorage,
+    normalizeStorage: serializer.normalizeStorage,
   });
   return rest;
 }

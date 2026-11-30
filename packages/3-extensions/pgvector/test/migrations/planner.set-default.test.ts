@@ -68,7 +68,7 @@ function contractWithEmbeddingDefault(value: number[]): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -100,7 +100,7 @@ const liveSchema = new PostgresDatabaseSchemaNode({
   },
   roles: [],
   existingSchemas: [],
-  pgVersion: '',
+  serverVersionNumber: undefined,
 });
 
 async function setDefaultStatement(value: number[]): Promise<string | undefined> {

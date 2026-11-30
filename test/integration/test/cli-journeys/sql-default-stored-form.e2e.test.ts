@@ -79,9 +79,9 @@ const cases = [
   {
     name: 'a string constant holding a backslash',
     type: 'String',
-    written: String.raw`sql` + '`' + String.raw`lower('a\\\b')` + '`',
+    written: `sql\`lower('a\\\\\\b')\``,
     stored: String.raw`lower('a\\b'::text)`,
-    literal: String.raw`sql` + '`' + String.raw`lower('a\\\b'::text)` + '`',
+    literal: `sql\`lower('a\\\\\\b'::text)\``,
   },
   {
     name: 'a string constant holding a backtick',
@@ -137,7 +137,7 @@ withTempDir(({ createTempDir }) => {
         }).toEqual({
           advised: literal,
           folder: expect.stringMatching(/^migrations\/app\/\w+_initial$/),
-          planArgs: '--name initial',
+          planArgs: '--from @empty --name initial',
         });
         if (advised === undefined || fix?.[1] === undefined || fix[2] === undefined) return;
 

@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import {
@@ -69,7 +69,7 @@ describe('sqlBaseName', () => {
   });
 
   it('refuses a type that is never written', () => {
-    expect(() => sqlBaseName(textArray, {})).toThrow(InternalError);
+    expect(() => sqlBaseName(textArray, {})).toThrow(InvariantError);
     expect(() => sqlBaseName(textArray, {})).toThrow(/t\/text-array/);
   });
 });
@@ -195,6 +195,6 @@ describe('renderSqlCatalogText', () => {
   });
 
   it('refuses a type that claims a kind, which has no catalog text', () => {
-    expect(() => renderSqlCatalogText(enumType, { typeName: 'status' })).toThrow(InternalError);
+    expect(() => renderSqlCatalogText(enumType, { typeName: 'status' })).toThrow(InvariantError);
   });
 });

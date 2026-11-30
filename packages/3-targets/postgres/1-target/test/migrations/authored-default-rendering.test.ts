@@ -47,7 +47,7 @@ function expectedColumn(dataType: string, codecId: string, expression: string): 
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -58,7 +58,7 @@ function expectedColumn(dataType: string, codecId: string, expression: string): 
       namespaces: {},
       roles: [],
       existingSchemas: ['public'],
-      pgVersion: 'unknown',
+      serverVersionNumber: undefined,
     }),
     frameworkComponents: postgresTypeComponents,
   });

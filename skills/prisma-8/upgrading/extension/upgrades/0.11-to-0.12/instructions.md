@@ -564,7 +564,7 @@ Run the codemod in dry-run mode to confirm no committed manifest still carries t
 pnpm exec tsx ./strip-migration-labels-hints.ts --check
 ```
 
-`--check` lists every manifest that still needs fixing and exits non-zero if any remain, so wire it into your extension's CI alongside `prisma-8-check-pins`. A fully migrated tree reports `0 needing fix` and exits `0`.
+`--check` lists every manifest that still needs fixing and exits non-zero if any remain, so wire it into your extension's CI. A fully migrated tree reports `0 needing fix` and exits `0`.
 
 ### Validation
 
@@ -681,7 +681,7 @@ Run `pnpm typecheck && pnpm test` on your extension package. The import codemod 
 
 ## `default-namespace-domain-access-retire-projection-helpers`
 
-Starting at the 0.12 release (runtime qualification, [ADR 223](../../../../docs/architecture%20docs/adrs/ADR%20223%20-%20Target-owned%20default%20namespace.md)), the foundation `contract` package retires the transitional projection helpers introduced during the symmetric domain-plane migration. Extension code that still calls them will fail to compile after the bump.
+Starting at the 0.12 release (runtime qualification, [ADR 223](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/adrs/ADR%20223%20-%20Target-owned%20default%20namespace.md)), the foundation `contract` package retires the transitional projection helpers introduced during the symmetric domain-plane migration. Extension code that still calls them will fail to compile after the bump.
 
 The default namespace a bare name resolves through is **inferred** from the contract (sole namespace, else insertion order) — there are no `…ForSqlTarget` / `…ForMongo` helpers to import. A target's default namespace is declared on its descriptor (`defaultNamespaceId`) and consumed only by authoring; runtime code resolves target-agnostically.
 

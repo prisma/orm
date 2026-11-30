@@ -13,7 +13,7 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { type ImportRequirement, jsonToTsSource, TsExpression } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { createTable } from '../../contract-free/ddl';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
@@ -66,7 +66,7 @@ abstract class MysqlOpFactoryCallNode extends TsExpression implements OpFactoryC
 
   protected targetIdFor(targetId: string | undefined): string {
     if (targetId === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `${this.factoryName}: an operation cannot be built without a target id; pass the id of the target the migration is for.`,
       );
     }

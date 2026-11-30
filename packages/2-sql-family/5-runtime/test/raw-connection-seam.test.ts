@@ -46,7 +46,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: {},
   meta: {},
 };
 
@@ -160,7 +160,7 @@ class TestRuntime extends SqlRuntimeBase {
   }
 
   beginOn(connection: SqlConnection): Promise<RuntimeTransaction> {
-    return this.beginTransactionOn(
+    return this.ea_beginTransactionOn(
       connection,
       { [transactionStart]: createTransactionStart() },
       undefined,

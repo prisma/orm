@@ -43,6 +43,44 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
+  it('errorContractValidationFailed on a contract snapshot advises upgrading or restoring it, not emitting it', () => {
+    const error = errorContractValidationFailed('zzz must be removed', { artifact: 'snapshot' });
+
+    expect(error.fix).not.toContain('no command rewrites it');
+    expect(error.nextActions?.map(({ label }) => label)).toEqual([
+      'If the file was edited by hand, restore it from version control',
+      'If an earlier release wrote the snapshot, follow the app upgrade instructions',
+    ]);
+  });
+
+  it('errorContractValidationFailed on a contract snapshot a command writes again advises deleting it and running that command', () => {
+    const error = errorContractValidationFailed('zzz must be removed', {
+      artifact: 'snapshot',
+      rewrittenBy: {
+        snapshotDirectory: 'migrations/snapshots/abc',
+        command: '{bin} db migrate --advance-ref db',
+        effect: 'applies any pending migrations, then writes the snapshot again',
+      },
+    });
+
+    expect(error.fix).toContain(
+      'Or delete migrations/snapshots/abc and run `{bin} db migrate --advance-ref db`, which applies any pending migrations, then writes the snapshot again.',
+    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'If the file was edited by hand, restore it from version control',
+      },
+      expect.objectContaining({ kind: 'open-url' }),
+      {
+        kind: 'run-command',
+        label:
+          'Or delete migrations/snapshots/abc and run this command, which applies any pending migrations, then writes the snapshot again',
+        command: '{bin} db migrate --advance-ref db',
+      },
+    ]);
+  });
+
   it('errorMarkerMissing', () => {
     const error = errorMarkerMissing();
 
@@ -52,22 +90,14 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerRowCorrupt', () => {
+  it('errorMarkerRowCorrupt offers no next action, so its fix is the advice shown', () => {
     const error = errorMarkerRowCorrupt({
       why: 'core_hash must be a string',
       space: 'app',
       markerLocation: 'prisma_contract.marker',
     });
 
-    expect(error.nextActions).toEqual([
-      {
-        kind: 'run-command',
-        label: 'Write a fresh marker',
-        command: '{bin} db sign --db <url>',
-        reason:
-          'Delete the invalid prisma_contract.marker row for space "app" first — this command then writes a valid one.',
-      },
-    ]);
+    expect(error.nextActions).toBeUndefined();
   });
 
   it('errorMarkerRequired defaults to signing the database', () => {

@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "mongo",
   "targetFamily": "mongo",
   "roots": {
@@ -18,8 +19,7 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "tags": {
                 "type": {
@@ -125,12 +125,12 @@
       }
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "e6d057cae9c68e89ed7207907298557efb1fdf16c57f31373bd9cffaec8b65be",
+    "storageHash": "df7c7defdbcfb6c5385134a67c29392d69a89e460d8c8aa7607541cc1bff534f",
     "namespaces": {
       "__unbound__": {
         "id": "__unbound__",

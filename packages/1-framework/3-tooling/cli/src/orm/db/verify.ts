@@ -13,6 +13,7 @@ import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
+  ActionableCliError,
   errorHashMismatch,
   errorMarkerMissing,
   errorRuntime,
@@ -24,6 +25,7 @@ import {
 } from '../../utils/combine-verify-results';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import type { DbVerifyReport } from '../../utils/formatters/verify';
+import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { migrationsDirFor } from '../migration/paths';
@@ -35,6 +37,7 @@ import {
   schemaDriftNextActions,
   schemaFindingBlocks,
   schemaVerdictDiagnostic,
+  spacesRefusingDatabase,
   verificationThrow,
 } from './verification';
 
@@ -119,8 +122,13 @@ function commandLine(mode: DbVerifyMode, strict: boolean): string {
 }
 
 /** The marker verdict as a finding, keeping the code the commander raised. */
-function markerFindingDiagnostic(result: VerifyDatabaseResult): Diagnostic {
-  const { ok: _ok, ...diagnostic } = normalizeError(markerFindingError(result)).toEnvelope();
+function markerFindingDiagnostic(
+  result: VerifyDatabaseResult,
+  invocation: CliInvocation,
+): Diagnostic {
+  const { ok: _ok, ...diagnostic } = normalizeError(
+    markerFindingError(result, invocation),
+  ).toEnvelope();
   return diagnostic;
 }
 
@@ -134,7 +142,7 @@ function markerDriftDiagnostic(drift: unknown): Diagnostic {
   return diagnostic;
 }
 
-function markerFindingError(result: VerifyDatabaseResult) {
+function markerFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
   if (result.code === VERIFY_CODE_MARKER_MISSING) {
     return errorMarkerMissing();
   }
@@ -149,10 +157,17 @@ function markerFindingError(result: VerifyDatabaseResult) {
     }
     const profileMatch =
       !result.contract.profileHash || result.marker?.profileHash === result.contract.profileHash;
+    if (!profileMatch) {
+      return errorProfileHashMismatch(
+        {
+          ...ifDefined('expected', result.contract.profileHash),
+          ...ifDefined('actual', result.marker?.profileHash),
+        },
+        invocation,
+      );
+    }
     return errorHashMismatch({
-      why: profileMatch
-        ? 'Contract hash does not match database marker'
-        : 'Contract profileHash does not match database marker',
+      why: 'Contract hash does not match database marker',
       ...ifDefined('expected', result.contract.profileHash),
       ...ifDefined('actual', result.marker?.profileHash),
     });
@@ -163,6 +178,28 @@ function markerFindingError(result: VerifyDatabaseResult) {
   return errorRuntime('CONTRACT.VERIFY_FAILED', result.summary, {
     why: 'Verification failed',
     fix: 'Check contract and database state',
+  });
+}
+
+/** The marker holds the contract's storage hash and another profile hash: migrating changes nothing, signing records the contract's capabilities. */
+function errorProfileHashMismatch(
+  hashes: {
+    readonly expected?: string;
+    readonly actual?: string;
+  },
+  invocation: CliInvocation,
+): ActionableCliError {
+  return new ActionableCliError('CONTRACT.MARKER_MISMATCH', 'Hash mismatch', {
+    why: "Contract profileHash does not match database marker. The database matches the contract's storage, but it was signed for another list of capabilities.",
+    nextActions: [
+      {
+        kind: 'run-command',
+        label:
+          "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its marker",
+        command: cliCommand(invocation, 'db sign'),
+      },
+    ],
+    ...(Object.keys(hashes).length > 0 ? { meta: hashes } : {}),
   });
 }
 
@@ -325,20 +362,28 @@ function schemaPresentations(inputs: {
 function driftDiagnostics(inputs: {
   readonly perSpace: ReadonlyMap<string, CombinedVerifyResult['result']>;
   readonly combined: CombinedVerifyResult;
+  readonly invocation: CliInvocation;
 }): readonly Diagnostic[] {
-  const perSpace = [...inputs.perSpace]
-    .filter(([, result]) => !result.ok)
-    .map(([space, result]) =>
-      schemaVerdictDiagnostic({
-        result,
-        space,
-        nextActions: schemaDriftNextActions({
-          verb: 'verify',
-          contractRef: undefined,
-          issues: result.schema.issues,
-        }),
+  const failed = [...inputs.perSpace].filter(([, result]) => !result.ok);
+  const refusing = spacesRefusingDatabase(
+    failed.map(([space, result]) => [space, result.schema.issues] as const),
+  );
+  const databaseRefused = refusing.length > 0;
+  const perSpace = failed.map(([space, result]) =>
+    schemaVerdictDiagnostic({
+      result,
+      space,
+      refusingSpaces: refusing.filter((other) => other !== space),
+      nextActions: schemaDriftNextActions({
+        verb: 'verify',
+        contractRef: undefined,
+        issues: result.schema.issues,
+        recovery: { kind: 'db-update' },
+        databaseRefused,
+        invocation: inputs.invocation,
       }),
-    );
+    }),
+  );
   if (perSpace.length > 0) {
     return perSpace;
   }
@@ -346,6 +391,7 @@ function driftDiagnostics(inputs: {
     schemaVerdictDiagnostic({
       result: inputs.combined.result,
       space: undefined,
+      refusingSpaces: [],
       nextActions: [
         {
           kind: 'user-choice',
@@ -440,6 +486,7 @@ export function createDbVerifyCommand(
         database: maskConnectionUrl(dbConnection),
       });
       const migrationsDir = migrationsDirFor(ctx.config);
+      const invocation = cliInvocation(ctx, args.flags.db);
       const client = createClient({
         family: ctx.config.family,
         target: ctx.config.target,
@@ -459,6 +506,7 @@ export function createDbVerifyCommand(
             strict,
             skipSchema: false,
             skipMarker: true,
+            invocation,
             onProgress,
           });
           if (!aggregate.ok) {
@@ -481,7 +529,11 @@ export function createDbVerifyCommand(
                 exitCode: combined.result.ok ? 0 : FINDINGS_EXIT_CODE,
                 diagnostics: combined.result.ok
                   ? []
-                  : driftDiagnostics({ perSpace: aggregate.value.schemaResults, combined }),
+                  : driftDiagnostics({
+                      perSpace: aggregate.value.schemaResults,
+                      combined,
+                      invocation,
+                    }),
               },
               schemaPresentations({ document, header, strict }),
             ),
@@ -515,7 +567,7 @@ export function createDbVerifyCommand(
               {
                 data: document,
                 exitCode: FINDINGS_EXIT_CODE,
-                diagnostics: [markerFindingDiagnostic(verified)],
+                diagnostics: [markerFindingDiagnostic(verified, invocation)],
               },
               verifyPresentations({ document, header }),
             ),
@@ -528,6 +580,7 @@ export function createDbVerifyCommand(
           strict,
           skipSchema: mode === 'marker-only',
           skipMarker: false,
+          invocation,
           onProgress,
         });
         if (!aggregate.ok) {
@@ -574,6 +627,7 @@ export function createDbVerifyCommand(
                     ? driftDiagnostics({
                         perSpace: aggregate.value.schemaResults,
                         combined: driftCombined,
+                        invocation,
                       })
                     : []),
                 ],
@@ -619,6 +673,7 @@ export function createDbVerifyCommand(
                 diagnostics: driftDiagnostics({
                   perSpace: aggregate.value.schemaResults,
                   combined,
+                  invocation,
                 }),
               },
               schemaPresentations({ document, header, strict }),
@@ -648,5 +703,3 @@ export function createDbVerifyCommand(
     },
   });
 }
-
-export const dbVerifyCommand = createDbVerifyCommand();

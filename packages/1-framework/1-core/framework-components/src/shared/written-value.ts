@@ -5,7 +5,7 @@
  */
 
 import type { JsonValue } from '@internal/contract/types';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CodecLookupWithDescriptors, CodecRef } from './codec-types';
 import {
@@ -27,7 +27,8 @@ export type WrittenValue =
   | { readonly kind: 'string'; readonly text: string }
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'number'; readonly text: string }
-  | { readonly kind: 'list'; readonly elements: readonly WrittenValue[] };
+  | { readonly kind: 'list'; readonly elements: readonly WrittenValue[] }
+  | { readonly kind: '%future added value' };
 
 export type WrittenScalar = Exclude<WrittenValue, { readonly kind: 'list' }>;
 
@@ -43,7 +44,8 @@ export interface DataTypeSupport {
 export type ReadRefusal =
   | { readonly kind: 'unreadable'; readonly message: string }
   | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[] }
-  | { readonly kind: 'unwritable'; readonly syntax: 'string' | 'boolean' | 'number' };
+  | { readonly kind: 'unwritable'; readonly syntax: 'string' | 'boolean' | 'number' }
+  | { readonly kind: '%future added value' };
 
 export type CastRefusal =
   | {
@@ -60,7 +62,8 @@ export type CastRefusal =
       readonly kind: 'refused-by-type';
       readonly receivingType: DataTypeId;
       readonly message: string;
-    };
+    }
+  | { readonly kind: '%future added value' };
 
 /** A cast-rule refusal worded for a diagnostic. */
 export interface RefusalDescription {
@@ -68,14 +71,16 @@ export interface RefusalDescription {
     | 'PSL_UNKNOWN_LITERAL_TAG'
     | 'PSL_VALUE_TYPE_INCOMPATIBLE'
     | 'PSL_INVALID_LITERAL'
-    | 'PSL_VALUE_REFUSED';
+    | 'PSL_VALUE_REFUSED'
+    | (`PSL_${string}` & {});
   readonly message: string;
 }
 
 /** A syntax a value is written in, with the phrase a diagnostic names it by. */
 export type WrittenForm =
   | { readonly kind: 'tag'; readonly tag: string; readonly phrase: string }
-  | { readonly kind: 'string' | 'boolean' | 'number'; readonly phrase: string };
+  | { readonly kind: 'string' | 'boolean' | 'number'; readonly phrase: string }
+  | { readonly kind: '%future added value'; readonly phrase: string };
 
 /** What a refusal tells the author to write: the forms the position admits, and an exact rewrite of the written value when there is one. */
 export interface RefusalGuidance {
@@ -112,6 +117,10 @@ export function describeRefusal(
         code: 'PSL_VALUE_TYPE_INCOMPATIBLE',
         message: describeRefusedValueType(refusal, support, guidance),
       };
+    default: {
+      const later: '%future added value' = refusal.kind;
+      throw new InvariantError(`A cast-rule refusal of kind "${later}" has no wording.`);
+    }
   }
 }
 
@@ -243,7 +252,7 @@ export function knownTags(support: DataTypeSupport): readonly string[] {
   );
 }
 
-function textOf(written: WrittenScalar): string {
+function textOf(written: Exclude<WrittenScalar, { readonly kind: '%future added value' }>): string {
   return written.kind === 'boolean' ? String(written.value) : written.text;
 }
 
@@ -261,14 +270,14 @@ function valueOfType<F>(
 ): Result<DataTypeValue, F> {
   const declaration = support.lookup.get(type);
   if (declaration === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `A value of "${type}" was written, and this stack does not register it.`,
     );
   }
   try {
     return ok(declaration.valueFrom(json(), params));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return notOk(refuse(messageOf(error)));
   }
 }
@@ -278,6 +287,9 @@ export function readWrittenValue(
   support: DataTypeSupport,
   written: WrittenScalar,
 ): Result<DataTypeValue, ReadRefusal> {
+  if (written.kind === '%future added value') {
+    throw new InvariantError(`A value is written in the syntax "${written.kind}".`);
+  }
   const found =
     written.kind === 'tag'
       ? entryForTag(support, written.tag)
@@ -328,7 +340,7 @@ export function castTypedValue(
   }
   const source = support.lookup.get(value.type);
   if (source === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `A value of "${value.type}" was cast, and this stack does not register it.`,
     );
   }
@@ -336,7 +348,7 @@ export function castTypedValue(
   try {
     json = cast(source.toContract(value));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return notOk({ kind: 'unreadable', message: messageOf(error) });
   }
   return valueOfType(support, receivingType, () => json, receivingParams, refusedByType);
@@ -376,7 +388,7 @@ export function readWrittenValueIntoCodec(input: {
   const { support, ref, written, subject } = input;
   const codec = codecForRef(input.codecLookup, ref);
   if (codec === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `${subject}: no codec descriptor is registered for "${ref.codecId}", but the value was read for it.`,
     );
   }
@@ -396,7 +408,7 @@ export function readWrittenValueIntoCodec(input: {
       codec.fromDataTypeValue(value);
       return ok(codec.dataType.toContract(value));
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return refused(undefined, { code: 'PSL_VALUE_REFUSED', message: messageOf(error) });
     }
   };
@@ -437,7 +449,7 @@ export function readWrittenValueIntoCodec(input: {
     try {
       json = listCast.cast(elements);
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return refused(undefined, { code: 'PSL_INVALID_LITERAL', message: messageOf(error) });
     }
     return stored(json);

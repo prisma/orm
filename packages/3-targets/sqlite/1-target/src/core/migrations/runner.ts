@@ -41,9 +41,8 @@ import {
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
-import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok, okVoid } from '@internal/utils/result';
 import { sqliteError } from '../errors';
@@ -52,6 +51,7 @@ import { verifySqliteDatabaseSchema } from './diff-database-schema';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import type { SqlitePlanTargetDetails } from './planner-target-details';
+import { readSqliteOperations } from './read-operations';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -93,10 +93,10 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const space = options.plan.spaceId;
 
     // Materialize any async ops before running checks or executing.
-    const planOps = blindCast<
-      readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[],
-      'ops were produced by the SQLite planner and are SqlMigrationPlanOperation<SqlitePlanTargetDetails>; MigrationPlan.operations uses the wider framework type to accommodate Promise covariance'
-    >(await Promise.all(options.plan.operations));
+    const planOps = readSqliteOperations(await Promise.all(options.plan.operations), {
+      space,
+      migrations: options.migrationEdges,
+    });
 
     const destinationCheck = this.ensurePlanMatchesDestinationContract(
       options.plan.destination,
@@ -157,16 +157,17 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const incomingIsSubsetOfExisting = incomingInvariants.every((id) => existingInvariants.has(id));
     const isSelfEdgeNoOp = isSelfEdge && operationsExecuted === 0 && incomingIsSubsetOfExisting;
 
-    if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
+    const onlyPolicies =
+      operationsExecuted === 0 && markerAtDestination && incomingIsSubsetOfExisting
+        ? options.databasePolicies
+        : undefined;
+    if (onlyPolicies !== undefined) {
+      await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
+    } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
       const markerResult = await this.upsertMarker(driver, options, existingMarker, space);
       if (!markerResult.ok) return markerResult;
     }
-    const recordsPoliciesOnly =
-      options.databasePolicies !== undefined &&
-      operationsExecuted === 0 &&
-      markerAtDestination &&
-      incomingIsSubsetOfExisting;
-    if (!isSelfEdgeNoOp && !recordsPoliciesOnly) {
+    if (!isSelfEdgeNoOp && onlyPolicies === undefined) {
       await this.recordLedgerEntries(driver, options, executedOperations);
     }
 
@@ -900,7 +901,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }

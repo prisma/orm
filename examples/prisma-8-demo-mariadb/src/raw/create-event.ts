@@ -1,4 +1,4 @@
-import { param } from '@prisma/orm-mariadb/relational-core/expression';
+import { param } from '@prisma/orm-mariadb/runtime';
 import type { Db } from '../prisma/db';
 
 export interface NewEvent {

@@ -20,7 +20,7 @@ import { createInitCommand } from '../../src/orm/init';
 import { emitScaffoldedContract } from '../../src/orm/init-emit';
 import { importFromProject } from '../../src/orm/project-modules';
 import { declareAddedPackages, withoutFakeAdditions } from '../utils/fake-package-manager';
-import { noRegistryLookup } from '../utils/registry-keywords';
+import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
 const FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project');
@@ -41,14 +41,22 @@ const commands: MountedTree = {
       emitScaffoldedContract(ctx, { resolveFromBaseDir: () => CLI_PACKAGE_MANIFEST }),
     importFromProject,
     lookUpRegistryKeywords: noRegistryLookup,
+    lookUpRegistryPeers: noRegistryPeersLookup,
   }),
 };
 let projectDir: string;
 let installs: (readonly string[])[];
 
+/**
+ * Adding `prisma@latest` replaces the project's Prisma 7 `prisma` package; without it, the project
+ * resolves `prisma` to the workspace stand-in for the Prisma 8 package.
+ */
 const runner: PackageManagerRunner = async (request) => {
   installs.push([...request.args]);
   declareAddedPackages(request);
+  if (request.args.includes('prisma@latest')) {
+    rmSync(join(request.cwd, 'node_modules/prisma'), { recursive: true, force: true });
+  }
   return { exitCode: 0, stderr: '' };
 };
 

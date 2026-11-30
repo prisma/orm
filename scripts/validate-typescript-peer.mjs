@@ -2,9 +2,8 @@
 // Workspace-level lint gate that enforces the minimum TypeScript peer
 // dependency on every publishable package.
 //
-// The supported TypeScript floor is the latest GA release we test against.
-// We raise floors freely and only lower them if a concrete user need appears.
-// A declared floor must never claim more than our own test infra exercises.
+// ADR 222 (docs/architecture docs/adrs/ADR 222 - Version support policy.md)
+// says how the floor is chosen and when it may rise or fall.
 //
 // Every publishable package must declare:
 //   "peerDependencies": { "typescript": ">=<MIN_TYPESCRIPT_PEER>" }

@@ -21,6 +21,8 @@ import {
   renameStatements,
   type StatementText,
 } from '../../src/control-api/statements/statement-text';
+import type { CliInvocation } from '../../src/utils/printed-command';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 export const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -30,7 +32,7 @@ export const DESTINATION_HASH = 'b'.repeat(64);
 
 export function contractWithModels(storageHash: string, models: readonly string[]): Contract {
   return {
-    schemaVersion: '1',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     storage: { storageHash, tables: {}, namespaces: {} },
@@ -75,6 +77,8 @@ export function familyWithMarker(
   return {
     familyId: 'sql',
     readAllMarkers: async () => (marker === undefined ? new Map() : new Map([['app', marker]])),
+    readDatabaseConfig: async () =>
+      configOfAppMarker(marker === undefined ? new Map() : new Map([['app', marker]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => {
       if (options.unreadableOrigin && (json as Contract).storage.storageHash === ORIGIN_HASH) {
@@ -162,7 +166,7 @@ export async function migrationsDirWithSnapshot(contract: Contract | undefined):
   const migrationsDir = join(dir, 'migrations');
   if (contract !== undefined) {
     await writeContractSnapshot(migrationsDir, contract.storage.storageHash, {
-      contractJson: contract,
+      contractJson: { formatVersion: 1, ...contract },
       contractDts: '',
     });
   }
@@ -177,7 +181,12 @@ export function update(options: {
   readonly destination?: Contract;
   readonly mode?: 'plan' | 'apply';
   readonly unreadableOrigin?: boolean;
+  readonly onUnreadableOrigin?: (unreadable: {
+    readonly path: string;
+    readonly reason: string;
+  }) => void;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
+  readonly invocation?: CliInvocation;
   readonly migrations: TargetMigrationsCapability<
     'sql',
     'postgres',
@@ -185,7 +194,7 @@ export function update(options: {
   >;
 }) {
   return executeDbUpdate({
-    invocation: TEST_INVOCATION,
+    invocation: options.invocation ?? TEST_INVOCATION,
     driver,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: familyWithMarker(options.marker, {
@@ -199,6 +208,9 @@ export function update(options: {
     answerQuestions: async () => [],
     targetId: 'postgres',
     statements: [...renameStatements(options.renames), ...(options.fieldStatements ?? [])],
+    ...(options.onUnreadableOrigin === undefined
+      ? {}
+      : { onUnreadableOrigin: options.onUnreadableOrigin }),
     ...(options.verifySnapshotContent === undefined
       ? {}
       : { verifySnapshotContent: options.verifySnapshotContent }),

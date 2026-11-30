@@ -101,7 +101,7 @@ export type AnyMongoTypeMaps = MongoTypeMaps<
   Record<string, Record<string, unknown>>
 >;
 
-export type MongoTypeMapsPhantomKey = '__@internal/mongo-core/typeMaps@__';
+export type MongoTypeMapsPhantomKey = '__prismaMongoTypeMaps__';
 
 export type MongoContractWithTypeMaps<TContract, TTypeMaps> = TContract & {
   readonly [K in MongoTypeMapsPhantomKey]?: TTypeMaps;

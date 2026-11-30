@@ -8,7 +8,7 @@ import type {
 } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -44,8 +44,6 @@ function buildContract(
   );
 
   const hash = computeStorageHash({
-    target: TARGET,
-    targetFamily: TARGET_FAMILY,
     storage: {
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {
@@ -54,7 +52,7 @@ function buildContract(
         },
       },
     },
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
 
   return {
@@ -62,7 +60,7 @@ function buildContract(
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions,
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),
@@ -96,7 +94,7 @@ function buildExtension(opts: {
     targetId: 'postgres' as const,
     version: '0.0.1',
     contractSpace: {
-      contractJson: contract,
+      contractJson: Object.assign(contract, { formatVersion: 1 }),
       migrations: [],
       headRef: { hash, invariants: [] },
     } satisfies ContractSpace<Contract<SqlStorage>>,
@@ -170,6 +168,7 @@ function makeStack(
       contractSerializer: {
         deserializeContract: (json) => json as never,
         serializeContract: (contract) => contract as never,
+        normalizeStorage: normalizeSqlStorage,
       },
       create: () => ({ familyId: 'sql', targetId: 'postgres' }),
     } as ControlTargetDescriptor<'sql', 'postgres'>,

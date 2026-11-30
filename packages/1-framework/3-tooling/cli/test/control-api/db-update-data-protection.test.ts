@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import type { StatementText } from '../../src/control-api/statements/statement-text';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -28,7 +29,7 @@ const app = asNamespaceId('app');
 
 function contractWithModels(storageHash: string, models: readonly string[]): Contract {
   return {
-    schemaVersion: '1',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     storage: { storageHash, tables: {}, namespaces: {} },
@@ -175,6 +176,8 @@ async function update(args: {
       familyId: 'sql',
       markerLocation: 'prisma_contract.marker',
       readAllMarkers: async () => new Map([['app', markerWith(args.policies)]]),
+      readDatabaseConfig: async () =>
+        configOfAppMarker(new Map([['app', markerWith(args.policies)]])),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),
@@ -217,7 +220,7 @@ const ACCESS_FORBIDDEN = {
   dataProtection: { accessWidening: 'access-widening-forbidden' },
 } as const;
 const KEEP_DATA =
-  "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract. To do it anyway, whoever owns the database must first change its data protection policy.";
+  "This database's data protection policy forbids losing data, so these operations cannot run on it. If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract.";
 
 describe('executeDbUpdate, data-loss-forbidden', () => {
   it('refuses a plan that loses data, without asking, and runs nothing', async () => {
@@ -233,7 +236,7 @@ describe('executeDbUpdate, data-loss-forbidden', () => {
         code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
         severity: 'error',
         summary: "This database's data protection policy forbids data loss",
-        why: 'The marker records dataLoss: data-loss-forbidden. Drop table Profile (Profile), in contract space "app".',
+        why: 'The database records dataLoss: data-loss-forbidden. Drop table Profile (Profile), in contract space "app".',
         fix: KEEP_DATA,
         nextActions: [{ kind: 'user-choice', label: KEEP_DATA }],
         meta: {

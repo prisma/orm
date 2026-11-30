@@ -4,7 +4,12 @@ import postgresAdapter from '@internal/adapter-postgres/control';
 import { enrichContract } from '@internal/cli/control-api';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import {
+  postgres18,
+  postgresDriver,
+  postgresRequiredCapabilities,
+} from '@internal/postgres/config';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -20,6 +25,7 @@ async function load(schema: string) {
   const schemaPath = join(mkdtempSync(join(tmpdir(), 'psl-types-blocks-')), 'schema.prisma');
   writeFileSync(schemaPath, schema, 'utf-8');
   const result = await prismaContract(schemaPath, {
+    requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   }).source.load({
@@ -57,12 +63,9 @@ types {
     if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
 
     await expect(
-      emit(
-        enrichContract(result.value, [postgres, postgresAdapter]),
-        stack,
-        sqlEmission,
-        sqlContractCanonicalizationHooks,
-      ),
+      emit(enrichContract(result.value, [postgres, postgresAdapter]), stack, sqlEmission, {
+        normalizeStorage: normalizeSqlStorage,
+      }),
     ).resolves.not.toThrow();
   });
 

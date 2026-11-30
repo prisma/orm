@@ -43,7 +43,7 @@ import sqliteTarget from '@internal/target-sqlite/runtime';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqliteError } from '../errors';
 import { validateSqliteContract } from '../static/contract-from-json';
 import { buildSqliteStaticContext, type SqliteStaticContext } from '../static/sqlite-static';
@@ -232,7 +232,6 @@ export default function sqlite<
   const context = createExecutionContext<TContract, SqliteTargetId>({
     contract,
     stack,
-    driver: sqliteDriver,
   });
   const {
     sql,
@@ -257,7 +256,7 @@ export default function sqlite<
 
   const connectDriver = async (resolvedBinding: SqliteBinding): Promise<void> => {
     if (driverConnected) return;
-    if (!runtimeDriver) throw new InternalError('SQLite runtime driver missing');
+    if (!runtimeDriver) throw new InvariantError('SQLite runtime driver missing');
     if (connectPromise) return connectPromise;
     connectPromise = runtimeDriver
       .connect(resolvedBinding)

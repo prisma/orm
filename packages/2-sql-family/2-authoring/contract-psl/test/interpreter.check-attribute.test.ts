@@ -30,7 +30,7 @@ function interpret(schema: string) {
     controlMutationDefaults: builtinControlMutationDefaults,
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true, checkConstraint: true } },
+    requiredCapabilities: { db: { scalarList: true, checkConstraint: true } },
   });
 }
 
@@ -335,7 +335,7 @@ model Order {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: {} },
+        requiredCapabilities: { db: {} },
         controlMutationDefaults: builtinControlMutationDefaults,
       },
     );
@@ -347,7 +347,7 @@ model Order {
         expect.objectContaining({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message:
-            'Model "Order" declares "@@check", but target "sqlite" does not support check constraints (the adapter does not report the "checkConstraint" capability). Remove the check or author it against a target that supports check constraints.',
+            '`@@check` on model "Order" is unavailable: your contract declares no dependency on `db.checkConstraint`. To enable it, add `db.checkConstraint` to your contract\'s required capabilities.',
         }),
       ]),
     );
@@ -369,7 +369,7 @@ model Order {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: {},
+        requiredCapabilities: {},
         controlMutationDefaults: builtinControlMutationDefaults,
       },
     );

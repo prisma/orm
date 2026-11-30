@@ -21,6 +21,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -79,7 +80,7 @@ function auditExtension(space: AuditSpace): ControlExtensionDescriptor<'sql', 'p
     targetId: 'postgres',
     version: '1.0.0',
     contractSpace: {
-      contractJson: AUDIT_CONTRACT,
+      contractJson: Object.assign(AUDIT_CONTRACT, { formatVersion: 1 }),
       headRef: { hash: AUDIT_HEAD, invariants: space.invariants },
       migrations: space.packages,
     },
@@ -104,6 +105,8 @@ function familyWithAuditMarker(hash: string | undefined) {
   return {
     familyId: 'sql',
     readAllMarkers: async () => new Map(hash === undefined ? [] : [[AUDIT_SPACE, markerAt(hash)]]),
+    readDatabaseConfig: async () =>
+      configOfAppMarker(new Map(hash === undefined ? [] : [[AUDIT_SPACE, markerAt(hash)]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     storageNameOf: (operation: MigrationPlanOperation) => operation.id,
@@ -130,7 +133,7 @@ async function migrationsDirWith(space: AuditSpace): Promise<string> {
   tempDirs.push(dir);
   const migrationsDir = join(dir, 'migrations');
   await writeContractSnapshot(migrationsDir, AUDIT_HEAD, {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: { formatVersion: 1, ...AUDIT_CONTRACT },
     contractDts: '',
   });
   for (const pkg of space.packages) {

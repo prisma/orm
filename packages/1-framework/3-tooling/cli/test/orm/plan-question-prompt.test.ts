@@ -178,7 +178,7 @@ describe('a namespace answer typed at the prompt', () => {
     const prompt = {
       statements: vi.fn(async (questions: readonly { readonly subject: string }[]) => {
         asked.push(questions.map(({ subject }) => subject));
-        throw Object.assign(new Error('needs a statement'), {
+        throw Object.assign(new Error('consent required'), {
           code: 'CLI.CONSENT_REQUIRED',
           unanswered: questions.map(({ subject }) => subject),
         });
@@ -284,6 +284,7 @@ describe('a namespace rename typed at the prompt, then planned again', () => {
     };
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: first,
       askAccess: false,
       canConvert: false,
@@ -344,6 +345,7 @@ describe('a namespace rename typed at the prompt, then planned again', () => {
     };
 
     const outcome = await askPlanQuestions({
+      invocation: undefined,
       plan: first,
       askAccess: false,
       canConvert: false,
@@ -380,7 +382,7 @@ describe('a refusal to answer a question that names ways to keep the data', () =
     };
     const prompt = {
       statements: vi.fn(async () => {
-        throw new CliStructuredError('CLI.CONSENT_REQUIRED', '"Status.DONE" needs a statement.', {
+        throw new CliStructuredError('CLI.CONSENT_REQUIRED', 'consent required', {
           why: kept.question,
           nextActions: [
             { kind: 'user-choice', label: 'Run the command again with --delete Status.DONE' },
@@ -396,7 +398,6 @@ describe('a refusal to answer a question that names ways to keep the data', () =
 
     await expect(promptPlanQuestions(prompt, statements)([kept])).rejects.toMatchObject({
       code: 'CLI.CONSENT_REQUIRED',
-      message: '"Status.DONE" needs a statement.',
       why: 'Remove value "done" would lose enum value "Status.DONE".',
       nextActions: [
         { kind: 'user-choice', label: way },

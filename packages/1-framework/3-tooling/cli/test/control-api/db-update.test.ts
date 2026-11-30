@@ -8,15 +8,16 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { migrationRunnerFailure, schemaCheckWhy } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import {
-  ORIGIN_SNAPSHOT_RECOVERY,
+  originSnapshotRecovery,
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { configOfAppMarker } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -57,6 +58,8 @@ function createMockFamilyInstance(overrides?: {
   return {
     familyId: 'sql',
     readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    readDatabaseConfig: async () =>
+      configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -126,7 +129,7 @@ function createMockMigrations(overrides?: {
 }
 
 const dummyContract = {
-  schemaVersion: '1',
+  formatVersion: 1,
   target: 'postgres',
   storage: { storageHash: 'dummy', tables: {}, namespaces: {} },
 } as unknown as Contract;
@@ -715,6 +718,24 @@ describe('executeDbUpdate', () => {
       };
     }
 
+    it('names the database in the recovery steps on its first storage question when given --db', async () => {
+      const asked: string[] = [];
+      await executeDbUpdate(
+        applyInputs({
+          invocation: { ...TEST_INVOCATION, dbGiven: true },
+          answerQuestions: async (questions) => {
+            asked.push(...questions.map(({ question }) => question));
+            return questions.map((question) => ({
+              verb: question.verbs.includes('allow') ? 'allow' : 'delete',
+              text: question.subject,
+            }));
+          },
+        }),
+      );
+
+      expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    });
+
     it('asks about each loss and each access change in one batch before applying', async () => {
       const asked: { question: string; subject: string; verbs: readonly string[] }[] = [];
       const execute = vi.fn().mockResolvedValue(
@@ -742,7 +763,7 @@ describe('executeDbUpdate', () => {
 
       expect(asked).toEqual([
         {
-          question: `Drop column nickname from user would lose the data in "user.nickname", named by its storage name because the origin contract is unknown; --delete loses that data.\n${ORIGIN_SNAPSHOT_RECOVERY}`,
+          question: `Drop column nickname from user would lose the data in "user.nickname", named by its storage name because the origin contract is unknown; --delete loses that data.\n${originSnapshotRecovery(undefined)}`,
           subject: 'user.nickname',
           verbs: ['delete'],
         },
@@ -857,11 +878,12 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
           'answerQuestions gave 1 answer for 2 questions; answer each question in order, or throw to refuse.',
-        cause: { questions: ['user.nickname', 'user'], answers },
+        meta: { questions: ['user.nickname', 'user'], answers },
       });
       expect(execute).not.toHaveBeenCalled();
     });
@@ -878,14 +900,76 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
           'answerQuestions answered "Disable row-level security on user would widen who can read and write its data." with delete, which it does not accept; it accepts allow.',
-        cause: { question: 'user', verbs: ['allow'], answer: { verb: 'delete', text: 'user' } },
+        meta: { question: 'user', verbs: ['allow'], answer: { verb: 'delete', text: 'user' } },
       });
       expect(execute).not.toHaveBeenCalled();
     });
+
+    it('rejects an answer callback that leaves a question open with nothing that plans again, before applying', async () => {
+      const execute = vi.fn();
+      const answers = [undefined, { verb: 'allow', text: 'user' }] as const;
+      const error = await executeDbUpdate(
+        applyInputs({
+          migrations: createDestructiveMigrations(execute),
+          answerQuestions: async () => answers,
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).not.toBeInstanceOf(InvariantError);
+      expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
+        meta: { questions: ['user.nickname', 'user'], answers },
+      });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects an answer whose text its question does not accept, before applying', async () => {
+      const execute = vi.fn();
+      const error = await executeDbUpdate(
+        applyInputs({
+          migrations: createDestructiveMigrations(execute),
+          answerQuestions: async () => [
+            { verb: 'delete', text: 'user.email' },
+            { verb: 'allow', text: 'user' },
+          ],
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).not.toBeInstanceOf(InvariantError);
+      expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
+        meta: { question: 'user.nickname', answer: { verb: 'delete', text: 'user.email' } },
+      });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it.each(['backfill', 'toString'])(
+      "rejects an answer whose verb %s no question asks with as the caller's error, before applying",
+      async (verb) => {
+        const execute = vi.fn();
+        const error = await executeDbUpdate(
+          applyInputs({
+            migrations: createDestructiveMigrations(execute),
+            answerQuestions: async () => [
+              { verb, text: 'user.nickname' },
+              { verb: 'allow', text: 'user' },
+            ],
+          }),
+        ).catch((caught: unknown) => caught);
+
+        expect(error).not.toBeInstanceOf(InvariantError);
+        expect(error).toMatchObject({
+          code: 'MIGRATION.PLAN_ANSWER_INVALID',
+          meta: { question: 'user.nickname', answer: { verb, text: 'user.nickname' } },
+        });
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
 
     it('refuses, without asking, delete and allow statements that answer no question in plan mode', async () => {
       const answerQuestions = vi.fn(noQuestions);

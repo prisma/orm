@@ -23,14 +23,14 @@ const baseContract = blindCast<
   'enum filter fixture JSON is deserialized at the generated-contract boundary'
 >(serializer.deserializeContract(contractJson));
 const returningContract: Contract & {
-  readonly capabilities: Contract['capabilities'] & {
-    readonly returning: { readonly enabled: true };
+  readonly requiredCapabilities: Contract['requiredCapabilities'] & {
+    readonly db: { readonly returning: true };
   };
 } = {
   ...baseContract,
-  capabilities: {
-    ...baseContract.capabilities,
-    returning: { enabled: true },
+  requiredCapabilities: {
+    ...baseContract.requiredCapabilities,
+    db: { ...baseContract.requiredCapabilities['db'], returning: true },
   },
 };
 

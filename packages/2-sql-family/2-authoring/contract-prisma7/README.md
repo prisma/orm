@@ -13,18 +13,18 @@ Reads a Prisma 7 `schema.prisma` as a Prisma 8 contract source for the SQL famil
 ## Usage
 
 ```ts
-import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig as ormConfig, prisma7Schema } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
+import { defineConfig as ormConfig, postgres18, postgresDriver, prisma7Schema } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: prisma7Schema('prisma/schema.prisma'),
+    contract: prisma7Schema('prisma/schema.prisma', { requiredCapabilities: [...postgres18, ...postgresDriver] }),
     db: { connection: process.env['DATABASE_URL']! },
   }),
 });
 ```
 
-The package itself is target-neutral: everything specific to a database comes from the target binding, which the Postgres facade passes in.
+The package itself is target-neutral: everything specific to a database comes from the target binding, which the Postgres facade passes in. The provider, `prisma7Contract`, also takes the contract's `capabilities`; `prisma7Schema` passes it the capabilities listed in `requiredCapabilities`.
 
 ## Rule table, in short
 
@@ -33,7 +33,7 @@ The package itself is target-neutral: everything specific to a database comes fr
 | `model` | Model named verbatim; table is `@@map` or the name; column is `@map` or the field name. |
 | `enum` | Native enum type named by `@@map` or the enum name, members in order, each member's value its `@map` or its name; placed in the enum's `@@schema`. |
 | `@@schema("s")` | Namespace `s`; without it, the target's default namespace. |
-| Datasource `extensions = [...]` | Read only with the `postgresqlExtensions` preview feature in a generator block, as Prisma 7 requires. An extension an extension pack declares (`vector` for pgvector, `postgis` for PostGIS, `pg_search` for ParadeDB, `citext` for the citext pack) adds nothing to the contract when the config composes the pack, because the pack's own contract declares it, unless the entry puts it in another schema than the pack's contract does (its `schema:` argument, or the default namespace without one), which is an error; when it does not, an error naming the import and the `extensions` entry to add to `prisma.config.ts`. Every other extension is an `extension` entry in the namespace of its `schema:` argument, or the target's default namespace; the namespace is created even when no model uses it. Of two entries for one extension the first is kept. `version:` and `map:` are errors naming the edit. |
+| Datasource `extensions = [...]` | Read only with the `postgresqlExtensions` preview feature in a generator block, as Prisma 7 requires. An extension an extension pack declares (`vector` for pgvector, `postgis` for PostGIS, `citext` for the citext pack) adds nothing to the contract when the config composes the pack, because the pack's own contract declares it, unless the entry puts it in another schema than the pack's contract does (its `schema:` argument, or the default namespace without one), which is an error; when it does not, an error naming the import and the `extensions` entry to add to `prisma.config.ts`. Every other extension is an `extension` entry in the namespace of its `schema:` argument, or the target's default namespace; the namespace is created even when no model uses it. Of two entries for one extension the first is kept. `version:` and `map:` are errors naming the edit. |
 | Scalars and `@db.*` | The target binding's type map (`typeMap`), for example `DateTime` to `timestamp(3)` and `Json` to `jsonb`; on Postgres a `DateTime` reads a JavaScript `Date`, as Prisma 7 read it, and `@db.Date` and `@db.Time` read strings. Lists are nullable array columns with no derived element check. A `@db.*` type under `typeMap.extensionNativeTypes` names the extension that provides its column type, and reads as the constructor of the pack the binding's `extensions.packs` names for that extension only when the config composes the pack; otherwise it is the same error an `extensions` entry for that extension gets. The contract records every composed pack under `extensions`, as the Prisma 8 schema reader does. |
 | `@default(...)` | Column defaults through the target's default function registry, literals, list literals, enum members; `now()` is both the column default and the `now` generator on create, resolved for the column's codec, as Prisma 8 PSL resolves `@default(now()) @onCreate(now())`, because Prisma 7's client filled it too; `uuid`, `ulid`, `nanoid`, `cuid` are client generators on create, resolved for the column's codec through the stack's generator function registry, as Prisma 8 PSL resolves `@onCreate(fn())` (`cuid` maps to `cuid(2)`); `dbgenerated("<sql>")` is a raw SQL default and `dbgenerated()` means no column default. On a list field, any function other than `dbgenerated` is `PSL.PRISMA7_UNKNOWN_DEFAULT`; write a list literal instead. |
 | `@updatedAt` | `now()` resolved for the column's codec through the stack's generator function registry, on create and on update, as Prisma 8 PSL resolves `@onCreate(now()) @onUpdate(now())`; Postgres binds it to every `DateTime` column type, and a timestamp, `@db.Time` or `@db.Timetz` generator receives the column's precision. Beside `@default(now())`, the column default is kept too. On a field that is not a `DateTime`, on a list, or with a native type that is not a date or time, an error. |
@@ -74,7 +74,7 @@ Codes are prefixed `PSL.PRISMA7_`:
 | `PSL.PRISMA7_IGNORED_FIELD_REFERENCED` | An `@ignore` field, or an `Unsupported` field of a model that is not `@@ignore`, in `@id` or `@@id`: without it the model has no field that identifies a row. For `Unsupported`, add `@@ignore` to the model, which keeps its table and primary key. Or such a field that a relation which is not `@ignore` joins on through `fields:` or `references:`: Prisma 8 relations join on fields. For `Unsupported`, mark the relation field `@ignore`, which keeps its foreign key. |
 | `PSL.PRISMA7_CONSTRAINT_NAME_TOO_LONG` | A `map` on `@id`, `@@id`, `@unique`, `@@unique`, `@@index` or `@relation` longer than the binding's `identifierMaxBytes` (63 bytes on Postgres). The database would keep the name cut short, so the source refuses it rather than change it; Prisma 7 refuses it too. |
 | `PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED` | An index argument Prisma 8 cannot carry (`sort`, `length`, `ops`, an unknown type), a dotted path such as `title.length`, which Prisma 7 refuses as an unknown field, or a field that is not a column. |
-| `PSL.PRISMA7_CONTRACT_INVALID` | A structured error (one with a dotted code, such as the contract builder's `CONTRACT.*` or a codec's `RUNTIME.*`) was thrown while `load` built the contract, or the contract failed the domain, storage consistency, or model storage reference check `load` runs afterwards. It is reported at the input path and asks the user to report the schema as a Prisma bug. Any other error thrown inside `load`, such as an `InternalError` or a `TypeError`, still throws: it is a bug in Prisma ORM, not a problem in the schema (ADR 245). |
+| `PSL.PRISMA7_CONTRACT_INVALID` | A structured error (one with a dotted code, such as the contract builder's `CONTRACT.*` or a codec's `RUNTIME.*`) was thrown while `load` built the contract, or the contract failed the domain, storage consistency, or model storage reference check `load` runs afterwards. It is reported at the input path and asks the user to report the schema as a Prisma bug. Any other error thrown inside `load`, such as an `InvariantError` or a `TypeError`, still throws: it is a bug in Prisma ORM, not a problem in the schema (ADR 245). |
 | `PSL.PRISMA7_SCHEMA_READ_FAILED` | The input path could not be read, or a schema directory holds no `.prisma` file. |
 
 Unknown top-level blocks keep the parser's `PSL_UNSUPPORTED_TOP_LEVEL_BLOCK` code.
@@ -101,4 +101,4 @@ A directory input is read file by file in sorted path order, nested directories 
 
 ## Tests
 
-`test/fixtures/<case>/schema.prisma` with either `expected-contract.json` or `expected-diagnostics.json`; `test/fixtures.test.ts` runs every case through the real Postgres pack. Set `UPDATE_PRISMA7_FIXTURES=1` to rewrite the expected files after an intentional change. A case with a `composed-extensions.json` (a list of extension pack ids) is read with those packs composed.
+`test/fixtures/<case>/schema.prisma` with either `expected-contract.json` or `expected-diagnostics.json`; `test/fixtures.test.ts` runs every case through the real Postgres pack. Set `UPDATE_PRISMA7_FIXTURES=1` to rewrite the expected files after an intentional change. A case with a `composed-extensions.json` (a list of extension pack ids) needs those packs composed. This package cannot depend on an extension pack, so `test/fixtures.test.ts` leaves those cases out and `test/integration/test/prisma7-source/composed-pack-fixtures.integration.test.ts` checks their whole expected contract, with the same updater.

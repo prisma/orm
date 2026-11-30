@@ -18,6 +18,7 @@ import {
 } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import {
+  type CapabilityMatrix,
   EMPTY_GENERATOR_FUNCTIONS,
   type GeneratorFunctionRegistry,
 } from '@internal/framework-components/components';
@@ -81,7 +82,7 @@ import {
 } from '@internal/sql-contract-ts/contract-builder';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
 import {
@@ -155,6 +156,8 @@ export interface InterpretPrisma7DocumentsInput {
   /** Each composed pack's contract, by the pack's id. */
   readonly composedExtensionContracts: ReadonlyMap<string, Contract>;
   readonly defaultNamespaceId: string;
+  /** The capabilities the contract requires, as one list. */
+  readonly requiredCapabilities: CapabilityMatrix;
 }
 
 const SUMMARY = 'Prisma 7 schema interpretation failed';
@@ -643,6 +646,7 @@ export function interpretPrisma7Documents(
     buildSqlContractFromDefinition(
       {
         target: binding.target,
+        requiredCapabilities: input.requiredCapabilities,
         warnings: undefined,
         createNamespace,
         ...ifDefined(
@@ -1010,7 +1014,7 @@ function lowerDatasourceExtensions(
   const { entityKind } = input.binding.extensions;
   const descriptor = buildEntityTypesByDiscriminator(input.authoringContributions).get(entityKind);
   if (descriptor === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `The Prisma 7 binding names the extension entity kind "${entityKind}", which target "${input.binding.target.targetId}" does not register.`,
     );
   }
@@ -1119,8 +1123,8 @@ function chooseBindingType(
       constructorNamed: typeChoice.constructorNamed,
     });
   } catch (error) {
-    if (isInternalError(error) || !(error instanceof Error)) throw error;
-    throw new InternalError(
+    if (isInvariantError(error) || !(error instanceof Error)) throw error;
+    throw new InvariantError(
       `The Prisma 7 target binding maps ${label} to type choice "${path.join('.')}" with values it refuses: ${error.message}`,
     );
   }
@@ -1496,7 +1500,7 @@ function readField(args: ReadFieldArgs): void {
       return;
     }
     if (!instantiated.ok) {
-      throw new InternalError(
+      throw new InvariantError(
         `The Prisma 7 target binding maps ${label} to constructor "${fieldType.path.join('.')}" with arguments its codec refuses: ${instantiated.failure.message}`,
       );
     }
@@ -1512,7 +1516,7 @@ function readField(args: ReadFieldArgs): void {
       : nowGeneratorFor(input.generatorFunctions, input.dataTypes, resolved.descriptor);
   if (updatedAt !== undefined && !ignored && updatedAtGenerator === undefined) {
     if (nativeType === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `The Prisma 7 target binding has no "now" generator for codec "${resolved.descriptor.codecId}", which the DateTime scalar maps to.`,
       );
     }

@@ -1,8 +1,8 @@
 import { dirname, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
 import type { JsonValue } from '@prisma/orm-sqlite/adapter/codec-types';
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-sqlite/components/ir';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Contract } from './fixtures/generated/contract.d';
@@ -332,27 +332,27 @@ describe('e2e: sql-builder on SQLite', { timeout: timeouts.databaseOperation }, 
   });
 
   describe('capability gating', () => {
-    it('lateralJoin is not available (sql.lateral: false)', async () => {
+    it('lateralJoin is not available (db.lateral: false)', async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ db }) => {
         const table = db[UNBOUND_NAMESPACE_ID].users;
         // @ts-expect-error lateralJoin is gated out for SQLite
         expect(() => table.lateralJoin('alias', () => null)).toThrow(
-          'lateralJoin() requires capability sql.lateral',
+          '`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`',
         );
       });
     });
 
-    it('distinctOn is not available (no postgres.distinctOn)', async () => {
+    it('distinctOn is not available (no db.distinctOn)', async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ db }) => {
         const query = db[UNBOUND_NAMESPACE_ID].users.select('id');
         // @ts-expect-error distinctOn is gated out for SQLite
         expect(() => query.distinctOn('id')).toThrow(
-          'distinctOn() requires capability postgres.distinctOn',
+          '`distinctOn()` is unavailable: your contract declares no dependency on `db.distinctOn`',
         );
       });
     });
 
-    it('returning is available (sql.returning: true)', async () => {
+    it('returning is available (db.returning: true)', async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ db }) => {
         expectTypeOf(
           db[UNBOUND_NAMESPACE_ID].users.insert([{ id: 1, name: 'a', email: 'a@a.com' }]).returning,

@@ -20,11 +20,15 @@ import {
   buildPathNotFoundFailure,
   executeMigrate,
   neverPlannedSpaceFailure,
-  toArgumentFor,
+  planEndOf,
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { configOfAppMarker } from '../helpers/database-config';
+import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
+
+const DEFAULT = { kind: 'default' } as const;
 
 const APP_CONTRACT: Contract = createSqlContract();
 const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -93,12 +97,13 @@ function fakeFamily(args: {
 }): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger'
+    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger' | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => args.markers,
+    readDatabaseConfig: async () => configOfAppMarker(args.markers),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<
@@ -229,7 +234,7 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('advises planning without --to when the target is a hash no migration names', async () => {
+  it('advises no plan when the target is a hash no migration names and not the emitted contract', async () => {
     const projectDir = await projectWithOneAppEdge();
 
     const result = await migrate({
@@ -238,15 +243,19 @@ describe('executeMigrate with no path to the target', () => {
       refHash: ELSEWHERE,
     });
 
-    expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual(
-      buildPathNotFoundFailure(
-        'app',
-        APP_HEAD,
-        ELSEWHERE,
-        undefined,
-        invocationIn(projectDir),
-      ).toEnvelope(),
-    );
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope?.code).toBe('MIGRATION.PATH_UNREACHABLE');
+    expect(envelope?.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: `No migration records contract ${ELSEWHERE}, and \`migration plan --to\` ends only at a contract a migration records, a ref, or the emitted contract`,
+      },
+      {
+        kind: 'run-command',
+        label: 'Inspect the on-disk graph',
+        command: '{bin} migration list',
+      },
+    ]);
   });
 
   it('advises planning without --to when the unreachable target is the emitted contract', async () => {
@@ -259,7 +268,7 @@ describe('executeMigrate with no path to the target', () => {
         'app',
         ELSEWHERE,
         APP_HEAD,
-        undefined,
+        { from: reference(ELSEWHERE), to: DEFAULT },
         invocationIn(projectDir),
       ).toEnvelope(),
     );
@@ -279,23 +288,28 @@ describe('executeMigrate with no path to the target', () => {
         'app',
         APP_HEAD,
         ELSEWHERE,
-        'production',
+        { from: reference(APP_HEAD), to: reference('production') },
         invocationIn(projectDir),
       ).toEnvelope(),
     );
   });
 
-  it('reports PATH_UNREACHABLE from the empty contract when the database has no marker', async () => {
-    const projectDir = await projectWithOneAppEdge();
+  it('advises planning from where the history ends when the database has no marker', async () => {
+    const projectDir = await projectWithOneAppEdge(ELSEWHERE);
 
-    const result = await migrate({ projectDir, markers: new Map(), refHash: ELSEWHERE });
+    const result = await migrate({ projectDir, markers: new Map() });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual(
       buildPathNotFoundFailure(
         'app',
         EMPTY_CONTRACT_HASH,
-        ELSEWHERE,
-        undefined,
+        APP_HEAD,
+        {
+          from: reference(ELSEWHERE),
+          to: DEFAULT,
+          position: { kind: 'unmarked' },
+          startsAfterUnapplied: true,
+        },
         invocationIn(projectDir),
       ).toEnvelope(),
     );
@@ -306,11 +320,13 @@ describe('executeMigrate with no path to the target', () => {
       { spaceId: 'pgvector', fromHash: DELETED, targetHash: ELSEWHERE },
       {
         appSpaceId: 'app',
-        toArgument: 'production',
+        appSpace: { graph: reconstructGraph([]), refs: {} },
+        target: undefined,
         invocation: {
           ...invocationIn('/project'),
           rerunArgs: ['--to', 'production', '--advance-ref', 'production'],
         },
+        change: undefined,
       },
     );
 
@@ -342,10 +358,42 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
+  it('plans the first migration from @empty as a command when an offline --from names the empty contract', () => {
+    const failure = neverPlannedSpaceFailure(
+      {
+        spaceId: 'app',
+        liveMarker: null,
+        targetHash: APP_HEAD,
+        position: { kind: 'contract', hash: EMPTY_CONTRACT_HASH },
+      },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/p'),
+        change: undefined,
+      },
+    );
+
+    expect(failure.toEnvelope().nextActions?.[0]).toEqual({
+      kind: 'run-command',
+      label: 'Plan the missing edge',
+      command: '{bin} migration plan --from @empty',
+    });
+  });
+
   it('advises installing a version that ships migrations when an extension space has none', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'pgvector', targetHash: ELSEWHERE },
-      { appSpaceId: 'app', migrationsDir: 'migrations', invocation: invocationIn('/project') },
+      { spaceId: 'pgvector', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {} },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/project'),
+        change: undefined,
+      },
     );
 
     expect(failure.toEnvelope()).toMatchObject({
@@ -371,25 +419,214 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('advises planning the first migration when the application space has none', () => {
+  it('advises the first migration as a choice for an empty database when the application space has none and the database no marker', () => {
     const failure = neverPlannedSpaceFailure(
-      { spaceId: 'app', targetHash: ELSEWHERE },
-      { appSpaceId: 'app', migrationsDir: 'migrations', invocation: invocationIn('/project') },
+      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {} },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/project'),
+        change: undefined,
+      },
     );
 
     expect(failure.toEnvelope()).toMatchObject({
       nextActions: expect.arrayContaining([
-        expect.objectContaining({ command: '{bin} migration plan --name <slug>' }),
+        expect.objectContaining({
+          kind: 'user-choice',
+          label: expect.stringContaining(
+            'Plan the missing edge with `{bin} migration plan --from @empty`. The database has no marker',
+          ),
+        }),
+        expect.objectContaining({
+          label: expect.stringContaining('record it with `{bin} db sign --db <url>`, then plan'),
+        }),
       ]),
       meta: { kind: 'neverPlanned', spaceId: 'app', targetHash: ELSEWHERE },
     });
   });
 
-  it('names a hash target by its hash only when a migration names that contract', () => {
+  it('offers no db sign to adopt a database with no marker whose change policy permits only migrations', () => {
+    const failure = neverPlannedSpaceFailure(
+      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {} },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/project'),
+        change: ['migrate'],
+      },
+    );
+
+    const envelope = failure.toEnvelope();
+    expect(JSON.stringify(envelope)).not.toContain('db sign --db');
+    expect(envelope.nextActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: expect.stringContaining(
+            "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+          ),
+        }),
+      ]),
+    );
+  });
+
+  it('plans to the ref db migrate was given when the application space has no migrations', () => {
+    const failure = neverPlannedSpaceFailure(
+      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
+        migrationsDir: 'migrations',
+        target: { kind: 'ref', ref: { name: 'production', hash: ELSEWHERE, invariants: [] } },
+        invocation: { ...invocationIn('/project'), rerunArgs: ['--to', 'production'] },
+        change: undefined,
+      },
+    );
+
+    expect(JSON.stringify(failure.toEnvelope().nextActions)).toContain(
+      '{bin} migration plan --from @empty --to production',
+    );
+    expect(failure.toEnvelope().nextActions).toContainEqual(
+      expect.objectContaining({
+        label: expect.stringContaining('`{bin} db migrate --to production --db <url>`'),
+      }),
+    );
+  });
+
+  it('prints no plan when db migrate was given a contract no migration records and the application space has none', () => {
+    const failure = neverPlannedSpaceFailure(
+      { spaceId: 'app', liveMarker: null, targetHash: ELSEWHERE },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
+        migrationsDir: 'migrations',
+        target: { kind: 'hash', hash: ELSEWHERE },
+        invocation: invocationIn('/project'),
+        change: undefined,
+      },
+    );
+
+    const envelope = failure.toEnvelope();
+    expect(JSON.stringify(envelope)).not.toContain('{bin} migration plan');
+    expect(envelope.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: `No migration records contract ${ELSEWHERE}, and \`migration plan --to\` ends only at a contract a migration records, a ref, or the emitted contract`,
+      },
+      { kind: 'run-command', label: 'Inspect the on-disk graph', command: '{bin} migration list' },
+    ]);
+  });
+
+  it('maps the target db migrate was given to where migration plan ends', () => {
+    expect([
+      planEndOf({ kind: 'hash', hash: APP_HEAD }),
+      planEndOf({ kind: 'ref', ref: { name: 'production', hash: APP_HEAD, invariants: [] } }),
+      planEndOf(undefined),
+    ]).toEqual([
+      { kind: 'contract', hash: APP_HEAD },
+      { kind: 'ref', name: 'production' },
+      { kind: 'emitted' },
+    ]);
+  });
+
+  describe('when the plan starts after migrations the database has not applied', () => {
+    const FIRST = `sha256:${'a'.repeat(64)}`;
     const graph = reconstructGraph([
       {
         dirName: '20260101T0000_initial',
-        dirPath: '/project/migrations/app/20260101T0000_initial',
+        metadata: {
+          migrationHash: 'sha256:initial',
+          from: EMPTY_CONTRACT_HASH,
+          to: FIRST,
+          providedInvariants: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        ops: [CREATE_TABLE],
+      },
+    ]);
+    const ADOPT_FIRST =
+      'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+    const envelopeOf = (
+      markerHash: string | undefined,
+      change: readonly ('migrate' | 'reconcile')[] | undefined = undefined,
+    ) =>
+      unreachableSpaceFailure(
+        {
+          spaceId: 'app',
+          fromHash: markerHash ?? EMPTY_CONTRACT_HASH,
+          targetHash: APP_HEAD,
+          position:
+            markerHash === undefined
+              ? { kind: 'unmarked' }
+              : { kind: 'contract', hash: markerHash },
+        },
+        {
+          appSpaceId: 'app',
+          appSpace: { graph, refs: {}, emittedHash: APP_HEAD },
+          target: undefined,
+          invocation: invocationIn('/p'),
+          change,
+        },
+      ).toEnvelope();
+
+    it('says the steps are for an empty database, and offers no db sign, when the change policy permits only migrations', () => {
+      const envelope = envelopeOf(undefined, ['migrate']);
+      const refused =
+        "The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
+      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+        `${refused}.`,
+        'On an empty database, plan the missing edge, then apply it:',
+        `  1. {bin} migration plan --from ${FIRST}`,
+        '  2. {bin} db migrate --db <url>',
+      ]);
+      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Plan the missing edge',
+          command: `{bin} migration plan --from ${FIRST}`,
+        },
+        { kind: 'user-choice', label: refused },
+        {
+          kind: 'run-command',
+          label: 'On an empty database, apply it',
+          command: '{bin} db migrate --db <url>',
+        },
+      ]);
+      expect(JSON.stringify(envelope)).not.toMatch(/\{bin\} db sign/);
+    });
+
+    it('says a database with no marker that is not empty needs adopting before db migrate', () => {
+      const envelope = envelopeOf(undefined);
+      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+        `${ADOPT_FIRST}.`,
+        'Plan the missing edge, then apply it:',
+        `  1. {bin} migration plan --from ${FIRST}`,
+        '  2. {bin} db migrate --db <url>',
+      ]);
+      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Plan the missing edge',
+          command: `{bin} migration plan --from ${FIRST}`,
+        },
+        { kind: 'user-choice', label: ADOPT_FIRST },
+        { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate --db <url>' },
+      ]);
+    });
+
+    it('says nothing of adopting a database whose marker names the empty contract', () => {
+      expect(envelopeOf(EMPTY_CONTRACT_HASH).fix).not.toContain('adopting');
+    });
+  });
+
+  describe('when no migration plan can author the path', () => {
+    const graph = reconstructGraph([
+      {
+        dirName: '20260101T0000_initial',
         metadata: {
           migrationHash: 'sha256:initial',
           from: EMPTY_CONTRACT_HASH,
@@ -400,9 +637,26 @@ describe('executeMigrate with no path to the target', () => {
         ops: [CREATE_TABLE],
       },
     ]);
+    const commandsOf = (from: string, target: string) =>
+      unreachableSpaceFailure(
+        { spaceId: 'app', fromHash: from, targetHash: target },
+        {
+          appSpaceId: 'app',
+          appSpace: { graph, refs: {} },
+          target: target === APP_HEAD ? undefined : { kind: 'hash', hash: target },
+          invocation: invocationIn('/p'),
+          change: undefined,
+        },
+      )
+        .toEnvelope()
+        .nextActions?.flatMap((action) => ('command' in action ? [action.command] : []));
 
-    expect(toArgumentFor({ kind: 'hash', hash: APP_HEAD }, graph)).toBe(APP_HEAD);
-    expect(toArgumentFor({ kind: 'hash', hash: ELSEWHERE }, graph)).toBeUndefined();
-    expect(toArgumentFor(undefined, graph)).toBeUndefined();
+    it('prints no plan from a contract no migration records', () => {
+      expect(commandsOf(ELSEWHERE, APP_HEAD)).toEqual(['{bin} migration list']);
+    });
+
+    it('prints no plan to the empty contract', () => {
+      expect(commandsOf(APP_HEAD, EMPTY_CONTRACT_HASH)).toEqual(['{bin} migration list']);
+    });
   });
 });

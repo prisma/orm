@@ -15,7 +15,7 @@ const baseInput = {
   controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: { db: { scalarList: true } },
   authoringContributions: { valueObjectStorageType: 'Jsonb' },
 } as const;
 

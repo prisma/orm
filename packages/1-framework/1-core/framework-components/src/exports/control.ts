@@ -123,7 +123,7 @@ export type {
   ContractSpaceHeadRef,
   MigrationPackage,
 } from '../control/control-spaces';
-export { APP_SPACE_ID } from '../control/control-spaces';
+export { APP_SPACE_ID, isPrismaSpace, PRISMA_SPACE_ID } from '../control/control-spaces';
 export type {
   AssembledAuthoringContributions,
   ControlStack,
@@ -143,17 +143,29 @@ export {
   extractParameterizedOutputTypeImports,
   extractQueryOperationTypeImports,
 } from '../control/control-stack';
+export type {
+  CapabilityFirstAvailable,
+  DatabaseCapabilitiesNotProvided,
+  DatabaseCapabilitiesNotProvidedFinding,
+  DatabaseVersion,
+} from '../control/database-capabilities-not-provided';
+export {
+  databaseCapabilitiesNotProvidedIssue,
+  databaseCapabilitiesNotProvidedText,
+} from '../control/database-capabilities-not-provided';
+export type { DatabaseConfigRecord } from '../control/database-config';
 export {
   ACCESS_WIDENING_LEVELS,
   type AccessWideningLevel,
   CHANGE_STRATEGIES,
   type ChangeStrategy,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   DATA_LOSS_LEVELS,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
   DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
+  type DatabasePoliciesComparison,
   type DatabasePolicyDifference,
   type DataLossLevel,
   DEFAULT_DATABASE_POLICIES,
@@ -163,7 +175,6 @@ export {
   databasePoliciesOf,
   databasePolicyDifferences,
   databasePolicyValueText,
-  type MarkerDatabasePoliciesComparison,
   movedDatabasePoliciesWhy,
   parseDeclaredDatabasePolicies,
   storedDatabasePolicies,
@@ -226,10 +237,12 @@ export {
   schemaIssuesWhy,
 } from '../control/runner-failure-why';
 export type {
+  DatabaseCapabilitiesNotProvidedExplanation,
   DiffableNode,
   ExpectationFailureReason,
   MismatchCause,
   MismatchExplanation,
+  NodeMismatchExplanation,
   SchemaDiffIssue,
   SchemaNodeRef,
 } from '../control/schema-diff';

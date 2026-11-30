@@ -13,8 +13,8 @@ import {
 
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
 
-const postgresCapabilities = { sql: { scalarList: true } } as const;
-const sqliteCapabilities = { sql: {} } as const;
+const postgresCapabilities = { db: { scalarList: true } } as const;
+const sqliteCapabilities = { db: {} } as const;
 
 const listSchema = `model User {
   id Int @id
@@ -29,7 +29,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: sqliteCapabilities,
+      requiredCapabilities: sqliteCapabilities,
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 
@@ -40,7 +40,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
         expect.objectContaining({
           code: 'PSL_SCALAR_LIST_UNSUPPORTED_TARGET',
           message:
-            'Field "User.tags" is a scalar list, but target "sqlite" does not support scalar lists (the adapter does not report the "scalarList" capability). Remove the list or author it against a target that supports scalar lists.',
+            'The scalar list field "User.tags" is unavailable: your contract declares no dependency on `db.scalarList`. To enable it, add `db.scalarList` to your contract\'s required capabilities.',
         }),
       ]),
     );
@@ -53,7 +53,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: postgresCapabilities,
+      requiredCapabilities: postgresCapabilities,
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 
@@ -79,7 +79,7 @@ describe('interpretPslDocumentToSqlContract scalar-list capability gating', () =
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: {},
+      requiredCapabilities: {},
       controlMutationDefaults: builtinControlMutationDefaults,
     });
 

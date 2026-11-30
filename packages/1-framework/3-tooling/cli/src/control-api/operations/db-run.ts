@@ -23,19 +23,17 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
+  isPrismaSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
-import type { ContractMarkerRecordLike } from '@internal/migration-tools/aggregate';
 import {
   type PlannerSuccess as AggregatePlan,
+  type ContractMarkerRecordLike,
   type ContractSpaceAggregate,
   collectAggregateNamespaces,
-  type PlannerError,
   planMigration,
-  requireHeadRef,
 } from '@internal/migration-tools/aggregate';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,
@@ -44,26 +42,20 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
 import { CliStructuredError, errorStatementNeedsMigrationFile } from '../../utils/cli-errors';
-import type { DataProtectionSetting } from '../../utils/data-protection-settings';
-import { dbInitPlanningFailedError, dbInitRunnerFailureError } from '../../utils/db-init-failure';
+import { dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
-import {
-  errorExtensionNoInvariantPath,
-  errorExtensionPathUnreachable,
-  type UnplannableExtensionSpace,
-} from '../../utils/extension-path-failure';
 import { dbUpdateKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
-import { planningRefusedError } from '../../utils/planning-refused-error';
 import {
   type DataProtectionRefusedOperation,
   declaredSettingsText,
 } from '../../utils/policy-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import type { DataProtectionKey } from '../../utils/policy-settings';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
@@ -97,6 +89,8 @@ import type {
   OnControlProgress,
   PerSpaceExecutionEntry,
   PlannerWarningsListener,
+  UnreadableStoredFile,
+  UnrecordedSnapshotListener,
 } from '../types';
 import {
   type ChangedStorageEntity,
@@ -116,7 +110,13 @@ import {
   refuseForbiddenChanges,
 } from './database-policies';
 import { stripOperations } from './migration-helpers';
-import { structuralPathOf } from './no-invariant-path';
+import {
+  appSpaceOf,
+  type MigrationPlanArguments,
+  migrationPlanForDatabase,
+  type PlanEnd,
+} from './plan-arguments';
+import { mapPlannerError } from './planner-error';
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
@@ -124,6 +124,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
+import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
  * Span IDs emitted via `onProgress` during the run flow.
@@ -145,7 +146,8 @@ const SPAN_IDS = {
  * descriptor-import boundary; everything downstream is descriptor-free.
  */
 export interface ExecuteRunSharedOptions<TFamilyId extends string, TTargetId extends string>
-  extends PlannerWarningsListener {
+  extends PlannerWarningsListener,
+    UnrecordedSnapshotListener {
   readonly driver: ControlDriverInstance<TFamilyId, TTargetId>;
   readonly adapter: ControlAdapterInstance<TFamilyId, TTargetId>;
   readonly familyInstance: ControlFamilyInstance<TFamilyId, unknown>;
@@ -188,6 +190,8 @@ export type ExecuteRunOptions<
         readonly acceptAccessChanges: boolean;
         readonly ref?: NamedRef;
         readonly permitPolicyChange: boolean;
+        readonly emittedContractHash?: string;
+        readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
       }
   );
 
@@ -247,20 +251,33 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
 
   // 2. Read live DB state (markers + schema).
   const markerRows = await familyInstance.readAllMarkers({ driver });
+  const ref = options.action === 'dbUpdate' ? options.ref : undefined;
+  const emittedContractHash =
+    options.action === 'dbUpdate' ? options.emittedContractHash : undefined;
+  const appSpace = appSpaceOf(aggregate, {
+    hash: emittedContractHash ?? (ref === undefined ? contract.storage.storageHash : undefined),
+  });
+  const migrationPlan: MigrationPlanArguments = migrationPlanForDatabase(
+    appSpace,
+    markerRows.get(aggregate.app.spaceId),
+    dbUpdatePlanEnd(ref, contract.storage.storageHash),
+    cliCommand(options.invocation, 'db sign'),
+  );
 
   // 2c. The database's policies decide whether `db update` may move it, before anything is planned.
   let checkedPolicies: CheckedDatabasePolicies | undefined;
   if (options.action === 'dbUpdate') {
     const checked = checkRunPolicies({
       command: 'db update',
-      appSpaceId: aggregate.app.spaceId,
+      app: appSpace,
+      markers: markerRows,
       inForce: databasePoliciesInForce(
-        markerRows,
-        aggregate.app.spaceId,
-        familyInstance.markerLocation,
+        await familyInstance.readDatabaseConfig({ driver }),
+        familyInstance.databaseConfigLocation,
       ),
       ref: options.ref,
       permitPolicyChange: options.permitPolicyChange,
+      overrideChangePolicy: false,
       targetHash: contract.storage.storageHash,
       invocation: options.invocation,
     });
@@ -284,6 +301,16 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
         })
       : undefined;
+  if (
+    options.action === 'dbUpdate' &&
+    appOrigin?.origin.kind === 'missing' &&
+    appOrigin.origin.unreadable !== undefined
+  ) {
+    options.onUnreadableOrigin?.({
+      path: join(appOrigin.origin.snapshotDirectory, 'contract.json'),
+      reason: appOrigin.origin.unreadable,
+    });
+  }
   const fromContract = appOrigin?.contract ?? null;
   const statementTexts = options.action === 'dbUpdate' ? options.statements : [];
   const resolveRenames = (
@@ -294,6 +321,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       statements: texts,
       origin: appOrigin.origin,
       destination: contract,
+      invocation: options.invocation,
     });
     if (!resolved.ok) {
       throw resolved.failure;
@@ -311,14 +339,11 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       ? fieldConverts
       : statementsNeedingMigrationFile(statementTexts, firstResolved);
   if (needsMigrationFile.length > 0) {
-    const markerHash = markerRows.get(aggregate.app.spaceId)?.storageHash;
     throw errorStatementNeedsMigrationFile(
       statementTexts,
       needsMigrationFile,
       options.invocation,
-      aggregate.app.packages.some(({ metadata }) => metadata.to === markerHash)
-        ? markerHash
-        : undefined,
+      migrationPlan,
     );
   }
 
@@ -371,6 +396,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       appSpaceId: aggregate.app.spaceId,
       command: 'db update',
       invocation: options.invocation,
+      migrationPlan,
       forbidden: forbiddingSettingsOfRun(checkedPolicies, options.ref),
       dataLoss: operations(planned.subjects.dataLoss),
       accessChanges: operations(planned.subjects.accessChanges),
@@ -410,6 +436,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           aggregate,
           markerRows,
           invocation: options.invocation,
+          migrationPlan,
           statements: texts,
           resolved,
         }),
@@ -474,10 +501,9 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       originKnown: fromContract !== null,
       destination: contract,
       answer: options.answerQuestions,
-      keepDataEditAdvice: dbUpdateKeepDataEditAdvice(
-        options.invocation,
-        recordedDatabaseContract(aggregate, markerRows),
-      ),
+      keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
+      migrationPlan,
+      invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),
     });
     if (!answered.ok) {
@@ -522,7 +548,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // `destination` is the storage hash users see in CLI output.
   const appResolution = orderedResolutions.find((r) => r.spaceId === aggregate.app.spaceId);
   if (!appResolution) {
-    throw new InternalError(
+    throw new InvariantError(
       'Aggregate planner returned no plan for the app space — the planner is supposed to always emit one.',
     );
   }
@@ -595,6 +621,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       appliedStatements,
       subjects,
       databaseStorageHash,
+      migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
       permitted,
     });
   }
@@ -605,6 +632,12 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // differs (planFromDiff + resolveRecordedPath via planMigration here;
   // resolveRecordedPath only for migrate). Each caller produces
   // perSpacePlans differently; this helper handles the shared run tail.
+  await reportUnrecordedSnapshots(
+    orderedResolutions,
+    migrationsDir,
+    options.verifySnapshotContent,
+    options.onUnrecordedSnapshot,
+  );
   const applied = await runMigration({
     aggregate,
     perSpacePlans: planned.perSpace,
@@ -625,7 +658,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       action === 'dbInit'
         ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
         : dbUpdateRunnerFailureError(applied.failure, facts, {
-            databaseStorageHash,
+            migrationPlan,
             invocation: options.invocation,
           }),
     );
@@ -663,6 +696,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     appliedStatements,
     subjects,
     databaseStorageHash,
+    migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
     changedStorageEntities: signedWithoutOperations
       ? changedStorageEntities(fromContract, contract)
       : undefined,
@@ -746,7 +780,7 @@ function plannedOperations(
   return entries.map(({ operationIndex, subject, loss }) => {
     const at = placed[operationIndex];
     if (at === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Unreachable: the plan names operation ${operationIndex}, which it does not hold`,
       );
     }
@@ -833,7 +867,12 @@ function detectOrphanMarkers(
   ]);
   const orphans: string[] = [];
   for (const [spaceId, row] of markerRows) {
-    if (row !== null && row !== undefined && !aggregateSpaceIds.has(spaceId)) {
+    if (
+      row !== null &&
+      row !== undefined &&
+      !aggregateSpaceIds.has(spaceId) &&
+      !isPrismaSpace(spaceId)
+    ) {
       orphans.push(spaceId);
     }
   }
@@ -857,58 +896,6 @@ function detectOrphanMarkers(
   });
 }
 
-function mapPlannerError(
-  error: PlannerError,
-  context: {
-    readonly action: 'dbInit' | 'dbUpdate';
-    readonly aggregate: ContractSpaceAggregate;
-    readonly markerRows: ReadonlyMap<string, { readonly storageHash: string }>;
-    readonly invocation: CliInvocation;
-    readonly statements: readonly StatementText[];
-    readonly resolved: readonly ResolvedMigrationStatement[];
-  },
-): CliStructuredError {
-  if (error.kind === 'planFromDiffFailed') {
-    return context.action === 'dbInit'
-      ? dbInitPlanningFailedError(error.conflicts)
-      : planningRefusedError(error.conflicts, {
-          invocation: context.invocation,
-          from: recordedDatabaseContract(context.aggregate, context.markerRows),
-          to: undefined,
-          statements: context.statements,
-          resolved: context.resolved,
-        });
-  }
-  if (error.kind === 'policyConflict') {
-    throw new InternalError(
-      `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
-    );
-  }
-  const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
-  if (space === undefined) {
-    throw new InternalError(
-      `The planner named extension space "${error.spaceId}", which the aggregate does not hold.`,
-    );
-  }
-  const headRef = requireHeadRef(space);
-  const unplannable: UnplannableExtensionSpace = {
-    spaceId: error.spaceId,
-    fromHash: context.markerRows.get(error.spaceId)?.storageHash ?? EMPTY_CONTRACT_HASH,
-    targetHash: headRef.hash,
-    command: context.action === 'dbInit' ? 'db init' : 'db update',
-    invocation: context.invocation,
-  };
-  if (error.kind === 'extensionPathUnreachable') {
-    return errorExtensionPathUnreachable(unplannable);
-  }
-  return errorExtensionNoInvariantPath({
-    ...unplannable,
-    required: headRef.invariants,
-    missing: error.missingInvariants,
-    structuralPath: structuralPathOf(space.graph(), unplannable.fromHash, unplannable.targetHash),
-  });
-}
-
 function wrapPlanResult(args: {
   readonly operations: readonly MigrationPlanOperation[];
   readonly destination: { readonly storageHash: string; readonly profileHash?: string };
@@ -923,12 +910,15 @@ function wrapPlanResult(args: {
     | undefined;
   /** `undefined` for `db init`, which prints no `migration plan`. */
   readonly databaseStorageHash: string | undefined;
-  readonly permitted: readonly DataProtectionSetting[];
+  /** `undefined` for `db init`. */
+  readonly migrationPlan: MigrationPlanArguments | undefined;
+  readonly permitted: readonly DataProtectionKey[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'plan',
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
+    ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('appliedStatements', args.appliedStatements),
     ...args.subjects,
     plan: {
@@ -960,16 +950,19 @@ function wrapApplyResult(args: {
     | undefined;
   /** `undefined` for `db init`, which prints no `migration plan`. */
   readonly databaseStorageHash: string | undefined;
+  /** `undefined` for `db init`. */
+  readonly migrationPlan: MigrationPlanArguments | undefined;
   /** Set when `db update` signed the database with a changed contract and ran no operation. */
   readonly changedStorageEntities: readonly ChangedStorageEntity[] | undefined;
   readonly databasePoliciesUpdated: readonly DatabasePolicyDifference[] | undefined;
-  readonly permitted: readonly DataProtectionSetting[];
+  readonly permitted: readonly DataProtectionKey[];
 }): DbInitResult | DbUpdateResult {
   const success: DbInitSuccess | DbUpdateSuccess = {
     mode: 'apply',
     ...(args.permitted.length > 0 ? { permitted: args.permitted } : {}),
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
+    ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('changedStorageEntities', args.changedStorageEntities),
     ...ifDefined('appliedStatements', args.appliedStatements),
     ...args.subjects,
@@ -992,10 +985,16 @@ function wrapApplyResult(args: {
 }
 
 /**
- * The storage hash of the contract the application space's database is at, when the migration
- * graph has it: `migration plan --from` then resolves it. Without a migration that ends at it,
- * `migration plan` starts from the `db` ref that `db update` keeps.
+ * Where `db update` goes, as `migration plan` would end there: the ref `--to` named, a contract a
+ * migration records, or else the emitted contract, the only other contract `db update` moves to.
  */
+function dbUpdatePlanEnd(ref: NamedRef | undefined, targetHash: string): PlanEnd {
+  return ref === undefined
+    ? { kind: 'contract', hash: targetHash }
+    : { kind: 'ref', name: ref.name };
+}
+
+/** The contract the application space's database is at, when a migration records it. */
 function recordedDatabaseContract(
   aggregate: ContractSpaceAggregate,
   markerRows: ReadonlyMap<string, { readonly storageHash: string }>,

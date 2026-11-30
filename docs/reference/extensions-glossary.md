@@ -5,7 +5,7 @@ This glossary defines key terms related to Prisma 8's extensions, packs, and cap
 ## Core Concepts
 
 ### Data Contract
-A canonical, verifiable JSON artifact that describes an application's data model, relationships, invariants, and policies. The data contract serves as a binding agreement between the application and database, and declares **required capabilities** under `contract.capabilities`. Serialized as `contract.json` and includes `storageHash`, optional `executionHash`, and optional `profileHash`.
+A canonical, verifiable JSON artifact that describes an application's data model, relationships, invariants, and policies. The data contract serves as a binding agreement between the application and database, and declares **required capabilities** under `contract.requiredCapabilities`. Serialized as `contract.json` and includes `storageHash`, optional `executionHash`, and optional `profileHash`.
 
 ### StorageHash
 A SHA-256 hash of the meaningful storage components (storage layout and related structural inputs) that represent the schema’s storage contract. Changes to schema structure that require migrations affect the `storageHash`. Used for contract verification and migration planning.
@@ -14,10 +14,10 @@ A SHA-256 hash of the meaningful storage components (storage layout and related 
 A SHA-256 hash of execution defaults (for example, execution-time defaults or policies encoded under the `execution` section). Used to detect drift in execution semantics without altering the storage hash.
 
 ### ProfileHash
-A SHA-256 hash of the pinned capability profile derived from declared requirements, negotiated adapter capabilities, and optional adapter pins. It does not change the logical meaning of the data contract. The migration runner verifies that the database satisfies these requirements and writes the same `profileHash` to the marker. At runtime, equality with the marker is enforced.
+A SHA-256 hash of the contract's `requiredCapabilities` section, the capabilities the contract requires ([ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). It does not change the logical meaning of the data contract. `db sign` and the migration runner write it to the marker, and at runtime equality with the marker is enforced. Nothing is negotiated with the adapter: the contract's capabilities are fixed when it is emitted.
 
 ### Capability Key
-A canonical identifier for a database or extension feature (e.g., `sql.lateral`, `sql.returning`, `pgvector.ivfflat`). Capability keys are namespaced and follow a stability contract where core capabilities are reserved and extension capabilities are prefixed by pack namespace. Used for adapter negotiation and feature gating.
+A canonical identifier for a feature that a database version or a connection provides and a contract requires (e.g., `db.lateral`, `db.returning`, `conn.interactiveTransactions`). The prefix names the provider: `db.` the database, `conn.` the connection. A published key does not change its meaning. Extension packs declare no capability keys. Used for feature gating. See the [capabilities reference](./capabilities.md).
 
 ### Extension Pack
 A versioned, installable npm package that extends Prisma 8 with domain-specific features like vector search (pgvector) or geospatial operations (PostGIS). Packs declare a namespace, provide schemas for contract decorations, and implement SPIs for authoring, runtime, and migration integration.
@@ -40,7 +40,7 @@ A TypeScript nominal type that carries semantic information about extension valu
 A lowercase identifier (`^[a-z][a-z0-9_-]*$`) that uniquely identifies an extension pack. Each pack owns exactly one namespace and must not collide with core attributes or other packs. Used for PSL constructor paths (`pgvector.Vector(...)`) and contract organization.
 
 ### Contract Extensions
-A section in `contract.json` under `extensions.<namespace>` containing pack-specific decorations and constructs. Includes version pinning, capability claims, decorations (metadata attached to core nodes), and constructs (extension-owned entities).
+A section in `contract.json` under `extensions.<namespace>` containing pack-specific decorations and constructs. Includes version pinning, decorations (metadata attached to core nodes), and constructs (extension-owned entities).
 
 ### Decorations
 Structured metadata attached to existing core nodes (tables, columns, indexes) via stable references. Decorations are advisory and interpretable by adapters and tools without mutating core node keys.
@@ -48,16 +48,16 @@ Structured metadata attached to existing core nodes (tables, columns, indexes) v
 ### Constructs
 Extension-owned entities referenced by name within a namespace (e.g., operator classes, custom codecs). Constructs are validated by pack schemas and can be referenced by decorations or used by adapters during lowering.
 
-### Capability Negotiation
-The process by which adapters advertise supported capabilities and runtimes verify that contract requirements are satisfied. Occurs at `connect()` time and fails early with stable error codes if required capabilities are missing.
+### Capability Checks
+The contract lists the capabilities it requires, fixed at emit. On PostgreSQL the author writes the list, from the lists Prisma exports for each database version and for the driver. The client checks, when it is created, that its adapter and driver provide the capabilities that are not the database's (`CONTRACT.CAPABILITIES_NOT_PROVIDED`). `db verify`, `db sign` and the migration commands check that the database provides the database's capabilities (`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`). Nothing is checked at `connect()`. See the [capabilities reference](./capabilities.md).
 
 ### Pack Manifest
-A JSON document declaring pack metadata including namespace, version, supported targets, capabilities, entry points, and security policies. Required for pack discovery, validation, and integration with the Prisma 8 toolchain.
+A JSON document declaring pack metadata including namespace, version, supported targets, entry points, and security policies. It declares no capabilities. Required for pack discovery, validation, and integration with the Prisma 8 toolchain.
 
 ## Runtime Integration
 
-### Profile Selection
-The process of selecting an adapter profile based on engine version and features, with profiles pinned in `profileHash`. Determines which capabilities are available and how queries are lowered to SQL.
+### Database Version
+On PostgreSQL, the target's table says which capabilities each database version provides. The facade exports a list of keys for each supported version (`postgres15` to `postgres18`) and one for the driver's connection (`postgresDriver`), and the author spreads the ones the contract requires into `requiredCapabilities`. Signing checks that the database's version provides them. Other targets' contracts take a fixed list from their adapter.
 
 ### Codec Resolution
 The deterministic process of assembling active codecs with strict precedence: app-provided → pack codecs → adapter built-ins → driver fallbacks. Resolution is cached per contract type and adapter profile.

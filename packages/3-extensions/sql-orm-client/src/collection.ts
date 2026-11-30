@@ -1391,7 +1391,7 @@ export class CollectionBase<
    * prior `orderBy(...)`; replaces any previous `distinct(...)` /
    * `distinctOn(...)` selection.
    *
-   * Requires the `postgres.distinctOn` capability.
+   * Requires the `db.distinctOn` capability.
    *
    * ```typescript
    * // Latest post per user:
@@ -1409,7 +1409,9 @@ export class CollectionBase<
     Self extends HasOrderBy & WithoutUniqueFilter<Self>,
   >(
     this: Self,
-    ...fields: TContract['capabilities'] extends { postgres: { distinctOn: true } } ? Fields : never
+    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+      ? Fields
+      : never
   ): Self;
   distinctOn<
     Fields extends readonly [
@@ -1419,7 +1421,9 @@ export class CollectionBase<
     Self extends HasOrderBy,
   >(
     this: Self & HasNoUniqueFilter,
-    ...fields: TContract['capabilities'] extends { postgres: { distinctOn: true } } ? Fields : never
+    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+      ? Fields
+      : never
   ): Self;
   distinctOn<
     Fields extends readonly [
@@ -1427,7 +1431,9 @@ export class CollectionBase<
       ...(keyof DefaultModelRow<TContract, ModelName, State['nsId']> & string)[],
     ],
   >(
-    ...fields: TContract['capabilities'] extends { postgres: { distinctOn: true } } ? Fields : never
+    ...fields: TContract['requiredCapabilities'] extends { db: { distinctOn: true } }
+      ? Fields
+      : never
   ): this {
     assertDistinctOnCapability(this.contract, 'distinctOn');
     assertDistinctOnCompatibleOrder(this.state.orderBy, fields.length);
@@ -1447,7 +1453,7 @@ export class CollectionBase<
   /**
    * Lock the selected rows of this model with `FOR UPDATE` until the transaction ends.
    *
-   * Requires the `sql.forUpdate` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forUpdate` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    *
    * ```typescript
    * const job = await tx.orm.Job.where({ state: 'queued' }).limit(1).forUpdate({ skipLocked: true }).first();
@@ -1455,48 +1461,50 @@ export class CollectionBase<
    */
   forUpdate<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forUpdate'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forUpdate'>
   ): Self;
-  forUpdate(...options: LockMethodArgs<TContract['capabilities'], 'forUpdate'>): this {
+  forUpdate(...options: LockMethodArgs<TContract['requiredCapabilities'], 'forUpdate'>): this {
     return this.#lock('forUpdate', options[0]);
   }
 
   /**
    * Lock the selected rows of this model with `FOR NO KEY UPDATE` until the transaction ends. Unlike `forUpdate`, it does not block foreign-key checks from rows that reference them.
    *
-   * Requires the `postgres.forNoKeyUpdate` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forNoKeyUpdate` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    */
   forNoKeyUpdate<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forNoKeyUpdate'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forNoKeyUpdate'>
   ): Self;
-  forNoKeyUpdate(...options: LockMethodArgs<TContract['capabilities'], 'forNoKeyUpdate'>): this {
+  forNoKeyUpdate(
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forNoKeyUpdate'>
+  ): this {
     return this.#lock('forNoKeyUpdate', options[0]);
   }
 
   /**
    * Lock the selected rows of this model with `FOR SHARE` until the transaction ends; other transactions may share-lock them but not write them.
    *
-   * Requires the `sql.forShare` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forShare` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    */
   forShare<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forShare'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forShare'>
   ): Self;
-  forShare(...options: LockMethodArgs<TContract['capabilities'], 'forShare'>): this {
+  forShare(...options: LockMethodArgs<TContract['requiredCapabilities'], 'forShare'>): this {
     return this.#lock('forShare', options[0]);
   }
 
   /**
    * Lock the selected rows of this model with `FOR KEY SHARE` until the transaction ends; only deletes and key changes are blocked.
    *
-   * Requires the `postgres.forKeyShare` and `sql.lockOf` capabilities, because the lock always names the model's table with `OF`.
+   * Requires the `db.forKeyShare` and `db.lockOf` capabilities, because the lock always names the model's table with `OF`.
    */
   forKeyShare<Self>(
     this: Self,
-    ...options: LockMethodArgs<TContract['capabilities'], 'forKeyShare'>
+    ...options: LockMethodArgs<TContract['requiredCapabilities'], 'forKeyShare'>
   ): Self;
-  forKeyShare(...options: LockMethodArgs<TContract['capabilities'], 'forKeyShare'>): this {
+  forKeyShare(...options: LockMethodArgs<TContract['requiredCapabilities'], 'forKeyShare'>): this {
     return this.#lock('forKeyShare', options[0]);
   }
 

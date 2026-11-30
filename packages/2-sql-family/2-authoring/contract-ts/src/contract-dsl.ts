@@ -2218,8 +2218,10 @@ export type ContractInput<
   readonly family: Family;
   readonly target: Target;
   readonly extensions?: Extensions;
-  /** The adapter the contract runs with. Its capabilities join the target's and the extensions', as `prisma contract emit` and the runtime join them. The Postgres and SQLite `defineContract` supply it. */
-  readonly adapter?: CapabilityContributor;
+  /** The adapter's contract contributions. The capabilities it declares, as the SQLite adapter does, join the contract's required capabilities as `prisma contract emit` joins them. */
+  readonly adapter?: Partial<CapabilityContributor>;
+  /** Capabilities the contract requires beside its target's, its adapter's and its extensions', such as the author's list the PostgreSQL `defineContract` takes. */
+  readonly requiredCapabilities?: CapabilityContributor['capabilities'];
   readonly naming?: NamingConfig;
   readonly storageHash?: string;
   readonly foreignKeyDefaults?: ForeignKeyDefaultsState;

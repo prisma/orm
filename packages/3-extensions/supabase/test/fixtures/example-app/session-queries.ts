@@ -1,8 +1,8 @@
-import type { SupabaseInternalDb } from '../../../src/exports/runtime';
+import type { SupabaseSchemasDb } from '../../../src/exports/runtime';
 
-type AalLevel = SupabaseInternalDb['nativeEnums']['auth']['AalLevel']['Value'];
+type AalLevel = SupabaseSchemasDb['nativeEnums']['auth']['AalLevel']['Value'];
 
-export async function readSessionAal(db: SupabaseInternalDb, sessionId: string) {
+export async function readSessionAal(db: SupabaseSchemasDb, sessionId: string) {
   const rows = await db
     .query(
       db.sql.auth.sessions
@@ -14,7 +14,7 @@ export async function readSessionAal(db: SupabaseInternalDb, sessionId: string) 
   return rows[0];
 }
 
-export function findSessionsByAal(db: SupabaseInternalDb, aal: AalLevel) {
+export function findSessionsByAal(db: SupabaseSchemasDb, aal: AalLevel) {
   return db
     .query(
       db.sql.auth.sessions

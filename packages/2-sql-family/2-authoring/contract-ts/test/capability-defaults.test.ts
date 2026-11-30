@@ -3,10 +3,11 @@ import type {
   FamilyPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
-import { defineContract, field, model } from '../src/contract-builder';
+import { buildBoundContract, defineContract, field, model } from '../src/contract-builder';
 import { columnDescriptor } from './helpers/column-descriptor';
 
 const int4Column = columnDescriptor('pg/int4@1');
@@ -32,20 +33,20 @@ const bareTargetPack = {
 const targetWithCapabilities = {
   ...bareTargetPack,
   capabilities: {
-    sql: { returning: true, defaultInInsert: true },
-    postgres: { lateral: true },
+    db: {
+      returning: true,
+      defaultInInsert: true,
+      lateral: true,
+    },
   },
 } as const;
 
-const extensionWithCapabilities = {
+const extension = {
   kind: 'extension',
   id: 'pgvector',
   familyId: 'sql',
   targetId: 'postgres',
   version: '0.0.1',
-  capabilities: {
-    postgres: { 'pgvector.cosine': true },
-  },
 } as const satisfies ExtensionPackRef<'sql', 'postgres'>;
 
 function buildOneModelContract(args: Parameters<typeof defineContract>[0]) {
@@ -70,7 +71,7 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({});
+    expect(contract.requiredCapabilities).toEqual({});
   });
 
   it('flows target-contributed capabilities through to the contract', () => {
@@ -81,24 +82,45 @@ describe('capability contribution at authoring time', () => {
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true, defaultInInsert: true },
-      postgres: { lateral: true },
+    expect(contract.requiredCapabilities).toEqual({
+      db: {
+        returning: true,
+        defaultInInsert: true,
+        lateral: true,
+      },
     });
   });
 
-  it('merges extension pack capabilities on top of target capabilities', () => {
+  it('takes no capabilities from an extension pack, even one that declares them', () => {
     const contract = buildOneModelContract({
       ...testTypeLookups,
       family: sqlFamilyPack,
       target: targetWithCapabilities,
-      extensions: { pgvector: extensionWithCapabilities },
+      extensions: {
+        pgvector: blindCast<typeof extension, 'an extension written without its types'>({
+          ...extension,
+          capabilities: { db: { 'pgvector.cosine': true } },
+        }),
+      },
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true, defaultInInsert: true },
-      postgres: { lateral: true, 'pgvector.cosine': true },
+    expect(contract.requiredCapabilities).toEqual({
+      db: { returning: true, defaultInInsert: true, lateral: true },
+    });
+  });
+
+  it('records the required capabilities a bound definition gives after its adapter’s, each flag replacing the adapter’s', () => {
+    const contract = buildBoundContract(sqlFamilyPack, bareTargetPack, {
+      ...testTypeLookups,
+      createNamespace: createTestSqlNamespace,
+      adapter: { capabilities: { db: { returning: true, lateral: true } } },
+      requiredCapabilities: { db: { lateral: false }, conn: { interactiveTransactions: true } },
+    });
+
+    expect(contract.requiredCapabilities).toEqual({
+      db: { returning: true },
+      conn: { interactiveTransactions: true },
     });
   });
 
@@ -110,19 +132,10 @@ describe('capability contribution at authoring time', () => {
         ...bareTargetPack,
         capabilities: { sql: { returning: true, limit: 'yes' }, postgres: 'lateral' },
       },
-      extensions: {
-        pgvector: {
-          ...extensionWithCapabilities,
-          capabilities: { postgres: { 'pgvector.cosine': true, 'pgvector.dimensions': 3 } },
-        },
-      },
       createNamespace: createTestSqlNamespace,
     });
 
-    expect(contract.capabilities).toEqual({
-      sql: { returning: true },
-      postgres: { 'pgvector.cosine': true },
-    });
+    expect(contract.requiredCapabilities).toEqual({ sql: { returning: true } });
   });
 
   it('rejects an author-supplied `capabilities` block at the type level', () => {
@@ -136,14 +149,11 @@ describe('capability contribution at authoring time', () => {
       target: bareTargetPack,
       createNamespace: createTestSqlNamespace,
       // @ts-expect-error — `capabilities` was removed from the `defineContract` input.
-      capabilities: { postgres: { lateral: true } },
+      capabilities: { db: { lateral: true } },
     });
   });
 
-  it('produces a stable `hash({})` profile hash for every contract', () => {
-    // With the author input gone, `profileHash` (which still fingerprints
-    // `definition.capabilities`) collapses to the empty-input hash on every
-    // contract regardless of which packs are wired in.
+  it('hashes the capabilities the contract lists into its profile hash', () => {
     const bare = buildOneModelContract({
       ...testTypeLookups,
       family: sqlFamilyPack,
@@ -154,12 +164,12 @@ describe('capability contribution at authoring time', () => {
       ...testTypeLookups,
       family: sqlFamilyPack,
       target: targetWithCapabilities,
-      extensions: { pgvector: extensionWithCapabilities },
+      extensions: { pgvector: extension },
       createNamespace: createTestSqlNamespace,
     });
-    expect(bare.profileHash).toEqual(decorated.profileHash);
-    expect(bare.profileHash).toEqual(
-      '3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2',
-    );
+    expect({ bare: bare.profileHash, decorated: decorated.profileHash }).toEqual({
+      bare: 'e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5',
+      decorated: '2aec7248386a0160261cbfd1a4badce789c43a9d53988798c8ec924b7f33c791',
+    });
   });
 });

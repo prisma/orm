@@ -25,15 +25,15 @@ import {
   withFailingSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
 import { withMarkerLock } from '../marker-lock';
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
+import { readMysqlOperations } from './read-operations';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -140,7 +140,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       try {
         result = await this.#applySpace({ ...spaceOptions, driver, space }, progress);
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
         if (isStructuredError(error)) throw withSpaceFacts(error, space, databaseUnchanged);
         result = notOk(failureFromThrown(error));
@@ -169,10 +169,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       );
     }
     const space = options.plan.spaceId;
-    const operations = blindCast<
-      readonly Op[],
-      'the MySQL planner and migration class produce MySQL operations; MigrationPlan.operations uses the wider framework type to admit promises'
-    >(await Promise.all(options.plan.operations));
+    const operations = readMysqlOperations(await Promise.all(options.plan.operations), {
+      space,
+      migrations: options.migrationEdges,
+    });
 
     const destinationCheck = this.#checkDestination(
       options.plan.destination,
@@ -219,17 +219,18 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       existingInvariants.has(id),
     );
     const isSelfEdgeNoOp = isSelfEdge && applied.executedCount === 0 && incomingIsSubsetOfExisting;
-    const recordsPoliciesOnly =
-      options.databasePolicies !== undefined &&
-      applied.executedCount === 0 &&
-      atDestination &&
-      incomingIsSubsetOfExisting;
-    if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
+    const onlyPolicies =
+      applied.executedCount === 0 && atDestination && incomingIsSubsetOfExisting
+        ? options.databasePolicies
+        : undefined;
+    if (onlyPolicies !== undefined) {
+      await this.#recordPoliciesOnly(driver, onlyPolicies, progress);
+    } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
       const written = await this.#writeMarkerAndLedger(
         driver,
         options,
         existingMarker,
-        isSelfEdgeNoOp || recordsPoliciesOnly ? undefined : applied.executed,
+        isSelfEdgeNoOp ? undefined : applied.executed,
         progress,
       );
       if (!written.ok) return written;
@@ -346,6 +347,23 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
+  /** A run that changes only the database's policies records them and signs nothing, in a transaction of its own as the marker write has. */
+  async #recordPoliciesOnly(
+    driver: Driver,
+    policies: DatabasePolicies,
+    progress: SpaceProgress,
+  ): Promise<void> {
+    await driver.query('START TRANSACTION');
+    try {
+      await this.family.recordDatabasePolicies({ driver, policies });
+    } catch (error) {
+      await driver.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+    progress.changedDatabase = true;
+    await driver.query('COMMIT');
+  }
+
   async #writeMarkerAndLedger(
     driver: Driver,
     options: Options,
@@ -407,7 +425,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const { plan, migrationEdges } = options;
     const edgeOperations = migrationEdges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (edgeOperations !== plan.operations.length) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${edgeOperations})`,
       );
     }

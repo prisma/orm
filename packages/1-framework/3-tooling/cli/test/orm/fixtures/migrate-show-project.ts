@@ -5,20 +5,26 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
+import { ok } from '@internal/utils/result';
 import type { Block } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
 import type { ControlClient } from '../../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../../src/orm/cli';
+import { configOfAppMarker } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import { createTestProjectDir } from '../../utils/test-project-dir';
 
 /** The control-client double every `db migrate --show` test runs against. */
 export const mocks: Readonly<
-  Record<'connect' | 'readAllMarkers' | 'readLedger' | 'migrate' | 'close', Mock>
+  Record<
+    'connect' | 'readAllMarkers' | 'readDatabaseConfig' | 'readLedger' | 'migrate' | 'close',
+    Mock
+  >
 > = {
   connect: vi.fn(),
   readAllMarkers: vi.fn(),
+  readDatabaseConfig: vi.fn(),
   readLedger: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
@@ -28,9 +34,12 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
+      bringPrismaSpaceUpToDate: async () => undefined,
       readAllMarkers: mocks.readAllMarkers,
+      readDatabaseConfig: mocks.readDatabaseConfig,
       readLedger: mocks.readLedger,
       migrate: mocks.migrate,
+      renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
     }) as unknown as ControlClient,
 );
@@ -50,7 +59,7 @@ const OPS: readonly MigrationPlanOperation[] = [
 export function contractEnvelope(storageHash: string): Record<string, unknown> {
   return {
     storage: { storageHash, namespaces: {} },
-    schemaVersion: '1.0.0',
+    formatVersion: 1,
     target: TARGET,
     targetFamily: FAMILY,
   };
@@ -66,6 +75,9 @@ export function resetMigrateShowMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.readAllMarkers.mockReset().mockResolvedValue(new Map());
+  mocks.readDatabaseConfig
+    .mockReset()
+    .mockImplementation(async () => configOfAppMarker(mocks.readAllMarkers()));
   mocks.readLedger.mockReset().mockResolvedValue([]);
   mocks.migrate.mockReset();
 }
@@ -194,6 +206,7 @@ export function ormConfig(
     contract: {
       source: { format: 'typescript', inputs: [], load: async () => ({}) },
       output: join(cwd, 'contract.json'),
+      typesModule: '@acme/orm-db/contract-types',
     },
     migrations: { dir: 'migrations' },
     ...overrides,

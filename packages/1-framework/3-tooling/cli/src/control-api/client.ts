@@ -1,4 +1,6 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { computeStorageHash } from '@internal/contract/hashing';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
 import { emit as emitContractArtifacts } from '@internal/emitter';
 import { CliStructuredError } from '@internal/errors/control';
@@ -11,6 +13,7 @@ import type {
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   MigrationPlanOperation,
   OperationPreview,
   VerifyDatabaseResult,
@@ -23,19 +26,27 @@ import {
   hasOperationPreview,
   hasPslContractInfer,
   hasSchemaView,
+  PRISMA_SPACE_ID,
 } from '@internal/framework-components/control';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
+import { MigrationToolsError } from '@internal/migration-tools/errors';
+import {
+  applyInstalledContractSpace,
+  type InstalledContractSpaceApplied,
+} from '@internal/migration-tools/spaces';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
-import { notOk, ok } from '@internal/utils/result';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { notOk, ok, type Result } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
 import { errorContractTypesModuleMissing } from '../utils/cli-errors';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../utils/framework-components';
+import { prismaSpaceRunnerFailureError } from '../utils/prisma-space-failure';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
 import { enrichContract } from './contract-enrichment';
+import { isReportedAsItself } from './operations/caught-errors';
 import { executeDbInit } from './operations/db-init';
 import { type ExecuteDbSignResult, executeDbSign } from './operations/db-sign';
 import { executeDbUpdate } from './operations/db-update';
@@ -180,6 +191,17 @@ class ControlClientImpl implements ControlClient {
     }
   }
 
+  /** A contract that Prisma built in memory, printed again by the target so the family validates it from its file format; anything else is a stored document, read through its format version. */
+  private contractDocument(contractOrDocument: unknown): unknown {
+    return isContractBuiltInMemory(contractOrDocument)
+      ? this.options.target.contractSerializer.serializeContract(
+          blindCast<Contract, 'isContractBuiltInMemory accepted it as a contract Prisma built'>(
+            contractOrDocument,
+          ),
+        )
+      : contractOrDocument;
+  }
+
   /**
    * Construct the control adapter once for a migration operation and return
    * it, mirroring how the runtime plane builds the execution adapter once in
@@ -253,8 +275,9 @@ class ControlClientImpl implements ControlClient {
     // Validate contract using family instance
     let contract: Contract;
     try {
-      contract = familyInstance.deserializeContract(options.contract);
+      contract = familyInstance.deserializeContract(this.contractDocument(options.contract));
     } catch (error) {
+      if (isReportedAsItself(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       throw structuredError('CONTRACT.VALIDATION_FAILED', message, {
         cause: error,
@@ -309,8 +332,9 @@ class ControlClientImpl implements ControlClient {
     // Validate contract using family instance
     let contract: Contract;
     try {
-      contract = familyInstance.deserializeContract(options.contract);
+      contract = familyInstance.deserializeContract(this.contractDocument(options.contract));
     } catch (error) {
+      if (isReportedAsItself(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       throw structuredError('CONTRACT.VALIDATION_FAILED', message, {
         cause: error,
@@ -374,8 +398,9 @@ class ControlClientImpl implements ControlClient {
 
     let contract: Contract;
     try {
-      contract = familyInstance.deserializeContract(options.contract);
+      contract = familyInstance.deserializeContract(this.contractDocument(options.contract));
     } catch (error) {
+      if (isReportedAsItself(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       throw structuredError('CONTRACT.VALIDATION_FAILED', message, {
         cause: error,
@@ -383,10 +408,15 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    if (options.mode === 'apply') {
+      const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
+      if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+    }
     return executeDbInit({
       driver,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
+      ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
       adapter,
       familyInstance,
       contract,
@@ -417,8 +447,9 @@ class ControlClientImpl implements ControlClient {
 
     let contract: Contract;
     try {
-      contract = familyInstance.deserializeContract(options.contract);
+      contract = familyInstance.deserializeContract(this.contractDocument(options.contract));
     } catch (error) {
+      if (isReportedAsItself(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       throw structuredError('CONTRACT.VALIDATION_FAILED', message, {
         cause: error,
@@ -426,10 +457,16 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    if (options.mode === 'apply') {
+      const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
+      if (!prismaSpace.ok) return notOk(prismaSpace.failure);
+    }
     return executeDbUpdate({
       driver,
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
+      ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
+      ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),
       adapter,
       familyInstance,
       contract,
@@ -443,6 +480,7 @@ class ControlClientImpl implements ControlClient {
       ...ifDefined('acceptAccessChanges', options.acceptAccessChanges),
       ...ifDefined('ref', options.ref),
       ...ifDefined('permitPolicyChange', options.permitPolicyChange),
+      ...ifDefined('emittedContractHash', options.emittedContractHash),
       ...ifDefined('statements', options.statements),
       answerQuestions: options.answerQuestions,
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
@@ -466,6 +504,8 @@ class ControlClientImpl implements ControlClient {
       mode: options.strict ? 'strict' : 'lenient',
       skipSchema: options.skipSchema,
       skipMarker: options.skipMarker,
+      ...ifDefined('prismaSpace', this.options.target.contractSpace),
+      ...ifDefined('invocation', options.invocation),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
@@ -476,6 +516,8 @@ class ControlClientImpl implements ControlClient {
     await this.connectWithProgress(options.connection, 'dbSign', onProgress);
     const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
 
+    const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
+    if (!prismaSpace.ok) return notOk(prismaSpace.failure);
     return executeDbSign({
       driver,
       familyInstance,
@@ -485,9 +527,47 @@ class ControlClientImpl implements ControlClient {
       extensions: this.options.extensions ?? [],
       frameworkComponents,
       invocation: options.invocation,
+      ...ifDefined('force', options.force),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
       ...ifDefined('onProgress', onProgress),
     });
+  }
+
+  async bringPrismaSpaceUpToDate(): Promise<InstalledContractSpaceApplied | undefined> {
+    const applied = await this.applyPrismaSpace(undefined);
+    if (!applied.ok) throw applied.failure;
+    return applied.value;
+  }
+
+  /** The Prisma space brought up to date, with a failure returned rather than thrown, for the methods that return a `Result`. */
+  private async applyPrismaSpace(
+    onApplied: ((applied: InstalledContractSpaceApplied) => void) | undefined,
+  ): Promise<Result<InstalledContractSpaceApplied | undefined, CliStructuredError>> {
+    const { driver, familyInstance, frameworkComponents } = await this.ensureConnected();
+    const { target } = this.options;
+    if (target.contractSpace === undefined || !hasMigrations(target)) return ok(undefined);
+    let applied: Awaited<ReturnType<typeof applyInstalledContractSpace>>;
+    try {
+      applied = await applyInstalledContractSpace({
+        spaceId: PRISMA_SPACE_ID,
+        contractSpace: target.contractSpace,
+        driver,
+        familyInstance,
+        migrations: target.migrations,
+        frameworkComponents,
+      });
+    } catch (error) {
+      if (
+        error instanceof MigrationToolsError &&
+        error.code === 'MIGRATION.INSTALLED_SPACE_UNREACHABLE'
+      ) {
+        return notOk(error);
+      }
+      throw error;
+    }
+    if (!applied.ok) return notOk(prismaSpaceRunnerFailureError(applied.failure));
+    if (applied.value.outcome === 'applied') onApplied?.(applied.value);
+    return ok(applied.value);
   }
 
   async readMarker(): Promise<ContractMarkerRecord | null> {
@@ -502,6 +582,11 @@ class ControlClientImpl implements ControlClient {
   async readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
     const { driver, familyInstance } = await this.ensureConnected();
     return familyInstance.readAllMarkers({ driver });
+  }
+
+  async readDatabaseConfig(): Promise<DatabaseConfigRecord> {
+    const { driver, familyInstance } = await this.ensureConnected();
+    return familyInstance.readDatabaseConfig({ driver });
   }
 
   /** Reads the per-migration journal; omit `space` to return every space. */
@@ -524,8 +609,9 @@ class ControlClientImpl implements ControlClient {
 
     let contract: Contract;
     try {
-      contract = familyInstance.deserializeContract(options.contract);
+      contract = familyInstance.deserializeContract(this.contractDocument(options.contract));
     } catch (error) {
+      if (isReportedAsItself(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       throw structuredError('CONTRACT.VALIDATION_FAILED', message, {
         cause: error,
@@ -533,6 +619,8 @@ class ControlClientImpl implements ControlClient {
       });
     }
 
+    const prismaSpace = await this.applyPrismaSpace(options.onPrismaSpaceApplied);
+    if (!prismaSpace.ok) return notOk(prismaSpace.failure);
     return executeMigrate({
       driver,
       invocation: options.invocation,
@@ -546,6 +634,7 @@ class ControlClientImpl implements ControlClient {
       ...ifDefined('target', options.target),
       ...ifDefined('permitPolicyChange', options.permitPolicyChange),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
+      ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
       ...ifDefined('onProgress', onProgress),
     });
   }
@@ -629,7 +718,7 @@ class ControlClientImpl implements ControlClient {
     this.init();
 
     if (!this.familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
 
     onProgress?.({
@@ -737,18 +826,29 @@ class ControlClientImpl implements ControlClient {
     }
     this.init();
     if (!this.familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
 
     let contract: Contract;
+    const document = this.contractDocument(options.contract);
     try {
-      contract = this.familyInstance.deserializeContract(options.contract);
+      contract = this.familyInstance.deserializeContract(document);
     } catch (error) {
+      if (isReportedAsItself(error)) throw error;
       return notOk({
         code: 'CONTRACT_VALIDATION_FAILED',
         summary: 'Contract validation failed',
         why: error instanceof Error ? error.message : String(error),
         cause: error,
+      });
+    }
+    const storageHashMismatch = this.storageHashMismatchOf(document, contract);
+    if (storageHashMismatch !== undefined) {
+      return notOk({
+        code: 'CONTRACT_VALIDATION_FAILED',
+        summary: 'Contract validation failed',
+        why: `The recorded storage hash ${storageHashMismatch.recorded} is not the hash its storage gives, ${storageHashMismatch.computed}.`,
+        storageHashMismatch,
       });
     }
 
@@ -765,21 +865,39 @@ class ControlClientImpl implements ControlClient {
     }
   }
 
+  /** The recorded and computed storage hash of a contract read from a file, when its storage does not give the hash it records: the file was edited, holds a placeholder, or was written by another release's hash rules. */
+  private storageHashMismatchOf(
+    document: unknown,
+    contract: Contract,
+  ): { readonly recorded: string; readonly computed: string } | undefined {
+    if (contract.storage === undefined) return undefined;
+    const recorded = contract.storage.storageHash;
+    const { storageHash: _recorded, ...storage } =
+      blindCast<
+        { readonly storage?: Record<string, unknown> },
+        'the document is the contract JSON the family has just deserialized, so its storage is an object'
+      >(document).storage ?? {};
+    const computed = computeStorageHash({
+      storage,
+      normalizeStorage: this.options.target.contractSerializer.normalizeStorage,
+    });
+    return computed === recorded ? undefined : { recorded, computed };
+  }
+
   private emitArtifacts(
     contract: Contract,
     typesModule: string,
   ): ReturnType<typeof emitContractArtifacts> {
     const familyInstance = this.familyInstance;
     if (!familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
     const { contractSerializer } = this.options.target;
     return emitContractArtifacts(contract, this.stack!, this.options.family.emission, {
       serializeContract: (c) => contractSerializer.serializeContract(c),
       deserializeContract: (json) => familyInstance.deserializeContract(json),
       typesModule,
-      ...ifDefined('shouldPreserveEmpty', contractSerializer.shouldPreserveEmpty),
-      ...ifDefined('sortStorage', contractSerializer.sortStorage),
+      normalizeStorage: contractSerializer.normalizeStorage,
       ...ifDefined('supportsNamespaces', this.options.target.supportsNamespaces),
     });
   }

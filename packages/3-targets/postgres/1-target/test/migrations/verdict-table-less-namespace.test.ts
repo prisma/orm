@@ -54,7 +54,7 @@ function makeContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -119,7 +119,7 @@ function rootOf(
     namespaces,
     roles: [],
     existingSchemas: Object.keys(namespaces),
-    pgVersion: 'unknown',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -136,6 +136,7 @@ function assertVerdict(
       frameworkComponents: postgresTypeComponents,
       diffSchema: diffPostgresSchema,
       granularityOf: postgresDiffSubjectGranularity,
+      databaseCapabilitiesNotProvided: undefined,
     });
     expect({ strict, ok: result.ok }).toEqual({ strict, ok: expectedOk });
   }

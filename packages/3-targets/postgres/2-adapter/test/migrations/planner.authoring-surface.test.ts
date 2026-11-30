@@ -35,7 +35,7 @@ function createEmptyContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -61,7 +61,7 @@ describe('PostgresMigrationPlanner authoring surface', () => {
             tables: {},
           }),
         },
-        pgVersion: '',
+        serverVersionNumber: undefined,
         roles: [],
         existingSchemas: [],
       });

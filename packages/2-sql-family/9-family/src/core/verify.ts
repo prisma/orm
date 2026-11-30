@@ -53,9 +53,7 @@ function parseContractJson(value: unknown): JsonValue | null {
 }
 
 /**
- * Wire shape of a `prisma_contract.marker` row as it comes out of a SQL
- * driver. Snake-cased to match the on-disk column names. Shared by every
- * SQL target's `readMarker` so each runner doesn't redeclare it inline.
+ * The normalised marker row that `parseContractMarkerRow` reads. Each SQL target's adapter builds it from the columns it stores; PostgreSQL builds it from `prisma.signatures`, which has no column for several of these fields.
  */
 export type ContractMarkerRow = {
   core_hash: string;

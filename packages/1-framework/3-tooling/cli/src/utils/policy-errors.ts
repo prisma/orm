@@ -6,20 +6,19 @@ import {
   type MigrationDataLossKind,
   movedDatabasePoliciesWhy,
 } from '@internal/framework-components/control';
+import type { MigrationPlanArguments } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { ActionableCliError } from './cli-errors';
-import { type DataProtectionSetting, FORBIDDEN_LEVEL } from './data-protection-settings';
 import { chooseAction, runCommandAction } from './next-actions';
-import { type CliInvocation, cliCommand } from './printed-command';
+import { type DataProtectionKey, FORBIDDEN_LEVEL, settingsText } from './policy-settings';
+import { type CliInvocation, cliCommand, printedWayToTarget, quotedPlan } from './printed-command';
 
 /** `change: migrate; dataProtection.dataLoss: data-loss-forbidden`: the declared side of each difference. */
 export function declaredSettingsText(differences: readonly DatabasePolicyDifference[]): string {
-  return differences
-    .map(({ setting, declared }) => `${setting}: ${databasePolicyValueText(declared)}`)
-    .join('; ');
+  return settingsText(differences.map(({ setting, declared }) => [setting, declared] as const));
 }
 
-/** `MIGRATION.POLICY_MISMATCH`: the ref declares policies that differ from those the database's marker records. */
+/** `MIGRATION.POLICY_MISMATCH`: the ref declares policies that differ from those the database records. */
 export function errorPolicyMismatch(args: {
   readonly spaceId: string;
   readonly refName: string;
@@ -32,15 +31,14 @@ export function errorPolicyMismatch(args: {
         `${refName} declares ${setting}: ${databasePolicyValueText(declared)}; the database has ${setting}: ${databasePolicyValueText(inForce)}.`,
     )
     .join(' ');
-  const recovery =
-    "Make the ref match the database, or have whoever owns the database apply the ref's policies.";
+  const report = `Nothing runs while ${refName} declares policies that differ from the database's. Report the difference to whoever owns the database.`;
   return new ActionableCliError(
     'MIGRATION.POLICY_MISMATCH',
     "The ref's policies differ from the database's",
     {
       why,
-      fix: recovery,
-      nextActions: [chooseAction(recovery)],
+      fix: report,
+      nextActions: [chooseAction(report)],
       meta: { spaceId, refName, differences },
     },
   );
@@ -48,9 +46,9 @@ export function errorPolicyMismatch(args: {
 
 export type ChangePolicyCheckedCommand = 'db update' | 'db sign' | 'db migrate';
 
-/** Where a refused policy comes from: the database's marker, or the ref a run consents to record or a plan is made for. */
+/** Where a refused policy comes from: the database, or the ref a run consents to record or a plan is made for. */
 export type PolicySource =
-  | { readonly kind: 'marker' }
+  | { readonly kind: 'database' }
   | { readonly kind: 'ref'; readonly refName: string };
 
 /** `MIGRATION.CHANGE_POLICY_FORBIDS`: the change policy does not permit the command's way of changing the database. */
@@ -63,10 +61,12 @@ export function errorChangePolicyForbids(args: {
   readonly targetHash: string;
   /** The ref the user named, and whether they gave `--permit-policy-change`, which the advised command repeats. */
   readonly ref?: { readonly name: string; readonly permitPolicyChange: boolean } | undefined;
+  /** The `migration plan` from the database to where the run goes, with how migrations reach it. */
+  readonly migrationPlan: MigrationPlanArguments;
   readonly invocation: CliInvocation | undefined;
 }): ActionableCliError {
   const { spaceId, command, change, invocation, source } = args;
-  const holder = source.kind === 'ref' ? `${source.refName} declares` : 'The marker records';
+  const holder = source.kind === 'ref' ? `${source.refName} declares` : 'The database records';
   const policyHolder =
     source.kind === 'ref'
       ? `${source.refName} declares a change policy that`
@@ -100,8 +100,26 @@ export function errorChangePolicyForbids(args: {
       },
     );
   }
-  const migrate = cliCommand(invocation, 'db migrate', toRef);
-  const recovery = `Author a migration with ${cliCommand(invocation, 'migration plan')}, then apply it with ${migrate}.`;
+  const target = args.migrationPlan.to;
+  const migrate = cliCommand(
+    invocation,
+    'db migrate',
+    ref !== undefined
+      ? toRef
+      : target.kind === 'reference'
+        ? ['--to', shellQuoted(target.reference)]
+        : [],
+  );
+  const way = printedWayToTarget(invocation, args.migrationPlan, [], migrate);
+  const atTarget =
+    way.kind === 'at-target' ||
+    args.migrationPlan.migrationsToTarget?.kind === 'at-target-missing-invariants';
+  const recovery =
+    way.kind === 'on-disk'
+      ? `${way.text}.`
+      : way.kind === 'none' || way.kind === 'at-target'
+        ? `${atTarget ? '' : 'No migration can be planned to move it. '}${way.reason}.`
+        : `Author a migration with ${quotedPlan(way)}, ${way.afterPlan}.`;
   return new ActionableCliError(
     'MIGRATION.CHANGE_POLICY_FORBIDS',
     `${policyHolder} permits only migrations`,
@@ -124,7 +142,7 @@ export interface DataProtectionRefusedOperation {
 
 /** A data protection setting at its `forbidden` level, where it is recorded, and the operations it refuses. */
 export interface DataProtectionRefusal {
-  readonly setting: DataProtectionSetting;
+  readonly setting: DataProtectionKey;
   readonly source: PolicySource;
   readonly operations: readonly DataProtectionRefusedOperation[];
 }
@@ -132,7 +150,7 @@ export interface DataProtectionRefusal {
 const FORBIDDEN_CHANGE = {
   dataLoss: 'data loss',
   accessWidening: 'changing who can read or write data',
-} as const satisfies { readonly [S in DataProtectionSetting]: string };
+} as const satisfies { readonly [S in DataProtectionKey]: string };
 
 /** Who refuses the change: the database's own policy, or the one a ref declares for its database. */
 function refusingPolicy(source: PolicySource, forbids: string): string {
@@ -142,13 +160,7 @@ function refusingPolicy(source: PolicySource, forbids: string): string {
 }
 
 const KEEP_APPLIED_MIGRATION =
-  'If another database has already applied a migration listed here, keep it as it is.';
-
-function doItAnyway(source: PolicySource): string {
-  return source.kind === 'ref'
-    ? `To do it anyway, whoever owns that database must first change the data protection policy ${source.refName} declares.`
-    : 'To do it anyway, whoever owns the database must first change its data protection policy.';
-}
+  'If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database.';
 
 function quotedList(names: readonly string[]): string {
   const quoted = names.map((name) => `"${name}"`);
@@ -166,11 +178,12 @@ function extensionsOwnMigrations(spaceIds: readonly string[]): string {
 
 /** What a user can do about refused operations in the application's contract space, for the command that refused them. */
 function keepAppProtected(
-  setting: DataProtectionSetting,
+  setting: DataProtectionKey,
   command: DataProtectionCheckedCommand,
   operations: readonly DataProtectionRefusedOperation[],
   alongsideExtensions: boolean,
   invocation: CliInvocation | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
 ): readonly string[] {
   if (command === 'db migrate') {
     const unapplied = alongsideExtensions
@@ -195,17 +208,27 @@ function keepAppProtected(
     alongsideExtensions
       ? "For the application's operations: if a model or field was only renamed, state the rename with --rename <old>:<new>."
       : 'If a model or field was only renamed, state the rename with --rename <old>:<new>.',
-    ...(changesType
-      ? [
-          `For a type change, write the conversion with ${cliCommand(
-            invocation === undefined ? undefined : { ...invocation, dbGiven: false },
-            'migration plan',
-            ['--convert', '<field>'],
-          )}.`,
-        ]
-      : []),
+    ...(changesType ? [typeChangeSentence(invocation, migrationPlan)] : []),
     'Otherwise keep it in the contract.',
   ];
+}
+
+function typeChangeSentence(
+  invocation: CliInvocation | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
+): string {
+  if (migrationPlan === undefined)
+    return 'For a type change, state the conversion with --convert <field>.';
+  const plan = printedWayToTarget(invocation, migrationPlan, ['--convert', '<field>']);
+  switch (plan.kind) {
+    case 'on-disk':
+      return `${plan.reason}. For a type change, write the conversion in the migration.ts of the one that changes the field, run that migration.ts with \`node\`, and apply them with \`${plan.apply}\`.`;
+    case 'none':
+    case 'at-target':
+      return `A type change cannot be written as a migration here. ${plan.reason}.`;
+    default:
+      return `For a type change, write the conversion with ${quotedPlan(plan)}, ${plan.afterPlan}.`;
+  }
 }
 
 /** What a user can do instead of a refused change, for the command that refused it and the contract spaces that hold it. */
@@ -214,6 +237,7 @@ function keepProtected(
   command: DataProtectionCheckedCommand,
   appSpaceId: string,
   invocation: CliInvocation | undefined,
+  migrationPlan: MigrationPlanArguments | undefined,
 ): string {
   const inApp = refusal.operations.filter(({ spaceId }) => spaceId === appSpaceId);
   const extensionSpaces = [
@@ -228,9 +252,15 @@ function keepProtected(
     ),
     ...(inApp.length === 0
       ? []
-      : keepAppProtected(refusal.setting, command, inApp, extensionSpaces.length > 0, invocation)),
+      : keepAppProtected(
+          refusal.setting,
+          command,
+          inApp,
+          extensionSpaces.length > 0,
+          invocation,
+          migrationPlan,
+        )),
     ...(extensionSpaces.length === 0 ? [] : [extensionsOwnMigrations(extensionSpaces)]),
-    doItAnyway(refusal.source),
   ].join(' ');
 }
 
@@ -249,6 +279,8 @@ export function errorDataProtectionForbids(args: {
   readonly command: DataProtectionCheckedCommand;
   readonly refusals: readonly DataProtectionRefusal[];
   readonly invocation: CliInvocation | undefined;
+  /** The `migration plan` a type change is written in; `db migrate` advises planning again instead. */
+  readonly migrationPlan?: MigrationPlanArguments;
 }): ActionableCliError {
   const { spaceId, command, refusals } = args;
   const refNames = new Set(
@@ -263,12 +295,12 @@ export function errorDataProtectionForbids(args: {
   const forbidden = refusals.map(({ setting }) => FORBIDDEN_CHANGE[setting]).join(' and ');
   const why = refusals
     .flatMap(({ setting, source, operations }) => [
-      `${source.kind === 'ref' ? `${source.refName} declares` : 'The marker records'} ${setting}: ${FORBIDDEN_LEVEL[setting]}.`,
+      `${source.kind === 'ref' ? `${source.refName} declares` : 'The database records'} ${setting}: ${FORBIDDEN_LEVEL[setting]}.`,
       ...operations.map(refusedOperationText),
     ])
     .join(' ');
   const recoveries = refusals.map((refusal) =>
-    keepProtected(refusal, command, spaceId, args.invocation),
+    keepProtected(refusal, command, spaceId, args.invocation, args.migrationPlan),
   );
   return new ActionableCliError(
     'MIGRATION.DATA_PROTECTION_FORBIDS',
