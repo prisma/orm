@@ -96,16 +96,17 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     // resolution below still treats it as internal to this shell, but it
     // names no entrypoint.
     if (!pkg.published) continue;
-    // A declared subpath list publishes exactly those names ('.' is the
-    // package's root export) and synthesizes no aggregate. Validate the list
-    // against the package's real exports so a rename there fails the build
-    // instead of silently dropping published surface.
+    // A declared subpath list publishes exactly those names. '.' is the
+    // package's root export, or the aggregate when it has none. Validate the
+    // list against the package's real exports so a rename there fails the
+    // build instead of silently dropping published surface.
     if (pkg.subpaths !== undefined) {
       const available = new Set(
         Object.keys(pkg.exports)
           .filter((subpath) => subpath === '.' || subpath.startsWith('./'))
           .map(publishedSubpathName),
       );
+      if (pkg.entry !== '') available.add('.');
       const missing = pkg.subpaths.filter((subpath) => !available.has(subpath));
       if (missing.length > 0) {
         throw new ShellConfigError(
@@ -118,8 +119,6 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     for (const [subpath, value] of Object.entries(pkg.exports)) {
       if (subpath === './package.json') continue;
       if (excludedSubpaths.some((pattern) => pattern.test(subpath))) continue;
-      if (pkg.subpaths !== undefined && !pkg.subpaths.includes(publishedSubpathName(subpath)))
-        continue;
       const distFile = resolveExportTarget(value);
       if (distFile === undefined) {
         throw new ShellConfigError(
@@ -127,20 +126,24 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
         );
       }
       if (subpath === '.') hasRootExport = true;
-      const entryName = shellEntryName(pkg.entry, subpath);
       const specifier = subpath === '.' ? pkg.name : `${pkg.name}/${subpath.slice(2)}`;
-      const entryFile = addEntry(entryName, `${entryName}.ts`);
-      writeFileSync(entryFile, entryModuleSource(specifier, join(pkg.absDir, distFile)));
       if (subpath !== '.' && !isInternalSubpath(subpath))
         aggregated.push({ specifier, distFile: join(pkg.absDir, distFile) });
+      if (pkg.subpaths !== undefined && !pkg.subpaths.includes(publishedSubpathName(subpath)))
+        continue;
+      const entryName = shellEntryName(pkg.entry, subpath);
+      const entryFile = addEntry(entryName, `${entryName}.ts`);
+      writeFileSync(entryFile, entryModuleSource(specifier, join(pkg.absDir, distFile)));
     }
     // The ADR names each internal package as a whole (`@prisma/orm-framework/contract`,
     // `@prisma/orm-target-postgres/adapter`, ...). When the internal package
     // has no root export, synthesize that aggregate from its subpath exports;
-    // when it has one, the root export already owns the name. A package
-    // occupying the shell's own namespace is the shell, so there is no
-    // package-level name to synthesize.
-    if (pkg.entry !== '' && !hasRootExport && aggregated.length > 0 && pkg.subpaths === undefined) {
+    // when it has one, the root export already owns the name. The aggregate
+    // carries every subpath, including those a subpath list leaves
+    // unpublished. A package occupying the shell's own namespace is the
+    // shell, so there is no package-level name to synthesize.
+    const aggregateListed = pkg.subpaths === undefined || pkg.subpaths.includes('.');
+    if (pkg.entry !== '' && !hasRootExport && aggregated.length > 0 && aggregateListed) {
       const expected = new Map<string, string[]>();
       for (const { specifier, distFile } of aggregated) {
         for (const name of moduleExports(specifier, distFile)) {
@@ -370,14 +373,35 @@ function publicSpecifier(source: string, shellName: ShellName): { shell: ShellNa
   }
 }
 
+/** {@link publicSpecifier}, refusing a module its shell bundles but does not publish, which no published import can reach. */
+function publishedSpecifier(
+  source: string,
+  shellName: ShellName,
+): { shell: ShellName; id: string } {
+  const target = publicSpecifier(source, shellName);
+  const [scope, name, ...rest] = source.split('/');
+  const mapping = publicShells
+    .get(target.shell)
+    ?.packages.find((pkg) => pkg.name === `${scope}/${name}`);
+  const subpath = rest.length === 0 ? '.' : rest.join('/');
+  const unpublished =
+    mapping?.published === false ||
+    (mapping?.subpaths !== undefined && !mapping.subpaths.includes(subpath));
+  if (unpublished) {
+    throw new ShellConfigError(
+      `${shellName} refers to ${source}, which ${target.shell} bundles but does not publish`,
+    );
+  }
+  return target;
+}
+
 function crossShellRewritePlugin(shellName: ShellName) {
   return {
     name: 'prisma-public-shell-rewrite',
     resolveId(source: string) {
       if (!source.startsWith('@internal/')) return null;
-      const target = publicSpecifier(source, shellName);
-      if (target.shell === shellName) return null;
-      return { id: target.id, external: true };
+      if (publicSpecifier(source, shellName).shell === shellName) return null;
+      return { id: publishedSpecifier(source, shellName).id, external: true };
     },
     generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {
       for (const [fileName, output] of Object.entries(bundle)) {
@@ -397,12 +421,12 @@ export function rewriteInternalModuleNames(declarations: string, shellName: Shel
     .replace(
       /import\((["'])(@internal\/[^"')]+)\1\)/g,
       (_match, quote: string, source: string) =>
-        `import(${quote}${publicSpecifier(source, shellName).id}${quote})`,
+        `import(${quote}${publishedSpecifier(source, shellName).id}${quote})`,
     )
     .replace(
       /declare module (["'])(@internal\/[^"']+)\1/g,
       (_match, quote: string, source: string) =>
-        `declare module ${quote}${publicSpecifier(source, shellName).id}${quote}`,
+        `declare module ${quote}${publishedSpecifier(source, shellName).id}${quote}`,
     );
 }
 

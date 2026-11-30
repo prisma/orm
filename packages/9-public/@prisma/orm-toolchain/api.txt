@@ -286,37 +286,6 @@
 ./cli/config-types: export type ContractConfig from @prisma/orm-framework/config/config-types
 ./cli/config-types: export type ContractSourceContext from @prisma/orm-framework/config/config-types
 ./cli/config-types: export type PrismaConfig from @prisma/orm-framework/config/config-types
-./cli/control-api/testing: const FIXTURE_FAMILY_ID = "fixture-family"
-./cli/control-api/testing: const FIXTURE_MIGRATION_HASH = "fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9"
-./cli/control-api/testing: const FIXTURE_PROFILE_HASH = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
-./cli/control-api/testing: const FIXTURE_STORAGE_HASH = "7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26"
-./cli/control-api/testing: const FIXTURE_TARGET_ID = "fixture-target"
-./cli/control-api/testing: function createFixtureControlClient(overrides?: Partial<ControlClientFixtures>): FixtureControlClient
-./cli/control-api/testing: function defaultControlClientFixtures(): ControlClientFixtures
-./cli/control-api/testing: interface ControlClientFixtures
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property dbInit: DbInitResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property dbSign: ExecuteDbSignResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property dbUpdate: DbUpdateResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property dbVerify: ExecuteDbVerifyResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property emit: EmitResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property getPslBlockDescriptors: AuthoringPslBlockDescriptorNamespace
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property inferPslContract: PslDocumentAst | undefined
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property introspect: unknown
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property migrate: MigrateResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property readAllMarkers: ReadonlyMap<string, ContractMarkerRecord>
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property readLedger: readonly LedgerEntryRecord[]
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property readMarker: ContractMarkerRecord | null
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property renderContractDts: RenderContractDtsResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property schemaVerify: VerifyDatabaseSchemaResult
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property toOperationPreview: OperationPreview | undefined
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property toSchemaView: CoreSchemaView | undefined
-./cli/control-api/testing: interface ControlClientFixtures, readonly required property verify: VerifyDatabaseResult
-./cli/control-api/testing: interface FixtureControlClient extends ControlClient
-./cli/control-api/testing: interface FixtureControlClient, readonly required property calls: readonly FixtureControlClientCall[]
-./cli/control-api/testing: interface FixtureControlClient, readonly required property connected: boolean
-./cli/control-api/testing: interface FixtureControlClientCall
-./cli/control-api/testing: interface FixtureControlClientCall, readonly required property operation: string
-./cli/control-api/testing: interface FixtureControlClientCall, readonly required property options: unknown
 ./cli/control-api: const NO_REF_ADVANCEMENT: RefAdvancementFields
 ./cli/control-api: deprecated: interface DbUpdateSuccess, readonly optional property databaseStorageHash?: string
 ./cli/control-api: export type ControlStack from @prisma/orm-framework/components/control
@@ -795,8 +764,6 @@
 ./cli/init-contribution: type ConfigModuleExports = Readonly<Record<string, unknown>>
 ./cli/init-contribution: type ContractEntryInput = { readonly kind: 'prisma7-schema'; readonly path: string; } | { readonly kind: 'starter'; readonly mode: ContractSourceFormat; readonly path: string; }
 ./cli/init-contribution: type InitProbeResult = { readonly kind: 'driver-failed'; readonly driver: string; readonly cause: string; } | { readonly kind: 'driver-missing'; readonly driver: string; readonly cause: string; } | { readonly kind: 'server-version'; readonly serverVersion: string; } | { readonly kind: 'version-unreadable'; readonly detail: string; }
-./cli/init-output: const InitOutputSchema: ObjectType<{ ok: true; target: string; package: string; authoring: "prisma7" | "psl" | "typescript"; schemaPath: string; filesWritten: string[]; filesDeleted: string[]; filesRenamed: { from: string; to: string; }[]; packagesInstalled: { status: "failed" | "installed" | "skipped"; deps: string[]; devDeps: string[]; requiredPeers: { name: string; version: string; outcome: "already-listed" | "installed" | "left-at-another-version" | "to-install"; }[]; }; contractEmitted: boolean; prisma7: null | { schemaPath: string; configRenamedTo: null | string; scriptsRewritten: string[]; packagesMoved: string[]; }; nextSteps: string[]; warnings: string[]; }, {}>
-./cli/init-output: type InitOutput = typeof InitOutputSchema.infer
 ./cli/migration-cli: class MigrationCLI
 ./cli/migration-cli: class MigrationCLI, static required method run(importMetaUrl: string, MigrationClass: MigrationConstructor, options?: { readonly argv?: readonly string[]; readonly stdout?: MigrationCliWritable; readonly stderr?: MigrationCliWritable; }): Promise<number>
 ./cli/migration-cli: type MigrationCliWritable = Writable
@@ -869,7 +836,6 @@
 ./emitter/domain-type-generation: type ResolvedFieldValueSet = { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }
 ./emitter/domain-type-generation: type StorageValueSetResolver = (modelName: string, fieldName: string, model: ContractModelBase) => ResolvedFieldValueSet | undefined
 ./emitter/domain-type-generation: type TypeOverride = { readonly output?: string; readonly input?: string; }
-./emitter/type-expression-safety: function isSafeTypeExpression(expr: string): boolean
 ./emitter: function deduplicateImports(imports: TypesImportSpec[]): TypesImportSpec[]
 ./emitter: function emit(contract: Contract, stack: EmitStackInput, targetFamily: EmissionSpi, options: EmitOptions): Promise<EmitResult>
 ./emitter: function generateCodecTypeIntersection(imports: ReadonlyArray<TypesImportSpec>, named: string): string
@@ -1035,60 +1001,6 @@
 ./migration-tools/aggregate: type ResolveRecordedPathOutcome = { readonly kind: 'ok'; readonly result: PerSpacePlan; } | { readonly kind: 'unreachable'; } | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[]; }
 ./migration-tools/aggregate: type VerifierError = { readonly kind: 'introspectionFailure'; readonly detail: string; }
 ./migration-tools/aggregate: type VerifierOutput = Result<VerifierSuccess, VerifierError>
-./migration-tools/constants: const EMPTY_CONTRACT_HASH: "empty"
-./migration-tools/contract-snapshot-store: function contractSnapshotDir(migrationsDir: string, storageHash: string): string
-./migration-tools/contract-snapshot-store: function contractSnapshotFiles(input: ContractSnapshotInput): { readonly contractJson: string; readonly contractDts: string; }
-./migration-tools/contract-snapshot-store: function createSnapshotContentVerifier(normalizeStorage: NormalizeStorage): SnapshotContentVerifier
-./migration-tools/contract-snapshot-store: function hasContractSnapshot(migrationsDir: string, storageHash: string): Promise<boolean>
-./migration-tools/contract-snapshot-store: function readContractSnapshotJson(migrationsDir: string, storageHash: string, verifyContent?: SnapshotContentVerifier): Promise<unknown>
-./migration-tools/contract-snapshot-store: function readContractSnapshotJsonTolerant(migrationsDir: string, storageHash: string, verifyContent?: SnapshotContentVerifier): Promise<undefined | unknown>
-./migration-tools/contract-snapshot-store: function singleLineDeclarations(text: string): string
-./migration-tools/contract-snapshot-store: function snapshotsImportPathFrom(packageDir: string, migrationsDir: string): string
-./migration-tools/contract-snapshot-store: function writeContractSnapshot(migrationsDir: string, storageHash: string, input: ContractSnapshotInput, options?: { readonly whenPresent?: 'keep' | 'replace'; }): Promise<{ readonly written: boolean; readonly dir: string; }>
-./migration-tools/contract-snapshot-store: interface ContractSnapshotInput
-./migration-tools/contract-snapshot-store: interface ContractSnapshotInput, readonly required property contractDts: string
-./migration-tools/contract-snapshot-store: interface ContractSnapshotInput, readonly required property contractJson: unknown
-./migration-tools/contract-snapshot-store: interface SnapshotContentVerifier
-./migration-tools/contract-snapshot-store: interface SnapshotContentVerifier, required method assertSnapshotContentMatches(contractJson: unknown, storageHash: string, jsonPath: string): void
-./migration-tools/errors: class MigrationToolsError extends CliStructuredError
-./migration-tools/errors: class MigrationToolsError, constructor(code: `MIGRATION.${string}`, summary: string, options: { readonly why: string; readonly fix: string; readonly nextActions?: readonly NextAction[]; readonly meta?: Record<string, unknown>; readonly cause?: unknown; })
-./migration-tools/errors: class MigrationToolsError, readonly required property category: 'MIGRATION'
-./migration-tools/errors: class MigrationToolsError, readonly required property code: `MIGRATION.${string}`
-./migration-tools/errors: class MigrationToolsError, readonly required property fix: string
-./migration-tools/errors: class MigrationToolsError, readonly required property why: string
-./migration-tools/errors: class MigrationToolsError, static required method is(error: unknown): error is MigrationToolsError
-./migration-tools/errors: function errorContractDeserializationFailed(filePath: string, message: string, options?: { readonly cause?: unknown; }): MigrationToolsError
-./migration-tools/errors: function errorContractSnapshotHashMismatch(storageHash: string, actualHash: string, dir: string): MigrationToolsError
-./migration-tools/errors: function errorContractSnapshotMissing(storageHash: string, expectedPath: string): MigrationToolsError
-./migration-tools/errors: function errorDescriptorHeadHashMismatch(args: { readonly extensionId: string; readonly recomputedHash: string; readonly headRefHash: string; }): MigrationToolsError
-./migration-tools/errors: function errorInvalidJson(filePath: string, parseError: string): MigrationToolsError
-./migration-tools/errors: function errorInvalidRefFile(filePath: string, reason: string, policyIssues?: readonly DeclaredDatabasePoliciesIssue[]): MigrationToolsError
-./migration-tools/errors: function errorInvalidRefName(refName: string): MigrationToolsError
-./migration-tools/errors: function errorNoInvariantPath(args: { readonly refName?: string; readonly required: readonly string[]; readonly missing: readonly string[]; readonly structuralPath: readonly NoInvariantPathStructuralEdge[]; readonly extensionSpace?: NoInvariantPathExtensionSpace; }): MigrationToolsError
-./migration-tools/errors: function errorUnknownInvariant(args: { readonly refName?: string; readonly unknown: readonly string[]; readonly declared: readonly string[]; }): MigrationToolsError
-./migration-tools/errors: interface NoInvariantPathExtensionSpace
-./migration-tools/errors: interface NoInvariantPathExtensionSpace, readonly required property fix: string
-./migration-tools/errors: interface NoInvariantPathExtensionSpace, readonly required property nextActions: readonly NextAction[]
-./migration-tools/errors: interface NoInvariantPathExtensionSpace, readonly required property spaceId: string
-./migration-tools/errors: interface NoInvariantPathExtensionSpace, readonly required property why: string
-./migration-tools/errors: interface NoInvariantPathStructuralEdge
-./migration-tools/errors: interface NoInvariantPathStructuralEdge, readonly required property dirName: string
-./migration-tools/errors: interface NoInvariantPathStructuralEdge, readonly required property from: string
-./migration-tools/errors: interface NoInvariantPathStructuralEdge, readonly required property invariants: readonly string[]
-./migration-tools/errors: interface NoInvariantPathStructuralEdge, readonly required property migrationHash: string
-./migration-tools/errors: interface NoInvariantPathStructuralEdge, readonly required property to: string
-./migration-tools/graph: interface MigrationEdge
-./migration-tools/graph: interface MigrationEdge, readonly required property createdAt: string
-./migration-tools/graph: interface MigrationEdge, readonly required property dirName: string
-./migration-tools/graph: interface MigrationEdge, readonly required property from: string
-./migration-tools/graph: interface MigrationEdge, readonly required property invariants: readonly string[]
-./migration-tools/graph: interface MigrationEdge, readonly required property migrationHash: string
-./migration-tools/graph: interface MigrationEdge, readonly required property to: string
-./migration-tools/graph: interface MigrationGraph
-./migration-tools/graph: interface MigrationGraph, readonly required property forwardChain: ReadonlyMap<string, readonly MigrationEdge[]>
-./migration-tools/graph: interface MigrationGraph, readonly required property migrationByHash: ReadonlyMap<string, MigrationEdge>
-./migration-tools/graph: interface MigrationGraph, readonly required property nodes: ReadonlySet<string>
-./migration-tools/graph: interface MigrationGraph, readonly required property reverseChain: ReadonlyMap<string, readonly MigrationEdge[]>
 ./migration-tools/hash: function computeMigrationHash(metadata: Omit<MigrationMetadata, 'migrationHash'> & { readonly migrationHash?: string; readonly formatVersion?: number; }, ops: MigrationOps): string
 ./migration-tools/hash: function verifyMigrationHash(pkg: OnDiskMigrationPackage): VerifyResult
 ./migration-tools/hash: interface VerifyResult
@@ -1112,29 +1024,6 @@
 ./migration-tools/io: interface ReadMigrationsDirResult, readonly required property problems: readonly PackageLoadProblem[]
 ./migration-tools/io: type PackageLoadProblem = { readonly kind: 'hashMismatch'; readonly dirName: string; readonly stored: string; readonly computed: string; } | { readonly kind: 'packageUnloadable'; readonly dirName: string; readonly detail: string; } | { readonly kind: 'providedInvariantsMismatch'; readonly dirName: string; }
 ./migration-tools/ledger-origin: function ledgerOriginFromStored(originCoreHash: null | string): null | string
-./migration-tools/metadata: export type MigrationMetadata from @prisma/orm-framework/components/control
-./migration-tools/metadata: function parseMigrationMetadataDocument(document: unknown, path: string | undefined, bundledIn?: string): Result<MigrationMetadata, string>
-./migration-tools/metadata: function printMigrationMetadataDocument(metadata: MigrationMetadata): MigrationMetadataDocument
-./migration-tools/metadata: type MigrationMetadataDocument = MigrationMetadataDocumentV1
-./migration-tools/migration-graph: function assertHashIsGraphNode(hash: string, graph: MigrationGraph): asserts hash is string
-./migration-tools/migration-graph: function detectCycles(graph: MigrationGraph): readonly string[][]
-./migration-tools/migration-graph: function detectOrphans(graph: MigrationGraph): readonly MigrationEdge[]
-./migration-tools/migration-graph: function findPath(graph: MigrationGraph, fromHash: string, toHash: string): null | readonly MigrationEdge[]
-./migration-tools/migration-graph: function findPathWithDecision(graph: MigrationGraph, fromHash: string, toHash: string, options?: FindPathWithDecisionOptions): FindPathOutcome
-./migration-tools/migration-graph: function findPathWithInvariants(graph: MigrationGraph, fromHash: string, toHash: string, required: ReadonlySet<string>): null | readonly MigrationEdge[]
-./migration-tools/migration-graph: function historyEndsFrom(graph: MigrationGraph, hash: string): readonly string[]
-./migration-tools/migration-graph: function isGraphNode(hash: string, graph: MigrationGraph): boolean
-./migration-tools/migration-graph: function isInSpaceHistory(hash: string, space: { readonly graph: MigrationGraph; readonly headHash: string | undefined; }): boolean
-./migration-tools/migration-graph: function reconstructGraph(packages: readonly OnDiskMigrationPackage[]): MigrationGraph
-./migration-tools/migration-graph: interface PathDecision
-./migration-tools/migration-graph: interface PathDecision, readonly optional property refName?: string
-./migration-tools/migration-graph: interface PathDecision, readonly required property alternativeCount: number
-./migration-tools/migration-graph: interface PathDecision, readonly required property fromHash: string
-./migration-tools/migration-graph: interface PathDecision, readonly required property requiredInvariants: readonly string[]
-./migration-tools/migration-graph: interface PathDecision, readonly required property satisfiedInvariants: readonly string[]
-./migration-tools/migration-graph: interface PathDecision, readonly required property selectedPath: readonly MigrationEdge[]
-./migration-tools/migration-graph: interface PathDecision, readonly required property tieBreakReasons: readonly string[]
-./migration-tools/migration-graph: interface PathDecision, readonly required property toHash: string
 ./migration-tools/migration-ts: function detectScaffoldRuntime(): ScaffoldRuntime
 ./migration-tools/migration-ts: function formatMigrationTs(source: string): Promise<string>
 ./migration-tools/migration-ts: function hasMigrationTs(packageDir: string): Promise<boolean>
@@ -1170,50 +1059,6 @@
 ./migration-tools/package: interface OnDiskMigrationPackage extends MigrationPackage
 ./migration-tools/package: interface OnDiskMigrationPackage, readonly required property dirPath: string
 ./migration-tools/package: type MigrationOps = readonly MigrationPlanOperation[]
-./migration-tools/ref-resolution: const EMPTY_CONTRACT_REF = "@empty"
-./migration-tools/ref-resolution: const LIVE_MARKER_REF = "@db"
-./migration-tools/ref-resolution: const RESERVED_CONTRACT_REFS: readonly string[]
-./migration-tools/ref-resolution: const WORKING_CONTRACT_REF = "@contract"
-./migration-tools/ref-resolution: function findEdgeByDirName(graph: MigrationGraph, dirName: string): MigrationEdge | undefined
-./migration-tools/ref-resolution: function isLiveMarkerRef(input: string | undefined): boolean
-./migration-tools/ref-resolution: function isReservedContractRef(input: string): boolean
-./migration-tools/ref-resolution: function parseContractRef(input: string, ctx: RefResolutionContext): Result<ContractRef, RefResolutionError>
-./migration-tools/ref-resolution: function parseMigrationRef(input: string, ctx: RefResolutionContext): Result<MigrationRef, RefResolutionError>
-./migration-tools/ref-resolution: interface ContractRef
-./migration-tools/ref-resolution: interface ContractRef, readonly required property hash: string
-./migration-tools/ref-resolution: interface ContractRef, readonly required property provenance: ContractRefProvenance
-./migration-tools/ref-resolution: interface MigrationRef
-./migration-tools/ref-resolution: interface MigrationRef, readonly required property dirName: string
-./migration-tools/ref-resolution: interface MigrationRef, readonly required property from: string
-./migration-tools/ref-resolution: interface MigrationRef, readonly required property migrationHash: string
-./migration-tools/ref-resolution: interface MigrationRef, readonly required property provenance: MigrationRefProvenance
-./migration-tools/ref-resolution: interface MigrationRef, readonly required property to: string
-./migration-tools/ref-resolution: interface RefResolutionAmbiguous
-./migration-tools/ref-resolution: interface RefResolutionAmbiguous, readonly required property candidates: readonly string[]
-./migration-tools/ref-resolution: interface RefResolutionAmbiguous, readonly required property grammar: 'contract' | 'migration'
-./migration-tools/ref-resolution: interface RefResolutionAmbiguous, readonly required property input: string
-./migration-tools/ref-resolution: interface RefResolutionAmbiguous, readonly required property kind: 'ambiguous'
-./migration-tools/ref-resolution: interface RefResolutionContext
-./migration-tools/ref-resolution: interface RefResolutionContext, readonly optional property contractHash?: string
-./migration-tools/ref-resolution: interface RefResolutionContext, readonly required property graph: MigrationGraph
-./migration-tools/ref-resolution: interface RefResolutionContext, readonly required property refs: Refs
-./migration-tools/ref-resolution: interface RefResolutionInvalidFormat
-./migration-tools/ref-resolution: interface RefResolutionInvalidFormat, readonly required property input: string
-./migration-tools/ref-resolution: interface RefResolutionInvalidFormat, readonly required property kind: 'invalid-format'
-./migration-tools/ref-resolution: interface RefResolutionInvalidFormat, readonly required property reason: string
-./migration-tools/ref-resolution: interface RefResolutionNotFound
-./migration-tools/ref-resolution: interface RefResolutionNotFound, readonly required property grammar: 'contract' | 'migration'
-./migration-tools/ref-resolution: interface RefResolutionNotFound, readonly required property input: string
-./migration-tools/ref-resolution: interface RefResolutionNotFound, readonly required property kind: 'not-found'
-./migration-tools/ref-resolution: interface RefResolutionWrongGrammar
-./migration-tools/ref-resolution: interface RefResolutionWrongGrammar, readonly required property expectedGrammar: 'contract' | 'migration'
-./migration-tools/ref-resolution: interface RefResolutionWrongGrammar, readonly required property fix: string
-./migration-tools/ref-resolution: interface RefResolutionWrongGrammar, readonly required property input: string
-./migration-tools/ref-resolution: interface RefResolutionWrongGrammar, readonly required property kind: 'wrong-grammar'
-./migration-tools/ref-resolution: interface RefResolutionWrongGrammar, readonly required property message: string
-./migration-tools/ref-resolution: type ContractRefProvenance = { readonly kind: 'hash'; readonly input: string; } | { readonly kind: 'migration-from'; readonly dirName: string; } | { readonly kind: 'migration-to'; readonly dirName: string; } | { readonly kind: 'ref'; readonly refName: string; } | { readonly kind: 'reserved-contract'; } | { readonly kind: 'reserved-db'; } | { readonly kind: 'reserved-empty'; }
-./migration-tools/ref-resolution: type MigrationRefProvenance = { readonly kind: 'dir-name'; readonly dirName: string; } | { readonly kind: 'hash'; readonly input: string; }
-./migration-tools/ref-resolution: type RefResolutionError = RefResolutionAmbiguous | RefResolutionInvalidFormat | RefResolutionNotFound | RefResolutionWrongGrammar
 ./migration-tools/refs: const HEAD_REF_NAME = "head"
 ./migration-tools/refs: function advanceRef(refsDir: string, name: string, hash: string): Promise<RefEntry>
 ./migration-tools/refs: function deleteRef(refsDir: string, name: string): Promise<void>

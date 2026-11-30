@@ -46,15 +46,15 @@ export interface ShellPackageMapping {
   readonly published?: boolean;
   /**
    * The subpaths of this package the shell publishes, without the `./`
-   * prefix; `'.'` names the package's root export. Omitted publishes every
-   * subpath the package exports plus the package-level aggregate name.
+   * prefix. Omitted publishes every subpath the package exports plus the
+   * package-level aggregate name.
    *
-   * When listed, exactly these ship and no aggregate is synthesized. The CLI
-   * package uses this to pin its published surface explicitly: the root
-   * (`@prisma/orm-toolchain/cli`, where the unified `prisma` shell imports
-   * the `orm` command family from) plus the handful of stable subpaths —
-   * anything the package adds for workspace-internal use stays unpublished
-   * unless listed here.
+   * When listed, exactly these ship. `'.'` names the package's root export,
+   * or, for a package without one, the aggregate synthesized from every
+   * subpath it exports, listed or not. A subpath left off stays importable by
+   * the other packages of this shell, which bundle it, but has no published
+   * path. `projects/reduce-exported-apis/audit.md` gives the reason for each
+   * path a GA package keeps.
    */
   readonly subpaths?: readonly string[];
 }
@@ -236,6 +236,22 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/0-foundation/contract',
           name: '@internal/contract',
           entry: 'contract',
+          subpaths: [
+            '.',
+            'apply-specifier-default-control-policy',
+            'contract-validation-error',
+            'default-namespace',
+            'enum-accessor',
+            'format-version',
+            'hashing',
+            'hashing-utils',
+            'is-plain-record',
+            'stored-format',
+            'types',
+            'validate-domain',
+            'validate-once',
+            'validate-storage',
+          ],
         },
         {
           dir: 'packages/1-framework/0-foundation/utils',
@@ -269,6 +285,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/2-authoring/psl-parser',
           name: '@internal/psl-parser',
           entry: 'psl-parser',
+          subpaths: ['.', 'format', 'interpret', 'syntax'],
         },
         {
           dir: 'packages/1-framework/2-authoring/psl-printer',
@@ -303,15 +320,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           // `@prisma/orm-toolchain/cli` — is the published CLI surface. The
           // commander-era `./cli/commands/*` factories are gone, and the
           // workspace-local standalone bin is not published.
-          subpaths: [
-            '.',
-            'migration-cli',
-            'control-api',
-            'control-api/testing',
-            'config-types',
-            'init-contribution',
-            'init-output',
-          ],
+          subpaths: ['.', 'migration-cli', 'control-api', 'config-types', 'init-contribution'],
         },
         {
           dir: 'packages/1-framework/3-tooling/cli-telemetry',
@@ -327,6 +336,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/3-tooling/emitter',
           name: '@internal/emitter',
           entry: 'emitter',
+          subpaths: ['.', 'domain-type-generation'],
         },
         // Bundled, not published. Editors reach the language server by
         // spawning the CLI's `lsp` command and talking to it over stdio,
@@ -343,6 +353,19 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/1-framework/3-tooling/migration',
           name: '@internal/migration-tools',
           entry: 'migration-tools',
+          subpaths: [
+            '.',
+            'aggregate',
+            'hash',
+            'invariants',
+            'io',
+            'ledger-origin',
+            'migration',
+            'migration-ts',
+            'package',
+            'refs',
+            'spaces',
+          ],
         },
         {
           dir: 'packages/1-framework/3-tooling/vite-plugin-contract-emit',
@@ -362,6 +385,27 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/1-core/contract',
           name: '@internal/sql-contract',
           entry: 'contract',
+          subpaths: [
+            '.',
+            'capability-messages',
+            'check-expressions',
+            'codec-json-type',
+            'contract-view',
+            'data-type',
+            'data-type-support',
+            'entity-handle-lowering-hook',
+            'entity-kinds',
+            'foreign-key-materialization',
+            'generated-id-column-aliases',
+            'index-naming',
+            'index-types',
+            'normal-form',
+            'referential-action-sql',
+            'resolve-storage-table',
+            'sql-expression',
+            'types',
+            'value-set-derivation-hook',
+          ],
         },
         {
           dir: 'packages/2-sql-family/1-core/errors',
@@ -388,29 +432,38 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-sql-family/2-authoring/contract-psl',
           name: '@internal/sql-contract-psl',
           entry: 'contract-psl',
-          subpaths: [
-            '.',
-            'attribute-specs',
-            'default-table-name',
-            'diagnostics',
-            'map-names',
-            'provider',
-          ],
+          subpaths: ['.', 'map-names', 'provider'],
         },
         {
           dir: 'packages/2-sql-family/2-authoring/contract-ts',
           name: '@internal/sql-contract-ts',
           entry: 'contract-ts',
         },
+        // Bundled, not published: the family's control descriptor is the one
+        // importer, and it lives in this shell.
         {
           dir: 'packages/2-sql-family/3-tooling/emitter',
           name: '@internal/sql-contract-emitter',
           entry: 'contract-emitter',
+          published: false,
         },
         {
           dir: 'packages/2-sql-family/4-lanes/relational-core',
           name: '@internal/sql-relational-core',
           entry: 'relational-core',
+          subpaths: [
+            '.',
+            'aggregate-descriptor-registry',
+            'ast',
+            'codec-descriptor-registry',
+            'collection-methods',
+            'contract-free',
+            'expression',
+            'index-reference',
+            'plan',
+            'query-lane-context',
+            'types',
+          ],
         },
         {
           dir: 'packages/2-sql-family/4-lanes/sql-builder',
@@ -525,11 +578,34 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/3-targets/postgres/1-target',
           name: '@internal/target-postgres',
           entry: 'target',
+          subpaths: [
+            '.',
+            'codec-descriptor',
+            'codec-ids',
+            'codec-types',
+            'codecs',
+            'control',
+            'data-types',
+            'full-text',
+            'full-text-index-authoring',
+            'migration',
+            'operation-types',
+            'pack',
+            'planner-target-details',
+            'prisma7-binding',
+            'rls-canonicalize',
+            'runtime',
+            'server-version',
+            'server-version-range',
+            'sql-utils',
+            'types',
+          ],
         },
         {
           dir: 'packages/3-targets/postgres/2-adapter',
           name: '@internal/adapter-postgres',
           entry: 'adapter',
+          subpaths: ['.', 'adapter', 'column-types', 'control', 'runtime'],
         },
         {
           dir: 'packages/3-targets/postgres/3-driver',

@@ -82,6 +82,8 @@ describe('publicShells', () => {
             (subpath) => subpath.replace(/^\.\//, ''),
           ),
         );
+        // A package with no root export publishes its synthesized aggregate as '.'.
+        if (pkg.entry !== '') exported.add('.');
         return (pkg.subpaths ?? [])
           .filter((subpath) => !exported.has(subpath))
           .map((subpath) => `${pkg.name}: ${subpath}`);
@@ -122,9 +124,6 @@ describe('publicShells', () => {
       [
         './contract-prisma7/provider',
         './contract-psl',
-        './contract-psl/attribute-specs',
-        './contract-psl/default-table-name',
-        './contract-psl/diagnostics',
         './contract-psl/map-names',
         './contract-psl/provider',
       ],
@@ -328,6 +327,77 @@ describe('publicShells', () => {
         'vite-plugin-contract-emit',
       ],
     });
+  });
+
+  // Nothing outside its own package imports these paths, so the platform packages stop publishing them;
+  // projects/reduce-exported-apis/audit.md lists who imported each one.
+  it('publishes from no GA platform package a path the audit removes', () => {
+    const removed: Record<string, readonly string[]> = {
+      '@prisma/orm-framework': ['contract/resolve-domain-model', 'psl-parser/tokenizer'],
+      '@prisma/orm-family-sql': [
+        'contract-emitter',
+        'contract-psl/attribute-specs',
+        'contract-psl/default-table-name',
+        'contract-psl/diagnostics',
+        'contract/authored-check-naming',
+        'contract/factories',
+        'contract/index-type-validation',
+        'contract/validators',
+        'relational-core/functions',
+        'relational-core/middleware',
+      ],
+      '@prisma/orm-target-postgres': [
+        'adapter/capabilities',
+        'adapter/sql-renderer',
+        'adapter/types',
+        'target/aggregates',
+        'target/contract-free',
+        'target/data-transform',
+        'target/ddl',
+        'target/default-normalizer',
+        'target/diff-database-schema',
+        'target/errors',
+        'target/issue-planner',
+        'target/marker-lock',
+        'target/native-type-normalizer',
+        'target/op-factory-call',
+        'target/planner',
+        'target/planner-ddl-builders',
+        'target/planner-identity-values',
+        'target/planner-produced-postgres-migration',
+        'target/planner-schema-lookup',
+        'target/planner-sql-checks',
+        'target/render-ops',
+        'target/render-typescript',
+        'target/schema-ir-annotations',
+      ],
+      '@prisma/orm-toolchain': [
+        'cli/control-api/testing',
+        'cli/init-output',
+        'emitter/type-expression-safety',
+        'migration-tools/constants',
+        'migration-tools/contract-snapshot-store',
+        'migration-tools/errors',
+        'migration-tools/graph',
+        'migration-tools/metadata',
+        'migration-tools/migration-graph',
+        'migration-tools/ref-resolution',
+      ],
+    };
+    const stillPublished = [...publicShells].flatMap(([name, shell]) => {
+      const paths = removed[name] ?? [];
+      const manifest: unknown = JSON.parse(
+        readFileSync(join(repoRoot, shell.dir, 'package.json'), 'utf8'),
+      );
+      const exported = Object.keys(
+        (manifest as { exports?: Record<string, unknown> }).exports ?? {},
+      );
+      return paths
+        .filter((path) => exported.includes(`./${path}`))
+        .map((path) => `${name}/${path}`);
+    });
+
+    expect(stillPublished).toEqual([]);
   });
 
   it('gives exactly the facades the re-exports that make one', () => {

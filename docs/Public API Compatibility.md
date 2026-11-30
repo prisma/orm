@@ -8,6 +8,7 @@ CI checks every pull request for changes that would break code written against t
 | --- | --- | --- |
 | [`api.txt` is out of date](#apitxt-is-out-of-date) | `Lint` (`pnpm api:check`) | Each published package's committed `api.txt` matches the build |
 | [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input, a type parameter or pending |
+| [A published name says "internal"](#a-published-name-says-internal) | `Lint` (`pnpm api:internal-names`) | No published import path, exported name or member of an exported declaration contains "internal" |
 | [The description does not name a change](#the-description-does-not-name-a-change) | `API changes named` | A pull request that changes an `api.txt` names each changed export in its description, with a reason |
 | [A break against the last release](#a-break-against-the-last-release) | `API compatibility` (`pnpm api:compat`) | Code written against the last release still compiles against the build |
 | [The last release's example apps fail](#the-last-releases-example-apps-fail) | `API compatibility` (`pnpm api:compat:examples`) | The example apps, as they were at the last release, compile against the build |
@@ -160,7 +161,7 @@ export type Ea_Options<T> = Options<T>;                // an alias that passes i
 
 Keep the `typeof` annotation on a constant. Without it, TypeScript writes out the value's type for an object or a primitive, and the check can no longer see that the two names are one thing. An `interface Ea_Options extends Options {}` is not recognised either.
 
-A level on a member, such as a method named `preview_run` on a class, is not read: the member is checked like its class. Its break is permitted, so record it as `allowed`.
+A level on a member, such as a method named `preview_run` on a class, is not read: the member is checked like its class. Its break is permitted, so record it as `allowed`. The same holds for a member keyed by a symbol whose name carries a level, such as `SqlRuntimeBase`'s `[ea_preparedStatementQuery]`, and for a GA type whose signature names an Early Access type, such as `ConnectionProvider` naming `Ea_TransactionStartTarget`: a change to the Early Access part is recorded as `allowed`.
 
 ## Sets of values
 
@@ -192,6 +193,12 @@ Limits of the object sentinel:
 - `pending` is allowed only for a set in the framework domain (`packages/1-framework`) while we agree whether this work may change it. It carries the status we recommend in `recommended`.
 - `pending` fails once the root `package.json` version is not a prerelease, so release 8.0, which is published as `8.0.1`, cannot be cut with one.
 - The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
+
+## A published name says "internal"
+
+To a user, "internal" says "not for you", but every published name is promised until the next major version like any other. So `pnpm api:internal-names` fails on an import path, an exported name or a member of an exported declaration whose name contains the word. It reads each package's `package.json` and committed `api.txt`.
+
+Give the export a name that says what it is, such as `InvariantError` for the error a broken invariant throws, or stop publishing it. Before release 8.0 a rename is a break you record, as below.
 
 ## Recording a break you mean
 

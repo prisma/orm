@@ -3171,7 +3171,7 @@
 ./runtime: function createMongoExecutionContext<TContract extends MongoContract = MongoContract, TTargetId extends string = 'mongo'>(options: { readonly contract: TContract; readonly stack: MongoExecutionStack<TTargetId>; }): MongoExecutionContext<TContract>
 ./runtime: function createMongoExecutionStack<TTargetId extends string = 'mongo'>(options: MongoExecutionStackOptions<TTargetId> & { readonly driver: MongoExecutionStackWithDriver<TTargetId>['driver']; }): MongoExecutionStackWithDriver<TTargetId>
 ./runtime: function createMongoExecutionStack<TTargetId extends string = 'mongo'>(options: MongoExecutionStackOptions<TTargetId>): MongoExecutionStack<TTargetId>
-./runtime: function createMongoParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(draft: MongoLoweredDraft): MongoParamRefMutatorInternal<TCodecMap>
+./runtime: function createMongoParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(draft: MongoLoweredDraft): MongoRuntimeParamRefMutator<TCodecMap>
 ./runtime: function createMongoRuntime(options: MongoRuntimeOptions): MongoRuntime
 ./runtime: function enumMemberCodecFor(codecs: MongoCodecLookup): EnumMemberCodecFor
 ./runtime: function flattenMongoParamRefs(draft: MongoLoweredDraft): Generator<MongoParamRef>
@@ -3209,8 +3209,6 @@
 ./runtime: interface MongoParamRefMutator, required method replaceValue<TCodecId extends keyof TCodecMap & string>(ref: MongoParamRefHandle<TCodecId>, newValue: TCodecMap[TCodecId]): void
 ./runtime: interface MongoParamRefMutator, required method replaceValues(updates: Iterable<{ readonly ref: MongoParamRefHandle<(keyof TCodecMap & string) | undefined>; readonly newValue: unknown; }>): void
 ./runtime: interface MongoParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends ParamRefMutator
-./runtime: interface MongoParamRefMutatorInternal, required method currentDraft(): MongoLoweredDraft
-./runtime: interface MongoParamRefMutatorInternal<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends MongoParamRefMutator<TCodecMap>
 ./runtime: interface MongoPreparedExecution, required method execute(target: MongoQueryExecutor, params: Params, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
 ./runtime: interface MongoPreparedExecution<Params, Row> extends MongoPreparedStatement<Params, Row>
 ./runtime: interface MongoPreparedStatement, readonly optional property _params?: Params
@@ -3235,6 +3233,8 @@
 ./runtime: interface MongoRuntimeOptions, readonly required property adapter: MongoAdapter
 ./runtime: interface MongoRuntimeOptions, readonly required property context: MongoExecutionContext
 ./runtime: interface MongoRuntimeOptions, readonly required property driver: MongoDriver<unknown>
+./runtime: interface MongoRuntimeParamRefMutator, required method currentDraft(): MongoLoweredDraft
+./runtime: interface MongoRuntimeParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends MongoParamRefMutator<TCodecMap>
 ./runtime: interface MongoRuntimeTargetDescriptor<TTargetId extends string = 'mongo', TTargetInstance extends RuntimeTargetInstance<'mongo', TTargetId> = RuntimeTargetInstance<'mongo', TTargetId>> extends RuntimeTargetDescriptor<'mongo', TTargetId, TTargetInstance>, MongoStaticContributions
 ./runtime: interface MongoStaticContributions extends Pick<MutationDefaultGeneratorContributor, 'mutationDefaultGenerators'>
 ./runtime: type MongoDeclaration<CT = MongoCodecTypesBase> = Readonly<Record<string, MongoParamSpec<CT>>>

@@ -121,6 +121,7 @@
 (not exported) const FragmentFactsType: unique symbol
 (not exported) const JoinOuterScope: unique symbol
 (not exported) const SQL_EXPRESSION_MARKER: unique symbol
+(not exported) const SubqueryMarker: unique symbol
 (not exported) const UniqueFilter: unique symbol
 (not exported) const affectedCountResult: unique symbol
 (not exported) const aggregateOperationsUnavailable: unique symbol
@@ -131,13 +132,11 @@
 (not exported) const sqlFamilyPackBase: { readonly kind: "family"; readonly id: "sql"; readonly familyId: "sql"; readonly version: "0.0.1"; readonly dataTypes: readonly DataType[]; readonly authoring: { readonly type: { readonly Raw: { readonly kind: "typeConstructor"; readonly documentation: "A column of a type no other column type covers, written exactly as the database catalog prints it, such as Raw(sql`tsvector`). Its values are typed unknown, and its default is a sql expression."; readonly args: readonly [{ readonly kind: "value"; readonly dataType: "sql/expression"; readonly name: "sql"; }]; readonly output: { readonly codecId: "sql/raw@1"; readonly typeParams: { readonly sql: { readonly kind: "arg"; readonly index: 0; }; }; }; }; readonly sql: { readonly UuidString: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 36 characters, the column a UUID is stored in as text."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 36; }; }; }; }; readonly Ulid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 26 characters, the column a ULID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 26; }; }; }; }; readonly Nanoid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 21 characters, the column a nanoid of the default size is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 21; }; }; }; }; readonly Cuid2: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 24 characters, the column a CUID2 is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 24; }; }; }; }; readonly Ksuid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 27 characters, the column a KSUID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 27; }; }; }; }; }; }; readonly dataTypes: Readonly<Record<string, DataTypeAuthoringEntry>>; readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof sqlFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: { readonly model: { readonly map: (_ctx: AttributeSpecContext) => AttributeSpec<{ name: string; }, ModelAttributeCtx>; readonly id: (_ctx: AttributeSpecContext) => AttributeSpec<{ fields: string[]; readonly map?: string; }, ModelAttributeCtx>; readonly unique: (_ctx: AttributeSpecContext) => AttributeSpec<{ fields: string[]; readonly map?: string; }, ModelAttributeCtx>; readonly index: (ctx: AttributeSpecContext) => AttributeSpec<{ fields?: string[]; readonly expression?: ParsedTypedValue; readonly where?: ParsedTypedValue; readonly unique?: boolean; readonly name?: string; readonly map?: string; readonly type?: string; readonly options?: Record<string, string>; }, ModelAttributeCtx>; readonly check: (ctx: AttributeSpecContext) => AttributeSpec<{ readonly expression: ParsedTypedValue; readonly name?: string; readonly map?: string; }, ModelAttributeCtx>; readonly control: (_ctx: AttributeSpecContext) => AttributeSpec<{ policy: "external" | "managed" | "observed" | "tolerated"; }, ModelAttributeCtx>; readonly discriminator: (_ctx: AttributeSpecContext) => AttributeSpec<{ field: string; }, ModelAttributeCtx>; readonly base: (_ctx: AttributeSpecContext) => AttributeSpec<{ base: ResolvedEntityReference<ModelSymbol>; value: ParsedWrittenScalar; }, ModelAttributeCtx>; }; readonly field: { readonly map: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ name: string; }, FieldAttributeCtx>; readonly id: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ readonly map?: string; }, FieldAttributeCtx>; readonly unique: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ readonly map?: string; }, FieldAttributeCtx>; readonly relation: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ name?: string; readonly fields?: string[]; readonly references?: string[]; readonly map?: string; readonly onDelete?: "Cascade" | "NoAction" | "Restrict" | "SetDefault" | "SetNull"; readonly onUpdate?: "Cascade" | "NoAction" | "Restrict" | "SetDefault" | "SetNull"; readonly index?: boolean | string; }, FieldAttributeCtx>; readonly default: (ctx: FieldAttributeSpecContext) => AttributeSpec<{ value: DefaultFunctionCall | EnumMemberDefault | EnumMemberListDefault | ParsedNullLiteral | ParsedWrittenList<ParsedNullLiteral | ParsedWrittenScalar> | ParsedWrittenScalar; }, AttributeCtx>; readonly onCreate: (ctx: FieldAttributeSpecContext) => AttributeSpec<{ value: TypedFuncCall; }, AttributeCtx>; readonly onUpdate: (ctx: FieldAttributeSpecContext) => AttributeSpec<{ value: TypedFuncCall; }, AttributeCtx>; }; }; }; readonly generatorFunctions: readonly [{ readonly name: "now"; readonly signature: { readonly documentation: "Writes the current time, as the column's codec represents it."; }; readonly bindings: readonly []; }, { readonly name: "uuid"; readonly bindings: readonly GeneratorFunctionBinding[]; }, { readonly name: "cuid"; readonly bindings: readonly GeneratorFunctionBinding[]; }, { readonly name: "ulid"; readonly signature: { readonly documentation: "Generates a ULID when a value is not supplied."; }; readonly bindings: readonly GeneratorFunctionBinding[]; }, { readonly name: "nanoid"; readonly bindings: readonly GeneratorFunctionBinding[]; }, { readonly name: "ksuid"; readonly signature: { readonly documentation: "Generates a KSUID when a value is not supplied."; }; readonly bindings: readonly GeneratorFunctionBinding[]; }]; readonly controlMutationDefaults: { readonly defaultFunctionRegistry: Map<any, any>; readonly generatorDescriptors: readonly MutationDefaultGeneratorDescriptor[]; }; }
 (not exported) function belongsTo<ToModel extends string, const FromField extends readonly string[] | string, const ToField extends readonly string[] | string>(toModel: ToModel, options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean; }): RelationBuilder<BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>'>>
 (not exported) function belongsTo<Token extends AnyNamedModelToken, const FromField extends readonly string[] | string, const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>>(toModel: LazyNamedModelToken<Token> | Token, options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean; }): RelationBuilder<BelongsToRelation<RelationModelName_2<Token>, FromField, ToField, undefined, RelationSpaceId<Token>>>
-(not exported) function checkModelSpec(ctx: AttributeSpecContext): AttributeSpec<{ readonly expression: ParsedTypedValue; readonly name?: string; readonly map?: string; }, ModelAttributeCtx>
 (not exported) function createConstraintsDsl<IndexTypes extends IndexTypeMap_2 = Record<never, never>>(): { ref: <ModelName extends string, FieldName extends string>(modelName: ModelName, fieldName: FieldName) => TargetFieldRef<ModelName, FieldName>; id: { <FieldName extends string, const Name extends string | undefined = undefined>(field: ColumnRef<FieldName>, options?: NamedConstraintSpec<Name>): IdConstraint<readonly [FieldName], Name>; <FieldNames extends readonly string[], const Name extends string | undefined = undefined>(fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string>; }, options?: NamedConstraintSpec<Name>): IdConstraint<FieldNames, Name>; }; unique: { <FieldName extends string, const Name extends string | undefined = undefined>(field: ColumnRef<FieldName>, options?: ConstraintOptions<Name>): UniqueConstraint_2<readonly [FieldName], Name>; <FieldNames extends readonly string[], const Name extends string | undefined = undefined>(fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string>; }, options?: ConstraintOptions<Name>): UniqueConstraint_2<FieldNames, Name>; }; index: { <FieldNames extends readonly string[], const Name extends string | undefined = undefined, const Map extends string | undefined = undefined, const Type extends (keyof IndexTypes & string) | undefined = undefined, const Where extends SqlExpression | undefined = undefined, const Unique extends boolean | undefined = undefined>(fields: { readonly [K in keyof FieldNames]: ColumnRef<FieldNames[K] & string>; }, options?: IndexInput_2<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>): IndexConstraint<FieldNames, NoInfer<Name>, IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>>; <const Name extends string | undefined = undefined, const Map extends string | undefined = undefined, const Type extends (keyof IndexTypes & string) | undefined = undefined, const Where extends SqlExpression | undefined = undefined, const Unique extends boolean | undefined = undefined>(options: ExpressionIndexInput<Name, IndexTypes> & IndexSpecCapture<Map, Type, Where, Unique, IndexTypes>): IndexConstraint<never, NoInfer<Name>, IndexSpecFrom<NoInfer<Map>, NoInfer<Type>, NoInfer<Where>, NoInfer<Unique>, IndexTypes>>; }; foreignKey: { <SourceFieldName extends string, TargetModelName extends string, TargetFieldName extends string, const Name extends string | undefined = undefined, const Index extends boolean | string | undefined = undefined>(field: ColumnRef<SourceFieldName>, target: TargetFieldRef<TargetModelName, TargetFieldName>, options?: ForeignKeyOptions_2<Name> & { readonly index?: Index; }): ForeignKeyConstraint_2<readonly [SourceFieldName], TargetModelName, readonly [TargetFieldName], Name, Index>; <SourceFieldNames extends readonly string[], TargetModelName extends string, TargetFieldNames extends readonly string[], const Name extends string | undefined = undefined, const Index extends boolean | string | undefined = undefined>(fields: { readonly [K in keyof SourceFieldNames]: ColumnRef<SourceFieldNames[K] & string>; }, target: { readonly [K in keyof TargetFieldNames]: TargetFieldRef<TargetModelName, TargetFieldNames[K] & string>; }, options?: ForeignKeyOptions_2<Name> & { readonly index?: Index; }): ForeignKeyConstraint_2<SourceFieldNames, TargetModelName, TargetFieldNames, Name, Index>; }; }
 (not exported) function hasMany<ToModel extends string, const ByField extends readonly string[] | string>(toModel: ToModel, options: { readonly by: ByField; }): RelationBuilder<HasManyRelation<ToModel, ByField>>
 (not exported) function hasMany<Token extends AnyNamedModelToken, const ByField extends RelationFieldSelection<RelationModelFieldNames<Token>>>(toModel: LazyNamedModelToken<Token> | Token, options: { readonly by: ByField; }): RelationBuilder<HasManyRelation<RelationModelName_2<Token>, ByField>>
 (not exported) function hasOne<ToModel extends string, const ByField extends readonly string[] | string>(toModel: ToModel, options: { readonly by: ByField; }): RelationBuilder<HasOneRelation<ToModel, ByField>>
 (not exported) function hasOne<Token extends AnyNamedModelToken, const ByField extends RelationFieldSelection<RelationModelFieldNames<Token>>>(toModel: LazyNamedModelToken<Token> | Token, options: { readonly by: ByField; }): RelationBuilder<HasOneRelation<RelationModelName_2<Token>, ByField>>
-(not exported) function indexModelSpec(ctx: AttributeSpecContext): AttributeSpec<{ fields?: string[]; readonly expression?: ParsedTypedValue; readonly where?: ParsedTypedValue; readonly unique?: boolean; readonly name?: string; readonly map?: string; readonly type?: string; readonly options?: Record<string, string>; }, ModelAttributeCtx>
 (not exported) function manyToMany<ToModel extends string, ThroughModel extends string, const FromField extends readonly string[] | string, const ToField extends readonly string[] | string>(toModel: ToModel, options: { readonly through: ThroughModel; readonly from: FromField; readonly to: ToField; }): RelationBuilder<ManyToManyRelation<ToModel, ThroughModel, FromField, ToField>>
 (not exported) function manyToMany<ToToken extends AnyNamedModelToken, ThroughToken extends AnyNamedModelToken, const FromField extends RelationFieldSelection<RelationModelFieldNames<ThroughToken>>, const ToField extends RelationFieldSelection<RelationModelFieldNames<ThroughToken>>>(toModel: LazyNamedModelToken<ToToken> | ToToken, options: { readonly through: LazyNamedModelToken<ThroughToken> | ThroughToken; readonly from: FromField; readonly to: ToField; }): RelationBuilder<ManyToManyRelation<RelationModelName_2<ToToken>, RelationModelName_2<ThroughToken>, FromField, ToField>>
 (not exported) function sqlFamilyEnumSpec(): MapBlockSpec<Record<string, (WrittenScalar | boolean | number | string)[] | WrittenScalar | boolean | number | string | undefined>>
@@ -193,9 +192,18 @@
 (not exported) interface DecodeContext, readonly required property columnRefs: ReadonlyMap<string, ColumnRef_2>
 (not exported) interface DecodeContext, readonly required property includeAliases: ReadonlySet<string>
 (not exported) interface DecodeContext, readonly required property manyAliases: ReadonlySet<string>
+(not exported) interface DefaultFunctionCall
+(not exported) interface DefaultFunctionCall, readonly required property call: TypedFuncCall
+(not exported) interface DefaultFunctionCall, readonly required property kind: 'default-function'
 (not exported) interface DraftPlan
 (not exported) interface DraftPlan, readonly required property ast: AnyQueryAst
 (not exported) interface DraftPlan, readonly required property meta: PlanMeta
+(not exported) interface EnumMemberDefault
+(not exported) interface EnumMemberDefault, readonly required property kind: 'member'
+(not exported) interface EnumMemberDefault, readonly required property name: string
+(not exported) interface EnumMemberListDefault
+(not exported) interface EnumMemberListDefault, readonly required property elements: readonly (EnumMemberDefault | ParsedNullLiteral)[]
+(not exported) interface EnumMemberListDefault, readonly required property kind: 'member-list'
 (not exported) interface FieldRename
 (not exported) interface FieldRename, readonly required property from: FieldCoordinate
 (not exported) interface FieldRename, readonly required property statement: ResolvedFieldRenameStatement | undefined
@@ -269,6 +277,9 @@
 (not exported) interface ParamMetadata
 (not exported) interface ParamMetadata, readonly required property codec: CodecRef | undefined
 (not exported) interface ParamMetadata, readonly required property name: string | undefined
+(not exported) interface ParsedNullLiteral
+(not exported) interface ParsedNullLiteral, readonly required property kind: 'null'
+(not exported) interface ParsedNullLiteral, readonly required property span: PslSpan
 (not exported) interface Prisma7DatabaseExtensions
 (not exported) interface Prisma7DatabaseExtensions, readonly required property entityKind: string
 (not exported) interface Prisma7DatabaseExtensions, readonly required property packs: Readonly<Record<string, Prisma7ExtensionPack>>
@@ -447,6 +458,7 @@
 (not exported) type BuiltStorageTableColumns<Definition, ModelName extends ModelNames<Definition>> = { readonly [FieldName in keyof BuiltModelColumnMappings<Definition, ModelName> & string as BuiltModelColumnMappings<Definition, ModelName>[FieldName]['column']]: ModelStorageColumn<Definition, ModelName, FieldName>; }
 (not exported) type BuiltStorageTables<Definition, Ns extends string> = { readonly [ModelName in ModelsInNamespace<Definition, Ns> as BuiltModelTableName<Definition, ModelName>]: { readonly columns: BuiltStorageTableColumns<Definition, ModelName>; readonly uniques: ReadonlyArray<BuiltUnique<Definition, ModelName>>; readonly indexes: ReadonlyArray<BuiltIndex<Definition, ModelName>>; readonly foreignKeys: ReadonlyArray<{ readonly source: { readonly namespaceId: NamespaceId; readonly tableName: string; readonly columns: readonly string[]; }; readonly target: { readonly namespaceId: NamespaceId; readonly spaceId?: string; readonly tableName: string; readonly columns: readonly string[]; }; readonly name?: string; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; readonly index?: ForeignKeyIndex; }>; } & (ModelIdFieldNames<Definition, ModelName> extends readonly string[] ? { readonly primaryKey: { readonly columns: FieldNamesToColumnNames<Definition, ModelName, ModelIdFieldNames<Definition, ModelName>>; readonly name?: ModelIdName<Definition, ModelName>; }; } : Record<never, never>); }
 (not exported) type BuiltUnique<Definition, ModelName extends ModelNames<Definition>> = AttributeUnique<Definition, ModelName> | InlineUnique<Definition, ModelName>
+(not exported) type BuiltinFunctions<CT extends Record<string, { readonly input: unknown; }>> = { eq: <CodecId extends string, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, boolean, Input> | null, b: ComparisonOperand<CodecId, boolean, Input> | null) => Expression<BooleanCodecType>; ne: <CodecId extends string, N extends boolean, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, N, Input> | null, b: ComparisonOperand<CodecId, N, Input> | null) => Expression<BooleanCodecType>; gt: Comparison<CT>; gte: Comparison<CT>; lt: Comparison<CT>; lte: Comparison<CT>; and: (...ands: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; or: (...ors: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; exists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; notExists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; in: MembershipTest<CT>; notIn: MembershipTest<CT>; readonly raw: RawSqlTag; }
 (not exported) type ByCodecRows<Operation> = Operation extends { readonly byCodec: infer Rows; } ? Rows : never
 (not exported) type CapabilitiesBase = Record<string, Record<string, boolean>>
 (not exported) type CapabilitiesNotProvided<Capabilities, DatabaseCapabilities, AdapterCapabilities, DriverCapabilities, RetiredCapabilities = undefined> = IsAny<Capabilities> extends true ? never : Exclude<EnabledFlagNames<Capabilities>, EnabledFlagNames<AdapterCapabilities> | EnabledFlagNames<DriverCapabilities> | FlagNames<DatabaseCapabilities> | FlagNames<RetiredCapabilities>>
@@ -518,7 +530,6 @@
 (not exported) type DeclaredFieldsFragmentModelAccessor<TContract extends Contract<SqlStorage>, Fields extends Readonly<Record<string, AnyDeclaredField>>> = { readonly [K in keyof Fields]: Fields[K]['codecId'] extends keyof ExtractCodecTypes<TContract> & string ? DeclaredMultiplicity<Fields[K]> extends { readonly elementNullable: infer ElementNullable extends boolean; } ? CodecListField<TContract, Fields[K]['codecId'], Fields[K]['nullable'], ElementNullable> : CodecField<TContract, Fields[K]['codecId'], Fields[K]['nullable']> : never; }
 (not exported) type DeclaredIndexConstraints<Definition, ModelName extends ModelNames<Definition>> = ModelSql<Definition, ModelName> extends { readonly indexes?: infer Indexes extends readonly unknown[]; } ? Indexes : readonly []
 (not exported) type DeclaredMultiplicity<Field> = Field extends { readonly many?: false | undefined; } ? false : Field extends { readonly many?: infer Many; } ? MultiplicityOf<Exclude<Many, undefined>> : false
-(not exported) type DefaultArgValue = DefaultFunctionCall | EnumMemberDefault | EnumMemberListDefault | ParsedNullLiteral | ParsedWrittenList<ParsedNullLiteral | ParsedWrittenScalar> | ParsedWrittenScalar
 (not exported) type DefaultArgumentOf<State> = (State extends { readonly nullable: true; } ? null : never) | ([EnumHandleOf<State>] extends [never] ? ColumnDefault | DefaultLiteralOf<State> | SqlExpression : IsList<State> extends true ? readonly (EnumHandleOf<State>['values'][number] | NullElementOf<State>)[] : EnumHandleOf<State>['values'][number])
 (not exported) type DefaultForeignKeyIndex<Definition> = Definition extends { readonly foreignKeyDefaults?: infer Defaults; } ? [Present<Defaults>] extends [never] ? true : Present<Defaults> extends { readonly index: false; } ? false : true : true
 (not exported) type DefaultInputOf<State> = State extends { readonly descriptor?: infer Descriptor; } ? NonNullable<Descriptor> extends CarriesCodecInput<infer Input> ? Input : unknown : unknown
@@ -636,6 +647,7 @@
 (not exported) type FlagOfEach<Flags, Flag> = Flags extends unknown ? Flag extends keyof Flags ? Flags[Flag] : never : never
 (not exported) type ForeignKeyConstraint_2<SourceFieldNames extends readonly string[] = readonly string[], TargetModelName extends string = string, TargetFieldNames extends readonly string[] = readonly string[], Name extends string | undefined = string | undefined, Index extends boolean | string | undefined = boolean | string | undefined> = { readonly kind: 'fk'; readonly fields: SourceFieldNames; readonly targetModel: TargetModelName; readonly targetFields: TargetFieldNames; readonly targetSource?: TargetFieldRefSource; readonly targetSpaceId?: string; readonly targetNamespaceId?: string; readonly targetTableName?: string; readonly name?: Name; readonly onDelete?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly onUpdate?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly constraint?: boolean; readonly index?: Index; }
 (not exported) type ForeignKeyOptions_2<Name extends string | undefined = string | undefined> = ConstraintOptions<Name> & { readonly onDelete?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly onUpdate?: 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'; readonly constraint?: boolean; readonly index?: boolean | string; }
+(not exported) type FunctionsContext = { readonly codecTypes: CodecTypesBase; readonly queryOperationTypes: QueryOperationTypesBase; }
 (not exported) type GeneratedPhaseKeys<FieldState> = (FieldGeneratesIn<FieldState, 'onCreate'> extends true ? { readonly onCreate: ExecutionMutationDefaultValue; } : unknown) & (FieldGeneratesIn<FieldState, 'onUpdate'> extends true ? { readonly onUpdate: ExecutionMutationDefaultValue; } : unknown)
 (not exported) type GroupByFieldName<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = keyof DefaultModelRow<TContract, ModelName, NsId> & string
 (not exported) type GroupedAggregateRow<TContract extends Contract<SqlStorage>, ModelName extends string, GroupFields extends readonly GroupByFieldName<TContract, ModelName, NsId>[], NsId extends string, Spec extends AggregateSpec> = SimplifyDeep<Pick<DefaultModelRow<TContract, ModelName, NsId>, GroupFields[number]> & AggregateResult<Spec>>
@@ -1174,7 +1186,6 @@
 ./builder: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
 ./builder: type Subquery<RowType extends Record<string, ScopeField>> = { [SubqueryMarker]: RowType; buildAst(): SelectAst; getRowFields(): Record<string, ScopeField>; }
 ./builder: type WhereFilter<C extends TableProxyContract, NsId extends keyof C['storage']['namespaces'] & string, Name extends TableNamesInNamespace<C, NsId>> = ExpressionBuilder<TableScope_2<C, NsId, Name>, ContractToQC<C, NsId, Name>>
-./contract-emitter: const sqlEmission: { readonly id: "sql"; readonly generateStorageType: (contract: Contract, storageHashTypeName: string) => string; readonly generateModelStorageType: (_modelName: string, model: ContractModelBase) => string; readonly resolveStorageValueSet: (_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract) => undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; readonly getStorageTypeExports: (contract: Contract, codecLookup?: CodecLookup) => string | undefined; readonly getFamilyImports: (typesModule: string) => ReadonlyArray<ImportRequirement>; readonly getFamilyTypeAliases: (options?: GenerateContractTypesOptions) => string; readonly getTypeMapsExpression: () => string; readonly getContractWrapper: (contractBaseName: string, typeMapsName: string) => string; }
 ./contract-prisma7/provider: function prisma7Contract(schemaPath: string, options: Prisma7ContractOptions): ContractConfig
 ./contract-prisma7/provider: interface Prisma7ColumnType
 ./contract-prisma7/provider: interface Prisma7ColumnType, readonly optional property typeParams?: Readonly<Record<string, unknown>> | undefined
@@ -1212,24 +1223,6 @@
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property args: readonly unknown[]
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property constructorPath: readonly string[]
 ./contract-prisma7/provider: type Prisma7LiteralDefaultForm = /** A string holding JSON text, parsed. */ { readonly kind: 'json'; } | { readonly kind: 'tag'; readonly tag: string; readonly body: (text: string) => string | undefined; readonly finerThanColumn?: (text: string) => Prisma7FinerThanColumn | undefined; }
-./contract-psl/attribute-specs: const sqlAttributeSpecs: { readonly model: { readonly map: (_ctx: AttributeSpecContext) => AttributeSpec<{ name: string; }, ModelAttributeCtx>; readonly id: (_ctx: AttributeSpecContext) => AttributeSpec<{ fields: string[]; readonly map?: string; }, ModelAttributeCtx>; readonly unique: (_ctx: AttributeSpecContext) => AttributeSpec<{ fields: string[]; readonly map?: string; }, ModelAttributeCtx>; readonly index: typeof indexModelSpec; readonly check: typeof checkModelSpec; readonly control: (_ctx: AttributeSpecContext) => AttributeSpec<{ policy: "external" | "managed" | "observed" | "tolerated"; }, ModelAttributeCtx>; readonly discriminator: (_ctx: AttributeSpecContext) => AttributeSpec<{ field: string; }, ModelAttributeCtx>; readonly base: (_ctx: AttributeSpecContext) => AttributeSpec<{ base: ResolvedEntityReference<ModelSymbol>; value: ParsedWrittenScalar; }, ModelAttributeCtx>; }; readonly field: { readonly map: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ name: string; }, FieldAttributeCtx>; readonly id: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ readonly map?: string; }, FieldAttributeCtx>; readonly unique: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ readonly map?: string; }, FieldAttributeCtx>; readonly relation: (_ctx: FieldAttributeSpecContext) => AttributeSpec<{ name?: string; readonly fields?: string[]; readonly references?: string[]; readonly map?: string; readonly onDelete?: "Cascade" | "NoAction" | "Restrict" | "SetDefault" | "SetNull"; readonly onUpdate?: "Cascade" | "NoAction" | "Restrict" | "SetDefault" | "SetNull"; readonly index?: boolean | string; }, FieldAttributeCtx>; readonly default: (ctx: FieldAttributeSpecContext) => AttributeSpec<{ value: DefaultArgValue; }, AttributeCtx>; readonly onCreate: (ctx: FieldAttributeSpecContext) => AttributeSpec<{ value: TypedFuncCall; }, AttributeCtx>; readonly onUpdate: (ctx: FieldAttributeSpecContext) => AttributeSpec<{ value: TypedFuncCall; }, AttributeCtx>; }; }
-./contract-psl/attribute-specs: function defaultFunctionCall(name: string, entry: ControlMutationDefaultEntry, dataTypes: DataTypeSupport): ArgType<TypedFuncCall, AttributeCtx>
-./contract-psl/attribute-specs: function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUnsupportedAttribute
-./contract-psl/attribute-specs: interface DefaultFunctionCall
-./contract-psl/attribute-specs: interface DefaultFunctionCall, readonly required property call: TypedFuncCall
-./contract-psl/attribute-specs: interface DefaultFunctionCall, readonly required property kind: 'default-function'
-./contract-psl/attribute-specs: interface EnumMemberDefault
-./contract-psl/attribute-specs: interface EnumMemberDefault, readonly required property kind: 'member'
-./contract-psl/attribute-specs: interface EnumMemberDefault, readonly required property name: string
-./contract-psl/attribute-specs: interface EnumMemberListDefault
-./contract-psl/attribute-specs: interface EnumMemberListDefault, readonly required property elements: readonly (EnumMemberDefault | ParsedNullLiteral)[]
-./contract-psl/attribute-specs: interface EnumMemberListDefault, readonly required property kind: 'member-list'
-./contract-psl/attribute-specs: interface ParsedNullLiteral
-./contract-psl/attribute-specs: interface ParsedNullLiteral, readonly required property kind: 'null'
-./contract-psl/attribute-specs: interface ParsedNullLiteral, readonly required property span: PslSpan
-./contract-psl/attribute-specs: type DefaultFunctionSignature = ((dataTypes: DataTypeSupport) => FuncCallSig) | FuncCallSig
-./contract-psl/default-table-name: function defaultTableName(modelName: string): string
-./contract-psl/diagnostics: function describeUnresolvedSqlType(contributions: AssembledAuthoringContributions): DescribeUnresolvedType
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
 ./contract-psl/provider: function isSourceGivenNoCapabilities(source: object): boolean
@@ -1746,8 +1739,6 @@
 ./contract-ts: type SqlNamespaceFactory = (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts: type TargetFieldRef<ModelName extends string = string, FieldName extends string = string, TSpaceId extends string = string> = { readonly kind: 'targetFieldRef'; readonly source: TargetFieldRefSource; readonly modelName: ModelName; readonly fieldName: FieldName; readonly spaceId?: TSpaceId extends '<self>' ? never : TSpaceId; readonly namespaceId?: string; readonly tableName?: string; readonly columnName?: string; }
 ./contract-ts: type TypeScriptContractFromPathOptions = (ConfigTarget & TypeScriptContractSpecifierOptions) | (ConfigTarget & { readonly defaultControlPolicy?: never; readonly createNamespace?: never; })
-./contract/authored-check-naming: function lowerAuthoredCheck(tableName: string, authored: AuthoredCheckInput, warnings?: AuthoringWarningSink): CheckConstraintInput
-./contract/authored-check-naming: type AuthoredCheckInput = { readonly expression: string; readonly map: string | undefined; readonly name: string | undefined; }
 ./contract/capability-messages: function capabilityKeysText(capabilities: readonly string[]): string
 ./contract/capability-messages: function capabilityUnavailableMessage(feature: string, capabilities: readonly string[], reason?: string): string
 ./contract/check-expressions: function discriminatorValueSet(baseModelName: string, discriminatorField: string, variantValues: readonly string[]): { readonly name: string; readonly values: readonly string[]; }
@@ -1882,13 +1873,6 @@
 ./contract/entity-kinds: const valueObjectEntityKind: EntityKindDescriptor<StorageValueObjectInput, StorageValueObject>
 ./contract/entity-kinds: const valueSetEntityKind: EntityKindDescriptor<StorageValueSetInput, StorageValueSet>
 ./contract/entity-kinds: function composeSqlEntityKinds(packKinds?: readonly AnyEntityKindDescriptor[]): ReadonlyMap<string, AnyEntityKindDescriptor>
-./contract/factories: function col(dataType: string, codecId: string, nullable?: boolean, opts?: ColumnMultiplicityOptions): StorageColumn
-./contract/factories: function fk(srcTableName: string, srcColumns: readonly string[], targetTableName: string, targetColumns: readonly string[], opts?: ForeignKeyOptions & { namespaceId?: string; }): ForeignKey
-./contract/factories: function index(name: string, columns: readonly string[], opts?: { readonly prefix?: string; readonly unique?: boolean; readonly type?: string; readonly options?: Record<string, unknown>; }): Index
-./contract/factories: function model(tableName: string, fields: Record<string, SqlModelFieldStorage>, relations?: Record<string, unknown>, namespaceId?: string): { storage: SqlModelStorage; fields: Record<string, { readonly nullable: boolean; readonly type: ScalarFieldType; readonly many: false; }>; relations: Record<string, unknown>; }
-./contract/factories: function pk(...columns: readonly string[]): PrimaryKey
-./contract/factories: function table(columns: Record<string, StorageColumn | StorageColumnInput>, opts?: { pk?: PrimaryKey; uniques?: readonly UniqueConstraint[]; indexes?: readonly Index[]; fks?: readonly ForeignKey[]; }): StorageTable
-./contract/factories: function unique(...columns: readonly string[]): UniqueConstraint
 ./contract/foreign-key-materialization: const FOREIGN_KEY_INDEX_UNRESOLVED = "foreign-key-index-unresolved"
 ./contract/foreign-key-materialization: function declaredBackingObjectName(columns: readonly string[], table: { readonly indexes: readonly IndexInput[]; readonly uniques: readonly UniqueConstraintInput[]; readonly primaryKey: PrimaryKeyInput | undefined; }): string | undefined
 ./contract/foreign-key-materialization: function declaredIndexesServeForeignKey(columns: readonly string[], table: { readonly indexes: readonly IndexInput[]; readonly uniques: readonly UniqueConstraintInput[]; readonly primaryKey: PrimaryKeyInput | undefined; }): boolean
@@ -1921,8 +1905,6 @@
 ./contract/index-naming: function lowerAuthoredIndex(tableName: string, authored: AuthoredIndexInput, warnings?: AuthoringWarningSink, indexTypes?: Pick<IndexTypeRegistry, 'get'>): IndexInput
 ./contract/index-naming: type AuthoredIndexInput = AuthoredIndexElements & AuthoredIndexMethod & { readonly where: string | undefined; readonly unique: boolean | undefined; readonly map: string | undefined; readonly name: string | undefined; }
 ./contract/index-naming: type AuthoredIndexMethod = { readonly type: string; readonly options: Record<string, unknown> | undefined; } | { readonly type: undefined; readonly options: undefined; }
-./contract/index-type-validation: function validateIndexTypes(contract: Contract<SqlStorage>, indexTypeRegistry: IndexTypeRegistry, codecTraits: CodecTraitsLookup): void
-./contract/index-type-validation: type CodecTraitsLookup = (codecId: string) => readonly string[] | undefined
 ./contract/index-types: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract/index-types: function createIndexTypeRegistry(): IndexTypeRegistry
 ./contract/index-types: function defineIndexTypes(): IndexTypeBuilder<Record<never, never>>
@@ -2184,37 +2166,6 @@
 ./contract/types: type StorageTypeInstanceInput = Omit<StorageTypeInstance, 'kind' | 'typeParams'> & { readonly typeParams?: Record<string, unknown>; }
 ./contract/types: type TypeMaps<TCodecTypes extends Record<string, { output: unknown; }> = Record<string, never>, TQueryOperationTypes extends Record<string, unknown> = Record<string, never>, TFieldOutputTypes extends NamespacedFieldTypeMap = Record<string, never>, TFieldInputTypes extends NamespacedFieldTypeMap = Record<string, never>, TStorageColumnTypes extends NamespacedStorageColumnTypeMap = Record<string, never>, TStorageColumnInputTypes extends NamespacedStorageColumnTypeMap = Record<string, never>, TAggregateTypes extends AggregateTypesBase = Record<string, never>> = { readonly codecTypes: TCodecTypes; readonly queryOperationTypes: TQueryOperationTypes; readonly fieldOutputTypes: TFieldOutputTypes; readonly fieldInputTypes: TFieldInputTypes; readonly storageColumnTypes: TStorageColumnTypes; readonly storageColumnInputTypes: TStorageColumnInputTypes; readonly aggregateTypes: TAggregateTypes; }
 ./contract/types: type TypeMapsPhantomKey = '__@internal/sql-contract/typeMaps@__'
-./contract/validators: const CheckConstraintSchema: ObjectType<{ name: string; expression: string; prefix?: string; }, {}>
-./contract/validators: const ColumnDefaultFunctionSchema: ObjectType<ColumnDefaultFunction, {}>
-./contract/validators: const ColumnDefaultLiteralSchema: ObjectType<ColumnDefaultLiteral, {}>
-./contract/validators: const ColumnDefaultSchema: ObjectType<ColumnDefaultFunction | ColumnDefaultLiteral, {}>
-./contract/validators: const ContractEnumSchema: ObjectType<{ codecId: string; members: readonly { name: string; value: Record<string, unknown> | boolean | null | number | string | unknown[]; }[]; }, {}>
-./contract/validators: const ForeignKeyReferenceSchema: ObjectType<{ namespaceId: string; tableName: string; columns: readonly string[]; spaceId?: string; }, {}>
-./contract/validators: const ForeignKeySchema: ObjectType<ForeignKeyInput, {}>
-./contract/validators: const ForeignKeySourceSchema: ObjectType<{ namespaceId: string; tableName: string; columns: readonly string[]; }, {}>
-./contract/validators: const IndexSchema: ObjectType<{ name: string; unique: boolean; prefix?: string; columns?: readonly string[]; expression?: string; where?: string; type?: string; options?: Record<string, unknown>; }, {}>
-./contract/validators: const ReferentialActionSchema: StringType<ReferentialAction, {}>
-./contract/validators: const StorageTableSchema: ObjectType<{ columns: { [x: string]: { dataType: string; codecId: string; nullable: boolean; many?: false | { elementNullable: boolean; }; typeParams?: Record<string, unknown>; default?: ColumnDefaultFunction | ColumnDefaultLiteral; control?: "external" | "managed" | "observed" | "tolerated"; valueSet?: { plane: "storage"; namespaceId: string; entityKind: "valueSet"; entityName: string; spaceId?: string; }; }; }; uniques: readonly UniqueConstraintInput[]; indexes: readonly { name: string; unique: boolean; prefix?: string; columns?: readonly string[]; expression?: string; where?: string; type?: string; options?: Record<string, unknown>; }[]; foreignKeys: readonly ForeignKeyInput[]; primaryKey?: PrimaryKeyInput; control?: "external" | "managed" | "observed" | "tolerated"; checks?: readonly { name: string; expression: string; prefix?: string; }[]; }, {}>
-./contract/validators: const StorageValueSetSchema: ObjectType<{ kind: "valueSet"; values: readonly (Record<string, unknown> | boolean | null | number | string | unknown[])[]; }, {}>
-./contract/validators: function checkSqlDefaultText(text: string): string | undefined
-./contract/validators: function createNamespaceEntrySchema(kinds: ReadonlyMap<string, AnyEntityKindDescriptor>): Type<unknown>
-./contract/validators: function createSqlContractSchema(kinds: ReadonlyMap<string, AnyEntityKindDescriptor>): Type<unknown>
-./contract/validators: function createSqlStorageSchema(kinds: ReadonlyMap<string, AnyEntityKindDescriptor>): Type<unknown>
-./contract/validators: function reservedSqlDefaultText(text: string): 'autoincrement' | 'now' | undefined
-./contract/validators: function resolveSqlToOneRelationStorage(contract: Contract<SqlStorage>, modelStorage: SqlModelStorage, relation: ContractToOneRelation): SqlToOneRelationStorage
-./contract/validators: function validateExecutionDefaultsTargetMappedColumns(contract: Contract<SqlStorage>): void
-./contract/validators: function validateModel(value: unknown): unknown
-./contract/validators: function validateModelStorageReferences(contract: Contract<SqlStorage>): void
-./contract/validators: function validateRelationJoinFields(contract: Contract<SqlStorage>): void
-./contract/validators: function validateSqlContractFully<T extends Contract<SqlStorage>>(value: unknown, options?: ValidateSqlContractFullyOptions): T
-./contract/validators: function validateSqlStorageConsistency(contract: Contract<SqlStorage>): void
-./contract/validators: function validateStorage(value: unknown): void
-./contract/validators: function validateStorageSemantics(storage: SqlStorage): string[]
-./contract/validators: function valueObjectStorageTypeMissingMessage(columnPath: string): string
-./contract/validators: interface ValidateSqlContractFullyOptions
-./contract/validators: interface ValidateSqlContractFullyOptions, readonly optional property contractSchema?: Type<unknown>
-./contract/validators: interface ValidateSqlContractFullyOptions, readonly optional property dataTypes?: Pick<DataTypeLookup, 'get'>
-./contract/validators: type SqlToOneRelationStorage = { readonly ownsForeignKey: boolean; readonly columns: readonly { readonly name: string; readonly nullable: boolean; }[]; }
 ./contract/value-set-derivation-hook: function deriveValueSetFromEntity(output: unknown, entity: unknown): StorageValueSetInput | undefined
 ./contract/value-set-derivation-hook: function providesValueSetDerivation(output: unknown): output is SqlValueSetDerivingEntityTypeOutput
 ./contract/value-set-derivation-hook: interface SqlValueSetDerivingEntityTypeOutput
@@ -5335,13 +5286,6 @@
 ./relational-core/expression: type ScopeField = { codecId: string; nullable: boolean; many?: boolean; codec?: CodecRef; input?: unknown; }
 ./relational-core/expression: type StorageColumnScopeField<Column extends { readonly codecId: string; readonly nullable: boolean; }, Input = never> = { codecId: Column['codecId']; nullable: Column['nullable']; } & (Column extends { many: true; } ? { many: true; } : Record<never, never>) & ([Input] extends [never] ? Record<never, never> : { input?: Input; })
 ./relational-core/expression: type TraitExpression<Traits extends readonly string[], Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecExpression<CodecIdsWithTrait<CT, Traits>, Nullable, CT>
-./relational-core/functions: export type const SubqueryMarker: unique symbol
-./relational-core/functions: function createFunctions<QC extends FunctionsContext>(operations: Readonly<Record<string, SqlOperationEntry>>, rawCodecInferer: RawCodecInferer): Functions<QC>
-./relational-core/functions: type BooleanCodecType = { codecId: 'pg/bool@1'; nullable: boolean; }
-./relational-core/functions: type BuiltinFunctions<CT extends Record<string, { readonly input: unknown; }>> = { eq: <CodecId extends string, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, boolean, Input> | null, b: ComparisonOperand<CodecId, boolean, Input> | null) => Expression<BooleanCodecType>; ne: <CodecId extends string, N extends boolean, Input = CodecInput_2<CodecId, CT>>(a: ComparisonOperand<CodecId, N, Input> | null, b: ComparisonOperand<CodecId, N, Input> | null) => Expression<BooleanCodecType>; gt: Comparison<CT>; gte: Comparison<CT>; lt: Comparison<CT>; lte: Comparison<CT>; and: (...ands: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; or: (...ors: CodecExpression<'pg/bool@1', boolean, CT>[]) => Expression<BooleanCodecType>; exists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; notExists: (subquery: Subquery<Record<string, ScopeField>>) => Expression<BooleanCodecType>; in: MembershipTest<CT>; notIn: MembershipTest<CT>; readonly raw: RawSqlTag; }
-./relational-core/functions: type Functions<QC extends FunctionsContext> = BuiltinFunctions<QC['codecTypes']> & DeriveExtFunctions<QC['queryOperationTypes']>
-./relational-core/functions: type FunctionsContext = { readonly codecTypes: CodecTypesBase; readonly queryOperationTypes: QueryOperationTypesBase; }
-./relational-core/functions: type Subquery<RowType extends Record<string, ScopeField>> = { [SubqueryMarker]: RowType; buildAst(): SelectAst; getRowFields(): Record<string, ScopeField>; }
 ./relational-core/index-reference: function createIndexReferences(input: IndexReferencesInput): Readonly<Record<string, IndexReference>>
 ./relational-core/index-reference: function uniqueIndexNamesOfType(indexes: ReadonlyArray<NamedIndex>, type: string): readonly string[]
 ./relational-core/index-reference: interface IndexReference, readonly required property columns: Columns
@@ -5355,21 +5299,6 @@
 ./relational-core/index-reference: interface IndexReferencesInput, readonly required property tableName: string
 ./relational-core/index-reference: type TableIndexReferences<Table> = Table extends { readonly indexes: readonly (infer I)[]; readonly columns: infer Columns; } ? { readonly [Key in AuthoredIndexName<I> as true extends IsUnion_3<IndexesNamed<I, Key>> ? never : Key]: IndexReference<IndexColumnExpressions<Columns, IndexesNamed<I, Key>>, IndexTypeOf<IndexesNamed<I, Key>>, IndexOptionsOf<IndexesNamed<I, Key>>>; } : never
 ./relational-core/index-reference: type UniqueIndexNamesOfType<I, Type extends string> = { [Key in AuthoredIndexName<Extract<I, { readonly type: Type; }>>]: true extends IsUnion_3<IndexesNamed<I, Key>> ? never : Key; }[AuthoredIndexName<Extract<I, { readonly type: Type; }>>]
-./relational-core/middleware: function createSqlParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(plan: SqlExecutionPlan): SqlParamRefMutatorInternal<TCodecMap>
-./relational-core/middleware: interface ParamRefEntry, readonly required property codecId: TCodecId
-./relational-core/middleware: interface ParamRefEntry, readonly required property ref: ParamRefHandle<TCodecId>
-./relational-core/middleware: interface ParamRefEntry, readonly required property value: unknown
-./relational-core/middleware: interface ParamRefEntry<TCodecId extends string | undefined = string | undefined>
-./relational-core/middleware: interface ParamRefHandle, readonly required property [paramRefHandleBrand]: TCodecId
-./relational-core/middleware: interface ParamRefHandle<TCodecId extends string | undefined = string | undefined>
-./relational-core/middleware: interface SqlParamRefMutator, required method entries(): IterableIterator<ParamRefEntryUnion<TCodecMap>>
-./relational-core/middleware: interface SqlParamRefMutator, required method replaceValue(ref: ParamRefHandle<undefined>, newValue: unknown): void
-./relational-core/middleware: interface SqlParamRefMutator, required method replaceValue<TCodecId extends keyof TCodecMap & string>(ref: ParamRefHandle<TCodecId>, newValue: TCodecMap[TCodecId]): void
-./relational-core/middleware: interface SqlParamRefMutator, required method replaceValues(updates: Iterable<{ readonly ref: ParamRefHandle<(keyof TCodecMap & string) | undefined>; readonly newValue: unknown; }>): void
-./relational-core/middleware: interface SqlParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends ParamRefMutator
-./relational-core/middleware: interface SqlParamRefMutatorInternal, required method currentParams(): readonly unknown[]
-./relational-core/middleware: interface SqlParamRefMutatorInternal<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends SqlParamRefMutator<TCodecMap>
-./relational-core/middleware: type ParamRefEntryUnion<TCodecMap extends Record<string, unknown>> = ParamRefEntry<undefined> | { [K in keyof TCodecMap & string]: ParamRefEntry<K>; }[keyof TCodecMap & string]
 ./relational-core/plan: function planFromAst<Row = unknown>(ast: AnyQueryAst, contract: Contract<SqlStorage>, laneId?: string): SqlQueryPlan<Row>
 ./relational-core/plan: interface Preparable, readonly required property plan: SqlQueryPlan<DbRow>
 ./relational-core/plan: interface Preparable, required method consume(rows: AsyncIterableResult<DbRow>): Result
@@ -6012,7 +5941,7 @@
 ./relational-core: function compact<T extends Record<string, unknown>>(o: T): T
 ./relational-core: function createRawSql(adapter: RawCodecInferer): RawSqlTag
 ./relational-core: function createRawSql(adapter: RawCodecInferer, planContext: RawPlanContext): RawSqlStatementTag
-./relational-core: function createSqlParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(plan: SqlExecutionPlan): SqlParamRefMutatorInternal<TCodecMap>
+./relational-core: function createSqlParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(plan: SqlExecutionPlan): SqlRuntimeParamRefMutator<TCodecMap>
 ./relational-core: function encodeListLiteralDefault(codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>, codecRef: CodecRef, elements: readonly JsonValue[], where: LiteralDefaultColumn): Promise<readonly EncodedLiteralDefault[] | undefined>
 ./relational-core: function encodeLiteralDefault(codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>, codecRef: CodecRef, value: ColumnDefaultLiteralInputValue, where: LiteralDefaultColumn): Promise<EncodedLiteralDefault | undefined>
 ./relational-core: function frozenCodecRef(codec: CodecRef): CodecRef
@@ -6239,8 +6168,6 @@
 ./relational-core: interface SqlParamRefMutator, required method replaceValue<TCodecId extends keyof TCodecMap & string>(ref: ParamRefHandle<TCodecId>, newValue: TCodecMap[TCodecId]): void
 ./relational-core: interface SqlParamRefMutator, required method replaceValues(updates: Iterable<{ readonly ref: ParamRefHandle<(keyof TCodecMap & string) | undefined>; readonly newValue: unknown; }>): void
 ./relational-core: interface SqlParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends ParamRefMutator
-./relational-core: interface SqlParamRefMutatorInternal, required method currentParams(): readonly unknown[]
-./relational-core: interface SqlParamRefMutatorInternal<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends SqlParamRefMutator<TCodecMap>
 ./relational-core: interface SqlQueryPlan, readonly required property ast: AnyQueryAst
 ./relational-core: interface SqlQueryPlan, readonly required property params: readonly unknown[]
 ./relational-core: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
@@ -6248,6 +6175,8 @@
 ./relational-core: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
 ./relational-core: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
+./relational-core: interface SqlRuntimeParamRefMutator, required method currentParams(): readonly unknown[]
+./relational-core: interface SqlRuntimeParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends SqlParamRefMutator<TCodecMap>
 ./relational-core: interface SqlStatementStats
 ./relational-core: interface SqlStatementStats, readonly optional property insertId?: string
 ./relational-core: interface SqlStatementStats, readonly required property affectedRows: number
@@ -6346,7 +6275,7 @@
 ./relational-core: type WhereArg = AnyExpression | ToWhereExpr
 ./relational-core: type WindowFn = 'dense_rank' | 'rank' | 'row_number'
 ./runtime: abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends RuntimeCore<SqlQueryPlan, SqlExecutionPlan, SqlMiddleware> implements Runtime
-./runtime: class PreparedExecutionImpl, constructor(internals: PreparedStatementInternals)
+./runtime: class PreparedExecutionImpl, constructor(internals: LoweredPreparedStatement)
 ./runtime: class PreparedExecutionImpl, readonly required property ast: AnyQueryAst
 ./runtime: class PreparedExecutionImpl, readonly required property decodeContext: DecodeContext
 ./runtime: class PreparedExecutionImpl, readonly required property meta: PlanMeta
@@ -6354,8 +6283,8 @@
 ./runtime: class PreparedExecutionImpl, readonly required property slots: readonly LoweredParam[]
 ./runtime: class PreparedExecutionImpl, readonly required property sql: string
 ./runtime: class PreparedExecutionImpl, required method execute(target: RuntimeScope, params: Params, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
-./runtime: class PreparedExecutionImpl<Params> implements PreparedExecution<Params>, PreparedStatementInternals
-./runtime: class PreparedStatementImpl, constructor(internals: PreparedStatementInternals)
+./runtime: class PreparedExecutionImpl<Params> implements PreparedExecution<Params>, LoweredPreparedStatement
+./runtime: class PreparedStatementImpl, constructor(internals: LoweredPreparedStatement)
 ./runtime: class PreparedStatementImpl, readonly required property ast: AnyQueryAst
 ./runtime: class PreparedStatementImpl, readonly required property decodeContext: DecodeContext
 ./runtime: class PreparedStatementImpl, readonly required property meta: PlanMeta
@@ -6363,7 +6292,7 @@
 ./runtime: class PreparedStatementImpl, readonly required property slots: readonly LoweredParam[]
 ./runtime: class PreparedStatementImpl, readonly required property sql: string
 ./runtime: class PreparedStatementImpl, required method query(target: RuntimeScope, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
-./runtime: class PreparedStatementImpl<Params, Row> implements PreparedStatement<Params, Row>, PreparedStatementInternals
+./runtime: class PreparedStatementImpl<Params, Row> implements PreparedStatement<Params, Row>, LoweredPreparedStatement
 ./runtime: class SqlRuntimeBase, constructor(options: RuntimeOptions<TContract>)
 ./runtime: class SqlRuntimeBase, protected required method acquireRawConnection(options?: Pick<ActivityExecuteOptions, 'activityParent'>): Promise<SqlConnection>
 ./runtime: class SqlRuntimeBase, protected required method beginTransactionOn(connection: SqlConnection, owner: Ea_TransactionStartTarget, parent: ActivityParent | undefined, options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>
@@ -6490,6 +6419,13 @@
 ./runtime: interface LintsOptions
 ./runtime: interface LintsOptions, readonly optional property fallbackWhenAstMissing?: 'raw' | 'skip'
 ./runtime: interface LintsOptions, readonly optional property severities?: { readonly selectStar?: 'error' | 'warn'; readonly noLimit?: 'error' | 'warn'; readonly deleteWithoutWhere?: 'error' | 'warn'; readonly updateWithoutWhere?: 'error' | 'warn'; readonly readOnlyMutation?: 'error' | 'warn'; }
+./runtime: interface LoweredPreparedStatement
+./runtime: interface LoweredPreparedStatement, readonly required property ast: AnyQueryAst
+./runtime: interface LoweredPreparedStatement, readonly required property decodeContext: DecodeContext
+./runtime: interface LoweredPreparedStatement, readonly required property meta: PlanMeta
+./runtime: interface LoweredPreparedStatement, readonly required property paramMetadata: readonly ParamMetadata[]
+./runtime: interface LoweredPreparedStatement, readonly required property slots: readonly LoweredParam[]
+./runtime: interface LoweredPreparedStatement, readonly required property sql: string
 ./runtime: interface MarkerReader
 ./runtime: interface MarkerReader, required method readMarker(queryable: SqlQueryable): Promise<MarkerReadResult>
 ./runtime: interface PreparedExecution, readonly optional property _params?: Params
@@ -6507,13 +6443,6 @@
 ./runtime: interface PreparedStatement, readonly required property sql: string
 ./runtime: interface PreparedStatement, required method query(target: RuntimeScope, params: Params, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface PreparedStatement<Params, Row>
-./runtime: interface PreparedStatementInternals
-./runtime: interface PreparedStatementInternals, readonly required property ast: AnyQueryAst
-./runtime: interface PreparedStatementInternals, readonly required property decodeContext: DecodeContext
-./runtime: interface PreparedStatementInternals, readonly required property meta: PlanMeta
-./runtime: interface PreparedStatementInternals, readonly required property paramMetadata: readonly ParamMetadata[]
-./runtime: interface PreparedStatementInternals, readonly required property slots: readonly LoweredParam[]
-./runtime: interface PreparedStatementInternals, readonly required property sql: string
 ./runtime: interface RenderedSql
 ./runtime: interface RenderedSql, readonly required property params: readonly unknown[]
 ./runtime: interface RenderedSql, readonly required property sql: string
