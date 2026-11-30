@@ -966,8 +966,8 @@ export function lowerTypeGenerators(input: {
       code: 'PSL_GENERATOR_NOT_APPLICABLE',
       message: unresolvedGeneratorMessage(
         resolution,
-        `${label}: ${call.fn}() does not apply to codec "${input.columnDescriptor.codecId}".`,
         label,
+        `${label}: ${call.fn}() does not apply to codec "${input.columnDescriptor.codecId}".`,
       ),
       ...diagnosticSource(input.sources, node.syntax).at(call.span),
     });
@@ -1043,8 +1043,8 @@ export function lowerEnumDefault(input: {
 /** The message for a generator call that does not resolve: the generator's own reason when it refuses the field, else `notApplicable`. */
 function unresolvedGeneratorMessage(
   resolution: Extract<GeneratorFunctionResolution, { readonly ok: false }>,
-  notApplicable: string,
   label: string,
+  notApplicable: string,
 ): string {
   switch (resolution.reason) {
     case 'refused':

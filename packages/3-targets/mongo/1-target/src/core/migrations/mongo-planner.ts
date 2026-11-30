@@ -93,15 +93,6 @@ type MongoPlanCallsResult =
     }
   | { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[] };
 
-interface PlanCallsOptions {
-  readonly contract: unknown;
-  readonly schema: unknown;
-  readonly policy: MigrationOperationPolicy;
-  readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
-  /** The contract the planner reads as the starting state, or `null` when it has none. */
-  readonly fromContract: Contract | null;
-}
-
 /**
  * Each collection drop of the plan, with every model whose documents it loses. When such a model
  * keeps its name and the plan brings its new collection into existence, its question says why the
@@ -198,7 +189,7 @@ function renamesOf(
 
 /** The calls the planner plans, as this target's own calls. */
 function planMongoCalls(
-  options: PlanCallsOptions & {
+  options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
     readonly statementCalls?: StatementCalls;
   },
@@ -276,7 +267,14 @@ function planMongoCalls(
 }
 
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {
-  planCalls(options: PlanCallsOptions): PlanCallsResult {
+  planCalls(options: {
+    readonly contract: unknown;
+    readonly schema: unknown;
+    readonly policy: MigrationOperationPolicy;
+    readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
+    /** The contract the planner reads as the starting state, or `null` when it has none. */
+    readonly fromContract: Contract | null;
+  }): PlanCallsResult {
     return planMongoCalls(options);
   }
 

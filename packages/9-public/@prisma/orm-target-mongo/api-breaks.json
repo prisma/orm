@@ -149,7 +149,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15203159fdf53fba",
+    "fingerprint": "37c5d74d260f4d5e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
@@ -158,7 +158,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15203159fdf53fba",
+    "fingerprint": "37c5d74d260f4d5e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
@@ -671,7 +671,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15203159fdf53fba",
+    "fingerprint": "37c5d74d260f4d5e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {
@@ -680,7 +680,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "15203159fdf53fba",
+    "fingerprint": "37c5d74d260f4d5e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it, in place of `capabilities`. It uses ColumnDefault, ContractFieldType, MigrationDataLossKind, MigrationOperationClass, MigrationSubject, ResolvedMigrationStatement, ResolvedRenameStatement, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. This package no longer publishes its own OpFactoryCall union: its calls implement the framework's OpFactoryCall interface, whose factoryName is any string, and planCalls(), renderOps(), renderCallsToTypeScript() and PlannerProducedMongoMigration take and return that interface, as the MySQL and SQLite targets do, so a later 8.x release may add a migration factory; code that needs a call's own properties narrows with instanceof its exported class. planCalls() no longer takes statementCalls, which only the planner itself passed."
   },
   {

@@ -75,12 +75,6 @@
 (not exported) interface MongoTargetDatabaseInput
 (not exported) interface MongoTargetDatabaseInput, readonly optional property entries?: Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollectionInput>>; readonly valueSet?: Readonly<Record<string, MongoValueSetInput>>; }
 (not exported) interface MongoTargetDatabaseInput, readonly required property id: string
-(not exported) interface PlanCallsOptions
-(not exported) interface PlanCallsOptions, readonly required property contract: unknown
-(not exported) interface PlanCallsOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
-(not exported) interface PlanCallsOptions, readonly required property fromContract: Contract | null
-(not exported) interface PlanCallsOptions, readonly required property policy: MigrationOperationPolicy
-(not exported) interface PlanCallsOptions, readonly required property schema: unknown
 (not exported) interface RemoveStoredValueOptions extends StoredValueOptions
 (not exported) interface RemoveStoredValueOptions, readonly optional property enumValue?: Extract<MongoFieldRewriteMeta, { kind: 'removeStoredValue'; }>['enumValue']
 (not exported) interface RemoveStoredValueOptions, readonly optional property required?: boolean
@@ -242,7 +236,7 @@
 ./target/control: class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
 ./target/control: class MongoMigrationPlanner, required method emptyMigration(context: MigrationScaffoldContext): MigrationPlanWithAuthoringSurface
 ./target/control: class MongoMigrationPlanner, required method plan(options: MongoPlanOptions): MigrationPlannerResult
-./target/control: class MongoMigrationPlanner, required method planCalls(options: PlanCallsOptions): PlanCallsResult
+./target/control: class MongoMigrationPlanner, required method planCalls(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>; readonly fromContract: Contract | null; }): PlanCallsResult
 ./target/control: class MongoMigrationRunner
 ./target/control: class MongoMigrationRunner, constructor(deps: MongoRunnerDependencies)
 ./target/control: class MongoMigrationRunner, required method execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult>
@@ -470,7 +464,7 @@
 ./target: class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
 ./target: class MongoMigrationPlanner, required method emptyMigration(context: MigrationScaffoldContext): MigrationPlanWithAuthoringSurface
 ./target: class MongoMigrationPlanner, required method plan(options: MongoPlanOptions): MigrationPlannerResult
-./target: class MongoMigrationPlanner, required method planCalls(options: PlanCallsOptions): PlanCallsResult
+./target: class MongoMigrationPlanner, required method planCalls(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>; readonly fromContract: Contract | null; }): PlanCallsResult
 ./target: class MongoMigrationRunner
 ./target: class MongoMigrationRunner, constructor(deps: MongoRunnerDependencies)
 ./target: class MongoMigrationRunner, required method execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult>
