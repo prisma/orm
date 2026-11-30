@@ -394,6 +394,7 @@ export class SqliteMigrationPlanner
         dropColumnCalls: ({ table, column }) => [
           sqliteDropColumnCall(working.current, table, column),
         ],
+        // Reads no views or triggers yet; see deferred.md, "SQLite: views and triggers a table rebuild breaks".
         columnDependents: () => ({ objects: [], complete: true }),
         apply: (call) => working.apply(call),
       },
@@ -521,9 +522,10 @@ function retainUnownedExtras(
  * The call that drops `column` of `table` in the working schema: in place when nothing else of the
  * table names it, otherwise a rebuild of the table without it and without what names it, since
  * SQLite cannot drop such a column in place. The rebuild creates again only the plain indexes it
- * keeps: a unique or partial index can only be one the database has and no contract declares, as
- * a contract states uniqueness with a unique constraint and SQLite refuses partial indexes, so the
- * diff drops it anyway.
+ * keeps. A unique or partial index is left out: when the contract declares it (the TypeScript
+ * builder accepts `constraints.index(..., { unique: true })`), the diff creates it again, and when
+ * it does not, the diff would drop it. `CreateIndexCall` ignores `unique` on `main` as here, so a
+ * declared unique index is created as a plain one.
  */
 function sqliteDropColumnCall(
   schema: SqlSchemaIR,

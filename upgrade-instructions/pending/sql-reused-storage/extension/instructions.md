@@ -16,4 +16,4 @@ changes:
 
 # A SQL target plans the removal of a model or field whose storage a new one reuses
 
-Only a SQL target written outside Prisma is affected. Implement `dropColumnCalls`, `columnDependents` and `reusedTableCall` as the PostgreSQL and SQLite targets do, rename `CallWithCompanions` to `StatementPlanningCall`, and read `rowDeletions` where you read `variantRows`.
+Only a SQL target written outside Prisma is affected. Implement `dropColumnCalls`, `columnDependents` and `reusedTableCall` as the PostgreSQL target does (SQLite's `columnDependents` does not yet read views or triggers), rename `CallWithCompanions` to `StatementPlanningCall`, and read `rowDeletions` where you read `variantRows`.

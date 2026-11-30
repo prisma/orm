@@ -790,8 +790,12 @@ Why deferred: whether `tolerated` should accept objects the database adds to a t
 
 PostgreSQL's dependents query (`COLUMN_DEPENDENTS_SQL`) misses an object that depends on the column only through something the drop removes by itself, such as another table's default that uses the column's owned `serial` sequence. It also files a view on a partition's column under the partition's name, so the planner does not see it, and lists a foreign key from a partitioned table once per partition. In each case `--delete` is offered and the drop fails at apply inside its transaction, `db update` then offers the rename, and nothing is lost.
 
-## SQLite: a view or trigger that uses a reused column, and unique indexes the planner creates
+## SQLite: views and triggers a table rebuild breaks, and unique indexes created plain
 
-**Found:** storage takeovers slice, PR 1, CodeRabbit's second review, 2026-12-01.
+**Found:** storage takeovers slice, PR 1, CodeRabbit's second review and a follow-up probe against a real SQLite database, 2026-12-01.
 
-SQLite's `columnDependents` always returns no objects. If a view or trigger uses a reused column, `--delete` is offered and the table rebuild probably fails at apply inside its transaction, so nothing is lost; this is untested. Reading SQLite's views and triggers that name the column would let the plan refuse before asking, as PostgreSQL does. Separately, SQLite's `CreateIndexCall` ignores `unique`, on `main` as here; no authoring surface writes such an index today.
+SQLite's `columnDependents` reads no views or triggers, so `--delete` of a reused column is offered whatever uses it. A view, or a trigger of another table, that names the column makes the rebuild fail at apply; the migration rolls back and the rows are kept. A trigger on the table itself is lost: the rebuild's `DROP TABLE` drops it and nothing creates it again. That holds on `main` for every SQLite table rebuild; this branch adds one more path that rebuilds. Reading SQLite's views and triggers that name the column would let the plan refuse before asking, as PostgreSQL does, and a rebuild should create the table's own triggers again.
+
+Separately, SQLite's `CreateIndexCall` ignores `unique`, on `main` as here. The TypeScript builder accepts `constraints.index(..., { unique: true })`, so such a declared index is created as a plain index.
+
+**Why deferred:** the lost trigger affects every SQLite rebuild on `main`, so it needs its own change across the rebuild; the failing view or trigger rolls back with no data lost.
