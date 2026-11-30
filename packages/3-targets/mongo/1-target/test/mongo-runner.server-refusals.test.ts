@@ -76,6 +76,40 @@ describe('MongoMigrationRunner, a DDL command MongoDB answers with an error', ()
   });
 
   it.each([
+    [2, 'BadValue'],
+    [9, 'FailedToParse'],
+    [13, 'Unauthorized'],
+    [14, 'TypeMismatch'],
+    [26, 'NamespaceNotFound'],
+    [27, 'IndexNotFound'],
+    [48, 'NamespaceExists'],
+    [67, 'CannotCreateIndex'],
+    [72, 'InvalidOptions'],
+    [73, 'InvalidNamespace'],
+    [85, 'IndexOptionsConflict'],
+    [86, 'IndexKeySpecsConflict'],
+    [115, 'CommandNotSupported'],
+    [166, 'CommandNotSupportedOnView'],
+    [197, 'InvalidIndexSpecificationOption'],
+  ])('counts error %i (%s) as a refusal that changed nothing', async (code, codeName) => {
+    const harness = makeHarness({
+      ddlError: new MongoServerError({ ok: 0, code, codeName, errmsg: codeName }),
+    });
+
+    const failure = (
+      await execute(harness, [createIndex('readings', [{ field: 'at', direction: 1 }])], checksOff)
+    ).assertNotOk();
+
+    expect(failure.meta).toMatchObject({ mongoCode: code, codeName, databaseUnchanged: true });
+  });
+
+  it.each([
+    [6, 'HostUnreachable'],
+    [7, 'HostNotFound'],
+    [89, 'NetworkTimeout'],
+    [9001, 'SocketException'],
+    [10058, 'LegacyNotPrimary'],
+    [20, 'IllegalOperation'],
     [91, 'ShutdownInProgress'],
     [189, 'PrimarySteppedDown'],
     [10107, 'NotWritablePrimary'],
@@ -87,7 +121,7 @@ describe('MongoMigrationRunner, a DDL command MongoDB answers with an error', ()
     [50, 'MaxTimeMSExpired'],
     [262, 'ExceededTimeLimit'],
   ])(
-    'throws an unlabelled error %i (%s), since the command may still complete',
+    'throws an unlabelled error %i (%s), since only a listed code says the command did nothing',
     async (code, codeName) => {
       const thrown = new MongoServerError({ ok: 0, code, codeName, errmsg: codeName });
       const harness = makeHarness({ ddlError: thrown });

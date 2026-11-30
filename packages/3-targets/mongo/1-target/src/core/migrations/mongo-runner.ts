@@ -1450,20 +1450,20 @@ function isDuplicateKeyError(error: unknown): error is object {
 const TRANSIENT_ERROR_LABELS = ['RetryableWriteError', 'TransientTransactionError'];
 
 /**
- * The codes of a server that stepped down, is shutting down, or interrupted the command, as the driver's `SDAM_RECOVERING_CODES` and `SDAM_NOT_PRIMARY_CODES` list them, and of a command interrupted or out of time. MongoDB labels none of them on a DDL command, and the command may still complete: a new primary commits an index build that a step-down interrupted.
+ * The codes MongoDB answers when it rejects a DDL command while checking it, before the command does anything: a bad or conflicting option or index specification, a user without the privilege, a namespace that exists, is missing or is not valid, or a command the collection does not support. Any other code, a step-down, a lost connection to a shard or a time limit among them, may follow work the command already did.
  */
-const STATE_CHANGE_CODES: ReadonlySet<number> = new Set([
-  91, 189, 10107, 11600, 11601, 11602, 13435, 13436, 50, 262,
+const REFUSAL_CODES: ReadonlySet<number> = new Set([
+  2, 9, 13, 14, 26, 27, 48, 67, 72, 73, 85, 86, 115, 166, 197,
 ]);
 
 /**
- * Whether the server refused a command outright, so it changed nothing: a `MongoServerError` with no write concern error, after which the command may have been applied, no label that marks the error as transient, and no code of a state change or interruption.
+ * Whether the server refused a command outright, so it changed nothing: a `MongoServerError` whose code is a refusal code, with no write concern error, after which the command may have been applied, and no label that marks the error as transient.
  */
 function isServerRefusal(error: unknown): error is object {
   if (typeof error !== 'object' || error === null) return false;
   if (Reflect.get(error, 'name') !== 'MongoServerError') return false;
   const code: unknown = Reflect.get(error, 'code');
-  if (typeof code !== 'number' || STATE_CHANGE_CODES.has(code)) return false;
+  if (typeof code !== 'number' || !REFUSAL_CODES.has(code)) return false;
   if (Reflect.get(error, 'writeConcernError') !== undefined) return false;
   const labels: unknown = Reflect.get(error, 'errorLabels');
   return !(Array.isArray(labels) && labels.some((label) => TRANSIENT_ERROR_LABELS.includes(label)));
