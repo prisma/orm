@@ -70,7 +70,7 @@ function migrateError(
   failedMigration: WrittenMigration | undefined = undefined,
   rerunArgs: readonly string[] = [],
   targetRef: string | undefined = undefined,
-  advancedRef: string | undefined = undefined,
+  refToAdvance: string | undefined = undefined,
 ) {
   return migrateRunnerFailureError(
     failure,
@@ -80,7 +80,7 @@ function migrateError(
       ...invocation,
       rerunArgs,
       ...(targetRef === undefined ? {} : { targetRef }),
-      ...(advancedRef === undefined ? {} : { advancedRef }),
+      ...(refToAdvance === undefined ? {} : { refToAdvance }),
     },
   );
 }

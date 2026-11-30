@@ -365,7 +365,9 @@ describe('migration status', () => {
         severity: 'info',
         summary: 'Database not signed',
         why: `${adoptFirst.replaceAll('{bin}', 'prisma-test')}.`,
-        nextActions: [],
+        nextActions: [
+          { kind: 'user-choice', label: adoptFirst.replaceAll('{bin}', 'prisma-test') },
+        ],
       },
     ]);
   });

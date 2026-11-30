@@ -355,6 +355,30 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
+  it('plans the first migration from @empty as a command when an offline --from names the empty contract', () => {
+    const failure = neverPlannedSpaceFailure(
+      {
+        spaceId: 'app',
+        liveMarker: null,
+        targetHash: APP_HEAD,
+        position: { kind: 'contract', hash: EMPTY_CONTRACT_HASH },
+      },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/p'),
+      },
+    );
+
+    expect(failure.toEnvelope().nextActions?.[0]).toEqual({
+      kind: 'run-command',
+      label: 'Plan the missing edge',
+      command: '{bin} migration plan --from @empty',
+    });
+  });
+
   it('advises installing a version that ships migrations when an extension space has none', () => {
     const failure = neverPlannedSpaceFailure(
       { spaceId: 'pgvector', liveMarker: null, targetHash: ELSEWHERE },

@@ -28,8 +28,8 @@ export interface CliInvocation {
   readonly statementArgs?: readonly string[];
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
-  /** The ref the run advances once it has applied, when it advances one; a re-run with the same flags advances it too. */
-  readonly advancedRef?: string;
+  /** The ref the run advances once it has applied, when it advances one. */
+  readonly refToAdvance?: string;
 }
 
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */

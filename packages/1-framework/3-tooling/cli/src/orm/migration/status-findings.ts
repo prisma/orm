@@ -81,7 +81,7 @@ export function markerMissingFinding(adoptFirst: string): StatusFinding {
       severity: 'info',
       summary: message,
       why: `${adoptFirst}.`,
-      nextActions: [],
+      nextActions: [chooseAction(adoptFirst)],
     },
   };
 }

@@ -710,14 +710,22 @@ describe('migrate', () => {
       [['--db', 'postgres://other/db'], undefined],
     ] as const)(
       'with %j, tells the client the run advances %s, which the advice after a failure says',
-      async (flags, advancedRef) => {
+      async (flags, refToAdvance) => {
         const cwd = await buildProject();
 
         await harness(ormConfig(cwd)).run(['db', 'migrate', ...flags, '--json'], { cwd });
 
-        expect(mocks.migrate.mock.calls[0]?.[0].invocation.advancedRef).toBe(advancedRef);
+        expect(mocks.migrate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
       },
     );
+
+    it('tells the client the run advances no ref when the CI variable is set', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd, env: { CI: 'true' } });
+
+      expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('refToAdvance');
+    });
 
     it('advances the named ref when the CI variable is set', async () => {
       const cwd = await buildProject();
@@ -1012,7 +1020,7 @@ describe('migrate', () => {
           ...invocation,
           configLacksConnection: false,
           rerunArgs: [],
-          advancedRef: 'db',
+          refToAdvance: 'db',
         },
       }),
     );

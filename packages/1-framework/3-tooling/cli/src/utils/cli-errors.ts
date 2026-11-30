@@ -536,10 +536,10 @@ function originChoices(space: PlanSpace, reason: string, invocation: CliInvocati
   const refSet = cliCommand(invocation, 'migration ref set', ['db', CONTRACT_PLACEHOLDER]);
   const refChoice = `Point the db ref at the contract your database is at with \`${refSet}\`, replacing ${CONTRACT_PLACEHOLDER} with ${
     recorded.length === 1 && onlyRecorded !== undefined
-      ? `one of \`${onlyRecorded}\``
+      ? `\`${onlyRecorded}\``
       : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
           recorded.length > 1
-            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows where the database is)`
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows the contract the database's marker names)`
             : ''
         }`
   }`;

@@ -545,6 +545,7 @@ export const migrationStatusCommand = defineOrmCommand({
     let noPath: Parameters<typeof buildNoPathSummary>[0] | undefined;
     let firstPlan: PrintedPlan | undefined;
     let adoptFirst: string | undefined;
+    let appHasMigrationsLeft = false;
     let headlineTargetHash = activeRefHash ?? contractHash;
     let totalPending = 0;
 
@@ -655,7 +656,11 @@ export const migrationStatusCommand = defineOrmCommand({
         ...migration,
         status: statusForMigrationHash(migration.hash, annotations),
       }));
-      totalPending += migrations.filter((migration) => migration.status === 'pending').length;
+      const pending = migrations.filter((migration) => migration.status === 'pending').length;
+      totalPending += pending;
+      if (isAppSpace) {
+        appHasMigrationsLeft = pending > 0 || originHash !== targetHash;
+      }
 
       statusSpaces.push({
         space: entry.space,
@@ -745,7 +750,7 @@ export const migrationStatusCommand = defineOrmCommand({
         ? `${pathSummary}; policies differ from ${activeRefName}`
         : pathSummary;
 
-    if (adoptFirst !== undefined && (totalPending > 0 || noPath !== undefined)) {
+    if (adoptFirst !== undefined && appHasMigrationsLeft) {
       findings.push(markerMissingFinding(adoptFirst));
     }
 

@@ -83,7 +83,7 @@ function applyToEmitted(invocation: CliInvocation): string {
   const ref = invocation.targetRef;
   if (ref === undefined) return apply;
   const goes = `${apply}, which goes to the new migration's contract and not to the one \`${ref}\` names`;
-  if (invocation.advancedRef === ref) {
+  if (invocation.refToAdvance === ref) {
     return `${goes}, and then moves \`${ref}\` to the new migration's contract`;
   }
   const refSet = quoted(
