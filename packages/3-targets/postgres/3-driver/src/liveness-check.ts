@@ -38,7 +38,7 @@ class PoolLastUseRecord implements PoolLastUse {
   readonly #clock: Clock;
   readonly #lastUsed = new WeakMap<object, Instant>();
   #evictionCutoff: number | undefined;
-  /** True for a `pg.Pool`, or a pool that emitted `connect` while the record listened: every client it opens has a record, so a client without one was last used before the record existed, and so before any cutoff. */
+  /** True for a `pg.Pool`, or a pool that emitted `connect` while the record listened: every client it opens while the record listens has one, so a client without one was last used before the record existed, and so before any cutoff. */
   #recordsEveryNewClient: boolean;
 
   constructor(pool: PoolEvents, clock: Clock) {
