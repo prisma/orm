@@ -39,18 +39,20 @@ Projects 2 to 7, 12 and 13 are Must for GA, 9 is Aim, and 8, 10 and 11 are Later
 
 As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `planning/prisma-8-ga`, stream 7), which has the detail; everything due at or before 8.0 is in its `rollout-8.0.md`.
 
+**Waits for next ORM release:** Yes when the next step cannot start until a published ORM release contains merged work.
+
 **Progress:** ✅ done · 🟡 code done, waiting on review · 🔄 in progress · ⏳ not started · ❓ needs a decision from Will. The count is pull requests or slices done of those planned.
 
-| # | Progress | Project | Session | Status | Next |
-| --- | --- | --- | --- | --- | --- |
-| 2 | 🔄 3/4 | Stored files and records | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Frozen example files for each format version, after the capabilities rename |
-| 3 | 🔄 1/3 | Reduce exports | gilderoy-93 | prisma/orm#31256 approved, auto-merge on | Platform packages' exports |
-| 4 | ✅ 2/2 | API check in CI | none | Both checks are required on `main` | Follow-ups after GA, below |
-| 5 | 🔄 2/5 | Additions that break | niamh-86 | prisma/orm#31257 and #31259 wait for Will's review | Sets on types that are not exported |
-| 6 | 🔄 7/8 | Versions, levels, dependencies | keithrichards-58 | Everything before the release merged | create-prisma lists the platform packages (TML-3956) |
-| 7 | 🔄 0/2 | Prisma's own tables | laozi-26 | prisma/orm#31242 folded into #31234, which merges both as one | Extension schema choice (GA plan, stream 6 row 18) |
-| 12 | 🔄 | Published policy | horace-65 | Prisma ORM page live (prisma/web#8959); prisma/orm#31267 points `docs/oss/versioning.md` at it | Review #31267; Will decides on the `prisma` tool and Composer |
-| 13 | 🔄 | The `prisma` tool's interface | cli-work | Design being written, nothing open | Design discussion with Will |
+| # | Progress | Project | Session | Status | Next | Waits for next ORM release |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | 🔄 3/4 | Stored files and records | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Frozen example files for each format version, after the capabilities rename | No |
+| 3 | 🔄 2/3 | Reduce exports | gilderoy-93 | Database packages' paths merged (prisma/orm#31256) | Platform packages' exports | No |
+| 4 | ✅ 2/2 | API check in CI | none | Both checks are required on `main` | Follow-ups after GA, below | No |
+| 5 | 🔄 2/5 | Additions that break | niamh-86 | prisma/orm#31257 and #31259 back to drafts for a code review of their last commits | Sets on types that are not exported | No |
+| 6 | 🔄 7/8 | Versions, levels, dependencies | keithrichards-58 | Everything before the release merged | create-prisma lists the platform packages (TML-3956) | Yes: create-prisma needs a release that contains prisma/orm#31204 |
+| 7 | 🔄 0/2 | Prisma's own tables | laozi-26 | prisma/orm#31242 folded into #31234, which merges both as one | Extension schema choice (GA plan, stream 6 row 18) | No |
+| 12 | 🔄 | Published policy | horace-65 | Prisma ORM page live (prisma/web#8959); prisma/orm#31267 points `docs/oss/versioning.md` at it | Review #31267; Will decides on the `prisma` tool and Composer | No |
+| 13 | 🔄 | The `prisma` tool's interface | cli-work | Design being written, nothing open | Design discussion with Will | No |
 
 Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved with auto-merge on. The next release candidate waits for #31263 and #31234.
 
