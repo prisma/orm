@@ -89,6 +89,7 @@ function buildContract(actions: Actions): Contract<SqlStorage> {
 
 const restrict = buildContract({ onDelete: 'restrict', onUpdate: 'restrict' });
 const cascade = buildContract({ onDelete: 'cascade', onUpdate: 'cascade' });
+const noActions = buildContract({});
 
 describe('a foreign key whose referential actions change', { concurrent: false }, () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -230,6 +231,21 @@ describe('a foreign key whose referential actions change', { concurrent: false }
     expect(await foreignKeyActions()).toEqual([
       { conname: 'post_author_id_fkey', confdeltype: 'c', confupdtype: 'c' },
     ]);
+  });
+
+  it('drops the actions when the contract declares none, as db update does', {
+    timeout: testTimeout,
+  }, async () => {
+    await planAndApply(null, cascade, INIT_ADDITIVE_POLICY);
+    await seedRows();
+
+    await planAndApply(null, noActions, anyClass, await introspect(noActions));
+
+    expect(await foreignKeyActions()).toEqual([
+      { conname: 'post_author_id_fkey', confdeltype: 'a', confupdtype: 'a' },
+    ]);
+    const replan = plan(null, noActions, anyClass, await introspect(noActions));
+    expect(replan.kind === 'success' ? replan.plan.operations : replan).toEqual([]);
   });
 
   it('is refused by db init, which allows only additive changes', {

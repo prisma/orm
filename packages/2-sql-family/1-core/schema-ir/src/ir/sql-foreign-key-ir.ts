@@ -99,10 +99,9 @@ export class SqlForeignKeyIR extends SqlSchemaIRNode implements DiffableNode {
   }
 
   /**
-   * Referential-action comparison with `this` as the expected side, matching
-   * the relational walk's `getReferentialActionMismatches`: `noAction` is the
-   * database default and equivalent to an undeclared action, and drift is
-   * flagged only when the expected side declares a (normalized) action.
+   * Referential-action comparison. `noAction` is the database default, so an
+   * undeclared action means `noAction` on either side: a contract that leaves
+   * an action out still expects the database to have none.
    */
   isEqualTo(other: DiffableNode): boolean {
     const node = blindCast<
@@ -121,8 +120,5 @@ function referentialActionMatches(
   expected: SqlReferentialAction | undefined,
   actual: SqlReferentialAction | undefined,
 ): boolean {
-  const normalizedExpected = expected === 'noAction' ? undefined : expected;
-  if (normalizedExpected === undefined) return true;
-  const normalizedActual = actual === 'noAction' ? undefined : actual;
-  return normalizedExpected === normalizedActual;
+  return (expected ?? 'noAction') === (actual ?? 'noAction');
 }
