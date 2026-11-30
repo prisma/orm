@@ -1,3 +1,5 @@
+import { errorScaffoldRuntimeUnknown } from './errors';
+
 export type ScaffoldRuntime = 'node' | 'bun' | 'deno' | (string & {});
 
 export function detectScaffoldRuntime(): ScaffoldRuntime {
@@ -15,6 +17,6 @@ export function shebangLineFor(runtime: ScaffoldRuntime): string {
     case 'node':
       return '#!/usr/bin/env -S node';
     default:
-      return `#!/usr/bin/env -S ${runtime}`;
+      throw errorScaffoldRuntimeUnknown(runtime);
   }
 }

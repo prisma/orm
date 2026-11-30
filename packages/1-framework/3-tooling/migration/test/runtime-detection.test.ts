@@ -47,7 +47,12 @@ describe('shebangLineFor', () => {
     expect(shebangLineFor('deno')).toBe('#!/usr/bin/env -S deno run -A');
   });
 
-  it('runs a runtime it has no shebang of its own for by its name', () => {
-    expect(shebangLineFor('workerd')).toBe('#!/usr/bin/env -S workerd');
+  it('refuses a runtime it writes no shebang for', () => {
+    expect(() => shebangLineFor('workerd')).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN',
+        meta: { runtime: 'workerd' },
+      }),
+    );
   });
 });
