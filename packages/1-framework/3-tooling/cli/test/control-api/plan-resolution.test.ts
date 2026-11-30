@@ -11,6 +11,7 @@ import type { OnDiskMigrationPackage } from '@internal/migration-tools/package';
 import type { Refs } from '@internal/migration-tools/refs';
 import { applicationDomainOf } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContractIR } from '../../src/control-api/operations/applied-snapshot';
 import {
   assertFromIsGraphNode,
   looksLikeFullHash,
@@ -20,7 +21,6 @@ import {
   resolveFromForPlan,
   resolveToForPlan,
 } from '../../src/control-api/operations/plan-resolution';
-import type { ContractIR } from '../../src/control-api/operations/ref-advancement';
 
 const E = EMPTY_CONTRACT_HASH;
 const HASH_A = `${'a'.repeat(64)}`;

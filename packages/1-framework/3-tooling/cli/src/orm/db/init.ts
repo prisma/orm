@@ -5,10 +5,13 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import type { Block, Presentations } from '@prisma/cli-engine';
 import { flag, noDataLines } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
+import {
+  prepareAppliedSnapshot,
+  replaceAppliedSnapshot,
+} from '../../control-api/operations/applied-snapshot';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   buildRefAdvancementFields,
-  type ContractIR,
   computeRefAdvancementName,
   NO_REF_ADVANCEMENT,
   preflightRefAdvancement,
@@ -161,20 +164,21 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         ...ifDefined('advanceRef', args.flags.advanceRef),
         ...ifDefined('db', args.flags.db),
       });
-      let advancement: { readonly name: string; readonly contractIR: ContractIR } | null = null;
-      if (refName !== null) {
-        const preflight = await preflightRefAdvancement({
-          name: refName,
-          contractJson,
-          contractJsonPath: contractPath,
-          config: ctx.config,
-          client,
-        });
-        if (!preflight.ok) {
-          return notOk(normalizeError(preflight.failure));
-        }
-        advancement = { name: refName, contractIR: preflight.value };
+      const snapshotSource = {
+        contractJson,
+        contractJsonPath: contractPath,
+        config: ctx.config,
+        client,
+      };
+      const preflight =
+        refName === null
+          ? await prepareAppliedSnapshot(snapshotSource)
+          : await preflightRefAdvancement({ ...snapshotSource, name: refName });
+      if (!preflight.ok) {
+        return notOk(normalizeError(preflight.failure));
       }
+      const snapshotIR = preflight.value;
+      const advancement = refName === null ? null : { name: refName, contractIR: snapshotIR };
 
       let document: MigrationCommandResult;
       try {
@@ -213,6 +217,14 @@ export function createDbInitCommand(createClient: CreateControlClient) {
               });
         if (!advanced.ok) {
           return notOk(normalizeError(advanced.failure));
+        }
+        if (advancement === null && result.value.mode === 'apply') {
+          const replaced = await replaceAppliedSnapshot({
+            migrationsDir,
+            hash: advancementHash,
+            contractIR: snapshotIR,
+          });
+          if (!replaced.ok) return notOk(normalizeError(replaced.failure));
         }
 
         document = initDocument({

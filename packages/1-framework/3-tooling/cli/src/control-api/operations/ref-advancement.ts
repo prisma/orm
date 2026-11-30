@@ -4,19 +4,14 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { errorInvalidRefName, MigrationToolsError } from '@internal/migration-tools/errors';
 import { advanceRef, validateRefName } from '@internal/migration-tools/refs';
-import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { CliStructuredError } from '../../utils/cli-errors';
-import { contractTypesModuleOf } from '../../utils/command-helpers';
-import type { ControlClient } from '../types';
-import { renderSnapshotDeclarations, type StoredSnapshotSource } from './snapshot-declarations';
-
-/** A contract snapshot's two halves: the JSON and the declarations rendered from it. */
-export interface ContractIR {
-  readonly contract: unknown;
-  readonly contractDts: string;
-}
+import {
+  type AppliedSnapshotSource,
+  type ContractIR,
+  prepareAppliedSnapshot,
+} from './applied-snapshot';
 
 export interface RefAdvancementFields {
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -48,33 +43,13 @@ export function computeRefAdvancementName(options: {
  * is read or rendered after the database is touched, so a contract that cannot
  * be snapshotted refuses the command before it changes anything.
  */
-export async function preflightRefAdvancement(args: {
-  readonly name: string;
-  readonly contractJson: Record<string, unknown>;
-  readonly contractJsonPath: string;
-  readonly config: { readonly contract?: { readonly typesModule?: string } };
-  readonly client: Pick<ControlClient, 'renderContractDts'>;
-  /** Set when the contract is a stored snapshot rather than the emitted contract. */
-  readonly snapshot?: StoredSnapshotSource;
-}): Promise<Result<ContractIR, CliStructuredError>> {
+export async function preflightRefAdvancement(
+  args: AppliedSnapshotSource & { readonly name: string },
+): Promise<Result<ContractIR, CliStructuredError>> {
   if (!validateRefName(args.name)) {
     return notOk(errorInvalidRefName(args.name));
   }
-  const typesModule = contractTypesModuleOf(args.config);
-  if (!typesModule.ok) {
-    return typesModule;
-  }
-  const rendered = await renderSnapshotDeclarations({
-    client: args.client,
-    contractJson: args.contractJson,
-    contractJsonPath: args.contractJsonPath,
-    typesModule: typesModule.value,
-    ...ifDefined('snapshot', args.snapshot),
-  });
-  if (!rendered.ok) {
-    return rendered;
-  }
-  return ok({ contract: args.contractJson, contractDts: rendered.value });
+  return prepareAppliedSnapshot(args);
 }
 
 export async function executeRefAdvancement(
@@ -100,29 +75,6 @@ export async function executeRefAdvancement(
   );
   await advanceRef(refsDir, name, hash);
   return { name, hash };
-}
-
-/**
- * Writes the snapshot of the contract a database was just brought to, replacing the one under the
- * same storage hash: the next run against that database plans from it, whether or not a ref moved.
- */
-export async function replaceAppliedSnapshot(args: {
-  readonly migrationsDir: string;
-  readonly hash: string;
-  readonly contractIR: ContractIR;
-}): Promise<Result<void, CliStructuredError>> {
-  try {
-    await writeContractSnapshot(
-      args.migrationsDir,
-      args.hash,
-      { contractJson: args.contractIR.contract, contractDts: args.contractIR.contractDts },
-      { whenPresent: 'replace' },
-    );
-    return ok(undefined);
-  } catch (error) {
-    if (MigrationToolsError.is(error)) return notOk(error);
-    throw error;
-  }
 }
 
 /**

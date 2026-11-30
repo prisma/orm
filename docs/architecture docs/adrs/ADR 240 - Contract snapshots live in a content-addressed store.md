@@ -80,7 +80,7 @@ Two contracts that differ only in their domain surface, such as model, field or 
 
 [ADR 324](ADR%20324%20-%20The%20same%20coordinate%20is%20the%20same%20object.md) made that premise false. The planner pairs objects by the names in the origin contract, which it reads from this store. An entry that keeps an older contract makes the next plan pair by stale names: after a rename answered once, the next plan asks the same question again, and answering it with `--delete` deletes the renamed object's data.
 
-So an entry under a storage hash is the last contract applied at that storage. `db update`, `db init` and `db sign` replace it with the contract they bring a database or a ref to, and `migration plan` replaces it when a plan between two contracts of the same storage needs no operation. The extension head contract is a case of the same rule: the framework replaces it with the installed extension's contract.
+So an entry under a storage hash is the last contract applied at that storage. `db update`, `db init` and `db sign` replace it with the contract they bring a database or a ref to, whether or not they advance a ref, and `migration plan` replaces it when a plan between two contracts of the same storage needs no operation. The extension head contract is a case of the same rule: the framework replaces it with the installed extension's contract.
 
 This has three consequences:
 

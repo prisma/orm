@@ -736,6 +736,18 @@ describe('db init', () => {
       expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
     });
 
+    it('replaces the snapshot when --db leaves the ref alone, since a later db update --db against that database plans from it', async () => {
+      const run = await harness(ormConfig()).run(
+        ['db', 'init', '--db', 'postgres://other/db', '--json'],
+        { cwd: projectDir },
+      );
+
+      expect(run.exitCode).toBe(0);
+      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), MARKER_HASH);
+      expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
+    });
+
     it('refuses before connecting when the contract types cannot be rendered', async () => {
       mocks.renderContractDts.mockResolvedValue(
         notOk({
@@ -756,17 +768,6 @@ describe('db init', () => {
       expect(mocks.connect).not.toHaveBeenCalled();
       expect(mocks.dbInit).not.toHaveBeenCalled();
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
-    });
-
-    it('does not render when --db leaves the ref alone', async () => {
-      const run = await harness(ormConfig()).run(
-        [...['db', 'init', '--json'], '--db', 'postgres://user:secret@localhost:5432/other'],
-        { cwd: projectDir },
-      );
-
-      expect(run.exitCode).toBe(0);
-      expect(mocks.renderContractDts).not.toHaveBeenCalled();
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
     });
   });
 });

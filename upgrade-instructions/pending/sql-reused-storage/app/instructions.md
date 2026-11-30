@@ -1,6 +1,6 @@
 ---
 changes:
-  - id: sql-storage-takeover-is-asked
+  - id: sql-reused-storage-is-asked
     summary: |
       On PostgreSQL and SQLite, a change that removes a model, field or enum member and adds another stored the same way (the same table, column or stored value) now asks about the removed one. Pass `--rename Old:New` to keep its data, as before, or `--delete Old` to start the new one empty.
   - id: sql-enum-rename-to-a-freed-value
@@ -15,7 +15,7 @@ changes:
 
 Nothing pairs a removed model, field or enum member with a new one that uses its table, column or stored value. Before, the data of the removed one read as the new one's, with no question. Now the command asks about the removed one.
 
-## `sql-storage-takeover-is-asked`
+## `sql-reused-storage-is-asked`
 
 Before, removing `model Account` and adding `model Person` with `@@map("accounts")` planned nothing, and the rows of `Account` became rows of `Person`. The same held for a field (`nick @map("n")` replaced by `alias @map("n")`) and an enum member (`CANCELLED = "cancelled"` replaced by `VOIDED = "cancelled"`).
 

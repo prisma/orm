@@ -208,6 +208,24 @@ describe('db update --rename', () => {
     expect(mocks.dbUpdate).toHaveBeenCalledWith(expect.objectContaining({ statements: [] }));
   });
 
+  it('says another database at an unchanged storage keeps what --delete removed here', async () => {
+    const deleted = {
+      verb: 'delete',
+      statement: { kind: 'delete', subject: { kind: 'model', namespace: 'app', model: 'Account' } },
+      operationIndexes: [0],
+      description: 'delete model "Account"',
+    };
+    mocks.dbUpdate.mockResolvedValue(
+      ok({ ...applySuccess(), databaseStorageHash: MARKER_HASH, appliedStatements: [deleted] }),
+    );
+    const run = await harness().run(['db', 'update', '--delete', 'Account'], { cwd: projectDir });
+    expect(run.events).toContainEqual({
+      kind: 'message',
+      severity: 'warn',
+      text: 'The storage did not change, so the project records this answer for every database at this storage: another database at it is not asked again, and keeps the data --delete removed here.',
+    });
+  });
+
   it('lists the applied statements after the operations, and in the JSON document', async () => {
     mocks.dbUpdate.mockResolvedValue(
       ok({ ...applySuccess(), appliedStatements: [PROFILE_TO_USER] }),

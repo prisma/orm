@@ -64,7 +64,7 @@ A namespace has no stored name apart from its id, so it has no change of stored 
 
 ## A new object in the storage of a removed one
 
-On PostgreSQL and SQLite, an origin model, field or enum member that nothing pairs is removed, even when a new object of the destination keeps its table, column or stored value. MongoDB follows in a later change; until then it pairs a removed root model or variant with a new one stored the same way.
+On PostgreSQL and SQLite, an origin model, field or enum member that nothing pairs is removed, even when a new object of the destination keeps its table, column or stored value. MongoDB follows in a later change; until then it pairs a removed root model or variant with a new one stored the same way. Native PostgreSQL enums are not covered yet: enum statements do not resolve against them (the project plan, intent-audit row 9).
 
 Without a question, the removed object's data would read as the new object's. Nothing in the two contracts says that the user meant one to become the other, so the plan asks about it, as about any removal. `--rename` pairs the two and keeps the data. `--delete` lets the data go, and the new object starts empty.
 

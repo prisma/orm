@@ -3,6 +3,7 @@
  * Backs no command directly; consumed by db-run and migrate.
  */
 
+import type { ContractWithDomain } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ControlDriverInstance,
@@ -77,6 +78,7 @@ function failedTypeChangeReport(change: FailedTypeChange, field: string): Failed
 function rowsHoldingValueReport(
   fact: RowsHoldingValue,
   contract: OrderedResolution['entry']['destinationContract'],
+  origin: ContractWithDomain | undefined,
 ): RowsHoldingValueReport {
   const enumValue = enumValueCoordinateFromJson(fact.enumValue);
   return {
@@ -88,20 +90,31 @@ function rowsHoldingValueReport(
     value: fact.value,
     rows: fact.rows,
     ...ifDefined('keepDataEdit', fact.keepDataEdit),
-    ...ifDefined('storedBy', memberStoring(contract, enumValue, fact.value)),
+    ...ifDefined(
+      'storedBy',
+      origin === undefined ? undefined : newMemberStoring(origin, contract, enumValue, fact.value),
+    ),
   };
 }
 
-/** The member of the destination enum, other than the removed one, whose stored value is `value`. */
-function memberStoring(
+/**
+ * The member of the destination enum that the origin enum does not have and whose stored value is
+ * `value`: renaming the removed member to it keeps the rows. A member the origin has already is
+ * not one, since the resolver refuses a rename to it.
+ */
+function newMemberStoring(
+  origin: ContractWithDomain,
   contract: OrderedResolution['entry']['destinationContract'],
   enumValue: EnumValueCoordinate,
   value: string | number,
 ): string | undefined {
+  const originMembers =
+    origin.domain.namespaces[enumValue.namespaceId]?.enum?.[enumValue.enum]?.members ?? [];
   const member = contract.domain.namespaces[enumValue.namespaceId]?.enum?.[
     enumValue.enum
   ]?.members.find(
-    ({ name, value: stored }) => name !== enumValue.member && String(stored) === String(value),
+    ({ name, value: stored }) =>
+      !originMembers.some((existing) => existing.name === name) && String(stored) === String(value),
   );
   return member === undefined
     ? undefined
@@ -120,6 +133,7 @@ function rowsFailingCheckReport(
 function failureReports(
   failure: MigrationRunnerFailure,
   resolutions: readonly OrderedResolution[],
+  origin: ContractWithDomain | undefined,
 ): Pick<
   RunnerFailureFacts,
   | 'failedTypeChange'
@@ -165,7 +179,7 @@ function failureReports(
     ...ifDefined(
       'rowsHoldingValue',
       rowsHoldingValue?.map((fact) =>
-        rowsHoldingValueReport(fact, resolution.entry.destinationContract),
+        rowsHoldingValueReport(fact, resolution.entry.destinationContract, origin),
       ),
     ),
     ...ifDefined('rowsFailingCheck', rowsFailingCheckReport(rowsFailingCheck)),
@@ -196,9 +210,11 @@ function failedPrecheckOf(
 export function runnerFailureFacts(
   failure: MigrationRunnerFailure,
   resolutions: readonly OrderedResolution[],
+  /** The contract the application's plan starts from, when the command knows it: it tells new enum members from members the origin already has. */
+  origin?: ContractWithDomain,
 ): RunnerFailureFacts {
   return {
-    ...failureReports(failure, resolutions),
+    ...failureReports(failure, resolutions, origin),
     ...ifDefined('failedPrecheck', failedPrecheckOf(failure, resolutions)),
   };
 }

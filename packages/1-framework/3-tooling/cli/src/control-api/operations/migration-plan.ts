@@ -72,6 +72,7 @@ import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
+  dataLossQuestion,
   labelsText,
   type PlannedAccessChange,
   type PlannedDataLoss,
@@ -1198,6 +1199,30 @@ async function executeMigrationPlanCommandInner(
     if (!plannedDelta.ok) {
       return plannedDelta;
     }
+    if (fromHash === toStorageHash) {
+      const contracts = {
+        origin: fromContract ?? EMPTY_ORIGIN,
+        destination: toContract,
+        statements: statementTexts.filter(isPlannedStatement),
+        canConvert: true,
+        originKnown: true,
+        temporaryValues: [],
+        deleteUnavailable: sameStorageDelete,
+      };
+      const unanswerable = plannedDelta.value.dataLoss.filter(
+        (loss) => dataLossQuestion(loss, contracts).verbs.length === 0,
+      );
+      if (unanswerable.length > 0) {
+        return notOk(
+          sameStorageRefusal(
+            { ...plannedDelta.value, dataLoss: unanswerable },
+            fromContract ?? EMPTY_ORIGIN,
+            toContract,
+            invocationOf(options),
+          ),
+        );
+      }
+    }
     const answered = await answerDataLoss(undefined, plannedDelta.value, planDelta);
     if (!answered.ok) {
       return notOk(answered.failure);
@@ -1207,7 +1232,14 @@ async function executeMigrationPlanCommandInner(
     plannerWarnings.push(...deltaLeg.plannerWarnings);
 
     if (fromHash === toStorageHash && deltaLeg.plannedOps.length > 0) {
-      return notOk(sameStorageRefusal(deltaLeg, fromContract ?? EMPTY_ORIGIN, toContract));
+      return notOk(
+        sameStorageRefusal(
+          deltaLeg,
+          fromContract ?? EMPTY_ORIGIN,
+          toContract,
+          invocationOf(options),
+        ),
+      );
     }
     if (
       !deltaLeg.hasPlaceholders &&
@@ -1344,18 +1376,21 @@ function sameStorageDelete(subject: string): string {
  * in two migrations, through a contract without what the plan would remove.
  */
 function sameStorageRefusal(
-  leg: PlannerSuccess,
+  leg: Pick<PlannerSuccess, 'dataLoss' | 'plannedOps'>,
   origin: ContractWithDomain,
   destination: ContractWithDomain,
+  invocation: CliInvocation,
 ): CliStructuredError {
-  const removed = [
+  const names = [
     ...new Set(
-      leg.dataLoss.map(
-        ({ subject }) =>
-          `${ENTITY_WORDS[subject.kind]} "${subjectText(subject, { origin, destination, statements: [] })}"`,
-      ),
+      leg.dataLoss.map(({ subject }) => ({
+        kind: subject.kind,
+        text: subjectText(subject, { origin, destination, statements: [] }),
+      })),
     ),
   ];
+  const removed = names.map(({ kind, text }) => `${ENTITY_WORDS[kind]} "${text}"`);
+  const deletes = names.flatMap(({ kind, text }) => (kind === 'storage' ? [] : ['--delete', text]));
   const labels = labelsText(leg.plannedOps.map(({ label }) => label));
   const data =
     removed.length === 0 ? 'the data these operations change' : `the data of ${andList(removed)}`;
@@ -1364,7 +1399,7 @@ function sameStorageRefusal(
       {
         kind: 'unsupportedOperation',
         summary: `Cannot write a migration for ${labels.charAt(0).toLowerCase()}${labels.slice(1)}: the origin and destination contracts have the same storage`,
-        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. Change ${data} in each database yourself, then plan again.`,
+        why: `A migration leads from one storage to another, and db migrate refuses one that starts and ends at the same storage; a database already at this storage would run none. Change ${data} in each database yourself${deletes.length === 0 ? ', then plan again' : `, then run \`${cliCommand(invocation, 'db update', deletes)}\` once against one of them: it records the change, and later plans start from it`}.`,
       },
     ],
   });

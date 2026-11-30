@@ -285,6 +285,8 @@ The refusals for a column that holds a value object through a dictionary say the
 
 `prisma migration new` from the current contract, with only a `renameStoredKey` in its `migration.ts`, is refused by `db migrate` with `MIGRATION.CONTRACT_SPACE_VIOLATION` (source equal to target with no data invariant). Every operation of the statements can be called by hand, but for a `Json` column there is no contract change to attach a data rewrite to. The user has to make an unrelated contract change to carry it.
 
+**Also the route for `--delete` between contracts of the same storage** (storage takeovers slice, 2026-11-30). `migration plan` does not offer `--delete` when the storage does not change: a route through two migrations ends where it began, so a database already at that storage runs neither, and the question tells the user to delete the data in each database by hand. A migration from the storage to itself that carries the deletion with a data invariant ([ADR 208](../../docs/architecture%20docs/adrs/ADR%20208%20-%20Invariant-aware%20migration%20routing.md)) would reach every database whose deploy ref requires that invariant. It needs `migration plan` to write such a migration and the refs to list its invariant; not built.
+
 ## `db update` gives no query for a removed enum value inside a list when it does not know the database's contract
 
 **Found:** slice 3b PR 4 manual QA (F9), dispatch 30 (2026-10-30).
@@ -405,6 +407,7 @@ On MongoDB a removed root model and a new root model stored the same way are pai
 **Found:** storage takeovers, PR 1 (2026-11-30).
 
 - **The CLI reads the snapshot store's file layout.** `snapshotHolds` in `packages/1-framework/3-tooling/cli/src/control-api/operations/migration-plan.ts` reads `snapshots/<hash>/contract.json` and rebuilds the store's canonical form, to decide whether a same-storage plan must replace the entry. That question belongs to the store (`contract-snapshot-store.ts` has a private `holdsContract`); exporting it from the store package is a framework-domain change this slice could not make.
+- **The CLI computes "stored where the removed one was" a second time.** `plan-questions.ts` (`storedWhere`, `fieldStoredWhere`) compares a model's or field's storage as the contract writes it, to choose the rename a question offers and to say what took the storage. The family already decides this in `StorageRenames.reusedTables` and `reusedColumns`; the planner's result could carry it instead, which needs a field on the framework's plan result.
 - **Older migrations see a replaced snapshot's types** (TML-3720), and **one entry serves every database at a storage**: both recorded as consequences in ADR 240, "An entry is the last contract applied at its storage". Keeping each database's contract with that database or its ref is the lasting fix.
 
 ## Planning swaps, chains, takeovers and merges of tables and columns

@@ -18,12 +18,16 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { dirname, relative } from 'pathe';
 import { createControlClient } from '../../control-api/client';
+import {
+  type ContractIR,
+  prepareAppliedSnapshot,
+  replaceAppliedSnapshot,
+} from '../../control-api/operations/applied-snapshot';
 import { readFailureReportedAsItself } from '../../control-api/operations/caught-errors';
 import { resolveContractRefToSnapshot } from '../../control-api/operations/contract-snapshot-resolution';
 import type { DbSignSpaceOutcome } from '../../control-api/operations/db-sign';
 import {
   advanceRefSafely,
-  type ContractIR,
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
@@ -660,20 +664,21 @@ export function createDbSignCommand(
       const refName = args.flags.noAdvanceRef
         ? null
         : (args.flags.advanceRef ?? DEFAULT_ADVANCE_REF);
-      let advancement: { readonly name: string; readonly contractIR: ContractIR } | null = null;
-      if (refName !== null) {
-        const preflight = await preflightRefAdvancement({
-          name: refName,
-          contractJson: signedSource.json,
-          contractJsonPath: signedSource.jsonPath,
-          config: ctx.config,
-          client,
-        });
-        if (!preflight.ok) {
-          return notOk(normalizeError(preflight.failure));
-        }
-        advancement = { name: refName, contractIR: preflight.value };
+      const snapshotSource = {
+        contractJson: signedSource.json,
+        contractJsonPath: signedSource.jsonPath,
+        config: ctx.config,
+        client,
+      };
+      const preflight =
+        refName === null
+          ? await prepareAppliedSnapshot(snapshotSource)
+          : await preflightRefAdvancement({ ...snapshotSource, name: refName });
+      if (!preflight.ok) {
+        return notOk(normalizeError(preflight.failure));
       }
+      const snapshotIR = preflight.value;
+      const advancement = refName === null ? null : { name: refName, contractIR: snapshotIR };
 
       const connection = requireVerifyConnection({
         config: ctx.config,
@@ -736,6 +741,17 @@ export function createDbSignCommand(
             } else {
               unwritten.push({ ...ref, ...written.failure });
             }
+          }
+        }
+        if (advancement === null) {
+          const app = spaces.find((outcome) => isSigned(outcome) && outcome.space === APP_SPACE_ID);
+          if (app !== undefined && isSigned(app)) {
+            const replaced = await replaceAppliedSnapshot({
+              migrationsDir,
+              hash: app.contract.storageHash,
+              contractIR: snapshotIR,
+            });
+            if (!replaced.ok) return notOk(normalizeError(replaced.failure));
           }
         }
         const migrate = cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate');

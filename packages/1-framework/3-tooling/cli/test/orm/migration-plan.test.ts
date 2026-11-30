@@ -482,7 +482,7 @@ describe('migration plan', () => {
     }
 
     /** A project whose database sits at HASH_TO with model Legacy, and whose contract, of the same storage, has model Archive instead. */
-    async function takeoverProject(): Promise<OfflineProject> {
+    async function reusedTableProject(): Promise<OfflineProject> {
       const project = await createOfflineProject({ storageHash: HASH_TO, models: ['Archive'] });
       await seedMigrationPackage({
         appMigrationsDir: project.appMigrationsDir,
@@ -499,15 +499,15 @@ describe('migration plan', () => {
       return project;
     }
 
-    const takeoverScript: FakePlannerScript = {
+    const reusedTableScript: FakePlannerScript = {
       operations: [{ ...DESTRUCTIVE_OP, label: 'Delete every row of "legacy"' }],
       dataLoss: [{ operationIndex: 0, subject: LEGACY_LOSS.subject }],
     };
 
     it('asks about what a plan between contracts of the same storage would lose, offering only the rename it can plan', async () => {
-      const project = await takeoverProject();
+      const project = await reusedTableProject();
 
-      const run = await harness(project, { script: takeoverScript }).run(
+      const run = await harness(project, { script: reusedTableScript }).run(
         ['migration', 'plan', '--json'],
         { cwd: project.dir },
       );
@@ -522,10 +522,34 @@ describe('migration plan', () => {
       expect(JSON.stringify(envelope)).toContain('so --delete is not offered');
     });
 
-    it('refuses --delete between contracts of the same storage, saying what to do in each database', async () => {
-      const project = await takeoverProject();
+    it('refuses, rather than asks a question with no answer, a loss between contracts of the same storage that no rename can answer', async () => {
+      const project = await reusedTableProject();
 
-      const run = await harness(project, { script: takeoverScript }).run(
+      const run = await harness(project, {
+        script: {
+          operations: [
+            { ...DESTRUCTIVE_OP, label: 'Delete the rows of "task" that hold value "epic"' },
+          ],
+          dataLoss: [{ operationIndex: 0, subject: { kind: 'storage', name: 'task' } }],
+        },
+      }).run(['migration', 'plan', '--json'], { cwd: project.dir });
+
+      const envelope = envelopeOf(run) as {
+        readonly error: {
+          readonly code: string;
+          readonly nextActions: readonly { label: string }[];
+        };
+      };
+      expect([run.exitCode, envelope.error.code]).toEqual([2, 'MIGRATION.PLANNING_FAILED']);
+      expect(envelope.error.nextActions[0]?.label).toContain(
+        'Change the data of storage "task" in each database yourself',
+      );
+    });
+
+    it('refuses --delete between contracts of the same storage, saying what to do in each database', async () => {
+      const project = await reusedTableProject();
+
+      const run = await harness(project, { script: reusedTableScript }).run(
         ['migration', 'plan', '--delete', 'Legacy', '--json'],
         { cwd: project.dir },
       );
@@ -541,7 +565,7 @@ describe('migration plan', () => {
     });
 
     it('shows the refusal when the planner refuses a change of the same storage that no statement asks for', async () => {
-      const project = await takeoverProject();
+      const project = await reusedTableProject();
 
       const run = await harness(project, {
         script: {
@@ -560,7 +584,7 @@ describe('migration plan', () => {
     });
 
     it('replaces the snapshot of the storage with the contract when a plan between contracts of the same storage needs no operation', async () => {
-      const project = await takeoverProject();
+      const project = await reusedTableProject();
 
       const run = await harness(project, { script: { operations: [] } }).run(
         ['migration', 'plan', '--rename', 'Legacy:Archive'],

@@ -1026,12 +1026,12 @@ export function dataLossQuestion(
         ].join('\n')
       : [`${labelsText(operations)} ${lost}.`, ...advice].join(' ');
   if (loss.loss === 'typeChange' && loss.subject.kind === 'field') {
-    if (!contracts.canConvert) {
+    if (!contracts.canConvert || contracts.deleteUnavailable !== undefined) {
       return {
         question,
         ...ifDefined('keepDataWays', keepData?.ways),
         subject,
-        verbs: ['delete'],
+        verbs: contracts.deleteUnavailable === undefined ? ['delete'] : [],
         forms: {},
         validate: (_verb, text) => deleteNames(text),
       };
@@ -1054,7 +1054,8 @@ export function dataLossQuestion(
       },
     };
   }
-  const variant = changedVariant(loss.subject, contracts);
+  const variant =
+    contracts.deleteUnavailable === undefined ? changedVariant(loss.subject, contracts) : undefined;
   if (variant !== undefined) {
     const convert = modelStatementText(contracts.destination, variant);
     return {

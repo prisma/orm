@@ -19,6 +19,10 @@ import {
   ok,
 } from '@prisma/cli-engine/protocol';
 import { dirname, join, relative } from 'pathe';
+import {
+  prepareAppliedSnapshot,
+  replaceAppliedSnapshot,
+} from '../../control-api/operations/applied-snapshot';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   type ResolveContractRefToSnapshotSuccess,
@@ -40,7 +44,6 @@ import {
   computeRefAdvancementName,
   NO_REF_ADVANCEMENT,
   preflightRefAdvancement,
-  replaceAppliedSnapshot,
 } from '../../control-api/operations/ref-advancement';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import { matchConsents } from '../../control-api/statements/plan-questions';
@@ -442,8 +445,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         ...ifDefined('advanceRef', args.flags.advanceRef),
         ...ifDefined('db', args.flags.db),
       });
-      const preflight = await preflightRefAdvancement({
-        name: refName ?? 'db',
+      const snapshotSource = {
         contractJson,
         contractJsonPath: snapshotContractPath,
         config: ctx.config,
@@ -451,7 +453,11 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         ...(destination?.source === 'snapshot'
           ? { snapshot: { rewrittenBy: destinationRewrite } }
           : {}),
-      });
+      };
+      const preflight =
+        refName === null
+          ? await prepareAppliedSnapshot(snapshotSource)
+          : await preflightRefAdvancement({ ...snapshotSource, name: refName });
       if (!preflight.ok) {
         return notOk(normalizeError(preflight.failure));
       }
@@ -529,6 +535,17 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             contractIR: snapshotIR,
           });
           if (!replaced.ok) return notOk(normalizeError(replaced.failure));
+        }
+        if (
+          result.value.mode === 'apply' &&
+          result.value.databaseStorageHash === advancementHash &&
+          result.value.appliedStatements.some(({ verb }) => verb === 'delete')
+        ) {
+          ctx.report({
+            kind: 'message',
+            severity: 'warn',
+            text: 'The storage did not change, so the project records this answer for every database at this storage: another database at it is not asked again, and keeps the data --delete removed here.',
+          });
         }
 
         migrationPlan = result.value.migrationPlan;

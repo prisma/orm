@@ -23,6 +23,7 @@ export { createControlClient } from '../control-api/client';
 
 // Contract enrichment (merges framework-derived capabilities and extension pack metadata)
 export { enrichContract } from '../control-api/contract-enrichment';
+export type { ContractIR } from '../control-api/operations/applied-snapshot';
 // Client-free operations backing the migration/db command surface
 // (TML-3173, consolidate-clis slice 1b).
 export { errorFromCaught } from '../control-api/operations/caught-errors';
@@ -132,7 +133,6 @@ export {
 export {
   advanceRefSafely,
   buildRefAdvancementFields,
-  type ContractIR,
   computeRefAdvancementName,
   executeRefAdvancement,
   NO_REF_ADVANCEMENT,
