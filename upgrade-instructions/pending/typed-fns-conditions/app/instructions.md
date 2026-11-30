@@ -30,7 +30,7 @@ changes:
 
 ## `boolean-codec-type-takes-codec-types`
 
-`BooleanCodecType`, exported by `@prisma/orm-family-sql/builder/types` and `@prisma/orm-family-sql/relational-core/functions`, now takes the contract's codec types and, optionally, a nullability. Pass the `CodecTypes` of the contract's `contract.d.ts`:
+`BooleanCodecType`, exported by `@prisma/orm-family-sql/builder/types`, now takes the contract's codec types and, optionally, a nullability. Pass the `CodecTypes` of the contract's `contract.d.ts`:
 
 ```ts
 import type { CodecTypes } from './prisma/contract';
