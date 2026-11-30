@@ -11,6 +11,7 @@ export { parseMigrationRef } from '../refs/migration-ref';
 export type {
   ContractRef,
   ContractRefProvenance,
+  MigrationPathContext,
   MigrationRef,
   MigrationRefProvenance,
   RefResolutionAmbiguous,
@@ -20,4 +21,4 @@ export type {
   RefResolutionNotFound,
   RefResolutionWrongGrammar,
 } from '../refs/types';
-export { findEdgeByDirName } from '../refs/types';
+export { findEdgeByDirName, looksLikePath } from '../refs/types';

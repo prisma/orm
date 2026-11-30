@@ -13,11 +13,7 @@ import {
   errorContractDeserializationFailed,
   MigrationToolsError,
 } from '@internal/migration-tools/errors';
-import {
-  isReservedContractRef,
-  parseContractRef,
-  type RefResolutionWrongGrammar,
-} from '@internal/migration-tools/ref-resolution';
+import { isReservedContractRef, parseContractRef } from '@internal/migration-tools/ref-resolution';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -30,7 +26,10 @@ import {
   errorUnexpected,
   mapRefResolutionError,
 } from '../../utils/cli-errors';
-import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
+import {
+  RECORDED_CONTRACT_REF_FORMS,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -73,18 +72,16 @@ export interface ResolveContractRefToSnapshotSuccess {
   readonly ref?: NamedRef;
 }
 
-function reservedRefRefusal(
-  options: ResolveContractRefToSnapshotOptions,
-): RefResolutionWrongGrammar {
+function reservedRefRefusal(options: ResolveContractRefToSnapshotOptions) {
   const { refInput: input, argument } = options;
   const accepted = `${options.fallbackToEmitted ? 'a contract' : 'a migration destination'} recorded in the migrations directory`;
-  return {
-    kind: 'wrong-grammar',
+  return reservedContractRefRefusal({
     input,
-    expectedGrammar: 'contract',
-    message: `"${input}" is a reserved reference; ${argument} takes ${accepted} (${RECORDED_CONTRACT_REF_FORMS})`,
+    argument,
+    accepted,
+    forms: RECORDED_CONTRACT_REF_FORMS,
     fix: `Name ${accepted}, or omit ${argument} to use the emitted contract.`,
-  };
+  });
 }
 
 export async function resolveContractRefToSnapshot(

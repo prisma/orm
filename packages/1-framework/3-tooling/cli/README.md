@@ -1339,6 +1339,8 @@ prisma migration ref policy set <ref> --change migrate --data-loss forbidden
 prisma migration ref policy delete <ref> <setting>  # Remove settings, so the ref declares nothing about them
 ```
 
+`migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path (as `migration plan` prints it, for example `migrations/app/20260101T1000_add_user`), or `<dir>^` for that migration's source contract. It refuses the reserved references `@contract`, `@db` and `@empty` with `MIGRATION.REF_WRONG_GRAMMAR`.
+
 The `migration ref policy` commands rewrite only the ref file and never connect to a database. `set` and `delete` label each change `tightens`, `loosens` or `unchanged`. A refused deploy or plan is not a reason to change a ref's policies.
 
 **Options (all subcommands):**

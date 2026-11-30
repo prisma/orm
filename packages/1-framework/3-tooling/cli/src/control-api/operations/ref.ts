@@ -11,7 +11,7 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
-import { parseContractRef } from '@internal/migration-tools/ref-resolution';
+import { isReservedContractRef, parseContractRef } from '@internal/migration-tools/ref-resolution';
 import type { RefEntry } from '@internal/migration-tools/refs';
 import {
   advanceRef,
@@ -33,6 +33,10 @@ import {
   mapRefResolutionError,
 } from '../../utils/cli-errors';
 import { resolveMigrationPaths } from '../../utils/command-helpers';
+import {
+  RECORDED_CONTRACT_REF_FORMS_WITH_PATH,
+  reservedContractRefRefusal,
+} from '../../utils/contract-ref-forms';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -77,10 +81,23 @@ export async function executeRefSetCommand(
   if (!validateRefName(name)) {
     return notOk(cliErrorInvalidRefName(name));
   }
+  if (isReservedContractRef(contractInput)) {
+    return notOk(
+      mapRefResolutionError(
+        reservedContractRefRefusal({
+          input: contractInput,
+          argument: 'the contract argument',
+          accepted: 'a contract recorded in the migrations directory',
+          forms: RECORDED_CONTRACT_REF_FORMS_WITH_PATH,
+          fix: 'Name a contract recorded in the migrations directory; `{bin} migration list` shows the migrations.',
+        }),
+      ),
+    );
+  }
 
   const config = options.config;
   try {
-    const { migrationsDir, refsDir } = resolveMigrationPaths(config, options.cwd);
+    const { migrationsDir, appMigrationsDir, refsDir } = resolveMigrationPaths(config, options.cwd);
     const loaded = await buildReadAggregate(config, { migrationsDir });
     if (!loaded.ok) {
       return notOk(loaded.failure);
@@ -93,7 +110,11 @@ export async function executeRefSetCommand(
     if (validateRefValue(contractInput)) {
       resolvedHash = contractInput;
     } else {
-      const refResult = parseContractRef(contractInput, { graph, refs });
+      const refResult = parseContractRef(contractInput, {
+        graph,
+        refs,
+        migrationPaths: { cwd: options.cwd, spaceDir: appMigrationsDir },
+      });
       if (!refResult.ok) {
         return notOk(mapRefResolutionError(refResult.failure));
       }

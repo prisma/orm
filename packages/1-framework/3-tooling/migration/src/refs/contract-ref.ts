@@ -1,6 +1,7 @@
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
 import { EMPTY_CONTRACT_HASH } from '../constants';
+import type { MigrationEdge } from '../graph';
 import { validateRefName } from '../refs';
 import type {
   ContractRef,
@@ -8,7 +9,13 @@ import type {
   RefResolutionContext,
   RefResolutionError,
 } from './types';
-import { findEdgeByDirName, isFullHash, isHexPrefix } from './types';
+import {
+  findEdgeByDirName,
+  isFullHash,
+  isHexPrefix,
+  looksLikePath,
+  migrationDirNameAtPath,
+} from './types';
 
 export const WORKING_CONTRACT_REF = '@contract';
 export const LIVE_MARKER_REF = '@db';
@@ -31,6 +38,20 @@ export function isLiveMarkerRef(input: string | undefined): boolean {
   return input === LIVE_MARKER_REF;
 }
 
+function findMigrationEdge(
+  dirNameOrPath: string,
+  ctx: RefResolutionContext,
+): MigrationEdge | undefined {
+  if (!looksLikePath(dirNameOrPath)) {
+    return findEdgeByDirName(ctx.graph, dirNameOrPath);
+  }
+  const dirName =
+    ctx.migrationPaths === undefined
+      ? undefined
+      : migrationDirNameAtPath(dirNameOrPath, ctx.migrationPaths);
+  return dirName === undefined ? undefined : findEdgeByDirName(ctx.graph, dirName);
+}
+
 /**
  * Resolve a user-supplied string to a contract hash using the unified
  * contract-reference grammar.
@@ -48,6 +69,9 @@ export function isLiveMarkerRef(input: string | undefined): boolean {
  * - Ref name (looked up in the refs index)
  * - Migration directory name (resolves to the migration's `to`-contract)
  * - `<dir>^` (resolves to the migration's `from`-contract)
+ *
+ * Where a directory name is accepted, so is a path to that directory, resolved
+ * against `ctx.migrationPaths`; a path to anywhere else names no migration.
  */
 export function parseContractRef(
   input: string,
@@ -88,9 +112,9 @@ export function parseContractRef(
     if (!dirName) {
       return notOk({ kind: 'invalid-format', input, reason: 'Missing directory name before ^' });
     }
-    const edge = findEdgeByDirName(ctx.graph, dirName);
+    const edge = findMigrationEdge(dirName, ctx);
     if (edge) {
-      return ok({ hash: edge.from, provenance: { kind: 'migration-from', dirName } });
+      return ok({ hash: edge.from, provenance: { kind: 'migration-from', dirName: edge.dirName } });
     }
     return notOk({ kind: 'not-found', input, grammar: 'contract' });
   }
@@ -109,11 +133,11 @@ export function parseContractRef(
     }
   }
 
-  const edge = findEdgeByDirName(ctx.graph, input);
+  const edge = findMigrationEdge(input, ctx);
   if (edge) {
     candidates.push({
       hash: edge.to,
-      provenance: { kind: 'migration-to', dirName: input },
+      provenance: { kind: 'migration-to', dirName: edge.dirName },
       label: `migration directory "${input}"`,
     });
   }

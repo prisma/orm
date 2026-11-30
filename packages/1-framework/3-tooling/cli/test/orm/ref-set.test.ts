@@ -161,6 +161,70 @@ describe('ref set', () => {
     expect(run.presented?.data).toMatchObject({ hash: HASH_A });
   });
 
+  it('resolves a path to a migration directory, as migration plan prints it', async () => {
+    const { dir, initialDirName } = await seedRefProject();
+
+    const run = await harness().run(
+      ['migration', 'ref', 'set', 'staging', `migrations/app/${initialDirName}`, '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+  });
+
+  it('resolves <path>^ to the source contract of that migration', async () => {
+    const { dir, secondDirName } = await seedRefProject();
+
+    const run = await harness().run(
+      ['migration', 'ref', 'set', 'staging', `migrations/app/${secondDirName}^`, '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.data).toMatchObject({ hash: HASH_A });
+  });
+
+  it('refuses a path that is not a migration directory of the app space', async () => {
+    const { dir, initialDirName } = await seedRefProject();
+
+    const run = await harness().run(
+      ['migration', 'ref', 'set', 'staging', `elsewhere/${initialDirName}`, '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.exitCode).toBe(2);
+    expect(run.json.at(-1)).toMatchObject({
+      kind: 'result',
+      envelope: { ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } },
+    });
+    expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
+  });
+
+  it.each(['@contract', '@db', '@empty'])(
+    'refuses the reserved reference %s, naming what the argument takes',
+    async (input) => {
+      const { dir } = await seedRefProject();
+
+      const run = await harness().run(['migration', 'ref', 'set', 'staging', input, '--json'], {
+        cwd: dir,
+      });
+
+      expect(run.exitCode).toBe(2);
+      expect(run.json.at(-1)).toMatchObject({
+        kind: 'result',
+        envelope: {
+          ok: false,
+          error: {
+            code: 'MIGRATION.REF_WRONG_GRAMMAR',
+            why: `"${input}" is a reserved reference; the contract argument takes a contract recorded in the migrations directory (hash, prefix, ref name, migration dir name or path, or <dir>^)`,
+          },
+        },
+      });
+      expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
+    },
+  );
+
   it('overwrites an existing pointer', async () => {
     const { dir } = await seedRefProject();
     const cli = harness();
