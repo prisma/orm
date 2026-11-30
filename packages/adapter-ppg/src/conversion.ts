@@ -395,7 +395,8 @@ function expandYear(value: string): string {
  * DATE, DATE_ARRAY - converts value (or value elements) to a string in the format YYYY-MM-DD
  */
 
-function normalize_date(date: string): string {
+function normalize_date(date: string | null): string | null {
+  if (date === null) return null
   return expandYear(date)
 }
 

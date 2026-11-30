@@ -13,6 +13,11 @@ function getParser(oid: number) {
 
 describe('conversion', () => {
   describe('null handling in type parsers', () => {
+    test('normalize_date returns null for null input', () => {
+      const parse = getParser(ScalarColumnType.DATE)
+      expect(parse(null as unknown as string)).toBeNull()
+    })
+
     test('normalize_timestamp returns null for null input', () => {
       const parse = getParser(ScalarColumnType.TIMESTAMP)
       expect(parse(null as unknown as string)).toBeNull()
@@ -45,6 +50,11 @@ describe('conversion', () => {
   })
 
   describe('null handling in array type parsers', () => {
+    test('date array parser returns null for null input', () => {
+      const parse = getParser(ArrayColumnType.DATE_ARRAY)
+      expect(parse(null as unknown as string)).toBeNull()
+    })
+
     test('timestamp array parser returns null for null input', () => {
       const parse = getParser(ArrayColumnType.TIMESTAMP_ARRAY)
       expect(parse(null as unknown as string)).toBeNull()
