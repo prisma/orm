@@ -207,7 +207,7 @@ export function profileContract(
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

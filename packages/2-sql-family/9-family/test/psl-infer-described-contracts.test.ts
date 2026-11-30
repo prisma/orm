@@ -13,7 +13,7 @@ import {
   makePslNamespaceEntries,
   UNSPECIFIED_PSL_NAMESPACE_ID,
 } from '@internal/framework-components/psl-ast';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -104,12 +104,10 @@ function buildExtensionWithPublicTable(
   });
 
   const hash = computeStorageHash({
-    target: TARGET,
-    targetFamily: TARGET_FAMILY,
     storage: {
       namespaces: { public: { id: 'public', entries: { table: { [tableName]: table } } } },
     },
-    ...sqlContractCanonicalizationHooks,
+    normalizeStorage: normalizeSqlStorage,
   });
 
   const contract: Contract<SqlStorage> = {
@@ -117,7 +115,7 @@ function buildExtensionWithPublicTable(
     targetFamily: TARGET_FAMILY,
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     profileHash: profileHash('fixture-profile-v1'),
@@ -169,6 +167,7 @@ function makeStack(
       contractSerializer: {
         deserializeContract: (json) => json as never,
         serializeContract: (contract) => contract as never,
+        normalizeStorage: normalizeSqlStorage,
       },
       inferPslContract: stubInferPslContract,
       create: () => ({ familyId: 'sql', targetId: 'postgres' }),

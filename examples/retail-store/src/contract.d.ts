@@ -18,10 +18,10 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'1c73a5a88943362a9b01f6476e85fddc574031accb9ada12be61e9da24fe0fd8'>;
+  StorageHashBase<'d96244edc29cb325967fbf8745999a30ffe12589eda5054ac0533231145a1071'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3'>;
+  ProfileHashBase<'e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5'>;
 
 export type CodecTypes = MongoCodecTypes;
 
@@ -285,18 +285,18 @@ type ContractBase = Omit<
             readonly events: {
               readonly indexes: readonly [
                 {
+                  readonly expireAfterSeconds: 7776000;
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'timestamp' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'timestamp_1';
+                },
+                {
                   readonly keys: readonly [
                     { readonly direction: 1; readonly field: 'userId' },
                     { readonly direction: -1; readonly field: 'timestamp' },
                   ];
                   readonly kind: 'mongo-index';
                   readonly name: 'userId_1_timestamp_-1';
-                },
-                {
-                  readonly expireAfterSeconds: 7776000;
-                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'timestamp' }];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'timestamp_1';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -362,15 +362,15 @@ type ContractBase = Omit<
             readonly invoices: {
               readonly indexes: readonly [
                 {
-                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'orderId' }];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'orderId_1';
-                },
-                {
                   readonly keys: readonly [{ readonly direction: -1; readonly field: 'issuedAt' }];
                   readonly kind: 'mongo-index';
                   readonly name: 'issuedAt_-1';
                   readonly sparse: true;
+                },
+                {
+                  readonly keys: readonly [{ readonly direction: 1; readonly field: 'orderId' }];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'orderId_1';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -542,6 +542,21 @@ type ContractBase = Omit<
               readonly indexes: readonly [
                 {
                   readonly keys: readonly [
+                    { readonly direction: 1; readonly field: 'brand' },
+                    { readonly direction: 1; readonly field: 'subCategory' },
+                  ];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'brand_1_subCategory_1';
+                },
+                {
+                  readonly keys: readonly [
+                    { readonly direction: 'hashed'; readonly field: 'code' },
+                  ];
+                  readonly kind: 'mongo-index';
+                  readonly name: 'code_hashed';
+                },
+                {
+                  readonly keys: readonly [
                     { readonly direction: 'text'; readonly field: 'name' },
                     { readonly direction: 'text'; readonly field: 'description' },
                   ];
@@ -551,26 +566,11 @@ type ContractBase = Omit<
                 },
                 {
                   readonly keys: readonly [
-                    { readonly direction: 1; readonly field: 'brand' },
-                    { readonly direction: 1; readonly field: 'subCategory' },
-                  ];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'brand_1_subCategory_1';
-                },
-                {
-                  readonly keys: readonly [
                     { readonly direction: 1; readonly field: 'primaryCategory' },
                     { readonly direction: 1; readonly field: 'articleType' },
                   ];
                   readonly kind: 'mongo-index';
                   readonly name: 'primaryCategory_1_articleType_1';
-                },
-                {
-                  readonly keys: readonly [
-                    { readonly direction: 'hashed'; readonly field: 'code' },
-                  ];
-                  readonly kind: 'mongo-index';
-                  readonly name: 'code_hashed';
                 },
               ];
               readonly kind: 'mongo-collection';
@@ -1390,7 +1390,7 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {};
+  readonly requiredCapabilities: {};
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

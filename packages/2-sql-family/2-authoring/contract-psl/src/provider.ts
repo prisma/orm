@@ -37,7 +37,7 @@ export interface PrismaContractOptions {
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
   /** Capabilities the contract requires beyond those of the configured components, such as the connection's. They join the context's, later flags winning. */
-  readonly capabilities?: CapabilityMatrix;
+  readonly requiredCapabilities?: CapabilityMatrix;
 }
 
 /**
@@ -113,11 +113,11 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         controlMutationDefaults: context.controlMutationDefaults,
         generatorFunctions: context.generatorFunctions,
         createNamespace: options.createNamespace,
-        capabilities:
-          options.capabilities === undefined
+        requiredCapabilities:
+          options.requiredCapabilities === undefined
             ? context.capabilities
             : mergeCapabilityMatrices(context.capabilities, [
-                { capabilities: options.capabilities },
+                { capabilities: options.requiredCapabilities },
               ]),
         codecLookup: context.codecLookup,
         dataTypes: context.dataTypes,
@@ -233,7 +233,7 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
     },
   };
 
-  if (options.capabilities === undefined) recordSourceGivenNoCapabilities(source);
+  if (options.requiredCapabilities === undefined) recordSourceGivenNoCapabilities(source);
   return {
     source,
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),

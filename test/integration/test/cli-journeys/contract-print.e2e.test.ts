@@ -32,6 +32,8 @@ const PUBLISHED_TO_WORKSPACE: ReadonlyArray<readonly [string, string]> = [
   ["'@prisma/orm-family-sql/contract-psl/provider'", "'@internal/sql-contract-psl/provider'"],
   ["'@prisma/orm-postgres/config'", "'@internal/postgres/config'"],
   ["'@prisma/orm-postgres/target/", "'@internal/target-postgres/"],
+  ["'@prisma/orm-postgres/target'", "'@internal/postgres/target'"],
+  ["'@prisma/orm-target-postgres/target/", "'@internal/target-postgres/"],
 ];
 
 /** The \`prisma.config.ts\` block in a README that sets \`defaultControlPolicy\`. */

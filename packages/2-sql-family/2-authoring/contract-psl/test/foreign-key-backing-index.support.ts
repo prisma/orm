@@ -141,7 +141,7 @@ export function interpretSchema(source: string) {
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     authoringContributions,
     createNamespace: createTestSqlNamespace,
-    capabilities: {},
+    requiredCapabilities: {},
     ...fixtureInterpreterTypes,
   });
 }

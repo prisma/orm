@@ -68,7 +68,7 @@ export function postgresStorageHash(storage: {
 }): string {
   return computeStorageHash({
     ...storage,
-    ...new PostgresContractSerializer().hashCanonicalizationHooks,
+    normalizeStorage: new PostgresContractSerializer().normalizeStorage,
   });
 }
 
@@ -205,7 +205,7 @@ export async function inferPostgresNamespacePsl(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

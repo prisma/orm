@@ -1,7 +1,5 @@
 import type { CacheAnnotationOptions } from '@prisma/orm-extension-middleware-cache';
 import { cacheAnnotation, createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
-import mongoRuntimeAdapter from '@prisma/orm-mongo/adapter/runtime';
-import mongoRuntimeDriver from '@prisma/orm-mongo/driver/runtime';
 import {
   createMongoExecutionContext,
   createMongoExecutionStack,
@@ -11,6 +9,8 @@ import { mongoOrm } from '@prisma/orm-mongo/orm';
 import type { MongoQueryPlan } from '@prisma/orm-mongo/query-ast/execution';
 import { mongoQuery } from '@prisma/orm-mongo/query-builder';
 import mongoRuntimeTarget from '@prisma/orm-mongo/target/runtime';
+import mongoRuntimeAdapter from '@prisma/orm-target-mongo/adapter/runtime';
+import mongoRuntimeDriver from '@prisma/orm-target-mongo/driver/runtime';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';

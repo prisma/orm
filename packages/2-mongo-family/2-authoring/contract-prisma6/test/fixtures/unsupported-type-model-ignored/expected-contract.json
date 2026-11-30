@@ -19,8 +19,7 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {},
@@ -37,12 +36,12 @@
       }
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "22e0a650dbe5eb696b0425beefc3bd4ff62ea446dfc3bedb692848fc2eedeee1",
+    "storageHash": "f0ed79ecaa6a13ba9837b639b4cd6e03757ed605bdac3463444f094294c634ce",
     "namespaces": {
       "__unbound__": {
         "id": "__unbound__",

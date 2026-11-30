@@ -26,7 +26,7 @@ Execute SQL query Plans with deterministic verification, guardrails, and feedbac
 - **SQL Marker Bootstrap**: Provide test-utility helpers for bootstrapping the marker table; marker reads and writes both go through the control adapter SPI
 - **Codec Encoding/Decoding**: Encode parameters and decode rows using SQL codec registries
 - **Codec Validation**: Validate that codec registries contain all required codecs
-- **SQL Family Adapter**: Implement `RuntimeFamilyAdapter` for SQL contracts (defined in `runtime-spi.ts`)
+- **SQL Family Adapter**: `SqlRuntime` builds its own `RuntimeFamilyAdapter` (`sql-family-adapter.ts`, interface in `runtime-spi.ts`); users and extensions do not implement it
 - **Marker Verification**: Read the contract marker through the driver with the adapter's `readMarker` and compare storage/profile hashes against the contract. The read runs through the driver before the runtime's first use of the database: its first statement, or a connection taken to hold (by `connection()`, a transaction, or a subclass's raw connection), whichever comes first. So a caller never holds a connection while the read asks for another. Any drift — hash mismatch, absent row, or missing marker table — is reported via a single `warn`-level structured log line through the runtime's `Log` interface (payload includes `code`, `scope`, `expected`, `actual`, `message`) and the query proceeds normally. A marker that cannot be read (`CONTRACT.MARKER_READ_FAILED`, including a driver error about the read statement) or decoded (`CONTRACT.MARKER_ROW_CORRUPT`) is reported the same way, with `actual: null` and an `error` field holding the underlying error's `message`, and its `code` and `why` where it has them, and the query proceeds. A read that cannot reach the database (a `SqlConnectionError`, `DRIVER.NOT_CONNECTED` or `DRIVER.CONNECTION_FAILED`) logs nothing: the query fails with that driver error, unchanged, and the next query reads the marker again. Otherwise the check runs once per runtime lifetime, whatever its outcome; subsequent queries skip the marker read. A `log.warn` that throws during the check is ignored. Pass `verifyMarker: false` to skip the marker read entirely.
 - **Telemetry Fingerprinting**: Compute SQL fingerprints for telemetry events (`fingerprint.ts`)
 - **Raw-SQL Guardrails**: Heuristic safety checks for raw SQL plans (`guardrails/raw.ts`)
@@ -56,7 +56,7 @@ for await (const row of db.query(plan)) {
 }
 ```
 
-Pass `verifyMarker: false` to skip the marker read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warning a client gives when it is created and its adapter and driver do not provide a capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`).
+Pass `verifyMarker: false` to skip the marker read entirely — e.g. during a known-skewed deploy window where contract drift is expected and tolerated. The same setting turns off the warning every SQL runtime gives when it is created and the adapter and driver it is given do not provide a connection capability the contract requires (`CONTRACT.CAPABILITIES_NOT_PROVIDED`): once per runtime, so once per connection for a client that creates a runtime for each connection. A driver's descriptor and its instance must declare the same capabilities: the compile-time check of a client reads the descriptor, and this check reads the instance.
 
 ```typescript
 const db = postgres({

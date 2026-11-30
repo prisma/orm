@@ -15,11 +15,11 @@ import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import postgresFacade from '@internal/postgres/runtime';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -89,7 +89,7 @@ describe('a citext column applied with db init', () => {
     writeFileSync(schemaPath, `// use prisma-8\n\n${schemaText}`, 'utf-8');
     process.chdir(testDir);
     const contractConfig = prismaContract('./schema.prisma', {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     });
@@ -107,7 +107,9 @@ describe('a citext column applied with db init', () => {
     });
     if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure, null, 2));
     const enriched = enrichContract(loaded.value, [postgres, postgresAdapter, citext]);
-    const emitted = await emit(enriched, stack, sqlEmission, sqlContractCanonicalizationHooks);
+    const emitted = await emit(enriched, stack, sqlEmission, {
+      normalizeStorage: normalizeSqlStorage,
+    });
     return JSON.parse(emitted.contractJson) as Record<string, unknown>;
   }
 

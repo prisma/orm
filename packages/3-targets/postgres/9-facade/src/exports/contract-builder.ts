@@ -40,7 +40,7 @@ export type {
   Varchar,
 } from '@internal/target-postgres/codec-types';
 export {
-  type PostgresContractCapabilities,
+  type PostgresRequiredCapabilities,
   postgres15,
   postgres16,
   postgres17,

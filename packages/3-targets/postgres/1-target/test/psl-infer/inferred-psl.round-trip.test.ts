@@ -123,7 +123,7 @@ async function roundTrippedDefaults(columns: readonly SqlColumnIRInput[]) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
     },
   });
   const emitted = withSeedDiagnostics(

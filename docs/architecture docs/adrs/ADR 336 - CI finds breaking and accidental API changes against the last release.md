@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-27
 **Domain:** Guardrails & CI
-**Related:** [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md) (which packages are published), [Versioning](../../oss/versioning.md) (the compatibility promise, maturity levels, and how a release is versioned), [Public API compatibility checks](../../Public%20API%20Compatibility.md) (the contributor guide)
+**Related:** [ADR 341 — A set of values that may grow is open, and its type says so](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) (which sets may gain a value, checked by `pnpm api:sets`), [ADR 242 — Public npm surface](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md) (which packages are published), [Versioning](../../oss/versioning.md) (the compatibility promise, maturity levels, and how a release is versioned), [Public API compatibility checks](../../Public%20API%20Compatibility.md) (the contributor guide)
 
 ---
 
@@ -218,7 +218,7 @@ Each app under `examples/` imports the published packages by name, and its type 
 
 The apps are taken from the last release's git tag, not from the pull request, because a pull request could change an app to fit its own break. Each app's files are extracted into a folder of its own, linked to the current build, and compiled. The committed contract files are used as they were and never emitted again, because a contract and its generated types must keep working across releases.
 
-The apps assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. Such an error is recorded in `examples/last-release-errors.json`, with its reason. A record matches one error by app, file, line, code and message.
+The apps assert exact types, so they also fail on a change that is safe for users, such as a new optional property on a result row. Such an error is recorded in `examples/last-release-errors.json`, with its reason. A record matches one error by app, file, line, code and message. When the same line has several identical errors, one record with a `count` covers that many, and the check fails if it finds a different number.
 
 ## How an API change is made visible
 
@@ -252,6 +252,7 @@ Reviewers, people and agents, then judge what CI cannot: whether each addition i
 - **Undecided comparisons.** A break inside a comparison TypeScript cannot settle is not seen. These are mostly generic builders and clients. The example apps cover their result types, as far as the apps use them.
 - **Result types the example apps do not use.**
 - **Two gaps in the example-app check.** An app that the pull request deletes is skipped. And each app is compiled with the third-party dependencies the pull request installs, not those of the last release.
+- **Result types behind a removed import.** When a pull request removes an import path, the last release's files that import it fail to resolve it, and the types that flow from it become `any`. The errors that follow are recorded, so a change to a result type in those files is not seen until the next release makes them the baseline.
 - **Generic types.** A generic type, interface or class is compared only with its type parameters' defaults, or `never`. A change that shows only for other type arguments is not seen, and a type that evaluates to `never` is not compared at all.
 - **Some other type changes:** a property made `readonly`, and a change to a type inside a namespace that holds only types, which is listed as not compared.
 - **A method users override.** If a class's method is not abstract, a subclass users write can still override it. A narrower return type on that method stops their override compiling. The check does not see it, because it treats a class as something users call, not something they extend, except for abstract members.

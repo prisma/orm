@@ -146,7 +146,7 @@ function inputFor(
     },
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
-    capabilities: {},
+    requiredCapabilities: {},
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
   } as const;
 }

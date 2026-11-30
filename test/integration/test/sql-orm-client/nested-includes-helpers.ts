@@ -28,7 +28,10 @@ export function collectionWithCapabilities<
   capabilities: Record<string, Record<string, boolean>>,
   strategy: IncludeStrategy = 'join',
 ): Collection<TestContract, ModelName & string> {
-  const context = contextFor({ ...getTestContract(), capabilities } as TestContract, strategy);
+  const context = contextFor(
+    { ...getTestContract(), requiredCapabilities: capabilities } as TestContract,
+    strategy,
+  );
   return new Collection({ runtime, context }, modelName as ModelName & string, {
     namespaceId: 'public',
   });
@@ -46,9 +49,8 @@ export const ONE_QUERY_INCLUDE_CAPABILITIES = {
   jsonAggWithoutTruncation: true,
 } as const;
 export const LATERAL_CAPABILITIES = {
-  sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-  postgres: { lateral: true, jsonAgg: true },
+  db: { ...ONE_QUERY_INCLUDE_CAPABILITIES, lateral: true },
 } as const;
 export const CORRELATED_CAPABILITIES = {
-  sql: ONE_QUERY_INCLUDE_CAPABILITIES,
+  db: ONE_QUERY_INCLUDE_CAPABILITIES,
 } as const;

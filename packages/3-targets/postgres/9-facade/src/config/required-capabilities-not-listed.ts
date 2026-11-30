@@ -18,7 +18,7 @@ import { configModule } from './module-base';
 
 /** What the author writes to list the capabilities a contract left out, rendered as `init` writes it, and where. Prisma 8.0 removes it. */
 export interface RequiredCapabilitiesPlace {
-  /** The property the author writes: `requiredCapabilities`, `contract` or `capabilities`. */
+  /** The property the author writes: `requiredCapabilities` or `contract`. */
   readonly key: string;
   readonly value: TsExpression;
   /** Where the property goes, such as `in defineContract`. */
@@ -55,16 +55,16 @@ export function asTheContractEntry(
   };
 }
 
-class ContractCapabilitiesCall extends TsExpression {
+class RequiredCapabilitiesCall extends TsExpression {
   readonly #required = new RequiredCapabilitiesList(configModule);
 
   renderTypeScript(): string {
-    return `postgresContractCapabilities(${this.#required.renderTypeScript()})`;
+    return `postgresRequiredCapabilities(${this.#required.renderTypeScript()})`;
   }
 
   importRequirements(): readonly ImportRequirement[] {
     return [
-      { moduleSpecifier: configModule, symbol: 'postgresContractCapabilities' },
+      { moduleSpecifier: configModule, symbol: 'postgresRequiredCapabilities' },
       ...this.#required.importRequirements(),
     ];
   }
@@ -128,8 +128,8 @@ function withDefaultCapabilities(context: ContractSourceContext): ContractSource
 }
 
 const inTheSourceOptions: Omit<RequiredCapabilitiesPlace, 'path'> = {
-  key: 'capabilities',
-  value: new ContractCapabilitiesCall(),
+  key: 'requiredCapabilities',
+  value: new RequiredCapabilitiesCall(),
   where: 'in the options of the contract source given to defineConfig',
   alreadyImported: [],
 };
@@ -155,7 +155,7 @@ function sourceWithDefaultCapabilities(
 /**
  * A ready `ContractConfig`, such as `prismaContract(...)` or `typescriptContract(contract)`, given the default required capabilities and the warning when its source lists none. Prisma 8.0 removes this default and requires the list.
  *
- * `givenNoCapabilities` is whether the Prisma schema source was built with no `capabilities` option, read before any wrapper spreads the source. Such a source loads, and is interpreted in the editor, with the default added to the capabilities it sees; one given `capabilities`, even `{}`, is left as written. A TypeScript contract built by `defineContract` without a list already has the default.
+ * `givenNoCapabilities` is whether the Prisma schema source was built with no `requiredCapabilities` option, read before any wrapper spreads the source. Such a source loads, and is interpreted in the editor, with the default added to the capabilities it sees; one given `requiredCapabilities`, even `{}`, is left as written. A TypeScript contract built by `defineContract` without a list already has the default.
  */
 export function defaultRequiredCapabilitiesOfReadySource(
   config: ContractConfig,

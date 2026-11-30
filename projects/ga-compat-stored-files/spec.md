@@ -26,7 +26,7 @@ Today none of this is guaranteed. Only `contract.json` carries a format version,
 
 - The storage, profile and execution hashes are computed from the contract in memory, by rules that do not depend on the format version.
 - The format version leaves the input of all three hashes.
-- The blank fields that are not about storage (the empty profile hash, empty roots and the like) leave the storage hash input. The input is the target, the family and the storage.
+- The blank fields that are not about storage (the empty profile hash, empty roots and the like) leave the storage hash input. The input is the storage alone, under its key.
 - Every existing hash changes once, in one pull request.
 - A test holds a set of saved contracts with their expected hashes as literals. A helper lets a family or target built outside this repository run the same test on its own contracts.
 

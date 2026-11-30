@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { computeStorageHash } from '@internal/contract/hashing';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
 import { mongoTestStack } from '@internal/mongo-contract-psl/test';
 import { dirname, join } from 'pathe';
@@ -64,10 +64,8 @@ describe('Prisma 6 reader parity with Prisma 8 Mongo PSL', () => {
     expect(prisma6.storage.storageHash).not.toBe(prisma8.storage.storageHash);
     expect(prisma6.storage.storageHash).toBe(
       computeStorageHash({
-        target: 'mongo',
-        targetFamily: 'mongo',
         storage: prisma8WithoutValidators,
-        ...mongoContractCanonicalizationHooks,
+        normalizeStorage: normalizeMongoStorage,
       }),
     );
   });

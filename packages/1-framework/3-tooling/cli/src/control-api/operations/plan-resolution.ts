@@ -150,7 +150,11 @@ type RefContractResolution =
 async function resolveContractRef(
   parsed: ContractRef,
   space: AggregateContractSpace,
-  options?: { readonly explicitLabel?: string; readonly artifactRole?: 'from' | 'to' },
+  options: {
+    readonly explicitLabel?: string;
+    readonly artifactRole?: 'from' | 'to';
+    readonly invocation: CliInvocation | undefined;
+  },
 ): Promise<Result<RefContractResolution, CliStructuredError>> {
   const { hash, provenance } = parsed;
   const refName = provenance.kind === 'ref' ? provenance.refName : undefined;
@@ -173,7 +177,8 @@ async function resolveContractRef(
     });
   } catch (error) {
     return mapContractAtError(error, {
-      ...ifDefined('artifactRole', options?.artifactRole),
+      ...ifDefined('artifactRole', options.artifactRole),
+      ...ifDefined('invocation', options.invocation),
       ...(space.headRef?.hash === hash
         ? {
             atHeadOf: {
@@ -195,6 +200,7 @@ async function resolveFromPolicy(
   const resolution = await resolveContractRef(parsed, input.space, {
     ...(explicitFromLabel !== undefined ? { explicitLabel: explicitFromLabel } : {}),
     artifactRole: 'from',
+    invocation: input.invocation,
   });
   if (!resolution.ok) {
     return resolution;
@@ -275,7 +281,9 @@ export async function resolveFromForPlan(
   if (!refResult.ok) {
     if (looksLikeFullHash(optionsFrom)) {
       if (graphIsEmpty(space)) {
-        return notOk(errorSnapshotMissing(optionsFrom, { viaRef: false }));
+        return notOk(
+          errorSnapshotMissing(optionsFrom, { viaRef: false, invocation: input.invocation }),
+        );
       }
       return notOk(
         errorPlanForgotTheFlag(
@@ -298,6 +306,8 @@ export async function resolveFromForPlan(
 
 export interface ResolveToForPlanInput {
   readonly space: AggregateContractSpace;
+  /** Where `migration plan` ran and the `--config` it was given, which the commands its errors print repeat. */
+  readonly invocation?: CliInvocation;
 }
 
 export interface ResolvedContractRef {
@@ -339,6 +349,7 @@ export async function resolveToForPlan(
   const resolution = await resolveContractRef(refResult.value, space, {
     explicitLabel: optionsTo,
     artifactRole: 'to',
+    invocation: input.invocation,
   });
   if (!resolution.ok) {
     return resolution;

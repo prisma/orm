@@ -25,8 +25,6 @@ const createdAtDefaults: MutationDefaults = {
   applyMutationDefaults: (options) =>
     applyMutationDefaults(
       buildExecutionSection({
-        target: 'mongo',
-        targetFamily: 'mongo',
         defaults: [
           {
             ref: { namespace: '__unbound__', entry: 'users', field: 'created_at' },

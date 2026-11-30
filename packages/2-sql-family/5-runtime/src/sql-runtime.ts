@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import {
+  type ActivityContext,
   type ActivityContextFields,
   type ActivityParent,
   AsyncIterableResult,
@@ -125,6 +126,7 @@ import {
 } from './runtime-transaction';
 import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
+import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
   createTransactionStart,
@@ -238,7 +240,7 @@ type SqlStatementActivityRun = StatementActivityRun<
  * The route a client activity's statements and transaction take to the database. A subclass whose statements run on its own sessions, such as role sessions, builds one and starts activities on it with `startActivityOnRoute`.
  */
 export interface ActivityRoute {
-  readonly scope: 'runtime' | 'connection' | 'transaction';
+  readonly scope: ActivityContext['scope'];
   /** The parent of an activity started on the route itself. */
   parent(): ActivityParent | undefined;
   query<Row>(plan: SqlOrmPlan<Row>, options: ActivityExecuteOptions): AsyncIterableResult<Row>;
@@ -390,6 +392,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
 
     super({ middleware: middleware ?? [], ctx: sqlCtx });
+    warnOfCapabilitiesNotProvided(
+      context.contract,
+      { adapter: adapter.profile, driver },
+      { log: sqlCtx.log, ...ifDefined('verifyMarker', verifyMarker) },
+    );
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;
@@ -1620,6 +1627,18 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           ? 'Contract marker in database could not be decoded'
           : 'Contract marker could not be read from database',
         error: describeMarkerReadError(error),
+      });
+      return;
+    }
+
+    if (readResult.kind === 'earlier-release') {
+      this.sqlCtx.log.warn({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        scope: 'marker-verification',
+        expected,
+        actual: null,
+        message:
+          'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma, so the contract the database matches cannot be read. Run the command the project already uses to change its database: `prisma db migrate` in a project that applies migrations, `prisma db update` in one that changes its database with `db update`, or `prisma db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
       });
       return;
     }

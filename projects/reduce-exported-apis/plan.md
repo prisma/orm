@@ -30,13 +30,14 @@ Each slice is one pull request.
 
 - The list of platform paths every facade passes on becomes an explicit list, in `packages/0-shared/publish-surface/src/shells.ts`, matching the audit's "keep" rows. `utils` goes entirely.
 - The examples, docs and skills change every import of a removed path. Code that is an extension (the extension packages of the monorepo example, the in-application extension of the demo) imports the platform package. Application code that turns out to need a removed path is a finding to bring back, not something to work around.
-- Status: not started.
+- Status: merged in prisma/orm#31256.
 
 ### 3. The platform packages publish only the paths in the audit, and nothing published is named "internal"
 
 - The PostgreSQL target, the toolchain, the SQL family and the framework stop publishing the audit's "remove" rows.
 - `utils/internal-error` and `InternalError`, `isInternalError` and `isPrismaInternalError` get names without the word. So do `SqlParamRefMutatorInternal`, `MongoParamRefMutatorInternal`, `PreparedStatementInternals` and `SupabaseInternalDb`.
 - The SQL family's `SqlRuntimeBase` and `ConnectionProvider` are GA, but slice 1 left their prepared-statement members keyed by `ea_preparedStatementQuery`, `ea_preparedStatementExecute` and `ea_transactionStart`, and typed with `Ea_TransactionStartTarget`. The API check judges a member like its class, so those Early Access names cannot change without a recorded GA break. Before 8.0, either those members get the same Early Access level (the whole extension seam of `SqlRuntimeBase` is below GA), or the names are promoted to GA. Decide from what an outside SQL target needs to subclass `SqlRuntimeBase`; this sits beside the `PreparedStatementInternals` rename.
+- Slice 2's upgrade scripts send some imports to platform paths this slice removes or renames, 31 of them, such as `@prisma/orm-toolchain/migration-tools/contract-snapshot-store` and 22 paths of `@prisma/orm-target-postgres`. This slice's upgrade script covers every path those scripts write, and its test takes their output as input. The two scripts run in order, slice 2's first.
 - The package `@internal/extension-author-tools` is deleted. Its one tool checks exact versions of `@internal/*` names that no extension lists any more; from release 8.0 version ranges replace exact versions, and the package manager reports a mismatch at install.
 - Status: not started.
 
@@ -45,14 +46,28 @@ Each slice is one pull request.
 - prisma/prisma-cli: a ticket for the GA release of `@prisma/cli-engine` with the compatibility promise for `definePrismaConfig` and the config types.
 - The control plane: its four imports change to `@prisma/orm-postgres/control`; a ticket or pull request in step with slice 2.
 - Composer: its one import changes; a ticket or pull request in step with slice 2.
-- Status: not started.
+- Status: tickets filed: `@prisma/cli-engine` TML-3986, the control plane TML-3993, Composer TML-3992. Each must merge before its product upgrades to the release that carries slice 2.
 
 ### 5. Names inside the kept platform paths (scope to agree)
 
 - For each GA platform package, decide for each exported name whether it stays, gets a level prefix or stops being exported. One pull request per package.
 - Status: proposed. Not started until the operator agrees the scope.
 
+### 6. Only a facade re-exports another package's names
+
+- Every re-export is another import path we must keep until Prisma 9, and it hides which package owns the name. So only a facade may re-export names from another package. There is one facade per database, and an application installs one. Every other package, platform package or extension, exports only its own code; it must not act as a barrel file or a proxy for another package.
+- Extensions re-export one name today: the Supabase extension's `runtime` re-exports `IsolationLevel` from the PostgreSQL facade. An application that uses Supabase already depends on the facade and imports it from there.
+- Today the GA packages publish 93 names from a package that does not own them, and a facade forwards some of those paths, so a name such as `assembleAuthoringContributions` (framework, then the SQL family's `family/control`, then each SQL facade) is promised at four paths.
+- A re-export stays when files we generated earlier import the name from it, such as stored migration files importing `MigrationCLI` from `target/migration`. Each one is listed with its reason.
+- A lint check fails on a re-export from another `@internal/*` package in any package's `exports/` folder, extensions included, unless the package is a facade or the line is listed.
+- To decide while building: the facades also re-export about 20 names into their own wiring paths, such as `runtime`, that a forwarded path like `family-runtime` already carries. Check what the `prisma orm init` template imports before removing them.
+- Comes after slices 2 and 3, which remove many of these paths. Must land before 8.0.
+- Status: proposed.
+
 ## Other work nearby
+
+- 46 migration snapshot files stored in the examples (44 under `examples/prisma-8-demo/fixtures/`, one under `examples/prisma-8-demo/migrations/snapshots/`, one in `examples/prisma-8-postgis-demo`) import `@prisma/orm-postgres/adapter/operation-types`, which no release since rc.12 publishes, and nothing fails. Stored files must keep compiling, so either those snapshots are regenerated or a test type-checks every stored snapshot against the build. Found by slice 2's reviews; it predates this project.
 
 - The capabilities session is renaming `capabilities` to `requiredCapabilities` in `contract.json`, and the own-tables session is renaming the marker to signatures across exported names. Each slice checks with them before it changes an export they change.
 - Slices 2 and 3 both edit `shells.ts`, so they go one after the other.
+- A PSL contract with a default control policy needs `prismaContract` from the SQL family and `postgresCreateNamespace` from the PostgreSQL target, so its config names two platform packages, which application code otherwise never does. An option on the facade's `defineConfig` for the policy would remove both; it belongs with the work on database change policies.

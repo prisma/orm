@@ -88,6 +88,7 @@ import type {
 } from '@internal/psl-parser/syntax';
 import { NamespaceDeclarationAst } from '@internal/psl-parser/syntax';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import {
   type LoweredPackEntity,
   providesPslEntityPlacement,
@@ -210,7 +211,7 @@ export interface InterpretPslDocumentToSqlContractInput {
   readonly seedDiagnostics?: readonly ContractSourceDiagnostic[];
   /** The target's default codec ids for an `enum` block that omits `@@type`. */
   readonly enumInferenceCodecs?: { readonly text: string; readonly int: string };
-  readonly capabilities: CapabilityMatrix;
+  readonly requiredCapabilities: CapabilityMatrix;
   /** Receives a warning for each field or type alias typed with a deprecated type name. */
   readonly reportWarning?: (diagnostic: ContractSourceDiagnostic) => void;
 }
@@ -1009,11 +1010,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     }
     if (modelAttribute.name === 'check') {
       const node = modelAttribute.node;
-      if (input.capabilities['sql']?.['checkConstraint'] !== true) {
+      if (input.capabilities[DATABASE]?.['checkConstraint'] !== true) {
         diagnostics.push({
           code: 'PSL_CHECK_UNSUPPORTED_TARGET',
           message: capabilityUnavailableMessage(`\`@@check\` on model "${model.name}"`, [
-            'sql.checkConstraint',
+            `${DATABASE}.checkConstraint`,
           ]),
           ...source.at(modelAttribute.span),
         });
@@ -2366,6 +2367,12 @@ function stiRefusalDiagnostic(
         : `Models "${variant}" and "${refusal.other}" share the table of their base model "${base}" (single-table inheritance) and declare different foreign keys on (${columns}). Every row would have to satisfy both; give each variant its own column.`;
     return { code: PSL_FOREIGN_KEY_CONFLICT_ON_STI_VARIANT, message, ...at };
   }
+  if (refusal.kind !== 'unique' && refusal.kind !== 'index') {
+    const later: '%future added value' = refusal.kind;
+    throw new InternalError(
+      `The PSL interpreter words every shared-table refusal of its own release, not "${later}".`,
+    );
+  }
   if (discriminatorColumn === undefined || baseDecl.value === undefined) return undefined;
   const label = site?.label ?? (refusal.kind === 'unique' ? '@@unique' : '@@index');
   const shared = `Model "${variant}" shares the table of its base model "${base}" (single-table inheritance)`;
@@ -2833,7 +2840,7 @@ export function interpretPslDocumentToSqlContract(
       symbolTable: input.symbolTable,
       diagnostics,
       enumHandles,
-      capabilities: input.capabilities,
+      capabilities: input.requiredCapabilities,
       ...(namespaceExtensionEntities.size > 0 ? { namespaceExtensionEntities } : {}),
       codecLookup: input.codecLookup,
       warnDeprecated,
@@ -3063,10 +3070,12 @@ export function interpretPslDocumentToSqlContract(
         ? refusal.foreignKey
         : refusal.kind === 'unique'
           ? refusal.unique
-          : refusal.index;
+          : refusal.kind === 'index'
+            ? refusal.index
+            : undefined;
     const diagnostic = stiRefusalDiagnostic(stiRefusal, {
       baseDecl,
-      site: constraintSites.get(node),
+      site: node === undefined ? undefined : constraintSites.get(node),
       discriminatorColumn: discriminatorColumnOf(
         baseDecl,
         discriminatorDeclarations,
@@ -3159,7 +3168,7 @@ export function interpretPslDocumentToSqlContract(
     contract = buildSqlContractFromDefinition(
       {
         target: input.target,
-        capabilities: input.capabilities,
+        requiredCapabilities: input.requiredCapabilities,
         warnings: authoringWarnings.length > 0 ? authoringWarnings : undefined,
         ...ifDefined(
           'extensions',
