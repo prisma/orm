@@ -97,7 +97,7 @@ import {
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './deprecated-type-names';
 import {
@@ -266,7 +266,7 @@ interface PolymorphismDeclarations {
 /** A `@@base` value as it is written; the grammar reads only a quoted string there. */
 function writtenBaseValue(written: ParsedWrittenScalar): WrittenValue {
   if (written.written === undefined) {
-    throw new InternalError('A @@base value is a quoted string, never a tagged literal.');
+    throw new InvariantError('A @@base value is a quoted string, never a tagged literal.');
   }
   return written.written;
 }
@@ -1083,7 +1083,7 @@ function fieldNodeOf(
 
 function relationNodeOf(fieldName: string, relation: ContractReferenceRelation): RelationNode {
   if (relation.cardinality === 'N:M') {
-    throw new InternalError('A paired MongoDB back-relation is one-to-one or one-to-many.');
+    throw new InvariantError('A paired MongoDB back-relation is one-to-one or one-to-many.');
   }
   return {
     relationName: fieldName,

@@ -18,11 +18,11 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b23dc986381f63cb8fd914c23cbaa2f1188b8f8da00d4acbefbb452539e6b79b'>;
+  StorageHashBase<'70650ded3de6b4827d574740eab60cbe4d18aa55f936f71ad622e9879457fd7d'>;
 export type ExecutionHash =
-  ExecutionHashBase<'d8f8d2a4e40d2ef6e2756511552840af3ca0deb53997b4b22b615cab9bc18877'>;
+  ExecutionHashBase<'39cf3b6964009c89cccdb77df844f1a07b97c6d1e70f8338b8a848867f8832de'>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -538,21 +538,19 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
+  readonly requiredCapabilities: {
+    readonly conn: { readonly interactiveTransactions: true };
+    readonly db: {
+      readonly checkConstraint: true;
+      readonly defaultInInsert: true;
       readonly distinctOn: true;
       readonly forKeyShare: true;
       readonly forNoKeyUpdate: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
       readonly forShare: true;
       readonly forUpdate: true;
       readonly insertOnConflictSkip: true;
       readonly insertOnConflictTarget: true;
       readonly insertOnConflictWithoutTarget: true;
-      readonly interactiveTransactions: true;
       readonly jsonAgg: true;
       readonly jsonAggWithoutTruncation: true;
       readonly lateral: true;

@@ -1,5 +1,7 @@
 # ADR 031 — Adapter capability discovery
 
+**Profile hash inputs superseded by** [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md): the profile hash covers only the contract's `requiredCapabilities` section, with no adapter pins or pack choices, and the rules do not change within a major.
+
 ## Context
 
 Prisma Next supports multiple SQL dialects via adapters. Lanes (DSL, ORM, TypedSQL, Raw) lower abstract Plans to dialect SQL. Some SQL features are optional or versioned (e.g., LATERAL, json_agg, transactional DDL, concurrent index creation). We need a consistent way for adapters to surface capabilities and for lanes to react when features are missing or discouraged.
@@ -67,14 +69,14 @@ The author's list is everything the contract requires, with no default. A capabi
 
 ```typescript
 defineContract({
-  requiredCapabilities: [...postgres17.filter((key) => key !== 'sql.jsonAgg'), ...postgresDriver],
+  requiredCapabilities: [...postgres17.filter((key) => key !== 'db.jsonAgg'), ...postgresDriver],
   // models…
 })
 ```
 
 ### Profile hash
 
-- `profileHash` is contract-derived from declared capability keys/variants and optional adapter pins.
+- `profileHash` is derived from the contract alone: the capabilities it lists in `requiredCapabilities` that are on ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). No adapter pin enters it.
 - Included in artifacts and in the database marker; Plans may carry it in `meta` for diagnostics.
 - Used to enforce equality with the marker at runtime; caches may key on `(sqlFingerprint, coreHash, profileHash)` for clarity.
 

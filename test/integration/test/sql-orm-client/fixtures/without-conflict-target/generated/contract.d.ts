@@ -18,10 +18,10 @@ import type {
 } from '@internal/postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'adc9c605ce5349fb142c9945e3bbb87d4b14850666c76f757de6969ea7fe07ee'>;
+  StorageHashBase<'3114264f1eb20c02069fd4fd5a732a0ce1767c273f7f2eb5c08b98688d87fef2'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'02a43da7a5d4c7e07b544dfafd3525af2dde025b3d2fad23bb30e0bed504ab91'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -432,15 +432,13 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
+  readonly requiredCapabilities: {
+    readonly db: {
+      readonly checkConstraint: true;
+      readonly defaultInInsert: true;
       readonly distinctOn: true;
       readonly forKeyShare: true;
       readonly forNoKeyUpdate: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
       readonly forShare: true;
       readonly forUpdate: true;
       readonly insertOnConflictSkip: true;

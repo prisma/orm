@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { EMPTY_CONTRACT_HASH } from './constants';
 import { readMigrationPackage, readMigrationsDir } from './io';
@@ -45,7 +45,8 @@ export type ExtensionSpaceApplyPathOutcome =
       readonly missing: readonly string[];
       readonly structuralPath: readonly { readonly dirName: string; readonly to: string }[];
     }
-  | { readonly kind: 'contractSpaceHeadRefMissing' };
+  | { readonly kind: 'contractSpaceHeadRefMissing' }
+  | { readonly kind: '%future added value' };
 
 /**
  * Inputs to {@link computeExtensionSpaceApplyPath}. The helper is
@@ -143,7 +144,7 @@ export async function computeExtensionSpaceApplyPath(
       // Path edges always come from the same `packages` array, so this
       // is only reachable when the graph is internally inconsistent —
       // surface it loudly rather than silently truncating the path.
-      throw new InternalError(
+      throw new InvariantError(
         `Migration package missing for edge ${edge.migrationHash} in space "${spaceId}"`,
       );
     }

@@ -10,41 +10,23 @@
 ## Decision
 
 - Split hashing into two layers
-- **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section plus target headers
-- **profileHash (pinned)**: a deterministic hash of the contract’s declared capability requirements (`capabilities`) plus target headers
+- **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
+- **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
 - Store both in artifacts and in the database marker
 - Use storageHash for applicability of migrations and plan verification
 - Use profileHash to enforce capability parity with the database marker; runtime compares equality to the marker, not a freshly computed runtime profile
 
 ## Details
 
-### What contributes to storageHash
+### What each hash covers
 
-`storageHash` is computed from a canonicalized object that includes:
-
-- `schemaVersion`
-- `targetFamily`
-- `target`
-- `storage`
-
-It intentionally excludes `models`, `relations`, `capabilities`, and `meta`, and the *content* of `extensions`. The canonicalized object always carries an `extensions` key (an empty object when no extension contributes), so the key itself is part of the hashed bytes even though extension content never contributes.
-
-### What contributes to profileHash
-
-`profileHash` is computed from a canonicalized object that includes:
-
-- `schemaVersion`
-- `targetFamily`
-- `target`
-- `capabilities`
-
-It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the *content* of `extensions` (the empty `extensions` key is present in the canonical form, as above).
+`storageHash` is the SHA-256 of `{ storage }`, with `storage` in its family's normal form. `profileHash` is the SHA-256 of `{ requiredCapabilities }`, with each flag that is off left out. Neither covers the target, the family, the file's format version, `domain`, `meta` or `extensions`. [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why each hash covers only its own section and why the rules do not change within a major version; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the computation.
 
 ### Emission and storage
 
 - Emitter produces `contract.json` and computes both hashes via canonicalization:
-  - `storageHash = sha256(canonicalize({ schemaVersion, targetFamily, target, storage }))`
-  - `profileHash = sha256(canonicalize({ schemaVersion, targetFamily, target, capabilities }))`
+  - `storageHash = sha256(canonicalize({ storage: normalizeStorage(storage) }))`
+  - `profileHash = sha256(canonicalize({ requiredCapabilities: flagsThatAreOn(requiredCapabilities) }))`
 - Database marker stores both hashes (plus optional diagnostic JSON and metadata)
   - Note: the Postgres marker table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
@@ -66,7 +48,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 
 - Add nullable column (DDL/storage changes) → new storageHash
 - Add an index (DDL/storage changes) → new storageHash
-- Enable a declared capability flag (capabilities change) → new profileHash
+- Add a capability to the contract's `requiredCapabilities` → new profileHash
 - Change a physical storage attribute represented in `storage` → new storageHash
 
 ## Alternatives considered

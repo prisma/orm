@@ -1,5 +1,5 @@
 import { CliStructuredError } from '@internal/errors/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import type { ErroredEnvelope, StreamEvent } from '@prisma/cli-engine';
 import { ok } from '@prisma/cli-engine/protocol';
@@ -114,9 +114,9 @@ describe('defineOrmCommand', () => {
     });
   });
 
-  describe('a handler that throws an InternalError', () => {
+  describe('a handler that throws an InvariantError', () => {
     it('lets it through to the engine, which reports a bug at exit 1', async () => {
-      const run = await cliThatThrows(new InternalError('the per-space map was empty')).run(
+      const run = await cliThatThrows(new InvariantError('the per-space map was empty')).run(
         ['boom', '--json'],
         { cwd: process.cwd() },
       );

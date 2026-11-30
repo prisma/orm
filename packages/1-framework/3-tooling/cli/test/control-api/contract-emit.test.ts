@@ -46,7 +46,7 @@ function createSourceProvider(load: () => Promise<unknown>): {
 
 function createMockContract(): Contract {
   return {
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
   } as unknown as Contract;
 }
@@ -82,6 +82,7 @@ function createSuccessfulConfig(output: string) {
       contractSerializer: {
         serializeContract: (contract: unknown) => contract,
         deserializeContract: (json: unknown) => json,
+        normalizeStorage: (storage: unknown) => storage,
       },
     },
     adapter: {

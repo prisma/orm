@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { verifyMongoSchema } from '@prisma/orm-family-mongo/family/schema-verify';
+import type { MongoContract } from '@prisma/orm-mongo/family-contract';
 import {
   extractDb,
   introspectSchema,
   MongoControlAdapterImpl,
-} from '@prisma/orm-mongo/adapter/control';
-import mongoControlDriver from '@prisma/orm-mongo/driver/control';
-import { verifyMongoSchema } from '@prisma/orm-mongo/family/schema-verify';
-import type { MongoContract } from '@prisma/orm-mongo/family-contract';
-import { MongoMigrationRunner } from '@prisma/orm-mongo/target/control';
+} from '@prisma/orm-target-mongo/adapter/control';
+import mongoControlDriver from '@prisma/orm-target-mongo/driver/control';
+import { MongoMigrationRunner } from '@prisma/orm-target-mongo/target/control';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';

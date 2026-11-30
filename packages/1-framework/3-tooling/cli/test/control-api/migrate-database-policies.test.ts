@@ -3,6 +3,7 @@ import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
 import {
   type ControlDriverInstance,
   type ControlFamilyInstance,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationPlanOperation,
@@ -21,6 +22,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -80,16 +82,25 @@ function markerAt(storageHash: string, meta: Record<string, unknown> = {}): Cont
 
 function fakeFamily(
   markers: ReadonlyMap<string, ContractMarkerRecord>,
+  config: DatabaseConfigRecord | undefined,
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'markerLocation' | 'accessChangesOf'
+    | 'familyId'
+    | 'deserializeContract'
+    | 'readAllMarkers'
+    | 'markerLocation'
+    | 'databaseConfigLocation'
+    | 'accessChangesOf'
+    | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
+    databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => markers,
+    readDatabaseConfig: async () => config ?? configOfAppMarker(markers),
     accessChangesOf: () => [],
   };
   return blindCast<
@@ -125,6 +136,7 @@ function recordingMigrations() {
 
 async function migrate(args: {
   readonly markers: ReadonlyMap<string, ContractMarkerRecord>;
+  readonly config?: DatabaseConfigRecord;
   readonly ref?: NamedRef;
   readonly hash?: string;
   readonly permitPolicyChange?: boolean;
@@ -137,7 +149,7 @@ async function migrate(args: {
       'the family and runner fakes never touch the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: true },
-    familyInstance: fakeFamily(args.markers),
+    familyInstance: fakeFamily(args.markers, args.config),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
@@ -249,6 +261,16 @@ describe('executeMigrate, database policies', () => {
     expect(runnerCalls).toEqual([]);
   });
 
+  it("compares the ref with the policies the database's config records, whatever the markers record", async () => {
+    const { result } = await migrate({
+      markers: new Map(),
+      config: { policies: { change: ['migrate'] } },
+      ref: PRODUCTION,
+    });
+
+    expect(result.ok ? 'ran' : result.failure.code).toBe('ran');
+  });
+
   it('refuses a database whose change policy does not permit migrations', async () => {
     const { result, runnerCalls } = await migrate({
       markers: new Map([
@@ -285,21 +307,22 @@ describe('executeMigrate, database policies', () => {
     });
   });
 
-  it('reports a marker whose policies are not valid as a corrupt marker of the application space', async () => {
+  it('reports policies that are not valid as corrupt policies, naming where they are recorded', async () => {
     await expect(
       migrate({ markers: new Map([['app', markerAt(APP_HEAD, { policies: 'strict' })]]) }),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      why: expect.stringContaining("The marker's meta.policies is not a valid policy declaration"),
-      fix: 'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker. The marker for space "app" in prisma_contract.marker also records the database\'s contract and invariants.',
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      why: expect.stringContaining(
+        'The policies the database records are not a valid policy declaration',
+      ),
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
         },
       ],
-      meta: { space: 'app' },
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });
 

@@ -135,6 +135,7 @@
 (not exported) interface CastFieldOptions, readonly required property from: readonly string[]
 (not exported) interface CastFieldOptions, readonly required property to: string
 (not exported) interface DeleteDocumentsOptions
+(not exported) interface DeleteDocumentsOptions, readonly optional property collation?: CollationOptions
 (not exported) interface DeleteDocumentsOptions, readonly required property collection: string
 (not exported) interface DeleteDocumentsOptions, readonly required property filter: Document
 (not exported) interface FieldRewriteOptions
@@ -148,6 +149,15 @@
 (not exported) interface FillStoredKeyCallOptions, readonly required property value: JsonValue | UnfilledValue
 (not exported) interface FillStoredKeyOptions extends StoredKeyOptions
 (not exported) interface FillStoredKeyOptions, readonly required property value: JsonValue
+(not exported) interface MongoPlanOptions
+(not exported) interface MongoPlanOptions, readonly required property contract: unknown
+(not exported) interface MongoPlanOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
+(not exported) interface MongoPlanOptions, readonly required property fromContract: Contract | null
+(not exported) interface MongoPlanOptions, readonly required property origin: PlanOrigin | null
+(not exported) interface MongoPlanOptions, readonly required property policy: MigrationOperationPolicy
+(not exported) interface MongoPlanOptions, readonly required property schema: unknown
+(not exported) interface MongoPlanOptions, readonly required property snapshotsImportPath: string
+(not exported) interface MongoPlanOptions, readonly required property statements: readonly ResolvedMigrationStatement[]
 (not exported) interface MongoSpaceSuccessValue extends MigrationRunnerPerSpaceSuccessValue
 (not exported) interface MongoSpaceSuccessValue, readonly required property changedDatabase: boolean
 (not exported) interface MongoTargetDatabaseInput
@@ -183,6 +193,7 @@
 (not exported) type StoredValue = boolean | number | string
 ./adapter/control: class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'>
 ./adapter/control: class MongoControlAdapterImpl, constructor(codecs?: MongoCodecRegistry)
+./adapter/control: class MongoControlAdapterImpl, readonly required property databaseConfigLocation = "the application space's marker in _prisma_migrations"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property familyId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property markerLocation = "_prisma_migrations"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
@@ -191,6 +202,7 @@
 ./adapter/control: class MongoControlAdapterImpl, required method initMarker(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: MarkerDestination): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
 ./adapter/control: class MongoControlAdapterImpl, required method readAllMarkers(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter/control: class MongoControlAdapterImpl, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class MongoControlAdapterImpl, required method readLedger(driver: ControlDriverInstance<'mongo', 'mongo'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readMarker(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractMarkerRecord | null>
 ./adapter/control: class MongoControlAdapterImpl, required method updateMarker(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expectedFrom: string, destination: MarkerDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
@@ -318,7 +330,7 @@
 ./target/control: class FilterEvaluator, required method or(expr: MongoOrExpr): boolean
 ./target/control: class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
 ./target/control: class MongoMigrationPlanner, required method emptyMigration(context: MigrationScaffoldContext): MigrationPlanWithAuthoringSurface
-./target/control: class MongoMigrationPlanner, required method plan(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly fromContract: Contract | null; readonly origin: PlanOrigin | null; readonly statements: readonly ResolvedMigrationStatement[]; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>; readonly snapshotsImportPath: string; }): MigrationPlannerResult
+./target/control: class MongoMigrationPlanner, required method plan(options: MongoPlanOptions): MigrationPlannerResult
 ./target/control: class MongoMigrationPlanner, required method planCalls(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>; readonly fromContract: Contract | null; readonly statementCalls?: StatementCalls; }): PlanCallsResult
 ./target/control: class MongoMigrationRunner
 ./target/control: class MongoMigrationRunner, constructor(deps: MongoRunnerDependencies)
@@ -392,10 +404,10 @@
 ./target/control: interface CollModMeta, readonly optional property operationClass?: MigrationOperationClass
 ./target/control: interface MongoMigrationRunnerExecuteOptions extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property callbacks?: { onOperationStart?(op: MigrationPlanOperation): void; onOperationComplete?(op: MigrationPlanOperation): void; }
-./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property checkedPolicies?: DatabasePolicies
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property context?: OperationContext
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property databaseChangedBefore?: boolean
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property executionChecks?: MigrationRunnerExecutionChecks
+./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property policiesInForce?: DatabasePolicies
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property scopeVerifyResult?: (result: VerifyDatabaseSchemaResult) => VerifyDatabaseSchemaResult
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property strictVerification?: boolean
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly required property destinationContract: MongoContract
@@ -414,7 +426,7 @@
 ./target/control: interface RenderMigrationMeta, readonly required property snapshotsImportPath: string
 ./target/control: interface RenderMigrationMeta, readonly required property to: string
 ./target/control: type IndexCallOptions = CreateIndexOptions & { readonly name: string; }
-./target/control: type MongoMigrationRunnerErrorCode = 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED'
+./target/control: type MongoMigrationRunnerErrorCode = 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | (`MIGRATION.${string}` & {})
 ./target/control: type MongoMigrationRunnerResult = Result<MongoSpaceSuccessValue, MongoMigrationRunnerFailure>
 ./target/control: type MongoTargetContract = Omit<MongoContract, 'storage'> & { readonly storage: MongoStorage; }
 ./target/control: type OpFactoryCall = CastFieldCall | CollModCall | CreateCollectionCall | CreateIndexCall | DataTransformCall | DeleteDocumentsCall | DropCollectionCall | DropIndexCall | FillFieldCall | FillStoredKeyCall | RemoveStoredKeyCall | RemoveStoredValueCall | RenameCollectionCall | RenameFieldCall | RenameStoredKeyCall | ReplaceStoredValueCall | UnsetFieldCall
@@ -454,7 +466,7 @@
 ./target/migration: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
 ./target/migration: function fillField(options: FillFieldOptions): MongoDmlOperation
 ./target/migration: function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation
-./target/migration: function rawAggregate(collectionName: string, pipeline: readonly Document[]): MongoQueryPlan
+./target/migration: function rawAggregate(collectionName: string, pipeline: readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
 ./target/migration: function rawUpdateMany(collectionName: string, filter: Document, update: Document | readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
 ./target/migration: function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation
 ./target/migration: function removeStoredValue(options: RemoveStoredValueOptions): MongoDmlOperation
@@ -465,7 +477,22 @@
 ./target/migration: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; }): MongoMigrationPlanOperation
 ./target/migration: function unsetField(collectionName: string, field: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target/migration: function validatedCollection(name: string, schema: Record<string, unknown>, indexes: ReadonlyArray<{ keys: MongoIndexKey[]; unique?: boolean; }>): MongoMigrationPlanOperation[]
-./target/pack: export default = const mongoTargetPack: { readonly kind: 'target'; readonly familyId: 'mongo'; readonly targetId: 'mongo'; readonly id: 'mongo'; readonly version: '0.0.1'; readonly capabilities: Record<string, never>; readonly defaultNamespaceId: '__unbound__'; readonly types: { readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor>; }; }; readonly authoring: { readonly type: typeof mongoAuthoringTypes; }; readonly controlMutationDefaults: ControlMutationDefaults; readonly generatorFunctions: typeof mongoTargetDescriptorMeta.generatorFunctions; readonly __codecTypes?: CodecTypes; readonly __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams; readonly __dataTypeArguments?: (typeof mongoTargetDescriptorMeta)['__dataTypeArguments']; }
+./target/pack: export default = const mongoTargetPack: MongoTargetPack
+./target/pack: interface MongoTargetPack
+./target/pack: interface MongoTargetPack, readonly optional property __codecTypes?: CodecTypes
+./target/pack: interface MongoTargetPack, readonly optional property __dataTypeArguments?: (typeof mongoTargetDescriptorMeta)['__dataTypeArguments']
+./target/pack: interface MongoTargetPack, readonly optional property __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams
+./target/pack: interface MongoTargetPack, readonly required property authoring: { readonly type: typeof mongoAuthoringTypes; }
+./target/pack: interface MongoTargetPack, readonly required property capabilities: Record<string, never>
+./target/pack: interface MongoTargetPack, readonly required property controlMutationDefaults: ControlMutationDefaults
+./target/pack: interface MongoTargetPack, readonly required property defaultNamespaceId: '__unbound__'
+./target/pack: interface MongoTargetPack, readonly required property familyId: 'mongo'
+./target/pack: interface MongoTargetPack, readonly required property generatorFunctions: typeof mongoTargetDescriptorMeta.generatorFunctions
+./target/pack: interface MongoTargetPack, readonly required property id: 'mongo'
+./target/pack: interface MongoTargetPack, readonly required property kind: 'target'
+./target/pack: interface MongoTargetPack, readonly required property targetId: 'mongo'
+./target/pack: interface MongoTargetPack, readonly required property types: { readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor>; }; }
+./target/pack: interface MongoTargetPack, readonly required property version: '0.0.1'
 ./target/pack: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./target/pack: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./target/pack: type CodecTypes = { readonly 'mongo/objectId@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; readonly 'mongo/string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order' | 'textual'; }; readonly 'mongo/double@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int32@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/bool@1': { readonly input: boolean; readonly output: boolean; readonly traits: 'boolean' | 'equality'; }; readonly 'mongo/date@1': { readonly input: Date; readonly output: Date; readonly traits: 'equality' | 'order'; }; readonly 'mongo/vector@1': { readonly input: readonly number[]; readonly output: readonly number[]; readonly traits: 'equality'; }; readonly 'mongo/int64@1': { readonly input: bigint; readonly output: bigint; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int64Number@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/decimal128@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'numeric' | 'order'; readonly keepsWrittenForm: true; }; readonly 'mongo/binary@1': { readonly input: Uint8Array; readonly output: Uint8Array; readonly traits: 'equality'; }; readonly 'mongo/json@1': { readonly input: JsonValue; readonly output: JsonValue; readonly traits: never; }; readonly 'mongo/bson@1': { readonly input: BsonInputValue; readonly output: BsonValue; readonly traits: never; }; readonly 'mongo/date-instant@1': { readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-instant-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-temporal@1': { readonly input: Temporal.PlainDate; readonly output: Temporal.PlainDate; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-temporal@1': { readonly input: Temporal.PlainTime; readonly output: Temporal.PlainTime; readonly traits: 'equality' | 'order'; }; readonly 'mongo/duration-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; }
@@ -532,7 +559,7 @@
 ./target: class FilterEvaluator, required method or(expr: MongoOrExpr): boolean
 ./target: class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
 ./target: class MongoMigrationPlanner, required method emptyMigration(context: MigrationScaffoldContext): MigrationPlanWithAuthoringSurface
-./target: class MongoMigrationPlanner, required method plan(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly fromContract: Contract | null; readonly origin: PlanOrigin | null; readonly statements: readonly ResolvedMigrationStatement[]; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>; readonly snapshotsImportPath: string; }): MigrationPlannerResult
+./target: class MongoMigrationPlanner, required method plan(options: MongoPlanOptions): MigrationPlannerResult
 ./target: class MongoMigrationPlanner, required method planCalls(options: { readonly contract: unknown; readonly schema: unknown; readonly policy: MigrationOperationPolicy; readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>; readonly fromContract: Contract | null; readonly statementCalls?: StatementCalls; }): PlanCallsResult
 ./target: class MongoMigrationRunner
 ./target: class MongoMigrationRunner, constructor(deps: MongoRunnerDependencies)
@@ -657,7 +684,7 @@
 ./target: function mongoDurationText(text: string): string
 ./target: function mongoInstantText(text: string): string
 ./target: function mongoTimeText(text: string): string
-./target: function rawAggregate(collectionName: string, pipeline: readonly Document[]): MongoQueryPlan
+./target: function rawAggregate(collectionName: string, pipeline: readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
 ./target: function rawUpdateMany(collectionName: string, filter: Document, update: Document | readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
 ./target: function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation
 ./target: function removeStoredValue(options: RemoveStoredValueOptions): MongoDmlOperation
@@ -680,10 +707,10 @@
 ./target: interface CollModMeta, readonly optional property operationClass?: MigrationOperationClass
 ./target: interface MongoMigrationRunnerExecuteOptions extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property callbacks?: { onOperationStart?(op: MigrationPlanOperation): void; onOperationComplete?(op: MigrationPlanOperation): void; }
-./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property checkedPolicies?: DatabasePolicies
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property context?: OperationContext
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property databaseChangedBefore?: boolean
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property executionChecks?: MigrationRunnerExecutionChecks
+./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property policiesInForce?: DatabasePolicies
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property scopeVerifyResult?: (result: VerifyDatabaseSchemaResult) => VerifyDatabaseSchemaResult
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property strictVerification?: boolean
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly required property destinationContract: MongoContract
@@ -697,6 +724,21 @@
 ./target: interface MongoOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
 ./target: interface MongoOperationsLocation, readonly optional property space?: string
 ./target: interface MongoRuntimeTargetInstance extends RuntimeTargetInstance<'mongo', 'mongo'>
+./target: interface MongoTargetPack
+./target: interface MongoTargetPack, readonly optional property __codecTypes?: CodecTypes
+./target: interface MongoTargetPack, readonly optional property __dataTypeArguments?: (typeof mongoTargetDescriptorMeta)['__dataTypeArguments']
+./target: interface MongoTargetPack, readonly optional property __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams
+./target: interface MongoTargetPack, readonly required property authoring: { readonly type: typeof mongoAuthoringTypes; }
+./target: interface MongoTargetPack, readonly required property capabilities: Record<string, never>
+./target: interface MongoTargetPack, readonly required property controlMutationDefaults: ControlMutationDefaults
+./target: interface MongoTargetPack, readonly required property defaultNamespaceId: '__unbound__'
+./target: interface MongoTargetPack, readonly required property familyId: 'mongo'
+./target: interface MongoTargetPack, readonly required property generatorFunctions: typeof mongoTargetDescriptorMeta.generatorFunctions
+./target: interface MongoTargetPack, readonly required property id: 'mongo'
+./target: interface MongoTargetPack, readonly required property kind: 'target'
+./target: interface MongoTargetPack, readonly required property targetId: 'mongo'
+./target: interface MongoTargetPack, readonly required property types: { readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor>; }; }
+./target: interface MongoTargetPack, readonly required property version: '0.0.1'
 ./target: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./target: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./target: interface RenderMigrationMeta
@@ -706,7 +748,7 @@
 ./target: interface RenderMigrationMeta, readonly required property to: string
 ./target: type CodecTypes = { readonly 'mongo/objectId@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; readonly 'mongo/string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order' | 'textual'; }; readonly 'mongo/double@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int32@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/bool@1': { readonly input: boolean; readonly output: boolean; readonly traits: 'boolean' | 'equality'; }; readonly 'mongo/date@1': { readonly input: Date; readonly output: Date; readonly traits: 'equality' | 'order'; }; readonly 'mongo/vector@1': { readonly input: readonly number[]; readonly output: readonly number[]; readonly traits: 'equality'; }; readonly 'mongo/int64@1': { readonly input: bigint; readonly output: bigint; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int64Number@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/decimal128@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'numeric' | 'order'; readonly keepsWrittenForm: true; }; readonly 'mongo/binary@1': { readonly input: Uint8Array; readonly output: Uint8Array; readonly traits: 'equality'; }; readonly 'mongo/json@1': { readonly input: JsonValue; readonly output: JsonValue; readonly traits: never; }; readonly 'mongo/bson@1': { readonly input: BsonInputValue; readonly output: BsonValue; readonly traits: never; }; readonly 'mongo/date-instant@1': { readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-instant-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-temporal@1': { readonly input: Temporal.PlainDate; readonly output: Temporal.PlainDate; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-temporal@1': { readonly input: Temporal.PlainTime; readonly output: Temporal.PlainTime; readonly traits: 'equality' | 'order'; }; readonly 'mongo/duration-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; }
 ./target: type IndexCallOptions = CreateIndexOptions & { readonly name: string; }
-./target: type MongoMigrationRunnerErrorCode = 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED'
+./target: type MongoMigrationRunnerErrorCode = 'MIGRATION.EXECUTION_FAILED' | 'MIGRATION.MARKER_CAS_FAILURE' | 'MIGRATION.MARKER_ORIGIN_MISMATCH' | 'MIGRATION.POLICY_VIOLATION' | 'MIGRATION.POSTCHECK_FAILED' | 'MIGRATION.PRECHECK_FAILED' | 'MIGRATION.SCHEMA_VERIFY_FAILED' | (`MIGRATION.${string}` & {})
 ./target: type MongoMigrationRunnerResult = Result<MongoSpaceSuccessValue, MongoMigrationRunnerFailure>
 ./target: type MongoTargetContract = Omit<MongoContract, 'storage'> & { readonly storage: MongoStorage; }
 ./target: type OpFactoryCall = CastFieldCall | CollModCall | CreateCollectionCall | CreateIndexCall | DataTransformCall | DeleteDocumentsCall | DropCollectionCall | DropIndexCall | FillFieldCall | FillStoredKeyCall | RemoveStoredKeyCall | RemoveStoredValueCall | RenameCollectionCall | RenameFieldCall | RenameStoredKeyCall | ReplaceStoredValueCall | UnsetFieldCall

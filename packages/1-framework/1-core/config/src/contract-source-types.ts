@@ -28,7 +28,7 @@ export interface ContractSourceDiagnostic {
   readonly sourceId: string;
   readonly span?: ContractSourceDiagnosticSpan;
   /** `'warning'` for a finding that does not stop the source from producing a contract; absent means `'error'`. */
-  readonly severity?: 'error' | 'warning';
+  readonly severity?: 'error' | 'warning' | (string & {});
   /**
    * Optional structured payload for machine-readable consumers (agents,
    * IDE extensions, CLI auto-fix). Human-readable prose lives in `message`;
@@ -80,7 +80,7 @@ export interface ContractSourceContext {
  * one. Tooling that reads the inputs itself, such as `contract format` and the
  * language server, checks this instead of guessing from file extensions.
  */
-export type ContractSourceFormat = 'psl' | 'typescript';
+export type ContractSourceFormat = 'psl' | 'typescript' | (string & {});
 
 export interface ContractSourceProviderBase {
   /**

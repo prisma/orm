@@ -1,3 +1,4 @@
+import { SIGN_REFUSED } from '../control-api/operations/plan-arguments';
 import type { FailedPrecheckReport } from '../control-api/types';
 import { chooseAction, runCommandAction } from './next-actions';
 import { type CliInvocation, cliCommand, dbMigrateRerun } from './printed-command';
@@ -7,6 +8,7 @@ import type { RunnerAdvice } from './runner-advice';
 export function migrateFailedPrecheckAdvice(
   report: FailedPrecheckReport,
   invocation: CliInvocation,
+  signPermitted: boolean,
 ): RunnerAdvice {
   if (report.planStartsFromMarker) {
     return [
@@ -15,9 +17,11 @@ export function migrateFailedPrecheckAdvice(
       ),
     ];
   }
+  const replays = `The database has no migration marker, so \`${cliCommand(invocation, 'db migrate')}\` applies every migration from the first, and the database may already be ahead of this one`;
+  if (!signPermitted) return [chooseAction(`${replays}. ${SIGN_REFUSED}`)];
   return [
     runCommandAction(
-      `The database has no migration marker, so \`${cliCommand(invocation, 'db migrate')}\` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead`,
+      `${replays}. If its schema already matches the contract, adopt it instead`,
       cliCommand(invocation, 'db sign'),
     ),
   ];

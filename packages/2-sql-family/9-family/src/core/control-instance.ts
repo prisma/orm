@@ -1,4 +1,4 @@
-import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
 import {
   type AuthoringEntityTypeNamespace,
@@ -12,6 +12,7 @@ import type {
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   DiffSubjectGranularity,
   MarkerDestination,
   MarkerHashes,
@@ -31,7 +32,7 @@ import type {
 } from '@internal/framework-components/control';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   SchemaTreeNode,
   sameMarkerHashes,
@@ -46,8 +47,8 @@ import {
   UNBOUND_PSL_NAMESPACE_NAME,
 } from '@internal/framework-components/psl-ast';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/entity-handle-lowering-hook';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import type {
   AnyQueryAst,
@@ -58,7 +59,7 @@ import type {
 import type { SqlSchemaIRNode, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { JsonObject } from '@internal/utils/json';
 import type { StructuredError } from '@internal/utils/structured-error';
 import { enforceSqlDataTypeInvariants } from './assembly';
@@ -312,6 +313,14 @@ export interface SqlControlFamilyInstance
   }): Promise<boolean>;
 
   /**
+   * Records the database's policies without signing any space, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`.
+   */
+  recordDatabasePolicies(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly policies: DatabasePolicies;
+  }): Promise<void>;
+
+  /**
    * Appends a ledger entry for `space`; see
    * `SqlControlAdapter.writeLedgerEntry`.
    */
@@ -504,7 +513,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 ): SqlFamilyInstance {
   enforceSqlDataTypeInvariants(stack.declaredDataTypes, stack.codecDescriptors);
   if (!stack.adapter) {
-    throw new InternalError('SQL family requires an adapter descriptor in ControlStack');
+    throw new InvariantError('SQL family requires an adapter descriptor in ControlStack');
   }
 
   const target = blindCast<
@@ -537,7 +546,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         extensionId: extension.id,
         contractJson,
         headRefHash: headRef.hash,
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
     }
   }
@@ -729,8 +738,8 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     driver: SqlControlDriverInstance<string>,
     checked: DatabasePolicies,
   ): Promise<SpaceSignature | undefined> => {
-    const comparison = compareMarkerDatabasePolicies(
-      await controlAdapter.readMarker(driver, APP_SPACE_ID),
+    const comparison = compareDatabasePolicies(
+      await controlAdapter.readDatabaseConfig(driver),
       checked,
     );
     if (comparison.kind === 'held') return undefined;
@@ -796,6 +805,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 
     get markerLocation(): string {
       return getControlAdapter().markerLocation;
+    },
+
+    get databaseConfigLocation(): string {
+      return getControlAdapter().databaseConfigLocation;
     },
 
     deserializeContract(contractJson: unknown): Contract {
@@ -1001,6 +1014,17 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
     }): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
       return getControlAdapter().readAllMarkers(options.driver);
+    },
+    async readDatabaseConfig(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+    }): Promise<DatabaseConfigRecord> {
+      return getControlAdapter().readDatabaseConfig(options.driver);
+    },
+    async recordDatabasePolicies(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+      readonly policies: DatabasePolicies;
+    }): Promise<void> {
+      await getControlAdapter().recordDatabasePolicies(options.driver, options.policies);
     },
     async readLedger(options: {
       readonly driver: SqlControlDriverInstance<string>;

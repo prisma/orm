@@ -1,10 +1,11 @@
 import type {
   MigrationAccessChange,
+  MigrationPackage,
   MigrationPlan,
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   isStructuredError,
   type StructuredError,
@@ -12,7 +13,7 @@ import {
 } from '@internal/utils/structured-error';
 import { EMPTY_CONTRACT_HASH } from '../../constants';
 import { findPathWithDecision } from '../../migration-graph';
-import type { MigrationOps, OnDiskMigrationPackage } from '../../package';
+import type { MigrationOps } from '../../package';
 import { requireHeadRef } from '../aggregate';
 import type { ContractMarkerRecordLike } from '../marker-types';
 import type { AggregateMigrationEdgeRef, PerSpacePlan } from '../planner-types';
@@ -30,11 +31,18 @@ import type { AggregateContractSpace } from '../types';
 export type ResolveRecordedPathOutcome =
   | { readonly kind: 'ok'; readonly result: PerSpacePlan }
   | { readonly kind: 'unreachable' }
-  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] };
+  | { readonly kind: 'unsatisfiable'; readonly missing: readonly string[] }
+  | { readonly kind: '%future added value' };
+
+/** What a path is resolved over: a space's migration packages, held in memory or read from disk, with its head ref, graph and contract. */
+export interface ContractSpaceWithGraph
+  extends Pick<AggregateContractSpace, 'spaceId' | 'headRef' | 'graph' | 'contract'> {
+  readonly packages: readonly MigrationPackage[];
+}
 
 export interface ResolveRecordedPathInputs {
   readonly aggregateTargetId: string;
-  readonly space: AggregateContractSpace;
+  readonly space: ContractSpaceWithGraph;
   readonly currentMarker: ContractMarkerRecordLike | null;
   /**
    * Optional ref name to decorate the resulting `PathDecision`. Used by
@@ -70,7 +78,7 @@ function namingTheMigration(
 /** The access changes of one migration's operations; a family that refuses an operation names its position in the migration, and this names the migration. */
 function accessChangesOfMigration(
   input: Pick<ResolveRecordedPathInputs, 'accessChangesOf'>,
-  pkg: OnDiskMigrationPackage,
+  pkg: MigrationPackage,
   spaceId: string,
 ): readonly MigrationAccessChange[] {
   try {
@@ -106,7 +114,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   const { aggregateTargetId, space, currentMarker, refName } = input;
   const headRef = requireHeadRef(space);
   const graph = space.graph();
-  const packagesByMigrationHash = new Map<string, OnDiskMigrationPackage>(
+  const packagesByMigrationHash = new Map<string, MigrationPackage>(
     space.packages.map((pkg) => [pkg.metadata.migrationHash, pkg]),
   );
 
@@ -133,7 +141,7 @@ export function resolveRecordedPath(input: ResolveRecordedPathInputs): ResolveRe
   for (const edge of outcome.decision.selectedPath) {
     const pkg = packagesByMigrationHash.get(edge.migrationHash);
     if (!pkg) {
-      throw new InternalError(
+      throw new InvariantError(
         `Migration package missing for edge ${edge.migrationHash} in space "${space.spaceId}". The hydrated migration graph and packagesByMigrationHash map are out of sync — this should be unreachable; report.`,
       );
     }

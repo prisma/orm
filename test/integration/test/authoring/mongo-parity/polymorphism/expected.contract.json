@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "roots": {
     "tasks": {
       "model": "Task",
@@ -167,11 +167,14 @@
                   "keys": [
                     {
                       "direction": 1,
-                      "field": "title"
+                      "field": "priority"
                     }
                   ],
                   "kind": "mongo-index",
-                  "name": "title_1"
+                  "name": "priority_1",
+                  "partialFilterExpression": {
+                    "type": "feature"
+                  }
                 },
                 {
                   "keys": [
@@ -190,14 +193,11 @@
                   "keys": [
                     {
                       "direction": 1,
-                      "field": "priority"
+                      "field": "title"
                     }
                   ],
                   "kind": "mongo-index",
-                  "name": "priority_1",
-                  "partialFilterExpression": {
-                    "type": "feature"
-                  }
+                  "name": "title_1"
                 }
               ],
               "kind": "mongo-collection",
@@ -296,9 +296,9 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "1ca867843c1e7f1fda10fbab2c6fbfe8340ba6534fa4a58ed013c9057958c4a8"
+    "storageHash": "0777e5b462ef1136a0e2af490e4380a740865071082f840f3d226bfb5c853fc7"
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
   "meta": {},
   "_generated": {

@@ -5,14 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 import {
   classifyPublishResult,
-  ownVersionsAlreadyPublished,
   publishTagFor,
   releaseTagsFor,
   wasEverGa,
 } from './publish-packages-utils.mjs';
 
 const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const NAMES = ['@prisma/orm-postgres', '@prisma/orm-mongo', '@prisma/orm-extension-paradedb'];
+const NAMES = ['@prisma/orm-postgres', '@prisma/orm-mongo', '@prisma/orm-extension-pgvector'];
 
 describe('classifyPublishResult', () => {
   it('treats exit 0 as ok and not already-published', () => {
@@ -141,62 +140,5 @@ describe('releaseTagsFor', () => {
       publishedVersions: () => ['0.16.0', '0.17.0', '8.0.0-rc.26'],
     });
     assert.equal(tags.get('@prisma/orm-mongo'), 'latest');
-  });
-});
-
-describe('ownVersionsAlreadyPublished', () => {
-  const packages = [
-    { name: '@prisma/orm-extension-paradedb', version: '0.18.0' },
-    { name: '@prisma/orm-postgres', version: '8.1.0' },
-  ];
-
-  it('skips a package with its own version when that version is on the registry', () => {
-    assert.deepEqual(
-      ownVersionsAlreadyPublished({
-        dryRun: false,
-        rootVersion: '8.1.0',
-        packages,
-        publishedVersions: () => ['0.18.0', '8.1.0'],
-      }),
-      ['@prisma/orm-extension-paradedb'],
-    );
-  });
-
-  it('publishes it when its version is new', () => {
-    assert.deepEqual(
-      ownVersionsAlreadyPublished({
-        dryRun: false,
-        rootVersion: '8.1.0',
-        packages: [{ name: '@prisma/orm-extension-paradedb', version: '0.18.1' }],
-        publishedVersions: () => ['0.18.0'],
-      }),
-      [],
-    );
-  });
-
-  it('skips nothing in a dry run, so every package goes through the publish checks', () => {
-    assert.deepEqual(
-      ownVersionsAlreadyPublished({
-        dryRun: true,
-        rootVersion: '8.1.0',
-        packages,
-        publishedVersions: () => ['0.18.0', '8.1.0'],
-      }),
-      [],
-    );
-  });
-
-  it('reads nothing on the release candidates', () => {
-    assert.deepEqual(
-      ownVersionsAlreadyPublished({
-        dryRun: false,
-        rootVersion: '8.0.0-rc.26',
-        packages,
-        publishedVersions: () => {
-          throw new Error('read the registry');
-        },
-      }),
-      [],
-    );
   });
 });

@@ -427,7 +427,7 @@ export function declaredBins(manifest) {
 
 /**
  * Import specifiers for every subpath the manifest exports, sorted, as a
- * consumer would write them: `@prisma/orm-toolchain/emitter`, not a file
+ * consumer would write them: `@prisma/orm-toolchain/cli/control-api`, not a file
  * path. Skips `./package.json` (data, not a module), wildcard subpaths
  * (they name no single module), and any export whose resolved target is
  * not importable.

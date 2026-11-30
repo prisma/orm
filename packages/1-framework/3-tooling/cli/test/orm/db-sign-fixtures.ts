@@ -150,8 +150,8 @@ export const DATABASE_NOT_PROVIDED: SchemaDiffIssue = blindCast<
   SchemaDiffIssue,
   'The renderer reads the path, which side is present and the explanation'
 >({
-  path: ['capabilities'],
-  expected: { id: 'capabilities', nodeKind: 'database-capabilities' },
+  path: ['requiredCapabilities'],
+  expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
   explanation: {
     text: OLDER_THAN_SUPPORTED,
     cause: 'database-capabilities-not-provided',
@@ -230,11 +230,12 @@ export function resetMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.renderContractDts.mockReset().mockResolvedValue(ok({ contractDts: RENDERED_CONTRACT_DTS }));
-  mocks.dbSign
-    .mockReset()
-    .mockImplementation(async (input: DbSignInput) =>
-      ok({ spaces: [signedSpace('app', input.contract.storage.storageHash)] }),
-    );
+  mocks.dbSign.mockReset().mockImplementation(async (input: DbSignInput) =>
+    ok({
+      changePolicy: ['migrate', 'reconcile'],
+      spaces: [signedSpace('app', input.contract.storage.storageHash)],
+    }),
+  );
 }
 
 export function diagnosticsOf(run: {

@@ -10,8 +10,8 @@ import {
   rawSql,
   unique,
 } from '@prisma/orm-postgres/target/migration';
-import type { Contract as End } from '../../snapshots/fc039db97d116c1f5e6e56af25521c69e05232b49dc6e0058c9e3d3fb93eb263/contract';
-import endContract from '../../snapshots/fc039db97d116c1f5e6e56af25521c69e05232b49dc6e0058c9e3d3fb93eb263/contract.json' with {
+import type { Contract as End } from '../../snapshots/b3edbb4bf1d90422d363941b90a8560007c0c6c157a554dc8665e6a32193a99e/contract';
+import endContract from '../../snapshots/b3edbb4bf1d90422d363941b90a8560007c0c6c157a554dc8665e6a32193a99e/contract.json' with {
   type: 'json',
 };
 

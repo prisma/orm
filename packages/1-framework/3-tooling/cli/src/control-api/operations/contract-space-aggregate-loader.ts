@@ -20,10 +20,10 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { errorInvalidRefFile } from '@internal/migration-tools/errors';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
-import { CliStructuredError } from '../../utils/cli-errors';
+import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
 import { toDeclaredExtensionsFromRaw } from '../../utils/extension-pack-inputs';
 import { migrationTsKeepsItsHash } from '../../utils/next-actions';
@@ -274,11 +274,7 @@ export interface BuildAggregateInputs<TFamilyId extends string, TTargetId extend
   readonly appContract: Contract;
   readonly extensions: ReadonlyArray<ControlExtensionDescriptor<TFamilyId, TTargetId>>;
   readonly deserializeContract: (contractJson: unknown) => Contract;
-  /**
-   * Content check for contract snapshots resolved through the aggregate;
-   * build it with `snapshotVerifierFor(config)` so the recompute uses the
-   * target's canonicalization hooks.
-   */
+  /** Content check for contract snapshots resolved through the aggregate; build it with `snapshotVerifierFor(config)` so the recompute uses the family's `normalizeStorage`. */
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   /**
    * What the load does with a ref or migration whose file it could not read: refuse (the default), or keep the aggregate without the file, for a command that only lists and reports each one with {@link unreadableFiles}. A command that acts on the migrations refuses, so a file it could not read is never silently left out.
@@ -309,6 +305,19 @@ export function refuseDeclaredExtensionTargetMismatch<
 }
 
 /**
+ * Refuse an application contract emitted for another target than the config's, for example a `contract.json` left from before the project moved from MySQL to MariaDB. No hash covers the target, so its storage hash can still match the database's marker; this check is what stops a command from signing or migrating the database with it.
+ */
+export function refuseAppContractTargetMismatch<TFamilyId extends string, TTargetId extends string>(
+  inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
+): CliStructuredError | null {
+  const actual = inputs.appContract.target;
+  if (actual === inputs.targetId) return null;
+  return errorTargetMismatch(inputs.targetId, actual, {
+    why: `The contract was emitted for target "${actual}", but the config's target is "${inputs.targetId}". Run \`{bin} contract emit\` to write the contract for the configured target.`,
+  });
+}
+
+/**
  * Load the tolerant {@link ContractSpaceAggregate} once at the CLI
  * surface. Construction never throws on disk content; callers query
  * {@link ContractSpaceAggregate.app} / extension facets instead of
@@ -320,7 +329,8 @@ export async function loadContractSpaceAggregateForCli<
 >(
   inputs: BuildAggregateInputs<TFamilyId, TTargetId>,
 ): Promise<Result<ContractSpaceAggregate, CliStructuredError>> {
-  const targetFailure = refuseDeclaredExtensionTargetMismatch(inputs);
+  const targetFailure =
+    refuseAppContractTargetMismatch(inputs) ?? refuseDeclaredExtensionTargetMismatch(inputs);
   if (targetFailure) {
     return notOk(targetFailure);
   }
@@ -465,6 +475,8 @@ export async function buildReadAggregate(
       ) => readonly MigrationAccessChange[];
       /** Where the family keeps its markers, which an unreadable marker's error names. */
       readonly markerLocation: string;
+      /** Where the database records its config, which unreadable policies' error names. */
+      readonly databaseConfigLocation: string;
       /** The family's contract reader, for a command that reads a stored contract it holds. */
       readonly deserializeContract: (contractJson: unknown) => Contract;
       /** Why the family refused `contract.json`, when it did; the aggregate then holds a stand-in with only its hash. */
@@ -499,7 +511,7 @@ export async function buildReadAggregate(
       familyInstance.deserializeContract(json);
     let appContractForLoad: Contract = appContractStandInFromIdentity({
       contractHash,
-      targetId: config.target.id,
+      targetId: config.target.targetId,
       targetFamily: config.target.familyId,
     });
     let contractRefusal = envelopeRefusal;
@@ -509,13 +521,13 @@ export async function buildReadAggregate(
       } catch (error) {
         const formatFailure = formatVersionFailure(error, resolveContractPath(config));
         if (formatFailure !== undefined) return notOk(formatFailure);
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         contractRefusal = `${resolveContractPath(config)}: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
 
     const loaded = await loadContractSpaceAggregateForCli({
-      targetId: config.target.id,
+      targetId: config.target.targetId,
       migrationsDir: options.migrationsDir,
       appContract: appContractForLoad,
       extensions: config.extensions ?? [],
@@ -536,6 +548,7 @@ export async function buildReadAggregate(
       accessChangesOf: (operations: readonly MigrationPlanOperation[]) =>
         familyInstance.accessChangesOf(operations),
       markerLocation: familyInstance.markerLocation,
+      databaseConfigLocation: familyInstance.databaseConfigLocation,
       deserializeContract,
       contractRefusal,
     });

@@ -106,6 +106,9 @@
       "import": "./dist/exports/control-api-testing.mjs"
     }
   },
+  "imports": {
+    "#cli-telemetry-sender": "@internal/cli-telemetry/sender"
+  },
   "engines": {
     "node": ">=24"
   },

@@ -96,7 +96,7 @@ export type BoundSpec =
 export interface AttributeSymbol {
   readonly kind: 'attribute';
   readonly name: string;
-  readonly level: 'model' | 'field' | 'block';
+  readonly level: 'model' | 'field' | 'block' | (string & {});
   readonly spec: BoundSpec;
 }
 
@@ -125,7 +125,8 @@ export type PslSymbol =
   | BlockSymbol
   | NamespaceSymbol
   | MixinSymbol
-  | FieldSymbol;
+  | FieldSymbol
+  | { readonly kind: '%future added value'; readonly name: string };
 
 export type FieldOwner = ModelSymbol | CompositeTypeSymbol | MixinSymbol;
 
@@ -147,7 +148,7 @@ export interface Binder {
 
 export interface UnsupportedAttribute {
   readonly attribute: ResolvedAttribute;
-  readonly level: 'model' | 'field';
+  readonly level: 'model' | 'field' | (string & {});
   readonly owner: FieldOwner;
   readonly field: FieldSymbol | undefined;
 }

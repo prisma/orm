@@ -39,7 +39,7 @@ import type { ContributedPslDiagnosticCode, PslSpan } from '@internal/framework-
 import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError, isInternalError } from '@internal/utils/internal-error';
+import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 
 /** A written value the column's type, under the column's parameters, or the column's codec refuses. */
 export const PSL_INVALID_DEFAULT_LITERAL: ContributedPslDiagnosticCode =
@@ -200,7 +200,7 @@ function storedValueReader(input: {
     ...ifDefined('typeParams', codecRefTypeParams(input.column.typeParams)),
   });
   if (codec === undefined || descriptor === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Field "${input.fieldPath}": no codec descriptor is registered for "${input.column.codecId}", but the column was resolved from one.`,
     );
   }
@@ -211,7 +211,7 @@ function storedValueReader(input: {
     try {
       value = codec.dataType.valueFrom(written, params);
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return {
         ok: false,
         refusal: {
@@ -227,7 +227,7 @@ function storedValueReader(input: {
     try {
       codec.fromDataTypeValue(value);
     } catch (error) {
-      if (isInternalError(error)) throw error;
+      if (isInvariantError(error)) throw error;
       return {
         ok: false,
         refusal: {
@@ -399,7 +399,7 @@ function readListIntoScalar(input: {
   try {
     return input.readStored(listCast.cast(elements), undefined);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return refused({ kind: 'unreadable', message: messageOf(error), elementIndex: undefined }, [
       input.columnType,
     ]);
@@ -553,7 +553,7 @@ function writtenValueSpan(
   if (elementIndex === undefined) return spans.value;
   const span = spans.elements[elementIndex];
   if (span === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `${subject}: a refused @default list element ${elementIndex + 1} has no written span.`,
     );
   }

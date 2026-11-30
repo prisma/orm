@@ -2,11 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { integerNumberColumn, textColumn } from '@prisma/orm-sqlite/adapter/column-types';
-import sqliteAdapterDescriptor, {
-  createSqliteBuiltinCodecLookup,
-  SqliteControlAdapter,
-} from '@prisma/orm-sqlite/adapter/control';
+import { SqlSchemaIR } from '@prisma/orm-family-sql/schema-ir/types';
 import {
   APP_SPACE_ID,
   createControlStack,
@@ -14,16 +10,20 @@ import {
   type MigrationOperationPolicy,
   type MigrationRunnerFailure,
   planOriginOf,
-} from '@prisma/orm-sqlite/components/control';
+} from '@prisma/orm-framework/components/control';
+import { integerNumberColumn, textColumn } from '@prisma/orm-sqlite/adapter/column-types';
 import type { Contract } from '@prisma/orm-sqlite/contract/types';
 import { field } from '@prisma/orm-sqlite/contract-builder';
-import sqliteDriverDescriptor from '@prisma/orm-sqlite/driver/control';
 import sqlFamilyDescriptor, { INIT_ADDITIVE_POLICY } from '@prisma/orm-sqlite/family/control';
 import type { SqlStorage } from '@prisma/orm-sqlite/family-contract/types';
 import { buildFabricatedMigrationEdge } from '@prisma/orm-sqlite/migration-tools/aggregate';
-import { SqlSchemaIR } from '@prisma/orm-sqlite/schema-ir/types';
-import sqliteTargetDescriptor from '@prisma/orm-sqlite/target/control';
-import { sqliteDataTypes } from '@prisma/orm-sqlite/target/data-types';
+import sqliteAdapterDescriptor, {
+  createSqliteBuiltinCodecLookup,
+  SqliteControlAdapter,
+} from '@prisma/orm-target-sqlite/adapter/control';
+import sqliteDriverDescriptor from '@prisma/orm-target-sqlite/driver/control';
+import sqliteTargetDescriptor from '@prisma/orm-target-sqlite/target/control';
+import { sqliteDataTypes } from '@prisma/orm-target-sqlite/target/data-types';
 
 const controlStack = createControlStack({
   family: sqlFamilyDescriptor,

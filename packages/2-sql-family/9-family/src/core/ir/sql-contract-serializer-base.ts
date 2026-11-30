@@ -1,11 +1,10 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import {
-  CONTRACT_FORMAT,
   NEWEST_CONTRACT_FORMAT_VERSION,
   type NewestContractFormatVersion,
-  readStoredDocument,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/format-version';
 import { isPlainRecord } from '@internal/contract/is-plain-record';
+import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import { withDerivedToOneRelationNullability } from '@internal/contract-authoring';
 import type { DataTypeLookup } from '@internal/framework-components/codec';
@@ -15,8 +14,8 @@ import {
   hydrateNamespaceEntities,
   type Namespace,
 } from '@internal/framework-components/ir';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
+import { normalizeSqlDomain, normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   isMaterializedSqlNamespace,
   type SqlModelStorage,
@@ -121,7 +120,17 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
   > = {
     1: {
       parse: (document) => this.parseContractV1(document),
-      print: (contract) => ({ formatVersion: 1, ...this.printContractV1(contract) }),
+      print: (contract) => {
+        const printed = this.printContractV1(contract);
+        return {
+          formatVersion: 1,
+          ...printed,
+          domain: blindCast<
+            JsonValue,
+            'the domain normal form only leaves fields out of the printed JSON domain'
+          >(normalizeSqlDomain(printed['domain'])),
+        };
+      },
     },
   };
 
@@ -150,11 +159,7 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
     >(contract);
   }
 
-  shouldPreserveEmpty = sqlContractCanonicalizationHooks.shouldPreserveEmpty;
-
-  sortStorage = sqlContractCanonicalizationHooks.sortStorage;
-
-  hashCanonicalizationHooks = sqlContractCanonicalizationHooks;
+  readonly normalizeStorage = normalizeSqlStorage;
 
   protected parseSqlContractStructure(json: unknown): Contract<SqlStorage> {
     return validateSqlContractFully<Contract<SqlStorage>>(json, {

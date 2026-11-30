@@ -133,7 +133,7 @@ import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import {
   postgres18,
-  postgresContractCapabilities,
+  postgresRequiredCapabilities,
   postgresDriver,
 } from '@internal/postgres/config';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
@@ -150,7 +150,7 @@ export default definePrismaConfig({
     extensions: [],
     contract: {
       ...prismaContract('./contract.prisma', {
-        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
         output: 'contract.json',
         target: postgres,
         createNamespace: postgresCreateNamespace,
@@ -278,6 +278,17 @@ export async function appMarker(project: PolicyProject): Promise<ContractMarkerR
   try {
     await client.connect(project.connection);
     return (await client.readAllMarkers()).get('app');
+  } finally {
+    await client.close();
+  }
+}
+
+/** The policies the database records, read as the commands read them; `undefined` when it records none. */
+export async function recordedPolicies(project: PolicyProject): Promise<unknown> {
+  const client = controlClient(project);
+  try {
+    await client.connect(project.connection);
+    return (await client.readDatabaseConfig()).policies;
   } finally {
     await client.close();
   }

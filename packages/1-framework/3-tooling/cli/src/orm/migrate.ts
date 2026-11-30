@@ -93,6 +93,7 @@ import { defineOrmCommand } from './define-command';
 import { dbFlag, permitPolicyChangeFlag } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
 import { normalizeError } from './normalize-error';
+import { reportPrismaSpaceApplied } from './prisma-space-report';
 import { controlProgressReporter } from './progress';
 
 /** What `migrate --show` reports. Read-only; no writes performed. */
@@ -594,6 +595,8 @@ export function createMigrateCommand(
       const diagnostics: Diagnostic[] = [];
       try {
         await client.connect(dbConnection);
+        const prismaSpace = await client.bringPrismaSpaceUpToDate();
+        if (prismaSpace?.outcome === 'applied') reportPrismaSpaceApplied(ctx.report);
         const appGraph = aggregate.app.graph();
         const markers = await client.readAllMarkers();
         const appMarker = markers.get(aggregate.app.spaceId) ?? null;
@@ -604,9 +607,8 @@ export function createMigrateCommand(
         const refEntry = target.entry;
         const permitPolicyChange = args.flags.permitPolicyChange === true;
         const inForce = databasePoliciesInForce(
-          markers,
-          aggregate.app.spaceId,
-          familyInstance.markerLocation,
+          await client.readDatabaseConfig(),
+          familyInstance.databaseConfigLocation,
         );
         const planned = await planEverySpace({
           aggregate,
@@ -735,6 +737,7 @@ export function createMigrateCommand(
             ...cliInvocation(ctx, args.flags.db),
             rerunArgs: rerunFlags(args.flags),
             ...ifDefined('targetRef', target.refName),
+            ...ifDefined('refToAdvance', decision.kind === 'advance' ? decision.name : undefined),
           },
           onProgress: controlProgressReporter(ctx.report),
           ...ifDefined('target', migrateTargetOf(target)),

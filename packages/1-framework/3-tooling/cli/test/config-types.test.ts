@@ -32,6 +32,8 @@ describe('defineConfig', () => {
       create: () => ({
         familyId: 'sql',
         markerLocation: 'prisma_contract.marker',
+        databaseConfigLocation: 'the table prisma.config',
+        readDatabaseConfig: async () => ({ policies: undefined }),
         deserializeContract: (contract: unknown) => contract as Contract,
         storageNameOf: (operation) => operation.id,
         accessChangesOf: () => [],
@@ -69,6 +71,7 @@ describe('defineConfig', () => {
       contractSerializer: {
         deserializeContract: (json) => json as never,
         serializeContract: (contract) => contract as never,
+        normalizeStorage: (storage) => storage,
       },
       create: () => ({ familyId: 'sql', targetId: 'postgres' }),
     },

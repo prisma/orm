@@ -45,7 +45,7 @@ import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import {
   createSqlParamRefMutator,
   type SqlParamRefMutator,
-  type SqlParamRefMutatorInternal,
+  type SqlRuntimeParamRefMutator,
 } from '@internal/sql-relational-core/middleware';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
@@ -78,6 +78,7 @@ import {
 } from './codecs/decoding';
 import { deriveParamMetadata, encodeParams, encodeParamsWithMetadata } from './codecs/encoding';
 import { validateCodecRegistryCompleteness } from './codecs/validation';
+import { runtimeLog } from './console-log';
 import { computeSqlContentHash } from './content-hash';
 import { computeSqlFingerprint } from './fingerprint';
 import { InFlightOperations } from './in-flight-operations';
@@ -97,9 +98,9 @@ import {
   runPreparedQuery,
 } from './prepared/prepared-query';
 import {
+  type LoweredPreparedStatement,
   PreparedExecutionImpl,
   PreparedStatementImpl,
-  type PreparedStatementInternals,
 } from './prepared/prepared-statement';
 import type {
   Declaration,
@@ -124,6 +125,7 @@ import {
 } from './runtime-transaction';
 import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
+import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
 import {
   createTransactionStart,
@@ -238,10 +240,10 @@ type SqlStatementActivityRun = StatementActivityRun<
 >;
 
 /**
- * The route a client activity's statements and transaction take to the database. A subclass whose statements run on its own sessions, such as role sessions, builds one and starts activities on it with `startActivityOnRoute`.
+ * The route a client activity's statements and transaction take to the database. A subclass whose statements run on its own sessions, such as role sessions, builds one and starts activities on it with `ea_startActivityOnRoute`.
  */
 export interface ActivityRoute {
-  readonly scope: 'runtime' | 'connection' | 'transaction';
+  readonly scope: NonNullable<RuntimeExecuteOptions['scope']>;
   /** The parent of an activity started on the route itself. */
   parent(): ActivityParent | undefined;
   query<Row>(plan: SqlOrmPlan<Row>, options: ActivityExecuteOptions): AsyncIterableResult<Row>;
@@ -276,15 +278,12 @@ function isBoundPreparedStatement(subject: HashablePlan): subject is BoundPrepar
   return 'statement' in subject;
 }
 
-function isPreparedStatementInternals(
+function isLoweredPreparedStatement(
   statement: BoundPreparedStatement['statement'],
-): statement is BoundPreparedStatement['statement'] & PreparedStatementInternals {
+): statement is BoundPreparedStatement['statement'] & LoweredPreparedStatement {
   return statement instanceof PreparedStatementImpl || statement instanceof PreparedExecutionImpl;
 }
 
-// v8 ignore next 2
-const noopLogSink = (): void => {};
-const noopLog: Log = { info: noopLogSink, warn: noopLogSink, error: noopLogSink };
 // Taken when the module loads, so close() still settles when a test installs fake timers later.
 const scheduleTimer = globalThis.setTimeout;
 
@@ -337,7 +336,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         transaction: savepointOn(transaction),
         runtimeWork: false,
       }),
-    startActivity: (route, activity) => this.startActivityOnRoute(route, activity, undefined),
+    startActivity: (route, activity) => this.ea_startActivityOnRoute(route, activity, undefined),
     planContentHash: (plan, parent) => this.planContentHashFor(plan, 'transaction', parent),
     startTransactionActivity: (parent) =>
       startTransactionActivity<SqlMiddlewareContext>({
@@ -385,7 +384,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       contract: context.contract,
       mode: mode ?? 'strict',
       now: () => Date.now(),
-      log: log ?? noopLog,
+      log: runtimeLog(log),
       // ctx is only invoked by operation-specific middleware runner with execs this runtime lowered; the framework parameter type is the cross-family base.
       contentHash: (exec) =>
         computeSqlContentHash(
@@ -398,6 +397,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
 
     super({ middleware: middleware ?? [], ctx: sqlCtx });
+    warnOfCapabilitiesNotProvided(
+      context.contract,
+      { adapter: adapter.profile, driver },
+      { log: sqlCtx.log, ...ifDefined('verifyMarker', verifyMarker) },
+    );
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;
@@ -557,7 +561,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         transaction: (parent, fn, options) => withTransaction(this, fn, options, parent),
         runtimeWork: true,
       });
-      return this.startActivityOnRoute(this.#runtimeRoute, activity, undefined);
+      return this.ea_startActivityOnRoute(this.#runtimeRoute, activity, undefined);
     },
     planContentHash: (plan: HashablePlan): Promise<string> =>
       this.planContentHashFor(plan, 'runtime', undefined),
@@ -566,7 +570,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   /**
    * Starts a client activity whose statements and transaction run on `route`, beneath `parent` or, without one, beneath `route.parent()`.
    */
-  protected startActivityOnRoute<K extends ClientActivityKind>(
+  protected ea_startActivityOnRoute<K extends ClientActivityKind>(
     route: ActivityRoute,
     activity: StartActivity<K>,
     parent: ActivityParent | undefined,
@@ -604,7 +608,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (isBoundPreparedStatement(plan)) {
       const { statement, params } = plan;
       invariant(
-        isPreparedStatementInternals(statement),
+        isLoweredPreparedStatement(statement),
         'The prepared statement was not prepared by a SQL runtime',
       );
       return computeSqlContentHash({
@@ -663,7 +667,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /** The activity route of a held connection that `owner` wraps: its statements run on `connection`, and its transactions begin there. A held connection must come from {@link acquireRawConnection}. */
-  protected connectionRoute(
+  protected ea_connectionRoute(
     connection: SqlConnection,
     owner: TransactionStartTarget,
   ): ActivityRoute {
@@ -695,7 +699,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       return await runTransactionOn(
         {
           [transactionStart]: owner[transactionStart],
-          transaction: (start) => this.beginTransactionOn(connection, owner, parent, start),
+          transaction: (start) => this.ea_beginTransactionOn(connection, owner, parent, start),
         },
         fn,
         options,
@@ -707,7 +711,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /** The `activitySource` member of a held connection that `owner()` wraps. A held connection must come from {@link acquireRawConnection}. */
-  protected connectionActivitySource(
+  protected ea_connectionActivitySource(
     connection: SqlConnection,
     owner: () => TransactionStartTarget,
   ): ActivitySource {
@@ -715,7 +719,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       startActivity: <K extends ClientActivityKind>(
         activity: StartActivity<K>,
       ): Promise<ActivityHandle<K>> =>
-        this.startActivityOnRoute(this.connectionRoute(connection, owner()), activity, undefined),
+        this.ea_startActivityOnRoute(
+          this.ea_connectionRoute(connection, owner()),
+          activity,
+          undefined,
+        ),
       planContentHash: (plan: HashablePlan): Promise<string> =>
         this.planContentHashFor(plan, 'connection', this.#transactions.get(connection)?.activity),
     };
@@ -740,7 +748,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         } catch (error) {
           return Promise.reject(error);
         }
-        return this.startActivityOnRoute(route, activity, run);
+        return this.ea_startActivityOnRoute(route, activity, run);
       },
       planContentHash: (plan: HashablePlan): Promise<string> =>
         this.planContentHashFor(plan, route.scope, run),
@@ -1030,7 +1038,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     checkAborted(codecCtx, 'stream');
 
     if (isExecutionPlan(plan)) {
-      const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(plan);
+      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(plan);
       await run.beforeEncode(plan, mutator);
       return Object.freeze({
         ...plan,
@@ -1044,7 +1052,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const compiled = await this.compilePlan(plan, run.ctx);
     const draft = this.lowerToDraft(compiled);
-    const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(draft);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(draft);
     await run.beforeEncode(draft, mutator);
     const draftWithMutations: SqlExecutionPlan = Object.freeze({
       ...draft,
@@ -1207,7 +1215,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const decodeContext = buildDecodeContext(finalPlan.ast, this.contractCodecs);
     const paramMetadata = deriveParamMetadata(finalPlan.ast);
 
-    const internals: PreparedStatementInternals = Object.freeze({
+    const internals: LoweredPreparedStatement = Object.freeze({
       sql: lowered.sql,
       ast: finalPlan.ast,
       meta: finalPlan.meta,
@@ -1295,7 +1303,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       meta: ps.meta,
     };
 
-    const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(preEncodeExec);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
     await run.beforeEncode(preEncodeExec, mutator);
 
     const encodedParams = await encodeParamsWithMetadata(
@@ -1374,7 +1382,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       meta: ps.meta,
     };
 
-    const mutator: SqlParamRefMutatorInternal = createSqlParamRefMutator(preEncodeExec);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
     await run.beforeEncode(preEncodeExec, mutator);
 
     const exec: SqlExecutionPlan = {
@@ -1432,9 +1440,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       PreparedStatementExecuteTarget = {
       [transactionStart]: createTransactionStart(),
       transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction> {
-        return self.beginTransactionOn(driverConn, wrappedConnection, parent, options);
+        return self.ea_beginTransactionOn(driverConn, wrappedConnection, parent, options);
       },
-      [activitySource]: self.connectionActivitySource(driverConn, () => wrappedConnection),
+      [activitySource]: self.ea_connectionActivitySource(driverConn, () => wrappedConnection),
       release: () => driverConn.release(),
       destroy: (reason?: unknown) => driverConn.destroy(reason),
       query<Row>(
@@ -1493,7 +1501,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   /**
    * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link acquireRawConnection}.
    */
-  protected async beginTransactionOn(
+  protected async ea_beginTransactionOn(
     connection: SqlConnection,
     owner: TransactionStartTarget,
     parent: ActivityParent | undefined,
@@ -1617,7 +1625,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         throw unreachable;
       }
       const corrupt = isStructuredError(error) && error.code === 'CONTRACT.MARKER_ROW_CORRUPT';
-      this.warnAboutMarker({
+      this.sqlCtx.log.warn({
         code: corrupt ? 'CONTRACT.MARKER_ROW_CORRUPT' : 'CONTRACT.MARKER_READ_FAILED',
         scope: 'marker-verification',
         expected,
@@ -1630,8 +1638,20 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       return;
     }
 
+    if (readResult.kind === 'earlier-release') {
+      this.sqlCtx.log.warn({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
+        scope: 'marker-verification',
+        expected,
+        actual: null,
+        message:
+          'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma, so the contract the database matches cannot be read. Run the command the project already uses to change its database: `prisma db migrate` in a project that applies migrations, `prisma db update` in one that changes its database with `db update`, or `prisma db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
+      });
+      return;
+    }
+
     if (readResult.kind !== 'present') {
-      this.warnAboutMarker({
+      this.sqlCtx.log.warn({
         code: 'CONTRACT.MARKER_MISSING',
         scope: 'marker-verification',
         expected,
@@ -1647,21 +1667,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       expectedProfileHash === null || marker.profileHash === expectedProfileHash;
 
     if (!storageHashMatch || !profileHashMatch) {
-      this.warnAboutMarker({
+      this.sqlCtx.log.warn({
         code: 'CONTRACT.MARKER_MISMATCH',
         scope: 'marker-verification',
         expected,
         actual: { storageHash: marker.storageHash, profileHash: marker.profileHash ?? null },
         message: 'Contract marker hash does not match runtime contract',
       });
-    }
-  }
-
-  private warnAboutMarker(entry: Record<string, unknown>): void {
-    try {
-      this.sqlCtx.log.warn(entry);
-    } catch {
-      // A logger that fails must not stop the application.
     }
   }
 
@@ -1808,9 +1820,7 @@ class RowsBeneath<Row> implements AsyncGenerator<Row, void, unknown> {
 export interface ConnectionProvider {
   connection(
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
-  ): Promise<
-    Pick<RuntimeConnection, 'transaction' | 'release' | 'destroy'> & Partial<TransactionStartTarget>
-  >;
+  ): Promise<Pick<RuntimeConnection, 'transaction' | 'release' | 'destroy'>>;
 }
 
 interface ConnectionState {

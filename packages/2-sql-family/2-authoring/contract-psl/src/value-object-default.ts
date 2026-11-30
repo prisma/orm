@@ -21,7 +21,7 @@ import {
   type ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   PSL_INVALID_DEFAULT_LITERAL,
   PSL_VALUE_TYPE_INCOMPATIBLE,
@@ -96,7 +96,7 @@ export function valueObjectDefaultMismatches(
     const valueObject = input.types.nodes.get(valueObjectName);
     const declared = input.types.declaredMembers.get(valueObjectName);
     if (valueObject === undefined || declared === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Field "${path}" is typed by the value object "${valueObjectName}", which the contract does not declare.`,
       );
     }

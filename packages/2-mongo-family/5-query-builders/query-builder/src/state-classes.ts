@@ -35,7 +35,7 @@ import {
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoValue } from '@internal/mongo-value';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
@@ -345,11 +345,11 @@ export class FilteredCollection<
     filters: ReadonlyArray<MongoFilterExpr>,
   ) {
     if (filters.length === 0) {
-      throw new InternalError('FilteredCollection requires at least one accumulated filter');
+      throw new InvariantError('FilteredCollection requires at least one accumulated filter');
     }
     const first = filters[0];
     if (first === undefined) {
-      throw new InternalError('FilteredCollection: unreachable empty-filters branch');
+      throw new InvariantError('FilteredCollection: unreachable empty-filters branch');
     }
     const leading = filters.length === 1 ? first : foldAnd(filters);
     super(ctx.contract, {
@@ -427,7 +427,7 @@ export class FilteredCollection<
   #foldedFilter(): MongoFilterExpr {
     const first = this.#filters[0];
     if (first === undefined) {
-      throw new InternalError('FilteredCollection: invariant violated — empty filter accumulator');
+      throw new InvariantError('FilteredCollection: invariant violated — empty filter accumulator');
     }
     return this.#filters.length === 1 ? first : foldAnd(this.#filters);
   }

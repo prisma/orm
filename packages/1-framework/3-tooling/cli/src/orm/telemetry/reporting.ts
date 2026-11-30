@@ -20,7 +20,7 @@ import { version as CLI_VERSION } from '../../../package.json' with { type: 'jso
 import { isCI } from '../../utils/is-ci';
 
 function senderPath(): string {
-  return fileURLToPath(new URL(import.meta.resolve('@internal/cli-telemetry/sender')));
+  return fileURLToPath(new URL(import.meta.resolve('#cli-telemetry-sender')));
 }
 
 function firstRunNotice(configPath: string): string {

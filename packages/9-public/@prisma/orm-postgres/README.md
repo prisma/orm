@@ -2,7 +2,7 @@
 
 The package a PostgreSQL application imports Prisma from. It wires the framework, the SQL family, and the Postgres target into a single lazy client.
 
-> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#maturity-levels).
+> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 This package is built from other Prisma packages, the platform packages, and your application lists them beside it in `package.json`. `prisma orm init` writes those lines for you. To add them by hand:
 
@@ -49,11 +49,14 @@ A generated `contract.d.ts` imports every framework, family and target type it n
 
 | Namespace | Forwards |
 | --- | --- |
-| `/contract`, `/contract/*` | `@prisma/orm-framework/contract` |
-| `/components`, `/components/*` | `@prisma/orm-framework/components` |
-| `/family-contract`, `/family-contract/*` | `@prisma/orm-family-sql/contract` |
-| `/target/*` | `@prisma/orm-target-postgres/target` |
-| `/adapter`, `/adapter/*` | `@prisma/orm-target-postgres/adapter` |
+| `/adapter/column-types`, `/target/codec-ids`, `/target/codec-types`, `/target/full-text`, `/target/migration`, `/target/operation-types`, `/target/planner-target-details`, `/target/runtime` | the same paths of `@prisma/orm-target-postgres` |
+| `/builder/runtime`, `/builder/types`, `/family/control`, `/orm-client`, `/relational-core/ast` | the same paths of `@prisma/orm-family-sql` |
+| `/components/runtime`, `/contract/types` | the same paths of `@prisma/orm-framework` |
+| `/family-contract/types` | `@prisma/orm-family-sql/contract/types` |
+| `/family-runtime` | `@prisma/orm-family-sql/runtime` |
+| `/migration-tools/aggregate`, `/migration-tools/hash`, `/migration-tools/io`, `/migration-tools/spaces`, `/vite-plugin-contract-emit` | the same paths of `@prisma/orm-toolchain` |
+
+The full list is the `exports` field of this package's `package.json`.
 
 These forward; they do not copy. `@prisma/orm-postgres/contract/types` and `@prisma/orm-framework/contract/types` are the same module, so a value made through either is recognised by both, and `instanceof` checks hold across the boundary.
 
@@ -63,7 +66,7 @@ This package ships no bin. The ORM commands run inside the unified `prisma` CLI,
 
 ## Decomposing
 
-Every application lists the four platform packages, so an application that outgrows the default wiring already has them. It imports from them directly and recomposes them — for example replacing `@prisma/orm-target-postgres/adapter` with a pooled adapter of its own while keeping the target and driver — and drops this package. Because all of these packages come from one release, the decomposed application gets exactly what this package would have provided, minus the replaced part.
+Every application lists the four platform packages, so an application that outgrows the default wiring already has them. It imports from them directly and recomposes them — for example replacing `@prisma/orm-target-postgres/adapter/runtime` with a pooled adapter of its own while keeping the target and driver — and drops this package. Because all of these packages come from one release, the decomposed application gets exactly what this package would have provided, minus the replaced part.
 
 ## Responsibilities
 

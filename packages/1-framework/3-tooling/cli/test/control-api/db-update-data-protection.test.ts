@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import type { StatementText } from '../../src/control-api/statements/statement-text';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -175,6 +176,8 @@ async function update(args: {
       familyId: 'sql',
       markerLocation: 'prisma_contract.marker',
       readAllMarkers: async () => new Map([['app', markerWith(args.policies)]]),
+      readDatabaseConfig: async () =>
+        configOfAppMarker(new Map([['app', markerWith(args.policies)]])),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),
@@ -233,7 +236,7 @@ describe('executeDbUpdate, data-loss-forbidden', () => {
         code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
         severity: 'error',
         summary: "This database's data protection policy forbids data loss",
-        why: 'The marker records dataLoss: data-loss-forbidden. Drop table Profile (Profile), in contract space "app".',
+        why: 'The database records dataLoss: data-loss-forbidden. Drop table Profile (Profile), in contract space "app".',
         fix: KEEP_DATA,
         nextActions: [{ kind: 'user-choice', label: KEEP_DATA }],
         meta: {

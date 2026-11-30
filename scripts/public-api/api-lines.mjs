@@ -14,7 +14,7 @@ const DECLARATION = new RegExp(
 const DEFAULT_EXPORT = /^export (?:type )?default = /;
 const TYPE_ONLY_MARKER = 'export type ';
 const FORWARD = new RegExp(`^export (?:type )?(${IDENTIFIER})(?: = | from )`);
-const STAR_FORWARD = /^everything from \S+$/;
+const STAR_FORWARD = /^(everything from \S+?)(?:, as types)?$/;
 const AUGMENTATION = new RegExp(`^augments \\S+ interface ${IDENTIFIER}`);
 
 export function exportOfLine(line) {
@@ -37,7 +37,8 @@ export function exportOfLine(line) {
 
 function nameOf(rest) {
   if (DEFAULT_EXPORT.test(rest)) return 'default';
-  if (STAR_FORWARD.test(rest)) return rest;
+  const starForward = STAR_FORWARD.exec(rest);
+  if (starForward) return starForward[1];
   const augmentation = AUGMENTATION.exec(rest);
   if (augmentation) return augmentation[0];
   const declaration = rest.startsWith(TYPE_ONLY_MARKER)

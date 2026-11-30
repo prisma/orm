@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "articles": {
       "model": "Article",
@@ -1298,10 +1298,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "eb6f84b41a504f6321cee64830fa009008d86182fc00b541b4c9b6e8e457134d"
+    "storageHash": "2691278215c0c1ff7dd0859170fc40349db37e3a32ba09a1b48f7d883d818e09"
   },
   "execution": {
-    "executionHash": "829773c079904c23ddf101be0289f11ed0567791abfb43e4a322833c60ba7aef",
+    "executionHash": "4e44938d6d01ae57c661dbeea6401d1f1b26c77b4cde408a2a2f595331d4a1c0",
     "mutations": {
       "defaults": [
         {
@@ -1329,21 +1329,21 @@
       ]
     }
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
     },
-    "sql": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
+      "distinctOn": true,
+      "forKeyShare": true,
+      "forNoKeyUpdate": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,
       "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "lateral": true,

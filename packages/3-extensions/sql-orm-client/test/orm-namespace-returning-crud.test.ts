@@ -37,7 +37,7 @@ function storageTable(columns: string[]) {
 const twoNamespaceContract = blindCast<Contract<SqlStorage>, 'hand-built multi-namespace fixture'>({
   target: 'postgres',
   targetFamily: 'sql',
-  capabilities: { returning: { enabled: true } },
+  requiredCapabilities: { db: { returning: true } },
   domain: {
     namespaces: {
       public: { models: { User: model('users', { id: 'id', email: 'email_addr' }) } },

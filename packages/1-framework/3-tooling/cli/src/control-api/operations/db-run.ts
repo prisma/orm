@@ -23,6 +23,7 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
+  isPrismaSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -31,11 +32,8 @@ import {
   type ContractMarkerRecordLike,
   type ContractSpaceAggregate,
   collectAggregateNamespaces,
-  type PlannerError,
   planMigration,
-  requireHeadRef,
 } from '@internal/migration-tools/aggregate';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   contractSnapshotDir,
   readContractSnapshotJson,
@@ -44,26 +42,20 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
 import { CliStructuredError, errorStatementNeedsMigrationFile } from '../../utils/cli-errors';
-import { dbInitPlanningFailedError, dbInitRunnerFailureError } from '../../utils/db-init-failure';
+import { dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
-import {
-  errorExtensionNoInvariantPath,
-  errorExtensionPathUnreachable,
-  type UnplannableExtensionSpace,
-} from '../../utils/extension-path-failure';
 import { dbUpdateKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
-import { planningRefusedError } from '../../utils/planning-refused-error';
 import {
   type DataProtectionRefusedOperation,
   declaredSettingsText,
 } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
@@ -118,13 +110,13 @@ import {
   refuseForbiddenChanges,
 } from './database-policies';
 import { stripOperations } from './migration-helpers';
-import { structuralPathOf } from './no-invariant-path';
 import {
   appSpaceOf,
   type MigrationPlanArguments,
   migrationPlanForDatabase,
   type PlanEnd,
 } from './plan-arguments';
+import { mapPlannerError } from './planner-error';
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
@@ -269,6 +261,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     appSpace,
     markerRows.get(aggregate.app.spaceId),
     dbUpdatePlanEnd(ref, contract.storage.storageHash),
+    cliCommand(options.invocation, 'db sign'),
   );
 
   // 2c. The database's policies decide whether `db update` may move it, before anything is planned.
@@ -279,15 +272,14 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       app: appSpace,
       markers: markerRows,
       inForce: databasePoliciesInForce(
-        markerRows,
-        aggregate.app.spaceId,
-        familyInstance.markerLocation,
+        await familyInstance.readDatabaseConfig({ driver }),
+        familyInstance.databaseConfigLocation,
       ),
       ref: options.ref,
       permitPolicyChange: options.permitPolicyChange,
+      overrideChangePolicy: false,
       targetHash: contract.storage.storageHash,
       invocation: options.invocation,
-      migrationPlan,
     });
     if (!checked.ok) {
       return notOk(checked.failure);
@@ -329,6 +321,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       statements: texts,
       origin: appOrigin.origin,
       destination: contract,
+      invocation: options.invocation,
     });
     if (!resolved.ok) {
       throw resolved.failure;
@@ -509,7 +502,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
-      migrationPlan: { ...migrationPlan, invocation: options.invocation },
+      migrationPlan,
+      invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),
     });
     if (!answered.ok) {
@@ -554,7 +548,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // `destination` is the storage hash users see in CLI output.
   const appResolution = orderedResolutions.find((r) => r.spaceId === aggregate.app.spaceId);
   if (!appResolution) {
-    throw new InternalError(
+    throw new InvariantError(
       'Aggregate planner returned no plan for the app space — the planner is supposed to always emit one.',
     );
   }
@@ -786,7 +780,7 @@ function plannedOperations(
   return entries.map(({ operationIndex, subject, loss }) => {
     const at = placed[operationIndex];
     if (at === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Unreachable: the plan names operation ${operationIndex}, which it does not hold`,
       );
     }
@@ -873,7 +867,12 @@ function detectOrphanMarkers(
   ]);
   const orphans: string[] = [];
   for (const [spaceId, row] of markerRows) {
-    if (row !== null && row !== undefined && !aggregateSpaceIds.has(spaceId)) {
+    if (
+      row !== null &&
+      row !== undefined &&
+      !aggregateSpaceIds.has(spaceId) &&
+      !isPrismaSpace(spaceId)
+    ) {
       orphans.push(spaceId);
     }
   }
@@ -894,62 +893,6 @@ function detectOrphanMarkers(
     meta: {
       violations: orphans.map((spaceId) => ({ kind: 'orphanMarker', spaceId })),
     },
-  });
-}
-
-function mapPlannerError(
-  error: PlannerError,
-  context: {
-    readonly action: 'dbInit' | 'dbUpdate';
-    readonly aggregate: ContractSpaceAggregate;
-    readonly markerRows: ReadonlyMap<string, { readonly storageHash: string }>;
-    readonly invocation: CliInvocation;
-    /** The `migration plan` that takes the database where `db update` was going. */
-    readonly migrationPlan: MigrationPlanArguments;
-    readonly statements: readonly StatementText[];
-    readonly resolved: readonly ResolvedMigrationStatement[];
-  },
-): CliStructuredError {
-  if (error.kind === 'planFromDiffFailed') {
-    return context.action === 'dbInit'
-      ? dbInitPlanningFailedError(error.conflicts, {
-          migrationPlanOrigin: context.migrationPlan.from,
-          invocation: context.invocation,
-        })
-      : planningRefusedError(error.conflicts, {
-          invocation: context.invocation,
-          migrationPlan: context.migrationPlan,
-          statements: context.statements,
-          resolved: context.resolved,
-        });
-  }
-  if (error.kind === 'policyConflict') {
-    throw new InternalError(
-      `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
-    );
-  }
-  const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
-  if (space === undefined) {
-    throw new InternalError(
-      `The planner named extension space "${error.spaceId}", which the aggregate does not hold.`,
-    );
-  }
-  const headRef = requireHeadRef(space);
-  const unplannable: UnplannableExtensionSpace = {
-    spaceId: error.spaceId,
-    fromHash: context.markerRows.get(error.spaceId)?.storageHash ?? EMPTY_CONTRACT_HASH,
-    targetHash: headRef.hash,
-    command: context.action === 'dbInit' ? 'db init' : 'db update',
-    invocation: context.invocation,
-  };
-  if (error.kind === 'extensionPathUnreachable') {
-    return errorExtensionPathUnreachable(unplannable);
-  }
-  return errorExtensionNoInvariantPath({
-    ...unplannable,
-    required: headRef.invariants,
-    missing: error.missingInvariants,
-    structuralPath: structuralPathOf(space.graph(), unplannable.fromHash, unplannable.targetHash),
   });
 }
 

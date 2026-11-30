@@ -13,6 +13,7 @@ import {
   errorPlanOriginUnknown,
   errorRefSetEmptySentinel,
   errorRefSetHashNotInGraph,
+  errorSnapshotMissing,
   errorSpaceNotFound,
   mapRefResolutionError,
   type PathUnreachable,
@@ -307,7 +308,29 @@ const ONE_END_SPACE = {
 describe('errorPlanOriginUnknown', () => {
   it('offers db update only for a database whose migration history does not need to be kept', () => {
     expect(errorPlanOriginUnknown([], ONE_END_SPACE).fix?.split('\n')[0]).toBe(
-      `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract>\`, replacing <contract> with one of \`${'b'.repeat(64)}\`, or, on a database whose migration history does not need to be kept, advance it via \`{bin} db update\`.`,
+      `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract>\`, replacing <contract> with \`${'b'.repeat(64)}\`, or, on a database whose migration history does not need to be kept, advance it via \`{bin} db update\`.`,
+    );
+  });
+});
+
+describe('the db ref choice when the history ends past contracts the database may be at', () => {
+  const FIRST = 'a'.repeat(64);
+  const END = 'b'.repeat(64);
+  const twoMigrations = {
+    graph: buildGraph([entry(EMPTY_CONTRACT_HASH, FIRST, 'initial'), entry(FIRST, END, 'second')]),
+    refs: {},
+  };
+
+  it.each([
+    ['errorPlanOriginUnknown', () => errorPlanOriginUnknown([], twoMigrations)],
+    ['errorPlanForgotTheFlag', () => errorPlanForgotTheFlag('c'.repeat(64), [], twoMigrations)],
+  ] as const)('%s does not limit the db ref to where the history ends', (_, make) => {
+    const labels = (make().nextActions ?? []).map(({ label }) => label);
+    expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
+      "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's marker names)",
+    ]);
+    expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
+      `with \`{bin} migration plan --from ${END}\`. `,
     );
   });
 });
@@ -352,7 +375,7 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
       unknown: [
         {
           kind: 'user-choice',
-          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with one of \`${END}\``,
+          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with \`${END}\``,
         },
         {
           kind: 'user-choice',
@@ -371,7 +394,7 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
         },
         {
           kind: 'user-choice',
-          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with one of \`${END}\``,
+          label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with \`${END}\``,
         },
       ],
       withRef: `Or pass the origin explicitly: \`{bin} migration plan --from staging --config ${CONFIG}\`.`,
@@ -488,5 +511,47 @@ describe('typed next actions on the CLI factories', () => {
 
     expect(error.fix).toBeDefined();
     expect(error.nextActions.length).toBeGreaterThan(0);
+  });
+});
+
+describe('errorSnapshotMissing', () => {
+  const noConnection: CliInvocation = {
+    cwd: '/work',
+    configPath: undefined,
+    dbGiven: false,
+    configLacksConnection: true,
+  };
+
+  it('repeats --config in the migration ref set it advises', () => {
+    expect(
+      errorSnapshotMissing('production', {
+        invocation: { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false },
+      }).nextActions[0],
+    ).toEqual({
+      kind: 'run-command',
+      label: 'Create the ref "production"',
+      command: '{bin} migration ref set production <hash> --config app/prisma.config.ts',
+    });
+  });
+
+  it('names the database in the db update that advances the ref when db.connection in the config has no value', () => {
+    expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions[1]).toEqual(
+      {
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref production --db <url>',
+      },
+    );
+  });
+
+  it('names the database in the db update that populates an empty graph when db.connection in the config has no value', () => {
+    expect(
+      errorSnapshotMissing('a'.repeat(64), { viaRef: false, invocation: noConnection })
+        .nextActions[1],
+    ).toEqual({
+      kind: 'run-command',
+      label: 'Or populate the graph first',
+      command: '{bin} db update --db <url>',
+    });
   });
 });

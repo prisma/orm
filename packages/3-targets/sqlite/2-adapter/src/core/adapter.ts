@@ -53,8 +53,9 @@ import { sqliteDataTypes } from '@internal/target-sqlite/data-types';
 import type { SqliteDdlNode } from '@internal/target-sqlite/ddl';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
 import { isDate } from '@internal/type-implementations/date';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
+import { sqliteAdapterCapabilities } from './capabilities';
 import { SqliteControlAdapter } from './control-adapter';
 import { assertPlaceholdersMatchParams } from './placeholders';
 import type { SqliteAdapterOptions, SqliteContract, SqliteLoweredStatement } from './types';
@@ -75,22 +76,6 @@ function unreachableKind(value: never): string {
   return nodeKind(value);
 }
 
-const defaultCapabilities = Object.freeze({
-  sql: {
-    orderBy: true,
-    limit: true,
-    lateral: false,
-    jsonAgg: true,
-    outerReferencesInDerivedTables: true,
-    jsonAggWithoutTruncation: true,
-    returning: true,
-    enums: false,
-    insertOnConflictSkip: true,
-    insertOnConflictWithoutTarget: true,
-    insertOnConflictTarget: true,
-  },
-});
-
 class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLoweredStatement> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
@@ -109,7 +94,7 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
     this.profile = Object.freeze({
       id: profileId ?? 'sqlite/default@1',
       target: 'sqlite',
-      capabilities: defaultCapabilities,
+      capabilities: sqliteAdapterCapabilities,
       readMarker: (queryable: SqlQueryable) =>
         controlAdapter.readMarkerDiscriminated(
           {
@@ -227,7 +212,7 @@ export function renderLoweredSql(
       sql = renderParts(node.parts, ctx);
       break;
     default:
-      throw new InternalError(`Unsupported AST node kind: ${nodeKind(node)}`);
+      throw new InvariantError(`Unsupported AST node kind: ${nodeKind(node)}`);
   }
 
   assertPlaceholdersMatchParams(sql, params.length);
@@ -237,7 +222,7 @@ export function renderLoweredSql(
 function renderPlaceholder(ref: AnyParamRef, ctx: SqliteRenderContext): string {
   const number = ctx.placeholderNumbers.get(ref);
   if (number === undefined) {
-    throw new InternalError('ParamRef was written but not collected from the AST');
+    throw new InvariantError('ParamRef was written but not collected from the AST');
   }
   return `?${number}`;
 }
@@ -322,7 +307,7 @@ function qualifyTableFromNamespaceCoordinate(
   // Qualifying a namespaced table reads the namespace off the contract, so a
   // caller that reached here without one asked for something it cannot have.
   if (ctx.contract === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Table "${table.name}" carries namespace "${table.namespaceId}" but no contract was supplied to resolve it`,
     );
   }
@@ -423,7 +408,7 @@ function renderExpr(expr: AnyExpression, ctx: SqliteRenderContext): string {
       return `(${node.exprs.map((part) => renderExpr(part, ctx)).join(' OR ')})`;
     case 'exists': {
       if (ctx.contract === undefined) {
-        throw new InternalError('EXISTS subquery rendering requires a Sqlite contract');
+        throw new InvariantError('EXISTS subquery rendering requires a Sqlite contract');
       }
       const notKeyword = node.notExists ? 'NOT ' : '';
       const subquery = renderSelect(node.subquery, ctx);
@@ -544,7 +529,7 @@ function renderSubqueryExpr(expr: SubqueryExpr, ctx: SqliteRenderContext, column
     );
   }
   if (ctx.contract === undefined) {
-    throw new InternalError('Subquery expression rendering requires a Sqlite contract');
+    throw new InvariantError('Subquery expression rendering requires a Sqlite contract');
   }
   return `(${renderSelect(expr.query, ctx)})`;
 }
@@ -805,7 +790,7 @@ function renderJsonArrayAggExpr(expr: JsonArrayAggExpr, ctx: SqliteRenderContext
 
 function renderJoin(join: JoinAst, ctx: SqliteRenderContext): string {
   if (ctx.contract === undefined) {
-    throw new InternalError('JOIN rendering requires a Sqlite contract');
+    throw new InvariantError('JOIN rendering requires a Sqlite contract');
   }
   const joinType = join.joinType.toUpperCase();
   const source = renderSource(join.source, ctx);

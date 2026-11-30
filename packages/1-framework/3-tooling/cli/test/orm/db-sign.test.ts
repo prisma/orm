@@ -84,6 +84,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             signedSpace('app', HASH_A),
             {
@@ -138,6 +139,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             signedSpace('app', HASH_A),
             {
@@ -158,6 +160,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             {
               space: 'app',
@@ -192,7 +195,10 @@ describe('db sign', () => {
   describe('a space fails verification', () => {
     function appFailsExtensionSigns() {
       mocks.dbSign.mockResolvedValue(
-        ok({ spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+        }),
       );
     }
 
@@ -223,7 +229,9 @@ describe('db sign', () => {
 
     it('says nothing was signed when no space verified', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({ changePolicy: ['migrate', 'reconcile'], spaces: [failedSpace('app', HASH_A)] }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -272,7 +280,9 @@ describe('db sign', () => {
     it('aims db update at the ref being signed, and the contract change at the emitted contract', async () => {
       const dir = await projectDir();
       await writeRef(refsDirOf(dir), 'staging', { hash: HASH_A, invariants: [] });
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({ changePolicy: ['migrate', 'reconcile'], spaces: [failedSpace('app', HASH_A)] }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', 'staging', '--json'], {
         cwd: dir,
@@ -291,6 +301,52 @@ describe('db sign', () => {
             'Or change the contract source to describe the database as it is, re-run contract emit, then sign the emitted contract instead of "staging"',
         },
       ]);
+    });
+
+    it('offers no db update for a database whose change policy permits only migrations, and repeats --force', async () => {
+      const dir = await projectDir();
+      mocks.dbSign.mockResolvedValue(
+        ok({ spaces: [failedSpace('app', HASH_A)], changePolicy: ['migrate'] }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'sign', '--force', '--json'], {
+        cwd: dir,
+      });
+
+      expect(run.exitCode).toBe(4);
+      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label:
+            'If the database is at an earlier contract, sign that contract by the directory of the last migration it applied, then run db migrate',
+          command: 'prisma-test db sign <migration directory> --force',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Otherwise author migrations that bring the database back onto the migration graph, then run db migrate',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Or change the contract source to describe the database as it is, re-run contract emit, then sign again',
+        },
+      ]);
+    });
+
+    it('offers db update for a database whose change policy permits reconcile', async () => {
+      const dir = await projectDir();
+      mocks.dbSign.mockResolvedValue(
+        ok({ spaces: [failedSpace('app', HASH_A)], changePolicy: ['migrate', 'reconcile'] }),
+      );
+
+      const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
+
+      expect(diagnosticsOf(run)[0]?.nextActions?.[0]).toEqual({
+        kind: 'run-command',
+        label: 'Change the database to match the contract, then sign again',
+        command: 'prisma-test db update',
+      });
     });
 
     it('draws the drift under the failed space and closes with the failing summary', async () => {
@@ -335,7 +391,12 @@ describe('db sign', () => {
   describe('the database does not provide what the contract requires', () => {
     it('says so in the text the result carries, and offers no drift advice', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
+        }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -353,7 +414,12 @@ describe('db sign', () => {
 
     it('names the cause on the failed space and in the summary, prints the text once, and no db update line', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
+        }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
         cwd: dir,
@@ -384,7 +450,12 @@ describe('db sign', () => {
 
     it('carries the same summary in --json', async () => {
       const dir = await projectDir();
-      mocks.dbSign.mockResolvedValue(ok({ spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)] }));
+      mocks.dbSign.mockResolvedValue(
+        ok({
+          changePolicy: ['migrate', 'reconcile'],
+          spaces: [failedSpace('app', HASH_A, NOT_PROVIDED)],
+        }),
+      );
 
       const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -402,7 +473,9 @@ describe('db sign', () => {
 
       it('leads with the refusal, lists the drift, and offers no command that changes the database', async () => {
         const dir = await projectDir();
-        mocks.dbSign.mockResolvedValue(ok({ spaces: [lackingAndDrifted] }));
+        mocks.dbSign.mockResolvedValue(
+          ok({ changePolicy: ['migrate', 'reconcile'], spaces: [lackingAndDrifted] }),
+        );
 
         const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
@@ -412,7 +485,7 @@ describe('db sign', () => {
             code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
             severity: 'error',
             summary: OLDER_THAN_SUPPORTED,
-            why: '`db update`, `db init` and `db migrate` refuse this database until it provides what the contract requires. The live schema also differs: missing: public/users/email.',
+            why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for this space says. The live schema also differs: missing: public/users/email.',
             nextActions: [],
             meta: { space: 'app', schemaIssues: [DATABASE_NOT_PROVIDED, MISSING_COLUMN] },
           },
@@ -421,7 +494,9 @@ describe('db sign', () => {
 
       it('names the refusal on the space and in the summary, draws the drift under it, and prints no db update line', async () => {
         const dir = await projectDir();
-        mocks.dbSign.mockResolvedValue(ok({ spaces: [lackingAndDrifted] }));
+        mocks.dbSign.mockResolvedValue(
+          ok({ changePolicy: ['migrate', 'reconcile'], spaces: [lackingAndDrifted] }),
+        );
 
         const run = await harness(ormConfig()).run(['db', 'sign', '--no-advance-ref'], {
           cwd: dir,
@@ -454,6 +529,7 @@ describe('db sign', () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
+          changePolicy: ['migrate', 'reconcile'],
           spaces: [
             failedSpace('app', HASH_A, NOT_PROVIDED),
             failedSpace('pgvector', HASH_EXT, DRIFTED),
@@ -475,7 +551,7 @@ describe('db sign', () => {
           code: 'CONTRACT.SCHEMA_VERIFICATION_FAILED',
           severity: 'error',
           summary: 'Database schema does not satisfy contract',
-          why: '`db update`, `db init` and `db migrate` refuse this database until it provides what the contract of another space requires. The live schema differs: missing: public/users/email.',
+          why: '`db update`, `db init` and `db migrate` refuse this database until the database or the contract of space "app" is changed as the `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` refusal for that space says. The live schema differs: missing: public/users/email.',
           nextActions: [],
           meta: { space: 'pgvector', schemaIssues: [MISSING_COLUMN] },
         },
@@ -630,6 +706,25 @@ describe('db sign', () => {
     });
   });
 
+  it('signs with the change policy overridden only when --force is given', async () => {
+    const dir = await projectDir();
+
+    await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
+    await harness(ormConfig()).run(['db', 'sign', '--force', '--json'], { cwd: dir });
+
+    expect(mocks.dbSign.mock.calls.map(([options]) => options.force)).toEqual([false, true]);
+  });
+
+  it('describes --force in --help', async () => {
+    const dir = await projectDir();
+
+    const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
+
+    expect(`${run.stdout}${run.stderr}`).toMatch(
+      /--force +Sign even if the database's change policy permits only migrations; the schema is still verified and the policies are kept/,
+    );
+  });
+
   it('spells its exit codes in --help, which does not render the exitCodes map', async () => {
     const dir = await projectDir();
 
@@ -680,5 +775,29 @@ describe('db sign when the policies move while it runs', () => {
         },
       ],
     });
+  });
+
+  it('repeats --force in the command to sign again only when the user gave it', async () => {
+    mocks.dbSign.mockImplementation(async (options: { invocation: CliInvocation }) =>
+      notOk(
+        errorDatabasePoliciesMovedDuringSign({
+          spaceId: 'app',
+          checked: DEFAULT_DATABASE_POLICIES,
+          found: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
+          invocation: options.invocation,
+        }),
+      ),
+    );
+    const dir = await projectDir();
+
+    const forced = await harness(ormConfig()).run(['db', 'sign', '--force', '--json'], {
+      cwd: dir,
+    });
+    const plain = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
+
+    expect([envelopeOf(forced)?.error, envelopeOf(plain)?.error]).toMatchObject([
+      { nextActions: [{ command: 'prisma-test db sign --force' }] },
+      { nextActions: [{ command: 'prisma-test db sign' }] },
+    ]);
   });
 });

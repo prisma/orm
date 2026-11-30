@@ -24,29 +24,42 @@ function spyLog() {
   return { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 }
 
-describe('supabase() checks its stack against the contract', () => {
+async function runtimeCreatedFor(contract: Contract<SqlStorage>, log: ReturnType<typeof spyLog>) {
+  const db = await supabase({ contract, jwtSecret, url: 'postgres://localhost/db', log });
+  const anon = db.asAnon();
+  const plan = anon.raw.sql`SELECT 1 AS one`.returnsRow({ one: 'pg/int4@1' }).build();
+  await anon
+    .execute(plan)
+    .then(() => undefined)
+    .catch(() => undefined);
+  await db.close();
+  return log.warn.mock.calls.filter(
+    ([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
+  );
+}
+
+describe('supabase() checks its stack against the contract when its runtime is created', () => {
   it('warns nothing when the adapter and driver provide what the contract requires', async () => {
     const log = spyLog();
-    await supabase({
-      contract: defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }),
-      jwtSecret,
-      log,
-    });
-    expect(log.warn).not.toHaveBeenCalled();
+    expect(
+      await runtimeCreatedFor(
+        defineContract({ requiredCapabilities: [...postgres18, ...postgresDriver] }),
+        log,
+      ),
+    ).toEqual([]);
   });
 
-  it('warns once, when the client is created, naming each capability the stack lacks', async () => {
+  it('warns once, naming each capability the stack lacks', async () => {
     const log = spyLog();
     // Typed as any contract, so the compile-time check, tested in stack-capabilities.types.test-d.ts, leaves the run-time one to be seen.
     const contract: Contract<SqlStorage> = defineContract({
-      requiredCapabilities: [...postgres18, ...postgresDriver, 'http.batch'],
+      requiredCapabilities: [...postgres18, ...postgresDriver, 'conn.pipelining'],
     });
-    await supabase({ contract, jwtSecret, log });
-    expect(log.warn.mock.calls).toEqual([
+    expect(await runtimeCreatedFor(contract, log)).toEqual([
       [
         expect.objectContaining({
           code: 'CONTRACT.CAPABILITIES_NOT_PROVIDED',
-          missing: ['http.batch'],
+          missing: ['conn.pipelining'],
         }),
       ],
     ]);
@@ -60,11 +73,11 @@ describe('transaction() on a role-bound client', () => {
     });
     const db = await supabase({ contract, jwtSecret, url: 'postgres://localhost/db' });
     await expect(
-      // @ts-expect-error the contract declares no dependency on sql.interactiveTransactions
+      // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
       db.asAnon().transaction(async () => 1),
     ).rejects.toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
-      meta: { capability: 'sql.interactiveTransactions', method: 'transaction' },
+      meta: { capability: 'conn.interactiveTransactions', method: 'transaction' },
     });
     await db.close();
   });

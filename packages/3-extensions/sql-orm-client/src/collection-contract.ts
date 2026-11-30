@@ -6,12 +6,13 @@ import type {
   CrossReference,
 } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { type CapabilityRequirement, missingCapability } from '@internal/sql-relational-core/ast';
 import { isExpression } from '@internal/sql-relational-core/expression';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { cachedFor } from './contract-cache';
 import { ormError } from './orm-errors';
@@ -58,7 +59,7 @@ export const POLYMORPHIC_DISCRIMINATOR_ALIAS = '__prisma_polymorphic_discriminat
 function modelsOf(contract: Contract<SqlStorage>, namespaceId: string): ModelsMap {
   const namespace = contract.domain.namespaces[namespaceId];
   if (namespace === undefined) {
-    throw new InternalError(`domain namespace "${namespaceId}" is not present on the contract`);
+    throw new InvariantError(`domain namespace "${namespaceId}" is not present on the contract`);
   }
   return blindCast<ModelsMap, 'domain namespace models are model entries for this SQL contract'>(
     namespace.models,
@@ -123,7 +124,7 @@ export function resolvePolymorphismInfo(
     const variantModelName = variantRef.model;
     const variantModel = modelOf(contract, variantRef.namespace, variantModelName);
     if (!variantModel) {
-      throw new InternalError(
+      throw new InvariantError(
         `Model "${modelName}" declares variant "${variantModelName}", but that model is missing from the contract`,
       );
     }
@@ -415,7 +416,7 @@ export function columnOfContractField(
   const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   const column = Object.hasOwn(fieldColumns, fieldName) ? fieldColumns[fieldName] : undefined;
   if (column === undefined) {
-    throw new InternalError(`Model "${modelName}" has no field "${fieldName}" the contract names`);
+    throw new InvariantError(`Model "${modelName}" has no field "${fieldName}" the contract names`);
   }
   return column;
 }
@@ -430,7 +431,7 @@ export function fieldOfColumn(
 ): string {
   const field = Object.hasOwn(columnFields, column) ? columnFields[column] : undefined;
   if (field === undefined) {
-    throw new InternalError(`Column "${column}" of model "${modelName}" is mapped by no field`);
+    throw new InvariantError(`Column "${column}" of model "${modelName}" is mapped by no field`);
   }
   return field;
 }
@@ -641,7 +642,7 @@ export function resolveIncludeRelation(
   }
   const { localFields, targetFields } = relation.on;
   if (localFields.length === 0 || localFields.length !== targetFields.length) {
-    throw new InternalError(
+    throw new InvariantError(
       `Relation '${relationName}' on model '${declaringModelName}' has incomplete join metadata: ${localFields.length} local field(s), ${targetFields.length} target field(s)`,
     );
   }
@@ -831,7 +832,7 @@ export function resolveModelTableName(
 ): string {
   const table = domainModelTableInNamespace(contract, namespaceId, modelName);
   if (table === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Model "${modelName}" has invalid or missing storage.table in namespace "${namespaceId}"`,
     );
   }
@@ -846,7 +847,7 @@ export function resolvePrimaryKeyColumns(
   const columns =
     resolveTableForContract(contract, namespaceId, tableName)?.table.primaryKey?.columns ?? [];
   if (columns.length === 0) {
-    throw new InternalError(
+    throw new InvariantError(
       `Table "${tableName}" in namespace "${namespaceId}" has no primary key to join its multi-table variants on`,
     );
   }
@@ -945,7 +946,7 @@ export function assertReturningCapability(contract: Contract<SqlStorage>, action
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, ['sql.returning']),
+    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.returning`]),
     {
       meta: { capability: 'returning', action },
     },
@@ -974,7 +975,7 @@ function requireCapability(
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${action}\``, [`sql.${capability}`]),
+    capabilityUnavailableMessage(`\`${action}\``, [`${DATABASE}.${capability}`]),
     { meta: { capability, action } },
   );
 }
@@ -995,16 +996,14 @@ export function assertDistinctOnCapability(
   contract: Contract<SqlStorage>,
   methodName: string,
 ): void {
-  // Checked against `postgres` specifically, not the generic hasContractCapability
-  // scan: a contract declaring distinctOn under any other group can't render it.
-  if (contract.capabilities['postgres']?.['distinctOn'] === true) {
+  if (hasContractCapability(contract, 'distinctOn')) {
     return;
   }
 
   throw ormError(
     'ORM.CAPABILITY_MISSING',
-    capabilityUnavailableMessage(`\`${methodName}()\``, ['postgres.distinctOn']),
-    { meta: { capability: 'postgres.distinctOn', method: methodName } },
+    capabilityUnavailableMessage(`\`${methodName}()\``, [`${DATABASE}.distinctOn`]),
+    { meta: { capability: `${DATABASE}.distinctOn`, method: methodName } },
   );
 }
 
@@ -1013,7 +1012,7 @@ export function assertLockCapability(
   requirement: CapabilityRequirement,
   methodName: string,
 ): void {
-  const capability = missingCapability(contract.capabilities, requirement);
+  const capability = missingCapability(contract.requiredCapabilities, requirement);
   if (capability === undefined) {
     return;
   }
@@ -1028,37 +1027,12 @@ export function assertLockCapability(
 }
 
 export function supportsDefaultInInsert(contract: Contract<SqlStorage>): boolean {
-  return contract.capabilities['sql']?.['defaultInInsert'] === true;
+  return hasContractCapability(contract, 'defaultInInsert');
 }
 
+/** Whether `contract` requires the database capability `capability`. */
 export function hasContractCapability(contract: Contract<SqlStorage>, capability: string): boolean {
-  const capabilities = contract.capabilities;
-  const value = capabilities[capability];
-
-  if (capabilityEnabled(value)) {
-    return true;
-  }
-
-  return Object.values(capabilities).some((targetCapabilities) => {
-    if (typeof targetCapabilities !== 'object' || targetCapabilities === null) {
-      return false;
-    }
-    return capabilityEnabled(targetCapabilities[capability]);
-  });
-}
-
-function capabilityEnabled(value: unknown): boolean {
-  if (value === true) {
-    return true;
-  }
-
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  return Object.values(
-    blindCast<Record<string, unknown>, 'capability object maps names to capability flags'>(value),
-  ).some((flag) => flag === true);
+  return contract.requiredCapabilities[DATABASE]?.[capability] === true;
 }
 
 export function isToOneCardinality(cardinality: RelationCardinalityTag | undefined): boolean {

@@ -5,7 +5,7 @@ import {
   type RowsHoldingValueMark,
   rowsHoldingValueMeta,
 } from '@internal/family-sql/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { quoteIdentifier } from '../../sql-utils';
 import { buildTargetDetails } from '../planner-target-details';
 import { jsonMatches, jsonRewrite, memberPath, rewrittenChildren, someChild } from './json-rewrite';
@@ -109,7 +109,7 @@ function cascadeStep(
     .map((column, index) => {
       const reference = cascade.references[index];
       if (reference === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Cascade of table "${cascade.table}" has no reference for column "${column}"`,
         );
       }
@@ -166,7 +166,7 @@ function pathParts(path: JsonPath): {
   readonly last: JsonPathStep;
 } {
   const last = path.steps.at(-1);
-  if (last === undefined) throw new InternalError('A stored value path ends at a selector');
+  if (last === undefined) throw new InvariantError('A stored value path ends at a selector');
   return { reach: path.steps.slice(0, -1), last };
 }
 
@@ -254,7 +254,7 @@ export function holdingStoredValue(
   const column = quoteIdentifier(columnName);
   if (path === undefined) return { condition: `${column} = ?1`, params: [storedValue] };
   const parsed = parseJsonPath(path);
-  if (!parsed.ok) throw new InternalError(`A stored value path is a JSON path: ${parsed.failure}`);
+  if (!parsed.ok) throw new InvariantError(`A stored value path is a JSON path: ${parsed.failure}`);
   return { condition: holdsAtPath(column, parsed.value, storedValue, '?1'), params: [storedValue] };
 }
 

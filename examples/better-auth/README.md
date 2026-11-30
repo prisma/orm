@@ -32,7 +32,7 @@ The application code names only published packages. `package.json` and `tsconfig
 
 - Replace each `workspace:` version (`@prisma/orm-postgres`, `@prisma/orm-better-auth`) with one published version, the same for both.
 - Replace each `catalog:` version with a version from the registry.
-- Replace `@repo/prisma-bin`, which provides the `prisma` command here, with the `prisma` package. Keep `@prisma/cli-engine`, at the version `prisma` names. These two are what `prisma orm init` installs.
+- Replace `@repo/prisma-bin`, which provides the `prisma` command here, with the `prisma` package, which is what `prisma orm init` installs. Remove `@prisma/cli-engine`, which `prisma` brings, and import `definePrismaConfig` in `prisma.config.ts` from `prisma/config` instead.
 - Replace `"extends": ["@repo/tsconfig/base"]` in `tsconfig.json` with your own compiler options, for example the ones `create-next-app` writes, and remove the `@repo/tsconfig` dependency.
 - Remove `@repo/test-utils`, `@prisma/dev`, `vitest`, `pathe`, `test/` and `vitest.config.ts`, which only the smoke test uses.
 - Remove `biome.jsonc`, the `lint` script and `turbo.json`, which belong to this repository's tooling.

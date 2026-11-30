@@ -2,7 +2,7 @@ import type { ColumnDefaultLiteralInputValue, JsonValue } from '@internal/contra
 import type { Codec, CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { codecForRef, readContractValue } from '@internal/framework-components/codec';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import type { CodecRef } from './codec-types';
 
@@ -45,7 +45,7 @@ async function encodeDate(
   try {
     decoded = codec.fromDataTypeValue(codec.toDataTypeValue(value));
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     throw refused(error);
   }
   return { kind: 'wire', wire: await codec.toWire(decoded, {}) };
@@ -81,7 +81,7 @@ async function encodeWithCodec(
   try {
     decoded = readContractValue(codec, value, codecRef.typeParams);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     if (value === null) return { kind: 'sql-null' };
     throw refused(error);
   }

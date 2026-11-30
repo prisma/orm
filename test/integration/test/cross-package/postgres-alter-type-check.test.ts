@@ -1,5 +1,4 @@
 import postgresAdapterControl from '@internal/adapter-postgres/control';
-import paradedbControl from '@internal/extension-paradedb/control';
 import pgvectorControl from '@internal/extension-pgvector/control';
 import postgisControl from '@internal/extension-postgis/control';
 import {
@@ -14,13 +13,7 @@ import { alterTypeCheck, stackDataTypes } from '@internal/target-postgres/planne
 import { type as arktype } from 'arktype';
 import { describe, expect, it } from 'vitest';
 
-const components = [
-  postgresTargetControl,
-  postgresAdapterControl,
-  pgvectorControl,
-  postgisControl,
-  paradedbControl,
-];
+const components = [postgresTargetControl, postgresAdapterControl, pgvectorControl, postgisControl];
 const dataTypes = stackDataTypes(components);
 const PLACEHOLDER = /\{([A-Za-z][A-Za-z0-9]*)\}/g;
 

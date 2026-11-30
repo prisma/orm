@@ -15,7 +15,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { writeRef } from '@internal/migration-tools/refs';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
@@ -28,6 +28,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { configOfAppMarker } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
@@ -54,7 +55,9 @@ const SNAPSHOT_CONTRACT_DTS = '/* rendered */ export type Contract = { rendered:
 /** The command tree mounted over a control-client double instead of the real client. */
 const clientDouble = {
   connect: mocks.connect,
+  bringPrismaSpaceUpToDate: async () => undefined,
   readAllMarkers: mocks.readAllMarkers,
+  readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
   migrate: mocks.migrate,
   renderContractDts: mocks.renderContractDts,
   close: mocks.close,
@@ -565,7 +568,7 @@ describe('migrate', () => {
     it('lets an internal error during the ref write reach the top level', async () => {
       const cwd = await buildProject();
       await storeSnapshot(cwd, C2);
-      const failingWriter = () => Promise.reject(new InternalError('broken invariant'));
+      const failingWriter = () => Promise.reject(new InvariantError('broken invariant'));
 
       const run = await createOrmTestCli({
         commands: {
@@ -700,6 +703,30 @@ describe('migrate', () => {
       expect(run.presented?.data).toMatchObject({ advancedRef: { name: 'staging', hash: C2 } });
       expect(existsSync(join(refsDirOf(cwd), 'staging.json'))).toBe(true);
       expect(existsSync(join(refsDirOf(cwd), 'db.json'))).toBe(false);
+    });
+
+    it.each([
+      [['--advance-ref', 'staging'], 'staging'],
+      [[], 'db'],
+      [['--no-advance-ref'], undefined],
+      [['--db', 'postgres://other/db'], undefined],
+    ] as const)(
+      'with %j, tells the client the run advances %s, which the advice after a failure says',
+      async (flags, refToAdvance) => {
+        const cwd = await buildProject();
+
+        await harness(ormConfig(cwd)).run(['db', 'migrate', ...flags, '--json'], { cwd });
+
+        expect(mocks.migrate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
+      },
+    );
+
+    it('tells the client the run advances no ref when the CI variable is set', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd, env: { CI: 'true' } });
+
+      expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('refToAdvance');
     });
 
     it('advances the named ref when the CI variable is set', async () => {
@@ -957,6 +984,7 @@ describe('migrate', () => {
           runnerFailureFacts(runnerFailure, []),
           onDisk({ directory: join(cwd, 'migrations', 'app', '20261015T1200_initial'), from: C1 }),
           invocation,
+          true,
         ),
       ),
     );
@@ -990,7 +1018,14 @@ describe('migrate', () => {
     });
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.migrate).toHaveBeenCalledWith(
-      expect.objectContaining({ invocation: { ...invocation, rerunArgs: [] } }),
+      expect.objectContaining({
+        invocation: {
+          ...invocation,
+          configLacksConnection: false,
+          rerunArgs: [],
+          refToAdvance: 'db',
+        },
+      }),
     );
   });
 

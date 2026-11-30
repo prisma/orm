@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "roots": {
     "CreatedAt": {
       "model": "CreatedAt",
@@ -244,10 +244,10 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "bd7143b1b9f46eaad50f28d21f2f3f55c7105764bd181360fc1a1894b0812187"
+    "storageHash": "3611e8076a91d9688e04997ec863d7abd1f4020173b144bd93788819c8b3b736"
   },
   "execution": {
-    "executionHash": "3f77d8c13f1798e28c41f913f667945526e4392e73a7e5ec73d0424c49b1da0d",
+    "executionHash": "ca44a89ae1b8e30b32585ae8e4925c1e7112af32f815079d25ed8956b82033af",
     "mutations": {
       "defaults": [
         {
@@ -305,7 +305,7 @@
       ]
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
   "meta": {},
   "_generated": {

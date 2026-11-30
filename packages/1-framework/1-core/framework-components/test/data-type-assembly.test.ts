@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type Type, type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import type { CreateControlStackInput } from '../src/control/control-stack';
@@ -268,7 +268,7 @@ describe('enforceHelperCodecInvariants on type constructors', () => {
     enforceHelperCodecInvariants({ lookup: demoLookup, helpers, codecDescriptorFor });
 
   it('refuses a type constructor naming a codec nobody registered, naming the contributor and the id', () => {
-    expect(check([constructorNamed('Gone', 'demo/gone@1')])).toThrow(InternalError);
+    expect(check([constructorNamed('Gone', 'demo/gone@1')])).toThrow(InvariantError);
     expect(check([constructorNamed('Gone', 'demo/gone@1')])).toThrow(
       /x-pack.*demo\/gone@1|demo\/gone@1.*x-pack/s,
     );

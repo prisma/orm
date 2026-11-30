@@ -165,11 +165,11 @@ type ComparedSections = 'target' | 'targetFamily' | 'domain' | 'storage' | 'root
 
 type ExcludedSections = {
   readonly profileHash: 'A hash the build computes at run time; the emitter writes it as a literal.';
-  readonly capabilities: 'Mongo declares no capabilities; the built type gives Record<string, never>, the emitted one the empty literal. No type reads them.';
+  readonly requiredCapabilities: 'Mongo declares no capabilities; the built type gives Record<string, never>, the emitted one the empty literal. No type reads them.';
   readonly extensions: 'The built contract holds each extension pack, the emitted one its serialized metadata. No type reads them.';
   readonly meta: 'The built type gives Record<string, never>, the emitted one the empty literal. No type reads it.';
   readonly defaultControlPolicy: 'Optional on the built type and absent from this fixture, so the emitted contract has none.';
-  readonly '__@internal/mongo-core/typeMaps@__': 'The type maps, compared above.';
+  readonly __prismaMongoTypeMaps__: 'The type maps, compared above.';
   readonly valueObjects: 'The emitted contract also lists the value objects at the top level, which no type reads; the field types read those of the namespace, compared below.';
 };
 

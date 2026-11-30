@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "brand": {
       "model": "Brand",
@@ -286,26 +286,6 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "categoryBrand_categoryId_idx_15c304f2"
-                  },
-                  "onDelete": "cascade",
-                  "source": {
-                    "columns": [
-                      "categoryId"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "categoryBrand"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "category"
-                  }
-                },
-                {
-                  "index": {
                     "name": "categoryBrand_brandId_idx_02e95397"
                   },
                   "onDelete": "cascade",
@@ -322,6 +302,26 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "brand"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "categoryBrand_categoryId_idx_15c304f2"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "categoryId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "categoryBrand"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "category"
                   }
                 }
               ],
@@ -357,23 +357,23 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "51e15ea1efab02db584700acb8798c0e9a8cdb78407bb5343fc7f98c4297660f"
+    "storageHash": "c8deffeb11a05c7dad0e8c5b93690186ce7fcc1df4d31f409fbe2c4d18e7af46"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
     },
-    "sql": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
+      "distinctOn": true,
+      "forKeyShare": true,
+      "forNoKeyUpdate": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,
       "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "lateral": true,

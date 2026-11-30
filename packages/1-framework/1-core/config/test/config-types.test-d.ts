@@ -51,6 +51,7 @@ const postgresTargetDescriptor: ControlTargetDescriptor<'sql', 'postgres'> = {
   contractSerializer: {
     deserializeContract: (json) => json as never,
     serializeContract: (contract) => contract as never,
+    normalizeStorage: (storage) => storage,
   },
   create: () => ({
     familyId: 'sql',
@@ -125,9 +126,13 @@ test('accepts contract source providers with declared inputs', () => {
   };
 
   const result = defineConfig(config);
-  expectTypeOf(result.contract!.source.format).toEqualTypeOf<ContractSourceFormat>();
+  expectTypeOf(result.contract!.source.format).toEqualTypeOf<'psl' | 'typescript'>();
   expectTypeOf(result.contract!.source.inputs).toEqualTypeOf<readonly string[] | undefined>();
   expectTypeOf(result.contract!.source.load).toEqualTypeOf<ContractSourceProvider['load']>();
+});
+
+test('a later release may add a contract source format, so a switch over one needs a default branch', () => {
+  expectTypeOf<ContractSourceFormat>().toEqualTypeOf<'psl' | 'typescript' | (string & {})>();
 });
 
 test('source diagnostics require a filename but not a span', () => {
@@ -150,7 +155,6 @@ test('a contract source is PSL or TypeScript, and nothing else', () => {
   expectTypeOf<ContractSourceProvider>().toEqualTypeOf<
     PslContractSourceProvider | TypeScriptContractSourceProvider
   >();
-  expectTypeOf<ContractSourceFormat>().toEqualTypeOf<'psl' | 'typescript'>();
   expectTypeOf<PslContractSourceProvider['format']>().toEqualTypeOf<'psl'>();
   expectTypeOf<TypeScriptContractSourceProvider['format']>().toEqualTypeOf<'typescript'>();
   // @ts-expect-error every contract source states its format
@@ -184,6 +188,7 @@ test('rejects mismatched target in target descriptor', () => {
     contractSerializer: {
       deserializeContract: (json) => json as never,
       serializeContract: (contract) => contract as never,
+      normalizeStorage: (storage) => storage,
     },
     create: () => ({
       familyId: 'sql',

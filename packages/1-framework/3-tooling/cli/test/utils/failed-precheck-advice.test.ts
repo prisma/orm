@@ -48,6 +48,25 @@ describe('the advice for a check that fails before an operation runs', () => {
     ]);
   });
 
+  it('on db migrate without a marker whose change policy refuses db sign, offers no db sign and says whom to tell', () => {
+    const error = migrateError(
+      {
+        ...runnerFailed,
+        failedPrecheck: failedPrecheck('ensure index "Item_state_idx" does not exist', false),
+      },
+      PROJECT,
+      false,
+    );
+
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          "The database has no migration marker, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
+      },
+    ]);
+  });
+
   it('on db migrate with a marker, says the database drifted from its migration history and points to db verify', () => {
     const error = migrateError(
       {

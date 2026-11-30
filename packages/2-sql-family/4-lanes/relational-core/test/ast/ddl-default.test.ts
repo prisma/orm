@@ -4,7 +4,7 @@ import {
   dataType,
   readJsonString,
 } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { encodeListLiteralDefault, encodeLiteralDefault } from '../../src/ast/ddl-default';
 import { defineTestCodec } from './test-codec';
@@ -63,7 +63,7 @@ const brokenDescriptor = {
     ...document,
     id: 'test/broken@1',
     fromDataTypeValue: () => {
-      throw new InternalError('a codec broke an invariant');
+      throw new InvariantError('a codec broke an invariant');
     },
   }),
 } as unknown as AnyCodecDescriptor;
@@ -150,8 +150,8 @@ describe('encodeLiteralDefault', () => {
   it('passes a codec internal error through, for a value and for null, instead of blaming the default', async () => {
     const encode = (value: JsonValue) =>
       encodeLiteralDefault(lookup, { codecId: 'test/broken@1' }, value, where);
-    await expect(encode('x')).rejects.toThrow(InternalError);
-    await expect(encode(null)).rejects.toThrow(InternalError);
+    await expect(encode('x')).rejects.toThrow(InvariantError);
+    await expect(encode(null)).rejects.toThrow(InvariantError);
   });
 });
 
@@ -210,6 +210,6 @@ describe('encodeListLiteralDefault', () => {
   it('passes a codec internal error through instead of blaming the default', async () => {
     await expect(
       encodeListLiteralDefault(lookup, { codecId: 'test/broken@1', many: true }, ['x'], where),
-    ).rejects.toThrow(InternalError);
+    ).rejects.toThrow(InvariantError);
   });
 });

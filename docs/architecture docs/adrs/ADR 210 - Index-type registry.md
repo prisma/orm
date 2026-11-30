@@ -1,6 +1,6 @@
 # ADR 210 — Index-type registry
 
-> **Decision (in one sentence):** Index types live in a per-contract registry assembled from the contract's target and extension packs; each entry names a `type` literal, an `arktype` validator for its `options` and the access method an index of the type is created with (by default the literal itself); the type and validator are what the authoring DSL narrows against, what the lowering validates against, and what the framework-owned Postgres renderer reads from when emitting `CREATE INDEX … USING <method> WITH (…)` (for a type whose access method is not its literal, such as Postgres's `fullText`, through the target's contract-to-schema conversion).
+> **Decision (in one sentence):** Index types live in a per-contract registry assembled from the contract's target and extension packs; each entry names a `type` literal, a validator for its `options` (a Standard Schema, such as an `arktype` type) and the access method an index of the type is created with (by default the literal itself); the type and validator are what the authoring DSL narrows against, what the lowering validates against, and what the framework-owned Postgres renderer reads from when emitting `CREATE INDEX … USING <method> WITH (…)` (for a type whose access method is not its literal, such as Postgres's `fullText`, through the target's contract-to-schema conversion).
 
 ## A grounding example
 
@@ -11,8 +11,9 @@ Each index method takes its own set of *storage parameters* — passed as `WITH 
 A pack contributes an index type by declaring it once, alongside an `arktype` validator describing its `options`:
 
 ```ts
-// packages/3-extensions/paradedb/src/types/index-types.ts
-import { defineIndexTypes } from '@internal/sql-contract/index-types';
+// The ParadeDB extension, maintained in its own repository (prisma/orm-extension-paradedb).
+// In this repository, the test-only pack in test/integration/test/pack-fixture/ registers an index type the same way.
+import { defineIndexTypes } from '@prisma/orm-family-sql/contract/index-types';
 import { type } from 'arktype';
 
 export const paradedbIndexTypes = defineIndexTypes().add('bm25', {
@@ -83,7 +84,7 @@ An entry names a `type` literal and carries a validator describing the entry's `
 ```ts
 type IndexTypeEntry<TOptions> = {
   readonly type: string;
-  readonly options: arktype.Type<TOptions>;
+  readonly options: StandardSchemaV1<TOptions, unknown>;
   readonly accessMethod?: string;
   readonly columnTraits?: readonly string[];
 };
@@ -129,7 +130,7 @@ No `declare module` augmentation is used. A global module augmentation would mea
 The validation seam is the lowering function that turns a `ContractDefinition` (the in-memory IR produced by either authoring chain) into a final `Contract<SqlStorage>`. Both authoring surfaces converge on this seam:
 
 - **TS chain**: `defineContract({…})` → `buildContractFromDsl` → `buildSqlContractFromDefinition`.
-- **PSL chain**: `interpretPslDocumentToSqlContract` constructs a `ContractDefinition` from the PSL AST and calls the same lowering.
+- **PSL chain**: `interpretPslDocumentToSqlContract` constructs a `ContractDefinition` from the PSL AST and calls the same lowering. Its pack list is the config's extensions: a SQL target's `defineConfig` hands them to the Prisma schema source as `composedExtensionPackRefs`. A `prismaContract(…)` built by hand and given to the config ready-made must be given them the same way, or it sees only each extension's id and none of its index types.
 
 At the seam, the lowering builds the per-contract registry from the definition's pack list, walks every index in the storage IR, and rejects:
 
@@ -138,6 +139,8 @@ At the seam, the lowering builds the per-contract registry from the definition's
 - `options` set without `type`.
 
 Errors fire at authoring time — at the line that wrote the offending model — not when a downstream consumer loads the emitted `contract.json`.
+
+The lowering asks the validator through the Standard Schema interface (`validator['~standard'].validate(options)`), never by testing the result's class. An extension can be installed with its own copy of arktype, and an error from another copy is not an instance of this copy's `type.errors`, so a class test would let invalid options through. That is also why the registry types the validator as `StandardSchemaV1<TOptions, unknown>` rather than as an arktype `Type`: a `Type` from another version of arktype is not assignable to this version's, and the input type is inferred apart from the output, so a validator that transforms what PSL wrote (a morph, a default, a pipe) still registers. A validator must answer synchronously; one that returns a promise is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`.
 
 ### Index-type validation is authoring-time, not JSON-loading-time
 

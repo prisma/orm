@@ -198,6 +198,7 @@ export async function setupTestDatabase<TClient extends TestSqlClient>(
   bootstrapMarkerTables: (client: TClient) => Promise<void>,
 ): Promise<void> {
   await client.query('drop schema if exists prisma_contract cascade');
+  await client.query('drop schema if exists prisma cascade');
   await client.query('create schema if not exists public');
 
   await setupFn(client);
@@ -211,8 +212,6 @@ export interface SeedMarkerInput {
   readonly space?: string;
   readonly storageHash: string;
   readonly profileHash: string;
-  readonly contractJson?: unknown;
-  readonly canonicalVersion?: number;
   readonly invariants?: readonly string[];
 }
 
@@ -224,17 +223,9 @@ export interface SeedMarkerInput {
  */
 export async function seedTestMarker(client: TestSqlClient, input: SeedMarkerInput): Promise<void> {
   await client.query(
-    `insert into prisma_contract.marker
-       (space, core_hash, profile_hash, contract_json, canonical_version, invariants, updated_at)
-     values ($1, $2, $3, $4::jsonb, $5, $6::text[], now())`,
-    [
-      input.space ?? APP_SPACE_ID,
-      input.storageHash,
-      input.profileHash,
-      input.contractJson === undefined ? null : JSON.stringify(input.contractJson),
-      input.canonicalVersion ?? null,
-      input.invariants ?? [],
-    ],
+    `insert into prisma.signatures (space, core_hash, profile_hash, invariants)
+     values ($1, $2, $3, $4::text[])`,
+    [input.space ?? APP_SPACE_ID, input.storageHash, input.profileHash, input.invariants ?? []],
   );
 }
 
@@ -249,8 +240,6 @@ export async function writeTestContractMarker(
   await seedTestMarker(client, {
     storageHash: contract.storage.storageHash,
     profileHash: contract.profileHash,
-    contractJson: contract,
-    canonicalVersion: 1,
   });
 }
 
@@ -556,7 +545,7 @@ export function createTestContract(
         }),
     domain: rest['domain'] ?? applicationDomainOf({ models: rest['models'] ?? {} }),
     roots: rest['roots'] ?? {},
-    capabilities: rest['capabilities'] ?? {},
+    requiredCapabilities: rest['requiredCapabilities'] ?? {},
     extensions: rest['extensions'] ?? {},
     meta: rest['meta'] ?? {},
     ...(execution ? { execution } : {}),

@@ -362,7 +362,8 @@ export type PackageLoadProblem =
       readonly computed: string;
     }
   | { readonly kind: 'providedInvariantsMismatch'; readonly dirName: string }
-  | { readonly kind: 'packageUnloadable'; readonly dirName: string; readonly detail: string };
+  | { readonly kind: 'packageUnloadable'; readonly dirName: string; readonly detail: string }
+  | { readonly kind: '%future added value'; readonly dirName: string };
 
 /**
  * Result returned by {@link readMigrationsDir}.

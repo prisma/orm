@@ -9,10 +9,10 @@ import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -97,7 +97,7 @@ model Document {
         process.chdir(testDir);
 
         const pslResult = await prismaContract('./schema.prisma', {
-          capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+          requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
           target: postgresPackRef,
           createNamespace: postgresCreateNamespace,
         }).source.load({
@@ -120,7 +120,7 @@ model Document {
           enrichContract(pslResult.value, frameworkComponents),
           stack,
           sqlEmission,
-          sqlContractCanonicalizationHooks,
+          { normalizeStorage: normalizeSqlStorage },
         );
         const emittedContract = JSON.parse(emitted.contractJson) as Record<string, unknown>;
         const columns = (

@@ -80,8 +80,8 @@ describe('the Prisma 7 config text', () => {
     ).toBe(
       [
         "import 'dotenv/config';",
-        "import { definePrismaConfig } from '@prisma/cli-engine';",
         "import { defineConfig as ormConfig, prisma7Schema } from '@prisma/orm-postgres/config';",
+        "import { definePrismaConfig } from 'prisma/config';",
         '',
         'export default definePrismaConfig({',
         '  orm: ormConfig({',

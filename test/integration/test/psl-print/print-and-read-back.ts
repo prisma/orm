@@ -15,11 +15,11 @@ import {
 } from '@internal/framework-components/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
 import { printPsl } from '@internal/psl-printer';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@internal/target-postgres/codec-ids';
@@ -105,7 +105,7 @@ export async function readPsl(
     const path = join(directory, 'contract.prisma');
     writeFileSync(path, text);
     const result = await prismaContract(path, {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
@@ -134,14 +134,18 @@ export function printAndReadBack(
   return readPsl(text, { ...options, sourceSettings });
 }
 
-/** The contract in the canonical form `contract emit` writes, without `capabilities`, which the composed stack reports rather than the source. */
+/** The contract in the canonical form `contract emit` writes, without `capabilities`, which the composed stack reports rather than the source, and without `profileHash`, which is the hash of `capabilities`. */
 export function serializedWithoutCapabilities(contract: Contract<SqlStorage>): unknown {
   const serializer = new PostgresContractSerializer();
-  const { capabilities: _, ...authored } = JSON.parse(
+  const {
+    requiredCapabilities: _capabilities,
+    profileHash: _profileHash,
+    ...authored
+  } = JSON.parse(
     JSON.stringify(
       canonicalizeContractToObject(contract, {
         serializeContract: () => serializer.serializeContract(contract),
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       }),
     ),
   );

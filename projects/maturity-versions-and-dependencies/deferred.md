@@ -40,10 +40,6 @@ Proposed as a project of its own. See [plan.md](plan.md), "Proposed split".
 
 `pkg.pr.new` publishes a preview of each package for a pull request. It rewrites ordinary dependencies to the preview's own addresses and leaves peer dependencies alone. A preview of `@prisma/orm-postgres` therefore installs the released platform packages unless the user installs their previews too. Documented in `docs/oss/versioning.md`. It stops mattering for most cases when the packages name each other with ranges (slice 2).
 
-## For slice 3, when release `8.0` is cut as `8.0.1`
-
-- The ParadeDB extension keeps its published version until it gets a fix, but its manifest's ranges on our packages follow each release. So between fixes its source manifest is ahead of what is published. Harmless; say so in the release procedure.
-
 ## A project that already lists its facade with a caret
 
 When a project already lists a GA facade, `init` leaves that line and writes each platform package at the tilde range the facade declares. If the user's line is a caret, the lines are then not written the same way, and an update moves the facade and not the others; the package manager reports the mismatch. `init` does not rewrite a line the user wrote. The docs say to write all the lines the same way.
@@ -56,4 +52,4 @@ When a project already lists a GA facade, `init` leaves that line and writes eac
 
 `@internal/extension-author-tools` holds one tool, `prisma-8-check-pins`, which checks that an extension lists its Prisma peer dependencies at exact versions. The package is private, so no extension outside this repository can install it, and nothing inside this repository runs it. It also checks `@internal/*` names, which no extension lists any more, and exact versions, which ranges replace from release 8.0. Its README used to tell extension authors to install it; it now says the package is private.
 
-This now belongs to the compatibility stream's project that reduces what GA packages export, which has the package on its list with the recommendation to remove it: from release 8.0 the package manager reports a range that does not fit at install, and a check for extension authors, if one is wanted later, belongs in the `prisma` tool. Nothing more is done with the package in this project.
+This now belongs to the compatibility stream's project that reduces what GA packages export, which has the package on its list with the recommendation to remove it: from release 8.0 the package manager reports a range that does not fit at install, and a check for extension authors, if one is wanted later, belongs in the `prisma` tool. Nothing more is done with the package in this project. The project that reduces what GA packages export deleted it in its platform packages step.

@@ -37,20 +37,27 @@ import {
   databaseCapabilitiesNotProvidedText,
   failedPostcheckWhy,
   failedPrecheckWhy,
+  isPrismaSpace,
   schemaCheckWhy,
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
-import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok, okVoid } from '@internal/utils/result';
 import { postgresDatabaseCapabilitiesNotProvided } from '../database-capabilities-not-provided';
 import { postgresError } from '../errors';
+import {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_MISSING_WHY,
+  type PrismaTableName,
+  prismaTablesMissingSummary,
+  qualifiedPrismaTable,
+} from '../prisma-tables';
 import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from '../server-version';
 import { readPostgresServerVersionNumber } from '../server-version-number';
 import { CONTROL_PLANE_LC_MONETARY, quoteIdentifier } from '../sql-utils';
@@ -58,20 +65,49 @@ import {
   DEPENDENT_OBJECTS_STILL_EXIST,
   dependentsOf,
   dependentsSummary,
+  TABLE_DEPENDENTS_SQL,
+  tableDependentsOf,
 } from './dependent-objects';
 import { MARKER_LOCK_KEY, MARKER_LOCK_SQL } from './marker-lock';
 import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
+import { RESERVED_SCHEMA_WHY, reservedSchemaSummary, reservedSchemaUses } from './reserved-schemas';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
   SCHEMA_OBJECTS_SQL,
   schemaBlockingObjects,
   schemaContentsOf,
+  schemaHoldsOnlyOf,
   schemaObjectsSummary,
+  UNEXPECTED_SCHEMA_OBJECTS_SQL,
+  unexpectedObjectsSummary,
+  unexpectedSchemaObjectsParams,
 } from './schema-contents';
 import { postgresMarkedRemoval, postgresStoredValueCallClasses } from './stored-value-calls';
+import {
+  tableHoldsOnlyColumnsOf,
+  UNEXPECTED_COLUMNS_SQL,
+  type UnexpectedColumn,
+  unexpectedColumnsParams,
+  unexpectedColumnsSummary,
+} from './table-columns';
+
+/** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a schema reserved for Prisma's own tables; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */
+function ensureNoSpaceDeclaresReservedSchema(
+  perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
+): void {
+  for (const spaceOptions of perSpaceOptions) {
+    const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
+    const [use] = reservedSchemaUses(space, spaceOptions.destinationContract.storage);
+    if (use === undefined) continue;
+    throw postgresError('MIGRATION.CONTRACT_SPACE_VIOLATION', reservedSchemaSummary(use), {
+      why: RESERVED_SCHEMA_WHY,
+      meta: { space, namespaceId: use.namespaceId, schema: use.schema },
+    });
+  }
+}
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -205,8 +241,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     await this.readMoneyLiteralsInCents(driver);
     await this.acquireLock(driver);
-    const ensureResult = await this.ensureControlTables(driver, options.destinationContract);
-    if (!ensureResult.ok) return ensureResult;
+    if (!isPrismaSpace(space)) {
+      const tablesCheck = await this.ensurePrismaTablesExist(driver);
+      if (!tablesCheck.ok) return tablesCheck;
+    }
     const existingMarker = await this.family.readMarker({ driver, space });
 
     const markerCheck = this.ensureMarkerCompatibility(existingMarker, options.plan);
@@ -254,16 +292,17 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const isSelfEdgeNoOp =
       isSelfEdge && applyValue.operationsExecuted === 0 && incomingIsSubsetOfExisting;
 
-    if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
+    const onlyPolicies =
+      applyValue.operationsExecuted === 0 && markerAtDestination && incomingIsSubsetOfExisting
+        ? options.databasePolicies
+        : undefined;
+    if (onlyPolicies !== undefined) {
+      await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
+    } else if (!isSelfEdgeNoOp) {
       const markerResult = await this.upsertMarker(driver, options, existingMarker, space);
       if (!markerResult.ok) return markerResult;
     }
-    const recordsPoliciesOnly =
-      options.databasePolicies !== undefined &&
-      applyValue.operationsExecuted === 0 &&
-      markerAtDestination &&
-      incomingIsSubsetOfExisting;
-    if (!isSelfEdgeNoOp && !recordsPoliciesOnly) {
+    if (!isSelfEdgeNoOp && onlyPolicies === undefined) {
       await this.recordLedgerEntries(
         driver,
         options,
@@ -326,6 +365,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>>,
     expectedDatabasePolicies: DatabasePolicies | undefined,
   ): Promise<MigrationRunnerResult> {
+    ensureNoSpaceDeclaresReservedSchema(perSpaceOptions);
     const capabilitiesCheck = await this.ensureDatabaseProvidesCapabilities(
       driver,
       perSpaceOptions,
@@ -431,21 +471,23 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     return ok({ operationsExecuted, executedOperations });
   }
 
-  private async ensureControlTables(
+  /**
+   * The target's `_prisma` contract space creates the tables the runner writes. Without them a space's operations would run and its signature write would then fail, and on a database a release candidate set up, whose tables are in the schema `prisma_contract`, the runner would read no row and plan from an empty database.
+   */
+  private async ensurePrismaTablesExist(
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
-    contract: Contract<SqlStorage>,
   ): Promise<Result<void, SqlMigrationRunnerFailure>> {
-    const lowererContext = { contract };
-    const bootstrapQueries = this.family.bootstrapControlTableQueries();
-    const [schemaQuery, ...tableQueries] = bootstrapQueries;
-    if (schemaQuery === undefined) {
-      throw new InternalError('Postgres control-table bootstrap must include CREATE SCHEMA');
-    }
-    await this.executeStatement(driver, await this.family.lowerAst(schemaQuery, lowererContext));
-    for (const query of tableQueries) {
-      await this.executeStatement(driver, await this.family.lowerAst(query, lowererContext));
-    }
-    return okVoid();
+    const tables = Object.values(PRISMA_TABLE_NAMES);
+    const found = await driver.query<{ readonly table: PrismaTableName }>(
+      'SELECT "table" FROM unnest($1::text[], $2::text[]) AS t("table", "qualified") WHERE to_regclass("qualified") IS NULL',
+      [tables, tables.map((table) => qualifiedPrismaTable(table))],
+    );
+    const missing = found.rows.map((row) => row.table);
+    if (missing.length === 0) return okVoid();
+    return runnerFailure('MIGRATION.PRISMA_TABLES_MISSING', prismaTablesMissingSummary(missing), {
+      why: PRISMA_TABLES_MISSING_WHY,
+      meta: { markerLocation: this.family.markerLocation },
+    });
   }
 
   private async runExpectationSteps(
@@ -473,6 +515,72 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
             meta: {
               failedCheck: { operationId: operation.id, phase, description: step.description },
               blockingObjects,
+            },
+          });
+        }
+        const holdsOnly = schemaHoldsOnlyOf(step);
+        const unexpectedObjects =
+          holdsOnly === undefined
+            ? []
+            : (
+                await driver.query<BlockingObject>(
+                  UNEXPECTED_SCHEMA_OBJECTS_SQL,
+                  unexpectedSchemaObjectsParams(holdsOnly),
+                )
+              ).rows;
+        if (holdsOnly !== undefined && unexpectedObjects.length > 0) {
+          return runnerFailure(
+            code,
+            unexpectedObjectsSummary(holdsOnly.schema, unexpectedObjects),
+            {
+              why: failed,
+              meta: {
+                failedCheck: { operationId: operation.id, phase, description: step.description },
+                blockingObjects: unexpectedObjects,
+              },
+            },
+          );
+        }
+        const dependedOn = tableDependentsOf(step);
+        const dependents =
+          dependedOn === undefined
+            ? []
+            : (
+                await driver.query<BlockingObject>(TABLE_DEPENDENTS_SQL, [
+                  dependedOn.schema,
+                  dependedOn.table,
+                ])
+              ).rows;
+        if (dependedOn !== undefined && dependents.length > 0) {
+          const details = {
+            schema: dependedOn.schema,
+            objectType: 'table',
+            name: dependedOn.table,
+          } as const;
+          return runnerFailure(code, dependentsSummary(details, operation.label, dependents), {
+            why: failed,
+            meta: {
+              failedCheck: { operationId: operation.id, phase, description: step.description },
+              blockingObjects: dependents,
+            },
+          });
+        }
+        const columnsOnly = tableHoldsOnlyColumnsOf(step);
+        const unexpectedColumns =
+          columnsOnly === undefined
+            ? []
+            : (
+                await driver.query<UnexpectedColumn>(
+                  UNEXPECTED_COLUMNS_SQL,
+                  unexpectedColumnsParams(columnsOnly),
+                )
+              ).rows;
+        if (columnsOnly !== undefined && unexpectedColumns.length > 0) {
+          return runnerFailure(code, unexpectedColumnsSummary(columnsOnly, unexpectedColumns), {
+            why: failed,
+            meta: {
+              failedCheck: { operationId: operation.id, phase, description: step.description },
+              blockingObjects: unexpectedColumns.map(({ kind, name }) => ({ kind, name })),
             },
           });
         }
@@ -532,7 +640,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const schemaOf = (marked: SqlMigrationPlanOperation<PostgresPlanTargetDetails>) => {
       const schema = marked.target.details?.schema;
       if (schema === undefined) {
-        throw new InternalError('A stored value removal names the schema of its table');
+        throw new InvariantError('A stored value removal names the schema of its table');
       }
       return schema;
     };
@@ -793,7 +901,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const serverVersionNumber = await readPostgresServerVersionNumber(driver);
     for (const spaceOptions of perSpaceOptions) {
       const notProvided = postgresDatabaseCapabilitiesNotProvided({
-        capabilities: spaceOptions.destinationContract.capabilities,
+        capabilities: spaceOptions.destinationContract.requiredCapabilities,
         table: this.capabilitiesByVersion,
         serverVersionNumber,
       });
@@ -950,7 +1058,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     const edges = options.migrationEdges;
     const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
     if (totalEdgeOps !== planOpsLength) {
-      throw new InternalError(
+      throw new InvariantError(
         `Ledger write: plan.operations length (${planOpsLength}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
       );
     }
@@ -1006,12 +1114,5 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
   ): Promise<void> {
     await driver.query('ROLLBACK');
-  }
-
-  private async executeStatement(
-    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
-    statement: SqlExecuteRequest,
-  ): Promise<void> {
-    await driver.query(statement.sql, statement.params);
   }
 }
