@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { publicShells } from '../../../packages/0-shared/publish-surface/src/shells.ts';
+import { isChangeRecord } from './documents.mjs';
 
 const root = process.cwd();
 const publicDir = 'packages/9-public/@prisma';
@@ -103,10 +104,6 @@ const isGenerated = (file) =>
   /(^|\/)(contract|end-contract|start-contract)\.d\.ts$/.test(file) ||
   /(^|\/)migration\.ts$/.test(file);
 const isDoc = (file) => /\.(md|mdx|mdc)$/.test(file);
-const isChangeRecord = (file) =>
-  /(^|\/)(docs\/releases\/|skills\/prisma-8\/upgrading\/[^/]+\/upgrades\/|upgrade-instructions\/)/.test(
-    file,
-  ) || file === 'CHANGELOG.md';
 
 function categoryOf(file, specifier) {
   const outside = /^wip\/repos\/([^/]+)\//.exec(file);

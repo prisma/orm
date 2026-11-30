@@ -120,7 +120,7 @@ export const facadeRules = [
   [
     /^driver\/runtime$/,
     'remove',
-    'a facade wires its own driver, which wraps every pool and client it is given, so an application that queries through the facade never calls `suppressIdleConnectionErrors`. The control plane, which holds pools outside a driver, calls it and imports it from `@prisma/orm-framework/utils/suppress-idle-connection-errors`, which publishes the same module',
+    'a facade wires its own driver, which wraps every pool and client it is given, so an application that queries through the facade never calls `suppressIdleConnectionErrors`. The control plane, which holds pools outside a driver, calls it; it imports it from this path today, and TML-3993 moves that import to `@prisma/orm-framework/utils/suppress-idle-connection-errors`, which publishes the same module',
     claimsNothing,
   ],
   [

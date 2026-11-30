@@ -11,6 +11,7 @@ import {
   overrides,
   unusedOutside,
 } from './dispositions.mjs';
+import { isChangeRecord } from './documents.mjs';
 
 const { rows } = JSON.parse(readFileSync('wip/ga3/census.json', 'utf8'));
 const auditFile = 'projects/reduce-exported-apis/audit.md';
@@ -38,10 +39,6 @@ const short = (shell) => shell.replace('@prisma/orm-', '');
 const subpathOf = (row) => (row.subpath === '.' ? '.' : row.subpath.slice(2));
 const isCode = (file) => !/\.(md|mdx|mdc)$/.test(file);
 const isStoredSnapshot = (file) => /snapshots\//.test(file) || /upgrade-instructions/.test(file);
-const isChangeRecord = (file) =>
-  /(^|\/)(docs\/releases\/|skills\/prisma-8\/upgrading\/[^/]+\/upgrades\/|upgrade-instructions\/)/.test(
-    file,
-  );
 
 function evidence(row) {
   const found = {
