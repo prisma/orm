@@ -13,11 +13,7 @@ export interface ComponentMetadata {
   /** Component version (semver) */
   readonly version: string;
 
-  /**
-   * Capabilities this component provides.
-   *
-   * Keyed by provider (`db`, `conn`). Emit merges the target's and adapter's declarations into the contract's required capabilities; on PostgreSQL they declare none, and a contract requires what its author writes. An adapter that declares capabilities exposes the same set at run time (`adapter.profile.capabilities`), and the SQL runtime checks the contract's `conn.` capabilities against it and the driver's; keep the two in sync. Extensions declare none.
-   */
+  /** What this component provides; emit merges the target's and adapter's sets into the contract's required capabilities, and extensions declare none. */
   readonly capabilities?: Record<string, unknown>;
 
   /** Type imports for contract.d.ts generation */
@@ -192,7 +188,7 @@ export interface FamilyDescriptor<TFamilyId extends string> extends ComponentDes
  *
  * A "target" represents a specific database or data store within a family (e.g., Postgres, MySQL, MongoDB). Targets define:
  * - Native type mappings (e.g., Postgres int4 → TypeScript number)
- * - Target-specific capabilities (e.g., RETURNING, LATERAL joins)
+ * - The capabilities the database provides, where the target declares them
  *
  * Targets are bound to a family and provide the target-specific implementation details that adapters and drivers use.
  *
@@ -352,10 +348,10 @@ export interface DriverDescriptor<TFamilyId extends string, TTargetId extends st
 /**
  * Descriptor for an extension component.
  *
- * An "extension" adds optional capabilities to a target. Extensions can provide:
+ * An "extension" adds optional features to a target. Extensions can provide:
  * - Additional operations (e.g., vector similarity search with pgvector)
  * - Custom types and codecs (e.g., vector type)
- * - Extended query capabilities
+ * - Extended query operations
  *
  * Extensions are bound to a specific family+target and are registered in the config alongside the core components. Multiple extensions can be used together.
  *

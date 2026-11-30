@@ -32,7 +32,7 @@
     "profileHash": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$",
-      "description": "SHA-256 hash of the pinned capability profile (capability keys/variants and adapter pins)"
+      "description": "SHA-256 hash of the contract's requiredCapabilities, counting only the flags that are on"
     },
     "requiredCapabilities": {
       "type": "object",

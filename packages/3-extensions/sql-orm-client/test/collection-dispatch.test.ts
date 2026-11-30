@@ -52,7 +52,7 @@ function withSingleQueryCapabilities(contract: TestContract) {
 
 /**
  * Mirrors the shape produced by the contract emitter: capability flags
- * nested under the family + target namespaces, with no top-level entries.
+ * nested under the `db` provider, with no top-level entries.
  * Used to assert "single-query path is selected for an emitted-shape
  * contract" — the regression scenario the principled namespaced lookup
  * was introduced to handle.
@@ -247,7 +247,7 @@ describe('collection-dispatch', () => {
     // Regression guard for the TML-2594 fix: depth-2 includes used to
     // unconditionally fall back to a multi-query path, regardless of the
     // contract's declared capabilities. On an emitted-shape contract
-    // that advertises `postgres.lateral` + `postgres.jsonAgg`, a
+    // that requires `db.lateral` + `db.jsonAgg`, a
     // `users -> posts -> comments` tree should resolve in one SQL
     // execution, not three (parent + posts + comments).
     const contract = withEmittedSqlCapabilities(getTestContract());

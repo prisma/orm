@@ -116,7 +116,7 @@ type LockOf<
   ? { readonly of?: ReadonlyArray<keyof S['namespaces'] & string> }
   : { readonly of?: never };
 
-/** Options for the row-locking methods; each key exists only when the adapter reports its capability. */
+/** Options for the row-locking methods; each key exists only when the contract requires its capability. */
 export type LockOptions<QC extends QueryContext, S extends Scope> = LockOf<QC, S> &
   LockWaitOptions<QC['capabilities']>;
 
