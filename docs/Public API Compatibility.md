@@ -26,6 +26,8 @@ Each package under `packages/9-public/@prisma/` has a generated `api.txt` beside
 (not exported) interface EnumMember_2<Name extends string, Value>
 ```
 
+A line `everything from X` means the path forwards every export of `X`; `everything from X, as types` means it forwards them with `export type *`, so a user can use them only as types.
+
 To fix the failure, run `pnpm build`, then `pnpm api:update`, and commit the changed lists. Never edit an `api.txt` by hand. After a merge conflict in one, rebuild and run `pnpm api:update` again; do not merge the file by hand.
 
 If `pnpm api:update` changes nothing on your machine and CI still fails, the usual cause is a stale local build. If a clean build gives the same lists, the scripts have a bug: download the `api-lists` artifact from the failed run and compare it with your files.

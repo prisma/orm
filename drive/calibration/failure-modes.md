@@ -1014,3 +1014,25 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** Every implementer and reviewer brief for a dispatch that adds or changes a user-facing message says: read each message as a user who has never seen our source; it must say what the user has, what is wrong with it, and what to change. Naming an API inside an instruction ("Import defineContract from X") is fine. If no user action reaches a message, it is an internal error and needs no rewording.
 
 **Reference incident.** MySQL proof of concept, 2026-11: after the operator rejected one message on prisma/orm#31091, a scan found the same fault in fourteen more, five from that pull request and nine from the project's earlier ones.
+
+### F60. Test fixtures carry made-up hashes, so a check that a file's recorded hash matches its content is never written
+
+**Symptom.** Integration tests write `contract.json` files with hashes such as `'sha256:test'` or a repeated character. Generating types from such a file works. A user who edits a contract by hand, or whose file was half rewritten, gets types and a database marker for a hash that no content has.
+
+**Root cause.** A check that refused a mismatched hash would have failed dozens of tests, so nobody added it, and every test passed because none compared the recorded hash with the content.
+
+**Detection signal.** A literal hash in a test fixture that no hash function produced, or a test helper that fills hash fields with a constant.
+
+**Mitigation.** Fixtures compute their hashes with the real hash functions. When a review finds made-up hashes, replace them all in the same change and add the check the fixtures were hiding.
+
+**Reference incident.** Stored files project, 2026-11: a review of the hash rules change found integration tests with made-up hashes, and with them that `renderContractDts` accepted a contract whose recorded storage hash did not match. Both were fixed in prisma/orm#31203.
+
+### F61. An input to a hash is kept because nobody traced which comparison reads it
+
+**Symptom.** A hash covers fields beyond the data it names, for example the target and the family alongside `storage`. Asked why, the agent offers reasons that the code does not support.
+
+**Root cause.** The extra input looks like protection, and removing it changes every hash, so it is defended instead of traced. A hash protects only the comparisons made with it. If every comparison is within one project, which has one target, the target in the input protects nothing and only makes hashes unreachable when the project changes target.
+
+**Mitigation.** Before keeping or adding a hash input, list every place the hash is compared and say what goes wrong in each one without that input. Where no comparison needs it, take it out, and put the protection it seemed to give into an explicit check (here, a target check on every command that loads a contract).
+
+**Reference incident.** Stored files project, 2026-11: the contract hashes covered the target and the family. Two explanations for keeping them were wrong; tracing the comparisons showed none needed them, and prisma/orm#31203 removed them and added a target check to the CLI.
