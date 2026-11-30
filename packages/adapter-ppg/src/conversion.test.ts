@@ -1,5 +1,5 @@
 import { type ArgType, ColumnTypeEnum } from '@prisma/driver-adapter-utils'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 
 import { ArrayColumnType, builtinParsers, convertArgs, fieldToColumnType, ScalarColumnType } from './conversion'
 
@@ -13,6 +13,11 @@ function getParser(oid: number) {
 
 describe('conversion', () => {
   describe('null handling in type parsers', () => {
+    test('normalize_date returns null for null input', () => {
+      const parse = getParser(ScalarColumnType.DATE)
+      expect(parse(null as unknown as string)).toBeNull()
+    })
+
     test('normalize_timestamp returns null for null input', () => {
       const parse = getParser(ScalarColumnType.TIMESTAMP)
       expect(parse(null as unknown as string)).toBeNull()
@@ -45,6 +50,11 @@ describe('conversion', () => {
   })
 
   describe('null handling in array type parsers', () => {
+    test('date array parser returns null for null input', () => {
+      const parse = getParser(ArrayColumnType.DATE_ARRAY)
+      expect(parse(null as unknown as string)).toBeNull()
+    })
+
     test('timestamp array parser returns null for null input', () => {
       const parse = getParser(ArrayColumnType.TIMESTAMP_ARRAY)
       expect(parse(null as unknown as string)).toBeNull()
@@ -138,6 +148,15 @@ describe('conversion', () => {
       ['-$120.00', '-120.00'],
       ['-$1,620.00', '-1620.00'],
       ['$0.00', '0.00'],
+      ['£999.50', '999.50'],
+      ['¥500', '500'],
+      ['￥1,234,568', '1234568'],
+      ['₹1,234.50', '1234.50'],
+      ['€5.00', '5.00'],
+      ['HK$1,234.50', '1234.50'],
+      ['-£120.00', '-120.00'],
+      ['CHF-120.00', '-120.00'],
+      ['￥-120', '-120'],
     ])('parses %s as %s', (input, expected) => {
       expect(parse(input)).toBe(expected)
     })
@@ -146,12 +165,28 @@ describe('conversion', () => {
       expect(getParser(ArrayColumnType.MONEY_ARRAY)('{"$1,234.56","-$7,890.12"}')).toEqual(['1234.56', '-7890.12'])
     })
 
-    test.each(['5,00 €', '€5.00', '$1.234,50', '$1234.50', '$5'])(
-      'rejects %s, which is not the default format',
-      (input) => {
-        expect(() => parse(input)).toThrow('Unsupported money format')
-      },
-    )
+    test.each([
+      '5,00 €',
+      '$1.234,50',
+      '₺1.234,00',
+      '€ 5,00',
+      'R$ 1.234,00',
+      '$1.234',
+      '($120.00)',
+      '-$-120.00',
+      '1,234.00₪',
+      '$1234.50',
+      '120.00',
+      '$',
+      'CHF 15.00',
+      '−$120.00',
+      '$−120.00',
+      '－￥120',
+      '+$5.00',
+      '$5.00-',
+    ])('rejects %s, whose separators or sign cannot be read safely', (input) => {
+      expect(() => parse(input)).toThrow('Unsupported money format')
+    })
   })
 
   describe('normalize_bool', () => {
@@ -182,6 +217,17 @@ describe('conversion', () => {
       expect(Buffer.isBuffer(result![0])).toBe(true)
       expect(result![0]!.toString()).toBe('aGVsbG8=')
       expect(result![1]).toBeNull()
+    })
+  })
+
+  describe('TIMETZ[]', () => {
+    it('maps the timetz array OID to TimeArray instead of throwing', () => {
+      expect(fieldToColumnType(ArrayColumnType.TIMETZ_ARRAY)).toBe(ColumnTypeEnum.TimeArray)
+    })
+
+    it('normalizes elements the same way scalar TIMETZ does', () => {
+      const parse = getParser(ArrayColumnType.TIMETZ_ARRAY)
+      expect(parse('{10:30:00+02,11:00:00-05:00,12:00:00}')).toEqual(['08:30:00', '16:00:00', '12:00:00'])
     })
   })
 
@@ -233,6 +279,49 @@ describe('conversion', () => {
 
     test('returns null for a null list', () => {
       expect(getParser(ArrayColumnType.TEXT_ARRAY)(null as unknown as string)).toBeNull()
+    })
+  })
+
+  describe('dates and timestamps with years above 9999', () => {
+    const instant = (value: unknown) => new Date(String(value)).toISOString()
+
+    test('leaves 4-digit years unchanged', () => {
+      expect(getParser(ScalarColumnType.DATE)('2026-09-02')).toBe('2026-09-02')
+      expect(getParser(ScalarColumnType.TIMESTAMP)('2026-09-02 05:00:00')).toBe('2026-09-02T05:00:00+00:00')
+      expect(getParser(ScalarColumnType.TIMESTAMPTZ)('2026-09-02 05:00:00+00')).toBe('2026-09-02T05:00:00+00:00')
+    })
+
+    test.each([
+      ['10000-01-01 00:00:00', '+010000-01-01T00:00:00.000Z'],
+      ['99999-12-31 23:59:59', '+099999-12-31T23:59:59.000Z'],
+      ['202609-02-05 05:00:00', '+202609-02-05T05:00:00.000Z'],
+      ['10000-06-15 12:34:56.123456', '+010000-06-15T12:34:56.123Z'],
+    ])('reads timestamp %s as %s', (input, expected) => {
+      expect(instant(getParser(ScalarColumnType.TIMESTAMP)(input))).toBe(expected)
+    })
+
+    test.each([
+      ['10000-01-01 00:00:00+00', '+010000-01-01T00:00:00.000Z'],
+      ['99999-12-31 23:59:59+00', '+099999-12-31T23:59:59.000Z'],
+      ['202609-02-05 05:00:00+00', '+202609-02-05T05:00:00.000Z'],
+      ['10000-06-15 12:34:56.123456+00', '+010000-06-15T12:34:56.123Z'],
+    ])('reads timestamptz %s as %s', (input, expected) => {
+      expect(instant(getParser(ScalarColumnType.TIMESTAMPTZ)(input))).toBe(expected)
+    })
+
+    test('reads a date', () => {
+      expect(instant(getParser(ScalarColumnType.DATE)('10000-01-01'))).toBe('+010000-01-01T00:00:00.000Z')
+    })
+
+    test('reads arrays', () => {
+      expect(getParser(ArrayColumnType.DATE_ARRAY)('{10000-01-01,2026-09-02}')).toEqual(['+010000-01-01', '2026-09-02'])
+      expect(getParser(ArrayColumnType.TIMESTAMP_ARRAY)('{"10000-01-01 00:00:00","2026-09-02 05:00:00"}')).toEqual([
+        '+010000-01-01T00:00:00+00:00',
+        '2026-09-02T05:00:00+00:00',
+      ])
+      expect(
+        getParser(ArrayColumnType.TIMESTAMPTZ_ARRAY)('{"10000-01-01 00:00:00+00","2026-09-02 05:00:00+00"}'),
+      ).toEqual(['+010000-01-01T00:00:00+00:00', '2026-09-02T05:00:00+00:00'])
     })
   })
 
