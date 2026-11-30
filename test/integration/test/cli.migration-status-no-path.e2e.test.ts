@@ -57,10 +57,10 @@ async function statusAdvice(ctx: JourneyContext, args: readonly string[] = []): 
 function advisedPlanArgs(advice: string, from?: string): string[] {
   const command = [...advice.matchAll(/`([^`]*)`/g)]
     .map((match) => match[1] ?? '')
-    .find((quoted) => quoted.startsWith('{bin} migration plan '));
+    .find((quoted) => quoted.startsWith('prisma-test migration plan '));
   expect(command, `the advice names a \`migration plan\` command: ${advice}`).toBeDefined();
   return command!
-    .slice('{bin} migration plan '.length)
+    .slice('prisma-test migration plan '.length)
     .split(/\s+/)
     .map((arg) =>
       arg === '<name>' ? 'planned-as-advised' : arg === '<contract>' && from ? from : arg,
@@ -91,7 +91,7 @@ async function emit(ctx: JourneyContext, variant: Parameters<typeof swapContract
 /** The advice prints no `migration plan`, says why, and each command it prints runs. */
 async function expectNoPlanAndRunnableCommands(ctx: JourneyContext, advice: string) {
   expect(advice).toContain('Inspect the graph');
-  const commands = [...advice.matchAll(/`\{bin\} ([^`]*)`/g)].map((match) =>
+  const commands = [...advice.matchAll(/`prisma-test ([^`]*)`/g)].map((match) =>
     (match[1] ?? '').split(/\s+/),
   );
   expect(commands.map((words) => words.slice(0, 2).join(' '))).toEqual(['migration list']);
@@ -288,7 +288,7 @@ withTempDir(({ createTempDir }) => {
         expect(await statusSummary(ctx)).toBe('No migrations found');
         const summary = await statusAdvice(ctx);
         expect(summary).toContain(
-          'Plan the first migration with `{bin} migration plan --from @empty --name <name>`. The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`, then plan from there.',
+          'Plan the first migration with `prisma-test migration plan --from @empty --name <name>`. The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `prisma-test db sign`, then plan from there.',
         );
         await planAsAdvised(ctx, summary);
         expect((await runMigrate(ctx)).exitCode).toBe(0);
@@ -310,14 +310,14 @@ withTempDir(({ createTempDir }) => {
 
           const summary = await statusAdvice(ctx);
           expect(summary).toContain(
-            'A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`',
+            'A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `prisma-test db sign`',
           );
           const sign = await runDbSign(ctx);
           expect(sign.exitCode, sign.stderr).toBe(0);
           await emit(ctx, 'contract-additive');
 
           const afterSign = await statusAdvice(ctx);
-          expect(afterSign).toContain('`{bin} migration plan --from db');
+          expect(afterSign).toContain('`prisma-test migration plan --from db');
           await planAsAdvised(ctx, afterSign);
           expect((await runMigrate(ctx)).exitCode).toBe(0);
           expect(await statusSummary(ctx)).toBe('Up to date');
@@ -360,7 +360,7 @@ withTempDir(({ createTempDir }) => {
         expect((await runDbUpdate(ctx)).exitCode).toBe(0);
         await emit(ctx, 'contract-additive');
         const summary = await statusAdvice(ctx);
-        expect(summary).toContain('`{bin} migration plan --from db');
+        expect(summary).toContain('`prisma-test migration plan --from db');
         await planAsAdvised(ctx, summary);
       }),
       timeouts.spinUpPpgDev,
