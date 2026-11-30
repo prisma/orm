@@ -32,7 +32,7 @@ A key's prefix says who must provide it: `db.` the database, `conn.` the connect
 
 ### The table of versions
 
-The PostgreSQL target holds the table of which version provides which capability: `postgresCapabilitiesByVersion` in `@prisma/orm-postgres/target/server-version`. Prisma supports PostgreSQL 15, 16, 17 and 18. No feature Prisma supports needs a version above 15, so the four rows are equal today:
+The PostgreSQL target holds the table of which version provides which capability: `postgresCapabilitiesByVersion` in `@prisma/orm-target-postgres/target/server-version`. Prisma supports PostgreSQL 15, 16, 17 and 18. No feature Prisma supports needs a version above 15, so the four rows are equal today:
 
 | Capability | 15 | 16 | 17 | 18 | What reads it |
 | --- | --- | --- | --- | --- | --- |

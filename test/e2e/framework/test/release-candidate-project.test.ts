@@ -1,5 +1,7 @@
 /**
- * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. Its contract source still emits, with a warning that says what to add, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with a message that names the upgrade script, and the script, run on a copy, rewrites it and a snapshot of it into files this release reads. The emitted `contract.d.ts` is not checked: the user emits it again.
+ * A project exactly as the last release candidate left it upgrades as the upgrade instructions say. The fixtures type-check against this release (the e2e package's typecheck covers them and this file), and each project still type-checks once the upgrade scripts have rewritten a copy of it. Its contract source still emits, with a warning that says what to add, and writes the capabilities it requires as `requiredCapabilities` with keys prefixed by who provides them. A client created from the emitted contract, on a database set up from that same contract, warns nothing and runs a query and `transaction()`. The `contract.json` the release candidate emitted is refused with a message that names the upgrade script, and the contract hash upgrade script, run on a copy, rewrites it and a snapshot of it into files this release reads. The client is typed from the contract emitted again, not from the release candidate's `contract.d.ts`: the user emits it again. A database the release candidate signed is not covered: the contract emitted again has new hashes, so that database needs the contract hash upgrade step.
+ *
+ * Each copy first goes through the upgrade scripts of the releases since the fixtures' tag, listed in `UPGRADE_SCRIPTS` and found by name whether pending or published; a release whose upgrade changes what the fixtures import adds its script there. The scripts run first because this release removes import paths of the PostgreSQL facade that two fixtures name: `ready-source/prisma.config.ts` and `typescript/contract.ts` import paths such as `@prisma/orm-postgres/target/pack`, which the facade no longer forwards from the platform packages. Those two files are left out of the package's typecheck as committed; the test type-checks them in the rewritten copy instead, which proves the script upgrades a real release-candidate project. Every other fixture is type-checked as the release candidate wrote it.
  *
  * The fixtures under `fixtures/release-candidate/` are copied unchanged from the tag `v8.0.0-rc.25` with `git show v8.0.0-rc.25:<path>`, and must never be emitted again in place:
  *
@@ -12,8 +14,10 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import arktypeJson from '@prisma/orm-extension-arktype-json/runtime';
@@ -39,11 +43,38 @@ type EmittedAgain<TContract> = TContract & {
 const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const CLI_BIN = resolve(__dirname, '../../../../packages/1-framework/3-tooling/cli/dist/bin.mjs');
-const UPGRADE_SCRIPT = resolve(
-  __dirname,
-  '../../../../upgrade-instructions/pending/contract-hash-inputs/app/scripts/contract-hash-inputs/contract-hash-inputs.ts',
-);
 const FIXTURES = resolve(__dirname, 'fixtures/release-candidate');
+const E2E_TSCONFIG = resolve(__dirname, '../tsconfig.json');
+const TSC = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+const REPO_ROOT = resolve(__dirname, '../../../..');
+
+/**
+ * The application script of the upgrade fragment named `fragment`, found by its file name, while
+ * pending or wherever release preparation has published it.
+ */
+function upgradeScript(fragment: string): string {
+  const file = `${fragment}.ts`;
+  const found = [
+    join(REPO_ROOT, 'upgrade-instructions/pending', fragment, 'app'),
+    join(REPO_ROOT, 'skills/prisma-8/upgrading/app'),
+  ]
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter((path) => basename(path) === file)
+        .map((path) => join(dir, path)),
+    );
+  if (found.length !== 1) {
+    throw new Error(
+      `expected one ${file} for the upgrade fragment ${fragment}, found ${found.length}`,
+    );
+  }
+  return found[0] ?? '';
+}
+
+/** The application scripts of each release since the fixtures' tag, in order. Add a release's here when it changes what the fixtures import. */
+const UPGRADE_SCRIPTS = ['facade-paths-an-application-uses'].map(upgradeScript);
+const CONTRACT_HASH_INPUTS_SCRIPT = upgradeScript('contract-hash-inputs');
 // Inside the fixtures package, so the copy resolves its packages and reads its manifest.
 const SCRATCH_PARENT = resolve(__dirname, 'fixtures/.vitest');
 
@@ -117,16 +148,29 @@ async function readJson(path: string): Promise<unknown> {
 
 type Project = (typeof projects)[keyof typeof projects];
 
-async function copyOf(project: Project): Promise<string> {
+async function upgradedCopyOf(project: Project): Promise<string> {
   await mkdir(SCRATCH_PARENT, { recursive: true });
   const scratch = await mkdtemp(join(SCRATCH_PARENT, 'release-candidate-'));
   scratchDirs.push(scratch);
   await cp(project.dir, scratch, { recursive: true });
+  for (const script of UPGRADE_SCRIPTS) await execFileAsync('node', [script, scratch]);
   return scratch;
 }
 
+async function typecheck(scratch: string): Promise<void> {
+  await writeFile(
+    join(scratch, 'tsconfig.json'),
+    JSON.stringify({
+      extends: E2E_TSCONFIG,
+      compilerOptions: { noEmit: true },
+      include: ['**/*.ts'],
+    }),
+  );
+  await execFileAsync('node', [TSC, '-p', 'tsconfig.json'], { cwd: scratch });
+}
+
 async function emitCopyOf(project: Project) {
-  const scratch = await copyOf(project);
+  const scratch = await upgradedCopyOf(project);
   const { stdout, stderr } = await execFileAsync(
     'node',
     [CLI_BIN, 'contract', 'emit', '--config', 'prisma.config.ts'],
@@ -162,6 +206,13 @@ describe('a project as the last release candidate left it', {
   });
 
   it.each(Object.entries(projects))(
+    '%s: type-checks once the upgrade script has rewritten it',
+    async (_, project) => {
+      await expect(typecheck(await upgradedCopyOf(project))).resolves.toBeUndefined();
+    },
+  );
+
+  it.each(Object.entries(projects))(
     '%s: emit succeeds with the newest version’s list and the driver’s, each key prefixed by its provider, and warns what to write',
     async (_, project) => {
       const emitted = await emitCopyOf(project);
@@ -194,7 +245,7 @@ describe('a project as the last release candidate left it', {
   it.each(Object.entries(projects).filter(([name]) => name !== 'readySource'))(
     '%s: the upgrade script rewrites the contract.json and a snapshot of it into files this release reads',
     async (_, project) => {
-      const scratch = await copyOf(project);
+      const scratch = await upgradedCopyOf(project);
       const contractJsonPath = join(scratch, project.contractJson);
       const original = await readFile(contractJsonPath, 'utf-8');
       const storageHash = (JSON.parse(original) as { storage: { storageHash: string } }).storage
@@ -203,7 +254,7 @@ describe('a project as the last release candidate left it', {
       await mkdir(snapshotDir, { recursive: true });
       await writeFile(join(snapshotDir, 'contract.json'), original);
 
-      const { stdout } = await execFileAsync('node', [UPGRADE_SCRIPT, scratch]);
+      const { stdout } = await execFileAsync('node', [CONTRACT_HASH_INPUTS_SCRIPT, scratch]);
 
       const rewritten = await readJson(contractJsonPath);
       const snapshots = await Promise.all(

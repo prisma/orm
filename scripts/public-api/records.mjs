@@ -8,9 +8,9 @@
 // - packages/9-public/removed-packages.json: a released package the repository no longer has, as
 //   { "package", "lastRelease", "reason" }. A removed package is always a break.
 // - examples/last-release-errors.json: an error in a last release's example app, as { "app",
-//   "file", "line", "column", "code", "message", "kind", "lastRelease", "reason" }. The tag's files
-//   never change, so its line and message identify the error. `column` is optional, and needed only
-//   to tell apart two errors with the same line and message.
+//   "file", "line", "code", "message", "count", "kind", "lastRelease", "reason" }. The tag's files
+//   never change, so its line and message identify the error. `count` is there only when several
+//   errors share the line, code and message, which one record then covers together.
 // - packages/9-public/removed-error-codes.json: an error code in the last release's published
 //   code that is not in the build's, as { "code", "lastRelease", "replacedBy", "reason" }.
 //   `replacedBy` is the code that takes its place, or null when none does. A removed code is
@@ -61,10 +61,9 @@ const lineNumber = {
   test: (value) => Number.isInteger(value) && value >= 0,
   says: 'a whole number, 0 for an error with no location',
 };
-const columnNumber = {
-  optional: true,
-  test: (value) => Number.isInteger(value) && value >= 0,
-  says: 'a whole number',
+const twinCount = {
+  test: (value) => value === undefined || (Number.isInteger(value) && value >= 2),
+  says: 'absent, or the number of errors, 2 or more, that have this line, code and message',
 };
 const errorCode = {
   test: (value) => typeof value === 'string' && /^TS\d+$/.test(value),
@@ -95,9 +94,9 @@ const FIELDS = {
     app: nonEmpty,
     file: nonEmpty,
     line: lineNumber,
-    column: columnNumber,
     code: errorCode,
     message: nonEmpty,
+    count: twinCount,
     kind: oneOf(KINDS),
     lastRelease: version,
     reason,
@@ -113,9 +112,7 @@ export const RECORD_KEYS = Object.fromEntries(
 
 export function validateRecords(recordFile, value, label) {
   const fields = FIELDS[recordFile];
-  const shape = `Each record is { ${Object.entries(fields)
-    .map(([key, field]) => `"${key}"${field.optional ? ' (optional)' : ''}`)
-    .join(', ')} }.`;
+  const shape = `Each record is { ${RECORD_KEYS[recordFile].map((key) => `"${key}"`).join(', ')} }.`;
   if (!Array.isArray(value))
     throw new RecordsError(`${label}: is not a JSON array of records. ${shape}`);
   value.forEach((record, index) => {
@@ -128,7 +125,6 @@ export function validateRecords(recordFile, value, label) {
         throw new RecordsError(`${where} has a field ${key}, which records do not have. ${shape}`);
     }
     for (const [key, field] of Object.entries(fields)) {
-      if (field.optional && !Object.hasOwn(record, key)) continue;
       if (!field.test(record[key]))
         throw new RecordsError(`${where}: ${key} must be ${field.says}. ${shape}`);
     }
