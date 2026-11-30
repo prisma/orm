@@ -312,6 +312,10 @@ A family that comes to have two written contract versions chooses between them b
 - An index's `type` and `options` are checked when a contract is built, not when it is read. An index of a type nothing registers, or with an option its type does not define, is accepted from a stored contract.
 - The open places depend on the author of a change knowing that a reader now acts on something inside one. No test finds that.
 - Nothing tests that an older version's printer never leaves something out, because every file has one written version.
+- The second version of any format has three things to build first, because format version 1 is the only one today:
+  - The snapshot store's content check and the extension self-consistency check hash `storage` taken from the JSON, not from a contract read through its version's parser. A version that moves or reshapes `storage` must route both through the parser.
+  - A family's operation reader is not told the `migration.json` format version of the `ops.json` it reads. A new operation format must pass it through the migration edges.
+  - Contract conversions live with the shared reader in the framework, which suits a change to fields every family shares. A change to content one family owns needs each family to declare its own contract format.
 
 ## Alternatives considered
 
