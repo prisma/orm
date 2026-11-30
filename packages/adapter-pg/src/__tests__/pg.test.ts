@@ -1,5 +1,7 @@
+import timers from 'node:timers/promises'
+
 import { getLogs } from '@prisma/debug'
-import type { SqlQuery } from '@prisma/driver-adapter-utils'
+import { DriverAdapterError, type SqlQuery } from '@prisma/driver-adapter-utils'
 import pg, { DatabaseError } from 'pg'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -134,67 +136,14 @@ describe('PrismaPgAdapterFactory', () => {
     await adapter.dispose()
   })
 
-  describe('search path', () => {
+  it('should not add startup options to the pool config when a schema is provided', async () => {
     const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
+    const factory = new PrismaPgAdapterFactory(config, { schema: 'my_schema' })
+    const adapter = await factory.connect()
 
-    it('should set search_path at connection startup when a schema is provided', async () => {
-      const factory = new PrismaPgAdapterFactory(config, { schema: 'my_schema' })
-      const adapter = await factory.connect()
-      expect(adapter.underlyingDriver().options.options).toBe('-c search_path=my_schema,public')
-      await adapter.dispose()
-    })
+    expect(adapter.underlyingDriver().options.options).toBeUndefined()
 
-    it('should not set the options startup parameter when no schema is provided', async () => {
-      const factory = new PrismaPgAdapterFactory(config)
-      const adapter = await factory.connect()
-      expect(adapter.underlyingDriver().options.options).toBeUndefined()
-      await adapter.dispose()
-    })
-
-    it('should quote schema names that require quoting', async () => {
-      const factory = new PrismaPgAdapterFactory(config, { schema: 'MySchema' })
-      const adapter = await factory.connect()
-      expect(adapter.underlyingDriver().options.options).toBe('-c search_path="MySchema",public')
-      await adapter.dispose()
-    })
-
-    it('should escape quotes, whitespace and backslashes in schema names', async () => {
-      const factory = new PrismaPgAdapterFactory(config, { schema: 'my "weird"\\schema' })
-      const adapter = await factory.connect()
-      expect(adapter.underlyingDriver().options.options).toBe('-c search_path="my\\ ""weird""\\\\schema",public')
-      await adapter.dispose()
-    })
-
-    it('should append search_path to user-provided options', async () => {
-      const factory = new PrismaPgAdapterFactory(
-        { ...config, options: '-c statement_timeout=1000' },
-        { schema: 'my_schema' },
-      )
-      const adapter = await factory.connect()
-      expect(adapter.underlyingDriver().options.options).toBe(
-        '-c statement_timeout=1000 -c search_path=my_schema,public',
-      )
-      await adapter.dispose()
-    })
-
-    it.each(['-c search_path=a,b', '--search_path=a,b', '-c statement_timeout=1000 -csearch_path=a'])(
-      'should not override a search_path set in user-provided options (%s)',
-      async (options) => {
-        const factory = new PrismaPgAdapterFactory({ ...config, options }, { schema: 'my_schema' })
-        const adapter = await factory.connect()
-        expect(adapter.underlyingDriver().options.options).toBe(options)
-        await adapter.dispose()
-      },
-    )
-
-    it('should leave externally provided pools untouched', async () => {
-      const pool = new pg.Pool(config)
-      const factory = new PrismaPgAdapterFactory(pool, { schema: 'my_schema' })
-      const adapter = await factory.connect()
-      expect(adapter.underlyingDriver().options.options).toBeUndefined()
-      await adapter.dispose()
-      await pool.end()
-    })
+    await adapter.dispose()
   })
 
   it('should not pass name when statement name generator is not provided', async () => {
@@ -213,6 +162,234 @@ describe('PrismaPgAdapterFactory', () => {
 
     expect(mockQuery).toHaveBeenCalledWith(expect.objectContaining({ name: undefined }))
 
+    await adapter.dispose()
+  })
+
+  it.each(['commit', 'rollback'] as const)(
+    'should release connection with the client error after %s when a query failed with a non-server error',
+    async (method) => {
+      const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
+      const factory = new PrismaPgAdapterFactory(config)
+      const adapter = await factory.connect()
+
+      const queryError = new Error('Query read timeout')
+      const mockConnection = {
+        on: vi.fn(),
+        removeListener: vi.fn(),
+        query: vi.fn().mockResolvedValueOnce({ rows: [], rowCount: 0 }).mockRejectedValueOnce(queryError),
+        release: vi.fn(),
+        listenerCount: vi.fn().mockReturnValue(0),
+      }
+      adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+      const transaction = await adapter.startTransaction()
+      await expect(transaction.executeRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toBe(queryError)
+
+      await transaction[method]()
+      expect(mockConnection.release).toHaveBeenCalledTimes(1)
+      expect(mockConnection.release.mock.calls[0][0]).toBe(queryError)
+
+      await adapter.dispose()
+    },
+  )
+
+  it('should release connection without error after rollback when a query failed with a server error', async () => {
+    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
+    const factory = new PrismaPgAdapterFactory(config)
+    const adapter = await factory.connect()
+
+    const serverError = new DatabaseError('duplicate key value violates unique constraint', 0, 'error')
+    serverError.severity = 'ERROR'
+    serverError.code = '23505'
+
+    const mockConnection = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      query: vi.fn().mockResolvedValueOnce({ rows: [], rowCount: 0 }).mockRejectedValueOnce(serverError),
+      release: vi.fn(),
+      listenerCount: vi.fn().mockReturnValue(0),
+    }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const transaction = await adapter.startTransaction()
+    await expect(transaction.executeRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toBeInstanceOf(
+      DriverAdapterError,
+    )
+
+    await transaction.rollback()
+    expect(mockConnection.release).toHaveBeenCalledTimes(1)
+    expect(mockConnection.release.mock.calls[0][0]).toBeUndefined()
+
+    await adapter.dispose()
+  })
+
+  it('should release connection without error after commit when no query failed', async () => {
+    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
+    const factory = new PrismaPgAdapterFactory(config)
+    const adapter = await factory.connect()
+
+    const mockConnection = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
+      release: vi.fn(),
+      listenerCount: vi.fn().mockReturnValue(0),
+    }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const transaction = await adapter.startTransaction()
+    await transaction.commit()
+    expect(mockConnection.release).toHaveBeenCalledTimes(1)
+    expect(mockConnection.release.mock.calls[0][0]).toBeUndefined()
+
+    await adapter.dispose()
+  })
+
+  it('should keep only the first non-server error for connection release', async () => {
+    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
+    const factory = new PrismaPgAdapterFactory(config)
+    const adapter = await factory.connect()
+
+    const firstError = new Error('Query read timeout')
+    const secondError = new Error('Connection terminated unexpectedly')
+    const mockConnection = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      query: vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [], rowCount: 0 })
+        .mockRejectedValueOnce(firstError)
+        .mockRejectedValueOnce(secondError),
+      release: vi.fn(),
+      listenerCount: vi.fn().mockReturnValue(0),
+    }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const transaction = await adapter.startTransaction()
+    await expect(transaction.executeRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toBe(firstError)
+    await expect(transaction.executeRaw({ sql: 'SELECT 2', args: [], argTypes: [] })).rejects.toBe(secondError)
+
+    await transaction.commit()
+    expect(mockConnection.release).toHaveBeenCalledTimes(1)
+    expect(mockConnection.release.mock.calls[0][0]).toBe(firstError)
+
+    await adapter.dispose()
+  })
+
+  it('should release connection with an Error wrapping a non-Error rejection after rollback', async () => {
+    const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
+    const factory = new PrismaPgAdapterFactory(config)
+    const adapter = await factory.connect()
+
+    const mockConnection = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      query: vi.fn().mockResolvedValueOnce({ rows: [], rowCount: 0 }).mockRejectedValueOnce('connection lost'),
+      release: vi.fn(),
+      listenerCount: vi.fn().mockReturnValue(0),
+    }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const transaction = await adapter.startTransaction()
+    await expect(transaction.executeRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toBe('connection lost')
+
+    await transaction.rollback()
+    expect(mockConnection.release).toHaveBeenCalledTimes(1)
+    expect(mockConnection.release.mock.calls[0][0]).toBeInstanceOf(Error)
+    expect(mockConnection.release.mock.calls[0][0]).toHaveProperty('message', 'connection lost')
+
+    await adapter.dispose()
+  })
+})
+
+describe('query serialization', () => {
+  const query = (sql: string): SqlQuery => ({ sql, args: [], argTypes: [] })
+  const emptyResult = { rows: [], fields: [], rowCount: 0 }
+
+  function trackingQueryMock() {
+    let inFlight = 0
+    let maxInFlight = 0
+    const mock = vi.fn(async () => {
+      maxInFlight = Math.max(maxInFlight, ++inFlight)
+      await timers.setImmediate()
+      inFlight--
+      return emptyResult
+    })
+    return { mock, maxInFlight: () => maxInFlight }
+  }
+
+  async function connectedAdapter() {
+    const factory = new PrismaPgAdapterFactory('postgresql://test:test@localhost:5432/test')
+    return await factory.connect()
+  }
+
+  it('serializes concurrent queries on a transaction connection', async () => {
+    const adapter = await connectedAdapter()
+    const { mock, maxInFlight } = trackingQueryMock()
+    const mockConnection = { on: vi.fn(), removeListener: vi.fn(), query: mock, release: vi.fn() }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const transaction = await adapter.startTransaction()
+    await Promise.all([
+      transaction.queryRaw(query('SELECT 1')),
+      transaction.queryRaw(query('SELECT 2')),
+      transaction.queryRaw(query('SELECT 3')),
+    ])
+
+    // A pg.PoolClient is a single connection: queries must never overlap.
+    expect(maxInFlight()).toBe(1)
+    await transaction.commit()
+    await adapter.dispose()
+  })
+
+  it('does not serialize queries on the pool', async () => {
+    const adapter = await connectedAdapter()
+    const { mock, maxInFlight } = trackingQueryMock()
+    adapter['client'].query = mock
+
+    await Promise.all([
+      adapter.queryRaw(query('SELECT 1')),
+      adapter.queryRaw(query('SELECT 2')),
+      adapter.queryRaw(query('SELECT 3')),
+    ])
+
+    // The pool handles concurrency itself; serializing here would limit the
+    // whole application to one query at a time.
+    expect(maxInFlight()).toBe(3)
+    await adapter.dispose()
+  })
+
+  it('keeps serializing after a failed query', async () => {
+    const adapter = await connectedAdapter()
+    const events: string[] = []
+    const mock = vi.fn(async ({ text }: { text: string }) => {
+      events.push(`start ${text}`)
+      await timers.setImmediate()
+      events.push(`end ${text}`)
+      if (text === 'SELECT 1') {
+        throw new Error('boom')
+      }
+      return emptyResult
+    })
+    const mockConnection = { on: vi.fn(), removeListener: vi.fn(), query: mock, release: vi.fn() }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const tx = await adapter.startTransaction()
+    const failing = tx.queryRaw(query('SELECT 1'))
+    const following = Promise.all([tx.queryRaw(query('SELECT 2')), tx.queryRaw(query('SELECT 3'))])
+
+    await expect(failing).rejects.toThrow()
+    await expect(following).resolves.toBeDefined()
+    expect(events).toEqual([
+      'start BEGIN',
+      'end BEGIN',
+      'start SELECT 1',
+      'end SELECT 1',
+      'start SELECT 2',
+      'end SELECT 2',
+      'start SELECT 3',
+      'end SELECT 3',
+    ])
     await adapter.dispose()
   })
 })
@@ -327,9 +504,68 @@ describe('PgTransaction', () => {
     const tx = await adapter.startTransaction()
 
     void tx.executeRaw({ sql: 'SELECT pending', args: [], argTypes: [] })
+    await timers.setImmediate()
     await tx.rollback()
 
     expect(releases).toEqual([expect.any(Error)])
     expect(pool.totalCount).toBe(0)
+  })
+
+  it('should not dispatch a statement still waiting for the connection when the transaction closes', async () => {
+    let finishPending!: () => void
+    const { adapter } = await setup((text) =>
+      text === 'SELECT pending'
+        ? new Promise((resolve) => {
+            finishPending = () => resolve({ rowCount: 0, rows: [], fields: [] })
+          })
+        : undefined,
+    )
+    const tx = await adapter.startTransaction()
+
+    const pending = tx.executeRaw({ sql: 'SELECT pending', args: [], argTypes: [] })
+    const waiting = tx.executeRaw({ sql: 'SELECT waiting', args: [], argTypes: [] })
+    await timers.setImmediate()
+    await tx.rollback()
+    finishPending()
+
+    await expect(pending).resolves.toBe(0)
+    await expect(waiting).rejects.toMatchObject({
+      name: 'DriverAdapterError',
+      cause: { kind: 'TransactionAlreadyClosed' },
+    })
+    expect(statements).toEqual(['BEGIN', 'SELECT pending'])
+  })
+
+  it('should destroy the connection after a client-side error and rollback', async () => {
+    const timeoutError = new Error('Query read timeout')
+    const { pool, adapter, releases } = await setup((text) =>
+      text === 'SELECT slow' ? Promise.reject(timeoutError) : undefined,
+    )
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw({ sql: 'SELECT slow', args: [], argTypes: [] })).rejects.toBe(timeoutError)
+    await tx.rollback()
+
+    expect(releases).toEqual([timeoutError])
+    expect(pool.totalCount).toBe(0)
+  })
+
+  it('should keep the connection after a server error and rollback', async () => {
+    const serverError = new DatabaseError('duplicate key value violates unique constraint', 0, 'error')
+    serverError.severity = 'ERROR'
+    serverError.code = '23505'
+    const { pool, adapter, releases } = await setup((text) =>
+      text === 'INSERT duplicate' ? Promise.reject(serverError) : undefined,
+    )
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw({ sql: 'INSERT duplicate', args: [], argTypes: [] })).rejects.toBeInstanceOf(
+      DriverAdapterError,
+    )
+    await tx.rollback()
+
+    expect(releases).toEqual([undefined])
+    expect(pool.idleCount).toBe(1)
+    expect(pool.totalCount).toBe(1)
   })
 })

@@ -19,7 +19,7 @@ import pg from 'pg'
 import { name as packageName } from '../package.json'
 import { FIRST_NORMAL_OBJECT_ID } from './constants'
 import { customParsers, fieldToColumnType, mapArg, UnsupportedNativeDataType } from './conversion'
-import { convertDriverError } from './errors'
+import { convertDriverError, isDriverError } from './errors'
 
 const types = pg.types
 
@@ -28,9 +28,34 @@ const debug = Debug('prisma:driver-adapter:pg')
 type StdClient = pg.Pool
 type TransactionClient = pg.PoolClient
 
+function isPgPoolLike(poolOrConfig: unknown): poolOrConfig is pg.Pool {
+  if (typeof poolOrConfig !== 'object' || poolOrConfig === null) {
+    return false
+  }
+  const candidate = poolOrConfig as Record<string, unknown>
+  return (
+    typeof candidate.query === 'function' &&
+    typeof candidate.connect === 'function' &&
+    typeof candidate.end === 'function' &&
+    typeof candidate.on === 'function' &&
+    typeof candidate.removeListener === 'function' &&
+    typeof candidate.options === 'object' &&
+    candidate.options !== null
+  )
+}
+
 class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQueryable {
   readonly provider = 'postgres'
   readonly adapterName = packageName
+
+  // `pg.Client` and `pg.PoolClient` are single connections and don't support
+  // concurrent queries (deprecated in pg@8, an error in pg@9), so queries must
+  // be serialized. `pg.Pool` handles concurrency itself and must not be
+  // serialized, or the whole pool would be limited to one query at a time.
+  protected readonly serializeQueries: boolean = true
+  // Resolve-only lock: it tracks completion of the previous query and can
+  // never carry its error, so a failed query rejects only its own caller.
+  #queryLock: Promise<void> = Promise.resolve()
 
   constructor(
     protected readonly client: ClientT,
@@ -99,6 +124,21 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
    * marked as unhealthy.
    */
   protected async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+    if (!this.serializeQueries) {
+      return this.sendQuery(query)
+    }
+    const previous = this.#queryLock
+    let release!: () => void
+    this.#queryLock = new Promise((resolve) => (release = resolve))
+    await previous
+    try {
+      return await this.sendQuery(query)
+    } finally {
+      release()
+    }
+  }
+
+  protected async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
     const { sql, args } = query
     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
 
@@ -134,6 +174,7 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
 class PgTransaction extends PgQueryable<TransactionClient> implements Transaction {
   private closed = false
   private runningStatements = 0
+  #releaseError: Error | undefined
 
   constructor(
     client: pg.PoolClient,
@@ -145,18 +186,27 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
   }
 
   protected override async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
-    if (this.closed) {
-      throw new DriverAdapterError({
-        kind: 'TransactionAlreadyClosed',
-        cause: 'The transaction has already been committed or rolled back',
-      })
-    }
+    this.assertOpen()
 
     this.runningStatements++
     try {
       return await super.performIO(query)
     } finally {
       this.runningStatements--
+    }
+  }
+
+  protected override async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+    this.assertOpen()
+    return super.sendQuery(query)
+  }
+
+  private assertOpen(): void {
+    if (this.closed) {
+      throw new DriverAdapterError({
+        kind: 'TransactionAlreadyClosed',
+        cause: 'The transaction has already been committed or rolled back',
+      })
     }
   }
 
@@ -178,7 +228,7 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
       if (this.runningStatements > 0) {
         this.client.release(new Error('Transaction closed with a statement still running'))
       } else {
-        this.client.release()
+        this.client.release(this.#releaseError)
       }
     }
   }
@@ -193,6 +243,13 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
     debug(`[js::rollback]`)
 
     this.close()
+  }
+
+  protected override onError(error: unknown): never {
+    if (this.#releaseError === undefined && !isDriverError(error)) {
+      this.#releaseError = error instanceof Error ? error : new Error(String(error))
+    }
+    super.onError(error)
   }
 
   async createSavepoint(name: string): Promise<void> {
@@ -210,11 +267,11 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
 
 export type PrismaPgOptions = {
   /**
-   * The name of the schema to use in generated queries. When the adapter creates the pool itself
-   * (i.e. it is given a config object or a connection string), it also sets the `search_path` of
-   * every connection to this schema, so that raw queries resolve unqualified table names in this
-   * schema, unless the config's `options` already set a `search_path`. Externally provided pools are left untouched; configure the search path on the pool
-   * itself in that case, e.g. via `options: '-c search_path="mySchema"'`.
+   * The name of the schema to use in generated queries. Raw queries are not affected: they resolve
+   * unqualified names through the connection's `search_path`. Qualify the name in raw SQL
+   * (`"mySchema"."User"`), or set the search path on the database role
+   * (`ALTER ROLE ... SET search_path = ...`). The adapter does not set it itself, because behind a
+   * connection pooler in transaction mode a session setting is shared with the pooler's other clients.
    */
   schema?: string
   /**
@@ -243,6 +300,8 @@ export type UserDefinedTypeParser = (oid: number, value: unknown, adapter: SqlQu
 export type StatementNameGenerator = (query: SqlQuery) => string
 
 export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriverAdapter {
+  protected override readonly serializeQueries = false
+
   constructor(
     client: StdClient,
     protected readonly pgOptions?: PrismaPgOptions,
@@ -331,7 +390,7 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
     poolOrConfig: pg.Pool | pg.PoolConfig | string,
     private readonly options?: PrismaPgOptions,
   ) {
-    if (poolOrConfig instanceof pg.Pool) {
+    if (isPgPoolLike(poolOrConfig)) {
       this.externalPool = poolOrConfig
       this.config = poolOrConfig.options
     } else if (typeof poolOrConfig === 'string') {
@@ -344,14 +403,7 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
   }
 
   async connect(): Promise<PrismaPgAdapter> {
-    const client = this.externalPool ?? new pg.Pool(withSearchPath(this.config, this.options?.schema))
-
-    if (this.externalPool !== null && this.options?.schema !== undefined) {
-      debug(
-        `The search path is not set on externally provided pools, schema "${this.options.schema}" is only used ` +
-          `for generated queries. Set the search path on the pool itself if raw queries need it.`,
-      )
-    }
+    const client = this.externalPool ?? new pg.Pool(this.config)
 
     const onIdleClientError = (err: Error) => {
       debug(`Error from idle pool client: ${err.message} %O`, err)
@@ -384,54 +436,4 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
       await client.end()
     })
   }
-}
-
-/**
- * Extends a pool config with an `options` startup parameter that sets the `search_path` to the
- * given schema, so that raw queries resolve unqualified table names in that schema, consistently
- * with generated queries which qualify table names explicitly. `public` stays on the path after it,
- * because extensions such as citext or PostGIS are usually installed there and their types and
- * operators must keep resolving. Setting the search path at
- * connection startup saves a round trip per connection and guarantees that no query can run
- * before the search path is in effect.
- * See https://github.com/prisma/prisma/issues/24660.
- */
-function withSearchPath(config: pg.PoolConfig, schema: string | undefined): pg.PoolConfig {
-  if (schema === undefined || setsSearchPath(config.options)) {
-    return config
-  }
-  const searchPath = `-c search_path=${escapeOptionValue(quoteIdentifierIfNeeded(schema))},public`
-  return {
-    ...config,
-    options: config.options ? `${config.options} ${searchPath}` : searchPath,
-  }
-}
-
-/**
- * Whether the `options` startup parameter already sets the `search_path`, either as `-c search_path=...`
- * or as `--search_path=...`. A search path the user configured explicitly takes precedence over the schema.
- */
-function setsSearchPath(options: string | undefined): boolean {
-  return options !== undefined && /(?:^|\s)(?:-c\s*|--)search[_-]path=/i.test(options)
-}
-
-/**
- * Quotes a PostgreSQL identifier, doubling any embedded double quotes. Identifiers that don't
- * require quoting are left as is, because CockroachDB (which is also served by this adapter)
- * treats quotes in the `search_path` startup parameter literally instead of stripping them
- * (https://github.com/cockroachdb/cockroach/issues/101328).
- */
-function quoteIdentifierIfNeeded(name: string): string {
-  if (/^[a-z_][a-z0-9_$]*$/.test(name)) {
-    return name
-  }
-  return `"${name.replaceAll('"', '""')}"`
-}
-
-/**
- * Escapes a value for use in the `options` startup parameter, which the server splits on
- * whitespace, treating a backslash as an escape character.
- */
-function escapeOptionValue(value: string): string {
-  return value.replace(/[\\\s]/g, (char) => `\\${char}`)
 }
