@@ -21,6 +21,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const APP_CONTRACT: Contract = createSqlContract();
@@ -89,6 +90,7 @@ function fakeFamily(
     | 'markerLocation'
     | 'configLocation'
     | 'accessChangesOf'
+    | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
@@ -96,6 +98,7 @@ function fakeFamily(
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => markers,
+    readDatabaseConfig: async () => configOfAppMarker(markers),
     accessChangesOf: () => [],
   };
   return blindCast<

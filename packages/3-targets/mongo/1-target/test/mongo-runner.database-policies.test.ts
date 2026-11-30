@@ -5,7 +5,7 @@ import type {
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -105,7 +105,7 @@ class MarkerStore {
       if (this.marker?.storageHash !== expectedFrom) return false;
       if (
         checkedPolicies !== undefined &&
-        compareMarkerDatabasePolicies(
+        compareDatabasePolicies(
           { policies: this.marker.meta[DATABASE_POLICIES_META_KEY] },
           checkedPolicies,
         ).kind !== 'held'

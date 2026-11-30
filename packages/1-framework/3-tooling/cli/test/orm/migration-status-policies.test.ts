@@ -1,3 +1,4 @@
+import { errorPoliciesReadFailed } from '@internal/errors/execution';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -32,7 +33,11 @@ function markerWithPolicies(policies: unknown, storageHash: string = HASH_HEAD) 
   ]);
 }
 
-async function statusAgainst(args: { readonly policies: unknown; readonly json: boolean }) {
+async function statusAgainst(args: {
+  readonly policies: unknown;
+  readonly json: boolean;
+  readonly readConfigError?: Error;
+}) {
   const project = await projectWithOneMigration();
   await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
     hash: HASH_HEAD,
@@ -42,6 +47,7 @@ async function statusAgainst(args: { readonly policies: unknown; readonly json: 
   const db = fakeDatabase({
     markers: markerWithPolicies(args.policies),
     ledger: [{ migrationHash: project.migrationHash }],
+    ...(args.readConfigError === undefined ? {} : { readConfigError: args.readConfigError }),
   });
   return harness(driverConfig(project, db)).run(
     ['migration', 'status', '--to', 'production', ...(args.json ? ['--json'] : [])],
@@ -85,6 +91,28 @@ describe('migration status --to <ref>, the ref declares policies', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toMatchObject([
       { code: 'CONTRACT.POLICIES_CORRUPT', severity: 'warn' },
+    ]);
+    expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
+    expect(run.presented?.data).not.toHaveProperty('policyDifferences');
+  });
+
+  it('reports policies the role may not read as a finding naming where they are recorded, and still gives its report', async () => {
+    const run = await statusAgainst({
+      policies: undefined,
+      json: true,
+      readConfigError: errorPoliciesReadFailed({
+        why: 'The role that runs this command may not read prisma.config.',
+        configLocation: 'prisma.config',
+      }),
+    });
+
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.diagnostics).toMatchObject([
+      {
+        code: 'CONTRACT.POLICIES_READ_FAILED',
+        severity: 'warn',
+        meta: { configLocation: 'prisma.config' },
+      },
     ]);
     expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
@@ -162,7 +190,7 @@ describe('migration status on a marker outside the migration graph', () => {
         {
           code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
           hints: [
-            "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have meta.policies corrected first",
+            "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first",
           ],
         },
       ],

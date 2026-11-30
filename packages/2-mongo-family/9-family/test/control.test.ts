@@ -1,5 +1,5 @@
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   createControlStack,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -313,9 +313,7 @@ describe('createMongoFamilyInstance', () => {
             changed = true;
           }
           const held = args[4] as DatabasePolicies | undefined;
-          return (
-            held === undefined || compareMarkerDatabasePolicies({ policies }, held).kind === 'held'
-          );
+          return held === undefined || compareDatabasePolicies({ policies }, held).kind === 'held';
         },
       } as unknown as MongoControlAdapter<'mongo'>;
       const instance = createMongoFamilyInstance(

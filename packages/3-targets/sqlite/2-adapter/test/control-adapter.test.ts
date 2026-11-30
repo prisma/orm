@@ -1,5 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { CliStructuredError } from '@internal/errors/control';
+import {
+  DEFAULT_DATABASE_POLICIES,
+  storedDatabasePolicies,
+} from '@internal/framework-components/control';
 import { PrimaryKey } from '@internal/sql-schema-ir/types';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { describe, expect, it } from 'vitest';
@@ -310,6 +314,39 @@ describe("SqliteControlAdapter's database config", () => {
     driver.db.exec(MARKER_TABLE_SQL);
 
     await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
+    await driver.close();
+  });
+
+  it("records the policies in the application space's marker, keeping its other meta and its signature", async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+    driver.db.exec(markerRow('app', '{"policies":{"change":["reconcile"]},"note":"kept"}'));
+    const before = await adapter.readMarker(driver, 'app');
+
+    await adapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES);
+
+    const after = await adapter.readMarker(driver, 'app');
+    expect({
+      meta: after?.meta,
+      storageHash: after?.storageHash,
+      updatedAt: after?.updatedAt,
+    }).toEqual({
+      meta: { note: 'kept', policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES) },
+      storageHash: before?.storageHash,
+      updatedAt: before?.updatedAt,
+    });
+    await driver.close();
+  });
+
+  it('refuses to record the policies, writing nothing, when there is no application marker', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+    driver.db.exec(markerRow('ext', '{}'));
+
+    await expect(adapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES)).rejects.toThrow(
+      'this database has none to record them in',
+    );
+    expect(driver.db.prepare('SELECT space FROM _prisma_marker').all()).toEqual([{ space: 'ext' }]);
     await driver.close();
   });
 

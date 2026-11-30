@@ -1008,7 +1008,7 @@
     },
     {
       "package": "@prisma/orm-framework",
-      "type": "MarkerDatabasePoliciesComparison",
+      "type": "DatabasePoliciesComparison",
       "status": "pending",
       "recommended": "closed",
       "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."

@@ -24,6 +24,7 @@ import {
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { configOfAppMarker } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -96,12 +97,13 @@ function fakeFamily(args: {
 }): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger'
+    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'readLedger' | 'readDatabaseConfig'
   > = {
     familyId: 'sql',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => args.markers,
+    readDatabaseConfig: async () => configOfAppMarker(args.markers),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<

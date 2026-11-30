@@ -236,7 +236,7 @@ export async function executeMigrateShowPlan(
       if (liveTarget) {
         targetHash = contractHashAtMarker(appMarker);
       }
-      const inForce = databasePoliciesInForce(allMarkers, aggregate.app.spaceId, configLocation);
+      const inForce = databasePoliciesInForce(await client.readDatabaseConfig(), configLocation);
       // Whichever end of the preview the database supplies, its markers are checked against their
       // graphs exactly as db migrate checks them.
       const checked = await planEverySpace({

@@ -283,6 +283,17 @@ export async function appMarker(project: PolicyProject): Promise<ContractMarkerR
   }
 }
 
+/** The policies the database records, read as the commands read them; `undefined` when it records none. */
+export async function recordedPolicies(project: PolicyProject): Promise<unknown> {
+  const client = controlClient(project);
+  try {
+    await client.connect(project.connection);
+    return (await client.readDatabaseConfig()).policies;
+  } finally {
+    await client.close();
+  }
+}
+
 /** How many ledger entries `migration log` lists. */
 export async function ledgerLength(project: PolicyProject): Promise<number> {
   const logged = await runMigrationLog(project.ctx, ['--json']);

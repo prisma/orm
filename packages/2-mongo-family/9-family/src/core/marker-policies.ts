@@ -1,6 +1,6 @@
 import type { ContractMarkerRecord } from '@internal/contract/types';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
 } from '@internal/framework-components/control';
@@ -25,7 +25,7 @@ export function markerSwapFailure(
 ): MarkerSwapFailure {
   if (found?.storageHash !== expectedStorageHash) return { kind: 'storageHashMoved', found };
   if (checkedPolicies === undefined) return { kind: 'markerChanged', found };
-  const comparison = compareMarkerDatabasePolicies(
+  const comparison = compareDatabasePolicies(
     { policies: found.meta[DATABASE_POLICIES_META_KEY] },
     checkedPolicies,
   );

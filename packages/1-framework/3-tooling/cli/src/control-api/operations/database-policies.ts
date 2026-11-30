@@ -1,9 +1,7 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
 import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import {
   type ChangeStrategy,
   DATA_PROTECTION_KEYS,
-  DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
   type DatabasePolicyDifference,
@@ -38,24 +36,15 @@ import {
   type PlanSpace,
 } from './plan-arguments';
 
-/** The database's config as the application space's marker carries it in `meta.policies`. */
-export function databaseConfigOfAppMarker(
-  markers: ReadonlyMap<string, ContractMarkerRecord | null>,
-  appSpaceId: string,
-): DatabaseConfigRecord {
-  return { policies: markers.get(appSpaceId)?.meta[DATABASE_POLICIES_META_KEY] };
-}
-
 /**
- * The database's policies in force: what the application space's marker records, filled from
- * the defaults. Recorded policies that are not valid are corrupt policies, named by where they are recorded.
+ * The database's policies in force: what its config records, filled from the defaults. Recorded
+ * policies that are not valid are corrupt policies, named by where they are recorded.
  */
 export function databasePoliciesInForce(
-  markers: ReadonlyMap<string, ContractMarkerRecord | null>,
-  appSpaceId: string,
+  config: DatabaseConfigRecord,
   configLocation: string,
 ): DatabasePolicies {
-  const inForce = databasePoliciesOf(databaseConfigOfAppMarker(markers, appSpaceId));
+  const inForce = databasePoliciesOf(config);
   if (!inForce.ok) {
     throw errorPoliciesCorrupt({ why: inForce.failure.why, configLocation });
   }
@@ -125,7 +114,7 @@ export function checkRunPolicies(args: {
         source:
           declaresChange && ref !== undefined
             ? { kind: 'ref', refName: ref.name }
-            : { kind: 'marker' },
+            : { kind: 'database' },
         targetHash: args.targetHash,
         migrationPlan:
           args.migrationPlan ??
@@ -179,7 +168,7 @@ function forbiddingSettings(
 
 /**
  * The settings a checked run forbids. A setting the run records from `ref` is the ref's; any other
- * is the marker's.
+ * is the database's.
  */
 export function forbiddingSettingsOfRun(
   checked: CheckedDatabasePolicies,
@@ -189,7 +178,7 @@ export function forbiddingSettingsOfRun(
   return forbiddingSettings(dataProtectionOfRun(checked), (setting) =>
     ref !== undefined && declared?.[setting] !== undefined
       ? { kind: 'ref', refName: ref.name }
-      : { kind: 'marker' },
+      : { kind: 'database' },
   );
 }
 

@@ -9,7 +9,7 @@ import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schem
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
   enumValueCoordinateFromJson,
@@ -1371,7 +1371,7 @@ export async function checkDatabasePolicies(
   markerOps: MarkerOperations,
   checked: DatabasePolicies,
 ): Promise<Result<void, MongoMigrationRunnerFailure>> {
-  const comparison = compareMarkerDatabasePolicies(await markerOps.readDatabaseConfig(), checked);
+  const comparison = compareDatabasePolicies(await markerOps.readDatabaseConfig(), checked);
   switch (comparison.kind) {
     case 'held':
       return okVoid();

@@ -13,6 +13,7 @@ import { ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { configOfAppMarker } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -51,6 +52,8 @@ function createMockFamilyInstance(overrides?: {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
     readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    readDatabaseConfig: async () =>
+      configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -174,7 +177,7 @@ describe('executeDbUpdate, database policies', () => {
         code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
         severity: 'error',
         summary: "This database's change policy permits only migrations",
-        why: 'The marker records change: migrate, so db update may not move it.',
+        why: 'The database records change: migrate, so db update may not move it.',
         fix: RECOVERY,
         nextActions: [{ kind: 'user-choice', label: RECOVERY }],
         meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },

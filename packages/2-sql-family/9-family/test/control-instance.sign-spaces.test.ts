@@ -26,7 +26,6 @@ function createMarkerStore(
     readonly bootstrapSql?: string;
     readonly holdsMarkerLockOutsideTransaction?: boolean;
     readonly recordedPolicies?: unknown;
-    readonly recordsPoliciesApart?: boolean;
   } = {},
 ) {
   let markers = new Map(Object.entries(initial));
@@ -72,13 +71,9 @@ function createMarkerStore(
           },
         }
       : {}),
-    ...(options.recordsPoliciesApart === true
-      ? {
-          async recordDatabasePolicies(_driver: unknown, policies: unknown) {
-            events.push(`record policies ${JSON.stringify(policies)}`);
-          },
-        }
-      : {}),
+    async recordDatabasePolicies(_driver: unknown, policies: unknown) {
+      events.push(`record policies ${JSON.stringify(policies)}`);
+    },
     async readMarker(_driver: unknown, space: string) {
       const stored = markers.get(space);
       return stored === undefined
@@ -157,19 +152,11 @@ describe("sql family database's config", () => {
   });
 
   it('records the policies through its control adapter, writing no marker', async () => {
-    const store = createMarkerStore({}, { recordsPoliciesApart: true });
+    const store = createMarkerStore({});
 
     await store.instance.recordDatabasePolicies({ driver, policies: DEFAULT_DATABASE_POLICIES });
 
     expect(store.events).toEqual([`record policies ${JSON.stringify(DEFAULT_DATABASE_POLICIES)}`]);
-  });
-
-  it('refuses to record the policies apart on a target that keeps them in the application marker', async () => {
-    const store = createMarkerStore({});
-
-    await expect(
-      store.instance.recordDatabasePolicies({ driver, policies: DEFAULT_DATABASE_POLICIES }),
-    ).rejects.toThrow("records the database's policies in the application space's marker");
   });
 });
 

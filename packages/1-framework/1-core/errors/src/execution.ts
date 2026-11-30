@@ -65,8 +65,11 @@ export function errorTargetMismatch(
   });
 }
 
+const SIGN_NEEDS_RECONCILE =
+  "db sign needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.";
+
 /**
- * Marker row exists but column values fail schema validation.
+ * Marker row exists but column values fail schema validation. Deleting the row does not loosen the database's policies, so `db sign` is still refused when they do not permit `reconcile`.
  */
 export function errorMarkerRowCorrupt(options: {
   readonly why: string;
@@ -79,13 +82,13 @@ export function errorMarkerRowCorrupt(options: {
     'Marker row is corrupt or incompatible',
     {
       why: options.why,
-      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker.`,
+      fix: `The ${options.markerLocation} row for space "${options.space}" contains invalid data. Delete the row, then run \`{bin} db sign --db <url>\` to write a fresh marker. ${SIGN_NEEDS_RECONCILE}`,
       nextActions: [
         {
           kind: 'run-command',
           label: 'Write a fresh marker',
           command: '{bin} db sign --db <url>',
-          reason: `Delete the invalid ${options.markerLocation} row for space "${options.space}" first — this command then writes a valid one.`,
+          reason: `Delete the invalid ${options.markerLocation} row for space "${options.space}" first — this command then writes a valid one. It needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.`,
         },
       ],
       meta: { space: options.space },

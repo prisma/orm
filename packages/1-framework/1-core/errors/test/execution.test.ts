@@ -175,8 +175,18 @@ describe('Runtime Errors', () => {
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.MARKER_ROW_CORRUPT');
     expect(error.message).toBe('Marker row is corrupt or incompatible');
-    expect(error.fix).toContain('space "app"');
-    expect(error.fix).toContain('{bin} db sign');
+    expect(error.fix).toBe(
+      'The prisma_contract.marker row for space "app" contains invalid data. Delete the row, then run `{bin} db sign --db <url>` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database\'s does not, report the row to whoever owns the database instead.',
+    );
+  });
+
+  it('errorMarkerRowCorrupt offers neither --force nor --permit-policy-change', () => {
+    const error = errorMarkerRowCorrupt({
+      why: 'Invalid contract marker row: invariants must be string[]',
+      space: 'app',
+      markerLocation: 'prisma.signatures',
+    });
+    expect(JSON.stringify(error.toEnvelope())).not.toMatch(/--force|--permit-policy-change/);
   });
 
   it('errorMarkerReadFailed creates CONTRACT.MARKER_READ_FAILED envelope', () => {

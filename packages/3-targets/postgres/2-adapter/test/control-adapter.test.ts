@@ -2263,6 +2263,8 @@ describe('PostgresControlAdapter', () => {
         readonly access?: { readonly readable: boolean; readonly filtered: boolean };
         readonly earlierRelease?: boolean;
         readonly selectFails?: Error;
+        readonly catalogFails?: Error;
+        readonly accessCheckFails?: Error;
       } = {},
     ) {
       const statements: string[] = [];
@@ -2272,6 +2274,7 @@ describe('PostgresControlAdapter', () => {
         query: async <Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) => {
           statements.push(sql);
           if (sql.includes('pg_catalog.pg_attribute')) {
+            if (options.catalogFails !== undefined) throw options.catalogFails;
             const columns =
               params?.[1] === 'config' && options.policiesColumn !== false
                 ? [{ column_name: 'id' }, { column_name: 'policies' }]
@@ -2279,6 +2282,7 @@ describe('PostgresControlAdapter', () => {
             return { rows: columns as unknown as Row[] };
           }
           if (sql.includes('pg_catalog.row_security_active')) {
+            if (options.accessCheckFails !== undefined) throw options.accessCheckFails;
             return {
               rows: [options.access ?? { readable: true, filtered: false }] as unknown as Row[],
             };
@@ -2374,6 +2378,21 @@ describe('PostgresControlAdapter', () => {
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
         code: 'CONTRACT.POLICIES_READ_FAILED',
         why: expect.stringContaining('Row-level security'),
+      });
+    });
+
+    it.each([
+      ['the probe of its columns', { catalogFails: new Error('Connection terminated') }],
+      [
+        'the check of what the role may read',
+        { accessCheckFails: new Error('Connection terminated') },
+      ],
+    ])('reports a failure of %s as a failed read of the policies', async (_, failure) => {
+      const { driver } = configDriver(failure);
+
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+        code: 'CONTRACT.POLICIES_READ_FAILED',
+        why: 'Connection terminated',
       });
     });
 

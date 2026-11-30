@@ -206,8 +206,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         ? target.ref.hash
         : target.hash;
   const inForce = databasePoliciesInForce(
-    markerRows,
-    aggregate.app.spaceId,
+    await familyInstance.readDatabaseConfig({ driver }),
     familyInstance.configLocation,
   );
 

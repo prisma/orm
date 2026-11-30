@@ -32,7 +32,7 @@ import type {
 } from '@internal/framework-components/control';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   SchemaTreeNode,
   sameMarkerHashes,
@@ -313,7 +313,7 @@ export interface SqlControlFamilyInstance
   }): Promise<boolean>;
 
   /**
-   * Records the database's policies, without writing a marker, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`: a target that keeps the policies in the application space's marker has no such write, and this throws there; it writes them through {@link updateMarker}.
+   * Records the database's policies without signing any space, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`.
    */
   recordDatabasePolicies(options: {
     readonly driver: SqlControlDriverInstance<string>;
@@ -738,7 +738,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     driver: SqlControlDriverInstance<string>,
     checked: DatabasePolicies,
   ): Promise<SpaceSignature | undefined> => {
-    const comparison = compareMarkerDatabasePolicies(
+    const comparison = compareDatabasePolicies(
       await controlAdapter.readDatabaseConfig(driver),
       checked,
     );
@@ -1024,13 +1024,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
       readonly policies: DatabasePolicies;
     }): Promise<void> {
-      const controlAdapter = getControlAdapter();
-      if (controlAdapter.recordDatabasePolicies === undefined) {
-        throw new InvariantError(
-          `The ${controlAdapter.targetId} target records the database's policies in the application space's marker; write them with updateMarker.`,
-        );
-      }
-      await controlAdapter.recordDatabasePolicies(options.driver, options.policies);
+      await getControlAdapter().recordDatabasePolicies(options.driver, options.policies);
     },
     async readLedger(options: {
       readonly driver: SqlControlDriverInstance<string>;

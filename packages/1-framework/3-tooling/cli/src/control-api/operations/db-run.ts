@@ -281,8 +281,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       app: appSpace,
       markers: markerRows,
       inForce: databasePoliciesInForce(
-        markerRows,
-        aggregate.app.spaceId,
+        await familyInstance.readDatabaseConfig({ driver }),
         familyInstance.configLocation,
       ),
       ref: options.ref,

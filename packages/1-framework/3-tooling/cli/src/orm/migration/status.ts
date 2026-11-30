@@ -2,6 +2,7 @@ import { ormConfigSection } from '@internal/config-loader';
 import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
 import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import {
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   type DatabasePolicyDifference,
   databasePoliciesOf,
@@ -35,7 +36,6 @@ import {
   unreadableFiles,
   unreadableRefNamed,
 } from '../../control-api/operations/contract-space-aggregate-loader';
-import { databaseConfigOfAppMarker } from '../../control-api/operations/database-policies';
 import { hasMigrationPath } from '../../control-api/operations/graph-queries';
 import {
   refuseMissingInvariantPath,
@@ -62,6 +62,7 @@ import {
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
+import { CliStructuredError as DomainCliError } from '../../utils/cli-errors';
 import { closeQuietly, maskConnectionUrl, readContractEnvelope } from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
@@ -90,8 +91,8 @@ import { contractPathFor, displayPath, migrationsDirFor } from './paths';
 import {
   contractUnreadableFinding,
   markerNotInHistoryFinding,
-  markerPoliciesUnreadableFinding,
   missingInvariantsFinding,
+  policiesUnreadableFinding,
   type StatusFinding,
   unreadableFileFinding,
 } from './status-findings';
@@ -106,12 +107,41 @@ function shortDisplayHash(hash: string): string {
 interface DatabaseState {
   readonly markersBySpace: ReadonlyMap<string, ContractMarkerRecord>;
   readonly ledgersBySpace: ReadonlyMap<string, readonly LedgerEntryRecord[]>;
+  /** The database's config, or why a role may not read it, which `migration status` reports and goes on. */
+  readonly config: Result<DatabaseConfigRecord, DomainCliError>;
 }
 
 const NO_DATABASE_STATE: DatabaseState = {
   markersBySpace: new Map(),
   ledgersBySpace: new Map(),
+  config: ok({ policies: undefined }),
 };
+
+/** The database's config; a role that may not read it is reported, not refused. */
+async function readDatabaseConfig(
+  client: ControlClient,
+): Promise<Result<DatabaseConfigRecord, DomainCliError>> {
+  try {
+    return ok(await client.readDatabaseConfig());
+  } catch (error) {
+    if (DomainCliError.is(error) && error.code === 'CONTRACT.POLICIES_READ_FAILED') {
+      return notOk(error);
+    }
+    throw error;
+  }
+}
+
+/** The policies in force, or why they cannot be read: the role may not read them, or they are not valid. */
+function databasePoliciesRead(
+  config: Result<DatabaseConfigRecord, DomainCliError>,
+  configLocation: string,
+): Result<DatabasePolicies, DomainCliError> {
+  if (!config.ok) return notOk(config.failure);
+  const read = databasePoliciesOf(config.value);
+  return read.ok
+    ? ok(read.value)
+    : notOk(errorPoliciesCorrupt({ why: read.failure.why, configLocation }));
+}
 
 type ControlClient = ReturnType<typeof createControlClient>;
 
@@ -127,11 +157,12 @@ async function readDatabaseState(inputs: {
   try {
     await client.connect(inputs.connection);
     const markersBySpace = new Map(await client.readAllMarkers());
+    const config = await readDatabaseConfig(client);
     const ledgersBySpace = new Map<string, readonly LedgerEntryRecord[]>();
     for (const spaceId of inputs.spaceIds) {
       ledgersBySpace.set(spaceId, await client.readLedger(spaceId));
     }
-    return ok({ markersBySpace, ledgersBySpace });
+    return ok({ markersBySpace, ledgersBySpace, config });
   } catch (error) {
     return notOk(
       normalizeError(
@@ -549,17 +580,11 @@ export const migrationStatusCommand = defineOrmCommand({
     let reportedUnreadablePolicies = false;
     /** The database's policies, or undefined when they cannot be read, which is reported once as a finding. */
     const appPoliciesInForce = (): DatabasePolicies | undefined => {
-      const read = databasePoliciesOf(
-        databaseConfigOfAppMarker(database.markersBySpace, aggregate.app.spaceId),
-      );
+      const read = databasePoliciesRead(database.config, configLocation);
       if (read.ok) return read.value;
       if (!reportedUnreadablePolicies) {
         reportedUnreadablePolicies = true;
-        findings.push(
-          markerPoliciesUnreadableFinding(
-            errorPoliciesCorrupt({ why: read.failure.why, configLocation }),
-          ),
-        );
+        findings.push(policiesUnreadableFinding(read.failure));
       }
       return undefined;
     };

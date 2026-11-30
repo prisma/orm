@@ -27,7 +27,10 @@ afterEach(cleanupProjectDirs);
 describe('db sign when a marker changes while it runs', () => {
   function appChangedExtensionSigns() {
     mocks.dbSign.mockResolvedValue(
-      ok({ spaces: [conflictSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [conflictSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+      }),
     );
   }
 
@@ -50,7 +53,10 @@ describe('db sign when a marker changes while it runs', () => {
   it('names schema failures and changed markers together', async () => {
     const dir = await projectDir();
     mocks.dbSign.mockResolvedValue(
-      ok({ spaces: [failedSpace('app', HASH_A), conflictSpace('pgvector', HASH_EXT)] }),
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [failedSpace('app', HASH_A), conflictSpace('pgvector', HASH_EXT)],
+      }),
     );
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
@@ -98,6 +104,7 @@ describe('db sign when a marker changes while it runs', () => {
     const previous = { storageHash: HASH_PREVIOUS, profileHash: 'profile' };
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [
           { ...conflictSpace('app', HASH_A), expected: previous, found: previous },
           signedSpace('pgvector', HASH_EXT),
@@ -125,6 +132,7 @@ describe('db sign when a marker changes while it runs', () => {
     const previous = { storageHash: HASH_PREVIOUS, profileHash: 'profile' };
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [
           {
             ...conflictSpace('app', HASH_A),
@@ -231,7 +239,9 @@ describe('db sign when a marker changes while it runs', () => {
 
   it('hands the control client the invocation, so a refusal repeats the --db the user gave', async () => {
     const dir = await projectDir();
-    mocks.dbSign.mockResolvedValue(ok({ spaces: [signedSpace('app', HASH_A)] }));
+    mocks.dbSign.mockResolvedValue(
+      ok({ changePolicy: ['migrate', 'reconcile'], spaces: [signedSpace('app', HASH_A)] }),
+    );
 
     await harness(ormConfig()).run(['db', 'sign', '--db', CONNECTION, '--json'], { cwd: dir });
 

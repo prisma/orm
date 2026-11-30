@@ -8,6 +8,7 @@ import {
   type ControlStack,
   DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
+  type DatabasePolicies,
   type MarkerDestination,
   type MarkerInsert,
 } from '@internal/framework-components/control';
@@ -40,6 +41,7 @@ import {
   insertLedgerRow,
   insertMarkerRow,
   readLedgerEntries,
+  recordPoliciesInAppMarker,
   upsertMarkerRow,
 } from './marker-ledger';
 
@@ -187,6 +189,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     destination: MarkerDestination,
   ): Promise<void> {
     await upsertMarkerRow(driver, space, destination);
+  }
+
+  /** MySQL and MariaDB record the database's policies in the application space's marker; see {@link recordPoliciesInAppMarker}. */
+  async recordDatabasePolicies(
+    driver: SqlControlDriverInstance<TargetId>,
+    policies: DatabasePolicies,
+  ): Promise<void> {
+    await recordPoliciesInAppMarker(driver, policies);
   }
 
   async updateMarker(

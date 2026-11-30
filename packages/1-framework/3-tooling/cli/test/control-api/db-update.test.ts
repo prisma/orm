@@ -17,6 +17,7 @@ import {
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { configOfAppMarker } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -57,6 +58,8 @@ function createMockFamilyInstance(overrides?: {
   return {
     familyId: 'sql',
     readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    readDatabaseConfig: async () =>
+      configOfAppMarker((overrides?.readAllMarkers ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty

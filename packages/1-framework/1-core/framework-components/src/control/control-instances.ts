@@ -115,7 +115,7 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
   }): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
 
   /**
-   * Reads the database's config: the one record of settings for the whole database, whatever contract spaces it has signed. A database that records none reads as a record whose fields are all `undefined`. A role that cannot read it all gets `CONTRACT.POLICIES_READ_FAILED`, never a record missing what it could not read.
+   * Reads the database's config: the one record of settings for the whole database, whatever contract spaces it has signed. A database that records none reads as a record whose fields are all `undefined`. A read that cannot see all of it fails rather than return a record missing what it could not see.
    */
   readDatabaseConfig(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;

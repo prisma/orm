@@ -67,9 +67,9 @@ export interface SqlControlAdapter<TTarget extends string = string>
   readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>;
 
   /**
-   * Records the database's policies apart from any marker, on a target whose config is its own store, such as `prisma.config` on PostgreSQL. The adapter's marker writes call it for `MarkerDestination.databasePolicies`, so it is the one code that writes them. A target that keeps the policies in the application space's marker has none: they are written with that marker.
+   * Records the database's policies in its config without signing any space, as a run that changes only the policies does. A target that keeps the policies in the application space's marker sets them there, keeping the rest of that marker, and refuses when the database has no application marker.
    */
-  recordDatabasePolicies?(
+  recordDatabasePolicies(
     driver: SqlControlDriverInstance<TTarget>,
     policies: DatabasePolicies,
   ): Promise<void>;

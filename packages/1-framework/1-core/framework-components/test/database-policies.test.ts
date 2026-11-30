@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DatabaseConfigRecord } from '../src/control/database-config';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
-  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   databasePoliciesMovedFailure,
@@ -40,10 +39,6 @@ describe('databasePoliciesOf', () => {
     expect(databasePoliciesOf(recording(MIGRATE_ONLY)).assertOk()).toEqual(MIGRATE_ONLY);
   });
 
-  it('keeps the key a marker records the policies under', () => {
-    expect(DATABASE_POLICIES_META_KEY).toBe('policies');
-  });
-
   it('fills settings the database leaves out from the defaults, and sorts the strategies', () => {
     expect(
       databasePoliciesOf(
@@ -74,10 +69,6 @@ describe('databasePoliciesOf', () => {
         'The policies the database records are not a valid policy declaration',
       ),
     });
-  });
-
-  it('names no marker field in why the policies cannot be read', () => {
-    expect(databasePoliciesOf(recording('x')).assertNotOk().why).not.toContain('meta');
   });
 });
 
@@ -200,21 +191,22 @@ describe('parseDeclaredDatabasePolicies', () => {
   });
 });
 
-describe('compareMarkerDatabasePolicies', () => {
+describe('compareDatabasePolicies', () => {
   it('holds the defaults when the database records nothing', () => {
-    expect(compareMarkerDatabasePolicies(RECORDING_NONE, DEFAULT_DATABASE_POLICIES)).toEqual({
+    expect(compareDatabasePolicies(RECORDING_NONE, DEFAULT_DATABASE_POLICIES)).toEqual({
       kind: 'held',
     });
   });
 
   it('reports the policies another run recorded as moved, with the policies found', () => {
-    expect(
-      compareMarkerDatabasePolicies(recording(MIGRATE_ONLY), DEFAULT_DATABASE_POLICIES),
-    ).toEqual({ kind: 'moved', found: MIGRATE_ONLY });
+    expect(compareDatabasePolicies(recording(MIGRATE_ONLY), DEFAULT_DATABASE_POLICIES)).toEqual({
+      kind: 'moved',
+      found: MIGRATE_ONLY,
+    });
   });
 
   it('reports policies that cannot be read as unreadable, not moved', () => {
-    expect(compareMarkerDatabasePolicies(recording('x'), DEFAULT_DATABASE_POLICIES)).toMatchObject({
+    expect(compareDatabasePolicies(recording('x'), DEFAULT_DATABASE_POLICIES)).toMatchObject({
       kind: 'unreadable',
       why: expect.stringContaining('not a valid policy declaration'),
     });

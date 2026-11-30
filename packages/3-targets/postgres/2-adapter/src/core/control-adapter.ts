@@ -376,25 +376,31 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   async readDatabaseConfig(
     driver: SqlControlDriverInstance<'postgres'>,
   ): Promise<DatabaseConfigRecord> {
+    try {
+      return await this.readDatabaseConfigResult(driver);
+    } catch (error) {
+      if (isStructuredError(error)) throw error;
+      throw errorConfigUnreadable(error instanceof Error ? error.message : String(error), error);
+    }
+  }
+
+  private async readDatabaseConfigResult(
+    driver: SqlControlDriverInstance<'postgres'>,
+  ): Promise<DatabaseConfigRecord> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (
       !(await prismaTableHasColumns(driver, PRISMA_TABLE_NAMES.config, [
         config.policies.columnName,
       ]))
     ) {
-      if (await prismaTablesFromEarlierRelease(lower, driver, APP_SPACE_ID)) {
+      if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
         throw errorPrismaTablesFromEarlierRelease();
       }
       return { policies: undefined };
     }
     await assertPoliciesReadable(driver);
-    try {
-      const [row] = await execute(lower, driver, config.select(config.policies).build());
-      return { policies: row?.['policies'] };
-    } catch (error) {
-      if (isStructuredError(error)) throw error;
-      throw errorConfigUnreadable(error instanceof Error ? error.message : String(error), error);
-    }
+    const [row] = await execute(lower, driver, config.select(config.policies).build());
+    return { policies: row?.['policies'] };
   }
 
   /**
@@ -599,7 +605,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     return true;
   }
 
-  /** The database's policies are the one row of `prisma.config`. The marker writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies; nothing else writes the table. */
+  /** The database's policies are the one row of `prisma.config`. The marker writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
   async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'postgres'>,
     policies: DatabasePolicies,

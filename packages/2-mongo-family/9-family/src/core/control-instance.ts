@@ -20,7 +20,7 @@ import type {
 } from '@internal/framework-components/control';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   sameMarkerHashes,
   VERIFY_CODE_HASH_MISMATCH,
@@ -285,7 +285,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     checked: DatabasePolicies,
   ): Promise<SpaceSignature | undefined> {
-    const comparison = compareMarkerDatabasePolicies(
+    const comparison = compareDatabasePolicies(
       await getControlAdapter().readDatabaseConfig(driver),
       checked,
     );

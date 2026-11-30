@@ -607,8 +607,7 @@ export function createMigrateCommand(
         const refEntry = target.entry;
         const permitPolicyChange = args.flags.permitPolicyChange === true;
         const inForce = databasePoliciesInForce(
-          markers,
-          aggregate.app.spaceId,
+          await client.readDatabaseConfig(),
           familyInstance.configLocation,
         );
         const planned = await planEverySpace({

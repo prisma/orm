@@ -1,6 +1,6 @@
 import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import {
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
   type MigrationRunnerFailure,
@@ -19,10 +19,7 @@ export async function checkDatabasePoliciesHeld(
   driver: SqlControlDriverInstance<string>,
   checked: DatabasePolicies,
 ): Promise<Result<void, MigrationRunnerFailure>> {
-  const comparison = compareMarkerDatabasePolicies(
-    await family.readDatabaseConfig({ driver }),
-    checked,
-  );
+  const comparison = compareDatabasePolicies(await family.readDatabaseConfig({ driver }), checked);
   switch (comparison.kind) {
     case 'held':
       return okVoid();

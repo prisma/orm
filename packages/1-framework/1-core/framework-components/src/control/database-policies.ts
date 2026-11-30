@@ -222,7 +222,7 @@ export function databasePolicyDifferences(
 }
 
 /** How the policies a database records compare with those a caller checked. */
-export type MarkerDatabasePoliciesComparison =
+export type DatabasePoliciesComparison =
   | { readonly kind: 'held' }
   | { readonly kind: 'moved'; readonly found: DatabasePolicies }
   | { readonly kind: 'unreadable'; readonly why: string };
@@ -231,10 +231,10 @@ export type MarkerDatabasePoliciesComparison =
  * Compares the policies `config` records with `checked`, as a runner checks under its lock that the
  * policies a caller checked are still those in force.
  */
-export function compareMarkerDatabasePolicies(
+export function compareDatabasePolicies(
   config: DatabaseConfigRecord,
   checked: DatabasePolicies,
-): MarkerDatabasePoliciesComparison {
+): DatabasePoliciesComparison {
   const inForce = databasePoliciesOf(config);
   if (!inForce.ok) return { kind: 'unreadable', why: inForce.failure.why };
   return databasePolicyDifferences(checked, inForce.value).length === 0

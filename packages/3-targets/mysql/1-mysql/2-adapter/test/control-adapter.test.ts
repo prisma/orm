@@ -1,4 +1,8 @@
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
+import {
+  DEFAULT_DATABASE_POLICIES,
+  storedDatabasePolicies,
+} from '@internal/framework-components/control';
 import { DdlColumn, DdlNode } from '@internal/sql-relational-core/ast';
 import { createTable } from '@internal/target-mysql/contract-free';
 import type { MysqlDdlVisitor } from '@internal/target-mysql/ddl';
@@ -119,6 +123,31 @@ describe('MysqlControlAdapter', () => {
     expect(await createAdapter().readDatabaseConfig(catalogDriver([], []))).toEqual({
       policies: undefined,
     });
+  });
+
+  it("records the policies in the application space's marker, keeping its other meta", async () => {
+    const params: (readonly unknown[])[] = [];
+    const driver = recordingDriver((sql, sent) => {
+      params.push(sent);
+      return sql.startsWith('SELECT meta') ? [{ meta: '{"note":"kept"}' }] : [];
+    });
+
+    await createAdapter().recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES);
+
+    expect(driver.statements.at(-1)).toBe('UPDATE `_prisma_marker` SET meta = ? WHERE space = ?');
+    expect(params.at(-1)).toEqual([
+      JSON.stringify({ note: 'kept', policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES) }),
+      'app',
+    ]);
+  });
+
+  it('refuses to record the policies, writing nothing, when there is no application marker', async () => {
+    const driver = recordingDriver(() => []);
+
+    await expect(
+      createAdapter().recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES),
+    ).rejects.toThrow('this database has none to record them in');
+    expect(driver.statements.some((sql) => sql.startsWith('UPDATE'))).toBe(false);
   });
 
   it('refuses a marker row whose invariants are not JSON', async () => {

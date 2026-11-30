@@ -103,7 +103,7 @@ describe('converted factories carry typed nextActions', () => {
         label: 'Write a fresh marker',
         command: '{bin} db sign --db <url>',
         reason:
-          'Delete the invalid prisma_contract.marker row for space "app" first — this command then writes a valid one.',
+          'Delete the invalid prisma_contract.marker row for space "app" first — this command then writes a valid one. It needs a change policy that permits reconcile; if the database\'s does not, report the row to whoever owns the database instead.',
       },
     ]);
   });
