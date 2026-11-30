@@ -32,7 +32,22 @@ const included = [
   'architecture.config.json',
 ];
 
+// Files that name old names on purpose: records of the rename, its tools and the check that keeps
+// the word out. The script must never change them; it stops if a rule would.
+const onPurpose = [
+  [/^packages\/9-public\/removed-error-codes\.json$/, 'records each renamed code by its old name'],
+  [/^projects\//, 'the rename table, its tools and project records'],
+  [
+    /^scripts\/lint-marker-word(\.test)?\.mjs$/,
+    'the check that keeps the word out, and its allow-list',
+  ],
+  [/^upgrade-instructions\//, 'upgrade fragments and scripts map the old names'],
+  [/^test\/integration\/test\/upgrade-instructions\//, 'tests and fixtures of the upgrade scripts'],
+  [/^docs\/glossary\.md$/, 'the glossary notes the former name once'],
+];
+
 const denied = [
+  ...onPurpose,
   [/^docs\/releases\//, 'release history'],
   [/^skills\/prisma-8\/upgrading\//, 'released upgrade guides'],
   [
@@ -86,7 +101,10 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function buildRules() {
   const rules = [];
   for (const [from, to] of Object.entries(table.errorCodes))
-    rules.push([new RegExp(`(?<![\\w.])${escapeRegExp(from)}(?![\\w])`, 'g'), to]);
+    rules.push([
+      new RegExp(`(?<![\\w.])(?<!Renamed from \`)${escapeRegExp(from)}(?![\\w])`, 'g'),
+      to,
+    ]);
   const ids = Object.keys(table.identifiers);
   if (ids.length > 0) {
     const alternation = ids
@@ -160,8 +178,19 @@ function main() {
       if (anyRule.test(source)) skipped.set(file, reason);
       continue;
     }
-    let result = source;
+    const exempt = table.fileExemptions?.[file] ?? [];
+    const kept = [];
+    let result = source.replace(
+      exempt.length === 0
+        ? /$^/
+        : new RegExp(`(?<![\\w$])(?:${exempt.map(escapeRegExp).join('|')})(?![\\w$])`, 'g'),
+      (m) => {
+        kept.push(m);
+        return `\uE000${kept.length - 1}\uE000`;
+      },
+    );
     for (const [pattern, replacement] of rules) result = result.replace(pattern, replacement);
+    result = result.replace(/\uE000(\d+)\uE000/g, (_, i) => kept[Number(i)]);
     if (result === source) continue;
 
     for (const needle of protectedStrings)
@@ -177,6 +206,9 @@ function main() {
     changed.push([file, result]);
   }
 
+  for (const [file] of changed)
+    if (onPurpose.some(([pattern]) => pattern.test(file)))
+      stop(`${file} names old names on purpose, and the rename would change it; nothing written`);
   if (!dryRun) for (const [file, text] of changed) writeFileSync(file, text);
 
   console.log(`moved ${moved.length} files${dryRun ? ' (dry run)' : ''}`);

@@ -21,7 +21,10 @@ const table = JSON.parse(readFileSync(join(here, 'rename-marker-to-signature.jso
 const [logFile, base] = process.argv.slice(2);
 
 const WHY =
-  'the contract marker is now called the contract signature, matching the table `prisma.signatures` and the command `db sign`';
+  'the contract marker is now called the contract signature, after the command that writes it, `db sign`';
+const OUTCOME_RENAMES = { SpaceSignature: 'SpaceSignOutcome' };
+const OUTCOME_WHY =
+  'the outcome of signing a space is no longer named like the signature it writes';
 const removedFactories = {
   errorMarkerRequired: 'CONTRACT.MARKER_REQUIRED',
   errorFamilyReadMarkerSqlRequired: 'CONFIG.FAMILY_READ_MARKER_REQUIRED',
@@ -78,7 +81,74 @@ function renamesIn(lines) {
     .filter(([from]) => text.includes(`"${from}"`) || text.includes(`'${from}'`))
     .map(([from, to]) => `\`${from}\` is \`${to}\``);
   const marker = /property marker\??:/.test(text) ? ['the property `marker` is `signature`'] : [];
-  return [...names, ...codes, ...marker];
+  const strings = Object.entries(table.strings)
+    .filter(([from]) => text.includes(`'${from}'`) || text.includes(`"${from}"`))
+    .map(([from, to]) => `\`'${from}'\` is \`'${to}'\``);
+  return [...names, ...codes, ...marker, ...strings];
+}
+
+function outcomeRenamesIn(lines) {
+  const text = lines.join('\n');
+  return Object.entries(OUTCOME_RENAMES)
+    .filter(([from]) => new RegExp(`(?<![\\w$])${from}(?![\\w$])`).test(text))
+    .map(([from, to]) => `\`${from}\` is \`${to}\``);
+}
+
+const apiCache = new Map();
+function oldApi(pkg) {
+  if (!apiCache.has(pkg))
+    apiCache.set(
+      pkg,
+      execFileSync('git', ['show', `${base}:packages/9-public/${pkg}/api.txt`], {
+        encoding: 'utf8',
+        maxBuffer: 1 << 26,
+      })
+        .split('\n')
+        .filter((line) => line !== '' && !line.startsWith('#')),
+    );
+  return apiCache.get(pkg);
+}
+
+/** The types an export's lines use, from its package, whose own lines held a renamed name. */
+function renamesThrough(pkg, lines, self) {
+  const usedBy = (text) => new Set(text.match(/(?<![\w$.])[A-Z][A-Za-z0-9]+/g) ?? []);
+  const through = [];
+  const renamed = new Set();
+  const seen = new Set([self]);
+  let frontier = [...usedBy(lines.join('\n'))];
+  for (let depth = 0; depth < 5 && frontier.length > 0; depth++) {
+    const next = [];
+    for (const type of frontier) {
+      if (seen.has(type)) continue;
+      seen.add(type);
+      const own = oldApi(pkg).filter((line) => exportOfLine(line).name === type);
+      if (own.length === 0) continue;
+      const found = [...renamesIn(own), ...outcomeRenamesIn(own)];
+      if (found.length > 0) {
+        const now = table.identifiers[type] ?? OUTCOME_RENAMES[type] ?? type;
+        if (!through.includes(`\`${now}\``)) through.push(`\`${now}\``);
+        for (const item of found) renamed.add(item);
+      }
+      next.push(...usedBy(own.join('\n')));
+    }
+    frontier = next;
+  }
+  return { through: through.slice(0, 6), renamed: [...renamed] };
+}
+
+/** What changed for a user of the export, as sentences. */
+function changeSentences(pkg, path, name, message) {
+  const lines = [...oldLines(pkg, path, name), message];
+  const sentences = [];
+  const direct = renamesIn(lines);
+  if (direct.length > 0) sentences.push(`${capitalised(WHY)}: ${list(direct)}.`);
+  const outcome = outcomeRenamesIn(lines);
+  if (outcome.length > 0) sentences.push(`${capitalised(OUTCOME_WHY)}: ${list(outcome)}.`);
+  const { through, renamed } = renamesThrough(pkg, oldLines(pkg, path, name), name);
+  const fresh = renamed.filter((item) => !direct.includes(item) && !outcome.includes(item));
+  if (fresh.length > 0)
+    sentences.push(`It uses ${list(through)}, which changed because ${WHY}: ${list(fresh)}.`);
+  return sentences.join(' ');
 }
 
 function newReason(pkg, record, message) {
@@ -92,36 +162,69 @@ function newReason(pkg, record, message) {
       .split('\n')
       .filter((line) => line.startsWith(`${record.path}: `));
     const renamed = renamesIn(lines);
-    return `The path is renamed because ${WHY}; import \`${pkg}${now.slice(1)}\`, which publishes the same module${renamed.length > 0 ? `, with ${list(renamed)}` : ''}.`;
+    return `The path is renamed because ${WHY}; import \`${pkg}${now.slice(1)}\`, which publishes the same module${renamed.length > 0 ? `, where ${list(renamed)}` : ''}.`;
   }
   if (Object.hasOwn(removedFactories, record.export))
     return `\`${record.export}\` is removed with its code \`${removedFactories[record.export]}\`, which no command raised; there is no replacement.`;
   if (Object.hasOwn(table.identifiers, record.export))
     return `\`${record.export}\` is renamed \`${table.identifiers[record.export]}\` because ${WHY}.`;
-  const renamed = renamesIn([...oldLines(pkg, record.path, record.export), message]);
-  if (renamed.length === 0) {
+  const said = changeSentences(pkg, record.path, record.export, message);
+  if (said === '') {
     console.error(
       `${pkg} ${record.path} ${record.export}: no renamed name found in its lines; write its reason by hand`,
     );
     process.exit(1);
   }
-  return `${capitalised(WHY)}: ${list(renamed)}.`;
+  return said;
 }
 
 function renameSentence(pkg, record, message) {
   if (
     record.reason.includes(' removed with its code ') ||
     record.reason.includes(' is renamed `') ||
-    record.reason.includes('contract signature')
+    record.reason.includes('contract signature') ||
+    record.reason.includes(OUTCOME_WHY)
   )
     return undefined;
   if (Object.hasOwn(removedFactories, record.export))
     return `It is now removed with its code \`${removedFactories[record.export]}\`, which no command raised.`;
   if (Object.hasOwn(table.identifiers, record.export))
     return `It is now renamed \`${table.identifiers[record.export]}\`, because ${WHY}.`;
-  const renamed = renamesIn([...oldLines(pkg, record.path, record.export), message]);
-  if (renamed.length === 0) return undefined;
-  return `${capitalised(WHY)}: ${list(renamed)}.`;
+  const said = changeSentences(pkg, record.path, record.export, message);
+  return said === '' ? undefined : said;
+}
+
+/** Reasons whose earlier wording the rename makes false, rewritten before names are updated. */
+const REWORDED = [
+  [
+    ", and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234)",
+    ' (prisma/orm#31234)',
+  ],
+  [
+    '; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone.',
+    "; reading a space's signature no longer reads `prisma.config`.",
+  ],
+];
+
+const PROTECTED_MENTION = /^( is renamed| is `| is now| now publishes|, which it now publishes)/;
+/** An existing reason, with each current name that the rename changed given its new name. */
+function currentNames(reason) {
+  let out = reason;
+  for (const [from, to] of [
+    ...Object.entries(table.identifiers),
+    ...Object.entries(OUTCOME_RENAMES),
+  ]) {
+    out = out.replace(
+      new RegExp(`(\`?)(?<![\\w$])${from}(?![\\w$])(\`?)`, 'g'),
+      (m, open, close, at, whole) => {
+        const after = whole.slice(at + m.length);
+        const before = whole.slice(0, at);
+        if (PROTECTED_MENTION.test(after) || /(renamed from|except|as) $/.test(before)) return m;
+        return `${open}${to}${close}`;
+      },
+    );
+  }
+  return out;
 }
 
 const added = [];
@@ -133,6 +236,8 @@ for (const [pkg, records] of recordsByPackage(readFileSync(logFile, 'utf8'))) {
   for (const { record, message } of records) {
     const known = index.get(`${record.path}\0${record.export}\0${record.test}`);
     if (known !== undefined) {
+      for (const [from, to] of REWORDED) known.reason = known.reason.split(from).join(to);
+      known.reason = currentNames(known.reason);
       const sentence = renameSentence(pkg, known, message);
       if (sentence !== undefined && !known.reason.includes(sentence)) {
         known.reason = `${known.reason} ${sentence}`;
@@ -225,3 +330,11 @@ for (const key of new Set([...lostByRecord.keys(), ...movedPaths.keys()])) {
 }
 console.log(`edited ${facadeEdits.length} facade records`);
 for (const e of facadeEdits) console.log(`  ${e}`);
+
+// The records of renamed and removed error codes say why with the same words as the break records.
+const codesFile = 'packages/9-public/removed-error-codes.json';
+const codes = JSON.parse(readFileSync(codesFile, 'utf8'));
+for (const record of codes)
+  if (record.replacedBy !== null)
+    record.reason = `${capitalised(WHY)}, so its code says signature.`;
+writeFileSync(codesFile, `${JSON.stringify(codes, null, 2)}\n`);

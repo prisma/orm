@@ -27,22 +27,18 @@
     "appMarker": "appSignature",
     "appMarkerAfterFail": "appSignatureAfterFail",
     "appMarkerHash": "appSignatureHash",
-    "auditMarker": "auditSignature",
     "baseMarker": "baseSignature",
     "bootstrapMarkerTables": "bootstrapSignatureTables",
     "bootstrapPostgresSignMarkerTables": "bootstrapPostgresSignTables",
     "bootstrapSignMarkerQueries": "bootstrapSignQueries",
     "buildSignMarkerBootstrapQueries": "buildSignBootstrapQueries",
-    "checkMarker": "checkSignature",
     "compareAndSwapMarkerRow": "compareAndSwapSignatureRow",
     "configOfAppMarker": "configOfAppSignature",
     "contractHashAtMarker": "contractHashAtSignature",
-    "contractMarker": "contractSignature",
     "ContractMarkerRecord": "ContractSignatureRecord",
     "ContractMarkerRecordLike": "ContractSignatureRecordLike",
     "ContractMarkerRow": "ContractSignatureRow",
     "ContractMarkerRowSchema": "ContractSignatureRowSchema",
-    "createMarker": "createSignature",
     "createMarkerStore": "createSignatureStore",
     "createMarkerTable": "createSignatureTable",
     "createMatchingSchemaAndMarker": "createMatchingSchemaAndSignature",
@@ -53,7 +49,6 @@
     "databaseMarkerHash": "databaseSignatureHash",
     "databaseMarkerHashBySpace": "databaseSignatureHashBySpace",
     "databaseMarkers": "databaseSignatures",
-    "dbMarker": "dbSignature",
     "decodeMysqlMarkerRow": "decodeMysqlSignatureRow",
     "decodePostgresMarkerRow": "decodePostgresSignatureRow",
     "decodeSqliteMarkerRow": "decodeSqliteSignatureRow",
@@ -86,7 +81,6 @@
     "initMarker": "initSignature",
     "insertMarker": "insertSignature",
     "insertMarkerRow": "insertSignatureRow",
-    "instanceMarker": "instanceSignature",
     "instanceWithMarkerAtContract": "instanceWithSignatureAtContract",
     "instanceWithoutMarker": "instanceWithoutSignature",
     "isLiveMarkerRef": "isLiveSignatureRef",
@@ -333,6 +327,13 @@
     "CONTRACT_MARKER_NAME, DB_MARKER_NAME, MigrationListStylerWithMarkers, styleMarkerName, plainMarkers, hasMarkersFormatter, exampleMarkers": "Migration graph overlay labels, another meaning.",
     "collectionMethodsTestMarker, TEXT_MARKER, GOLDEN_EMPTY_MARKER, CircleMarker, cafeMarkers": "Test fixture names and map markers, another meaning.",
     "marker, markers, Marker, Markers, MARKER": "Bare words need reading one by one: JSON keys and local names are renamed by hand, prose in a later step.",
-    "snake_case names such as count_markers, marker_view, stub_markers, refuse_extension_marker": "Database object names in tests; several name the release candidates table."
+    "snake_case names such as count_markers, marker_view, stub_markers, refuse_extension_marker": "Database object names in tests; several name the release candidates table.",
+    "checkMarker, auditMarker, instanceMarker, createMarker": "Another meaning: the ts_headline StartSel/StopSel markers, a test model attribute, a construction counter, and statements for the release candidates table prisma_contract.marker.",
+    "contractMarker, dbMarker": "The migration graph labels @contract and @db; renamed contractLabel and dbLabel by hand."
+  },
+  "fileExemptions": {
+    "packages/3-targets/postgres/2-adapter/test/migrations/prisma-tables-space.integration.test.ts": [
+      "insertMarker"
+    ]
   }
 }
