@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises';
-import { errorMarkerRowCorrupt } from '@internal/errors/execution';
+import { errorDatabasePoliciesReadFailed, errorMarkerRowCorrupt } from '@internal/errors/execution';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
@@ -386,6 +386,57 @@ describe('migration status', () => {
         ],
       },
     ]);
+  });
+
+  it('says db sign cannot adopt a database with no marker whose change policy permits only migrations', async () => {
+    const project = await projectWithOneMigration();
+    const db = fakeDatabase({ config: { policies: { change: ['migrate'] } } });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+      cwd: project.dir,
+    });
+
+    const notice =
+      "The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
+    expect({ exitCode: run.exitCode, configReads: db.counters.configReads }).toEqual({
+      exitCode: 0,
+      configReads: 1,
+    });
+    expect(run.presented?.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'CONTRACT.MARKER_MISSING',
+        nextActions: [{ kind: 'user-choice', label: notice }],
+      }),
+    ]);
+    expect(JSON.stringify(run.presented)).not.toMatch(/db sign </);
+  });
+
+  it('warns once when it cannot read the policies the notice needs, and claims nothing about them', async () => {
+    const project = await projectWithOneMigration();
+    const db = fakeDatabase({
+      readConfigError: errorDatabasePoliciesReadFailed({
+        why: 'The role that runs this command may not read the table prisma.config.',
+        databaseConfigLocation: 'the table prisma.config',
+      }),
+    });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+      cwd: project.dir,
+    });
+
+    const diagnostics = run.presented?.diagnostics ?? [];
+    expect({
+      exitCode: run.exitCode,
+      configReads: db.counters.configReads,
+      codes: diagnostics.map(({ code }) => code),
+    }).toEqual({
+      exitCode: 0,
+      configReads: 1,
+      codes: ['CONTRACT.DATABASE_POLICIES_READ_FAILED', 'CONTRACT.MARKER_MISSING'],
+    });
+    const notice = JSON.stringify(diagnostics[1]);
+    expect(notice).not.toContain('change policy');
+    expect(notice).toContain('needs adopting first');
   });
 
   it('says nothing of adopting a database when only an extension space has migrations left', async () => {
