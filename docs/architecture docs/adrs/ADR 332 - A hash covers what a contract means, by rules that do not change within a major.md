@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-24
 **Domain:** Contract & Schema, Migration System
-**Supersedes:** the lists of hash inputs in [ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md) ("What contributes to storageHash" and "What contributes to profileHash"), and the profile hash inputs in [ADR 117](ADR%20117%20-%20Extension%20capability%20keys.md)
+**Supersedes:** the lists of hash inputs in [ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md) ("What contributes to storageHash" and "What contributes to profileHash")
 
 ## At a glance
 

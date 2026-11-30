@@ -95,3 +95,7 @@ A bare "ADR NNN" is ambiguous for each of these numbers. ADR 204 names three rec
 - 325: "MariaDB is its own target that extends the MySQL target"; "init gets everything about a database from its facade"
 
 Done is one number per record, with the links and bare mentions of each renumbered record updated.
+
+## An extension's features can depend on the installed version of its database extension
+
+An extension's operations or indexes can need a minimum version of the database extension it wraps; for example, HNSW indexes need pgvector 0.5. Capabilities do not cover this: a capability is a fact about the database version or the connection, checked by `prisma db sign` or the client, and extensions declare none (ADR 335). The project's spec left the need to the extension system, and no decision record or code covers it yet. Done is a decision on where an extension states the database-extension version it needs and what checks it, recorded in a decision record and built.
