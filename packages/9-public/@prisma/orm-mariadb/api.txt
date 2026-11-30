@@ -15,6 +15,7 @@
 ./contract-builder: export now from @prisma/orm-mysql/contract-builder
 ./contract-builder: export rel from @prisma/orm-mysql/contract-builder
 ./contract-builder: export sql from @prisma/orm-mysql/contract-builder
+./contract-builder: export type CodecDescriptor from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ColumnDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ComposedAuthoringHelpers from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type Contract from @prisma/orm-mysql/contract-builder
@@ -22,12 +23,15 @@
 ./contract-builder: export type ContractExecutionSection from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ContractInput from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ContractModelBuilder from @prisma/orm-mysql/contract-builder
+./contract-builder: export type DataType from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ExecutionMutationDefault from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ExecutionMutationDefaultValue from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type FieldNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ForeignKeyIndex from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type IndexNode from @prisma/orm-mysql/contract-builder
+./contract-builder: export type IndexTypeBuilder from @prisma/orm-mysql/contract-builder
+./contract-builder: export type IndexTypeRegistration from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type JsonValue from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ModelLike from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-mysql/contract-builder
