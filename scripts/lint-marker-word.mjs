@@ -145,7 +145,7 @@ const HISTORY = [
   /^packages\/1-framework\/3-tooling\/cli\/recordings\/(ascii|svgs)\//,
   /^packages\/9-public\/(@prisma\/[^/]+\/(api-breaks\.json|api\.txt)|removed-error-codes\.json)$/,
   /^upgrade-instructions\/pending\/[^/]+\/[^/]+\/scripts\//,
-  /^scripts\/lint-marker-word(\.test)?\.mjs$/,
+  /^scripts\/lint-marker-word(\.test\.mjs|\.mjs|\.old-names\.json)$/,
 ];
 
 const PENDING_GUIDE = /^upgrade-instructions\/pending\/[^/]+\/[^/]+\/instructions\.md$/;
