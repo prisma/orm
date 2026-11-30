@@ -41,15 +41,15 @@ A release may add features at any time, and an addition must not affect an appli
    - A check in CI fails when an exported set is none of these.
    - Error codes are an open set. So is every set of `kind` values that an extension can add to.
 2. **Error codes do not disappear.** A check in CI fails when a code that appears in the last release's published code no longer appears in the build, unless the removal is recorded with its reason and the code that replaces it, if one does. A package recorded as removed covers its codes. Within a major, removing a code is a break the policy does not allow; a record is for a deliberate break, such as before `8.0.0`, as `api-breaks.json` is for an API. The check reads text, so a code that is no longer raised but is still compared somewhere passes; the docs say so.
-3. **Our names and names chosen by users or extensions do not share a space.** The rule is in "The name rule" below. It removes the two cases the stream plan names: `fragment` on `db.orm`, and `ORM.AGGREGATE_OPERATION_RESERVED`.
+3. **A name we add never hides or breaks a name a user or an extension chose.** The rule is in "The name rule" below. It removes the two cases the stream plan names: `fragment` on `db.orm`, and `ORM.AGGREGATE_OPERATION_RESERVED` refusing an extension's aggregate operation named like a collection member we add later. The error code stays, for the members a collection has in 8.0.
 4. **Interfaces users implement.** A new required member on an exported interface that users implement is reported as a break by the API check. See "Interfaces users implement" below: the check already does this, and the list the stream plan asked for is not built.
 
 ## The name rule
 
 A name we add later must never change what a name the user or an extension already wrote refers to, and must never make code that works start failing.
 
-1. **Keep the spaces apart.** Each surface holds either only names we choose or only names a user or an extension chooses. `db` and a collection's own members hold our names. `db.orm` (namespaces on PostgreSQL, models on SQLite and MongoDB), `db.sql`, `db.enums` and a collection's `using` hold theirs.
-2. **Where a space is shared on purpose, the user's name wins, and ours has a qualified spelling.** PSL type names are the case: a schema's own `model Ulid` means that model, and the built-in is written `sql.Ulid` (ADR 310). A custom collection class's member wins over a contributed reducer (ADR 020).
+1. **Keep the spaces apart where we can.** `db` holds only names we choose. `db.orm` (namespaces on PostgreSQL, models on SQLite and MongoDB), `db.sql` and `db.enums` hold only names from the contract. A collection's `using` holds names packages contribute.
+2. **Where a space is shared, the name already written wins.** A collection's members are shared between our builder methods and the aggregate operations packages contribute: when we add a member, an extension's operation that already has its name keeps it. PSL type names are shared too: a schema's own `model Ulid` means that model, and the built-in is written `sql.Ulid` (ADR 310). A custom collection class's member wins over a contributed reducer (ADR 020).
 
 Our name never takes precedence in a shared space. If it did, adding it would change the meaning of code already written, which is exactly what the policy forbids.
 
@@ -79,5 +79,5 @@ ADR 336 decided how the API check sees a new required member on an interface use
 ## Done when
 
 - Each requirement is built, merged, and covered by a test that fails without it.
-- The name rule is written in a decision record, ADRs 020, 259 and 272 are updated to it, and section 5.1 of the stream spec states the client half of it.
+- The name rule is written in a decision record, ADRs 020, 259 and 272 are updated to it, and section 5.1 of the stream spec states the client half of it, including the accepted exception for registries.
 - The stream plan shows project 5 done.
