@@ -10,12 +10,10 @@ changes:
         - "['\"`]@prisma/orm-family-sql/(?:builder|contract-emitter|contract-psl|contract-psl/attribute-specs|contract-psl/default-table-name|contract-psl/diagnostics|contract-ts|contract/authored-check-naming|contract/factories|contract/index-type-validation|contract/validators|family|relational-core/functions|relational-core/middleware|schema-ir)['\"`]"
         - "['\"`]@prisma/orm-target-postgres/(?:adapter|adapter/sql-renderer|adapter/types|target|target/aggregates|target/contract-free|target/data-transform|target/ddl|target/default-normalizer|target/diff-database-schema|target/errors|target/issue-planner|target/marker-lock|target/native-type-normalizer|target/op-factory-call|target/planner|target/planner-ddl-builders|target/planner-identity-values|target/planner-produced-postgres-migration|target/planner-schema-lookup|target/planner-sql-checks|target/render-ops|target/render-typescript|target/schema-ir-annotations)['\"`]"
         - "['\"`]@prisma/orm-toolchain/(?:cli-telemetry|cli-telemetry/sender|cli/control-api/testing|cli/init-output|emitter|emitter/type-expression-safety|migration-tools/constants|migration-tools/contract-snapshot-store|migration-tools/errors|migration-tools/graph|migration-tools/metadata|migration-tools/migration-graph|migration-tools/ref-resolution)['\"`]"
-        - "(?<![\\w$])(?:AuthoredCheckInput|CheckConstraintSchema|CodecTraitsLookup|ColumnDefaultFunctionSchema|ColumnDefaultLiteralSchema|ColumnDefaultSchema|ContractEnumSchema|ForeignKeyReferenceSchema|ForeignKeySchema|ForeignKeySourceSchema|IndexSchema|ReferentialActionSchema|SqlToOneRelationStorage|StorageTableSchema|StorageValueSetSchema|ValidateSqlContractFullyOptions|checkSqlDefaultText|col|createNamespaceEntrySchema|createSqlContractSchema|createSqlStorageSchema|fk|index|lowerAuthoredCheck|model|pk|reservedSqlDefaultText|resolveSqlToOneRelationStorage|table|unique|validateExecutionDefaultsTargetMappedColumns|validateIndexTypes|validateModel|validateModelStorageReferences|validateRelationJoinFields|validateSqlContractFully|validateSqlStorageConsistency|validateStorage|validateStorageSemantics|valueObjectStorageTypeMissingMessage)(?![\\w$])[^;]*['\"`]@prisma/orm-family-sql/contract['\"`]"
-        - "(?<![\\w$])(?:ContractRef|ContractRefProvenance|ContractSnapshotInput|EMPTY_CONTRACT_HASH|EMPTY_CONTRACT_REF|LIVE_MARKER_REF|MigrationEdge|MigrationGraph|MigrationMetadata|MigrationMetadataDocument|MigrationRef|MigrationRefProvenance|MigrationToolsError|NoInvariantPathExtensionSpace|NoInvariantPathStructuralEdge|PathDecision|RESERVED_CONTRACT_REFS|RefResolutionAmbiguous|RefResolutionContext|RefResolutionError|RefResolutionInvalidFormat|RefResolutionNotFound|RefResolutionWrongGrammar|SnapshotContentVerifier|WORKING_CONTRACT_REF|assertHashIsGraphNode|contractSnapshotDir|contractSnapshotFiles|createSnapshotContentVerifier|detectCycles|detectOrphans|errorContractDeserializationFailed|errorContractSnapshotHashMismatch|errorContractSnapshotMissing|errorDescriptorHeadHashMismatch|errorInvalidJson|errorInvalidRefFile|errorInvalidRefName|errorNoInvariantPath|errorUnknownInvariant|findEdgeByDirName|findPath|findPathWithDecision|findPathWithInvariants|hasContractSnapshot|historyEndsFrom|isGraphNode|isInSpaceHistory|isLiveMarkerRef|isReservedContractRef|parseContractRef|parseMigrationMetadataDocument|parseMigrationRef|printMigrationMetadataDocument|readContractSnapshotJson|readContractSnapshotJsonTolerant|reconstructGraph|singleLineDeclarations|snapshotsImportPathFrom|writeContractSnapshot)(?![\\w$])[^;]*['\"`]@prisma/orm-toolchain/migration-tools['\"`]"
         - "(?<![\\w$])(?:InternalError|isInternalError|PreparedStatementInternals|SqlParamRefMutatorInternal|MongoParamRefMutatorInternal|SupabaseInternalDb|SupabaseExtensionContract|isPrismaInternalError)(?![\\w$])"
         - "\\.name\\s*[!=]==?\\s*['\"`]InternalError['\"`]"
         - "case\\s*['\"`]InternalError['\"`]"
-        - "(?:import\\s+(?:type\\s+)?\\*\\s*as\\s+[\\w$]+\\s+from|export\\s+(?:type\\s+)?\\*(?:\\s+as\\s+[\\w$]+)?\\s+from|\\.(?:mock|doMock)\\()\\s*['\"`]@prisma/orm-(?:family-sql/contract|toolchain/migration-tools)['\"`]"
+        - "['\"`]@prisma/orm-(?:family-sql/contract|toolchain/migration-tools)['\"`]"
     script: ./scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts
 ---
 
@@ -94,14 +92,48 @@ The script reads only source files. Rename the old names in your Markdown and ot
 - A check of `name` against `'InternalError'` in a file with no Prisma import of `InternalError`, or of `isPrismaInternalError` in a file that imports nothing from Prisma. If it means Prisma's error, use `isInvariantError`.
 - A `vi.mock` or `jest.mock` with a factory of a kept path that exports a renamed name, such as `@prisma/orm-family-sql/runtime`. Rename what its factory returns.
 
-Code that called the emitter or the PSL interpreter directly, usually an extension's test of its own contributions, goes through the control client from `@prisma/orm-toolchain/cli/control-api`, and the script prints the replacement beside each of these names:
+Code that called the emitter or the PSL interpreter directly, usually an extension's test of its own contributions, goes through the control client instead, and the script prints this advice beside each of those names. Give the database package's `defineConfig` the contract: the path of a `.prisma` or `.ts` file, or a contract built in memory, passed through `typescriptContract(contract)` from `@prisma/orm-family-sql/contract-ts/config-types`. Then pass the `source`, `output` and `typesModule` of the config's contract to the control client's `emit`. In a test, the database package is a development dependency:
+
+```ts
+import { typescriptContract } from '@prisma/orm-family-sql/contract-ts/config-types';
+import { defineConfig } from '@prisma/orm-postgres/config';
+import { createPostgresControlClient } from '@prisma/orm-postgres/control';
+import { contract } from './contract';
+
+const config = defineConfig({ contract: typescriptContract(contract) });
+const contractConfig = config.contract;
+if (contractConfig?.typesModule === undefined) throw new Error('the config has no contract');
+
+const client = createPostgresControlClient();
+try {
+  const emitted = await client.emit({
+    contractConfig: {
+      source: contractConfig.source,
+      output: contractConfig.output ?? 'contract.json',
+      typesModule: contractConfig.typesModule,
+    },
+  });
+  if (!emitted.ok) throw new Error(emitted.failure.summary);
+  const { contractJson, contractDts } = emitted.value;
+
+  const rendered = await client.renderContractDts({
+    contract: JSON.parse(contractJson),
+    typesModule: contractConfig.typesModule,
+  });
+  if (!rendered.ok) throw new Error(rendered.failure.summary);
+} finally {
+  await client.close();
+}
+```
+
+A test of an extension's contributions passes the extension's descriptors as `extensions` to both `defineConfig` and `createPostgresControlClient`. Each removed name maps to a part of this example:
 
 | Before | After |
 | --- | --- |
-| `emit(…)` from `@prisma/orm-toolchain/emitter` | `createControlClient(…).emit({ contractConfig })`, whose result carries `contractJson` and `contractDts` |
-| `interpretPslDocumentToSqlContract(…)` from `@prisma/orm-family-sql/contract-psl` | the same `emit`, with `prismaContract(…)` from `@prisma/orm-family-sql/contract-psl/provider` as the `contractConfig` |
-| `generateContractDts(…)` from `@prisma/orm-toolchain/emitter` | `renderContractDts({ contract, typesModule })` on the control client |
-| `getEmittedArtifactPaths(…)` from `@prisma/orm-toolchain/emitter` | the `files` of the result of `executeContractEmit` |
+| `emit(…)` from `@prisma/orm-toolchain/emitter` | the client's `emit`, whose result carries `contractJson` and `contractDts` |
+| `interpretPslDocumentToSqlContract(…)` from `@prisma/orm-family-sql/contract-psl` | the client's `emit`, with the path of the `.prisma` file as the `contract` of `defineConfig` |
+| `generateContractDts(…)` from `@prisma/orm-toolchain/emitter` | the client's `renderContractDts`, given the parsed `contract.json` and the config's `typesModule` |
+| `getEmittedArtifactPaths(…)` from `@prisma/orm-toolchain/emitter` | no call: the `.d.ts` is written beside the `.json`, and its path is the `.json` path with the `.json` extension replaced by `.d.ts` |
 
 Every other name that is no longer published was a part of how Prisma builds itself. For a type, write the type your code needs in your own code; for `BuiltinFunctions`, the published `Functions` type from `@prisma/orm-family-sql/builder/types` covers the built-in functions and the extensions' functions together. For a function, copy what your extension uses into it, or open an issue on the Prisma repository that says what you need it for, so we can decide whether to publish it.
 

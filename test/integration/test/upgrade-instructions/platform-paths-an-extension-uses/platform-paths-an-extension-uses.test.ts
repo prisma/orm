@@ -290,6 +290,47 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
     expect(readFileSync(join(root, 'src/app.ts'), 'utf8')).toBe(fixture('reexport/app.ts'));
   });
 
+  it('renames a check of the old class name written in backticks', () => {
+    const before = [
+      "import { isInternalError } from '@prisma/orm-framework/utils/internal-error';",
+      'export const isBug = (error: Error) =>',
+      '  isInternalError(error) || error.name === `InternalError`;',
+      'export function kind(error: Error) {',
+      '  switch (error.name) {',
+      '    case `InternalError`:',
+      "      return 'bug';",
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+    const root = project({ 'src/backtick.ts': before });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toBe('src/backtick.ts\n');
+    expect(readFileSync(join(root, 'src/backtick.ts'), 'utf8')).toBe(
+      before
+        .replace('utils/internal-error', 'utils/invariant-error')
+        .replaceAll('isInternalError', 'isInvariantError')
+        .replaceAll('`InternalError`', '`InvariantError`'),
+    );
+  });
+
+  it('lists no re-export that already gives a renamed name a name of its own', () => {
+    const root = project({
+      'src/alias.ts':
+        "export { isInternalError as isBug } from '@prisma/orm-framework/utils/internal-error';\n",
+      'src/local-alias.ts':
+        "import { isInternalError } from '@prisma/orm-framework/utils/internal-error';\n\nexport { isInternalError as isBug };\n",
+    });
+
+    expect(run(SCRIPT_PATHS[audience], root)).toBe('src/alias.ts\nsrc/local-alias.ts\n');
+    expect(readFileSync(join(root, 'src/alias.ts'), 'utf8')).toBe(
+      "export { isInvariantError as isBug } from '@prisma/orm-framework/utils/invariant-error';\n",
+    );
+    expect(readFileSync(join(root, 'src/local-alias.ts'), 'utf8')).toBe(
+      "import { isInvariantError } from '@prisma/orm-framework/utils/invariant-error';\n\nexport { isInvariantError as isBug };\n",
+    );
+  });
+
   it('renames the marker field and a check of the old class name in a file that imports from Prisma', () => {
     const root = project({ 'src/renamed.ts': fixture('renamed/input.ts') });
 
@@ -362,19 +403,25 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
   const detects = (text: string) => patterns.some((pattern) => pattern.test(text));
   const keptPaths = PLATFORM.flatMap((name) => [...publishedPaths(name)]);
 
-  it('matches every removed path, quoted or in a template literal', () => {
+  const everyForm = (path: string) => [
+    `import * as m from '${path}';`,
+    `await import(\`${path}\`);`,
+    `const m = await import("${path}");`,
+    `const m = require('${path}');`,
+    `type T = import('${path}').Name;`,
+    `const m = await vi.importActual<object>('${path}');`,
+  ];
+
+  it('matches every removed path in every form that names it', () => {
     expect(
       removedPaths
         .map(({ path }) => path)
         .filter((path) => !isPublished(path))
-        .filter(
-          (path) =>
-            !detects(`import * as m from '${path}';`) || !detects(`await import(\`${path}\`);`),
-        ),
+        .filter((path) => !everyForm(path).every(detects)),
     ).toEqual([]);
   });
 
-  // The two package-level paths that lost names are detected in every form that may use one.
+  // The two package-level paths that lost names are detected in every form, since any of them may use a lost name.
   const narrowed = Object.keys(NAMES_WITHOUT_A_HOME).filter((path) => isPublished(path));
 
   it('matches no path the platform packages still publish with all its names', () => {
@@ -389,30 +436,29 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
     ).toEqual([]);
   });
 
-  it('matches a namespace import, an `export *` and a mock of a path that lost names', () => {
+  it('matches a path that lost names in every form that names it', () => {
     for (const path of narrowed) {
-      expect(detects(`import * as c from '${path}';`), path).toBe(true);
-      expect(detects(`export * from '${path}';`), path).toBe(true);
-      expect(detects(`vi.mock('${path}', () => ({}));`), path).toBe(true);
+      for (const form of [
+        ...everyForm(path),
+        `export * from '${path}';`,
+        `vi.mock('${path}', () => ({}));`,
+        `import { planIssues } from '${path}';`,
+      ])
+        expect(detects(form), form).toBe(true);
     }
   });
 
   it('matches a `case` on the old class name', () => {
     expect(detects("switch (error.name) { case 'InternalError': break; }")).toBe(true);
+    expect(detects('switch (error.name) { case `InternalError`: break; }')).toBe(true);
   });
 
-  it('matches an import of a name a kept path no longer exports, and not one it still exports', () => {
-    expect(detects("import { planIssues } from '@prisma/orm-toolchain/migration-tools';")).toBe(
-      false,
-    );
+  it('matches an import of a name a kept path no longer exports', () => {
     for (const [path, names] of Object.entries(NAMES_WITHOUT_A_HOME).filter(([path]) =>
       isPublished(path),
     ))
       for (const name of names)
         expect(detects(`import { ${name} } from '${path}';`), `${path}: ${name}`).toBe(true);
-    expect(
-      detects("import { readMigrationPackage } from '@prisma/orm-toolchain/migration-tools';"),
-    ).toBe(false);
   });
 
   it('matches the marker field and a check of the old class name', () => {

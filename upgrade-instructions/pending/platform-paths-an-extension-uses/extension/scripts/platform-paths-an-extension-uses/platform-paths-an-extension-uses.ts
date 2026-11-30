@@ -303,6 +303,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       CapabilityKey: '@prisma/orm-family-sql/contract-ts/contract-builder',
       capabilityKeysOf: '@prisma/orm-family-sql/contract-ts/contract-builder',
       CapabilityKeysOf: '@prisma/orm-family-sql/contract-ts/contract-builder',
+      CapabilityProvider: '@prisma/orm-family-sql/contract/capability-providers',
       check: '@prisma/orm-family-sql/contract-ts/contract-builder',
       CheckNode: '@prisma/orm-family-sql/contract-ts/contract-builder',
       CodecInput: '@prisma/orm-family-sql/contract-ts/contract-builder',
@@ -338,6 +339,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       IndexNode: '@prisma/orm-family-sql/contract-ts/contract-builder',
       IndexOptionsFunction: '@prisma/orm-family-sql/contract-ts/contract-builder',
       IndexOptionsInput: '@prisma/orm-family-sql/contract-ts/contract-builder',
+      isCapabilityKey: '@prisma/orm-family-sql/contract-ts/contract-builder',
       isValueObjectMember: '@prisma/orm-family-sql/contract-ts/contract-builder',
       ManyOptions: '@prisma/orm-family-sql/contract-ts/contract-builder',
       member: '@prisma/orm-family-sql/contract-ts/contract-builder',
@@ -1119,7 +1121,6 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       postgresRenderCheckExpressions: '@prisma/orm-target-postgres/target/types',
       PostgresReportedDefault: null,
       postgresResolveDefault: null,
-      postgresRetiredCapabilities: '@prisma/orm-target-postgres/target/server-version',
       PostgresRlsEnablement: '@prisma/orm-target-postgres/target/types',
       PostgresRlsEnablementInput: '@prisma/orm-target-postgres/target/types',
       PostgresRlsPolicy: '@prisma/orm-target-postgres/target/types',
@@ -1401,12 +1402,13 @@ const SAME_MODULE: Readonly<Record<string, string>> = {
 
 /** Names with no published home that the control client replaces, and how. */
 const CONTROL_CLIENT_HINTS: Readonly<Record<string, string>> = {
-  emit: 'call `createControlClient(…).emit({ contractConfig })` from `@prisma/orm-toolchain/cli/control-api`, which returns `contractJson` and `contractDts`',
+  emit: "give the database package's `defineConfig` the contract (a file path, or `typescriptContract(contract)` from `@prisma/orm-family-sql/contract-ts/config-types`), then pass its contract's `source`, `output` and `typesModule` to `createPostgresControlClient().emit({ contractConfig })` from `@prisma/orm-postgres/control`, whose result carries `contractJson` and `contractDts`; the guide has a complete example",
   interpretPslDocumentToSqlContract:
-    'emit through the control client with `prismaContract(…)` from `@prisma/orm-family-sql/contract-psl/provider` as the `contractConfig`',
-  generateContractDts: 'call `renderContractDts({ contract, typesModule })` on the control client',
+    "emit through the control client as the guide's example does, with the path of the `.prisma` file as the `contract` of `defineConfig`",
+  generateContractDts:
+    "call `renderContractDts({ contract, typesModule })` on the control client, with the parsed `contract.json` and the `typesModule` of the config's contract",
   getEmittedArtifactPaths:
-    'read `files` from the result of `executeContractEmit` in `@prisma/orm-toolchain/cli/control-api`',
+    'the `.d.ts` is written beside the `.json`: its path is the `.json` path with the `.json` extension replaced by `.d.ts`',
 };
 
 /** The paths that exported `InternalError` and `isInternalError`. */
@@ -1505,9 +1507,10 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
         changed = true;
         if (keyword === 'export') {
           text = `${type}${renamed} as ${local}`;
-          left.push(
-            `${path}: this file re-exports ${local} under its old name; ${imported} is now ${renamed}, so rename it where the project imports it`,
-          );
+          if (local === imported)
+            left.push(
+              `${path}: this file re-exports ${local} under its old name; ${imported} is now ${renamed}, so rename it where the project imports it`,
+            );
         } else if (element.propertyName !== undefined) {
           text = `${type}${renamed} as ${local}`;
           if (imported === 'InternalError' || imported === 'isInternalError')
@@ -1695,7 +1698,7 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
     return false;
   };
 
-  const nameChecks: TS.StringLiteral[] = [];
+  const nameChecks: TS.StringLiteralLike[] = [];
   const markers: TS.Node[] = [];
 
   function collect(node: TS.Node): void {
@@ -1730,13 +1733,18 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
         [node.left, node.right],
         [node.right, node.left],
       ] as const) {
-        if (equality && ts.isStringLiteral(side) && side.text === OLD_CLASS_NAME && isName(other))
+        if (
+          equality &&
+          ts.isStringLiteralLike(side) &&
+          side.text === OLD_CLASS_NAME &&
+          isName(other)
+        )
           nameChecks.push(side);
       }
     }
     if (
       ts.isCaseClause(node) &&
-      ts.isStringLiteral(node.expression) &&
+      ts.isStringLiteralLike(node.expression) &&
       node.expression.text === OLD_CLASS_NAME &&
       ts.isPropertyAccessExpression(node.parent.parent.expression) &&
       node.parent.parent.expression.name.text === 'name'
@@ -1767,9 +1775,10 @@ export function rewriteWith(ts: TypeScript, fileName: string, source: string): R
           (specifier.propertyName ?? specifier.name) === node
         ) {
           replace(specifier, `${renamed} as ${specifier.name.text}`);
-          left.push(
-            `${specifier.name.text}: this file exports it under its old name; it is now ${renamed}, so rename it where the project imports it`,
-          );
+          if (specifier.name.text === node.text)
+            left.push(
+              `${specifier.name.text}: this file exports it under its old name; it is now ${renamed}, so rename it where the project imports it`,
+            );
         }
       }
     }
