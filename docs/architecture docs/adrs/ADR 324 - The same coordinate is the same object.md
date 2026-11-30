@@ -68,6 +68,8 @@ On PostgreSQL and SQLite, an origin model, field or enum member that nothing pai
 
 Without a question, the removed object's data would read as the new object's. Nothing in the two contracts says that the user meant one to become the other, so the plan asks about it, as about any removal. `--rename` pairs the two and keeps the data. `--delete` lets the data go, and the new object starts empty.
 
+A removed field's column counts as reused only by a new field of the same model. A field of another model of the same table takes the column with no question, because that is how a field moves between a base model and its variant, and such a move keeps its column; the same move under a new name is not yet asked about ([deferred](../../../projects/migration-statements/deferred.md#a-field-of-another-model-of-one-table-that-takes-a-removed-fields-column-is-not-asked-about)).
+
 A deleted model's table is kept and emptied, not dropped and created again, so that the foreign keys of other tables that reference it still hold, and act on the deleted rows as their `ON DELETE` says. A deleted field's column is dropped and the new field gets a column of its own, so that the new field is planned as any new field is: its default, its temporary value or its backfill fills the existing rows.
 
 ## Storage is renamed only when all of it moves

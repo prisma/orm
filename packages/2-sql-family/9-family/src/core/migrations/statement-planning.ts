@@ -202,6 +202,11 @@ export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
    * which columns an object names drops that object first, so that the diff adds it again.
    */
   dropColumnCalls(column: SchemaColumn): readonly TCall[];
+  /**
+   * Why the target cannot drop the column, or `undefined` when it can: for example an object that
+   * uses the column, which the drop would remove and the plan would not create again.
+   */
+  dropColumnRefusal?(column: SchemaColumn): TargetRefusal | undefined;
   /** Applies a call to the working schema. */
   apply(call: TCall): void;
 }
@@ -486,11 +491,20 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const rename = `--rename ${fieldStatementText(this.#fromContract, reused.keptBy.from)}:${fieldStatementText(this.#contract, reused.keptBy.to)}`;
     const keyed = keyedColumnRefused(this.#fromContract, this.#contract, reused, location, rename);
     if (keyed !== undefined) return notOk(keyed);
+    const change = `${fieldsText(reused.fields)} ${reused.fields.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`;
+    const refusal = this.#target.dropColumnRefusal?.(location);
+    if (refusal !== undefined) {
+      return notOk(
+        renameRefused(
+          undefined,
+          `Cannot drop column "${current.table}"."${column}": ${refusal.reason}`,
+          `${capitalized(change)}, so answering with --delete would drop the column. ${refusal.fix} To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.`,
+          location,
+        ),
+      );
+    }
     return this.#emit(
-      {
-        statement: undefined,
-        change: `${fieldsText(reused.fields)} ${reused.fields.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`,
-      },
+      { statement: undefined, change },
       `Cannot drop column "${current.table}"."${column}"`,
       location,
       this.#target.dropColumnCalls(location),

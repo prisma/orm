@@ -43,13 +43,34 @@ const indexOn = (name: string, expression: string) => ({
   options: undefined,
 });
 
+const policyOn = (table: string, name: string, using: string) =>
+  new PostgresRlsPolicy({
+    naming: exact(name),
+    tableName: table,
+    namespaceId: 'public',
+    operation: 'select',
+    roles: ['public'],
+    using,
+    withCheck: undefined,
+    permissive: true,
+  });
+
 /**
  * `users (id, n)` with a check and an expression index on each column, written as Postgres reprints
  * them so the introspected schema equals the one built from the contract. `field` is the field
- * stored in `n`.
+ * stored in `n`. `postsPolicyUsing` adds table `posts (id)` with policy `posts_read`.
  */
-function contractOf(seed: string, field: string, policyUsing?: string): Contract<SqlStorage> {
+function contractOf(
+  seed: string,
+  field: string,
+  policyUsing?: string,
+  postsPolicyUsing?: string,
+): Contract<SqlStorage> {
   const int4 = { dataType: 'pg/int4', codecId: 'pg/int4@1' };
+  const policies = [
+    ...(policyUsing === undefined ? [] : [['users', 'users_n_read', policyUsing] as const]),
+    ...(postsPolicyUsing === undefined ? [] : [['posts', 'posts_read', postsPolicyUsing] as const]),
+  ];
   return {
     target: 'postgres',
     targetFamily: 'sql',
@@ -75,26 +96,27 @@ function contractOf(seed: string, field: string, policyUsing?: string): Contract
                   { naming: exact('users_id_check'), expression: '(id > 0)' },
                 ],
               }),
-            },
-            ...(policyUsing === undefined
-              ? {}
-              : {
-                  policy: {
-                    users_n_read: new PostgresRlsPolicy({
-                      naming: exact('users_n_read'),
-                      tableName: 'users',
-                      namespaceId: 'public',
-                      operation: 'select',
-                      roles: ['public'],
-                      using: policyUsing,
-                      withCheck: undefined,
-                      permissive: true,
+              ...(postsPolicyUsing === undefined
+                ? {}
+                : {
+                    posts: new StorageTable({
+                      columns: { id: { ...int4, nullable: false } },
+                      primaryKey: { columns: ['id'] },
+                      uniques: [],
+                      indexes: [],
+                      foreignKeys: [],
                     }),
-                  },
-                  rls: {
-                    users: new PostgresRlsEnablement({ tableName: 'users', namespaceId: 'public' }),
-                  },
-                }),
+                  }),
+            },
+            policy: Object.fromEntries(
+              policies.map(([table, name, using]) => [name, policyOn(table, name, using)]),
+            ),
+            rls: Object.fromEntries(
+              policies.map(([table]) => [
+                table,
+                new PostgresRlsEnablement({ tableName: table, namespaceId: 'public' }),
+              ]),
+            ),
           },
         }),
       },
@@ -115,6 +137,19 @@ function contractOf(seed: string, field: string, policyUsing?: string): Contract
             fields: { id: { column: 'id' }, [field]: { column: 'n' } },
           },
         },
+        ...(postsPolicyUsing === undefined
+          ? {}
+          : {
+              Post: {
+                fields: { id: { nullable: false, type: { kind: 'scalar', codecId: 'pg/int4@1' } } },
+                relations: {},
+                storage: {
+                  table: 'posts',
+                  namespaceId: 'public',
+                  fields: { id: { column: 'id' } },
+                },
+              },
+            }),
       },
     }),
     requiredCapabilities: {},
@@ -260,5 +295,90 @@ describe('a reused column drop planned from the contract and from the database',
       "SELECT policyname FROM pg_policies WHERE tablename = 'users'",
     );
     expect(policies.rows).toEqual([{ policyname: 'users_n_read' }]);
+  });
+
+  it('drops and creates again a policy of another table that uses the column, as Postgres prints it, and applies', {
+    timeout: testTimeout,
+  }, async () => {
+    const postsRead = '(EXISTS ( SELECT 1\n   FROM users\n  WHERE (users.n > 0)))';
+    const origin = contractOf('reused-column-posts-origin', 'nick', undefined, postsRead);
+    const destination = contractOf(
+      'reused-column-posts-destination',
+      'alias',
+      undefined,
+      postsRead,
+    );
+    const planner = createPostgresMigrationPlanner(controlAdapter);
+    const planFrom = (
+      from: Contract<SqlStorage> | null,
+      to: Contract<SqlStorage>,
+      schema: SqlSchemaIRNode,
+    ) => {
+      const planned = planner.plan({
+        contract: to,
+        schema,
+        policy: ALL_CLASSES,
+        fromContract: from,
+        origin: planOriginOf(from),
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts));
+      return planned.plan;
+    };
+    const labelsOf = async (plan: ReturnType<typeof planFrom>) =>
+      (await Promise.all(plan.operations)).map((op) => op.label);
+    const introspected = async () =>
+      (await familyInstance.introspect({ driver: driver! })) as SqlSchemaIRNode;
+    const execute = async (plan: ReturnType<typeof planFrom>, contract: Contract<SqlStorage>) => {
+      const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
+        driver: driver!,
+        perSpaceOptions: [
+          {
+            space: APP_SPACE_ID,
+            plan,
+            migrationEdges: synthEdges(plan),
+            driver: driver!,
+            destinationContract: contract,
+            policy: ALL_CLASSES,
+            frameworkComponents,
+          },
+        ],
+      });
+      if (!result.ok) throw new Error(formatRunnerFailure(result.failure));
+    };
+    await execute(planFrom(null, origin, emptySchema), origin);
+    expect(await labelsOf(planFrom(origin, origin, await introspected()))).toEqual([]);
+
+    const fromContract = await labelsOf(
+      planFrom(
+        origin,
+        destination,
+        postgresTargetDescriptor.migrations.contractToSchema(
+          origin,
+          frameworkComponents,
+        ) as SqlSchemaIRNode,
+      ),
+    );
+    const reused = planFrom(origin, destination, await introspected());
+    expect(fromContract).toEqual([
+      'Drop RLS policy "posts_read" on "posts"',
+      'Drop check constraint "users_n_check" on "users"',
+      'Drop index "users_n_expr_idx"',
+      'Drop column "n" from "users"',
+      'Add column "n" to "users"',
+      'Add check constraint "users_n_check" on "users"',
+      'Create index "users_n_expr_idx" on "users"',
+      'Create RLS policy "posts_read" on "posts"',
+    ]);
+    expect(await labelsOf(reused)).toEqual(fromContract);
+    await execute(reused, destination);
+
+    const policies = await driver!.query<{ policyname: string }>(
+      "SELECT policyname FROM pg_policies WHERE tablename = 'posts'",
+    );
+    expect(policies.rows).toEqual([{ policyname: 'posts_read' }]);
   });
 });

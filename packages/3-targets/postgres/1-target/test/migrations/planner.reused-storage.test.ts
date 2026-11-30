@@ -2,6 +2,7 @@ import {
   asNamespaceId,
   type Contract,
   type ContractModelBase,
+  type ControlPolicy,
   coreHash,
   profileHash,
 } from '@internal/contract/types';
@@ -46,6 +47,7 @@ interface ModelSpec {
   readonly base?: string;
   /** Row-level security policy name to its USING expression; the table enables row-level security. */
   readonly policies?: Readonly<Record<string, string>>;
+  readonly control?: ControlPolicy;
 }
 
 const codecOf = (column: string) => (column === 'type' ? 'pg/text' : 'pg/int4');
@@ -67,6 +69,10 @@ function tablesOf(models: Readonly<Record<string, ModelSpec>>): readonly ModelSp
       uniques: specs.flatMap(({ uniques = [] }) => uniques),
       references: Object.assign({}, ...specs.map(({ references }) => references)),
       policies: Object.assign({}, ...specs.map(({ policies }) => policies)),
+      ...Object.assign(
+        {},
+        ...specs.map(({ control }) => (control === undefined ? {} : { control })),
+      ),
     };
   });
 }
@@ -134,6 +140,7 @@ function contractOf(
                     ]),
                   ),
                   primaryKey: { columns: ['id'] },
+                  ...(spec.control === undefined ? {} : { control: spec.control }),
                   uniques: (spec.uniques ?? []).map((columns) => ({ columns })),
                   indexes: [
                     ...Object.entries(spec.indexes ?? {}).map(([name, columns]) => ({
@@ -231,10 +238,11 @@ function planResult(
   from: Contract<SqlStorage>,
   to: Contract<SqlStorage>,
   statements: readonly ResolvedMigrationStatement[] = [],
+  database: Contract<SqlStorage> = from,
 ) {
   return createPostgresMigrationPlanner(stubLowerer).plan({
     contract: to,
-    schema: postgresContractToSchema(from, postgresTypeComponents),
+    schema: postgresContractToSchema(database, postgresTypeComponents),
     policy: ALL_CLASSES,
     fromContract: from,
     origin: planOriginOf(from),
@@ -540,6 +548,55 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       'Add column "n" to "users"',
       'Create RLS policy "posts_read" on "posts"',
     ]);
+    expect(result.dataLoss.map(({ subject }) => subject)).toEqual([nick]);
+    expect(result.accessChanges).toEqual([]);
+  });
+
+  it('refuses, before asking, to drop a column that a policy of a table the plan does not manage uses', () => {
+    const usersOfPositive = { posts_read: '(EXISTS (SELECT 1 FROM users WHERE users.n > 0))' };
+    const posts = {
+      Post: {
+        table: 'posts',
+        fields: {},
+        policies: usersOfPositive,
+        control: 'observed' as const,
+      },
+    };
+    const result = planResult(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' } }, ...posts }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' } }, ...posts }),
+    );
+    expect(result).toMatchObject({
+      kind: 'failure',
+      conflicts: [
+        {
+          summary:
+            'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and table "posts" has control policy "observed"',
+        },
+      ],
+    });
+    const [conflict] = result.kind === 'failure' ? result.conflicts : [];
+    expect(conflict?.why).toContain('--rename User.nick:User.alias');
+  });
+
+  it('refuses to drop a column that a policy of a table this contract does not declare uses', () => {
+    const usersOfPositive = { posts_read: '(EXISTS (SELECT 1 FROM users WHERE users.n > 0))' };
+    const posts = { Post: { table: 'posts', fields: {}, policies: usersOfPositive } };
+    const result = planResult(
+      contractOf('from', { User: { table: 'users', fields: { nick: 'n?' } } }),
+      contractOf('to', { User: { table: 'users', fields: { alias: 'n?' } } }),
+      [],
+      contractOf('database', { User: { table: 'users', fields: { nick: 'n?' } }, ...posts }),
+    );
+    expect(result).toMatchObject({
+      kind: 'failure',
+      conflicts: [
+        {
+          summary:
+            'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and the contract does not declare table "posts"',
+        },
+      ],
+    });
   });
 
   it('drops a partial index whose predicate names the column before the column, and creates it again', async () => {

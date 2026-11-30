@@ -1,4 +1,8 @@
-import type { Contract, ControlPolicy } from '@internal/contract/types';
+import {
+  type Contract,
+  type ControlPolicy,
+  governingControlPolicy,
+} from '@internal/contract/types';
 import type {
   ControlPolicySubject,
   SqlPlannerConflict,
@@ -89,6 +93,31 @@ function resolveNamespaceIdForTable(
     { entityKind: 'table', entityName: tableName },
     ddlSchemaName,
   );
+}
+
+/**
+ * Why the plan must not drop and create again an object of table `table` in DDL schema
+ * `ddlSchemaName`, or `undefined` when the contract declares the table with control policy
+ * `managed`.
+ */
+export function unmanagedTableReason(
+  contract: Contract<SqlStorage>,
+  ddlSchemaName: string,
+  table: string,
+): string | undefined {
+  const node = entityAt<StorageTable>(contract.storage, {
+    namespaceId: resolveNamespaceIdForDdlSchema(contract, ddlSchemaName),
+    entityKind: 'table',
+    entityName: table,
+  });
+  if (node === undefined) return `the contract does not declare table "${table}"`;
+  const controlPolicy = governingControlPolicy(
+    { explicitNodeControlPolicy: node.control },
+    contract.defaultControlPolicy,
+  );
+  return controlPolicy === 'managed'
+    ? undefined
+    : `table "${table}" has control policy "${controlPolicy}"`;
 }
 
 export function resolveNamespaceIdForDdlSchema(
