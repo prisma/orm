@@ -1,5 +1,9 @@
 # Saved contracts for the MongoDB hash rules
 
+These are version 1 contract files as a Prisma 8 release writes them, and every later 8.x release must read them and give them the same hashes. They are written once and never regenerated: no emit or regeneration script touches this folder, and no one should edit them to make a test pass. If a test that reads them fails, the code broke compatibility, and the code is what gets fixed.
+
+Two kinds of test read them. `hash-rules.fixed-answers.test.ts` here checks their hashes. The MongoDB facade's `contractFromJson` test (`packages/3-targets/mongo/9-facade/test/contract-from-json.test.ts`) reads `mongo.json` with the family's contract parser, which this package cannot import. The two every-default files are only hashed: they hold storage alone, with no domain or roots and an entity kind no pack registers, so that together they reach every branch of the normal form.
+
 `hash-rules.fixed-answers.test.ts` holds the storage, profile and execution hashes of these contracts fixed within a major. The test protects only what these files contain, so together they hold every part of the MongoDB family's normal form of `storage` (`normalizeMongoStorage`).
 
 - `mongo.json`: a contract as the MongoDB target emits it, with an execution section and namespace kinds.

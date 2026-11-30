@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { validateContractOnce } from '@internal/contract/validate-once';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
@@ -125,5 +126,19 @@ describe('validating a contract once', () => {
 
     expect(deserialize).toHaveBeenCalledTimes(1);
     expect(second.contract).toBe(first.contract);
+  });
+});
+
+describe('the saved version 1 contract behind the SQL hash tests', () => {
+  // The two every-default files there are only hashed: they hold storage alone, with an entity kind no pack registers and a value-object union SQL refuses, to reach every branch of the normal form.
+  it('reads postgres.json', () => {
+    const saved = readFileSync(
+      new URL(
+        '../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/postgres.json',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(() => contractFromJson(JSON.parse(saved))).not.toThrow();
   });
 });

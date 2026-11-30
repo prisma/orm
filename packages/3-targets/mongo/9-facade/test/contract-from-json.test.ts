@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { validateContractOnce } from '@internal/contract/validate-once';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -186,5 +187,19 @@ describe('validating a contract once', () => {
         },
       },
     });
+  });
+});
+
+describe('the saved version 1 contract behind the MongoDB hash tests', () => {
+  // The two every-default files there are only hashed: they hold storage alone, with an entity kind no pack registers, to reach every branch of the normal form.
+  it('reads mongo.json', () => {
+    const saved = readFileSync(
+      new URL(
+        '../../../../2-mongo-family/1-foundation/mongo-contract/test/fixtures/hash-rules/mongo.json',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(() => contractFromJson(JSON.parse(saved))).not.toThrow();
   });
 });

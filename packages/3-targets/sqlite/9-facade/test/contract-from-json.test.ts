@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { coreHash } from '@internal/contract/types';
 import { validateContractOnce } from '@internal/contract/validate-once';
 import { SqlStorage } from '@internal/sql-contract/types';
@@ -107,5 +108,18 @@ describe('validating a contract once', () => {
 
     expect(deserialize).toHaveBeenCalledTimes(1);
     expect(second.contract).toBe(first.contract);
+  });
+});
+
+describe('the saved version 1 contract behind the SQL hash tests', () => {
+  it('reads sqlite.json', () => {
+    const saved = readFileSync(
+      new URL(
+        '../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/sqlite.json',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(() => contractFromJson(JSON.parse(saved))).not.toThrow();
   });
 });
