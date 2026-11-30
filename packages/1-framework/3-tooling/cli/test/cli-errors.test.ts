@@ -418,9 +418,12 @@ describe('errorPlanOriginUnknown and errorPlanForgotTheFlag under --config', () 
 
 describe('errorRefSetEmptySentinel', () => {
   it('emits MIGRATION.REF_SET_EMPTY_SENTINEL', () => {
-    const envelope = errorRefSetEmptySentinel('empty').toEnvelope();
-    expect(envelope.code).toBe('MIGRATION.REF_SET_EMPTY_SENTINEL');
-    expect(envelope.summary).toContain('empty-database sentinel');
+    const envelope = errorRefSetEmptySentinel('@empty', 'empty').toEnvelope();
+    expect(envelope).toMatchObject({
+      code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
+      summary: 'A ref cannot point at the empty contract: "@empty"',
+      meta: { input: '@empty', hash: 'empty' },
+    });
   });
 });
 

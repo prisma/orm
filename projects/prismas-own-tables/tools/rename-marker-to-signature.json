@@ -275,6 +275,7 @@
     "verifyMarkerOption": "verifyContractSignatureOption",
     "VerifyMarkerOption": "VerifyContractSignatureOption",
     "verifyMarkerPromise": "verifyContractSignaturePromise",
+    "viaLiveMarkerOr": "viaLiveSignatureOr",
     "withMarkerLock": "withSignatureLock",
     "withMarkerReadErrorHandling": "withSignatureReadErrorHandling",
     "writeMarkerAndLedger": "writeSignatureAndLedger",

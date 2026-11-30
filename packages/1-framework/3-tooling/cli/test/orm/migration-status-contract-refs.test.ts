@@ -98,6 +98,30 @@ describe('migration status with reserved contract references', () => {
     });
   });
 
+  it('resolves --from and --to given as paths to migration directories', async () => {
+    const project = await projectWithTwoMigrations();
+    const db = fakeDatabase();
+
+    const run = await harness(driverConfig(project, db)).run(
+      [
+        'migration',
+        'status',
+        '--from',
+        `migrations/app/${DIR_HEAD}^`,
+        '--to',
+        `./migrations/app/${DIR_HEAD}/`,
+        '--json',
+      ],
+      { cwd: project.dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(db.counters.connections).toBe(0);
+    expect(run.presented?.data).toMatchObject({
+      spaces: [{ currentContract: HASH_BASE, targetContract: HASH_HEAD }],
+    });
+  });
+
   it('resolves --to @db to the live signature and reports up to date', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({

@@ -1,5 +1,6 @@
 import type { MigrationEdge, MigrationGraph } from '../graph';
 import type { Refs } from '../refs';
+import type { MigrationDirResolution } from './migration-dir-path';
 
 /** Context required to resolve a contract or migration reference. */
 export interface RefResolutionContext {
@@ -11,6 +12,8 @@ export interface RefResolutionContext {
    * "the working contract the app carries."
    */
   readonly contractHash?: string;
+  /** Without it, a path to a migration directory names nothing. */
+  readonly migrationDirResolution?: MigrationDirResolution;
 }
 
 export type ContractRefProvenance =
@@ -61,6 +64,8 @@ export interface RefResolutionNotFound {
   readonly kind: 'not-found';
   readonly input: string;
   readonly grammar: 'contract' | 'migration' | (string & {});
+  /** Why a path names nothing, when the input looks like one. */
+  readonly reason?: string;
 }
 
 export interface RefResolutionAmbiguous {

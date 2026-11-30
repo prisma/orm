@@ -1,12 +1,16 @@
+import { ifDefined } from '@internal/utils/defined';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok } from '@internal/utils/result';
 import { EMPTY_CONTRACT_HASH } from '../constants';
+import type { MigrationEdge } from '../graph';
 import { validateRefName } from '../refs';
+import { looksLikePath, migrationDirAtPath } from './migration-dir-path';
 import type {
   ContractRef,
   ContractRefProvenance,
   RefResolutionContext,
   RefResolutionError,
+  RefResolutionNotFound,
 } from './types';
 import { findEdgeByDirName, isFullHash, isHexPrefix } from './types';
 
@@ -31,6 +35,48 @@ export function isLiveSignatureRef(input: string | undefined): boolean {
   return input === LIVE_SIGNATURE_REF;
 }
 
+type MigrationLookup =
+  | { readonly edge: MigrationEdge }
+  | { readonly edge: undefined; readonly pathReason?: string };
+
+const DIRECTORY_SHORTHANDS = ['.', '..'];
+
+function findMigrationEdge(dirNameOrPath: string, ctx: RefResolutionContext): MigrationLookup {
+  if (!looksLikePath(dirNameOrPath) && !DIRECTORY_SHORTHANDS.includes(dirNameOrPath)) {
+    return { edge: findEdgeByDirName(ctx.graph, dirNameOrPath) };
+  }
+  const resolution = ctx.migrationDirResolution;
+  if (resolution === undefined) {
+    return {
+      edge: undefined,
+      pathReason: `"${dirNameOrPath}" looks like a path, and this argument cannot resolve a path to a migration directory.`,
+    };
+  }
+  const atPath = migrationDirAtPath(dirNameOrPath, resolution);
+  if (atPath.kind === 'outside') {
+    return {
+      edge: undefined,
+      pathReason: `"${dirNameOrPath}" resolves to ${atPath.resolvedPath}, which is not directly inside ${resolution.spaceMigrationsDir}, the directory a path must name a migration directory in.`,
+    };
+  }
+  const edge = findEdgeByDirName(ctx.graph, atPath.dirName);
+  return edge !== undefined
+    ? { edge }
+    : {
+        edge: undefined,
+        pathReason: `"${dirNameOrPath}" resolves to ${atPath.resolvedPath}, and no migration in ${resolution.spaceMigrationsDir} has the directory name "${atPath.dirName}".`,
+      };
+}
+
+function notFound(input: string, lookup: MigrationLookup): RefResolutionNotFound {
+  return {
+    kind: 'not-found',
+    input,
+    grammar: 'contract',
+    ...ifDefined('reason', lookup.edge === undefined ? lookup.pathReason : undefined),
+  };
+}
+
 /**
  * Resolve a user-supplied string to a contract hash using the unified
  * contract-reference grammar.
@@ -48,6 +94,9 @@ export function isLiveSignatureRef(input: string | undefined): boolean {
  * - Ref name (looked up in the refs index)
  * - Migration directory name (resolves to the migration's `to`-contract)
  * - `<dir>^` (resolves to the migration's `from`-contract)
+ *
+ * Where a directory name is accepted, so is a path to that directory, resolved
+ * against `ctx.migrationDirResolution`; a path to anywhere else names no migration.
  */
 export function parseContractRef(
   input: string,
@@ -88,11 +137,14 @@ export function parseContractRef(
     if (!dirName) {
       return notOk({ kind: 'invalid-format', input, reason: 'Missing directory name before ^' });
     }
-    const edge = findEdgeByDirName(ctx.graph, dirName);
-    if (edge) {
-      return ok({ hash: edge.from, provenance: { kind: 'migration-from', dirName } });
+    const lookup = findMigrationEdge(dirName, ctx);
+    if (lookup.edge) {
+      return ok({
+        hash: lookup.edge.from,
+        provenance: { kind: 'migration-from', dirName: lookup.edge.dirName },
+      });
     }
-    return notOk({ kind: 'not-found', input, grammar: 'contract' });
+    return notOk(notFound(input, lookup));
   }
 
   type Candidate = { hash: string; provenance: ContractRefProvenance; label: string };
@@ -109,11 +161,12 @@ export function parseContractRef(
     }
   }
 
-  const edge = findEdgeByDirName(ctx.graph, input);
+  const lookup = findMigrationEdge(input, ctx);
+  const { edge } = lookup;
   if (edge) {
     candidates.push({
       hash: edge.to,
-      provenance: { kind: 'migration-to', dirName: input },
+      provenance: { kind: 'migration-to', dirName: edge.dirName },
       label: `migration directory "${input}"`,
     });
   }
@@ -146,5 +199,10 @@ export function parseContractRef(
     });
   }
 
-  return notOk({ kind: 'not-found', input, grammar: 'contract' });
+  const notFoundAsPath = notFound(input, lookup);
+  return notOk(
+    validateRefName(input) && notFoundAsPath.reason !== undefined
+      ? { ...notFoundAsPath, reason: `No ref is named "${input}". ${notFoundAsPath.reason}` }
+      : notFoundAsPath,
+  );
 }

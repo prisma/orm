@@ -64,7 +64,12 @@ import {
 } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
 import type { CliStructuredError } from '../../utils/cli-errors';
-import { closeQuietly, maskConnectionUrl, readContractEnvelope } from '../../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+  readContractEnvelope,
+} from '../../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { renderMigrationGraphLegend } from '../../utils/formatters/migration-graph-labels';
 import { TONE_MIGRATION_GRAPH_PALETTE } from '../../utils/formatters/migration-graph-palette';
@@ -510,7 +515,12 @@ export const migrationStatusCommand = defineOrmCommand({
     }
 
     const appGraph = aggregate.app.graph();
-    const refContext = { graph: appGraph, refs, contractHash };
+    const refContext = {
+      graph: appGraph,
+      refs,
+      contractHash,
+      migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
+    };
 
     for (const name of [liveTarget ? undefined : to, liveOrigin ? undefined : from]) {
       if (name === undefined) continue;

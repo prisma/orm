@@ -3,7 +3,11 @@
  */
 
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import type { ContractRef, MigrationRef } from '@internal/migration-tools/ref-resolution';
+import type {
+  ContractRef,
+  MigrationDirResolution,
+  MigrationRef,
+} from '@internal/migration-tools/ref-resolution';
 import {
   isLiveSignatureRef,
   LIVE_SIGNATURE_REF,
@@ -22,6 +26,8 @@ export interface RefResolutionContext {
   readonly graph: MigrationGraph;
   readonly refs: Refs;
   readonly contractHash?: string;
+  /** What a path to a migration directory is resolved against. */
+  readonly migrationDirResolution: MigrationDirResolution;
 }
 
 export function resolveContractRef(
