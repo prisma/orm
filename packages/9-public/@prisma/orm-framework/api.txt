@@ -5573,7 +5573,7 @@
 ./psl-parser: interface UnsupportedAttribute, readonly required property level: 'field' | 'model' | (string & {})
 ./psl-parser: interface UnsupportedAttribute, readonly required property owner: FieldOwner
 ./psl-parser: type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
-./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral'
+./psl-parser: type ArgTypeKind = 'bool' | 'dataTypeValue' | 'entityRef' | 'fieldRef' | 'funcCall' | 'identifier' | 'int' | 'json' | 'list' | 'null' | 'num' | 'oneOf' | 'record' | 'referencedFieldRef' | 'rejecting' | 'str' | 'taggedLiteral' | (string & {})
 ./psl-parser: type AttributeLevel = 'block' | 'field' | 'model'
 ./psl-parser: type AttributeOut<Pos extends readonly PositionalParam<unknown, never>[], Named extends Record<string, Param<unknown, never>>> = Simplify<PosOut<Pos> & NamedOut<Named>>
 ./psl-parser: type BlockAttributeSpecFactory = (ctx: BlockSpecContext) => AttributeSpec<never, BlockAttributeCtx>
