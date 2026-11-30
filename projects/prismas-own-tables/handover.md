@@ -24,7 +24,7 @@ Each is open to challenge on evidence, like the rest of the design.
 | --- | --- |
 | 1. PostgreSQL: Prisma's tables become a contract space, applied first; schema renamed to `prisma` | Merged in prisma/orm#31234 (2026-11-30) |
 | 2. PostgreSQL: `marker` split into `signatures` and `config` | Merged with #31234 (reviewed as prisma/orm#31242) |
-| 3. The framework reads the database's config on its own, not as `meta.policies` on the app signature | Designed, not built. [slices/3-policies-path/spec.md](slices/3-policies-path/spec.md). Branch `own-tables-policies-path` on the `bot` remote |
+| 3. The framework reads the database's config on its own, not as `meta.policies` on the app signature | Merged in prisma/orm#31287 |
 | 4. Rename "marker" to "signature" in error codes and messages | Not started |
 | 5. SQLite, MySQL, MariaDB, MongoDB get the same tables and names | Not started |
 | 6. Prisma Studio reads `prisma` | Done: prisma/studio#1615, released in Studio 0.37.0. Console still has to move to 0.37.0 |
