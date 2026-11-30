@@ -36,7 +36,7 @@ User-facing APIs speak in application-domain terms — models, fields, relations
 No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. The ORM client may run several statements for one call, such as one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Strategies are chosen explicitly via hints, annotations, and capability checks; raw SQL carries annotations so guardrails still apply. Outside the ORM client's own reads, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018)
 
 ### Compose, don’t configure
-Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does, orchestrating several statements where one call needs them (ADR 164); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
+Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does, orchestrating several statements where one call needs them (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 014, ADR 112)
 
 ### Modular, composable packages
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.

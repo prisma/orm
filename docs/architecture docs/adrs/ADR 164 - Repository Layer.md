@@ -61,7 +61,7 @@ Repository operations compose these primitives to implement multi-query workflow
 
 ### 7) Relationship to ORM lane
 
-An ORM lane that compiled each call to one Plan was designed and never built, so there is nothing to deprecate: the repository layer is the ORM. It builds each Plan's relational AST with `@internal/sql-relational-core`, the same AST the SQL query builder builds.
+An ORM lane that compiled each call to one Plan was designed and never built, so there is nothing to deprecate: the repository layer is the ORM. It builds each Plan's relational AST with `@internal/sql-relational-core`, the same AST the SQL query builder builds. That the ORM is a separate, optional layer over the SQL family is [ADR 015](ADR%20015%20-%20ORM%20as%20Optional%20Extension.md).
 
 ### 8) Observability
 
@@ -121,6 +121,7 @@ For includes on a database that cannot run the one-query include:
 
 - **ADR 003** — One Query → One Statement (lane-level guarantee this layer builds above)
 - **ADR 011** — Unified Plan Model (Plan structure used by dispatched queries)
+- **ADR 015** — ORM as Optional Extension (the ORM is a separate, optional layer; this record says how it runs a call)
 - **ADR 014** — Runtime Hook API (telemetry and lifecycle hooks for individual Plans)
 - **ADR 335** — A contract lists the capabilities it requires (the capabilities strategy selection reads)
 - **ADR 140** — Package Layering & Target-Family Namespacing (layer ordering and dependency rules)
