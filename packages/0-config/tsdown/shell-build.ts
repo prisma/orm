@@ -139,12 +139,19 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
         aggregated.push({ specifier, distFile: join(pkg.absDir, distFile) });
       if (!listed && !isPrivate) continue;
       const entryName = shellEntryName(pkg.entry, subpath);
-      if (isPrivate) privateEntryNames.add(`./${entryName}`);
+      if (isPrivate) {
+        // A private entry is a script the package runs as its own process, so the entry is the
+        // module itself: a re-export would let the bundler drop its top-level code.
+        privateEntryNames.add(`./${entryName}`);
+        addEntry(entryName, `${entryName}.ts`);
+        entry[flatEntryName(entryName)] = join(pkg.absDir, distFile);
+        continue;
+      }
       const entryFile = addEntry(entryName, `${entryName}.ts`);
       writeFileSync(entryFile, entryModuleSource(specifier, join(pkg.absDir, distFile)));
     }
     // The ADR names each internal package as a whole (`@prisma/orm-framework/contract`,
-    // `@prisma/orm-target-postgres/adapter`, ...). When the internal package
+    // `@prisma/orm-toolchain/migration-tools`, ...). When the internal package
     // has no root export, synthesize that aggregate from its subpath exports;
     // when it has one, the root export already owns the name. The aggregate
     // carries only the subpaths the shell publishes, less those listed as

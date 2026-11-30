@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RunTelemetryInputs } from '../src/spawn';
-import { runTelemetry, senderModuleUrl } from '../src/spawn';
+import { runTelemetry } from '../src/spawn';
 import { userConfigPath, writeUserConfig } from '../src/user-config';
 
 const commandInput = {
@@ -83,12 +83,5 @@ describe('runTelemetry — gating decisions short-circuit before fork', () => {
     // returns `spawned: true` synchronously and the parent is never
     // perturbed by the downstream failure.
     expect(runTelemetry(makeInputs())).toEqual({ spawned: true });
-  });
-});
-
-describe('senderModuleUrl', () => {
-  it('resolves the sender entry relative to the consumer`s import.meta.url', () => {
-    const consumer = 'file:///some/consumer/dist/cli.mjs';
-    expect(senderModuleUrl(consumer)).toBe('/some/consumer/dist/sender.mjs');
   });
 });

@@ -1,5 +1,6 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, fork } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,9 +72,7 @@ const adrExampleNames = [
   '@prisma/orm-family-sql/contract',
   '@prisma/orm-family-sql/runtime',
   '@prisma/orm-family-sql/orm-client',
-  '@prisma/orm-target-postgres/target',
   '@prisma/orm-target-postgres/target/runtime',
-  '@prisma/orm-target-postgres/adapter',
   '@prisma/orm-target-postgres/driver',
   '@prisma/orm-target-postgres/driver/runtime',
   '@prisma/orm-toolchain/cli',
@@ -374,19 +373,50 @@ describe('all publish shells packed and installed together', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('finds the telemetry sender from the installed toolchain through its own import, not a published path', () => {
+  it('sends a telemetry event from the sender of the installed toolchain, which it finds through its own import', async () => {
     const installedDir = join(scratch, 'node_modules', '@prisma/orm-toolchain');
     const probe = join(installedDir, 'dist', 'resolve-telemetry-sender.mjs');
     writeFileSync(probe, "console.log(import.meta.resolve('#cli-telemetry-sender'));\n");
-    const resolved = execFileSync(process.execPath, [probe], { encoding: 'utf8' }).trim();
-
-    expect(existsSync(fileURLToPath(resolved))).toBe(true);
+    const senderPath = fileURLToPath(
+      execFileSync(process.execPath, [probe], { encoding: 'utf8' }).trim(),
+    );
     expect(Object.keys(installedExports('@prisma/orm-toolchain'))).not.toContain(
       './cli-telemetry/sender',
     );
-    expect(readFileSync(join(installedDir, 'dist', 'cli.mjs'), 'utf8')).toMatch(
-      /import\.meta\.resolve\(["']#cli-telemetry-sender["']\)/,
-    );
+
+    const received: unknown[] = [];
+    const server = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk: Buffer) => {
+        body += chunk.toString('utf8');
+      });
+      request.on('end', () => {
+        received.push(JSON.parse(body));
+        response.end();
+      });
+    });
+    await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+    try {
+      const address = server.address();
+      if (address === null || typeof address === 'string') throw new Error('no server port');
+      await new Promise<void>((resolveSender, reject) => {
+        const child = fork(senderPath, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+        child.on('error', reject);
+        child.on('exit', () => resolveSender());
+        child.send({
+          installationId: '00000000-0000-4000-8000-000000000001',
+          version: '8.0.0',
+          command: 'migration new',
+          flags: [],
+          projectRoot: scratch,
+          endpoint: `http://127.0.0.1:${address.port}/events`,
+        });
+      });
+    } finally {
+      server.close();
+    }
+
+    expect(received).toEqual([expect.objectContaining({ command: 'migration new' })]);
   });
 
   it('states only its own published exports as the modules extension types come from', () => {
