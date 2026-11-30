@@ -138,9 +138,9 @@ await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
 }));
 ```
 
-`slug` receives the title the row had before the update. The order of the two assignments matters on MySQL and MariaDB, as the paragraph on how each database evaluates the assignments explains below.
+`slug` receives the title the row had before the update. On MySQL and MariaDB that depends on `slug` being assigned before `title`; the order of assignments is explained below.
 
-The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. The object form's type refuses an expression, and one passed to it through a cast is bound as a parameter, not rendered as SQL. A value in the returned object can be:
+The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter. Pass an expression through the callback form only: the object form's type refuses one, and the object form never renders a value as SQL. A value in the returned object can be:
 
 - a plain value, such as `'Draft'`;
 - another field of the model with the same codec, such as `p.title`;
@@ -153,7 +153,7 @@ These are type errors:
 
 - an expression of another codec, such as `{ title: p.views }`;
 - an expression that may be null assigned to a field that is not nullable, such as `{ title: p.subtitle }` when `subtitle` is nullable;
-- an expression whose input type is not assignable to the input type of the field it sets. The input type is the type of the values the contract lets a field accept, from its `FieldInputTypes` (see [Codec Roundtrip](#codec-roundtrip)); for an enum field, it is the union of its members. With two enum fields that share a codec id, `{ status: p.role }` is refused when a member of `role` is not a member of `status`. The check compares the members' values, not the enums: an enum whose members are all members of the enum of the field it sets is accepted, and two enums with the same members are not told apart;
+- another field of the model whose input type is not assignable to the input type of the field it sets. The input type is the type of the values the contract lets a field accept, from its `FieldInputTypes` (see [Codec Roundtrip](#codec-roundtrip)); for an enum field, it is the union of its members. With two enum fields that share a codec id, `{ status: p.role }` is refused when a member of `role` is not a member of `status`. The check compares the members' values, not the enums: an enum whose members are all members of the enum of the field it sets is accepted, and two enums with the same members are not told apart;
 - a property that is not a scalar field of the model, such as a misspelled field or a relation callback;
 - a relation's `count()`, such as `{ views: p.comments.count() }`, which is an ordering value for `orderBy`, not an expression;
 - an operation called as a method on a field, such as `{ title: p.title.fullTextHeadline(q) }`; as a value, call the operation through `fns`;
@@ -161,15 +161,15 @@ These are type errors:
 
 These are not checked:
 
-- an expression with no input type, such as `fns.raw` or the result of an `fns` function, is checked on its codec and nullability only;
+- the values of an expression that has no input type, such as `fns.raw` or the result of an `fns` function: only its codec and nullability are checked;
 - type parameters, such as a length, a precision or a vector dimension, are not compared; the database's own assignment rules apply;
-- a scalar expression of a list field's element codec, such as a scalar `fns.raw`, is accepted for the list field.
+- an `fns.raw` that returns the element codec of a list field is accepted for that field, although it is one value and not a list; Postgres, the only target with list fields, refuses the statement.
 
-The assignments are sent in the order the callback returns them, followed by the model's update defaults. An update default is a value the contract generates for a field on update, such as a field declared with `.onUpdate(gen.uuid())`; it is generated only for the fields the update does not set.
+The assignments are sent in the order the callback returns them, followed by the model's update defaults. An update default is a value the contract generates for a field on update, such as a field declared with `@onUpdate(now())` in PSL, or `.onUpdate(gen.now())` in a TypeScript contract; it is generated only for the fields the update does not set.
 
 Each database evaluates the assignments by its own rules. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update. MySQL and MariaDB, with their default settings, evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`. On them, put an assignment that reads a column before the assignment that changes that column; two columns cannot be swapped there with two column copies.
 
-On a database without `RETURNING`, `updateAll` refuses, with `ORM.CAPABILITY_MISSING`, a callback that sets a key column by an expression. It reads the rows back by their key values, and it knows a key value it binds as a parameter but not one the database computes from an expression. A key column here is a column of the key the rows are read back by: the primary key, or for a table without one, the first unique constraint whose columns are all `NOT NULL`, in the order the contract lists the constraints. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
+On a database without `RETURNING`, `updateAll` refuses, with `ORM.CAPABILITY_MISSING`, a callback that sets a key column by an expression (a copy of another field included). It reads the rows back by their key values, and it knows a key value it binds as a parameter but not one the database computes from an expression. A key column here is a column of the key the rows are read back by: the primary key, or for a table without one, the first unique constraint whose columns are all `NOT NULL`, in the order the contract lists the constraints. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
 
 After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback's first argument also has the variant's fields, and the returned object may set the base model's fields only; setting a variant's own field is a type error. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
 
