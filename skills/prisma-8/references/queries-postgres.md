@@ -355,6 +355,18 @@ The same holds for an `if` with an early return, a `switch`, a loop and a reassi
 
 **A write refuses what it would ignore.** `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` change every row that matches the filter, and throw `ORM.ARGUMENT_INVALID` on a collection with a `limit`, an `offset`, a `cursor`, `distinct` or `distinctOn`; an `orderBy` is accepted. To change a page of rows, read their ids first and filter on them. `update` and `delete` change the one row `first()` returns, so the order, offset, cursor, `distinct` and `distinctOn` choose it; after `limit(0)` they change nothing and return `null`. `update` with a relation callback finds its row by the filter alone and throws on any of these and on an order.
 
+**Setting values from SQL: the callback form.** `updateAll` and `updateAndCount` also take a callback `(model, { fns, indexes })`, the arguments of a `where` callback, that returns the values to set. It runs once per call and its values go into one `UPDATE`:
+
+```typescript
+await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => ({
+  slug: p.title,
+  title: 'Draft',
+  views: fns.raw`${p.views} + 1`.returns('pg/int4@1'),
+}));
+```
+
+A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. Only `updateAll` and `updateAndCount` take the callback; `update`, `upsert` and nested writes take the object form only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is not a value. The full rules and limits are in the ORM client package README (`packages/3-extensions/sql-orm-client`), section "Updating with expressions".
+
 ## Workflow — Custom collection classes
 
 A custom collection class gives a model its own named queries. Extend `Collection` and pass the class to the client with the `collections` option. `db.orm` then returns the class for that model, and so does `tx.orm` inside `db.transaction(...)`:
