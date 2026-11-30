@@ -45,7 +45,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 
 | # | Progress | Project | GA | Session | Status | Next | Waits for next ORM release |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2 | 🔄 3/4 | Stored files and records | Must | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Fixed inputs added to the existing parser tests, in the close-out pull request, after prisma/orm#31263 merges | No |
+| 2 | 🔄 3/4 | Stored files and records | Must | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Fixed inputs added to the existing parser tests, in the close-out pull request | No |
 | 3 | 🔄 2/3 | Reduce exports | Must | gilderoy-93 | Database packages' paths merged (prisma/orm#31256) | Platform packages' exports | No |
 | 4 | ✅ 2/2 | API check in CI | Must | none | Both checks are required on `main` | Follow-ups after GA, below | No |
 | 5 | 🔄 2/5 | Additions that break | Must | niamh-86 | prisma/orm#31257 and #31259 back to drafts for a code review of their last commits | Sets on types that are not exported | No |
@@ -58,7 +58,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | 12 | 🔄 | Published policy | Must | horace-65 | Shared policy at /docs/versioning-and-support (prisma/web#8962); prisma/orm#31267, auto-merge on, points `docs/oss/versioning.md` at it | Merge #31267 | No |
 | 13 | 🔄 | The `prisma` tool's interface | Must | cli-work | Design being written, nothing open | Design discussion with Will | No |
 
-Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved but is first in the merge queue. The next release candidate waits for #31263 and #31234.
+Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, merged 2026-11-30; its documentation clean-up, prisma/orm#31269, waits for Will's review. The next release candidate waits only for #31234.
 
 ## Projects that GA requires
 
