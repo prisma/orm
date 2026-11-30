@@ -265,6 +265,58 @@ export async function reusedTableDroppedReferenceJourney(
   await expectSettled(journey, 'M8.06');
 }
 
+const notedContract = (name: string, noteRelation: boolean) => `// use prisma-8
+
+model ${name} {
+  id     Int     @id
+  name   String
+  orders Order[]
+  @@map("accounts")
+}
+
+model Order {
+  id        Int @id
+  accountId Int @map("account_id")
+  account   ${name} @relation(fields: [accountId], references: [id], onDelete: Cascade)
+${noteRelation ? '  notes     Note[]\n' : ''}  @@map("orders")
+}
+
+model Note {
+  id      Int @id
+  orderId Int @map("order_id")
+${noteRelation ? '  order   Order @relation(fields: [orderId], references: [id], onDelete: NoAction)\n' : ''}  @@map("notes")
+}
+`;
+
+/**
+ * `Account` removed and `Person` added in its table, where `Order` references it with `ON DELETE CASCADE` and `Note` references `Order` with `ON DELETE NO ACTION`, a reference the change removes: `--delete` drops the notes' foreign key before the delete, so the cascade through the orders neither fails on it nor reaches the notes, which keep their rows.
+ */
+export async function reusedTableCascadeReachesDroppedReferenceJourney(
+  journey: StoredNameJourney,
+): Promise<void> {
+  await start(
+    journey,
+    notedContract('Account', true),
+    `${ACCOUNT_SEED}; INSERT INTO "orders" (id, account_id) VALUES (10, 1), (11, 2); INSERT INTO "notes" (id, order_id) VALUES (20, 10)`,
+    'M9.01',
+  );
+  await emit(journey, notedContract('Person', false), 'M9.02');
+  const planned = await planAndApply(journey, ['--delete', 'Account'], 'M9.03');
+  expect(planned.slice(0, 2), "M9.03: the notes' key is dropped before the delete").toEqual([
+    { label: 'Drop constraint "notes_order_id_fkey" on "notes"', operationClass: 'widening' },
+    { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
+  ]);
+  expect(
+    [
+      await accounts(journey),
+      await rows(journey, 'SELECT id FROM "orders" ORDER BY id'),
+      await rows(journey, 'SELECT id FROM "notes" ORDER BY id'),
+    ],
+    'M9.04: the cascade deleted the orders, and the notes keep their rows',
+  ).toEqual([[], [], [{ id: 20 }]]);
+  await expectSettled(journey, 'M9.05');
+}
+
 const fieldContract = (field: string) => `// use prisma-8
 
 model User {

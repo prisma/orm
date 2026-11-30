@@ -20,6 +20,7 @@ import {
   reusedKeyColumnJourney,
   reusedReferencedTableJourney,
   reusedStoredValueJourney,
+  reusedTableCascadeReachesDroppedReferenceJourney,
   reusedTableDroppedReferenceJourney,
   reusedTableJourney,
   reusedTableWithDbFlagJourney,
@@ -86,6 +87,10 @@ const OTHER_CASES: readonly Case[] = [
   {
     name: 'drops the foreign key the change removes before deleting the rows it references',
     follow: reusedTableDroppedReferenceJourney,
+  },
+  {
+    name: 'drops a foreign key the change removes that the delete reaches through a cascade before deleting the rows',
+    follow: reusedTableCascadeReachesDroppedReferenceJourney,
   },
   {
     name: 'adds back the check of a reused enum column after --delete',
