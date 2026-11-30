@@ -34,16 +34,14 @@ interface TableCoordinate {
  * The foreign keys the plan removes that a purge's delete would act through, dropped before the
  * purges, so that the delete neither fails on them nor cascades through them. The purges run before
  * every structural call, so the walk starts at each purged table and goes on through each key whose
- * ON DELETE cascades to the table it is on, a table the plan drops included. A removed key it
- * reaches stops it there: a drop that `structural` holds and does not add again is moved, and a key
- * into the purged table itself of a table that `structural` drops gets a drop of its own. A key the
- * destination keeps stays in place, so its ON DELETE acts on the delete, and `referencesAtDeletes`
- * lists it, with the keys a cascade reaches from it, leaving out the tables the plan drops, which
- * the walk passes through without naming. For a delete of some rows (`DeleteRowsCall`) in
- * `structural`, no key moves; `referencesAtDeletes` lists the keys in place when it runs, its
- * table's own among them, and those a cascade reaches, other than those of a table the plan empties
- * or drops, whose rows go anyway. Schema names go through `ddlSchemaOf`, as calls name the unbound
- * namespace by its id.
+ * ON DELETE cascades to the table it is on. A removed key it reaches stops it there: a drop that
+ * `structural` holds and does not add again is moved, and a key of a table that `structural` drops
+ * gets a drop of its own, so the cascade never enters a dropped table. A key the destination keeps
+ * stays in place, so its ON DELETE acts on the delete, and `referencesAtDeletes` lists it, with the
+ * keys a cascade reaches from it. For a delete of some rows (`DeleteRowsCall`) in `structural`, no
+ * key moves; `referencesAtDeletes` lists the keys in place when it runs, its table's own among them,
+ * and those a cascade reaches, other than those of a table the plan empties or drops, whose rows go
+ * anyway. Schema names go through `ddlSchemaOf`, as calls name the unbound namespace by its id.
  */
 export function foreignKeysBeforePurges(input: {
   readonly purges: readonly PostgresOpFactoryCall[];
@@ -100,13 +98,12 @@ export function foreignKeysBeforePurges(input: {
     const reached = new Set([JSON.stringify([ddlSchemaOf(purge.schemaName), purge.tableName])]);
     const tables: TableCoordinate[] = [purge];
     for (let table = tables.shift(); table !== undefined; table = tables.shift()) {
-      const fromPurge = table === purge;
       for (const key of keys) {
         if (key.selfReference || !key.references(table) || droppedFirst.has(key)) continue;
         if (key.drop !== undefined && key.add === undefined) {
           moved.add(key.drop);
           droppedFirst.add(key);
-        } else if (fromPurge && key.drop === undefined && key.tableDrop !== undefined) {
+        } else if (key.drop === undefined && key.tableDrop !== undefined) {
           added.push(
             new DropConstraintCall(key.tableDrop.schemaName, key.table, key.name, 'foreignKey'),
           );
@@ -142,12 +139,10 @@ export function foreignKeysBeforePurges(input: {
           (key) =>
             !key.selfReference &&
             key.references(table) &&
-            !(deletion instanceof DeleteEveryRowCall ? purged(key) : rowsGoAnyway(key)) &&
+            !rowsGoAnyway(key) &&
             inPlaceAt(key, deletion),
         ),
-      )
-        .filter((key) => direct.includes(key) || !rowsGoAnyway(key))
-        .map(({ table, onDelete }) => ({ table, onDelete })),
+      ).map(({ table, onDelete }) => ({ table, onDelete })),
     );
   }
   return {

@@ -449,7 +449,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     ]);
   });
 
-  it('drops a foreign key the change removes that a cascade reaches through a table the change drops before deleting the rows', async () => {
+  it('drops the foreign key of a table the change drops that a cascade reaches before deleting the rows, so the cascade stops there', async () => {
     const orders = {
       Order: {
         table: 'orders',
@@ -481,7 +481,38 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       contractOf('to', { ...person, ...orders, ...note(undefined) }),
     );
     expect(await labelsOf(result)).toEqual([
+      'Drop constraint "invoices_order_id_fkey" on "invoices"',
+      'Delete every row of "accounts"',
       'Drop constraint "notes_invoice_id_fkey" on "notes"',
+      'Drop table "invoices"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+      undefined,
+    ]);
+  });
+
+  it('drops a non-cascading foreign key of a table the change drops into a table a cascade reaches before deleting the rows', async () => {
+    const orders = {
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        references: { account_id: { table: 'accounts', onDelete: 'cascade' as const } },
+      },
+    };
+    const invoices = {
+      Invoice: {
+        table: 'invoices',
+        fields: { orderId: 'order_id' },
+        references: { order_id: { table: 'orders', onDelete: 'noAction' as const } },
+      },
+    };
+    const result = plan(
+      contractOf('from', { ...account, ...orders, ...invoices }),
+      contractOf('to', { ...person, ...orders }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop constraint "invoices_order_id_fkey" on "invoices"',
       'Delete every row of "accounts"',
       'Drop table "invoices"',
     ]);

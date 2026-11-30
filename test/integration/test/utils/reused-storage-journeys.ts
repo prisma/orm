@@ -265,7 +265,7 @@ export async function reusedTableDroppedReferenceJourney(
   await expectSettled(journey, 'M8.06');
 }
 
-const notedContract = (name: string, noteRelation: boolean) => `// use prisma-8
+const notedContract = (name: string, removedModels: boolean) => `// use prisma-8
 
 model ${name} {
   id     Int     @id
@@ -278,18 +278,29 @@ model Order {
   id        Int @id
   accountId Int @map("account_id")
   account   ${name} @relation(fields: [accountId], references: [id], onDelete: Cascade)
-${noteRelation ? '  notes     Note[]\n' : ''}  @@map("orders")
+${removedModels ? '  notes     Note[]\n  invoices  Invoice[]\n' : ''}  @@map("orders")
 }
 
 model Note {
   id      Int @id
   orderId Int @map("order_id")
-${noteRelation ? '  order   Order @relation(fields: [orderId], references: [id], onDelete: NoAction)\n' : ''}  @@map("notes")
+${removedModels ? '  order   Order @relation(fields: [orderId], references: [id], onDelete: NoAction)\n' : ''}  @@map("notes")
 }
-`;
+${
+  removedModels
+    ? `
+model Invoice {
+  id      Int   @id
+  orderId Int   @map("order_id")
+  order   Order @relation(fields: [orderId], references: [id], onDelete: NoAction)
+  @@map("invoices")
+}
+`
+    : ''
+}`;
 
 /**
- * `Account` removed and `Person` added in its table, where `Order` references it with `ON DELETE CASCADE` and `Note` references `Order` with `ON DELETE NO ACTION`, a reference the change removes: `--delete` drops the notes' foreign key before the delete, so the cascade through the orders neither fails on it nor reaches the notes, which keep their rows.
+ * `Account` removed and `Person` added in its table, where `Order` references it with `ON DELETE CASCADE`, `Note` references `Order` with `ON DELETE NO ACTION`, a reference the change removes, and `Invoice`, a model the change removes, references `Order` with `ON DELETE NO ACTION`: `--delete` drops both foreign keys before the delete, so the cascade through the orders fails on neither, and the notes keep their rows.
  */
 export async function reusedTableCascadeReachesDroppedReferenceJourney(
   journey: StoredNameJourney,
@@ -297,13 +308,18 @@ export async function reusedTableCascadeReachesDroppedReferenceJourney(
   await start(
     journey,
     notedContract('Account', true),
-    `${ACCOUNT_SEED}; INSERT INTO "orders" (id, account_id) VALUES (10, 1), (11, 2); INSERT INTO "notes" (id, order_id) VALUES (20, 10)`,
+    `${ACCOUNT_SEED}; INSERT INTO "orders" (id, account_id) VALUES (10, 1), (11, 2); INSERT INTO "notes" (id, order_id) VALUES (20, 10); INSERT INTO "invoices" (id, order_id) VALUES (30, 10)`,
     'M9.01',
   );
   await emit(journey, notedContract('Person', false), 'M9.02');
-  const planned = await planAndApply(journey, ['--delete', 'Account'], 'M9.03');
-  expect(planned.slice(0, 2), "M9.03: the notes' key is dropped before the delete").toEqual([
+  const planned = await planAndApply(
+    journey,
+    ['--delete', 'Account', '--delete', 'Invoice'],
+    'M9.03',
+  );
+  expect(planned.slice(0, 3), 'M9.03: both keys are dropped before the delete').toEqual([
     { label: 'Drop constraint "notes_order_id_fkey" on "notes"', operationClass: 'widening' },
+    { label: 'Drop constraint "invoices_order_id_fkey" on "invoices"', operationClass: 'widening' },
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
   ]);
   expect(
