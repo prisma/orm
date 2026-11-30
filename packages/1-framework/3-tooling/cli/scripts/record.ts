@@ -67,7 +67,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const CLI_ROOT = resolve(__dirname, '..');
-const CLI_BIN = resolve(CLI_ROOT, 'dist', 'cli.js');
+const CLI_BIN = resolve(CLI_ROOT, 'dist', 'bin.mjs');
 const RECORDINGS_DIR = resolve(CLI_ROOT, 'recordings');
 const FIXTURES_DIR = join(RECORDINGS_DIR, 'fixtures');
 const TAPES_DIR = join(RECORDINGS_DIR, 'tapes');
