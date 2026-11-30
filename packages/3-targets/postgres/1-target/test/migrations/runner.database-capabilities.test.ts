@@ -78,7 +78,7 @@ function spaceCreatingTable(
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: undefined,
+        currentSignatureStorageHash: undefined,
         destinationStorageHash: contract.storage.storageHash,
         operationCount: 1,
       }),

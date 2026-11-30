@@ -167,11 +167,11 @@ describe('a statement outside a transaction', () => {
     });
   });
 
-  describe('when the marker is read at the first statement on the runtime', () => {
-    it('ends failed and finalizes unknown when the signal aborts during the marker read', async () => {
+  describe('when the signature is read at the first statement on the runtime', () => {
+    it('ends failed and finalizes unknown when the signal aborts during the signature read', async () => {
       const controller = new AbortController();
       const setup = createSetup({
-        readMarker: async () => {
+        readSignature: async () => {
           controller.abort();
           return { kind: 'absent' };
         },
@@ -188,10 +188,10 @@ describe('a statement outside a transaction', () => {
       ]);
     });
 
-    it('ends failed and finalizes unknown when the marker read cannot reach the database', async () => {
+    it('ends failed and finalizes unknown when the signature read cannot reach the database', async () => {
       const unreachable = new SqlConnectionError('connect ECONNREFUSED 127.0.0.1:5432');
       const setup = createSetup({
-        readMarker: async () => {
+        readSignature: async () => {
           throw unreachable;
         },
       });
@@ -208,10 +208,10 @@ describe('a statement outside a transaction', () => {
       ]);
     });
 
-    it('ends succeeded and finalizes committed when the marker read fails for another reason', async () => {
+    it('ends succeeded and finalizes committed when the signature read fails for another reason', async () => {
       const setup = createSetup({
-        readMarker: async () => {
-          throw new Error('marker read failed');
+        readSignature: async () => {
+          throw new Error('signature read failed');
         },
       });
       const queryable = setup.runtime;
@@ -228,10 +228,10 @@ describe('a statement outside a transaction', () => {
     });
   });
 
-  it('rejects connection() when the marker read cannot reach the database, before any statement starts', async () => {
+  it('rejects connection() when the signature read cannot reach the database, before any statement starts', async () => {
     const unreachable = new SqlConnectionError('connect ECONNREFUSED 127.0.0.1:5432');
     const setup = createSetup({
-      readMarker: async () => {
+      readSignature: async () => {
         throw unreachable;
       },
     });
@@ -241,10 +241,10 @@ describe('a statement outside a transaction', () => {
     expect(setup.events).toEqual([]);
   });
 
-  it('returns a connection when the marker read fails for another reason, before any statement starts', async () => {
+  it('returns a connection when the signature read fails for another reason, before any statement starts', async () => {
     const setup = createSetup({
-      readMarker: async () => {
-        throw new Error('marker read failed');
+      readSignature: async () => {
+        throw new Error('signature read failed');
       },
     });
 

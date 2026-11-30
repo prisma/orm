@@ -18,7 +18,7 @@ import { createTestProjectDir, writeProjectManifest } from '../utils/test-projec
 
 const mocks = {
   connect: vi.fn(),
-  readMarker: vi.fn(),
+  readSignature: vi.fn(),
   dbUpdate: vi.fn(),
   renderContractDts: vi.fn(),
   close: vi.fn(),
@@ -29,7 +29,7 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readMarker: mocks.readMarker,
+      readSignature: mocks.readSignature,
       dbUpdate: mocks.dbUpdate,
       renderContractDts: mocks.renderContractDts,
       close: mocks.close,
@@ -46,7 +46,7 @@ afterAll(() => {
 const DESCRIPTOR = { familyId: 'sql', targetId: 'postgres', version: '1.0.0', create: () => ({}) };
 
 const DEST_HASH = 'd'.repeat(64);
-const MARKER_HASH = 'a'.repeat(64);
+const SIGNATURE_HASH = 'a'.repeat(64);
 const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 let projectDir: string;
@@ -130,12 +130,12 @@ beforeEach(() => {
   writeProjectManifest(projectDir);
   writeFileSync(
     join(projectDir, 'contract.json'),
-    JSON.stringify({ formatVersion: 1, storage: { storageHash: MARKER_HASH } }),
+    JSON.stringify({ formatVersion: 1, storage: { storageHash: SIGNATURE_HASH } }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   answers.splice(0);
   mocks.connect.mockReset().mockResolvedValue(undefined);
-  mocks.readMarker.mockReset().mockResolvedValue(null);
+  mocks.readSignature.mockReset().mockResolvedValue(null);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.dbUpdate.mockReset().mockImplementation(askThenApply(planQuestions));
   mocks.renderContractDts
@@ -174,7 +174,7 @@ function applySuccess(mode: 'plan' | 'apply'): Record<string, unknown> {
       operations: [{ id: 'op-2', label: 'Drop table "Legacy"', operationClass: 'destructive' }],
     },
     ...(mode === 'apply' ? { execution: { operationsPlanned: 1, operationsExecuted: 1 } } : {}),
-    marker: { storageHash: MARKER_HASH },
+    signature: { storageHash: SIGNATURE_HASH },
     appliedStatements: [],
     dataLoss: [],
     accessChanges: [],
@@ -329,7 +329,7 @@ describe('db update questions', () => {
   });
 
   it('refuses --backfill before it plans anything, naming migration plan and keeping a two-name --convert for the control API to resolve', async () => {
-    mocks.readMarker.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
+    mocks.readSignature.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
     await writeRef(join(projectDir, 'migrations', 'app', 'refs'), 'db', {
       hash: 'c'.repeat(64),
       invariants: [],
@@ -369,7 +369,7 @@ describe('db update questions', () => {
   });
 
   it('names the migration it could not read when it cannot suggest a migration plan', async () => {
-    mocks.readMarker.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
+    mocks.readSignature.mockResolvedValueOnce({ storageHash: 'c'.repeat(64) });
     const packageDir = join(projectDir, 'migrations', 'app', '20260101T0000_init');
     mkdirSync(packageDir, { recursive: true });
     writeFileSync(join(packageDir, 'migration.json'), '{ not json');
@@ -384,7 +384,13 @@ describe('db update questions', () => {
   });
 
   it('warns that it plans without the origin snapshot it could not read, in words for every family', async () => {
-    const snapshotPath = join(projectDir, 'migrations', 'snapshots', MARKER_HASH, 'contract.json');
+    const snapshotPath = join(
+      projectDir,
+      'migrations',
+      'snapshots',
+      SIGNATURE_HASH,
+      'contract.json',
+    );
     mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
       options.onUnreadableOrigin?.({ path: snapshotPath, reason: 'zzz must be removed' });
       return ok(applySuccess(options.mode));
@@ -396,12 +402,18 @@ describe('db update questions', () => {
     expect(run.events).toContainEqual({
       kind: 'message',
       severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${MARKER_HASH}/contract.json, which holds the contract the database is at: zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
+      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, which holds the contract the database is at: zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
     });
   });
 
   it('warns about a migration the run applies whose snapshot it cannot read, since the database records no contract for it', async () => {
-    const snapshotPath = join(projectDir, 'migrations', 'snapshots', MARKER_HASH, 'contract.json');
+    const snapshotPath = join(
+      projectDir,
+      'migrations',
+      'snapshots',
+      SIGNATURE_HASH,
+      'contract.json',
+    );
     mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
       options.onUnrecordedSnapshot?.({
         spaceId: 'pgvector',
@@ -418,7 +430,7 @@ describe('db update questions', () => {
     expect(run.events).toContainEqual({
       kind: 'message',
       severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${MARKER_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends: not JSON. db update applies that migration, but the database records no contract for it. Restore the file from version control.`,
+      text: `Could not read the contract snapshot migrations/snapshots/${SIGNATURE_HASH}/contract.json, where the migration pgvector/20260101T0000_init ends: not JSON. db update applies that migration, but the database records no contract for it. Restore the file from version control.`,
     });
   });
 

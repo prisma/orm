@@ -188,6 +188,9 @@ function valueItems(
     case 'json':
     case 'rejecting':
       return [];
+    default:
+      type.kind satisfies '%future added value';
+      return [];
   }
 }
 

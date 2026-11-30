@@ -32,8 +32,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "47733d85a28e2dad",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone."
+    "fingerprint": "78c7635875adf013",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./adapter/control",
@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "47733d85a28e2dad",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone."
+    "fingerprint": "78c7635875adf013",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"`, and the class gains the method `readSignatureDiscriminated`, which reads a space's row of `prisma.signatures` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; `readMarker` and `readAllMarkers` no longer read `prisma.config`, and `readSignatureDiscriminated`, which had become the same read as `readMarkerDiscriminated`, is gone. It also uses PostgresExtensionLocation, which now carries a catch-all member. `markerLocation` is now typed `string`, no longer the literal `\"prisma_contract.marker\"` (prisma/orm#31234). The class gains `databaseConfigLocation`, `readDatabaseConfig`, which reads the policies from `prisma.config` whatever `prisma.signatures` holds, and a public `recordDatabasePolicies`; reading a space's signature no longer reads `prisma.config`. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `MarkerReadResult` is `ContractSignatureReadResult`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `readMarkerDiscriminated` is `readSignatureDiscriminated` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./adapter/runtime",
@@ -95,8 +95,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1611fa7b0f2d9740",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234)."
+    "fingerprint": "3eb9c6c97bded9da",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The runner can now refuse because Prisma's own tables do not exist yet (prisma/orm#31234). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/full-text-index-authoring",
@@ -122,8 +122,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66ae07f5a5f5b486",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "9e6f855ef104d308",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -131,8 +131,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66ae07f5a5f5b486",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "9e6f855ef104d308",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -140,8 +140,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66ae07f5a5f5b486",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "9e6f855ef104d308",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It also uses OperationClass, which now carries a catch-all member."
   },
   {
     "path": "./target/migration",
@@ -149,8 +149,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "82ed609fa492615d",
-    "reason": "It uses MigrationOperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "f96ee9ca032a0599",
+    "reason": "It uses MigrationOperationClass and OperationClass, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./target/pack",
@@ -203,8 +203,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "49363b570e83697b",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "b57880ab6fff1c9f",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
   },
   {
     "path": "./target/types",
@@ -212,8 +212,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "49363b570e83697b",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "b57880ab6fff1c9f",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
   },
   {
     "path": "./target/types",
@@ -221,8 +221,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "49363b570e83697b",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "b57880ab6fff1c9f",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
   },
   {
     "path": "./target/types",
@@ -230,8 +230,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4dcf67290dafe19d",
-    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218)."
+    "fingerprint": "a0d1cf4b3310b3d3",
+    "reason": "The PostgreSQL schema tree holds the server's version as the number `serverVersionNumber`, read from `server_version_num`, in place of the text `pgVersion` (prisma/orm#31218). It also uses PostgresExtensionLocation, which now carries a catch-all member."
   },
   {
     "path": "./target/types",
@@ -601,5 +601,41 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "Nothing outside its own package imported this path, so it is no longer published. `AdaptedPostgresCodecDescriptor`, `AnyPostgresCodecDescriptor`, `PostgresCodecDescriptor`, `PostgresCodecDescriptorRegistry`, `PostgresCodecOptions`, `buildPostgresCodecDescriptorRegistry`, `definePostgresCodecs`, `isPostgresCodecDescriptor`, `postgresCodec` are published at `@prisma/orm-target-postgres/target/codec-descriptor`; `PgBitDescriptor`, `PgBoolDescriptor`, `PgCharDescriptor`, `PgEnumCodec`, `PgEnumDescriptor`, `PgEnumParams`, `PgFloat4Descriptor`, `PgFloat8Descriptor`, `PgFloatDescriptor`, `PgInetDescriptor`, `PgInt2Descriptor`, `PgInt4Descriptor`, `PgInt8Descriptor`, `PgInt8NumberDescriptor`, `PgIntDescriptor`, `PgIntervalDescriptor`, `PgIntervalStringCodec`, `PgIntervalStringDescriptor`, `PgJsonDescriptor`, `PgJsonbDescriptor`, `PgMoneyDescriptor`, `PgNumericDescriptor`, `PgOidDescriptor`, `PgTextDescriptor`, `PgTimestampDateCodec`, `PgTimestampDateDescriptor`, `PgTimestamptzDateCodec`, `PgTimestamptzDateDescriptor`, `PgTimetzDescriptor`, `PgUnboundedIntDescriptor`, `PgUuidDescriptor`, `PgVarbitDescriptor`, `PgVarcharDescriptor`, `PgXmlDescriptor`, `PostgresCodecRegistry`, `assemblePostgresCodecRegistry`, `assemblePostgresCodecRegistryWithBuiltins`, `isPgEnumParams`, `pgBitColumn`, `pgBoolColumn`, `pgCharColumn`, `pgEnumDescriptor`, `pgFloat4Column`, `pgFloat8Column`, `pgFloatColumn`, `pgInetColumn`, `pgInt2Column`, `pgInt4Column`, `pgInt8Column`, `pgInt8NumberColumn`, `pgIntColumn`, `pgIntervalColumn`, `pgIntervalStringColumn`, `pgIntervalStringDescriptor`, `pgJsonColumn`, `pgJsonbColumn`, `pgMoneyColumn`, `pgNumericColumn`, `pgOidColumn`, `pgTextColumn`, `pgTimestampDateColumn`, `pgTimestampDateDescriptor`, `pgTimestamptzDateColumn`, `pgTimestamptzDateDescriptor`, `pgTimetzColumn`, `pgUnboundedIntColumn`, `pgUuidColumn`, `pgVarbitColumn`, `pgVarcharColumn`, `pgXmlColumn`, `postgresCodecDescriptorRegistry`, `postgresCodecRegistry` are published at `@prisma/orm-target-postgres/target/codecs`; `Bit`, `Char`, `CodecTypes`, `JsonValue`, `Numeric`, `ParameterizedOutputTypesForTypeParams`, `PgInterval`, `TimeString`, `TimestampString`, `TimestamptzString`, `Timetz`, `VarBit`, `Varchar` are published at `@prisma/orm-target-postgres/target/codec-types`; `DataTransformClosure`, `DataTransformOptions`, `Migration`, `MigrationCLI`, `checkExpression`, `col`, `fn`, `foreignKey`, `lit`, `placeholder`, `primaryKey`, `rawSql`, `sql`, `unique` are published at `@prisma/orm-target-postgres/target/migration`; `ContentHashParts`, `POLICY_COMMAND_SQL`, `POLICY_OPERATION_PREDICATES`, `computeContentHash`, `policyRoleList` are published at `@prisma/orm-target-postgres/target/rls-canonicalize`; `CONTROL_PLANE_LC_MONETARY`, `DEFAULT_FULL_TEXT_SEARCH_LANGUAGE`, `escapeLiteral`, `inlineLiteral`, `qualifyName`, `quoteIdentifier`, `quoteQualifiedName`, `renderFullTextIndexDocument`, `validateEnumValueLength` are published at `@prisma/orm-target-postgres/target/sql-utils`; `createPostgresBuiltinCodecLookup`, `createPostgresCodecRegistryWithBuiltins` are published at `@prisma/orm-target-postgres/adapter/control`; `createPostgresBuiltinDataTypeLookup`, `isPgOid`, `moneyTextOfCents`, `pgBit`, `pgBitLengthParams`, `pgBool`, `pgBytea`, `pgChar`, `pgCharacterLengthParams`, `pgDate`, `pgDateStoredText`, `pgEnum`, `pgEnumParams`, `pgFloat4`, `pgFloat8`, `pgInet`, `pgInt2`, `pgInt4`, `pgInt8`, `pgInterval`, `pgJson`, `pgJsonb`, `pgJsonbEnumRefusal`, `pgMoney`, `pgMoneyStoredText`, `pgNumeric`, `pgNumericParams`, `pgOid`, `pgPrecisionParams`, `pgText`, `pgTextArray`, `pgTime`, `pgTimeStoredText`, `pgTimestamp`, `pgTimestampStoredText`, `pgTimestamptz`, `pgTimestamptzStoredText`, `pgTimetz`, `pgTimetzStoredText`, `pgTsquery`, `pgUuid`, `pgVarbit`, `pgVarchar`, `pgXml`, `postgresDataTypeEntries`, `postgresDataTypes`, `postgresTextDataTypes`, `qualifiedEnumName` are published at `@prisma/orm-target-postgres/target/data-types`; `decodePostgresListText`, `parsePostgresListText`, `postgresExplicitTypes`, `postgresNowGeneratorControlDescriptors`, `postgresScalarTypes` are published at `@prisma/orm-target-postgres/target/control`; `FULL_TEXT_INDEX_TYPE`, `FullTextColumnCodecs`, `FullTextFieldsInput`, `FullTextIndexCandidate`, `FullTextIndexDefinition`, `FullTextIndexProblem`, `describeFullTextIndexProblem`, `fullTextIndexProblems`, `postgresCodecTraitsOf`, `weightGroupsOf` are published at `@prisma/orm-target-postgres/target/full-text-index-authoring`; `FullTextDocument`, `FullTextDocumentColumn`, `FullTextDocumentGroups`, `PostgresFullTextMethods`, `PostgresTsqueryArgument`, `TextArgument`, `TsqueryExpression`, `TsqueryParser`, `TsqueryParserOptions`, `TsqueryTag`, `fullTextDocument`, `phrasetoTsquery`, `plaintoTsquery`, `toTsquery`, `tsquery`, `websearchToTsquery` are published at `@prisma/orm-target-postgres/target/full-text`; `FullTextHeadlineOptions`, `FullTextIndexReference`, `FullTextMatchesOptions`, `FullTextRankOptions`, `FullTextSearchLanguage`, `QueryOperationTypes`, `QueryOperationTypesForCodecs`, `TsqueryArgument` are published at `@prisma/orm-target-postgres/target/operation-types`; `PostgresColumnDefault`, `PostgresContract`, `PostgresDatabaseSchemaNode`, `PostgresDatabaseSchemaNodeInput`, `PostgresExtension`, `PostgresExtensionInput`, `PostgresExtensionSchemaNode`, `PostgresExtensionSchemaNodeInput`, `PostgresNamespaceSchemaNode`, `PostgresNamespaceSchemaNodeInput`, `PostgresNativeEnum`, `PostgresNativeEnumInput`, `PostgresNativeEnumSchemaNode`, `PostgresNativeEnumSchemaNodeInput`, `PostgresPolicySchemaNode`, `PostgresPolicySchemaNodeInput`, `PostgresRlsEnablement`, `PostgresRlsEnablementInput`, `PostgresRlsPolicy`, `PostgresRlsPolicyInput`, `PostgresRole`, `PostgresRoleInput`, `PostgresRoleSchemaNode`, `PostgresRoleSchemaNodeInput`, `PostgresSchema`, `PostgresSchemaNodeKind`, `PostgresTableSchemaNode`, `PostgresTableSchemaNodeInput`, `PostgresUnboundSchema`, `RenderedRlsPolicyLiteral`, `SerializedRlsPolicy`, `isPostgresSchema`, `policyInputFromSerialized`, `postgresCreateNamespace`, `postgresRenderCheckExpressions` are published at `@prisma/orm-target-postgres/target/types`; `PG_BIT_CODEC_ID`, `PG_BOOL_CODEC_ID`, `PG_BYTEA_CODEC_ID`, `PG_CHAR_CODEC_ID`, `PG_DATE_STRING_CODEC_ID`, `PG_DATE_TEMPORAL_CODEC_ID`, `PG_ENUM_CODEC_ID`, `PG_FLOAT4_CODEC_ID`, `PG_FLOAT8_CODEC_ID`, `PG_FLOAT_CODEC_ID`, `PG_INET_CODEC_ID`, `PG_INT2_CODEC_ID`, `PG_INT4_CODEC_ID`, `PG_INT8_CODEC_ID`, `PG_INT8_NUMBER_CODEC_ID`, `PG_INTERVAL_CODEC_ID`, `PG_INTERVAL_STRING_CODEC_ID`, `PG_INT_CODEC_ID`, `PG_JSONB_CODEC_ID`, `PG_JSON_CODEC_ID`, `PG_MONEY_CODEC_ID`, `PG_NUMERIC_CODEC_ID`, `PG_OID_CODEC_ID`, `PG_TEXT_ARRAY_CODEC_ID`, `PG_TEXT_CODEC_ID`, `PG_TIMESTAMPTZ_DATE_CODEC_ID`, `PG_TIMESTAMPTZ_STRING_CODEC_ID`, `PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID`, `PG_TIMESTAMP_DATE_CODEC_ID`, `PG_TIMESTAMP_INSTANT_CODEC_ID`, `PG_TIMESTAMP_STRING_CODEC_ID`, `PG_TIMESTAMP_TEMPORAL_CODEC_ID`, `PG_TIMETZ_CODEC_ID`, `PG_TIME_STRING_CODEC_ID`, `PG_TIME_TEMPORAL_CODEC_ID`, `PG_TSQUERY_CODEC_ID`, `PG_UNBOUNDED_INT_CODEC_ID`, `PG_UUID_CODEC_ID`, `PG_VARBIT_CODEC_ID`, `PG_VARCHAR_CODEC_ID`, `PG_XML_CODEC_ID`, `SQL_CHAR_CODEC_ID`, `SQL_FLOAT_CODEC_ID`, `SQL_INT_CODEC_ID`, `SQL_RAW_CODEC_ID`, `SQL_TEXT_CODEC_ID`, `SQL_VARCHAR_CODEC_ID` are published at `@prisma/orm-target-postgres/target/codec-ids`; `POSTGRES_MIN_SERVER_VERSION`, `POSTGRES_NEWEST_VERSION`, `PostgresVersion` are published at `@prisma/orm-target-postgres/target/server-version-range`; `postgresCapabilitiesByVersion`, `postgresRetiredCapabilities`, `readPostgresServerVersionNumber` are published at `@prisma/orm-target-postgres/target/server-version`; `PostgresContractSerializer`, `PostgresContractView`, `PostgresIsolationLevel`, `PostgresListDecoder`, `PostgresRuntimeTargetInstance`, `postgresIsolationLevelSchema`, `postgresIsolationLevels`, `postgresNowGenerators`, `validatePostgresIsolationLevel` are published at `@prisma/orm-target-postgres/target/runtime`; `PostgresPlanTargetDetails` is published at `@prisma/orm-target-postgres/target/planner-target-details`; `prisma7PostgresBinding` is published at `@prisma/orm-target-postgres/target/prisma7-binding`; its other names are no longer published."
+  },
+  {
+    "path": "./target/planner-target-details",
+    "export": "PostgresPlanTargetDetails",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3a79d04394d6cd51",
+    "reason": "It uses OperationClass, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "54ae9b066a778a64",
+    "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNode",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "54ae9b066a778a64",
+    "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./target/types",
+    "export": "PostgresExtensionSchemaNodeInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "df026f0c695e9ff5",
+    "reason": "It uses PostgresExtensionLocation, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

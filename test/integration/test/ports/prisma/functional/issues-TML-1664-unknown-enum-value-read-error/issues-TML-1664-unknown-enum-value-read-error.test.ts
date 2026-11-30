@@ -85,7 +85,7 @@ async function pushContract(connectionString: string): Promise<void> {
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -130,7 +130,7 @@ describe('ports/prisma/functional/issues-TML-1664-unknown-enum-value-read-error'
           },
         } as PortContract;
 
-        const db = postgres({ contract, url: connectionString, verifyMarker: false });
+        const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
         const runtime = await db.connect();
         try {
           let caughtError: unknown;

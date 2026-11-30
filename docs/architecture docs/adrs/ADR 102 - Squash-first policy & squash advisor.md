@@ -55,10 +55,10 @@ Teams can tune or disable these defaults
 ### Safety rules
 
 - Baselines are for new environments only
-- The runner treats a baseline migration as a no-op on databases that already have a contract marker
+- The runner treats a baseline migration as a no-op on databases that already have a contract signature
 - CI in enforce mode can block merges when thresholds are exceeded without an accompanying baseline PR
 
-Technical enforcement of these rules is handled in ADR 028 (contract marker checks, baseline application logic).
+Technical enforcement of these rules is handled in ADR 028 (contract signature checks, baseline application logic).
 
 ## Configuration
 

@@ -9,7 +9,7 @@ import type { MigrationPlan, MigrationRunnerResult } from '@internal/framework-c
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import mysql, { type MysqlPlanTargetDetails } from '@internal/target-mysql/control';
-import { acquireMarkerLock, releaseMarkerLock } from '@internal/target-mysql/marker-lock';
+import { acquireSignatureLock, releaseSignatureLock } from '@internal/target-mysql/signature-lock';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
@@ -127,7 +127,7 @@ function spaceOptions(
     strictVerification: false,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: undefined,
+        currentSignatureStorageHash: undefined,
         destinationStorageHash: plan.destination.storageHash,
         operationCount: plan.operations.length,
       }),
@@ -148,16 +148,18 @@ function apply(
   });
 }
 
-async function markerHashes(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
-  const markers = await family.readAllMarkers({ driver });
-  return Object.fromEntries([...markers].map(([space, marker]) => [space, marker.storageHash]));
+async function signatureHashes(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
+  const signatures = await family.readAllSignatures({ driver });
+  return Object.fromEntries(
+    [...signatures].map(([space, signature]) => [space, signature.storageHash]),
+  );
 }
 
 async function lockIsFree(url: string): Promise<boolean> {
   const other = await mysqlDriver.create(url);
   try {
-    await acquireMarkerLock(other, 0);
-    await releaseMarkerLock(other);
+    await acquireSignatureLock(other, 0);
+    await releaseSignatureLock(other);
     return true;
   } catch {
     return false;
@@ -196,13 +198,13 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
         expect({
           applied: applied.ok,
           verified: verified.ok,
-          markers: await markerHashes(family, driver),
+          signatures: await signatureHashes(family, driver),
           signed: signed.map(({ status }) => status),
           lockFree: await lockIsFree(url),
         }).toEqual({
           applied: true,
           verified: true,
-          markers: { app: contract.storage.storageHash },
+          signatures: { app: contract.storage.storageHash },
           signed: ['unchanged'],
           lockFree: true,
         });
@@ -365,7 +367,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
     },
   );
 
-  it('signs a database made by hand, creating the marker table first', async () => {
+  it('signs a database made by hand, creating the signature table first', async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         for (const statement of exampleTablesDdl) await driver.query(statement);
@@ -376,11 +378,11 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
         });
         expect({
           signed: signed.map(({ status }) => status),
-          markers: await markerHashes(family, driver),
+          signatures: await signatureHashes(family, driver),
           lockFree: await lockIsFree(url),
         }).toEqual({
           signed: ['created'],
-          markers: { app: contract.storage.storageHash },
+          signatures: { app: contract.storage.storageHash },
           lockFree: true,
         });
       }),
@@ -534,7 +536,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
           ['audit', auditPlan, audit],
           ['app', failingPlan(app), app],
         ]);
-        const afterFailure = await markerHashes(family, driver);
+        const afterFailure = await signatureHashes(family, driver);
         const lockFreeAfterFailure = await lockIsFree(url);
 
         const rerun = await apply(family, driver, [
@@ -558,7 +560,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
                 value.operationsExecuted,
               ])
             : rerun.failure,
-          afterRerun: await markerHashes(family, driver),
+          afterRerun: await signatureHashes(family, driver),
         }).toEqual({
           failure: {
             code: 'MIGRATION.EXECUTION_FAILED',
@@ -577,7 +579,7 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
     );
   });
 
-  it('refuses the second of two runners started at once with a marker origin mismatch, changing nothing', async () => {
+  it('refuses the second of two runners started at once with a signature origin mismatch, changing nothing', async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         const base = loadExampleContract();
@@ -613,11 +615,11 @@ describe('migrating a MySQL database', { timeout: timeouts.databaseOperation }, 
                 : `${outcome.failure.code} databaseUnchanged=${outcome.failure.meta.databaseUnchanged}`,
             )
             .sort(),
-          markers: await markerHashes(family, driver),
+          signatures: await signatureHashes(family, driver),
           lockFree: await lockIsFree(url),
         }).toEqual({
-          outcomes: ['MIGRATION.MARKER_ORIGIN_MISMATCH databaseUnchanged=true', 'applied'],
-          markers: { app: withNickname.storage.storageHash },
+          outcomes: ['MIGRATION.SIGNATURE_ORIGIN_MISMATCH databaseUnchanged=true', 'applied'],
+          signatures: { app: withNickname.storage.storageHash },
           lockFree: true,
         });
       }),

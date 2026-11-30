@@ -69,10 +69,10 @@ A setup script that runs `db init` from the config outside CI still advances `db
 
 ## What separates these commands from `db sign`
 
-`db sign` also changes the database before it writes a ref: it writes the markers. It still fails on a failed ref write (`MIGRATION.SIGN_REFS_NOT_WRITTEN`), and it ignores `--db` and CI. What separates it is what the command is run for:
+`db sign` also changes the database before it writes a ref: it writes the contract signatures. It still fails on a failed ref write (`MIGRATION.SIGN_REFS_NOT_WRITTEN`), and it ignores `--db` and CI. What separates it is what the command is run for:
 
 - The main effect of `db init`, `db update` and `db migrate` is a change to the schema, and the ref is bookkeeping beside it. A non-zero exit tells a pipeline that the schema change failed, and the pipeline's answer is to retry or roll back. Neither fits a schema change that happened. A retry is not always even possible: a `db update --delete <field>` or `--rename <old>:<new>` run again fails, with `CLI.CONSENT_UNUSED` or `MIGRATION.STATEMENT_UNRESOLVED`, because the question it answered no longer arises.
-- `db sign` changes none of the application's schema; at most it brings Prisma's own records in the database up to date. Its effects are the markers and the refs, which are both records of what the database already is. When it cannot write a ref, it has not done what it was asked, and the same command line run again verifies, finds the markers already written, and writes only the refs. Adoption normally names the database with `--db`, which is why `--db` does not suppress it either.
+- `db sign` changes none of the application's schema; at most it brings Prisma's own records in the database up to date. Its effects are the contract signatures and the refs, which are both records of what the database already is. When it cannot write a ref, it has not done what it was asked, and the same command line run again verifies, finds the contract signatures already written, and writes only the refs. Adoption normally names the database with `--db`, which is why `--db` does not suppress it either.
 
 ## Consequences
 

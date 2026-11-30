@@ -26,7 +26,7 @@ Define a standardized lock domain model and key derivation scheme that all runne
 Lock domains describe what is being serialized. All runners must acquire domains in a fixed order when multiple are needed
 
 1. **contract.marker**
-   Protects reads/writes of the contract marker and migration ledger
+   Protects reads/writes of the contract signature and migration ledger
 2. **migrate.schema**
    Serializes schema-level migration application across the whole database
 3. **migrate.tenant**
@@ -49,8 +49,8 @@ keyInput = `${namespace}:${domain}:${dbUuid}:${tenantId ?? '-' }:${subject ?? '-
 
 - **namespace** is fixed as prisma-next
 - **domain** as listed above
-- **dbUuid** comes from the contract marker per ADR 021
-- On first install we generate a stable UUID and persist it with the marker so forks and restores do not collide by host:port
+- **dbUuid** comes from the contract signature per ADR 021
+- On first install we generate a stable UUID and persist it with the signature so forks and restores do not collide by host:port
 - **tenantId** is required for tenant-scoped operations, else omitted
 - **subject** is optional extra disambiguation for backfills, e.g. table name or index name
 

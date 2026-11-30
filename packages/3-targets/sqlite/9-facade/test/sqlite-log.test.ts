@@ -28,19 +28,22 @@ function selectOne(db: ReturnType<typeof sqlite<Contract<SqlStorage>>>) {
 }
 
 describe('sqlite log option', () => {
-  it('receives the marker-verification warning when the database has no marker', async () => {
+  it('receives the contract-signature-verification warning when the database has no contract signature', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const db = sqlite({ contract, path: ':memory:', log });
 
     await db.runtime().query(selectOne(db)).toArray();
 
     expect(log.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'CONTRACT.MARKER_MISSING', scope: 'marker-verification' }),
+      expect.objectContaining({
+        code: 'CONTRACT.SIGNATURE_MISSING',
+        scope: 'contract-signature-verification',
+      }),
     );
     await db.close();
   });
 
-  it('without a log, a query on a database with no marker still succeeds', async () => {
+  it('without a log, a query on a database with no signature still succeeds', async () => {
     const db = sqlite({ contract, path: ':memory:' });
 
     await expect(db.runtime().query(selectOne(db)).toArray()).resolves.toEqual([{ id: 1 }]);

@@ -92,11 +92,11 @@ async function addressInValidator(db: Db): Promise<{ members: string[]; required
   };
 }
 
-async function markerHash(db: Db): Promise<unknown> {
-  const marker = await db
+async function signatureHash(db: Db): Promise<unknown> {
+  const signature = await db
     .collection('_prisma_migrations')
     .findOne({ space: 'app', storageHash: { $exists: true } });
-  return marker?.['storageHash'];
+  return signature?.['storageHash'];
 }
 
 describe('Journeys (MongoDB): a value object change updates the collection validator', {
@@ -161,7 +161,9 @@ describe('Journeys (MongoDB): a value object change updates the collection valid
       members: ['city', 'street', 'zip'],
       required: ['city', 'street'],
     });
-    expect(await markerHash(db), 'M1.05: the marker').toBe(readEmittedContractStorageHash(ctx));
+    expect(await signatureHash(db), 'M1.05: the signature').toBe(
+      readEmittedContractStorageHash(ctx),
+    );
     await db
       .collection('users')
       .insertOne({ address: { street: 'Elm St', city: 'Bergen', zip: '5003' } });
@@ -190,7 +192,9 @@ describe('Journeys (MongoDB): a value object change updates the collection valid
       members: ['city', 'street', 'zip'],
       required: ['city', 'street'],
     });
-    expect(await markerHash(db), 'M2.04: the marker').toBe(readEmittedContractStorageHash(ctx));
+    expect(await signatureHash(db), 'M2.04: the signature').toBe(
+      readEmittedContractStorageHash(ctx),
+    );
     const verify = await runDbVerify(ctx);
     expect(verify.exitCode, `M2.05: db verify: ${verify.stderr}`).toBe(0);
     const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);

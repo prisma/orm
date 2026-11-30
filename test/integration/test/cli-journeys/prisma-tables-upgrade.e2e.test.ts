@@ -3,7 +3,7 @@
  *
  * A database a release candidate of Prisma 8 set up keeps Prisma's tables in the schema
  * `prisma_contract`. Every command that changes a database renames it to `prisma`, moves the
- * release candidate's marker rows into `prisma.signatures` and its policies into `prisma.config`,
+ * release candidate's rows of `prisma_contract.marker` into `prisma.signatures` and its policies into `prisma.config`,
  * and writes the `_prisma` space's rows before it reads anything; a command that only reads, and a dry run, say an
  * earlier release wrote the tables and change nothing. The release candidate's tables are built
  * from the statements it ran, copied as text, and its rows as it would have written them after
@@ -80,7 +80,7 @@ function emittedProfileHash(ctx: JourneyContext): string {
 
 /**
  * The database a release candidate left after `db migrate` applied `migration`: its tables, the
- * migration's statements, and the marker and ledger rows it wrote in `prisma_contract`.
+ * migration's statements, and the signature and ledger rows it wrote in `prisma_contract`.
  */
 async function buildReleaseCandidateDatabase(
   connectionString: string,
@@ -571,7 +571,7 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe("db migrate on a database a release candidate set up, where a view depends on the release candidate's marker", () => {
+  describe("db migrate on a database a release candidate set up, where a view depends on the release candidate's prisma_contract.marker", () => {
     const db = useDevDatabase();
 
     it(

@@ -20,7 +20,11 @@ describe.skipIf(connectionString === '')('native PostgreSQL callback deadlines',
       const pool = new Pool({ connectionString, max: 1 });
       const client = new Client({ connectionString });
       const ended = vi.spyOn(client, 'end');
-      const options = { contract, verifyMarker: false as const, cursor: { batchSize: 1 } };
+      const options = {
+        contract,
+        verifyContractSignature: false as const,
+        cursor: { batchSize: 1 },
+      };
       const db =
         transport === 'owned'
           ? await postgresServerless(options).connect({ url: connectionString })

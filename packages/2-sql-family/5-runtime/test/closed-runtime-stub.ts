@@ -1,6 +1,6 @@
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type {
-  MarkerReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -193,19 +193,19 @@ export function setup(
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, createStubAdapter()),
     driver: stub.driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(options.middleware !== undefined ? { middleware: options.middleware } : {}),
     ...(options.closeRefusal !== undefined ? { closeRefusal: options.closeRefusal } : {}),
   });
   return { runtime, ...stub };
 }
 
-export function setupWithMarkerReader(
-  readMarker: (queryable: SqlQueryable) => Promise<MarkerReadResult>,
+export function setupWithSignatureReader(
+  readSignature: (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>,
 ): ClosedRuntimeFixture {
   const stub = createStubDriver();
   const base = createStubAdapter();
-  const adapter: StubAdapter = { ...base, profile: { ...base.profile, readMarker } };
+  const adapter: StubAdapter = { ...base, profile: { ...base.profile, readSignature } };
   const stack = createSqlExecutionStack({
     target: createTestTargetDescriptor(),
     adapter: createTestAdapterDescriptor(adapter),

@@ -177,7 +177,7 @@ async function applyPlan(
         plan,
         migrationEdges: [
           buildFabricatedMigrationEdge({
-            currentMarkerStorageHash: plan.origin?.storageHash,
+            currentSignatureStorageHash: plan.origin?.storageHash,
             destinationStorageHash: plan.destination.storageHash,
             operationCount: plan.operations.length,
           }),

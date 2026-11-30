@@ -445,7 +445,7 @@
       "plane": "migration"
     },
     {
-      "glob": "packages/3-targets/postgres/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/postgres/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"
@@ -1345,7 +1345,7 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/marker-lock.ts",
+      "glob": "packages/3-targets/mysql/1-mysql/1-target/src/exports/signature-lock.ts",
       "domain": "extensions",
       "layer": "targets",
       "plane": "migration"

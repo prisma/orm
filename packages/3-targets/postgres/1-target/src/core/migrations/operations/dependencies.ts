@@ -123,7 +123,7 @@ export async function setExtensionSchema(
 /**
  * Install a Postgres extension as the baseline op for an extension-pack
  * contract space. Unlike {@link createExtension}, it stamps an
- * `invariantId` (required so the per-space marker records the install),
+ * `invariantId` (required so the per-space signature records the install),
  * scopes the op `id` under a caller-chosen namespace (e.g. `pgvector.`),
  * and emits pre- and postcheck SQL probing `pg_extension`. The richer
  * shape lets the runner's idempotency probe skip the install on re-run

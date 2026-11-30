@@ -254,12 +254,12 @@ function updateDocument(inputs: {
             operationsExecuted: value.execution.operationsExecuted,
           },
         }),
-    ...(value.marker === undefined
+    ...(value.signature === undefined
       ? {}
       : {
-          marker: {
-            storageHash: value.marker.storageHash,
-            ...ifDefined('profileHash', value.marker.profileHash),
+          signature: {
+            storageHash: value.signature.storageHash,
+            ...ifDefined('profileHash', value.signature.profileHash),
           },
         }),
     ...ifDefined('perSpace', value.perSpace),
@@ -534,7 +534,7 @@ export function createDbUpdateCommand(
           {
             mode,
             destinationHash: result.value.destination.storageHash,
-            markerHash: result.value.marker?.storageHash,
+            signatureHash: result.value.signature?.storageHash,
           },
           {
             decision,
@@ -662,30 +662,30 @@ async function migrationPlanIfReachable(
     (error: unknown) =>
       `The CLI could not read the migrations: ${MigrationToolsError.is(error) ? error.why : causeText(error)}`,
   );
-  const readMarker = async () => {
+  const readSignature = async () => {
     await client.connect(dbConnection, {
       existingDatabaseOnly: true,
-      connectTimeoutMs: MARKER_READ_TIMEOUT_MS,
+      connectTimeoutMs: SIGNATURE_READ_TIMEOUT_MS,
     });
-    return { kind: 'read', marker: await client.readMarker() } as const;
+    return { kind: 'read', signature: await client.readSignature() } as const;
   };
-  const settled = readMarker()
+  const settled = readSignature()
     .catch((error: unknown) => ({ kind: 'failed', cause: causeText(error) }) as const)
     .finally(() => closeQuietly(client));
-  const read = await settledWithin(settled, MARKER_READ_TIMEOUT_MS);
+  const read = await settledWithin(settled, SIGNATURE_READ_TIMEOUT_MS);
   const position: DatabasePosition =
     read === undefined
       ? {
           kind: 'unknown',
-          reason: `The CLI could not read the database within ${MARKER_READ_TIMEOUT_MS / 1000} seconds to find the contract it is at`,
+          reason: `The CLI could not read the database within ${SIGNATURE_READ_TIMEOUT_MS / 1000} seconds to find the contract it is at`,
         }
       : read.kind === 'failed'
         ? { kind: 'unknown', reason: `The CLI could not read the database: ${read.cause}` }
-        : databasePositionOf(read.marker?.storageHash);
+        : databasePositionOf(read.signature?.storageHash);
   const sign = cliCommand(invocation, 'db sign');
   if (typeof space !== 'string') {
     return read?.kind === 'read'
-      ? migrationPlanForDatabase(space, read.marker, end, sign)
+      ? migrationPlanForDatabase(space, read.signature, end, sign)
       : migrationPlanArguments(space, position, end, sign);
   }
   return {
@@ -719,7 +719,7 @@ async function readPlanSpace(
 }
 
 /** How long the refusal waits for the database before it leaves the plan's origin to the user. */
-const MARKER_READ_TIMEOUT_MS = 3000;
+const SIGNATURE_READ_TIMEOUT_MS = 3000;
 
 function settledWithin<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return new Promise((resolve) => {

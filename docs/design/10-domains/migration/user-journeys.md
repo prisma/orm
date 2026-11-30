@@ -26,7 +26,7 @@ The CLI verb taxonomy ([namespacing rule](./README.md#namespacing-rule-subject-n
 ```bash
 prisma orm init        # scaffold project (schema.psl, config, etc.)
 contract emit           # produce contract.json + contract.d.ts
-db init                 # lay down marker + ledger tables in an empty DB
+db init                 # lay down contract signature + ledger tables in an empty DB
 ```
 
 After `db init` the database is signed against the initial contract and ready for either dev iteration (`db update`) or first-migration authoring.
@@ -82,13 +82,13 @@ This is the "freeze + promise" verb: producing the migration package and writing
 **Question:** "Where should this database be, and how do I get it there?"
 
 ```bash
-migrate --to <ref>      # walk the graph from marker to the ref's contract,
+migrate --to <ref>      # walk the graph from contract signature to the ref's contract,
                         # execute each migration on the path
 ```
 
-This is the dominant CD operation. The verb is dead-simple by design: the *only* question the verb answers is "what state should the DB be in?", and the answer is a ref name. The directional vocabulary (`--to`) is reserved for `migrate`; signing the marker is a static claim and uses different vocabulary ([see `db sign`](./README.md#verbs-commands-users-can-perform)).
+This is the dominant CD operation. The verb is dead-simple by design: the *only* question the verb answers is "what state should the DB be in?", and the answer is a ref name. The directional vocabulary (`--to`) is reserved for `migrate`; signing the database is a static claim and uses different vocabulary ([see `db sign`](./README.md#verbs-commands-users-can-perform)).
 
-`migrate` is forward-only. It walks the directed graph from the current marker to the ref. Backward motion is not a `migrate` mode — that's `db update --to <contract>` (off-graph reconciliation, which asks before losing data).
+`migrate` is forward-only. It walks the directed graph from the current signature to the ref. Backward motion is not a `migrate` mode — that's `db update --to <contract>` (off-graph reconciliation, which asks before losing data).
 
 **Exercised by:** `schema-evolution-migrations.e2e.test.ts`, `multi-step-migration.e2e.test.ts`, every journey that lands a real schema change.
 
@@ -107,7 +107,7 @@ migration status --from <contract>  # offline preview of the deploy path
 migrate --to production  # the actual execution
 ```
 
-The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity; `migration status --from` previews the deploy path. Both are fully offline: diffing runs against on-disk contract snapshots, so there is no sandbox execution and no shadow database will ever exist. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the marker on violation.
+The preview is required to be **rock solid** — it is the go/no-go signal. `migration check` covers artifact and graph integrity; `migration status --from` previews the deploy path. Both are fully offline: diffing runs against on-disk contract snapshots, so there is no sandbox execution and no shadow database will ever exist. The behavioural half of the question is enforced at apply time — the runner checks each operation's pre/post invariants and the destination hash, and refuses to advance the contract signature on violation.
 
 **Exercised by:** `migration-check.e2e.test.ts` (integrity); the operational side rolls up through every end-to-end migration journey.
 
@@ -176,7 +176,7 @@ The two are deliberately separately named — sharing `verify` across both would
 # point the CLI at the existing DB
 contract infer            # introspect -> derive a contract that matches the DB
 # review/edit the inferred contract.json
-db sign                   # write the marker ('this DB satisfies <contract>') and set the db ref
+db sign                   # write the contract signature ('this DB satisfies <contract>') and set the db ref
 # from here, the normal author + migrate flow applies
 ```
 
@@ -195,7 +195,7 @@ Step-count ergonomics for this path are a tracked concern — the underlying ste
 # on the running DB
 contract infer            # capture current production state as a contract
 # commit the contract; review it
-db sign --contract <contract>   # marker now points at the captured state
+db sign --contract <contract>   # contract signature now points at the captured state
 # subsequent PRs author migrations forward from this point
 migration plan --advance production
 ```

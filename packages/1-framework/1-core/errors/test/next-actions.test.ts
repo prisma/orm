@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorConfigFileNotFound, errorContractValidationFailed } from '../src/control';
-import { errorMarkerMissing, errorMarkerRequired, errorMarkerRowCorrupt } from '../src/execution';
+import { errorSignatureMissing, errorSignatureRowCorrupt } from '../src/execution';
 import { errorMigrationFileMissing } from '../src/migration';
 
 /**
@@ -81,8 +81,8 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerMissing', () => {
-    const error = errorMarkerMissing();
+  it('errorSignatureMissing', () => {
+    const error = errorSignatureMissing();
 
     expect(error.fix).toBe('Run `{bin} db sign --db <url>` to sign the database');
     expect(error.nextActions).toEqual([
@@ -90,30 +90,14 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerRowCorrupt offers no next action, so its fix is the advice shown', () => {
-    const error = errorMarkerRowCorrupt({
+  it('errorSignatureRowCorrupt offers no next action, so its fix is the advice shown', () => {
+    const error = errorSignatureRowCorrupt({
       why: 'core_hash must be a string',
       space: 'app',
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
 
     expect(error.nextActions).toBeUndefined();
-  });
-
-  it('errorMarkerRequired defaults to signing the database', () => {
-    const error = errorMarkerRequired();
-
-    expect(error.fix).toBe('Run `{bin} db init` first to sign the database');
-    expect(error.nextActions).toEqual([
-      { kind: 'run-command', label: 'Sign the database', command: '{bin} db init' },
-    ]);
-  });
-
-  it('errorMarkerRequired lets a caller replace the default actions', () => {
-    const nextActions = [{ kind: 'done', label: 'Nothing to do' }] as const;
-    const error = errorMarkerRequired({ nextActions });
-
-    expect(error.nextActions).toEqual(nextActions);
   });
 
   it('errorMigrationFileMissing', () => {

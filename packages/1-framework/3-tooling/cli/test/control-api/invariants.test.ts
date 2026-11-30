@@ -22,27 +22,27 @@ describe('refuseUnknownInvariants', () => {
     expect(
       refuseUnknownInvariants({
         graph,
-        markerInvariants: [],
+        signatureInvariants: [],
         refInvariants: ['inv-a'],
         refName: 'production',
       }),
     ).toBeNull();
   });
 
-  it('returns null when the invariant is only present on the live marker', () => {
+  it('returns null when the invariant is only present on the live signature', () => {
     expect(
       refuseUnknownInvariants({
         graph,
-        markerInvariants: ['inv-live'],
+        signatureInvariants: ['inv-live'],
         refInvariants: ['inv-live'],
       }),
     ).toBeNull();
   });
 
-  it('refuses an invariant neither declared nor on the marker with the UNKNOWN_INVARIANT envelope', () => {
+  it('refuses an invariant neither declared nor on the signature with the UNKNOWN_INVARIANT envelope', () => {
     const refusal = refuseUnknownInvariants({
       graph,
-      markerInvariants: [],
+      signatureInvariants: [],
       refInvariants: ['inv-a', 'inv-x'],
       refName: 'production',
     });

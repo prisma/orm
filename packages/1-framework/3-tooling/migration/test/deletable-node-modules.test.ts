@@ -4,7 +4,7 @@
  * Locks in the property that the per-space verifier and runner **read
  * only the user's repo** — on-disk `contract.json` / `contract.d.ts` /
  * `refs/head.json` files under `migrations/<space-id>/` plus the live
- * marker rows. Neither helper imports the extension descriptor module,
+ * signature rows. Neither helper imports the extension descriptor module,
  * so the absence of `node_modules` (or any other path that resolves the
  * descriptor) does not affect verify / apply outcomes.
  *
@@ -16,7 +16,7 @@
  * `test/integration/test/contract-space-fixture/`) — that is the
  * point. The test invents a `'test-contract-space'` space id inline
  * and runs the helpers against on-disk artifacts on disk plus a fake set of
- * marker rows.
+ * signature rows.
  *
  * @see docs/architecture docs/adrs/ADR 212 - Contract spaces.md
  *   — "Pinned per-space artifacts" / verifier reads only the user repo.
@@ -39,7 +39,7 @@ import {
   emitContractSpaceArtifacts,
   listContractSpaceDirectories,
   type SpaceApplyInput,
-  type SpaceMarkerRecord,
+  type SpaceSignatureRecord,
   verifyContractSpaces,
 } from '../src/exports/spaces';
 import { writeTestPackage } from './fixtures';
@@ -104,7 +104,7 @@ describe('per-space verifier + runner against a project with deleted node_module
     expect(dirs).toEqual([TEST_SPACE_ID]);
   });
 
-  it('verifyContractSpaces returns ok when on-disk artifacts + marker rows match — no descriptor needed', async () => {
+  it('verifyContractSpaces returns ok when on-disk artifacts + signature rows match — no descriptor needed', async () => {
     const spaceContractRaw = await readFile(
       join(contractSnapshotDir(fixture.projectMigrationsDir, TEST_HEAD_HASH), 'contract.json'),
       'utf-8',
@@ -119,11 +119,11 @@ describe('per-space verifier + runner against a project with deleted node_module
 
     const dirs = await listContractSpaceDirectories(fixture.projectMigrationsDir);
     const result = verifyContractSpaces({
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([[TEST_SPACE_ID, headJson]]),
-      markerRowsBySpace: new Map<string, SpaceMarkerRecord>([
+      signatureRowsBySpace: new Map<string, SpaceSignatureRecord>([
         [TEST_SPACE_ID, { hash: headJson.hash, invariants: [...headJson.invariants] }],
       ]),
     });
@@ -134,13 +134,13 @@ describe('per-space verifier + runner against a project with deleted node_module
   it('verifyContractSpaces flags hash drift on the test space, again without descriptor access', async () => {
     const dirs = await listContractSpaceDirectories(fixture.projectMigrationsDir);
 
-    const driftedMarker: SpaceMarkerRecord = {
+    const driftedSignature: SpaceSignatureRecord = {
       hash: '00000000000000000000000000000000000000000000000000000000deadbeef',
       invariants: [TEST_INVARIANT],
     };
 
     const result = verifyContractSpaces({
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
       loadedSpaces: new Set(['app', TEST_SPACE_ID]),
       spaceDirsOnDisk: dirs,
       headRefsBySpace: new Map([
@@ -149,7 +149,7 @@ describe('per-space verifier + runner against a project with deleted node_module
           { hash: TEST_HEAD_HASH, invariants: [TEST_INVARIANT] } satisfies ContractSpaceHeadRecord,
         ],
       ]),
-      markerRowsBySpace: new Map([[TEST_SPACE_ID, driftedMarker]]),
+      signatureRowsBySpace: new Map([[TEST_SPACE_ID, driftedSignature]]),
     });
 
     expect(result.ok).toBe(false);
@@ -166,15 +166,15 @@ describe('per-space verifier + runner against a project with deleted node_module
     const appInput: SpaceApplyInput<{ readonly id: string }> = {
       spaceId: 'app',
       migrationDirectory: fixture.projectMigrationsDir,
-      currentMarkerHash: null,
-      currentMarkerInvariants: [],
+      currentSignatureHash: null,
+      currentSignatureInvariants: [],
       path: [{ id: 'app-create-table' }],
     };
     const testSpaceInput: SpaceApplyInput<{ readonly id: string }> = {
       spaceId: TEST_SPACE_ID,
       migrationDirectory: join(fixture.projectMigrationsDir, TEST_SPACE_ID),
-      currentMarkerHash: null,
-      currentMarkerInvariants: [],
+      currentSignatureHash: null,
+      currentSignatureInvariants: [],
       path: [{ id: 'test-contract-space-create-test_box' }],
     };
 
@@ -278,11 +278,11 @@ describe('aggregate pipeline (loader → planner → verifier) against deleted n
     expect(aggregate.extensions.map((e) => e.spaceId)).toEqual([TEST_SPACE_ID]);
 
     // Verifier runs without descriptor access — schemaIntrospection and
-    // markerRows would in production come from the live DB; here a
+    // signatureRows would in production come from the live DB; here a
     // synthetic shape exercises the pipeline.
     const verifyResult = verifyMigration({
       aggregate,
-      markersBySpaceId: new Map(),
+      signaturesBySpaceId: new Map(),
       schemaIntrospection: { tables: { user: { columns: {} }, test_box: { columns: {} } } },
       mode: 'lenient',
       verifySchemaForSpace: () => ({
@@ -298,8 +298,10 @@ describe('aggregate pipeline (loader → planner → verifier) against deleted n
     });
     expect(verifyResult.ok).toBe(true);
     if (!verifyResult.ok) return;
-    expect(verifyResult.value.markerCheck.perSpace.get('app')).toEqual({ kind: 'absent' });
-    expect(verifyResult.value.markerCheck.perSpace.get(TEST_SPACE_ID)).toEqual({ kind: 'absent' });
+    expect(verifyResult.value.signatureCheck.perSpace.get('app')).toEqual({ kind: 'absent' });
+    expect(verifyResult.value.signatureCheck.perSpace.get(TEST_SPACE_ID)).toEqual({
+      kind: 'absent',
+    });
     expect(verifyResult.value.schemaCheck.perSpace.get('app')?.ok).toBe(true);
   });
 });

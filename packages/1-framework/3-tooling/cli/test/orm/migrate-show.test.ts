@@ -66,7 +66,7 @@ describe('migrate --show', () => {
     expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: false } });
   });
 
-  it('requires a connection when --from is omitted and the live marker must be read', async () => {
+  it('requires a connection when --from is omitted and the live signature must be read', async () => {
     const cwd = await buildProject();
 
     const run = await harness(ormConfig(cwd, { db: undefined })).run(
@@ -143,7 +143,7 @@ describe('migrate --show', () => {
     });
   });
 
-  describe('the @contract marker', () => {
+  describe('the @contract label', () => {
     it('marks the working contract, not the --to target', async () => {
       const cwd = await buildProject();
 
@@ -177,10 +177,10 @@ describe('migrate --show', () => {
     });
   });
 
-  describe('the @db marker', () => {
-    it('resolves --to @db to the live marker', async () => {
+  describe('the @db ref', () => {
+    it('resolves --to @db to the live signature', async () => {
       const cwd = await buildProject();
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
       );
 
@@ -197,9 +197,9 @@ describe('migrate --show', () => {
       });
     });
 
-    it('shows nothing to run for --to @db when the from-state is the live marker too', async () => {
+    it('shows nothing to run for --to @db when the from-state is the live signature too', async () => {
       const cwd = await buildProject();
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
       );
 
@@ -214,7 +214,7 @@ describe('migrate --show', () => {
 
     it('labels the target @db for --from @empty --to @db', async () => {
       const cwd = await buildProject();
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
       );
 
@@ -235,9 +235,9 @@ describe('migrate --show', () => {
       { argv: [] },
       { argv: ['--to', '@db'] },
       { argv: ['--from', '@empty', '--to', '@db'] },
-    ])('refuses a marker outside the migration graph: $argv', async ({ argv }) => {
+    ])('refuses a signature outside the migration graph: $argv', async ({ argv }) => {
       const cwd = await buildProject();
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: UNKNOWN, invariants: [], meta: {} }]]),
       );
 
@@ -249,13 +249,13 @@ describe('migrate --show', () => {
       expect(run.exitCode).toBe(2);
       expect(run.json.at(-1)).toMatchObject({
         kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.MARKER_MISMATCH' } },
+        envelope: { ok: false, error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' } },
       });
     });
 
-    it('refuses a marker at the emitted contract when the app space has no migrations', async () => {
+    it('refuses a signature at the emitted contract when the app space has no migrations', async () => {
       const cwd = await buildProjectWithoutMigrations();
-      mocks.readAllMarkers.mockResolvedValue(
+      mocks.readAllSignatures.mockResolvedValue(
         new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]),
       );
 
@@ -269,8 +269,8 @@ describe('migrate --show', () => {
         envelope: {
           ok: false,
           error: {
-            code: 'MIGRATION.MARKER_MISMATCH',
-            meta: { spaceId: 'app', markerHash: C2, targetHash: C2, missingMigrations: [] },
+            code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+            meta: { spaceId: 'app', signatureHash: C2, targetHash: C2, missingMigrations: [] },
           },
         },
       });
@@ -284,7 +284,7 @@ describe('migrate --show', () => {
       'names the database in the header only when the preview reads it: $argv',
       async ({ argv, named }) => {
         const cwd = await buildProject();
-        mocks.readAllMarkers.mockResolvedValue(
+        mocks.readAllSignatures.mockResolvedValue(
           new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
         );
 

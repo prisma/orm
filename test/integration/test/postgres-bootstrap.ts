@@ -60,6 +60,6 @@ export async function createPrismaTables(driver: PostgresControlDriver): Promise
 }
 
 /** {@link createPrismaTables} over a `pg` client. */
-export async function bootstrapPostgresSignMarkerTables(client: Client): Promise<void> {
+export async function bootstrapPostgresSignTables(client: Client): Promise<void> {
   await createPrismaTables(clientDriver(client));
 }

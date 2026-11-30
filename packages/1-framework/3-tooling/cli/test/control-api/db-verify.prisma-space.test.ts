@@ -41,7 +41,7 @@ function verifyWithPrismaRowAt(
 ) {
   const { target = { prismaSpace: installedSpace }, invariants = [], ledgerTo = [] } = options;
   const familyInstance = {
-    readAllMarkers: async () =>
+    readAllSignatures: async () =>
       storageHash === null
         ? new Map([[APP_SPACE_ID, appRow]])
         : new Map([[PRISMA_SPACE_ID, { storageHash, profileHash: 'p', invariants }]]),
@@ -60,18 +60,18 @@ function verifyWithPrismaRowAt(
     frameworkComponents: [],
     mode: 'lenient',
     skipSchema: true,
-    skipMarker: false,
+    skipSignature: false,
     ...target,
   });
 }
 
 describe('db verify and the Prisma space', () => {
   it("finds nothing when the space's row is at the installed head", async () => {
-    expect((await verifyWithPrismaRowAt('second')).assertOk().markerDrift).toBeNull();
+    expect((await verifyWithPrismaRowAt('second')).assertOk().signatureDrift).toBeNull();
   });
 
   it('says the tables are behind the installed release and names the command that brings them up to date', async () => {
-    const drift = (await verifyWithPrismaRowAt('first')).assertOk().markerDrift;
+    const drift = (await verifyWithPrismaRowAt('first')).assertOk().signatureDrift;
 
     expect({
       code: drift?.code,
@@ -88,7 +88,7 @@ describe('db verify and the Prisma space', () => {
   });
 
   it("says the records are behind when the space has no row and the application's row matches", async () => {
-    const drift = (await verifyWithPrismaRowAt(null)).assertOk().markerDrift;
+    const drift = (await verifyWithPrismaRowAt(null)).assertOk().signatureDrift;
 
     expect({ code: drift?.code, meta: drift?.meta }).toEqual({
       code: 'CONTRACT.PRISMA_SPACE_BEHIND',
@@ -101,19 +101,19 @@ describe('db verify and the Prisma space', () => {
       ledgerTo: ['first', 'second', 'third'],
     });
 
-    expect(verified.assertOk().markerDrift).toBeNull();
+    expect(verified.assertOk().signatureDrift).toBeNull();
   });
 
   it('reports what a command that changes the database would refuse when the ledger never recorded the installed head', async () => {
     const drift = (
       await verifyWithPrismaRowAt('third', { ledgerTo: ['first', 'third'] })
-    ).assertOk().markerDrift;
+    ).assertOk().signatureDrift;
 
     expect({ code: drift?.code, meta: drift?.meta }).toEqual({
       code: 'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
       meta: {
         spaceId: PRISMA_SPACE_ID,
-        markerHash: 'third',
+        signatureHash: 'third',
         headRefHash: 'second',
         reason: 'unknownContract',
       },
@@ -126,7 +126,7 @@ describe('db verify and the Prisma space', () => {
         invariants: ['_prisma:major-9'],
         ledgerTo: ['first', 'second', 'third'],
       })
-    ).assertOk().markerDrift;
+    ).assertOk().signatureDrift;
 
     expect({ code: drift?.code, reason: drift?.meta?.['reason'] }).toEqual({
       code: 'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
@@ -136,7 +136,7 @@ describe('db verify and the Prisma space', () => {
 
   it('does not report the row as one of a space the project does not declare on a target that carries no space', async () => {
     expect(
-      (await verifyWithPrismaRowAt('first', { target: {} })).assertOk().markerDrift,
+      (await verifyWithPrismaRowAt('first', { target: {} })).assertOk().signatureDrift,
     ).toBeNull();
   });
 });

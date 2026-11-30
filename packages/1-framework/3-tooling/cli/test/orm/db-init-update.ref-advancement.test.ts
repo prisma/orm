@@ -37,7 +37,7 @@ const commands = createBinCommands(
 
 const DESCRIPTOR = { familyId: 'sql', targetId: 'postgres', version: '1.0.0', create: () => ({}) };
 const DEST_HASH = 'd'.repeat(64);
-const MARKER_HASH = 'a'.repeat(64);
+const SIGNATURE_HASH = 'a'.repeat(64);
 const OTHER_DATABASE = 'postgres://user:secret@localhost:5432/other';
 const RENDERED_CONTRACT_DTS = '// rendered\nexport type Contract = { rendered: true };\n';
 
@@ -62,7 +62,7 @@ function result(mode: 'plan' | 'apply'): Record<string, unknown> {
     ...(mode === 'apply'
       ? {
           execution: { operationsPlanned: 1, operationsExecuted: 1 },
-          marker: { storageHash: MARKER_HASH },
+          signature: { storageHash: SIGNATURE_HASH },
         }
       : {}),
     perSpace: [{ spaceId: 'app', kind: 'app', operations }],
@@ -80,7 +80,7 @@ beforeEach(() => {
       formatVersion: 1,
       target: 'postgres',
       targetFamily: 'sql',
-      storage: { storageHash: MARKER_HASH },
+      storage: { storageHash: SIGNATURE_HASH },
     }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
@@ -208,11 +208,11 @@ describe.each([
 
     expect(settled.exitCode).toBe(0);
     expect(settled.presented?.data).toMatchObject({
-      advancedRef: { name: 'db', hash: MARKER_HASH },
+      advancedRef: { name: 'db', hash: SIGNATURE_HASH },
       plannedAdvanceRef: null,
     });
     expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
-    expect(await refHash('db')).toBe(MARKER_HASH);
+    expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
 
   it('advances db when the CI variable is false', async () => {
@@ -262,7 +262,7 @@ describe.each([
         {
           code: 'MIGRATION.REF_NOT_WRITTEN',
           why: expect.stringContaining(snapshotsDir),
-          meta: { name: 'db', hash: MARKER_HASH, causeCode: 'EACCES' },
+          meta: { name: 'db', hash: SIGNATURE_HASH, causeCode: 'EACCES' },
         },
       ],
     });
@@ -321,17 +321,17 @@ describe.each([
     const settled = await run([...db, '--advance-ref', 'staging'], { CI: 'true' });
 
     expect(settled.presented?.data).toMatchObject({
-      advancedRef: { name: 'staging', hash: MARKER_HASH },
+      advancedRef: { name: 'staging', hash: SIGNATURE_HASH },
     });
     expect(envelopeOf(settled.json)).toMatchObject({ ok: true, diagnostics: [] });
-    expect(await refHash('staging')).toBe(MARKER_HASH);
+    expect(await refHash('staging')).toBe(SIGNATURE_HASH);
   });
 
   it('writes the ref --advance-ref names with --db', async () => {
     const settled = await run([...db, '--db', OTHER_DATABASE, '--advance-ref', 'staging']);
 
     expect(settled.presented?.data).toMatchObject({ advancedRef: { name: 'staging' } });
-    expect(await refHash('staging')).toBe(MARKER_HASH);
+    expect(await refHash('staging')).toBe(SIGNATURE_HASH);
     expect(await refHash('db')).toBeUndefined();
   });
 
@@ -395,7 +395,7 @@ describe.each([
               command: `prisma-test db ${command} --advance-ref db`,
             },
           ],
-          meta: { name: 'db', hash: MARKER_HASH, causeCode: 'EACCES' },
+          meta: { name: 'db', hash: SIGNATURE_HASH, causeCode: 'EACCES' },
         },
       ],
     });
@@ -403,11 +403,11 @@ describe.each([
 
     const suggested = await runSuggestedCommand(settled.json);
     expect(suggested.exitCode).toBe(0);
-    expect(await refHash('db')).toBe(MARKER_HASH);
+    expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
 
   it('suggests the same run again when only the ref file cannot be written and no migration ends at the contract', async () => {
-    await storeSnapshot(MARKER_HASH);
+    await storeSnapshot(SIGNATURE_HASH);
     await mkdir(refsDir(), { recursive: true });
     await chmod(refsDir(), 0o555);
 
@@ -429,12 +429,12 @@ describe.each([
     });
     const suggested = await runSuggestedCommand(settled.json);
     expect(suggested.exitCode).toBe(0);
-    expect(await refHash('db')).toBe(MARKER_HASH);
+    expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
 
   it('suggests migration ref set when only the ref file cannot be written and a migration ends at the contract, and that command works', async () => {
-    await writeMigrationTo(MARKER_HASH);
-    await storeSnapshot(MARKER_HASH);
+    await writeMigrationTo(SIGNATURE_HASH);
+    await storeSnapshot(SIGNATURE_HASH);
     await mkdir(refsDir(), { recursive: true });
     await chmod(refsDir(), 0o555);
 
@@ -448,7 +448,7 @@ describe.each([
           nextActions: [
             {
               label: 'Point ref "db" at the contract the database is at',
-              command: `prisma-test migration ref set db ${MARKER_HASH}`,
+              command: `prisma-test migration ref set db ${SIGNATURE_HASH}`,
             },
           ],
         },
@@ -458,7 +458,7 @@ describe.each([
     const suggested = await runSuggestedCommand(settled.json);
     expect(suggested.exitCode).toBe(0);
     expect(apply).not.toHaveBeenCalled();
-    expect(await refHash('db')).toBe(MARKER_HASH);
+    expect(await refHash('db')).toBe(SIGNATURE_HASH);
   });
 
   describe('--dry-run', () => {

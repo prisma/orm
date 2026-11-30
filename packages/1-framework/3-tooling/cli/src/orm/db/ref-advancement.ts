@@ -233,13 +233,13 @@ export interface PlanOrApplyRefFields extends RefAfterChange {
 
 /**
  * The ref fields of `db init` and `db update`: a dry run reports the ref an apply would advance and
- * writes nothing; an apply writes it as `advanceRefAfterChange` does, at the marker it left.
+ * writes nothing; an apply writes it as `advanceRefAfterChange` does, at the contract signature it left.
  */
 export async function planOrApplyRefFields(
   run: {
     readonly mode: 'plan' | 'apply';
     readonly destinationHash: string;
-    readonly markerHash: string | undefined;
+    readonly signatureHash: string | undefined;
   },
   change: Omit<Parameters<typeof advanceRefAfterChange>[0], 'hash'>,
 ): Promise<PlanOrApplyRefFields> {
@@ -256,7 +256,7 @@ export async function planOrApplyRefFields(
   }
   const written = await advanceRefAfterChange({
     ...change,
-    hash: run.markerHash ?? run.destinationHash,
+    hash: run.signatureHash ?? run.destinationHash,
   });
   return { ...written, plannedAdvanceRef: null };
 }

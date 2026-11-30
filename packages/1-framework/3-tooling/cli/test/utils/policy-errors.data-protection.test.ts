@@ -26,7 +26,7 @@ describe('errorDataProtectionForbids', () => {
   const keepAccess = `production declares a data protection policy that forbids changing who can read or write data, so these operations cannot run on the database it describes. Keep the contract's access rules as they are.`;
   const keepDataPlanned = `${lossForbidden} If a model or field was only renamed, state the rename with --rename <old>:<new>. Otherwise keep it in the contract.`;
 
-  it('refuses a migration that loses data under data-loss-forbidden the marker records', () => {
+  it('refuses a migration that loses data under data-loss-forbidden the signature records', () => {
     expect(
       errorDataProtectionForbids({
         spaceId: 'app',

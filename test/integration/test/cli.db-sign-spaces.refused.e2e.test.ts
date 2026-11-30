@@ -9,13 +9,13 @@ import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './util
 import {
   dbRefPath,
   JOURNEY_TIMEOUT,
-  postgresMarkers,
+  postgresSignatures,
   prepareProject,
   signedSpaces,
 } from './utils/db-sign-spaces-helpers';
 
 /**
- * A `db sign` that signs no space writes no marker of a space it was asked to sign: the app space fails verification and the test extension's space lacks the invariant its head ref requires. It has still brought Prisma's own tables up to date, which every command that changes the database does before anything else.
+ * A `db sign` that signs no space writes no signature of a space it was asked to sign: the app space fails verification and the test extension's space lacks the invariant its head ref requires. It has still brought Prisma's own tables up to date, which every command that changes the database does before anything else.
  */
 async function prismaSpaceRow(connectionString: string) {
   return withClient(connectionString, async (client) => {
@@ -29,7 +29,7 @@ async function prismaSpaceRow(connectionString: string) {
 withTempDir(({ createTempDir }) => {
   describe('db sign when no space can be signed', () => {
     it(
-      "writes no marker of its spaces, no ref and no snapshot, and exits 4, having still brought Prisma's own tables up to date",
+      "writes no signature of its spaces, no ref and no snapshot, and exits 4, having still brought Prisma's own tables up to date",
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -54,7 +54,7 @@ withTempDir(({ createTempDir }) => {
               previous: undefined,
             },
           ]);
-          expect(await postgresMarkers(connectionString)).toEqual({});
+          expect(await postgresSignatures(connectionString)).toEqual({});
           expect(await prismaSpaceRow(connectionString)).toEqual([{ space: PRISMA_SPACE_ID }]);
           expect([
             existsSync(dbRefPath(project, 'app')),

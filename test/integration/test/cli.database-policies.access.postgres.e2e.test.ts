@@ -12,7 +12,7 @@ import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   latestMigrationTo,
   type PolicyProject,
@@ -235,7 +235,7 @@ withTempDir(({ createTempDir }) => {
             },
           });
           expect({
-            storageHash: (await appMarker(project))?.storageHash,
+            storageHash: (await appSignature(project))?.storageHash,
             policies: await recordedPolicies(project),
           }).toEqual({ storageHash: hash, policies: policiesBefore });
         });
@@ -290,7 +290,7 @@ withTempDir(({ createTempDir }) => {
           );
           expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
           expect({
-            storageHash: (await appMarker(project))?.storageHash,
+            storageHash: (await appSignature(project))?.storageHash,
             policies: await policiesOnUser(project),
           }).toEqual({ storageHash: changed, policies: 1 });
         });

@@ -25,7 +25,7 @@ export function describeOrmIncludes(server: LiveServer): void {
   }, () => {
     it('includes the row a to-one relation points at', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const posts = await db.orm.Post.select('id', 'title')
           .include('author', (author) => author.select('id', 'email'))
           .orderBy((p) => p.id.asc())
@@ -47,7 +47,7 @@ export function describeOrmIncludes(server: LiveServer): void {
           "INSERT INTO `Post` (`id`, `title`, `authorId`) VALUES (5, 'Epsilon', 3)",
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const posts = await db.orm.Post.select('id')
             .include('author', (author) => author.select('role'))
             .where((p) => p.id.gte(4))
@@ -63,7 +63,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('keeps a to-many include in the order it asks for, both ways', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const withPosts = (dir: 'asc' | 'desc') =>
           db.orm.User.select('id')
             .include('posts', (posts) =>
@@ -81,7 +81,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('limits and skips the rows of a to-many include', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const user = await db.orm.User.select('id')
           .include('posts', (posts) =>
             posts
@@ -97,7 +97,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('includes two levels deep, and an empty to-many include as an empty array', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const users = await db.orm.User.select('id')
           .include('posts', (posts) =>
             posts
@@ -136,7 +136,7 @@ export function describeOrmIncludes(server: LiveServer): void {
           `INSERT INTO \`Post\` (\`id\`, \`title\`, \`authorId\`) VALUES ${rows}`,
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const user = await db.orm.User.select('id')
             .include('posts', (posts) => posts.select('title').orderBy((p) => p.title.desc()))
             .first({ id: 1 });
@@ -155,7 +155,7 @@ export function describeOrmIncludes(server: LiveServer): void {
           "INSERT INTO `Post` (`id`, `title`, `authorId`) WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 70) SELECT n, REPEAT('x', 1000000), 1 FROM s",
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const user = db.orm.User.select('id')
             .include('posts', (posts) => posts.select('title').orderBy((p) => p.id.asc()))
             .first({ id: 1 });
@@ -177,7 +177,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('returns whole rows for a user with its posts in order and for posts with their author', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const withPosts = await db.orm.User.include('posts', (posts) =>
           posts.orderBy((p) => p.title.desc()),
         ).first({ id: 1 });
@@ -207,7 +207,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('carries text with quotes, backslashes and non-ASCII characters, and a NULL, through an include unchanged', async () => {
       await withSeededDatabase(server, notesDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const author = await db.orm.Author.select('id')
           .include('notes', (notes) => notes.select('body', 'summary').orderBy((n) => n.id.asc()))
           .first({ id: 1 });
@@ -223,7 +223,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('includes three levels deep', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const user = await db.orm.User.select('id')
           .include('posts', (posts) =>
             posts
@@ -245,7 +245,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('reduces a to-many include to count, sum, avg, min and max', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const reduced = async (user: number) => ({
           count: await db.orm.User.include('posts', (p) => p.count()).first({ id: user }),
           sum: await db.orm.User.include('posts', (p) => p.sum('id')).first({ id: user }),
@@ -276,7 +276,7 @@ export function describeOrmIncludes(server: LiveServer): void {
           "INSERT INTO `Note` VALUES (3, 'x', NULL, 2), (5, 'y', NULL, 2), (6, 'z', NULL, 2)",
         ],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           expect({
             indexed: await db.orm.User.select('id')
               .include('posts', (p) => p.avg('id'))
@@ -298,7 +298,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('reads a sum past 2^53 exactly through sumBigInt, and refuses it as a number rather than round it', async () => {
       await withSeededDatabase(server, eventsDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const exact = await db.orm.Account.select('id')
           .include('events', (events) => events.sumBigInt('id'))
           .first({ id: 1 });
@@ -313,7 +313,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('combines the rows of a to-many include with a count of them', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const users = await db.orm.User.select('id')
           .include('posts', (posts) =>
             posts.combine({
@@ -337,7 +337,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('counts the posts of the author of each post, two levels deep', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const posts = await db.orm.Post.select('id')
           .include('author', (author) =>
             author.select('email').include('posts', (again) => again.count()),
@@ -354,7 +354,7 @@ export function describeOrmIncludes(server: LiveServer): void {
 
     it('keeps a bigint past 2^53 and a datetime(3) exact inside an include', async () => {
       await withSeededDatabase(server, eventsDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const account = await db.orm.Account.select('id')
           .include('events', (events) => events.select('id', 'at').orderBy((e) => e.id.desc()))
           .first({ id: 1 });

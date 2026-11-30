@@ -55,7 +55,7 @@ describe('planMigration for a recorded-path outcome a later release adds', () =>
     await expect(
       planMigration({
         aggregate,
-        currentDBState: { markersBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
+        currentDBState: { signaturesBySpaceId: new Map(), schemaIntrospection: { tables: {} } },
         adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
         migrations,
         frameworkComponents: [],

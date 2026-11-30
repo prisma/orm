@@ -7,7 +7,7 @@ import {
   type MigrationPlanArguments,
   type MigrationPlanTargetArgument,
   migrationPlanFromForStatements,
-  noMarkerReplayText,
+  noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { chooseAction, runCommandAction } from './next-actions';
@@ -213,7 +213,7 @@ export function printedPlan(
  *   with `apply`;
  * - `at-target`: the database is already there, as `reason` says, and there is nothing to move;
  * - `on-disk`: migrations on disk lead there; `reason` says why no plan is printed, `text` says to
- *   apply them with `apply`, and `adoptFirst`, for a database with no marker, how to adopt one that
+ *   apply them with `apply`, and `adoptFirst`, for a database with no signature, how to adopt one that
  *   is not empty before that;
  * - `none`: no `migration plan` moves it, for `reason`, which says what does where something can;
  *   `applyFirst` when the database has to apply migrations on disk before the command runs again.
@@ -232,7 +232,7 @@ export type PrintedWayToTarget =
 
 /**
  * The `db migrate` that applies migrations on disk the database has not applied, which `runs` as
- * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no marker;
+ * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no signature;
  * `text` says to run it and then the command again.
  */
 export interface ApplyFirst {
@@ -263,7 +263,7 @@ export function printedWayToTarget(
       };
     case 'on-disk': {
       const onDisk = `Migrations on disk already lead from the database to ${target}, so a migration planned now would be a second path between the same two contracts, and \`db migrate\` applies only one of them`;
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       const reason = adoptFirst === undefined ? onDisk : `${onDisk}. ${adoptFirst}`;
       const applyThem = onlyWhenEmpty(adoptFirst, plan)
         ? 'On an empty database, apply them'
@@ -286,7 +286,7 @@ export function printedWayToTarget(
       };
     }
     case 'plan-needed': {
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       if (
         plan.startsAfterUnapplied === true &&
         carriesStatement(flags) &&
@@ -314,20 +314,24 @@ export function printedWayToTarget(
             : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${apply}\``,
       };
     }
+    default: {
+      const later: '%future added value' = migrations.kind;
+      throw new InvariantError(`The migrations to a plan's target are of kind "${later}".`);
+    }
   }
 }
 
 /**
- * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
+ * For a database with no signature in a space with migrations, why `db migrate` fits it only when it
  * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
  * refuses it.
  */
-export function noMarkerText(
+export function noSignatureText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
-  return noMarkerReplayText(
+  return noSignatureReplayText(
     plan.signRefused === true
       ? undefined
       : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
@@ -335,7 +339,7 @@ export function noMarkerText(
   );
 }
 
-/** Whether advice for a database with no marker applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
+/** Whether advice for a database with no signature applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
 export function onlyWhenEmpty(
   adoptFirst: string | undefined,
   plan: MigrationPlanArguments,
@@ -346,7 +350,7 @@ export function onlyWhenEmpty(
 /**
  * Why advice that carries a statement prints no plan from `from`, past migrations on disk the
  * database has not applied: one of them may already make the change. It says to apply them first,
- * after `adoptFirst` for a database with no marker, then run the command again. It never offers
+ * after `adoptFirst` for a database with no signature, then run the command again. It never offers
  * `@empty` as where to apply them to, since that empties the database.
  */
 function applyUnappliedFirst(

@@ -82,15 +82,15 @@ const contractUnreadableDiagnosticSchema = type({
   hints: 'string[]',
 });
 
-const markerMissingDiagnosticSchema = type({
-  code: '"CONTRACT.MARKER_MISSING"',
+const signatureMissingDiagnosticSchema = type({
+  code: '"CONTRACT.SIGNATURE_MISSING"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
 });
 
-const markerNotInHistoryDiagnosticSchema = type({
-  code: '"MIGRATION.MARKER_NOT_IN_HISTORY"',
+const signatureNotInGraphDiagnosticSchema = type({
+  code: '"MIGRATION.SIGNATURE_NOT_IN_GRAPH"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
@@ -119,8 +119,8 @@ const unreadableFileDiagnosticSchema = type({
 });
 
 export const statusDiagnosticSchema = contractUnreadableDiagnosticSchema
-  .or(markerMissingDiagnosticSchema)
-  .or(markerNotInHistoryDiagnosticSchema)
+  .or(signatureMissingDiagnosticSchema)
+  .or(signatureNotInGraphDiagnosticSchema)
   .or(policiesUnreadableDiagnosticSchema)
   .or(missingInvariantsDiagnosticSchema)
   .or(unreadableFileDiagnosticSchema);

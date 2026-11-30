@@ -192,7 +192,7 @@ describe('D3 catalog check builders — construction pins', () => {
     }
   });
 
-  it('columnNullabilityAst binds the YES/NO marker as a param, not a literal', () => {
+  it('columnNullabilityAst binds the YES/NO signature as a param, not a literal', () => {
     const ast = columnNullabilityAst({
       schema: 'public',
       table: 'user',

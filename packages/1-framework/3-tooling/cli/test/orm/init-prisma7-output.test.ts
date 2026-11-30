@@ -120,7 +120,7 @@ describe('the Prisma 7 result document', () => {
           '1. Set DATABASE_URL in your environment (export it or add it to .env).',
           '2. Install the project dependencies with your package manager (this run skipped them), including @prisma/prisma7@7.',
           '3. Emit the contract: `prisma contract emit`',
-          '4. Adopt your existing database: `prisma db sign` verifies it against the contract and records the signing marker and the `db` ref. It makes no change to the database schema.',
+          '4. Adopt your existing database: `prisma db sign` verifies it against the contract and records the contract signature and the `db` ref. It makes no change to the database schema.',
           '5. Move your routes one at a time to the Prisma 8 client in src/prisma/db.ts.',
           '6. After each `prisma7 migrate dev`, run `prisma contract emit` and then `prisma db sign`.',
           '7. Open prisma-8.md for a quick reference on the transition loop and your first typed query.',
@@ -163,7 +163,7 @@ describe('the Prisma 7 result document', () => {
       });
       expect(nextSteps(run)).toEqual([
         '1. Set DATABASE_URL in your environment (export it or add it to .env).',
-        '2. Adopt your existing database: `prisma db sign` verifies it against the contract and records the signing marker and the `db` ref. It makes no change to the database schema.',
+        '2. Adopt your existing database: `prisma db sign` verifies it against the contract and records the contract signature and the `db` ref. It makes no change to the database schema.',
         '3. Move your routes one at a time to the Prisma 8 client in src/prisma/db.ts.',
         '4. After each `prisma7 migrate dev`, run `prisma contract emit` and then `prisma db sign`.',
         '5. Run `prisma7 generate` so the Prisma 7 client matches the Prisma 7 CLI.',

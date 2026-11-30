@@ -73,7 +73,7 @@ function makePerSpacePlan(): PerSpacePlan {
     strategy: 'resolve-recorded-path',
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: APP_HASH,
         operationCount: 0,
       }),

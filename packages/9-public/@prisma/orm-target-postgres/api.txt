@@ -529,10 +529,10 @@
 (not exported) type NumericOutput<TypeParams> = TypeParams extends { readonly precision: infer P extends number; } ? TypeParams extends { readonly scale: infer S extends number; } ? Numeric<P, S> : Numeric<P> : never
 (not exported) type NumericParams = { readonly precision?: number; readonly scale?: number; }
 (not exported) type Op = SqlMigrationPlanOperation<PostgresPlanTargetDetails>
-(not exported) type OperationClass = 'checkConstraint' | 'column' | 'dependency' | 'foreignKey' | 'index' | 'primaryKey' | 'rlsPolicy' | 'rowLevelSecurity' | 'table' | 'type' | 'unique'
+(not exported) type OperationClass = 'checkConstraint' | 'column' | 'dependency' | 'foreignKey' | 'index' | 'primaryKey' | 'rlsPolicy' | 'rowLevelSecurity' | 'table' | 'type' | 'unique' | (string & {})
 (not exported) type OutputTypeMap<TypeParams> = { readonly 'pg/numeric@1': NumericOutput<TypeParams>; readonly 'pg/char@1': LengthOutput<TypeParams, Char<LengthParam<TypeParams>>>; readonly 'sql/char@1': LengthOutput<TypeParams, Char<LengthParam<TypeParams>>>; readonly 'pg/varchar@1': LengthOutput<TypeParams, Varchar<LengthParam<TypeParams>>>; readonly 'sql/varchar@1': LengthOutput<TypeParams, Varchar<LengthParam<TypeParams>>>; readonly 'pg/bit@1': LengthOutput<TypeParams, Bit<LengthParam<TypeParams>>>; readonly 'pg/varbit@1': LengthOutput<TypeParams, VarBit<LengthParam<TypeParams>>>; readonly 'pg/timetz@1': Timetz<PrecisionParam<TypeParams>>; readonly 'pg/time-string@1': TimeString<PrecisionParam<TypeParams>>; readonly 'pg/timestamp-string@1': TimestampString<PrecisionParam<TypeParams>>; readonly 'pg/timestamptz-string@1': TimestamptzString<PrecisionParam<TypeParams>>; readonly 'pg/timestamptz-date@1': Date; }
 (not exported) type PolicyBlockValues = InferBlock<ReturnType<typeof policyBothPredicatesSpec>>
-(not exported) type PostgresExtensionLocation = { readonly kind: 'declared'; readonly schemaName: string; } | { readonly kind: 'installed'; readonly schemaName: string; readonly searchPath: readonly string[]; } | { readonly kind: 'searchPath'; }
+(not exported) type PostgresExtensionLocation = { readonly kind: '%future added value'; } | { readonly kind: 'declared'; readonly schemaName: string; } | { readonly kind: 'installed'; readonly schemaName: string; readonly searchPath: readonly string[]; } | { readonly kind: 'searchPath'; }
 (not exported) type PostgresLoweredStatement = LoweredStatement
 (not exported) type PostgresNamespaceEntries = SqlNamespaceEntries & { readonly policy?: Readonly<Record<string, PostgresRlsPolicy>>; readonly role?: Readonly<Record<string, PostgresRole>>; readonly rls?: Readonly<Record<string, PostgresRlsEnablement>>; readonly native_enum?: Readonly<Record<string, PostgresNativeEnum>>; readonly extension?: Readonly<Record<string, PostgresExtension>>; }
 (not exported) type PrecisionParam<TypeParams> = TypeParams extends { readonly precision: infer P extends number; } ? P : undefined
@@ -596,24 +596,24 @@
 ./adapter/control: class PostgresControlAdapter, constructor(codecRegistry: PostgresCodecRegistry, dataTypeLookup: DataTypeLookup, declaredDataTypes: readonly DataType[])
 ./adapter/control: class PostgresControlAdapter, readonly required property databaseConfigLocation: string
 ./adapter/control: class PostgresControlAdapter, readonly required property familyId: "sql"
-./adapter/control: class PostgresControlAdapter, readonly required property markerLocation: string
+./adapter/control: class PostgresControlAdapter, readonly required property signatureLocation: string
 ./adapter/control: class PostgresControlAdapter, readonly required property targetId: "postgres"
 ./adapter/control: class PostgresControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./adapter/control: class PostgresControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]
-./adapter/control: class PostgresControlAdapter, required method initMarker(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: MarkerDestination): Promise<void>
-./adapter/control: class PostgresControlAdapter, required method insertMarker(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: MarkerInsert): Promise<void>
+./adapter/control: class PostgresControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
+./adapter/control: class PostgresControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter/control: class PostgresControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method introspect(driver: SqlControlDriverInstance<'postgres'>, contract?: unknown, schema?: string): Promise<PostgresDatabaseSchemaNode>
-./adapter/control: class PostgresControlAdapter, required method lockMarker(driver: SqlControlDriverInstance<'postgres'>): Promise<void>
+./adapter/control: class PostgresControlAdapter, required method lockSignature(driver: SqlControlDriverInstance<'postgres'>): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method lower(ast: AnyQueryAst | PostgresDdlNode, context: LowererContext<unknown>): LoweredStatement
 ./adapter/control: class PostgresControlAdapter, required method lowerToExecuteRequest(ast: AnyQueryAst | PostgresDdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
-./adapter/control: class PostgresControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<'postgres'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter/control: class PostgresControlAdapter, required method readAllSignatures(driver: SqlControlDriverInstance<'postgres'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter/control: class PostgresControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'postgres'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class PostgresControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'postgres'>, space?: string): Promise<readonly LedgerEntryRecord[]>
-./adapter/control: class PostgresControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractMarkerRecord | null>
-./adapter/control: class PostgresControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<MarkerReadResult>
+./adapter/control: class PostgresControlAdapter, required method readSignature(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractSignatureRecord | null>
+./adapter/control: class PostgresControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractSignatureReadResult>
 ./adapter/control: class PostgresControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'postgres'>, policies: DatabasePolicies): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
-./adapter/control: class PostgresControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'postgres'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
+./adapter/control: class PostgresControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./adapter/control: class PostgresControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'postgres'>, fn: () => Promise<T>): Promise<T>
 ./adapter/control: class PostgresControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<'postgres'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }): Promise<void>
 ./adapter/control: export default = const postgresAdapterDescriptor: SqlControlAdapterDescriptor<'postgres'>

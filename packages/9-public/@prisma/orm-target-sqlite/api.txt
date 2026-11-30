@@ -727,7 +727,7 @@
 (not exported) type AnyArgType = ArgType<unknown, AttributeCtx> | ArgType<unknown, FieldAttributeCtx> | ArgType<unknown, ModelAttributeCtx>
 (not exported) type ArgType<T, Ctx extends AttributeCtx> = ArgTypeOutput<T, Ctx> & ArgTypeMetadata<ArgTypeVariant<Ctx>>
 (not exported) type ArgTypeMetadata<Type> = Type extends object ? Omit<Type, keyof ArgTypeOutput<unknown, never>> : never
-(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx>
+(not exported) type ArgTypeVariant<Ctx extends AttributeCtx> = BoolArgType<Ctx> | DataTypeValueArgType<Ctx> | EntityRefArgType<EntityDeclaration, Ctx> | FieldRefArgType<ModelAttributeCtx & Ctx> | FixedNumArgType<number, Ctx> | FixedStrArgType<string, Ctx> | FuncCallArgType<string, Ctx> | IdentifierArgType<string, Ctx> | IntArgType<Ctx> | JsonArgType<Ctx> | ListArgType<unknown, Ctx> | NullArgType<Ctx> | NumLiteralArgType<Ctx> | OneOfMetadata | RecordArgType<unknown, Ctx> | ReferencedFieldRefArgType<FieldAttributeCtx & Ctx> | RejectingArgType<never, Ctx> | TaggedLiteralArgType<Ctx> | UnrestrictedNumArgType<Ctx> | UnrestrictedStrArgType<Ctx> | { readonly kind: '%future added value'; }
 (not exported) type AttributeLevel = 'block' | 'field' | 'model'
 (not exported) type BlockMemberAst = FieldDeclarationAst | MixinInclusionAst | ModelAttributeAst
 (not exported) type BoundSpec = AttributeSpec<never, BlockAttributeCtx> | AttributeSpec<never, FieldAttributeCtx> | AttributeSpec<never, ModelAttributeCtx>
@@ -748,7 +748,7 @@
 (not exported) type NamespaceMemberAst = CompositeTypeDeclarationAst | GenericBlockDeclarationAst | MixinDeclarationAst | ModelDeclarationAst
 (not exported) type NamespaceOfDeclaration<D extends EntityDeclaration> = D extends NamedTypeSymbol ? undefined : NamespaceSymbol
 (not exported) type Op = SqlMigrationPlanOperation<SqlitePlanTargetDetails>
-(not exported) type OperationClass = 'column' | 'foreignKey' | 'index' | 'primaryKey' | 'table' | 'unique'
+(not exported) type OperationClass = 'column' | 'foreignKey' | 'index' | 'primaryKey' | 'table' | 'unique' | (string & {})
 (not exported) type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
 (not exported) type PslSymbol = BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol | { readonly kind: '%future added value'; readonly name: string; }
 (not exported) type RecreatePostcheck = RecreateSqlPostcheck | { readonly description: string; readonly columnDefault: string; }
@@ -784,26 +784,26 @@
 ./adapter/column-types: function rawColumn(definition: SqlExpression): ColumnTypeDescriptor<typeof SQL_RAW_CODEC_ID> & { readonly typeParams: { readonly sql: string; }; }
 ./adapter/control: class SqliteControlAdapter implements SqlControlAdapter<'sqlite'>
 ./adapter/control: class SqliteControlAdapter, constructor(codecRegistry: SqliteCodecRegistry, declaredDataTypes: readonly DataType[])
-./adapter/control: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's marker in _prisma_marker"
+./adapter/control: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's contract signature in _prisma_marker"
 ./adapter/control: class SqliteControlAdapter, readonly required property familyId: "sql"
-./adapter/control: class SqliteControlAdapter, readonly required property markerLocation = "_prisma_marker"
+./adapter/control: class SqliteControlAdapter, readonly required property signatureLocation = "_prisma_marker"
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
 ./adapter/control: class SqliteControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./adapter/control: class SqliteControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]
-./adapter/control: class SqliteControlAdapter, required method initMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: MarkerDestination): Promise<void>
-./adapter/control: class SqliteControlAdapter, required method insertMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: MarkerInsert): Promise<void>
+./adapter/control: class SqliteControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
+./adapter/control: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter/control: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
-./adapter/control: class SqliteControlAdapter, required method lockMarker(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void>
+./adapter/control: class SqliteControlAdapter, required method lockSignature(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<unknown>): LoweredStatement
 ./adapter/control: class SqliteControlAdapter, required method lowerToExecuteRequest(ast: AnyQueryAst | SqliteDdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
-./adapter/control: class SqliteControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<'sqlite'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter/control: class SqliteControlAdapter, required method readAllSignatures(driver: SqlControlDriverInstance<'sqlite'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter/control: class SqliteControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'sqlite'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class SqliteControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'sqlite'>, space?: string): Promise<readonly LedgerEntryRecord[]>
-./adapter/control: class SqliteControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractMarkerRecord | null>
-./adapter/control: class SqliteControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<MarkerReadResult>
+./adapter/control: class SqliteControlAdapter, required method readSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureRecord | null>
+./adapter/control: class SqliteControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureReadResult>
 ./adapter/control: class SqliteControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'sqlite'>, policies: DatabasePolicies): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
-./adapter/control: class SqliteControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
+./adapter/control: class SqliteControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./adapter/control: class SqliteControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'sqlite'>, fn: () => Promise<T>): Promise<T>
 ./adapter/control: class SqliteControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<'sqlite'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./adapter/control: export default = const sqliteAdapterDescriptor: SqlControlAdapterDescriptor<'sqlite'>
@@ -823,26 +823,26 @@
 ./adapter/types: type SqliteLoweredStatement = LoweredStatement
 ./adapter: class SqliteControlAdapter implements SqlControlAdapter<'sqlite'>
 ./adapter: class SqliteControlAdapter, constructor(codecRegistry: SqliteCodecRegistry, declaredDataTypes: readonly DataType[])
-./adapter: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's marker in _prisma_marker"
+./adapter: class SqliteControlAdapter, readonly required property databaseConfigLocation = "the application space's contract signature in _prisma_marker"
 ./adapter: class SqliteControlAdapter, readonly required property familyId: "sql"
-./adapter: class SqliteControlAdapter, readonly required property markerLocation = "_prisma_marker"
+./adapter: class SqliteControlAdapter, readonly required property signatureLocation = "_prisma_marker"
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"
 ./adapter: class SqliteControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
-./adapter: class SqliteControlAdapter, required method bootstrapSignMarkerQueries(): readonly DdlNode[]
-./adapter: class SqliteControlAdapter, required method initMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: MarkerDestination): Promise<void>
-./adapter: class SqliteControlAdapter, required method insertMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: MarkerInsert): Promise<void>
+./adapter: class SqliteControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
+./adapter: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
-./adapter: class SqliteControlAdapter, required method lockMarker(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void>
+./adapter: class SqliteControlAdapter, required method lockSignature(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void>
 ./adapter: class SqliteControlAdapter, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<unknown>): LoweredStatement
 ./adapter: class SqliteControlAdapter, required method lowerToExecuteRequest(ast: AnyQueryAst | SqliteDdlNode, context?: LowererContext<unknown>): Promise<SqlExecuteRequest>
-./adapter: class SqliteControlAdapter, required method readAllMarkers(driver: SqlControlDriverInstance<'sqlite'>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./adapter: class SqliteControlAdapter, required method readAllSignatures(driver: SqlControlDriverInstance<'sqlite'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter: class SqliteControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'sqlite'>): Promise<DatabaseConfigRecord>
 ./adapter: class SqliteControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'sqlite'>, space?: string): Promise<readonly LedgerEntryRecord[]>
-./adapter: class SqliteControlAdapter, required method readMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractMarkerRecord | null>
-./adapter: class SqliteControlAdapter, required method readMarkerDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<MarkerReadResult>
+./adapter: class SqliteControlAdapter, required method readSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureRecord | null>
+./adapter: class SqliteControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureReadResult>
 ./adapter: class SqliteControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'sqlite'>, policies: DatabasePolicies): Promise<void>
 ./adapter: class SqliteControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
-./adapter: class SqliteControlAdapter, required method updateMarker(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: MarkerDestination): Promise<boolean>
+./adapter: class SqliteControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./adapter: class SqliteControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'sqlite'>, fn: () => Promise<T>): Promise<T>
 ./adapter: class SqliteControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<'sqlite'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./adapter: const blobColumn: { readonly codecId: "sqlite/blob@1"; }
@@ -1112,7 +1112,7 @@
 ./target/contract-free: const jsonText: (opts?: ColOpts) => ColumnDescriptor
 ./target/contract-free: const text: (opts?: ColOpts) => ColumnDescriptor
 ./target/contract-free: function buildControlTableBootstrapQueries(): readonly DdlNode[]
-./target/contract-free: function buildSignMarkerBootstrapQueries(): readonly DdlNode[]
+./target/contract-free: function buildSignBootstrapQueries(): readonly DdlNode[]
 ./target/contract-free: function columnExistsAst(table: string, column: string): ColumnExistsCheckBuilder
 ./target/contract-free: function createTable(options: { readonly table: string; readonly schema?: string; readonly ifNotExists?: boolean; readonly columns: readonly DdlColumn[]; readonly constraints?: readonly DdlTableConstraint[]; }): SqliteCreateTable
 ./target/contract-free: function indexExistsAst(indexName: string): IndexExistsCheckBuilder
@@ -1951,7 +1951,7 @@
 ./target: export unique from @prisma/orm-family-sql/relational-core/contract-free
 ./target: function assembleSqliteCodecRegistry(target: CodecContributor, extensions: ReadonlyArray<CodecContributor>): SqliteCodecRegistry
 ./target: function buildControlTableBootstrapQueries(): readonly DdlNode[]
-./target: function buildSignMarkerBootstrapQueries(): readonly DdlNode[]
+./target: function buildSignBootstrapQueries(): readonly DdlNode[]
 ./target: function buildSqliteCodecDescriptorRegistry(descriptors: ReadonlyArray<unknown>): SqliteCodecDescriptorRegistry
 ./target: function buildTargetDetails(objectType: OperationClass, name: string, table?: string): SqlitePlanTargetDetails
 ./target: function columnExistsAst(table: string, column: string): ColumnExistsCheckBuilder

@@ -112,12 +112,12 @@ function initDocument(inputs: {
             operationsExecuted: value.execution.operationsExecuted,
           },
         }),
-    ...(value.marker === undefined
+    ...(value.signature === undefined
       ? {}
       : {
-          marker: {
-            storageHash: value.marker.storageHash,
-            ...ifDefined('profileHash', value.marker.profileHash),
+          signature: {
+            storageHash: value.signature.storageHash,
+            ...ifDefined('profileHash', value.signature.profileHash),
           },
         }),
     ...ifDefined('perSpace', value.perSpace),
@@ -238,7 +238,7 @@ export function createDbInitCommand(
           {
             mode,
             destinationHash: result.value.destination.storageHash,
-            markerHash: result.value.marker?.storageHash,
+            signatureHash: result.value.signature?.storageHash,
           },
           {
             decision,

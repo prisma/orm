@@ -156,7 +156,7 @@ describe('db sign', () => {
       expect(run.stdout).toBe(`app\tupdated\t${HASH_A}\npgvector\tunchanged\t${HASH_EXT}\n`);
     });
 
-    it('says when a space had no marker before', async () => {
+    it('says when a space had no signature before', async () => {
       const dir = await projectDir();
       mocks.dbSign.mockResolvedValue(
         ok({
@@ -183,7 +183,7 @@ describe('db sign', () => {
             label: [
               { text: 'app: signed ' },
               { text: HASH_A, tone: 'identifier' },
-              { text: ' (no marker before)', tone: 'muted' },
+              { text: ' (no contract signature before)', tone: 'muted' },
             ],
             status: 'ok',
           },
@@ -766,7 +766,7 @@ describe('db sign when the policies move while it runs', () => {
 
     expect(run.exitCode).toBe(2);
     expect(envelopeOf(run)?.error).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       nextActions: [
         {
           kind: 'run-command',

@@ -3,8 +3,8 @@
  */
 
 import {
-  type ContractMarkerRecordLike,
-  contractHashAtMarker,
+  type ContractSignatureRecordLike,
+  contractHashAtSignature,
 } from '@internal/migration-tools/aggregate';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { findPath, findPathWithInvariants } from '@internal/migration-tools/migration-graph';
@@ -15,17 +15,17 @@ export function hasMigrationPath(graph: MigrationGraph, fromHash: string, toHash
   return findPath(graph, fromHash, toHash) !== null;
 }
 
-/** The invariants `target` requires that the database at `marker` does not record. */
+/** The invariants `target` requires that the database at `signature` does not record. */
 function missingInvariants(
-  marker: ContractMarkerRecordLike | null | undefined,
+  signature: ContractSignatureRecordLike | null | undefined,
   target: { readonly invariants: readonly string[] },
 ): ReadonlySet<string> {
-  const recorded = new Set(marker?.invariants ?? []);
+  const recorded = new Set(signature?.invariants ?? []);
   return new Set(target.invariants.filter((invariant) => !recorded.has(invariant)));
 }
 
 /**
- * How a database at `marker` reaches `target` through migrations:
+ * How a database at `signature` reaches `target` through migrations:
  * - `none-needed`: it is at the target and records every invariant the target requires;
  * - `on-disk`: a path on disk leads there and provides every such invariant it does not record, so
  *   `db migrate` alone moves it;
@@ -48,16 +48,17 @@ export type MigrationsToTarget =
       readonly missingInvariants: readonly string[];
       readonly newMigration?: { readonly from: string; readonly emitFirst: boolean };
     }
-  | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[] };
+  | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[] }
+  | { readonly kind: '%future added value' };
 
 /** `space.emittedHash` is the contract the caller takes as emitted, as `PlanSpace.emittedHash` describes. */
 export function migrationsToTarget(
   space: { readonly graph: MigrationGraph; readonly emittedHash?: string },
-  marker: ContractMarkerRecordLike | null | undefined,
+  signature: ContractSignatureRecordLike | null | undefined,
   target: { readonly hash: string; readonly invariants: readonly string[] },
 ): MigrationsToTarget {
-  const from = contractHashAtMarker(marker);
-  const missing = missingInvariants(marker, target);
+  const from = contractHashAtSignature(signature);
+  const missing = missingInvariants(signature, target);
   if (from === target.hash && missing.size === 0) return { kind: 'none-needed' };
   if (findPathWithInvariants(space.graph, from, target.hash, missing) !== null) {
     return { kind: 'on-disk' };

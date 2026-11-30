@@ -193,9 +193,9 @@ describe.each(ALL_CELLS.map((cell) => ({ cell, label: cellLabel(cell) })))(
             'const control = createPostgresControlClient({ connection: url });',
             'try {',
             '  await control.connect();',
-            '  const marker = await control.readMarker();',
-            '  if (marker === null) {',
-            "    console.error('control readMarker returned null after migrate');",
+            '  const signature = await control.readSignature();',
+            '  if (signature === null) {',
+            "    console.error('control readSignature returned null after migrate');",
             '    process.exit(3);',
             '  }',
             '} finally {',
@@ -317,7 +317,7 @@ const expectPostgresUserCodeRoundTrip = (r: StepResult): void => {
   expect(r.exitCode, formatStepDiagnostic('postgres journey user-code', null, r)).toBe(0);
   expect(
     r.stdout.trim(),
-    'postgres journey must complete a runtime CRUD round-trip and a control readMarker',
+    'postgres journey must complete a runtime CRUD round-trip and a control readSignature',
   ).toBe('ok');
 };
 

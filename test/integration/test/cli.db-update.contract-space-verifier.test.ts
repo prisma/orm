@@ -2,16 +2,16 @@ import { rmSync } from 'node:fs';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
-import { bootstrapPostgresSignMarkerTables } from './postgres-bootstrap';
+import { bootstrapPostgresSignTables } from './postgres-bootstrap';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update-test-helpers';
 
 /**
- * Integration coverage for the marker-aware contract-space verifier wired
+ * Integration coverage for the signature-aware contract-space verifier wired
  * into `db update`. Locks two `db update`-level rejection cases:
  *
- * - `db update` rejects when an orphan marker row exists in the database
- *   (a marker for a space that is not declared in `extensions`).
+ * - `db update` rejects when an orphan signature row exists in the database
+ *   (a signature for a space that is not declared in `extensions`).
  * - `db update` rejects when an extension is declared in `extensions`
  *   but no pinned `migrations/<space-id>/` directory exists on disk yet
  *   (`declaredButUnmigrated`).
@@ -23,11 +23,11 @@ import { runDbUpdateAllowFailure, setupDbUpdateFixture } from './utils/db-update
 withTempDir(({ createTempDir }) => {
   describe('db update command - contract-space verifier wiring', () => {
     it(
-      'rejects when an orphan marker row exists for a space not in extensions (AC-13)',
+      'rejects when an orphan signature row exists for a space not in extensions (AC-13)',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withClient(connectionString, async (client) => {
-            await bootstrapPostgresSignMarkerTables(client);
+            await bootstrapPostgresSignTables(client);
             await client.query(`
               INSERT INTO prisma.signatures (space, core_hash, profile_hash)
               VALUES ('retired-extension', 'retired', 'retired-profile')
@@ -54,7 +54,7 @@ withTempDir(({ createTempDir }) => {
             | undefined;
           const kinds = (meta?.violations ?? []).map((v) => v.kind);
           const spaces = (meta?.violations ?? []).map((v) => v.spaceId);
-          expect(kinds).toContain('orphanMarker');
+          expect(kinds).toContain('orphanSignature');
           expect(spaces).toContain('retired-extension');
         });
       },

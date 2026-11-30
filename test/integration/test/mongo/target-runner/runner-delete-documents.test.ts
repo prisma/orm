@@ -48,7 +48,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -90,7 +90,7 @@ async function run(operations: readonly AnyMongoMigrationOperation[]) {
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
+        currentSignatureStorageHash: 'origin',
         destinationStorageHash: 'dest',
         operationCount: operations.length,
       }),
@@ -102,7 +102,7 @@ async function run(operations: readonly AnyMongoMigrationOperation[]) {
 }
 
 async function runAgain(operations: readonly AnyMongoMigrationOperation[]) {
-  await controlAdapter.updateMarker(new MongoControlDriver(db, client), 'app', 'dest', {
+  await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
     storageHash: 'origin',
     profileHash: 'p1',
   });

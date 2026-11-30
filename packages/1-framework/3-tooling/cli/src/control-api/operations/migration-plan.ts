@@ -796,7 +796,7 @@ async function executeMigrationPlanCommandInner(
 
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
-  // null → fromHash baseline bundle so migrate can anchor the marker.
+  // null → fromHash baseline bundle so migrate can anchor the signature.
   if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0) {
     const result: MigrationPlanResult = {
       ok: true,

@@ -249,7 +249,7 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
-  it('never drops the marker and ledger tables', async () => {
+  it('never drops the signature and ledger tables', async () => {
     const withControlTables = new SqlSchemaIR({
       tables: {
         _prisma_marker: {
