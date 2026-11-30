@@ -208,6 +208,21 @@ describe('a contract space whose marker is outside its migration graph', () => {
     });
   });
 
+  it("gives the advice the database's config permits, whatever the markers record", async () => {
+    const cwd = await buildProjectWithoutMigrations();
+    writeProjectManifest(cwd);
+    mocks.readAllMarkers.mockResolvedValue(
+      new Map([['app', { storageHash: UNKNOWN, invariants: [], meta: {} }]]),
+    );
+    mocks.readDatabaseConfig.mockResolvedValue({ policies: { change: ['migrate'] } });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
+
+    expect(errorOf(run.json)).toMatchObject({
+      error: { code: 'MIGRATION.MARKER_MISMATCH', meta: { spaceId: 'app', change: ['migrate'] } },
+    });
+  });
+
   it('refuses db migrate --to @db with a marker outside the graph, printing no db update', async () => {
     const cwd = await buildProject();
     writeProjectManifest(cwd);

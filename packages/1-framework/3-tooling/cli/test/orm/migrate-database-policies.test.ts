@@ -10,6 +10,7 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -26,6 +27,7 @@ const commands = createBinCommands(
       connect: mocks.connect,
       bringPrismaSpaceUpToDate: async () => undefined,
       readAllMarkers: mocks.readAllMarkers,
+      readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
@@ -220,6 +222,8 @@ describe('db migrate --permit-policy-change', () => {
         permitPolicyChange: true,
         invocation: expect.objectContaining({
           rerunArgs: ['--to', 'production', '--permit-policy-change'],
+          targetRef: 'production',
+          refToAdvance: 'db',
         }),
       }),
     );
@@ -236,6 +240,7 @@ describe('db migrate --permit-policy-change', () => {
 
     expect(mocks.migrate.mock.calls[0]?.[0]).not.toHaveProperty('permitPolicyChange');
     expect(mocks.migrate.mock.calls[0]?.[0].invocation.rerunArgs).toEqual([]);
+    expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('targetRef');
   });
 });
 

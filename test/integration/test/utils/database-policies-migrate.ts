@@ -20,6 +20,7 @@ import {
   MIGRATE_ONLY_RECORDED,
   type PolicyProject,
   planTo,
+  recordedPolicies,
   schemaOf,
   writePolicyRef,
 } from './database-policies-journey';
@@ -54,9 +55,7 @@ export async function recordedDataLossPermitted(project: PolicyProject): Promise
   });
   const recorded = await runMigrate(project.ctx, ['--to', 'production', '--permit-policy-change']);
   expect(recorded.exitCode, `policy-only run: ${recorded.stdout}\n${recorded.stderr}`).toBe(0);
-  expect((await appMarker(project))?.meta).toEqual({
-    policies: DATA_LOSS_PERMITTED_RECORDED,
-  });
+  expect(await recordedPolicies(project)).toEqual(DATA_LOSS_PERMITTED_RECORDED);
   return base;
 }
 
@@ -104,12 +103,11 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           ],
           meta: { spaceId: 'app', refName: 'production', differences: [CHANGE_DIFFERENCE] },
         });
-        const marker = await appMarker(project);
         expect({
-          storageHash: marker?.storageHash,
-          meta: marker?.meta,
+          storageHash: (await appMarker(project))?.storageHash,
+          policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
-        }).toEqual({ storageHash: base, meta: {}, ledger: ledgerBefore });
+        }).toEqual({ storageHash: base, policies: undefined, ledger: ledgerBefore });
         expect(await schemaOf(project)).toEqual(schemaBefore);
       });
     },
@@ -146,9 +144,9 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           ],
         });
         expect({
-          meta: (await appMarker(project))?.meta,
+          policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
-        }).toEqual({ meta: { policies: DATA_LOSS_PERMITTED_RECORDED }, ledger: ledgerBefore });
+        }).toEqual({ policies: DATA_LOSS_PERMITTED_RECORDED, ledger: ledgerBefore });
       });
     },
     timeout,
@@ -178,11 +176,10 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           meta: { failingSpace: 'app' },
         });
         expect(await ledgerLength(project)).toBe(ledgerBefore);
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-          storageHash: base,
-          meta: { policies: DATA_LOSS_PERMITTED_RECORDED },
-        });
+        expect({
+          storageHash: (await appMarker(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toEqual({ storageHash: base, policies: DATA_LOSS_PERMITTED_RECORDED });
       });
     },
     timeout,
@@ -211,11 +208,10 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
         expect(document.summary).toMatch(
           /^Applied 1 migration\(s\) \(\d+ operation\(s\)\) across 1 contract space\(s\); policies updated: change: migrate$/,
         );
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-          storageHash: next,
-          meta: { policies: MIGRATE_ONLY_RECORDED },
-        });
+        expect({
+          storageHash: (await appMarker(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toEqual({ storageHash: next, policies: MIGRATE_ONLY_RECORDED });
       });
     },
     timeout,
@@ -245,9 +241,9 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           databasePoliciesUpdated: [CHANGE_DIFFERENCE],
         });
         expect({
-          meta: (await appMarker(project))?.meta,
+          policies: await recordedPolicies(project),
           ledger: await ledgerLength(project),
-        }).toEqual({ meta: { policies: MIGRATE_ONLY_RECORDED }, ledger: ledgerBefore });
+        }).toEqual({ policies: MIGRATE_ONLY_RECORDED, ledger: ledgerBefore });
       });
     },
     timeout,
@@ -280,11 +276,10 @@ export function definePolicyMigrateJourneys(withProject: WithPolicyProject, time
           markerHash: next,
           databasePoliciesUpdated: undefined,
         });
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toStrictEqual({
-          storageHash: next,
-          meta: {},
-        });
+        expect({
+          storageHash: (await appMarker(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toStrictEqual({ storageHash: next, policies: undefined });
       });
     },
   );

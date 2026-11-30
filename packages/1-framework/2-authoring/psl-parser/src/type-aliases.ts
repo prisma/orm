@@ -50,7 +50,8 @@ export type TypeAliasBase =
       /** `undefined` when the type choice is written bare. */
       readonly call: ResolvedTypeConstructorCall | undefined;
     }
-  | { readonly kind: 'block'; readonly symbol: BlockSymbol };
+  | { readonly kind: 'block'; readonly symbol: BlockSymbol }
+  | { readonly kind: '%future added value' };
 
 /** A `types {}` declaration read as a type alias: its base, one level deep, and the attributes its fields take. */
 export interface TypeAlias {

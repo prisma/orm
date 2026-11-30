@@ -26,20 +26,23 @@ What matters, from the session:
 | #31261 | Index options and JSON column schemas are checked through Standard Schema, so an extension's own copy of arktype cannot let invalid values through; also fixed the API compatibility check's worker (job passed over IPC, not argv, after `spawn E2BIG` on Linux) | Merged |
 | #31258 | A PSL contract can use an extension's index type through the SQL `defineConfig` | Merged |
 | #31260, #31266 | Declaration emit (TS2742) works under pnpm; `contract-types` is types-only | Merged |
-| #31262 | The `prisma-8` upgrade skill looks up on npm any Prisma package published from another repository, instead of assuming the ORM's version, and picks the `prisma` CLI by the toolchain it carries; planning-doc updates; this handover | **Waiting for Will's approval.** Auto-merge (squash, merge queue) is on. Branch `bot/paradedb-release-handover`. When it merges, check the merge-queue result and report in one line |
+| #31262 | The `prisma-8` upgrade skill looks up on npm any Prisma package published from another repository, instead of assuming the ORM's version, and picks the `prisma` CLI by the toolchain it carries; planning-doc updates; this handover | Merged |
+| #31283 | Each SQL database package's `contract-builder` exports `IndexTypeBuilder` and `IndexTypeRegistration`, so a contract that uses an extension's index type (ParadeDB's `bm25`) passes declaration emit under pnpm; #31260 missed these two | Merged |
 
 ### The new repository (`prisma/orm-extension-paradedb`)
 
-- Local clone: `wip/orm-extension-paradedb` inside this worktree (gitignored); remote `bot`. `main` is at `98aecb9`, CI green. Pushing to `main` directly works over SSH; the bot token cannot open pull requests or change settings there (403).
+- Local clone: `wip/orm-extension-paradedb` inside the worktree (gitignored); remote `bot`. Since 2026-11-30 the bot token can open pull requests and change settings there, and `main` takes changes only through a pull request with one approval and a green `CI` check.
+- prisma/orm-extension-paradedb#5 moves it from the ORM development build `8.0.0-rc.25-dev.25` to `8.0.1-dev.15` (new contract hashes, Standard Schema validators, a removed entrypoint), which makes its nightly run against the ORM's `dev` packages pass again. Its application check expects declaration emit to fail for the `bm25` contract until a `dev` build carries the ORM fix above; then it fails on purpose and is changed to require a pass.
 - Contents: the package `packages/orm-extension-paradedb` at version `8.0.1-ea.0` (not yet published), peers pinned to an ORM release-candidate build with `prisma>` overrides until ORM 8.0; `examples/paradedb-demo`; CI (`ci.yml` with an aggregate `CI` job), `publish.yml` (npm trusted publishing with provenance, a publish job in a GitHub environment `npm-publish`), `compat-dev.yml` (runs against the ORM's `dev` packages); `DEVELOPING.md`, `CONTRIBUTING.md` (release steps, including the first release and retiring the old release candidates the ORM published under this name), `AGENTS.md`.
 - Its first version, `8.0.1-ea.0`, is the new repository's own choice. The only constraint from history: it must sort above the `8.0.0-rc.*` versions the ORM already published under the name, or those must be deprecated.
 
 ### Waiting on Will (his access only)
 
-- Add `prisma/orm-extension-paradedb` to the bot's fine-grained token (Administration, Contents, Pull requests, Workflows and Actions write; Checks read).
+- Give `@prisma/ORM-TS-Maintain`, which `CODEOWNERS` names, access to the repository, and install the DCO app on it; the ruleset then gains the DCO check and code-owner review.
+- Start the first dry run of `publish.yml` (an agent's attempt to dispatch it was refused).
 - On npm: trusted publisher for `@prisma/orm-extension-paradedb` = `prisma/orm-extension-paradedb`, workflow `publish.yml`, environment `npm-publish`; remove the `prisma/orm` publisher; two-factor publishing with tokens disallowed.
 
-Once the token works: create the `npm-publish` environment (deployable only from `main`), branch protection or a ruleset on `main` requiring the `CI` and DCO checks, squash merges, auto-merge, team access.
+Done on 2026-11-30: the `npm-publish` environment (deployable only from `main`), a ruleset on `main` (pull request, one approval, the `CI` check, no force push or deletion), squash merges only, auto-merge, branches deleted on merge.
 
 ### Waiting on a design decision from Will
 
@@ -47,11 +50,11 @@ Once the token works: create the `npm-publish` environment (deployable only from
 
 ## What is left, in order
 
-1. Follow #31262 to merge.
-2. When Will has granted the token access, set up the new repository's settings (above) and verify a dry-run publish.
+1. Follow prisma/orm-extension-paradedb#5 to merge, then close that repository's issue 4 once the nightly run passes.
+2. Write up, against the `prisma-8` skill, where its extension-upgrade flow failed on a development build: a `dev` build ships no upgrade instructions for its own changes, `prisma skills sync` cannot help there, and the pending instructions give no order.
 3. After ORM release 8.0 is published, and a `prisma` CLI release carries the 8.0 toolchain: in the new repository, the release-day change (peers `^8.0.1`, overrides removed, changelog section), then the first publish by hand dispatch, then retire the old release candidates, as its `CONTRIBUTING.md` says.
 4. If Will approves the framework change, build it as its own pull request, with tests first and the `it.fails` test turned into a normal one.
-5. Other deferred items are listed in `deferred.md` (the CLI writing an older file format with no warning, deep entrypoints, schemas composed into our own arktype schemas, arktype as a peer of arktype-json, the layout rule's PSL example, the ORM's publish job runnable from any branch). None is urgent; file tickets for the real ones.
+5. Other deferred items are listed in `deferred.md` (the CLI writing an older file format with no warning, deep entrypoints, schemas composed into our own arktype schemas, arktype as a peer of arktype-json, the layout rule's PSL example, the ORM's publish job runnable from any branch). Filed: TML-4014 (the ORM's publish job), TML-4015 (arktype as a peer of arktype-json); TML-3980 has the CLI file-format evidence. The deep-entrypoint list still goes to TML-3979 once #5 merges.
 
 ## Things learnt the hard way
 

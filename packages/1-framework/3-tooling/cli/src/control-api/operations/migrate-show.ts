@@ -3,6 +3,7 @@
  */
 
 import type { PrismaConfig } from '@internal/config/config-types';
+import type { ChangeStrategy } from '@internal/framework-components/control';
 import {
   type AggregateContractSpace,
   type ContractSpaceAggregate,
@@ -33,7 +34,7 @@ import {
   type SpacePathOutcome,
   unreachableSpaceFailure,
 } from './migrate';
-import { appSpaceOf, databasePositionOf } from './plan-arguments';
+import { appSpaceOf, type DatabasePosition, databasePositionOf } from './plan-arguments';
 import {
   liveMarkerUse,
   requireDatabaseForLiveMarkerUse,
@@ -138,7 +139,8 @@ export async function executeMigrateShowPlan(
   if (!loaded.ok) {
     return notOk(loaded.failure);
   }
-  const { aggregate, contractHash, storageNameOf, accessChangesOf, markerLocation } = loaded.value;
+  const { aggregate, contractHash, storageNameOf, accessChangesOf, databaseConfigLocation } =
+    loaded.value;
   const appGraph = aggregate.app.graph();
 
   // Resolve the --to target (defaults to the on-disk contract, same as migrate).
@@ -197,6 +199,7 @@ export async function executeMigrateShowPlan(
     accessChangesOf,
   });
   let outcomes: ReadonlyMap<string, SpacePathOutcome> | undefined;
+  let offlineFromHash: string | undefined;
 
   if (options.from !== undefined && !liveOrigin) {
     const fromResult = resolveContractRef(options.from, refContext);
@@ -207,11 +210,13 @@ export async function executeMigrateShowPlan(
     // space only. Extension spaces stay out of markerBySpace, so they plan from the
     // empty contract to their own head.
     const fromHash = fromResult.value.hash;
+    offlineFromHash = fromHash;
     const offlineMarker: LiveMarker | null =
       fromHash === EMPTY_CONTRACT_HASH ? null : { storageHash: fromHash, invariants: [] };
     markerBySpace.set(aggregate.app.spaceId, offlineMarker);
   }
 
+  let changeInForce: readonly ChangeStrategy[] | undefined;
   if (needsDatabase && driver !== undefined) {
     const client = (options.createClient ?? createControlClient)({
       family: config.family,
@@ -236,7 +241,11 @@ export async function executeMigrateShowPlan(
       if (liveTarget) {
         targetHash = contractHashAtMarker(appMarker);
       }
-      const inForce = databasePoliciesInForce(allMarkers, aggregate.app.spaceId, markerLocation);
+      const inForce = databasePoliciesInForce(
+        await client.readDatabaseConfig(),
+        databaseConfigLocation,
+      );
+      changeInForce = inForce.change;
       // Whichever end of the preview the database supplies, its markers are checked against their
       // graphs exactly as db migrate checks them.
       const checked = await planEverySpace({
@@ -301,6 +310,11 @@ export async function executeMigrateShowPlan(
     : namedRef === undefined
       ? { kind: 'hash', hash: targetHash }
       : { kind: 'ref', ref: namedRef };
+  /** Where a space is by `markerHash`; the application space under an offline `--from` is at that contract, the empty one included. */
+  const positionOf = (spaceId: string, markerHash: string | undefined): DatabasePosition =>
+    databasePositionOf(
+      markerHash ?? (spaceId === aggregate.app.spaceId ? offlineFromHash : undefined),
+    );
   const orderedMigrations: MigrateShowMigration[] = [];
   for (const space of spacesInApplyOrder(aggregate)) {
     const outcome = planned.get(space.spaceId);
@@ -314,13 +328,17 @@ export async function executeMigrateShowPlan(
     }
     if (outcome.kind === 'never-planned') {
       return notOk(
-        neverPlannedSpaceFailure(outcome, {
-          appSpaceId: aggregate.app.spaceId,
-          appSpace: appSpaceOf(aggregate),
-          migrationsDir,
-          target: requestedTarget,
-          invocation: options.invocation,
-        }),
+        neverPlannedSpaceFailure(
+          { ...outcome, position: positionOf(outcome.spaceId, outcome.liveMarker?.storageHash) },
+          {
+            appSpaceId: aggregate.app.spaceId,
+            appSpace: appSpaceOf(aggregate),
+            migrationsDir,
+            target: requestedTarget,
+            invocation: options.invocation,
+            change: changeInForce,
+          },
+        ),
       );
     }
     if (outcome.kind === 'unreachable' || outcome.kind === 'marker-outside-graph') {
@@ -333,7 +351,8 @@ export async function executeMigrateShowPlan(
                 ? outcome.markerHash
                 : contractHashAtMarker(outcome.liveMarker),
             targetHash: outcome.targetHash,
-            position: databasePositionOf(
+            position: positionOf(
+              outcome.spaceId,
               outcome.kind === 'marker-outside-graph'
                 ? outcome.markerHash
                 : outcome.liveMarker?.storageHash,
@@ -344,6 +363,7 @@ export async function executeMigrateShowPlan(
             appSpace: appSpaceOf(aggregate),
             target: requestedTarget,
             invocation: options.invocation,
+            change: changeInForce,
           },
         ),
       );

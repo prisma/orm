@@ -68,7 +68,7 @@ export interface ResolveContractRefToSnapshotSuccess {
   readonly contractJson: Record<string, unknown>;
   /** snapshot → join(contractSnapshotDir(migrationsDir, hash), 'contract.json'); emitted → contractPathAbsolute. */
   readonly contractJsonPath: string;
-  readonly source: 'snapshot' | 'emitted';
+  readonly source: 'snapshot' | 'emitted' | (string & {});
   /** The ref the input named, with everything it declares; absent when the input named no ref. */
   readonly ref?: NamedRef;
 }

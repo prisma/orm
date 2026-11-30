@@ -6,17 +6,18 @@ The design is in [design.md](design.md), with what building it has changed in [a
 
 **Done means.** A database created by the last release candidate is brought to the new tables with no manual step, shown by a test against a real PostgreSQL database. A fresh database gets the new names. No "marker" remains where a user or a tool can see it. Each other target is done or has a ticket that stands alone. Prisma Studio reads the new names.
 
-Seven slices, one pull request each, in this order. PostgreSQL comes first because it is the only target that is generally available at `8.0.0`.
+Eight slices, one pull request each, in this order. PostgreSQL comes first because it is the only target that is generally available at `8.0.0`.
 
 | Slice | State |
 | --- | --- |
 | 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema renamed to `prisma` | Merged in [prisma/orm#31234](https://github.com/prisma/orm/pull/31234), together with slice 2, after prisma/orm#31203 |
 | 2. PostgreSQL: split the marker into signatures and configuration | Merged into slice 1's branch by [prisma/orm#31242](https://github.com/prisma/orm/pull/31242), and into `main` with it |
-| 3. Commands read the policies from the database's configuration | Not started. Design with the operator first |
+| 3. Commands read the policies from the database's configuration | Merged in [prisma/orm#31287](https://github.com/prisma/orm/pull/31287). Spec: [slices/3-policies-path/spec.md](slices/3-policies-path/spec.md) |
 | 4. Rename the concept from "marker" to "signature" | Not started |
 | 5. SQLite, MySQL, MariaDB and MongoDB | Not started |
-| 6. Prisma Studio reads the new names | [prisma/studio#1606](https://github.com/prisma/studio/pull/1606) (released in Studio 0.36.0) read `_prisma`; [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`. Its release must come before the ORM release, and Console (`prisma/pdp-control-plane`) then moves to it |
+| 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
 | 7. Decide whether PostgreSQL's contract table becomes a documented feature | Not started |
+| 8. Where an extension pack's extension is installed | Not started. Design with the operator first |
 
 ## Slice 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema rename
 
@@ -88,6 +89,6 @@ The constraint: a release candidate's database records the hash of the last of t
 
 Supabase's [Prisma guide](https://supabase.com/docs/guides/database/prisma) has users connect as a custom role named `prisma`, with privileges on the schema `public` only. Two things probably go wrong with Prisma 8, and neither has been checked on a real Supabase database. First, the role has no `CREATE` on the database, so the first command may fail to create the schema `prisma`. Second, Supabase gives roles the search path `"$user", public, extensions`, so once the schema `prisma` exists, a role named `prisma` resolves names without a schema there first: raw SQL or another tool that writes `CREATE TABLE foo` or reads `config` reaches Prisma's schema. A project that connects as `postgres`, Supabase's default, has neither problem. Before 8.0, follow the guide by hand against a Supabase project with Prisma 8, and get the guide changed so a user who follows it needs to change no role. This is on the stream lead's rollout checklist.
 
-## Also owned by this project: where an extension pack's extension is installed
+## Slice 8. Where an extension pack's extension is installed
 
 GA plan stream 6 row 18, given to this project on 2026-11-29 because it touches the same migration and apply-order code. Today an extension pack declares its PostgreSQL extension in the `unbound` namespace and the planner installs it with `CREATE EXTENSION IF NOT EXISTS "<name>"` and no schema (ADR 321), so PostgreSQL puts it in whatever the connection's current schema is. The sketch: the pack keeps declaring its extension in `unbound`, as a requirement checked against the search path; a project that wants to place it also declares it in its own contract, in a named namespace, and then the project's migration installs it `WITH SCHEMA` that namespace while the pack's only checks it is reachable. A pack's migrations run before the application's, so either the pack's migration steps or the apply order has to change, and both are fixed once `8.0.0` ships. Start, once prisma/orm#31242 is ready for review, by checking the sketch against the planner and the apply order, then settle the design with the operator before building.

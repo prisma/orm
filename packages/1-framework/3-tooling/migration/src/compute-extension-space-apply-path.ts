@@ -45,7 +45,8 @@ export type ExtensionSpaceApplyPathOutcome =
       readonly missing: readonly string[];
       readonly structuralPath: readonly { readonly dirName: string; readonly to: string }[];
     }
-  | { readonly kind: 'contractSpaceHeadRefMissing' };
+  | { readonly kind: 'contractSpaceHeadRefMissing' }
+  | { readonly kind: '%future added value' };
 
 /**
  * Inputs to {@link computeExtensionSpaceApplyPath}. The helper is

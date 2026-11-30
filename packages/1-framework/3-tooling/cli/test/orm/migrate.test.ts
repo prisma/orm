@@ -28,6 +28,7 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createMigrateCommand } from '../../src/orm/migrate';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { configOfAppMarker } from '../helpers/database-config';
 import { stdoutErrorMeta } from '../helpers/json-frames';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { reference } from '../utils/plan-origins';
@@ -56,6 +57,7 @@ const clientDouble = {
   connect: mocks.connect,
   bringPrismaSpaceUpToDate: async () => undefined,
   readAllMarkers: mocks.readAllMarkers,
+  readDatabaseConfig: async () => configOfAppMarker(mocks.readAllMarkers()),
   migrate: mocks.migrate,
   renderContractDts: mocks.renderContractDts,
   close: mocks.close,
@@ -703,6 +705,30 @@ describe('migrate', () => {
       expect(existsSync(join(refsDirOf(cwd), 'db.json'))).toBe(false);
     });
 
+    it.each([
+      [['--advance-ref', 'staging'], 'staging'],
+      [[], 'db'],
+      [['--no-advance-ref'], undefined],
+      [['--db', 'postgres://other/db'], undefined],
+    ] as const)(
+      'with %j, tells the client the run advances %s, which the advice after a failure says',
+      async (flags, refToAdvance) => {
+        const cwd = await buildProject();
+
+        await harness(ormConfig(cwd)).run(['db', 'migrate', ...flags, '--json'], { cwd });
+
+        expect(mocks.migrate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
+      },
+    );
+
+    it('tells the client the run advances no ref when the CI variable is set', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd, env: { CI: 'true' } });
+
+      expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('refToAdvance');
+    });
+
     it('advances the named ref when the CI variable is set', async () => {
       const cwd = await buildProject();
 
@@ -958,6 +984,7 @@ describe('migrate', () => {
           runnerFailureFacts(runnerFailure, []),
           onDisk({ directory: join(cwd, 'migrations', 'app', '20261015T1200_initial'), from: C1 }),
           invocation,
+          true,
         ),
       ),
     );
@@ -992,7 +1019,12 @@ describe('migrate', () => {
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.migrate).toHaveBeenCalledWith(
       expect.objectContaining({
-        invocation: { ...invocation, configLacksConnection: false, rerunArgs: [] },
+        invocation: {
+          ...invocation,
+          configLacksConnection: false,
+          rerunArgs: [],
+          refToAdvance: 'db',
+        },
       }),
     );
   });

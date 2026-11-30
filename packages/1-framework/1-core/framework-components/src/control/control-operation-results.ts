@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import type { DatabasePolicies, MarkerDatabasePoliciesComparison } from './database-policies';
+import type { DatabasePolicies, DatabasePoliciesComparison } from './database-policies';
 import type { SchemaDiffIssue } from './schema-diff';
 
 export const VERIFY_CODE_MARKER_MISSING = 'CONTRACT.MARKER_MISSING';
@@ -163,7 +163,7 @@ export interface SpaceDatabasePoliciesConflict {
   readonly reason: 'databasePolicies';
   readonly space: string;
   readonly checked: DatabasePolicies;
-  readonly comparison: Exclude<MarkerDatabasePoliciesComparison, { readonly kind: 'held' }>;
+  readonly comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held' }>;
 }
 
 export type SpaceMarkerConflict = SpaceMarkerHashConflict | SpaceDatabasePoliciesConflict;

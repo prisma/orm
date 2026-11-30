@@ -22,6 +22,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import { renameStatements } from '../../src/control-api/statements/statement-text';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -100,6 +101,7 @@ const driver = {
 const family = {
   familyId: 'sql',
   readAllMarkers: async () => new Map([['app', markerAt(ORIGIN_HASH)]]),
+  readDatabaseConfig: async () => configOfAppMarker(new Map([['app', markerAt(ORIGIN_HASH)]])),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),

@@ -1,5 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { CliStructuredError } from '@internal/errors/control';
+import {
+  DEFAULT_DATABASE_POLICIES,
+  storedDatabasePolicies,
+} from '@internal/framework-components/control';
 import { PrimaryKey } from '@internal/sql-schema-ir/types';
 import { createSqliteBuiltinCodecLookup } from '@internal/target-sqlite/codecs';
 import { describe, expect, it } from 'vitest';
@@ -264,6 +268,93 @@ describe('SqliteControlAdapter.markerLocation', () => {
   it('names its marker table', () => {
     const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
     expect(adapter.markerLocation).toBe('_prisma_marker');
+  });
+});
+
+describe("SqliteControlAdapter's database config", () => {
+  const MARKER_TABLE_SQL = `
+    CREATE TABLE _prisma_marker (
+      space TEXT PRIMARY KEY,
+      core_hash TEXT NOT NULL,
+      profile_hash TEXT NOT NULL,
+      contract_json TEXT,
+      canonical_version INTEGER,
+      updated_at TEXT NOT NULL,
+      app_tag TEXT,
+      meta TEXT NOT NULL DEFAULT '{}',
+      invariants TEXT NOT NULL DEFAULT '[]'
+    )
+  `;
+
+  function markerRow(space: string, meta: string) {
+    return `INSERT INTO _prisma_marker (space, core_hash, profile_hash, updated_at, meta)
+      VALUES ('${space}', 'abc', 'def', '2024-01-01T00:00:00.000Z', '${meta}')`;
+  }
+
+  const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+  it("names the application space's marker as where the policies are recorded", () => {
+    expect(adapter.databaseConfigLocation).toBe("the application space's marker in _prisma_marker");
+  });
+
+  it("reads the policies from the application space's marker", async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+    driver.db.exec(markerRow('app', '{"policies":{"change":["migrate"]}}'));
+    driver.db.exec(markerRow('ext', '{"policies":{"change":["reconcile"]}}'));
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({
+      policies: { change: ['migrate'] },
+    });
+    await driver.close();
+  });
+
+  it('records no policies when there is no application marker', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
+    await driver.close();
+  });
+
+  it("records the policies in the application space's marker, keeping its other meta and its signature", async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+    driver.db.exec(markerRow('app', '{"policies":{"change":["reconcile"]},"note":"kept"}'));
+    const before = await adapter.readMarker(driver, 'app');
+
+    await adapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES);
+
+    const after = await adapter.readMarker(driver, 'app');
+    expect({
+      meta: after?.meta,
+      storageHash: after?.storageHash,
+      updatedAt: after?.updatedAt,
+    }).toEqual({
+      meta: { note: 'kept', policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES) },
+      storageHash: before?.storageHash,
+      updatedAt: before?.updatedAt,
+    });
+    await driver.close();
+  });
+
+  it('refuses to record the policies, writing nothing, when there is no application marker', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+    driver.db.exec(markerRow('ext', '{}'));
+
+    await expect(adapter.recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES)).rejects.toThrow(
+      'this database has none to record them in',
+    );
+    expect(driver.db.prepare('SELECT space FROM _prisma_marker').all()).toEqual([{ space: 'ext' }]);
+    await driver.close();
+  });
+
+  it('records no policies when there is no marker table', async () => {
+    const driver = createMemoryDriver();
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
+    await driver.close();
   });
 });
 

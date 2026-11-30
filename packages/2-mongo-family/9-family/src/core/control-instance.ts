@@ -5,6 +5,7 @@ import type {
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   MarkerHashes,
   MigrationAccessChange,
   MigrationPlanOperation,
@@ -19,7 +20,7 @@ import type {
 } from '@internal/framework-components/control';
 import {
   APP_SPACE_ID,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   type DatabasePolicies,
   sameMarkerHashes,
   VERIFY_CODE_HASH_MISMATCH,
@@ -284,8 +285,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     checked: DatabasePolicies,
   ): Promise<SpaceSignature | undefined> {
-    const comparison = compareMarkerDatabasePolicies(
-      await getControlAdapter().readMarker(driver, APP_SPACE_ID),
+    const comparison = compareDatabasePolicies(
+      await getControlAdapter().readDatabaseConfig(driver),
       checked,
     );
     return comparison.kind === 'held' ? undefined : databasePoliciesConflict(checked, comparison);
@@ -296,6 +297,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
 
     get markerLocation(): string {
       return getControlAdapter().markerLocation;
+    },
+
+    get databaseConfigLocation(): string {
+      return getControlAdapter().databaseConfigLocation;
     },
 
     deserializeContract(contractJson: unknown): Contract {
@@ -417,6 +422,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
 
     async readAllMarkers(options): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
       return getControlAdapter().readAllMarkers(asMongoDriver(options.driver));
+    },
+
+    async readDatabaseConfig(options): Promise<DatabaseConfigRecord> {
+      return getControlAdapter().readDatabaseConfig(asMongoDriver(options.driver));
     },
 
     async readLedger(options): Promise<readonly LedgerEntryRecord[]> {

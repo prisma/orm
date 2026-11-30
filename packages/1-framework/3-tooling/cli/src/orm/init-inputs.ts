@@ -22,6 +22,7 @@ import {
 } from '../commands/init/errors';
 import type { InitContribution } from '../commands/init/init-contribution';
 import {
+  type InitAuthoring,
   rejectSchemaPathNoModeTakes,
   resolveAuthoring,
   resolveTarget,
@@ -81,7 +82,7 @@ export interface InitFlagValues {
 export type InitContractSource =
   | {
       readonly kind: 'starter';
-      readonly authoring: ContractSourceFormat;
+      readonly authoring: InitAuthoring;
       readonly schemaPath: string;
     }
   | {
@@ -112,7 +113,7 @@ export interface ResolvedInitInputs {
   readonly target: TargetPackage;
   readonly contribution: InitContribution;
   /** `psl` on the Prisma 7 path: the schema is PSL, and no starter is written. */
-  readonly authoring: ContractSourceFormat;
+  readonly authoring: InitAuthoring;
   readonly schemaPath: string;
   readonly contractSource: InitContractSource;
   readonly sideBySide: Prisma7SideBySidePlan | null;
@@ -144,7 +145,7 @@ export class InitInstallFailedBeforeWriting extends Error {
   constructor(
     readonly failure: TargetPackageInstallFailed['failure'],
     readonly target: TargetPackage,
-    readonly authoring: ContractSourceFormat | 'prisma7',
+    readonly authoring: InitAuthoring | 'prisma7',
     readonly schemaPath: string,
   ) {
     super(failure.message);
@@ -155,7 +156,7 @@ export class InitInstallFailedBeforeWriting extends Error {
 async function prepareTarget(
   prepareTargetPackage: PrepareTargetPackage,
   target: TargetPackage,
-  report: { readonly authoring: ContractSourceFormat | 'prisma7'; readonly schemaPath: string },
+  report: { readonly authoring: InitAuthoring | 'prisma7'; readonly schemaPath: string },
   installReason: InstallReason,
 ): Promise<PreparedTargetPackage> {
   try {
@@ -237,7 +238,7 @@ async function askTarget(prompt: PromptSurface): Promise<TargetPackage> {
 }
 
 const AUTHORING_CHOICES: readonly {
-  readonly value: ContractSourceFormat;
+  readonly value: InitAuthoring;
   readonly label: string;
 }[] = [
   { value: 'psl', label: 'Prisma Schema Language (.prisma)' },
@@ -248,13 +249,13 @@ const AUTHORING_CHOICES: readonly {
 async function askAuthoring(
   prompt: PromptSurface,
   offered: readonly ContractSourceFormat[],
-): Promise<ContractSourceFormat> {
+): Promise<InitAuthoring> {
   const choices = AUTHORING_CHOICES.filter((choice) => offered.includes(choice.value));
   const [only] = choices;
   if (choices.length === 1 && only !== undefined) {
     return only.value;
   }
-  return prompt.select<ContractSourceFormat>('How do you want to write your schema?', choices);
+  return prompt.select<InitAuthoring>('How do you want to write your schema?', choices);
 }
 
 /**
@@ -262,10 +263,7 @@ async function askAuthoring(
  * does, so an answer the engine accepted still has to agree with the authoring
  * style.
  */
-async function askSchemaPath(
-  prompt: PromptSurface,
-  authoring: ContractSourceFormat,
-): Promise<string> {
+async function askSchemaPath(prompt: PromptSurface, authoring: InitAuthoring): Promise<string> {
   const fallback = defaultSchemaPath(authoring);
   const answer = await prompt.text('Where should the schema file go?', {
     placeholder: fallback,
@@ -719,7 +717,7 @@ async function resolveStarterInputs(ctx: {
   readonly flags: InitFlagValues;
   readonly prompt: PromptSurface;
   readonly target: TargetPackage | undefined;
-  readonly flagAuthoring: ContractSourceFormat | undefined;
+  readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
   readonly warnings: readonly string[];
   /** The facade the Prisma 7 path already installed before it found no source. */
@@ -779,7 +777,7 @@ async function confirmStarterInputs(ctx: {
   readonly flags: InitFlagValues;
   readonly prompt: PromptSurface;
   readonly target: TargetPackage;
-  readonly flagAuthoring: ContractSourceFormat | undefined;
+  readonly flagAuthoring: InitAuthoring | undefined;
   readonly prisma7SchemaPath: string | undefined;
   readonly warnings: readonly string[];
   readonly prepared: PreparedTargetPackage;
@@ -787,7 +785,7 @@ async function confirmStarterInputs(ctx: {
   const { cwd, flags, prompt, flagAuthoring, target, prepared } = ctx;
   const { contribution } = prepared;
 
-  let authoring: ContractSourceFormat;
+  let authoring: InitAuthoring;
   if (flagAuthoring !== undefined) {
     if (!contribution.authoringModes.includes(flagAuthoring)) {
       throw errorInitAuthoringUnsupported({
