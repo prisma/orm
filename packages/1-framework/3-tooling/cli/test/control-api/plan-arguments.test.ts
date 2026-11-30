@@ -102,7 +102,7 @@ function fromOf(
   position: DatabasePosition,
   end: PlanEnd = { kind: 'emitted' },
 ): MigrationPlanArgument {
-  return migrationPlanArguments(planSpaceOf(aggregateSpace), position, end).from;
+  return migrationPlanArguments(planSpaceOf(aggregateSpace), position, end, '{bin} db sign').from;
 }
 
 describe('migrationPlanArguments names a --from migration plan resolves to the intended start', () => {
@@ -174,6 +174,23 @@ describe('migrationPlanArguments names a --from migration plan resolves to the i
     expect(await resolvedStart(aggregateSpace, { kind: 'reference', reference: '@empty' })).toBe(
       null,
     );
+  });
+
+  it('names the db sign it is given in the choice for a database with no marker and no migrations', () => {
+    const aggregateSpace = space([]);
+    expect(
+      migrationPlanArguments(
+        planSpaceOf(aggregateSpace),
+        { kind: 'unmarked' },
+        { kind: 'emitted' },
+        '{bin} db sign --db <url>',
+      ).from,
+    ).toMatchObject({
+      kind: 'ambiguous',
+      reason: expect.stringContaining(
+        'record it with `{bin} db sign --db <url>`, then plan from there',
+      ),
+    });
   });
 
   it('gives a database behind a history with two ends the choice of both', () => {
@@ -405,29 +422,55 @@ describe('migrationPlanForDatabase', () => {
   const at = (storageHash: string) => ({ storageHash, invariants: [] });
 
   it('says migrations on disk lead from the database to the ref', () => {
-    expect(migrationPlanForDatabase(planSpace, at(A), { kind: 'ref', name: 'production' })).toEqual(
-      {
-        from: { kind: 'reference', reference: A },
-        to: { kind: 'reference', reference: 'production' },
-        position: { kind: 'contract', hash: A },
-        migrationsToTarget: { kind: 'on-disk' },
-      },
-    );
+    expect(
+      migrationPlanForDatabase(
+        planSpace,
+        at(A),
+        { kind: 'ref', name: 'production' },
+        '{bin} db sign',
+      ),
+    ).toEqual({
+      from: { kind: 'reference', reference: A },
+      to: { kind: 'reference', reference: 'production' },
+      position: { kind: 'contract', hash: A },
+      migrationsToTarget: { kind: 'on-disk' },
+    });
   });
 
   it('says migrations on disk lead to the emitted contract', () => {
     expect(
-      migrationPlanForDatabase(planSpace, at(A), { kind: 'emitted' }).migrationsToTarget,
+      migrationPlanForDatabase(planSpace, at(A), { kind: 'emitted' }, '{bin} db sign')
+        .migrationsToTarget,
     ).toEqual({ kind: 'on-disk' });
   });
 
   it('names the invariants the ref requires that no migration on disk provides', () => {
     expect(
       [
-        migrationPlanForDatabase(planSpace, at(C), { kind: 'ref', name: 'production' }),
-        migrationPlanForDatabase(planSpace, at(A), { kind: 'ref', name: 'seeded' }),
-        migrationPlanForDatabase(planSpace, at(B), { kind: 'ref', name: 'seeded' }),
-        migrationPlanForDatabase(planSpace, at(B), { kind: 'ref', name: 'production' }),
+        migrationPlanForDatabase(
+          planSpace,
+          at(C),
+          { kind: 'ref', name: 'production' },
+          '{bin} db sign',
+        ),
+        migrationPlanForDatabase(
+          planSpace,
+          at(A),
+          { kind: 'ref', name: 'seeded' },
+          '{bin} db sign',
+        ),
+        migrationPlanForDatabase(
+          planSpace,
+          at(B),
+          { kind: 'ref', name: 'seeded' },
+          '{bin} db sign',
+        ),
+        migrationPlanForDatabase(
+          planSpace,
+          at(B),
+          { kind: 'ref', name: 'production' },
+          '{bin} db sign',
+        ),
       ].map(({ migrationsToTarget }) => migrationsToTarget),
     ).toEqual([
       { kind: 'plan-needed', missingInvariants: [] },
@@ -443,21 +486,27 @@ describe('migrationPlanForDatabase', () => {
 
   it('says nothing of migrations when the contract the end names is not known', () => {
     expect(
-      migrationPlanForDatabase(planSpace, at(A), { kind: 'ref', name: 'unknown' }),
+      migrationPlanForDatabase(planSpace, at(A), { kind: 'ref', name: 'unknown' }, '{bin} db sign'),
     ).not.toHaveProperty('migrationsToTarget');
   });
 
   it('reads only refs the ref map defines, not a name Object.prototype holds', () => {
     const constructorRef = { hash: B, invariants: [] };
     expect([
-      migrationPlanForDatabase({ graph, refs: {}, emittedHash: B }, at(A), {
-        kind: 'ref',
-        name: 'constructor',
-      }),
+      migrationPlanForDatabase(
+        { graph, refs: {}, emittedHash: B },
+        at(A),
+        {
+          kind: 'ref',
+          name: 'constructor',
+        },
+        '{bin} db sign',
+      ),
       migrationPlanForDatabase(
         { graph, refs: { constructor: constructorRef }, emittedHash: B },
         at(A),
         { kind: 'ref', name: 'constructor' },
+        '{bin} db sign',
       ).migrationsToTarget,
     ]).toEqual([
       {
@@ -473,21 +522,31 @@ describe('migrationPlanForDatabase', () => {
     expect(
       [at(A), at(B), null, at(E)].map(
         (marker) =>
-          migrationPlanForDatabase({ graph, refs, emittedHash: C }, marker, { kind: 'emitted' })
-            .startsAfterUnapplied,
+          migrationPlanForDatabase(
+            { graph, refs, emittedHash: C },
+            marker,
+            { kind: 'emitted' },
+            '{bin} db sign',
+          ).startsAfterUnapplied,
       ),
     ).toEqual([true, undefined, true, true]);
     expect(
-      migrationPlanForDatabase({ graph, refs, emittedHash: C }, at(A), {
-        kind: 'ref',
-        name: 'production',
-      }),
+      migrationPlanForDatabase(
+        { graph, refs, emittedHash: C },
+        at(A),
+        {
+          kind: 'ref',
+          name: 'production',
+        },
+        '{bin} db sign',
+      ),
     ).not.toHaveProperty('startsAfterUnapplied');
     expect(
       migrationPlanForDatabase(
         { graph: buildGraph([]), refs: { production: ref(A) }, emittedHash: C },
         at(A),
         { kind: 'emitted' },
+        '{bin} db sign',
       ),
     ).toEqual({
       from: { kind: 'reference', reference: 'production' },

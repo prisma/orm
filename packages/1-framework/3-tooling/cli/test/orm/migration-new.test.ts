@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
 import { harness } from './fixtures/migration-plan-project';
 import {
   createOfflineProject,
@@ -9,6 +11,7 @@ import {
   type OfflineProject,
   offlineConfig,
   removeOfflineProjects,
+  renderContractDtsMock,
   resetRenderContractDtsMock,
   seedDbRef,
   seedMigrationPackage,
@@ -194,6 +197,38 @@ describe('migration new', () => {
     });
     expect(await scaffoldedDirs(project)).toEqual(['20260101T0000_initial']);
   });
+
+  it.each([
+    { config: 'has no connection', overrides: {}, update: '{bin} db update --db <url>' },
+    {
+      config: 'has a connection',
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+      update: '{bin} db update',
+    },
+  ])(
+    'advises $update to advance the db ref when the config $config',
+    async ({ overrides, update }) => {
+      const project = await createOfflineProject({ storageHash: HASH_TO });
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: '20260101T0000_initial',
+        from: null,
+        to: HASH_FROM,
+      });
+
+      const result = await executeMigrationNewCommand({
+        config: {
+          ...offlineConfig({ project }),
+          baseDir: project.dir,
+          ...overrides,
+        } as unknown as PrismaConfig,
+        cwd: project.dir,
+        client: { renderContractDts: renderContractDtsMock },
+      });
+
+      expect(result.ok ? undefined : result.failure.fix).toContain(`advance it via \`${update}\`.`);
+    },
+  );
 
   it('scaffolds from the db ref on a forked graph', async () => {
     const project = await forkedProject();

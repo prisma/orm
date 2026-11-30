@@ -595,6 +595,7 @@ export const migrationStatusCommand = defineOrmCommand({
                   origin.kind === 'offline' ? origin.hash : origin.marker?.storageHash,
                 ),
             statusPlanEnd(activeRefName, targetHash),
+            cliCommand(invocation, 'db sign'),
           ),
           ['--name', '<name>'],
         );

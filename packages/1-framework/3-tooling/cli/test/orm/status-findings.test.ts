@@ -10,7 +10,7 @@ const noConnection: CliInvocation = {
   cwd: '/work',
   configPath: undefined,
   dbGiven: false,
-  configNamesConnection: false,
+  configLacksConnection: true,
 };
 
 describe('migration status findings', () => {

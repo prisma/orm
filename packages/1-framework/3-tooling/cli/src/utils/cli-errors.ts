@@ -964,22 +964,32 @@ export function errorStatementAnswersNoQuestion(
 const WITHOUT_STATEMENTS_DROPS =
   'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.';
 
-/** How to store the snapshot of the contract the database is at, so statements can resolve. */
-export const STORE_ORIGIN_SNAPSHOT_STEPS = [
-  '1. Put the contract source back to the version the database is at, and run `{bin} contract emit`.',
-  '2. Run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; if `--db` names any other database, such as staging or production, give another ref name here and in step 3), with the same `--db` as this command if it has one, and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
-  '3. Put the new contract source back, run `{bin} contract emit`, and run this command again with `--advance-ref db`, or with the ref name you gave in step 2.',
-];
+/**
+ * How to store the snapshot of the contract the database is at, so statements can resolve; the
+ * commands repeat the `--config` and `--db` of `invocation`.
+ */
+export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined): readonly string[] {
+  const emit = cliCommand(invocation, 'contract emit');
+  const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
+  return [
+    `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
+    `2. Run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), with the same \`--db\` as this command if it has one, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
+  ];
+}
 
 /**
  * Statements were given, but there is no origin contract to resolve their old
  * names against.
  */
-export function errorStatementOriginUnknown(origin: {
-  readonly hash: string | null;
-  readonly snapshotDirectory: string;
-  readonly unreadable: string | undefined;
-}): ActionableCliError {
+export function errorStatementOriginUnknown(
+  origin: {
+    readonly hash: string | null;
+    readonly snapshotDirectory: string;
+    readonly unreadable: string | undefined;
+  },
+  invocation: CliInvocation | undefined,
+): ActionableCliError {
   if (origin.hash === null) {
     return new ActionableCliError(
       'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
@@ -1009,7 +1019,7 @@ export function errorStatementOriginUnknown(origin: {
         why: `The contract snapshot for hash "${origin.hash}" in ${origin.snapshotDirectory} could not be read: ${origin.unreadable}`,
         fix: [
           'Restore migrations/snapshots/ from version control. If no good copy exists, store the snapshot again:',
-          ...STORE_ORIGIN_SNAPSHOT_STEPS,
+          ...storeOriginSnapshotSteps(invocation),
         ].join('\n'),
         nextActions: [
           chooseAction('Restore migrations/snapshots/ from version control'),
@@ -1026,18 +1036,18 @@ export function errorStatementOriginUnknown(origin: {
       why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. \`db update\` stores the snapshot of the contract it applies only when it advances a ref: the \`db\` ref by default, or with \`--db <url>\` only the ref named by \`--advance-ref <name>\`. Most likely the run that brought the database to this contract advanced no ref.`,
       fix: [
         'Store the snapshot of the contract the database is at, then run the rename:',
-        ...STORE_ORIGIN_SNAPSHOT_STEPS,
+        ...storeOriginSnapshotSteps(invocation),
         'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
       ].join('\n'),
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
           'Check that it plans no operations (with the same --db as this command, if any). db is the ref for your development database: for any other database, give another ref name in this and the next steps',
-          '{bin} db update --advance-ref db --dry-run',
+          cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database',
-          '{bin} db update --advance-ref db',
+          cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
         ),
         chooseAction(
           'Put the new contract source back, emit it, and run this command again with --advance-ref db, or the ref name you used above',

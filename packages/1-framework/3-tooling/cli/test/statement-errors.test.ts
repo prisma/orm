@@ -17,22 +17,50 @@ function adviceOf(error: ReturnType<typeof errorStatementOriginUnknown>): readon
 }
 
 describe('errorStatementOriginUnknown', () => {
+  it('names the database in the db update commands that store the snapshot, when the run was given --db', () => {
+    const error = errorStatementOriginUnknown(
+      { hash: HASH, snapshotDirectory: DIR, unreadable: undefined },
+      { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: true },
+    );
+    expect({
+      commands: error.nextActions.flatMap((action) =>
+        action.kind === 'run-command' ? [action.command] : [],
+      ),
+      step: error.fix?.split('\n')[2]?.split(' (')[0],
+    }).toEqual({
+      commands: [
+        '{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>',
+        '{bin} db update --advance-ref db --config app/prisma.config.ts --db <url>',
+      ],
+      step: '2. Run `{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>`',
+    });
+  });
+
   const variants = {
-    'no marker': errorStatementOriginUnknown({
-      hash: null,
-      snapshotDirectory: DIR,
-      unreadable: undefined,
-    }),
-    'unreadable snapshot': errorStatementOriginUnknown({
-      hash: HASH,
-      snapshotDirectory: DIR,
-      unreadable: 'Failed to parse',
-    }),
-    'missing snapshot': errorStatementOriginUnknown({
-      hash: HASH,
-      snapshotDirectory: DIR,
-      unreadable: undefined,
-    }),
+    'no marker': errorStatementOriginUnknown(
+      {
+        hash: null,
+        snapshotDirectory: DIR,
+        unreadable: undefined,
+      },
+      undefined,
+    ),
+    'unreadable snapshot': errorStatementOriginUnknown(
+      {
+        hash: HASH,
+        snapshotDirectory: DIR,
+        unreadable: 'Failed to parse',
+      },
+      undefined,
+    ),
+    'missing snapshot': errorStatementOriginUnknown(
+      {
+        hash: HASH,
+        snapshotDirectory: DIR,
+        unreadable: undefined,
+      },
+      undefined,
+    ),
   };
 
   it.each(Object.entries(variants))(
@@ -149,6 +177,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         { graph: buildGraph([entry(EMPTY_CONTRACT_HASH, A, 'm1')]), refs: {}, emittedHash: A },
         null,
         { kind: 'emitted' },
+        '{bin} db sign',
       ),
     ).toEnvelope();
 
@@ -179,6 +208,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         { graph: buildGraph([entry(A, B, 'm1')]), refs: {}, emittedHash: 'c'.repeat(64) },
         { storageHash: A, invariants: [] },
         { kind: 'emitted' },
+        '{bin} db sign',
       ),
     ).toEnvelope();
     const reason = `Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it. Apply them first with \`{bin} db migrate --to ${B}\`, which names the migration.ts to change if one of them fails, then run the command again`;

@@ -253,7 +253,7 @@ describe('schemaDriftNextActions', () => {
           cwd: '/work',
           configPath: undefined,
           dbGiven: false,
-          configNamesConnection: false,
+          configLacksConnection: true,
         },
         verb: 'verify',
         contractRef: 'production',

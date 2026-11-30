@@ -141,6 +141,21 @@ describe('migration status', () => {
     });
   });
 
+  it('names the database in the db sign that adopts a database with no marker, when given --db', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+
+    const run = await harness(driverConfig(project, fakeDatabase())).run(
+      ['migration', 'status', '--db', 'postgres://other/db'],
+      { cwd: project.dir, isTty: { stdout: true } },
+    );
+
+    expect(run.presented?.data).toMatchObject({
+      summary: expect.stringContaining(
+        'record it with `{bin} db sign --db <url>`, then plan from there',
+      ),
+    });
+  });
+
   it('warns when the app space has no migrations and the marker is another contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     const db = fakeDatabase({ markers: markersAt(HASH_UNKNOWN) });

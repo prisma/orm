@@ -701,6 +701,7 @@ async function executeMigrationPlanCommandInner(
   if (options.to !== undefined) {
     const toResolution = await resolveToForPlan(options.to, {
       space: resolutionSpace,
+      invocation: invocationOf(options),
     });
     if (!toResolution.ok) {
       return notOk(toResolution.failure);

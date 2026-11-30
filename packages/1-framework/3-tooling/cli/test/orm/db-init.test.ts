@@ -687,7 +687,7 @@ describe('db init', () => {
           cwd: projectDir,
           configPath: undefined,
           dbGiven: false,
-          configNamesConnection: true,
+          configLacksConnection: false,
         },
       }),
     );

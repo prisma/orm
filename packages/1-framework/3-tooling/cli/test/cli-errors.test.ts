@@ -497,7 +497,7 @@ describe('errorSnapshotMissing', () => {
     cwd: '/work',
     configPath: undefined,
     dbGiven: false,
-    configNamesConnection: false,
+    configLacksConnection: true,
   };
 
   it('names the database in the db update that advances the ref when the config names no connection', () => {

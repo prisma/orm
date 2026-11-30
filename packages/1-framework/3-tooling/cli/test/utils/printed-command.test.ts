@@ -56,7 +56,7 @@ describe('cliCommand', () => {
         cwd: '/work',
         configPath: undefined,
         dbGiven: false,
-        configNamesConnection: false,
+        configLacksConnection: true,
       },
       printed: '{bin} db migrate --db <url>',
     },
@@ -66,7 +66,7 @@ describe('cliCommand', () => {
         cwd: '/work',
         configPath: undefined,
         dbGiven: false,
-        configNamesConnection: true,
+        configLacksConnection: false,
       },
       printed: '{bin} db migrate',
     },
@@ -82,7 +82,7 @@ describe('cliCommand', () => {
   it('prints no --db on a command that does not connect, even when the config names no connection', () => {
     expect(
       cliCommand(
-        { cwd: '/work', configPath: undefined, dbGiven: false, configNamesConnection: false },
+        { cwd: '/work', configPath: undefined, dbGiven: false, configLacksConnection: true },
         'migration plan',
       ),
     ).toBe('{bin} migration plan');
@@ -93,6 +93,7 @@ describe('cliInvocation', () => {
   it.each([
     { db: undefined, connection: undefined, printed: '{bin} db migrate --db <url>' },
     { db: undefined, connection: 'postgres://configured', printed: '{bin} db migrate' },
+    { db: undefined, connection: '', printed: '{bin} db migrate --db <url>' },
     {
       db: 'postgres://given',
       connection: 'postgres://configured',
@@ -219,7 +220,12 @@ describe('printedWayToTarget', () => {
   const graph = buildGraph([entry(EMPTY_CONTRACT_HASH, A, 'm1'), entry(A, B, 'm2')]);
   const at = (storageHash: string): ContractMarkerRecordLike => ({ storageHash, invariants: [] });
   const toEmitted = (emittedHash: string, marker: ContractMarkerRecordLike | null) =>
-    migrationPlanForDatabase({ graph, refs: {}, emittedHash }, marker, { kind: 'emitted' });
+    migrationPlanForDatabase(
+      { graph, refs: {}, emittedHash },
+      marker,
+      { kind: 'emitted' },
+      '{bin} db sign',
+    );
   const ON_DISK =
     'Migrations on disk already lead from the database to the emitted contract, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them';
   const NO_MARKER =
@@ -275,9 +281,14 @@ describe('printedWayToTarget', () => {
     const wayFrom = (entries: Parameters<typeof buildGraph>[0]) =>
       printedWayToTarget(
         PROJECT,
-        migrationPlanForDatabase({ graph: buildGraph(entries), refs: {}, emittedHash: E }, at(A), {
-          kind: 'emitted',
-        }),
+        migrationPlanForDatabase(
+          { graph: buildGraph(entries), refs: {}, emittedHash: E },
+          at(A),
+          {
+            kind: 'emitted',
+          },
+          '{bin} db sign',
+        ),
         ['--convert', 'User.age'],
       );
     const teardown = entry(A, EMPTY_CONTRACT_HASH, 'teardown');
@@ -329,9 +340,14 @@ describe('printedWayToTarget', () => {
 
   it('starts a plan at @empty, with no note and no step before it, when no migration starts at the empty contract', () => {
     const adopted = buildGraph([entry(A, B, 'm1')]);
-    const plan = migrationPlanForDatabase({ graph: adopted, refs: {}, emittedHash: C }, null, {
-      kind: 'emitted',
-    });
+    const plan = migrationPlanForDatabase(
+      { graph: adopted, refs: {}, emittedHash: C },
+      null,
+      {
+        kind: 'emitted',
+      },
+      '{bin} db sign',
+    );
     expect(plan).not.toHaveProperty('startsAfterUnapplied');
     expect([
       printedWayToTarget(PROJECT, plan, ['--convert', 'User.age']),
@@ -352,9 +368,14 @@ describe('printedWayToTarget', () => {
       entry(A, EMPTY_CONTRACT_HASH, 'm2'),
     ]);
     const plans = [null, at(EMPTY_CONTRACT_HASH)].map((marker) =>
-      migrationPlanForDatabase({ graph: rolledBack, refs: {}, emittedHash: C }, marker, {
-        kind: 'emitted',
-      }),
+      migrationPlanForDatabase(
+        { graph: rolledBack, refs: {}, emittedHash: C },
+        marker,
+        {
+          kind: 'emitted',
+        },
+        '{bin} db sign',
+      ),
     );
     expect(plans.map(({ from, startsAfterUnapplied }) => ({ from, startsAfterUnapplied }))).toEqual(
       [
@@ -381,9 +402,14 @@ describe('printedWayToTarget', () => {
   it('names no db migrate to the empty contract when the history from the database ends with a teardown', () => {
     const X = 'd'.repeat(64);
     const tornDown = buildGraph([entry(X, A, 'm1'), entry(A, EMPTY_CONTRACT_HASH, 'm2')]);
-    const plan = migrationPlanForDatabase({ graph: tornDown, refs: {}, emittedHash: C }, at(A), {
-      kind: 'emitted',
-    });
+    const plan = migrationPlanForDatabase(
+      { graph: tornDown, refs: {}, emittedHash: C },
+      at(A),
+      {
+        kind: 'emitted',
+      },
+      '{bin} db sign',
+    );
     expect(printedWayToTarget(PROJECT, plan, ['--convert', 'User.age'])).toEqual({
       kind: 'none',
       reason:

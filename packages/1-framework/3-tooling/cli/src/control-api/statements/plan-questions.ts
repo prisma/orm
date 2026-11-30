@@ -23,7 +23,7 @@ import {
   errorConsentUnused,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
-  STORE_ORIGIN_SNAPSHOT_STEPS,
+  storeOriginSnapshotSteps,
   type UnusedConsent,
 } from '../../utils/cli-errors';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
@@ -395,12 +395,15 @@ function lossText(
  * How to keep the data of a storage subject that was renamed, when the origin contract is unknown:
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
- * engine does not put the CLI's name in a question's text, so the steps name `prisma`.
+ * engine does not put the CLI's name in a question's text, so the steps name `prisma`. The commands
+ * repeat the `--config` and `--db` of `invocation`.
  */
-export const ORIGIN_SNAPSHOT_RECOVERY = [
-  'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
-  ...STORE_ORIGIN_SNAPSHOT_STEPS.map((step) => step.replaceAll('{bin}', 'prisma')),
-].join('\n');
+export function originSnapshotRecovery(invocation: CliInvocation | undefined): string {
+  return [
+    'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+  ].join('\n');
+}
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
   if (statement.kind !== 'rename' || statement.entity === 'namespace' || subject.kind === 'storage')
@@ -1113,13 +1116,14 @@ function acceptingNamespaceAnswers(
 function withRecoveryOnFirstStorageQuestion(
   asked: readonly { readonly loss: PlannedDataLoss; readonly question: PlanQuestion }[],
   recoveryApplies: boolean,
+  invocation: CliInvocation | undefined,
 ): readonly PlanQuestion[] {
   const first = recoveryApplies
     ? asked.findIndex(({ loss }) => loss.subject.kind === 'storage')
     : -1;
   return asked.map(({ question }, index) =>
     index === first
-      ? { ...question, question: `${question.question}\n${ORIGIN_SNAPSHOT_RECOVERY}` }
+      ? { ...question, question: `${question.question}\n${originSnapshotRecovery(invocation)}` }
       : question,
   );
 }
@@ -1263,6 +1267,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
             ),
           })),
           !input.originKnown,
+          input.migrationPlan?.invocation,
         ),
         plan.namespaces?.added ?? [],
       ),

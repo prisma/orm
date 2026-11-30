@@ -3,7 +3,7 @@ import { ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import {
   askPlanQuestions,
-  ORIGIN_SNAPSHOT_RECOVERY,
+  originSnapshotRecovery,
   type PlannedDataLoss,
   type PlannedQuestions,
   type PlannedSubject,
@@ -128,20 +128,32 @@ describe('questions about storage when the origin contract is unknown', () => {
     });
 
     expect(asked).toEqual([
-      `Drop table Legacy would lose the data in "Legacy", named by its storage name because the origin contract is unknown; --delete loses that data.\n${ORIGIN_SNAPSHOT_RECOVERY}`,
+      `Drop table Legacy would lose the data in "Legacy", named by its storage name because the origin contract is unknown; --delete loses that data.\n${originSnapshotRecovery(undefined)}`,
       'Drop table Profile would lose the data in "Profile", named by its storage name because the origin contract is unknown; --delete loses that data.',
     ]);
-    expect(ORIGIN_SNAPSHOT_RECOVERY.split('\n').map((line) => line.slice(0, 2))).toEqual([
-      'If',
-      '1.',
-      '2.',
-      '3.',
-    ]);
-    expect(ORIGIN_SNAPSHOT_RECOVERY).toContain('--dry-run');
-    expect(ORIGIN_SNAPSHOT_RECOVERY).toContain('`prisma db update --advance-ref db --dry-run`');
-    expect(ORIGIN_SNAPSHOT_RECOVERY).toContain(
+    expect(
+      originSnapshotRecovery(undefined)
+        .split('\n')
+        .map((line) => line.slice(0, 2)),
+    ).toEqual(['If', '1.', '2.', '3.']);
+    expect(originSnapshotRecovery(undefined)).toContain('--dry-run');
+    expect(originSnapshotRecovery(undefined)).toContain(
+      '`prisma db update --advance-ref db --dry-run`',
+    );
+    expect(originSnapshotRecovery(undefined)).toContain(
       'with the same `--db` as this command if it has one',
     );
+  });
+
+  it('names the database in the recovery commands when the config has no connection', () => {
+    expect(
+      originSnapshotRecovery({
+        cwd: '/work',
+        configPath: undefined,
+        dbGiven: false,
+        configLacksConnection: true,
+      }),
+    ).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
   });
 });
 

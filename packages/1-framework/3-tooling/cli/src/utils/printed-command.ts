@@ -14,14 +14,14 @@ import { chooseAction, runCommandAction } from './next-actions';
 
 /**
  * Where the user ran the CLI from, the `--config` they gave it, as they typed it, whether they
- * gave it `--db`, and whether the config names a connection.
+ * gave it `--db`, and whether the config's `db.connection` has no value.
  */
 export interface CliInvocation {
   readonly cwd: string;
   readonly configPath: string | undefined;
   readonly dbGiven: boolean;
-  /** Whether the config names a connection (`db.connection`); absent means it does. */
-  readonly configNamesConnection?: boolean;
+  /** The config's `db.connection` has no value when the command runs. */
+  readonly configLacksConnection?: boolean;
   /** The flags other than statements that a re-run of the same command repeats: those the user gave. */
   readonly rerunArgs?: readonly string[];
   /** The run's statements, as flags, which another command that plans the same change repeats. */
@@ -43,16 +43,25 @@ export function cliInvocation(
     cwd: ctx.cwd,
     configPath: ctx.configPath,
     dbGiven: db !== undefined,
-    configNamesConnection: ctx.config.db?.connection !== undefined,
+    configLacksConnection: lacksConnection(ctx.config),
   };
 }
 
+/** Whether `config`'s `db.connection` has no value: it is unset or an empty string. */
+export function lacksConnection(config: {
+  readonly db?: { readonly connection?: unknown };
+}): boolean {
+  const connection = config.db?.connection;
+  return connection === undefined || connection === '';
+}
+
 /**
- * Whether advice names the database with `--db`: when the run was given one, or when the config
- * names no connection, so a command that connects cannot run without it.
+ * Whether advice names the database with `--db`: when the run was given one, so it acts on the same
+ * database, or when the config's `db.connection` has no value, so a command that connects cannot
+ * run without it.
  */
 export function advisesDbFlag(invocation: CliInvocation | undefined): boolean {
-  return invocation?.dbGiven === true || invocation?.configNamesConnection === false;
+  return invocation?.dbGiven === true || invocation?.configLacksConnection === true;
 }
 
 /** The flags of `db migrate` or `db update` that a re-run repeats, as the user gave them. */
@@ -112,7 +121,10 @@ export function dbUpdateRerun(
   return cliCommand(invocation, 'db update', [...(invocation.rerunArgs ?? []), ...statements]);
 }
 
-/** The commands that connect to a database: those whose flags include `dbFlag`, which a test checks. */
+/**
+ * The commands that take `--db` (those whose flags include `dbFlag`, which a test checks): the
+ * commands an advised run needs a database for.
+ */
 const COMMANDS_TAKING_DB: ReadonlySet<string> = new Set([
   'contract infer',
   'db init',
@@ -132,7 +144,7 @@ function configWords(configPath: string | undefined): readonly string[] {
 /**
  * A CLI command as advice prints it: `{bin}`, the command and its arguments, the `--config` the CLI
  * was given, and, for a command that connects to a database, `--db <url>` when the CLI was given
- * `--db` or the config names no connection, so it runs as printed from the directory the CLI ran
+ * `--db` or the config's `db.connection` has no value, so it runs as printed from the directory the CLI ran
  * in, against the same database. The URL stays a placeholder because it can hold credentials.
  */
 export function cliCommand(
