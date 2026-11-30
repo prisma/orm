@@ -11,13 +11,17 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 
 | Done condition (slice spec) | State |
 |---|---|
-| Callback form runs on Postgres, SQLite, MySQL and MariaDB with one `UPDATE` | met (dispatch 3): `update-callback.test.ts`, `unique-key-writes-sqlite.test.ts`, `orm-writes.ts`; F6 resolved in `2ba700f5ea09a` |
-| Negative type test for each rejection | met for the eight listed rejections and the spec's edge cases (F5 resolved in `5ce1fe2d7ad96`) |
-| Object-form value with `buildAst` is bound as a parameter | met (`update-all-callback.test.ts`, "binds a value that has a buildAst method as a parameter"); reviewer probe confirmed for every write entry point |
+Final state, after the rebase onto `origin/main` (head `03b8958aca88c`):
+
+| Done condition (slice spec) | State |
+|---|---|
+| Callback form runs on Postgres, SQLite, MySQL and MariaDB with one `UPDATE` | met: `update-callback.test.ts`, `unique-key-writes-sqlite.test.ts`, `orm-writes.ts`. Unchanged by the rebase; gates green on the rebased branch (implementer). |
+| Negative type test for each rejection | met: the eight listed rejections, the spec's edge cases, and now a field comparison as a value (`f7b3de7d52832`) |
+| Object-form value with `buildAst` is bound as a parameter | met (`update-all-callback.test.ts`, "binds a value that has a buildAst method as a parameter"); reviewer probe confirmed it for every write entry point |
 | Assignments sent in the returned order | met (`update-all-callback.test.ts`, "sets the values in the order the callback returned them …") |
-| No existing type test changes | met: across the slice the three `test-d.ts`/unit test files are new, and the two existing test files changed (`orm-writes.ts`, `unique-key-writes-sqlite.test.ts`) only gain lines (0 removed lines) |
-| "API changes" text and upgrade instructions | met in the branch: both upgrade-instruction fragments (dispatch 1); the proposed "API changes" text names the four labels CI computes, each with a reason (checked with CI's `checkDescription`). It goes into the pull request description when the PR opens. |
-| At most 1,000 changed hand-written lines | met: 924 at `683ec6a7e6d14` (`projects/` and `api.txt` excluded) |
+| No existing type test changes | met: the slice's three test files in the ORM package are new, and the two existing test files it changes (`orm-writes.ts`, `unique-key-writes-sqlite.test.ts`) only gain lines |
+| "API changes" text and upgrade instructions | met in the branch: both upgrade-instruction fragments are still pending (no release on `main`, which is still `8.0.0-rc.25`). The proposed "API changes" text names the four labels CI computes; it goes into the pull request description when the PR opens. |
+| At most 1,000 changed hand-written lines | met: 945 (`git diff --shortstat origin/main HEAD -- . ':!projects' ':!**/api.txt'`: 927 insertions, 18 deletions) |
 
 ## Findings log
 
@@ -108,6 +112,56 @@ Maintained by the reviewer. The orchestrator writes only "Subagent IDs" and "Orc
 - **Change:** say what is and is not checked, without claiming the result is one value. For example: "an `fns.raw` for a list field is typed by the element codec, such as `.returns('pg/text@1')` for a `String[]` field. The types do not check that the SQL returns a list: Postgres, the only target with list fields, accepts `ARRAY[…]` and refuses a single value." Put the same correction in the slice spec's edge-case row if it carries the "one value" wording.
 
 ## Round notes
+
+### After the rebase
+
+The branch is now 27 commits on `origin/main`: 22 rebased and 5 new. I reviewed the rebase and the five new commits (`d596b55f0e1c3`, `caec037fa2c55`, `f7b3de7d52832`, `2ada0894a424a`, `03b8958aca88c`). I trusted the implementer's gate runs and did not repeat the fact checker's work.
+
+**1. The rebase.**
+- `git range-diff 98075ccaf94ba..backup/update-all-callback-pre-rebase origin/main..HEAD` marks all 22 rebased commits `=`, so their patches are identical (`wip/rebase-range-diff.txt`). The five new commits are the only additions.
+- The slice's own changes are identical before and after. For `sql-orm-client/src`, `sql-orm-client/test`, `test/integration`, `mysql/3-live-tests` and `upgrade-instructions`, I compared the changed lines of `git diff 98075ccaf94ba backup/…` with those of `git diff origin/main 4cd6393d59f67`. The checksums match for each path.
+- `main` did not touch the slice's code paths:
+  - In `collection.ts` it changed `distinctOn`, the lock methods and their docs (capabilities now read from `requiredCapabilities`). `updateAll`, `updateAndCount`, `#updateData` and `#callbackTools` read as before (`collection.ts:2482-2591`).
+  - In `mutation-statements.ts` it changed only `InternalError` to `InvariantError` in `normalizeInsertRows`. `updateAst` still replaces a marked value's parameter (`mutation-statements.ts:334-347`).
+  - In `statement-graph/update.ts` only the text of the `ORM.CAPABILITY_MISSING` error changed, now built by `capabilityUnavailableMessage` with `db.returning`. The check is the same: a read-back key column whose value is not a `param-ref`.
+  - `types.ts` and `update-expression.ts` have no difference from the pre-rebase branch.
+- No release happened on `main`: the root version is still `8.0.0-rc.25` and `upgrade-instructions/releases/` did not change. The fragment `orm-fns-comparison-field-input-type` is still under `pending/`.
+
+**2. The tests without `RETURNING` after #31263.**
+- `hasContractCapability` now reads `contract.requiredCapabilities.db.<name>` (`collection-contract.ts:1034`). `rulesFor` and `Update.checkIfCanRun` both use it.
+- The unit test "refuses to set a key column by an expression on a database without RETURNING" builds its contract with `withoutCapabilityKeys(baseContract, ['returning'])`. `main` rewrote that helper to delete the key from every group of `requiredCapabilities`. So the contract no longer requires `db.returning`, the update takes the read-back path, and the test still asserts `ORM.CAPABILITY_MISSING`. If the check were removed, the call would resolve and the test would fail.
+- The tests with `RETURNING` use `withReturningCapability`, which now sets `requiredCapabilities.db.returning`. They assert `RETURNING` in the exact SQL, so a contract that lost the capability would fail them.
+- The integration and MySQL tests assert their full statement lists:
+  - `UPDATE … RETURNING` on Postgres and SQLite;
+  - key `SELECT`, `UPDATE`, read-back `SELECT` on MySQL and MariaDB.
+  With the gates green, each still runs the path its name says.
+
+**3. The new type test (`f7b3de7d52832`).** "refuses a field comparison as a value": `@ts-expect-error` on `matching.updateAll((p) => ({ views: p.views.gt(100) }))`.
+- On `TestContract`, whose codec types resolve, `p.views.gt(100)` returns `AnyExpression`. That matches neither the plain-value branch (`number`) nor the expression branch of `ScalarUpdateValues`. My probe in investigation A got the same type error on this contract (`wip/a-probe-types-1.txt`).
+- If a comparison became an accepted value, the directive would be unused and the test would fail.
+- It does not use the `collection-methods` fixture, whose `any` types would make it vacuous.
+
+**4. Rules for the skill passage and the README sentences.**
+- **Skill passage** (`skills/prisma-8/references/queries-postgres.md`, 12 lines). It follows `skills/DEVELOPING.md`:
+  - it names no `@internal/*` package;
+  - it uses `db.orm.public.Post` as the rest of the file does;
+  - it states the default and the limits, and points at the source of truth;
+  - it links the README section by a GitHub URL, as the same file links the example queries, because an application agent cannot open a repository path. The anchor `#updating-with-expressions` exists. The URL resolves once this merges to `main`.
+
+  It also meets the lockstep rule ("skill updates ship in the same PR"). The file is 738 lines against the ~200–350 budget. It was 726 before; the excess predates the slice, and splitting it is not this PR's work.
+- **`d596b55f0e1c3`.** "When the contract does not require `db.returning`, as on MySQL and MariaDB, …" matches `hasContractCapability` after #31263, and the error text now names `db.returning`.
+- **`03b8958aca88c`.** It changes two sentences of "Writes without `RETURNING`" from "reports `returning`" to "requires `db.returning`". I accept that scope here:
+  - it corrects wording that #31263 left stale, in a file this PR already changes;
+  - it makes that section agree with the sentence `d596b55f0e1c3` wrote;
+  - the code it describes is the code the slice's tests run.
+
+  No hard wraps, and the links are unchanged.
+
+**5. Line budget.** `git diff --shortstat origin/main HEAD -- . ':!projects' ':!**/api.txt'` gives 15 files, 927 insertions and 18 deletions: 945 of at most 1,000.
+
+**For the coordinator.** The working tree has an untracked folder, `packages/9-public/@prisma/orm-extension-paradedb/`, holding only build output (`dist`, `dist-api`, `src-gen`, `node_modules`, `.turbo`). `main` deleted that package (#31254, `9f8dd7b7b6a23`), so this is a leftover from builds before the rebase. It is not part of the branch. Remove it before any `git add` of a directory so it cannot be committed.
+
+**Not verified:** CI's `API compatibility` job, and the claims of the skill passage, which the fact checker is reviewing. The operator's decision on a run-time refusal of a syntax-tree node is still open.
 
 ### Dispatch 4, round 2
 
