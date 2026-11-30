@@ -1906,7 +1906,15 @@ A migration package on disk is corrupt: the `migrationHash` stored in `migration
 
 ### MIGRATION.HASH_NOT_IN_GRAPH
 
-A contract hash the user supplied (or that a ref resolved to) is not a node in the on-disk migration graph, raised during plan resolution (`migration plan --from`), `migration ref set`, and `migration new --from` (including `--from` on an empty migrations directory, where there is no migration target it could name). The envelope lists the reachable hashes and suggests a valid one, or planning a migration that ends at the hash to introduce it. When no ref reaches the graph, `migration plan` offers the plan from an explicit origin as a choice, with `--from <contract>` and the contracts where the migration history ends, not as a command to run. It also offers `migration ref set db <contract>` for the contract the database is at, naming the contract when a migration records only one and otherwise pointing to `migration list` and `migration status`. Every command it prints carries the `--config` that `migration plan` or `migration new` was given. Payload: `hash`/`resolvedHash`, `reachableHashes` or `reachableRefs`; none at the `migration new` sites.
+A contract hash the user supplied (or that a ref resolved to) is not a node in the on-disk migration graph. It is raised in these cases:
+
+- `migration plan --from` and `migration new --from`, when the migrations directory has migrations: for a full hash no migration records, and for a ref whose contract no migration records. Both flags go through one shared step. An unknown name or prefix is `MIGRATION.REF_NOT_FOUND` instead.
+- `migration new --from` on an empty migrations directory: for every input except `@empty` and `empty`, which start from an empty database, and `@contract` and `@db`, which are `MIGRATION.REF_WRONG_GRAMMAR`. An unknown name or prefix gets this code too, since no migration records a contract yet. The fix depends on whether a `db` ref exists; with one it leads with running `migration plan`.
+- `migration plan --from` on an empty migrations directory does not raise it: a full hash gives `MIGRATION.SNAPSHOT_MISSING`, and a ref gets a baseline migration.
+- `migration new` without `--from`, for a `db` ref on an empty graph.
+- `migration ref set`, for a hash no migration records.
+
+The envelope lists the reachable hashes and suggests a valid one, or planning a migration that ends at the hash to introduce it. When no ref reaches the graph, `migration plan` offers the plan from an explicit origin as a choice, with `--from <contract>` and the contracts where the migration history ends, not as a command to run. It also offers `migration ref set db <contract>` for the contract the database is at, naming the contract when a migration records only one and otherwise pointing to `migration list` and `migration status`. Every command it prints carries the `--config` that `migration plan` or `migration new` was given. Payload: `resolvedHash` and `reachableRefs` at the `migration plan` sites; `resolvedHash` and `reachableHashes` at the `migration ref set` site; at the `migration new` sites, `input` and `resolvedHash` for a `--from` no migration records, `input` for a `--from` on an empty migrations directory, and `refName` and `resolvedHash` for a `db` ref on an empty graph.
 
 ### MIGRATION.INSTALLED_SPACE_UNREACHABLE
 
@@ -2158,11 +2166,11 @@ The `providedInvariants` stored in `migration.json` disagrees with the canonical
 
 ### MIGRATION.REF_AMBIGUOUS
 
-A contract or migration reference prefix matches more than one candidate (raised by the shared ref-resolution mapper used across CLI commands, and by `migration new --from` when the prefix matches several migration target hashes). Provide a longer prefix or the full hash. Payload: `input`, `candidates`, and at the shared-mapper site `grammar`.
+A contract or migration reference matches more than one candidate: a hash prefix of several contracts, or an input that is more than one form, such as a ref name that is also a migration directory name (raised by the shared ref-resolution mapper used across CLI commands). Provide a longer prefix, the full hash, or another form. Payload: `input`, `candidates`, `grammar`.
 
 ### MIGRATION.REF_INVALID_FORMAT
 
-A contract or migration reference is syntactically invalid: it is not a hash, ref name, or migration directory name in any accepted form (raised by the shared ref-resolution mapper). Payload: `input`.
+A contract or migration reference is syntactically invalid: it is not a hash, ref name, or migration directory name or path in any accepted form (raised by the shared ref-resolution mapper). Payload: `input`.
 
 ### MIGRATION.REF_NOT_ADVANCED_IN_CI
 
@@ -2198,7 +2206,13 @@ A warning diagnostic on a successful `db migrate` that took its connection from 
 
 ### MIGRATION.REF_NOT_FOUND
 
-A contract or migration reference does not resolve: no matching hash, ref name, or migration directory name exists in the migration graph or refs index (raised by the shared ref-resolution mapper used across CLI commands). Payload: `input`, `grammar`.
+A contract or migration reference does not resolve: no matching hash, ref name, or migration directory name exists in the migration graph or refs index (raised by the shared ref-resolution mapper used across CLI commands). Three exceptions give another code: a full hash given to `migration plan --from` or `migration new --from` in a project that has migrations gives `MIGRATION.HASH_NOT_IN_GRAPH`; any unknown input to `migration new --from` on an empty migrations directory gives `MIGRATION.HASH_NOT_IN_GRAPH`; and a full hash given to `migration plan --from` on an empty migrations directory gives `MIGRATION.SNAPSHOT_MISSING`. The `why` depends on the input:
+
+- A path (an input with `/` or `\`, or `.` or `..`) that does not name a migration directory directly inside the app space's migrations directory: the path it resolved to (against the working directory, without following symlinks) and the directory it must be directly inside. When the input is also a valid ref name, the `why` first says that no ref has that name.
+- A path given to an argument that cannot resolve paths: that it cannot.
+- Anything else: that nothing in the migration graph or refs index matches.
+
+Payload: `input`, `grammar`.
 
 ### MIGRATION.REF_NOT_RESOLVABLE
 
@@ -2226,7 +2240,7 @@ Each runs once the directory is writable. Payload: `name`, `hash`, `reason`, and
 
 ### MIGRATION.REF_SET_EMPTY_SENTINEL
 
-`migration ref set` was asked to point a ref at the empty-database sentinel hash, which is a planner internal and not a valid ref target. Use a real contract hash from the migration graph. Payload: `hash`.
+`migration ref set` was asked to point a ref at the empty contract, the state of a database before any migration, however it was written: `@empty`, the hash `empty`, or `<dir>^` of a migration that starts from it. `migration ref set` points a ref only at a contract a migration leads to. The message shows the argument as typed. Point the ref at a contract `migration list` shows. Payload: `input`, `hash`.
 
 ### MIGRATION.REF_TARGET_EMPTY
 
@@ -2234,7 +2248,7 @@ Each runs once the directory is writable. Payload: `name`, `hash`, `reason`, and
 
 ### MIGRATION.REF_WRONG_GRAMMAR
 
-A reference parsed, but as the wrong kind for the argument position, e.g. a migration-only reference where a contract reference is required (raised by the shared ref-resolution mapper). The message and fix come from the resolver's own diagnosis. `db sign` and `db update --to` raise it for the reserved references `@contract`, `@db`, and `@empty`, which they do not accept, and `migration plan --to @empty` raises it because `@empty` is only valid as an origin; `migration plan --to empty`, the empty contract by its hash, raises it the same way. Payload: `input`, `expectedGrammar`.
+A reference parsed, but as the wrong kind for the argument position, e.g. a migration-only reference where a contract reference is required (raised by the shared ref-resolution mapper). The message and fix come from the resolver's own diagnosis. `db sign`, `db update --to` and `migration plan --to` raise it for the reserved references `@contract`, `@db`, and `@empty`, which they do not accept, and `migration ref set`, `migration plan --from` and `migration new --from` for `@contract` and `@db` (`migration ref set` refuses the empty contract with `MIGRATION.REF_SET_EMPTY_SENTINEL`); for `migration plan --to @empty` the message says that `@empty` is only valid as an origin; `migration plan --to empty`, the empty contract by its hash, raises it the same way. Payload: `input`, `expectedGrammar`.
 
 ### MIGRATION.SAME_SOURCE_AND_TARGET
 

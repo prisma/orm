@@ -801,7 +801,7 @@ prisma db sign [<contract> | --contract <contract>] [--db <url>] [--advance-ref 
 ```
 
 Options:
-- `<contract>` / `--contract <contract>`: Optional. The application contract to sign with: a hash, hash prefix, ref name, migration directory name, or `<dir>^`. Defaults to the emitted `contract.json`
+- `<contract>` / `--contract <contract>`: Optional. The application contract to sign with: a hash, hash prefix, ref name, migration directory name or path, or `<dir>^`. Defaults to the emitted `contract.json`
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection` if set)
 - `--advance-ref <name>`: Advance the named ref of every signed space instead of `db`
 - `--no-advance-ref`: Sign without writing any ref or snapshot
@@ -1223,8 +1223,8 @@ prisma migration plan [--config <path>] [--name <slug>] [--from <contract>] [--t
 **Options:**
 - `--config <path>`: Path to `prisma.config.ts`
 - `--name <slug>`: Name slug for the migration directory (default: `migration`)
-- `--from <contract>`: Starting contract reference (hash, prefix, ref name, migration directory, `<dir>^`, or `@empty`). `@empty` names the empty-database origin deliberately. Defaults to the `db` ref; when the ref is absent, greenfield only on an empty graph — over existing migrations the command refuses (`MIGRATION.PLAN_ORIGIN_UNKNOWN`) unless `--from @empty` is passed.
-- `--to <contract>`: Destination contract reference (hash, prefix, ref name, migration directory, or `<dir>^`). Defaults to the emitted `contract.json`. Use `--to <migration-dir>^` to plan a rollback toward a predecessor state.
+- `--from <contract>`: Starting contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, or `@empty`). `@empty` names the empty-database origin deliberately. Defaults to the `db` ref; when the ref is absent, greenfield only on an empty graph — over existing migrations the command refuses (`MIGRATION.PLAN_ORIGIN_UNKNOWN`) unless `--from` names the origin: a contract a migration records, a ref that names one, or `@empty` to plan from an empty database on purpose.
+- `--to <contract>`: Destination contract reference (hash, prefix, ref name, migration directory name or path, or `<dir>^`). Defaults to the emitted `contract.json`. Use `--to <migration-dir>^` to plan a rollback toward a predecessor state.
 - `--rename <old>:<new>`: Rename a namespace, a model or variant, a field, an enum value or a value object field instead of dropping and creating it, or move a model to another namespace. Repeat the flag for several statements; namespace renames apply first, the others in the order given. See **Rename statements** below.
 - `--delete <subject>`: Let the plan lose the data of a model, a field, an enum value, a value object field, the rows of a variant, or a storage name the refusal lists, or of every model and field of a namespace the contract removed. Repeat the flag for several. See **Data loss** below.
 - `--convert <Model.field>`: Answer a type change that would lose values by writing a slot in `migration.ts` for your own conversion. `--convert <Variant>` keeps the rows of a variant whose discriminator value changed by rewriting the value. Repeat the flag for several. See **Data loss** below.
@@ -1236,7 +1236,7 @@ prisma migration plan [--config <path>] [--name <slug>] [--from <contract>] [--t
 **What it does:**
 1. Loads config and resolves the destination contract: `--to <contract>` if provided, otherwise `contract.json`
 2. Reads existing migrations from `config.migrations.dir` (default: `migrations/`)
-3. Determines the starting point: `--from <contract>` if provided, otherwise the `db` ref. When the ref is absent, greenfield only on an empty graph; over existing migrations the command refuses (`MIGRATION.PLAN_ORIGIN_UNKNOWN`) unless `--from @empty` is passed
+3. Determines the starting point: `--from <contract>` if provided, otherwise the `db` ref. When the ref is absent, greenfield only on an empty graph; over existing migrations the command refuses (`MIGRATION.PLAN_ORIGIN_UNKNOWN`) unless `--from` names the origin: a contract a migration records, a ref that names one, or `@empty` to plan from an empty database on purpose
 4. Diffs the starting contract against the destination using the target's migration planner
 5. Scaffolds a new migration package: `migration.ts` (containing `placeholder(...)` lambdas for any data transforms), `migration.json` (with a content-addressed `migrationHash` over the planned ops, or over `[]` when the planner could not lower any calls because of placeholders), and `ops.json` (the planned ops, or `[]` in the placeholder-blocked case). The bookend contracts are written write-if-absent into the shared snapshot store at `migrations/snapshots/<hex>/contract.{json,d.ts}`. The package is **always** fully attested — there is no draft state on disk.
 6. Prints each warning the planner raised, its summary followed by its why, and lists them in the JSON result's `plannerWarnings`, each with its `kind`, `summary` and `why`, as `db update` and `db init` do. The JSON `warnings` keeps the origin caveats, such as a default origin that forks the graph
@@ -1299,7 +1299,7 @@ prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--sp
 
 **Options:**
 - `--db <url>`: Database connection string
-- `--to <contract>`: Target contract reference (hash, prefix, ref name, migration dir name, `<dir>^`, `@contract`, `@db`, or `@empty`). Defaults to the emitted contract.
+- `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). Defaults to the emitted contract.
 - `--from <contract>`: Origin contract reference, with the same forms as `--to`. Defaults to the database marker. With `--from`, the path is computed without reading the database, unless `--from` or `--to` is `@db`.
 - `--space <id>`: Narrow output to a single contract space
 - `--legend`: Print a key for the tree glyphs and lane colors
@@ -1328,7 +1328,7 @@ prisma db migrate [--db <url>] [--to <contract>] [--advance-ref <name> | --no-ad
 
 **Options:**
 - `--db <url>`: Database connection string (optional; defaults to `config.db.connection`)
-- `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory, `<dir>^`, `@contract`, `@db`, or `@empty`). When omitted, applies toward the emitted `contract.json`; `--to @contract` does the same. When `--to` resolves to another on-disk graph node, verification and apply use the snapshot store entry for that node's hash — so a planned rollback or other arbitrary-target edge applies without editing contract source. A ref name is a `--to` form; refs live in `migrations/<space>/refs/<name>.json`.
+- `--to <contract>`: Target contract reference (hash, prefix, ref name, migration directory name or path, `<dir>^`, `@contract`, `@db`, or `@empty`). When omitted, applies toward the emitted `contract.json`; `--to @contract` does the same. When `--to` resolves to another on-disk graph node, verification and apply use the snapshot store entry for that node's hash — so a planned rollback or other arbitrary-target edge applies without editing contract source. A ref name is a `--to` form; refs live in `migrations/<space>/refs/<name>.json`.
 - `--advance-ref <name>`: After a successful apply, advance the named ref instead of `db`, whether or not `--db` is given and in CI too
 - `--no-advance-ref`: Apply without advancing any ref or writing any snapshot. Combining it with `--advance-ref` is refused with `CLI.ADVANCE_REF_ARG_CONFLICT`
 - `--show`: Preview the migration route without applying anything (read-only)
@@ -1385,6 +1385,8 @@ prisma migration ref policy set <ref> --change migrate --data-loss forbidden
                                                     # Declare settings; --change repeats and replaces the list
 prisma migration ref policy delete <ref> <setting>  # Remove settings, so the ref declares nothing about them
 ```
+
+`migration ref set` takes `<contract>` as a hash, hash prefix, ref name, migration directory name or path, or `<dir>^` for that migration's source contract. It refuses `@contract` and `@db` with `MIGRATION.REF_WRONG_GRAMMAR`, and the empty contract (`@empty`, `empty`, or `<dir>^` of a migration that starts from it) with `MIGRATION.REF_SET_EMPTY_SENTINEL`.
 
 The `migration ref policy` commands rewrite only the ref file and never connect to a database. `set` and `delete` label each change `tightens`, `loosens` or `unchanged`. A refused deploy or plan is not a reason to change a ref's policies.
 

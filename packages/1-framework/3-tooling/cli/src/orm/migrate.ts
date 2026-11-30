@@ -50,7 +50,11 @@ import type {
   PerSpaceExecutionEntry,
 } from '../control-api/types';
 import { errorAdvanceRefArgConflict, errorContractValidationFailed } from '../utils/cli-errors';
-import { closeQuietly, maskConnectionUrl } from '../utils/command-helpers';
+import {
+  closeQuietly,
+  maskConnectionUrl,
+  migrationDirResolutionFor,
+} from '../utils/command-helpers';
 import { ALL_CONTRACT_REF_FORMS } from '../utils/contract-ref-forms';
 import { contractValidationMeta } from '../utils/contract-validation-meta';
 import { toDeclaredExtensionsFromRaw } from '../utils/extension-pack-inputs';
@@ -463,6 +467,7 @@ export function createMigrateCommand(
             graph: aggregate.app.graph(),
             refs: aggregate.app.refs,
             contractHash: aggregate.app.contract().storage.storageHash,
+            migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           });
       if (offlineTarget !== undefined && !offlineTarget.ok) {
         return notOk(offlineTarget.failure);

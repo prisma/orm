@@ -306,6 +306,26 @@ describe('migration plan when the planner produces no operations', () => {
     });
   });
 
+  describe('with --from and --to given as paths to migration directories', () => {
+    it.each([
+      { from: 'migrations/app/20260101T0000_initial', to: 'migrations/app/20260102T0000_other' },
+      { from: 'migrations/app/20260102T0000_other^', to: './migrations/app/20260102T0000_other/' },
+    ])('plans from $from to $to', async ({ from, to }) => {
+      const project = await projectWithHistory();
+      await seedMigrationPackage({
+        appMigrationsDir: project.appMigrationsDir,
+        dirName: '20260102T0000_other',
+        from: HASH_FROM,
+        to: HASH_OTHER,
+      });
+      await seedOtherContract(project);
+
+      expect(await run(project, ['migration', 'plan', '--from', from, '--to', to])).toMatchObject(
+        writtenWithNoOperations(HASH_OTHER),
+      );
+    });
+  });
+
   describe('with no earlier contract', () => {
     it('says a first contract has nothing to create, and migration new writes the first migration', async () => {
       const project = await createOfflineProject({ storageHash: HASH_TO });

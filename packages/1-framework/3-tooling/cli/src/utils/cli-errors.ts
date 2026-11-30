@@ -346,20 +346,17 @@ export function errorRefSetHashNotInGraph(
   );
 }
 
-export function errorRefSetEmptySentinel(hash: string): ActionableCliError {
+export function errorRefSetEmptySentinel(input: string, hash: string): ActionableCliError {
+  const fix =
+    'Point the ref at a contract a migration leads to; `{bin} migration list` shows them.';
   return new ActionableCliError(
     'MIGRATION.REF_SET_EMPTY_SENTINEL',
-    `Cannot set ref to the empty-database sentinel: ${hash}`,
+    `A ref cannot point at the empty contract: "${input}"`,
     {
-      why: 'The empty-database sentinel is a planner internal; it is not a valid ref target.',
-      fix: 'Set the ref to a contract hash from the migration graph, or use another ref name.',
-      nextActions: [
-        chooseAction('Set the ref to a contract hash from the migration graph'),
-        chooseAction('Or use another ref name'),
-      ],
-      meta: {
-        hash,
-      },
+      why: `"${input}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
+      fix,
+      nextActions: [chooseAction(fix)],
+      meta: { input, hash },
     },
   );
 }
@@ -1298,7 +1295,7 @@ export function errorAmbiguousMigrationRef(
 function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
   switch (grammar) {
     case 'contract':
-      return 'Provide a valid contract hash, ref name, or migration directory name.';
+      return 'Provide a valid contract hash, ref name, or migration directory name or path.';
     case 'migration':
       return 'Provide a valid migration directory name or migration hash.';
     default:
@@ -1314,7 +1311,9 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
         'MIGRATION.REF_NOT_FOUND',
         `Not a known ${error.grammar} reference: "${error.input}"`,
         {
-          why: `No ${error.grammar} matching "${error.input}" exists in the migration graph or refs index.`,
+          why:
+            error.reason ??
+            `No ${error.grammar} matching "${error.input}" exists in the migration graph or refs index.`,
           fix,
           nextActions: [chooseAction(fix)],
           meta: { input: error.input, grammar: error.grammar },
@@ -1347,9 +1346,11 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
         `Invalid reference format: "${error.input}"`,
         {
           why: error.reason,
-          fix: 'Provide a valid contract hash, ref name, or migration directory name.',
+          fix: 'Provide a valid contract hash, ref name, or migration directory name or path.',
           nextActions: [
-            chooseAction('Provide a valid contract hash, ref name, or migration directory name'),
+            chooseAction(
+              'Provide a valid contract hash, ref name, or migration directory name or path',
+            ),
           ],
           meta: { input: error.input },
         },
