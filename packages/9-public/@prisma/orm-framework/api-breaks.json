@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ff56d377dc7ed02",
+    "fingerprint": "a93a685c97f4b9dc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ff56d377dc7ed02",
+    "fingerprint": "a93a685c97f4b9dc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8c0c970110e7d932",
+    "fingerprint": "4eba8b9ea22346f4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ff56d377dc7ed02",
+    "fingerprint": "a93a685c97f4b9dc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "36a24c4b1e23ccf9",
+    "fingerprint": "9d49dc57f7c9b178",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fa180c4971ca6b3d",
+    "fingerprint": "0e965e0b20c8f2ee",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332)."
   },
   {
@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "291446b2392144d8",
+    "fingerprint": "41b6e8fd068db678",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5d0ef2d0c107011f",
+    "fingerprint": "bd9b3410855e9b42",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4074c9a586b93fcc",
+    "fingerprint": "253199370f5bd46d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -158,7 +158,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6385730f901063e4",
+    "fingerprint": "967ef9de53e9adb0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -176,7 +176,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e01e1362424d1225",
+    "fingerprint": "fa17a77ee713cbcc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -185,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b8ee2bd4c0d7087f",
+    "fingerprint": "598b60ffc222d1b1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c39b75c4496bcee",
+    "fingerprint": "f3608fe4ea87d6e8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e859e2069253a3fe",
+    "fingerprint": "380549571782995a",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -221,7 +221,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9e0054a3a4cc810",
+    "fingerprint": "314f3ea35f0db935",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -230,7 +230,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "467ae447e16fd25d",
+    "fingerprint": "ca2583ec1cb5c2fb",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -239,7 +239,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01adf8ee08b85ad2",
+    "fingerprint": "5178f60140a22939",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -248,7 +248,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dca603e0cad02d9c",
+    "fingerprint": "70e4cc6f02bb46b0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -257,7 +257,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cc1bfeb36d1102b7",
+    "fingerprint": "b52bf25ad76ba3c5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -275,7 +275,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01aeaec1340f18f1",
+    "fingerprint": "1fb9fac1db01acca",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -284,7 +284,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0aaba1640b52d2f1",
+    "fingerprint": "ec647eed515295fb",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -293,7 +293,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ff56d377dc7ed02",
+    "fingerprint": "a93a685c97f4b9dc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -302,7 +302,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ff56d377dc7ed02",
+    "fingerprint": "a93a685c97f4b9dc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -311,7 +311,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8c0c970110e7d932",
+    "fingerprint": "4eba8b9ea22346f4",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -320,7 +320,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1ff56d377dc7ed02",
+    "fingerprint": "a93a685c97f4b9dc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -329,7 +329,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "36a24c4b1e23ccf9",
+    "fingerprint": "9d49dc57f7c9b178",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -338,7 +338,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fa180c4971ca6b3d",
+    "fingerprint": "0e965e0b20c8f2ee",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A target's contract serializer also supplies the required `normalizeStorage`, the family's normal form of storage, which the framework applies when it writes and when it hashes (ADR 010, ADR 332)."
   },
   {
@@ -347,7 +347,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "291446b2392144d8",
+    "fingerprint": "41b6e8fd068db678",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -356,7 +356,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5d0ef2d0c107011f",
+    "fingerprint": "bd9b3410855e9b42",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -374,7 +374,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4074c9a586b93fcc",
+    "fingerprint": "253199370f5bd46d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -446,7 +446,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6385730f901063e4",
+    "fingerprint": "967ef9de53e9adb0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -464,7 +464,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e01e1362424d1225",
+    "fingerprint": "fa17a77ee713cbcc",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -473,7 +473,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b8ee2bd4c0d7087f",
+    "fingerprint": "598b60ffc222d1b1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -491,7 +491,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c39b75c4496bcee",
+    "fingerprint": "f3608fe4ea87d6e8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -500,7 +500,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e859e2069253a3fe",
+    "fingerprint": "380549571782995a",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -509,7 +509,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e9e0054a3a4cc810",
+    "fingerprint": "314f3ea35f0db935",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -518,7 +518,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "467ae447e16fd25d",
+    "fingerprint": "ca2583ec1cb5c2fb",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -527,7 +527,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01adf8ee08b85ad2",
+    "fingerprint": "5178f60140a22939",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -536,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "dca603e0cad02d9c",
+    "fingerprint": "70e4cc6f02bb46b0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -545,7 +545,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cc1bfeb36d1102b7",
+    "fingerprint": "b52bf25ad76ba3c5",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -563,7 +563,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "01aeaec1340f18f1",
+    "fingerprint": "1fb9fac1db01acca",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -572,7 +572,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0aaba1640b52d2f1",
+    "fingerprint": "ec647eed515295fb",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -581,7 +581,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4eb10ab5d56f1cd",
+    "fingerprint": "c7cb559ad56da025",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -590,7 +590,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ca401cb6e9a5d94",
+    "fingerprint": "2bfa923b782dba07",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -599,7 +599,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4eb10ab5d56f1cd",
+    "fingerprint": "c7cb559ad56da025",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -608,7 +608,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ca401cb6e9a5d94",
+    "fingerprint": "2bfa923b782dba07",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -653,7 +653,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "37d9777fda7750c0",
+    "fingerprint": "ff44e615f8884fbb",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -662,7 +662,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9a37899c51e8529f",
+    "fingerprint": "d65945766d9c4ba1",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -716,7 +716,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "37d9777fda7750c0",
+    "fingerprint": "ff44e615f8884fbb",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -725,7 +725,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9a37899c51e8529f",
+    "fingerprint": "d65945766d9c4ba1",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -801,39 +801,48 @@
     "reason": "Renamed to `@prisma/orm-framework/utils/invariant-error`, because a published name says what it is, not \"internal\"; its `InternalError` and `isInternalError` are `InvariantError` and `isInvariantError` there."
   },
   {
+    "path": "./target-package-config",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-framework/target-package-config/type-declarations`."
+  },
+  {
+    "path": "./type-implementations",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `booleanFromInteger`, `integerFromBoolean` are published at `@prisma/orm-framework/type-implementations/boolean`; `DATE_STRING_NOW_GENERATOR_ID`, `GeneratorParams`, `INSTANT_NOW_GENERATOR_ID`, `INSTANT_STRING_NOW_GENERATOR_ID`, `PLAIN_DATE_NOW_GENERATOR_ID`, `PLAIN_DATE_TIME_NOW_GENERATOR_ID`, `PLAIN_TIME_NOW_GENERATOR_ID`, `TIME_STRING_NOW_GENERATOR_ID`, `dateStringNow`, `dateTimeStringNow`, `fractionDigitsOf`, `instantNow`, `instantStringNow`, `plainDateNow`, `plainDateTimeNow`, `plainTimeNow`, `timeStringNow` are published at `@prisma/orm-framework/type-implementations/now`; `dateOfThisRealm`, `hasDigitsBelow`, `hasDigitsBelowAMillisecond`, `isDate`, `isValidDate`, `utcIsoTextOf`, `withThreeFractionDigits`, `withoutZerosBelowAMillisecond` are published at `@prisma/orm-framework/type-implementations/date`; `decimalTextWithoutExponent`, `decimalTextWithoutLeadingZeros`, `isDecimalText`, `printedDecimalText` are published at `@prisma/orm-framework/type-implementations/decimal`; `TemporalTag`, `TemporalValue`, `describeValue`, `temporalFromText`, `temporalToText`, `withoutUtcDesignator` are published at `@prisma/orm-framework/type-implementations/temporal-text`; `FindNonJsonValueOptions`, `NonJsonValue`, `findNonJsonValue` are published at `@prisma/orm-framework/type-implementations/json`; `TemporalImplementation`, `findTemporal`, `setFallbackTemporal` are published at `@prisma/orm-framework/type-implementations/temporal`; `ISO_DURATION`, `ISO_DURATION_AS_WRITTEN` are published at `@prisma/orm-framework/type-implementations/duration`; its other names are no longer published."
+  },
+  {
     "path": "./utils",
-    "export": "InternalError",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `abortable` is published at `@prisma/orm-framework/utils/abortable`; `NotOk`, `Ok`, `Result`, `and`, `notOk`, `ok`, `okVoid`, `or` are published at `@prisma/orm-framework/utils/result`; `APP_UPGRADE_GUIDES_URL`, `UPGRADE_GUIDES_URL` are published at `@prisma/orm-framework/utils/upgrade-guides`; `assertDefined`, `invariant` are published at `@prisma/orm-framework/utils/assertions`; `InternalError`, `assertNever`, `isInternalError` are published at `@prisma/orm-framework/utils/invariant-error`; `blindCast`, `castAs` are published at `@prisma/orm-framework/utils/casts`; `canonicalStringify` is published at `@prisma/orm-framework/utils/canonical-stringify`; `clipToUtf8Bytes`, `counted`, `utf8ByteLength`, `withoutTrailing` are published at `@prisma/orm-framework/utils/text`; `DOCS_BASE`, `DOCS_ERRORS_VERSION`, `Diagnostic`, `NextAction`, `StructuredError`, `StructuredErrorOptions`, `docsUrlFor`, `isStructuredError`, `isStructuredErrorCode`, `structuredError` are published at `@prisma/orm-framework/utils/structured-error`; `hashContent` is published at `@prisma/orm-framework/utils/hash-content`; `ifDefined` is published at `@prisma/orm-framework/utils/defined`; `isArrayEqual` is published at `@prisma/orm-framework/utils/array-equal`; `isRecord` is published at `@prisma/orm-framework/utils/guards`; `isThenable` is published at `@prisma/orm-framework/utils/promise`; `JsonArray`, `JsonObject`, `JsonValue` are published at `@prisma/orm-framework/utils/json`; `JsonPrimitive` is published at `@prisma/orm-framework/contract/types`; `RedactedDatabaseUrl`, `redactDatabaseUrl` are published at `@prisma/orm-framework/utils/redact-db-url`; `Simplify`, `UnionToIntersection` are published at `@prisma/orm-framework/utils/types`; `SimplifyDeep` is published at `@prisma/orm-framework/utils/simplify-deep`; `suppressIdleConnectionErrors` is published at `@prisma/orm-framework/utils/suppress-idle-connection-errors`; its other names are no longer published."
+  },
+  {
+    "path": "./utils",
+    "export": "Simplify",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `InvariantError` on `@prisma/orm-framework/utils/invariant-error`, because a published name says what it is, not \"internal\"."
+    "reason": "The path is no longer published; `Simplify` is published at `@prisma/orm-framework/utils/types`."
   },
   {
     "path": "./utils",
-    "export": "InternalError",
-    "test": "value",
+    "export": "SimplifyDeep",
+    "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `InvariantError` on `@prisma/orm-framework/utils/invariant-error`, because a published name says what it is, not \"internal\"."
-  },
-  {
-    "path": "./utils",
-    "export": "InternalError",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `InvariantError` on `@prisma/orm-framework/utils/invariant-error`, because a published name says what it is, not \"internal\"."
-  },
-  {
-    "path": "./utils",
-    "export": "isInternalError",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `isInvariantError` on `@prisma/orm-framework/utils/invariant-error`, because a published name says what it is, not \"internal\"."
+    "reason": "The path is no longer published; `SimplifyDeep` is published at `@prisma/orm-framework/utils/simplify-deep`."
   }
 ]

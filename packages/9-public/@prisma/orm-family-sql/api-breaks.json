@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ab71f7fa5390fae1",
+    "fingerprint": "8c1ebf25bfa38fc0",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ab71f7fa5390fae1",
+    "fingerprint": "8c1ebf25bfa38fc0",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9f57457b390b217",
+    "fingerprint": "cb275bf5e11a69f7",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -50,43 +50,16 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9f57457b390b217",
+    "fingerprint": "cb275bf5e11a69f7",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
-    "path": "./contract-ts",
-    "export": "SharedTableMerge",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ee248371d2bba7d1",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "SharedTableRefusal",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "51ce182e2c4c7cb8",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "mergeSharedTable",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "348aa199d2df1137",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./contract-ts/contract-builder",
     "export": "SharedTableMerge",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ee248371d2bba7d1",
+    "fingerprint": "d4a24a2e772dab24",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -95,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "51ce182e2c4c7cb8",
+    "fingerprint": "ab857cc130641844",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -104,440 +77,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "348aa199d2df1137",
+    "fingerprint": "f78eeb6fd3d65ea8",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "CodecControlHooks",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9b40b60c47ecfcc8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "FieldEvent",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df88ab3b3e61eea0",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "GeneratorCallRefusal",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "eab9429a63d04bdf",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "GeneratorCallsResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3b3c58ec81501f12",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "Migration",
-    "test": "constructor",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2464de5bee58a3ee",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "Migration",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2464de5bee58a3ee",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "Migration",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2464de5bee58a3ee",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "PlanFieldEventOperationsOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1207861f3c8bb620",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlControlFamilyInstance",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "190c49ac55b5eb80",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlControlTargetDescriptor",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0b84c77b5cb713d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlDiffVerdict",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b9f3e8263437a933",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlDiffVerdictInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74ab83cf79b4f572",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlMigrationPlanner",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2b02a23f1b4aeccb",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlMigrationRunner",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "83a02e67887581fa",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlMigrationRunnerErrorCode",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef40240a9e8120e8",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlMigrationRunnerFailure",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9c388f5825370f7f",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlMigrationRunnerResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cb936ab59b9e44dc",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlPlannerConflict",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4b308b9ac403c962",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlPlannerConflictKind",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0ecc701b53a8226f",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlPlannerFailureResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "167e333b1ed8bd3a",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlPlannerResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ea973072227d74a",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "SqlSchemaDiffFn",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "057c8f7a507451e1",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlSchemaDiffResult",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bde5f7463c7f0976",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlSchemaVerifierBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c66152d028090b15",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlSchemaVerifierBase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c66152d028090b15",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "StorageTypeVerdict",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56c3faa6a36d61e9",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "StorageTypeVerdictInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c501a45444fcc1b3",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "UnnamedFieldFill",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e2b7f7639c3bc8b",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "VerifySqlSchemaByDiffInput",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8e1da77cba7ba3da",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "backfillOfDefaultedField",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "abb3306e08b1fd86",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "checkDatabasePoliciesHeld",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b3573e985243104f",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "computeSqlDiffVerdict",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b501a16ec6b6f71e",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
-  },
-  {
-    "path": "./family",
-    "export": "computeStorageTypeVerdict",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3dfa8423feb467b3",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "detectTableNameCaseChanges",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "96d4d3b71fc12552",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "extractCodecControlHooks",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a538c8f2807374d",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "generatorCallsFor",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "61a995e190ca5cd1",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planEnumValueRewrites",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "53a8a5c713ea16dd",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planFieldEventCalls",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c02b45683e311c0",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planFieldEventOperations",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0acc00946021038a",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planStatements",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3f34256d4996f3f6",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planStoredRewrites",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "80a73847910ea540",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planValueObjectFieldFills",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8118ddec64b4c772",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planValueObjectFieldRewrites",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "69b16a38f3db5ee2",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "planVariantRowRewrites",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "211c515fcb3d79fd",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "plannerFailure",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c3a916e851da6152",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "runnerFailure",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f8a1b8ce292da0b",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "unnamedFieldFillOf",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3d68a79bf783af65",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
-    "path": "./family",
-    "export": "verifySqlSchemaByDiff",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "31d95ed37a99a324",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
     "path": "./family/control",
@@ -545,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9b40b60c47ecfcc8",
+    "fingerprint": "69b69afadb7d4a88",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -554,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df88ab3b3e61eea0",
+    "fingerprint": "22fb33b5b84ffb8e",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -563,7 +104,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1207861f3c8bb620",
+    "fingerprint": "9d263d83be34b8ad",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -572,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9a7ac9628b3b3765",
+    "fingerprint": "d80a20b99c9443bf",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -581,7 +122,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "190c49ac55b5eb80",
+    "fingerprint": "e6431dfe0f2fb06e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -590,7 +131,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0b84c77b5cb713d",
+    "fingerprint": "b3aa97bc12b635c0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -599,7 +140,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2b02a23f1b4aeccb",
+    "fingerprint": "4f94ced742a6ff52",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -608,7 +149,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "83a02e67887581fa",
+    "fingerprint": "8824451e203ef9e9",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -617,7 +158,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ef40240a9e8120e8",
+    "fingerprint": "2282c6eae3c9fa67",
     "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -626,7 +167,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9c388f5825370f7f",
+    "fingerprint": "d176a466414abcc7",
     "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -635,7 +176,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "cb936ab59b9e44dc",
+    "fingerprint": "3c27b60ba60e15bb",
     "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -644,7 +185,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4b308b9ac403c962",
+    "fingerprint": "2f4ba31ab14228d7",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -653,7 +194,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0ecc701b53a8226f",
+    "fingerprint": "3b062351f357c706",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -662,7 +203,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "167e333b1ed8bd3a",
+    "fingerprint": "74d528e0a608670a",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -671,7 +212,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ea973072227d74a",
+    "fingerprint": "d094eb43e13dc031",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -680,7 +221,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "057c8f7a507451e1",
+    "fingerprint": "cbc927160b98c771",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -689,7 +230,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bde5f7463c7f0976",
+    "fingerprint": "d4915750b88a855c",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -698,7 +239,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6e2b7f7639c3bc8b",
+    "fingerprint": "9e2b78ec81096976",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -707,7 +248,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "abb3306e08b1fd86",
+    "fingerprint": "e621df0455b28e52",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -716,7 +257,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b3573e985243104f",
+    "fingerprint": "1365894c46c74978",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -725,7 +266,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "479ae96fe9fba263",
+    "fingerprint": "4de4ac8a07dda784",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -734,7 +275,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "96d4d3b71fc12552",
+    "fingerprint": "dac33887916bb483",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -743,7 +284,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3a538c8f2807374d",
+    "fingerprint": "7faa20276a00ec55",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -752,7 +293,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "53a8a5c713ea16dd",
+    "fingerprint": "0ede816b424083e9",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -761,7 +302,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1c02b45683e311c0",
+    "fingerprint": "d54c615f1123343a",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -770,7 +311,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0acc00946021038a",
+    "fingerprint": "f8827a73e9f4339c",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -779,7 +320,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3f34256d4996f3f6",
+    "fingerprint": "f97a332ccc71ac7e",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -788,7 +329,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "80a73847910ea540",
+    "fingerprint": "33c24d824b73251e",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -797,7 +338,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8118ddec64b4c772",
+    "fingerprint": "1fcdd20786256c2b",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -806,7 +347,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "69b16a38f3db5ee2",
+    "fingerprint": "1aecf868cb5bd712",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -815,7 +356,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "211c515fcb3d79fd",
+    "fingerprint": "60a00f8d130a40ae",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -824,7 +365,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c3a916e851da6152",
+    "fingerprint": "00d15f46f5868384",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -833,7 +374,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f8a1b8ce292da0b",
+    "fingerprint": "b8059077ede19b02",
     "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -842,7 +383,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3d68a79bf783af65",
+    "fingerprint": "95ad2d86d12a5e12",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -851,7 +392,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9a7ac9628b3b3765",
+    "fingerprint": "d80a20b99c9443bf",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -860,7 +401,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b9f3e8263437a933",
+    "fingerprint": "04829154990aaabb",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -869,7 +410,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "74ab83cf79b4f572",
+    "fingerprint": "b8b267d63ad85907",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -878,7 +419,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "56c3faa6a36d61e9",
+    "fingerprint": "60aa5e9e57f8a9a8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -887,7 +428,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c501a45444fcc1b3",
+    "fingerprint": "63861c176f474064",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -896,7 +437,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8e1da77cba7ba3da",
+    "fingerprint": "89b66574d85c5d3e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -905,7 +446,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b501a16ec6b6f71e",
+    "fingerprint": "7bcaf501ab8ef887",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -914,7 +455,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3dfa8423feb467b3",
+    "fingerprint": "9cec8f33026c8ab1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -923,7 +464,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "31d95ed37a99a324",
+    "fingerprint": "863b46b7794a5177",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -932,7 +473,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c66152d028090b15",
+    "fingerprint": "20b13e4149ec6186",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -941,7 +482,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c66152d028090b15",
+    "fingerprint": "20b13e4149ec6186",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -950,7 +491,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2464de5bee58a3ee",
+    "fingerprint": "99342118204905d8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -959,7 +500,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2464de5bee58a3ee",
+    "fingerprint": "99342118204905d8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -968,7 +509,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2464de5bee58a3ee",
+    "fingerprint": "99342118204905d8",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
   },
   {
@@ -977,7 +518,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "eab9429a63d04bdf",
+    "fingerprint": "00fcb012f33d718c",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -986,7 +527,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3b3c58ec81501f12",
+    "fingerprint": "d8f7ed8ab19bac4b",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -995,7 +536,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "61a995e190ca5cd1",
+    "fingerprint": "170ae82204f4dee3",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1022,7 +563,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "25f543f0b027ce22",
+    "fingerprint": "630574a49269f3c8",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1040,7 +581,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0647a4c7dce1f6b",
+    "fingerprint": "993b8250259f678a",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access."
   },
   {
@@ -1049,7 +590,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a0647a4c7dce1f6b",
+    "fingerprint": "993b8250259f678a",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access."
   },
   {
@@ -1062,21 +603,12 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./schema-ir",
-    "export": "RelationalSchemaNodeKind",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4cd0a837ccc984f",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
-  },
-  {
     "path": "./schema-ir/types",
     "export": "RelationalSchemaNodeKind",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "f4cd0a837ccc984f",
+    "fingerprint": "87ead0fca3261666",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
@@ -1107,48 +639,12 @@
     "reason": "Renamed to `contract/normal-form`: the module now holds the family's normal form of storage, which also leaves out the family's defaults, not only hash hooks (ADR 010)."
   },
   {
-    "path": "./family",
-    "export": "SqlContractSerializer",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlContractSerializer",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlContractSerializerBase",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlContractSerializerBase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
     "path": "./family/ir",
     "export": "SqlContractSerializer",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
+    "fingerprint": "06b5961d85eff7ba",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -1157,7 +653,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
+    "fingerprint": "06b5961d85eff7ba",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -1166,7 +662,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
+    "fingerprint": "c4801475d81328a2",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -1175,7 +671,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
+    "fingerprint": "c4801475d81328a2",
     "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
@@ -1455,7 +951,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
+    "reason": "This path re-exported it from a module that nothing outside its own package imported, and a package-level path now re-exports only the paths its package publishes; import it from `@prisma/orm-family-sql/family/control`."
   },
   {
     "path": "./contract",
@@ -1672,5 +1168,104 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "781a34e0ea2714a4",
     "reason": "The phantom key’s string no longer names a workspace package. No stored file holds it: the emitter never writes it into a `contract.d.ts`."
+  },
+  {
+    "path": "./builder",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AggregateFunctions`, `DeleteQuery`, `Functions`, `GatedMethod`, `GroupedQuery`, `InsertQuery`, `QueryContext`, `ResolveRow`, `Scope`, `SelectQuery`, `Subquery`, `TableProxy`, `UpdateQuery`, `WhereFilter` are published at `@prisma/orm-family-sql/builder/types`; `Db` is published at `@prisma/orm-family-sql/builder/runtime`; `Expression`, `ScopeField` are published at `@prisma/orm-family-sql/relational-core/expression`; its other names are no longer published."
+  },
+  {
+    "path": "./contract-psl",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published, and neither are its names."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `AttachedEntities`, `AuthoredColumnDefault`, `AuthoredColumnDefaultLiteralValue`, `BoundEnumType`, `CapabilitiesFromKeys`, `CapabilityContributor`, `CapabilityKey`, `CapabilityKeysOf`, `CheckNode`, `CodecInput`, `CodecTypeMap`, `ColumnNode`, `ColumnRef`, `ComposedAuthoringHelpers`, `ContractDefinition`, `ContractInput`, `ContractModelBuilder`, `DeferredIndexColumn`, `DeferredIndexExpression`, `DeferredIndexOptions`, `EnumMember`, `EnumTypeHandle`, `ExtractCodecTypesFromPack`, `FieldNode`, `ForeignKeyModelReference`, `ForeignKeyNode`, `ForeignKeyTableReference`, `IndexConstraint`, `IndexExpressionInput`, `IndexNode`, `IndexOptionsFunction`, `IndexOptionsInput`, `ManyOptions`, `MergeEnums`, `ModelLike`, `ModelNode`, `PrimaryKeyNode`, `RelationNode`, `ScalarFieldBuilder`, `ScalarMemberNode`, `SharedForeignKeyView`, `SharedTableMerge`, `SharedTableRefusal`, `SqlExpression`, `SqlNamespaceFactory`, `TableNode`, `TableProperties`, `TableSharer`, `TargetFieldRef`, `UniqueConstraintNode`, `ValueObjectFieldNode`, `ValueObjectMemberNode`, `ValueObjectNode`, `VariantTableSharer`, `applySqlSpecifierControlPolicy`, `autoincrement`, `bindEnumType`, `buildBoundContract`, `buildContractDefinition`, `buildSqlContractFromDefinition`, `capabilitiesFromKeys`, `capabilityKeysOf`, `check`, `columnsPhrase`, `composedExtensionPackRefs`, `createComposedAuthoringHelpers`, `defineContract`, `enumType`, `extensionModel`, `field`, `isValueObjectMember`, `member`, `mergeSharedTable`, `model`, `now`, `rel`, `sql`, `storedAsListColumn`, `unbound` are published at `@prisma/orm-family-sql/contract-ts/contract-builder`; `ConfigTarget`, `ContractConfig`, `TypeScriptContractFromPathOptions`, `TypeScriptContractSpecifierOptions`, `emptyContract`, `refuseOtherTargetOnLoad`, `typescriptContract`, `typescriptContractFromPath` are published at `@prisma/orm-family-sql/contract-ts/config-types`; its other names are no longer published."
+  },
+  {
+    "path": "./family",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published. `COLUMN_RENAME_UNMATCHED_CODE`, `CallSubjects`, `CallWithCompanions`, `CodecControlHooks`, `ColumnOnOneSide`, `ColumnRename`, `ColumnRenameRequest`, `ContractColumn`, `ContractColumns`, `ContractToSchemaIROptions`, `ControlPolicySubject`, `ConvertedColumn`, `CreateSqlMigrationPlanOptions`, `DefaultResolver`, `DefaultResolverColumn`, `DocumentPlace`, `FieldEvent`, `FieldEventCall`, `FieldEventContext`, `FieldStatementColumns`, `FieldStorageEffect`, `FillValueCheck`, `FillValueTypes`, `INIT_ADDITIVE_POLICY`, `JsonKeyPath`, `JsonPath`, `JsonPathStep`, `MarkedRemoval`, `MigrationOperationClass`, `MigrationOperationPolicy`, `MigrationPlan`, `MigrationPlanOperation`, `MigrationPlanner`, `MigrationPlannerConflict`, `MigrationPlannerResult`, `ModelStorageEffect`, `ModelTable`, `NO_RENAMED_ORIGINS`, `NamespaceRename`, `NamespaceStatementTarget`, `NoTable`, `PlanFieldEventOperationsOptions`, `PlannedStatement`, `PlannedStatements`, `PlannedStoredRewrites`, `ReadColumnDefault`, `ReadReportedDefault`, `ReportedBody`, `ReportedLiteralDefault`, `RequiredColumn`, `RequiredColumnMark`, `ResolveIdentityValueInput`, `RowsHoldingValueMark`, `SQL_OPERATIONS_OPEN_PLACES`, `SameName`, `SchemaTables`, `SingleOperationCall`, `SqlControlExtensionDescriptor`, `SqlControlFamilyInstance`, `SqlControlTargetDescriptor`, `SqlDatabaseCapabilitiesNotProvidedFn`, `SqlDefaultFunctionName`, `SqlDescribedContractSpace`, `SqlMigrationPlan`, `SqlMigrationPlanContractInfo`, `SqlMigrationPlanOperation`, `SqlMigrationPlanOperationStep`, `SqlMigrationPlanOperationTarget`, `SqlMigrationPlanner`, `SqlMigrationPlannerPlanOptions`, `SqlMigrationRunner`, `SqlMigrationRunnerErrorCode`, `SqlMigrationRunnerExecuteCallbacks`, `SqlMigrationRunnerExecuteOptions`, `SqlMigrationRunnerFailure`, `SqlMigrationRunnerResult`, `SqlMigrationRunnerSuccessValue`, `SqlOperationsLocation`, `SqlOperationsReader`, `SqlPlanTargetDetails`, `SqlPlannerConflict`, `SqlPlannerConflictKind`, `SqlPlannerConflictLocation`, `SqlPlannerFailureResult`, `SqlPlannerResult`, `SqlPlannerSuccessResult`, `SqlPslBuildContext`, `SqlQuote`, `SqlQuotingRules`, `SqlSchemaDiffFn`, `SqlSchemaDiffInput`, `SqlSchemaDiffResult`, `SqlSlot`, `SqlTargetOperationsFormat`, `SqlTextSources`, `StatementColumn`, `StatementOperations`, `StatementOwnership`, `StatementPlanningTarget`, `StorageRenames`, `StorageTypePlanResult`, `StoredEnumValue`, `StoredKeyFill`, `StoredKeyFillField`, `StoredKeyRewrite`, `StoredRewrite`, `StoredRewriteCalls`, `StoredValueCallClasses`, `StoredValueCodec`, `StoredValueReplacement`, `StoredValueRewrite`, `StoredValueSubject`, `SubjectStorage`, `SuppressionRecord`, `TABLE_NAME_CASE_CHANGED_CODE`, `TableMove`, `TableNameCaseGuardTable`, `TableRename`, `TableRenameByHand`, `TableRenameRequest`, `TargetMigrationsCapability`, `TargetRefusal`, `UnfilledValue`, `UnknownKeyProbe`, `UnnamedFieldFill`, `VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED`, `VariantRowRewrite`, `WorkingSchemaOrigins`, `acceptedByDataType`, `appliedStatementsInOrder`, `assembleAuthoringContributions`, `backfillOfDefaultedField`, `checkDatabasePoliciesHeld`, `checkSqlDefaultText`, `checkSqlExpressionText`, `columnTakesTemporaryValue`, `contractColumns`, `contractNamespaceToSchemaIR`, `contractToSchemaIR`, `convertedColumnMeta`, `convertedColumnOf`, `createMigrationPlan`, `createSqlOperationsReader`, `createSqlTextSources`, `detectDestructiveChanges`, `detectTableNameCaseChanges`, `encodeStoredValue`, `exactName`, `extractCodecControlHooks`, `fieldEventStorage`, `fieldOfColumn`, `fieldRenameStorageEffect`, `fieldStatementColumns`, `fillKeyProblem`, `fillValueProblem`, `isUnfilledSlot`, `jsonPathText`, `keepRowsEdit`, `keyPathOf`, `modelRenameStorageEffect`, `otherSpaceDeclaring`, `parseJsonPath`, `partitionCallsByControlPolicy`, `partitionIssuesByControlPolicy`, `planEnumValueRewrites`, `planFieldEventCalls`, `planFieldEventOperations`, `planStatements`, `planStoredRewrites`, `planValueObjectFieldFills`, `planValueObjectFieldRewrites`, `planVariantRowRewrites`, `plannerFailure`, `plannerSuccess`, `probeUnknownKeys`, `readColumnDefault`, `readReportedDefault`, `removalsOfMigration`, `requiredColumnMeta`, `requiredColumnOf`, `requiredColumnsOfMigration`, `resolveColumnRenameAgainst`, `resolveTableRenameAgainst`, `rowsHoldingValueFailure`, `rowsHoldingValueMeta`, `rowsHoldingValueOf`, `rowsWithoutValueFailure`, `rowsWithoutValueSummary`, `runnerFailure`, `runnerSuccess`, `scalarTypeNamesOf`, `slotSource`, `sqlDefaultFunctions`, `sqlOfSlot`, `sqlTypeLookupsOf`, `storageNameOfOperation`, `storedValueOperationIndexes`, `storedValueSubjects`, `subjectsOfCalls`, `unconvertedFieldOf`, `unknownCallNames`, `unmatchedColumnRename`, `unmatchedTableRename`, `unnamedFieldFillOf` are published at `@prisma/orm-family-sql/family/control`; `SqlDiffVerdict`, `SqlDiffVerdictInput`, `StorageTypeVerdict`, `StorageTypeVerdictInput`, `VerifySqlSchemaByDiffInput`, `arraysEqual`, `classifyDiffSubjectGranularity`, `classifySqlDiffIssue`, `computeSqlDiffVerdict`, `computeStorageTypeVerdict`, `verifySqlSchemaByDiff` are published at `@prisma/orm-family-sql/family/diff`; `EnumInfo`, `InferredRelations`, `PslPrinterOptions`, `RelationField`, `buildChildRelationField`, `deriveBackRelationFieldName`, `deriveRelationFieldName`, `inferRelations`, `pluralize`, `toEnumName`, `toFieldName`, `toModelName` are published at `@prisma/orm-family-sql/family/psl-infer`; `ColumnTypeOf`, `ColumnTypeReadsDefault`, `DefaultMappingOptions`, `DefaultMappingResult`, `GeneratorCallRefusal`, `GeneratorCallsResult`, `InferredTypeConstructor`, `InferredTypeConstructors`, `IntrospectedTable`, `PhaseCallText`, `PslTypeArgument`, `PslTypeCall`, `WrittenPslTypeCall`, `WrittenTypeChoiceCall`, `fewestArgumentsCall`, `generatorCallsFor`, `inferColumnTypes`, `inferredTypeConstructors`, `mapDefault`, `sameInNormalForm`, `toEnumMemberName`, `writtenTypeChoiceCall` are published at `@prisma/orm-family-sql/family/psl-build`; `ContractMarkerRow`, `parseContractMarkerRow` are published at `@prisma/orm-family-sql/family/verify`; `ExecuteRequestLowerer`, `Lowerer`, `SqlControlAdapter`, `resolveIntrospectedColumnType` are published at `@prisma/orm-family-sql/family/control-adapter`; `idGeneratorFunctionBindings`, `sqlIntegerArgumentGeneratorFunctions`, `sqlTargetTypeConstructors` are published at `@prisma/orm-family-sql/family/pack`; `Migration` is published at `@prisma/orm-family-sql/family/migration`; `ResolvedDomainModel`, `UNBOUND_DOMAIN_NAMESPACE_ID`, `resolveDomainModel`, `timestampNowRuntimeGenerator` are published at `@prisma/orm-family-sql/family/runtime`; `ResolvedStorageTable`, `resolveStorageTable` are published at `@prisma/orm-family-sql/contract/resolve-storage-table`; `SqlContractSerializer`, `SqlContractSerializerBase`, `SqlEntityHydrationFactory`, `SqlSchemaVerifierBase` are published at `@prisma/orm-family-sql/family/ir`; its other names are no longer published."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Nothing outside its own package imported this path, so it is no longer published; import its names from `@prisma/orm-family-sql/schema-ir/types`."
+  },
+  {
+    "path": "./builder",
+    "export": "AggregateFunctions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `AggregateFunctions` is published at `@prisma/orm-family-sql/builder/types`."
+  },
+  {
+    "path": "./builder",
+    "export": "Functions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `Functions` is published at `@prisma/orm-family-sql/builder/types`."
+  },
+  {
+    "path": "./builder",
+    "export": "GatedMethod",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `GatedMethod` is published at `@prisma/orm-family-sql/builder/types`."
+  },
+  {
+    "path": "./builder",
+    "export": "ResolveRow",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `ResolveRow` is published at `@prisma/orm-family-sql/builder/types`."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ComposedAuthoringHelpers",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `ComposedAuthoringHelpers` is published at `@prisma/orm-family-sql/contract-ts/contract-builder`."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ExtractCodecTypesFromPack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path is no longer published; `ExtractCodecTypesFromPack` is published at `@prisma/orm-family-sql/contract-ts/contract-builder`."
   }
 ]

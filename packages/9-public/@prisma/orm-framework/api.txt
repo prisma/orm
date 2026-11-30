@@ -5587,7 +5587,6 @@
 ./psl-parser: type WrittenScalarResult = { readonly ok: false; readonly reason: 'not-a-literal'; readonly found: 'a function call' | 'a list' | 'an expression' | 'an identifier' | 'an object'; } | { readonly ok: false; readonly reason: 'nul' | 'too-large'; } | { readonly ok: true; readonly written: WrittenScalar; }
 ./psl-printer: function printPsl(ast: PslDocumentAst, options?: PrintPslOptions): string
 ./target-package-config/type-declarations: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
-./target-package-config: function restateTypeDeclarations<Descriptor extends Pick<ComponentMetadata, 'types'>>(descriptor: Descriptor, module: string): Descriptor
 ./ts-render: abstract class TsExpression
 ./ts-render: class TsExpression, abstract required method importRequirements(): readonly ImportRequirement[]
 ./ts-render: class TsExpression, abstract required method renderTypeScript(): string
@@ -5657,56 +5656,6 @@
 ./type-implementations/temporal: function findTemporal(): TemporalImplementation | undefined
 ./type-implementations/temporal: function setFallbackTemporal(implementation: TemporalImplementation): void
 ./type-implementations/temporal: type TemporalImplementation = typeof Temporal
-./type-implementations: const DATE_STRING_NOW_GENERATOR_ID: "dateStringNow"
-./type-implementations: const INSTANT_NOW_GENERATOR_ID: "instantNow"
-./type-implementations: const INSTANT_STRING_NOW_GENERATOR_ID: "instantStringNow"
-./type-implementations: const ISO_DURATION: RegExp
-./type-implementations: const ISO_DURATION_AS_WRITTEN: RegExp
-./type-implementations: const PLAIN_DATE_NOW_GENERATOR_ID: "plainDateNow"
-./type-implementations: const PLAIN_DATE_TIME_NOW_GENERATOR_ID: "plainDateTimeNow"
-./type-implementations: const PLAIN_TIME_NOW_GENERATOR_ID: "plainTimeNow"
-./type-implementations: const TIME_STRING_NOW_GENERATOR_ID: "timeStringNow"
-./type-implementations: function booleanFromInteger(stored: unknown): boolean | undefined
-./type-implementations: function dateOfThisRealm(date: Date): Date
-./type-implementations: function dateStringNow(): string
-./type-implementations: function dateTimeStringNow(fractionDigits: number, form: FractionForm): string
-./type-implementations: function decimalTextWithoutExponent(text: string): string | undefined
-./type-implementations: function decimalTextWithoutLeadingZeros(text: string): string
-./type-implementations: function describeValue(value: unknown): string
-./type-implementations: function findNonJsonValue(value: unknown, options?: FindNonJsonValueOptions): NonJsonValue | undefined
-./type-implementations: function findTemporal(): TemporalImplementation | undefined
-./type-implementations: function fractionDigitsOf(params: GeneratorParams, maxFractionDigits: number): number
-./type-implementations: function hasDigitsBelow(text: string, fractionDigits: number): boolean
-./type-implementations: function hasDigitsBelowAMillisecond(text: string): boolean
-./type-implementations: function instantNow(temporal: TemporalImplementation, fractionDigits: number): Temporal.Instant
-./type-implementations: function instantStringNow(fractionDigits: number, form: FractionForm): string
-./type-implementations: function integerFromBoolean(value: boolean): 0 | 1
-./type-implementations: function isDate(value: unknown): value is Date
-./type-implementations: function isDecimalText(text: string): boolean
-./type-implementations: function isValidDate(value: unknown): value is Date
-./type-implementations: function plainDateNow(temporal: TemporalImplementation): Temporal.PlainDate
-./type-implementations: function plainDateTimeNow(temporal: TemporalImplementation, fractionDigits: number): Temporal.PlainDateTime
-./type-implementations: function plainTimeNow(temporal: TemporalImplementation, fractionDigits: number): Temporal.PlainTime
-./type-implementations: function printedDecimalText(text: string): string
-./type-implementations: function setFallbackTemporal(implementation: TemporalImplementation): void
-./type-implementations: function temporalFromText<T>(temporal: TemporalImplementation, text: string, parse: (temporal: TemporalImplementation, text: string) => T): TemporalFromTextResult<T>
-./type-implementations: function temporalToText(value: TemporalValue, temporalTag: TemporalTag, isoText?: (value: TemporalValue) => string): TemporalToTextResult
-./type-implementations: function timeStringNow(fractionDigits: number, form: FractionForm): string
-./type-implementations: function utcIsoTextOf(value: Date, earliestMilliseconds: number): string | undefined
-./type-implementations: function withThreeFractionDigits(text: string): string
-./type-implementations: function withoutUtcDesignator(isoText: string): string
-./type-implementations: function withoutZerosBelowAMillisecond(text: string): string
-./type-implementations: interface FindNonJsonValueOptions
-./type-implementations: interface FindNonJsonValueOptions, readonly optional property tagOf?: (value: object) => string | undefined
-./type-implementations: interface NonJsonValue
-./type-implementations: interface NonJsonValue, readonly required property path: string
-./type-implementations: interface NonJsonValue, readonly required property received: string
-./type-implementations: interface TemporalValue
-./type-implementations: interface TemporalValue, readonly optional property calendarId?: string
-./type-implementations: interface TemporalValue, required property toString: () => string
-./type-implementations: type GeneratorParams = Readonly<Record<string, unknown>> | undefined
-./type-implementations: type TemporalImplementation = typeof Temporal
-./type-implementations: type TemporalTag = 'Temporal.Instant' | 'Temporal.PlainDate' | 'Temporal.PlainDateTime' | 'Temporal.PlainTime'
 ./utils/abortable: function abortable(signal: AbortSignal): <T>(promise: Promise<T>) => Promise<T>
 ./utils/array-equal: function isArrayEqual<T>(a: readonly T[], b: readonly T[]): boolean
 ./utils/assertions: function assertDefined<T>(value: T | null | undefined, message: string): asserts value is T
@@ -5799,95 +5748,3 @@
 ./utils/types: type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends ((k: infer I) => void) ? I : never
 ./utils/upgrade-guides: const APP_UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app"
 ./utils/upgrade-guides: const UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading"
-./utils: class InvariantError extends Error
-./utils: class InvariantError, constructor(message: string, options?: { readonly cause?: unknown; })
-./utils: class InvariantError, readonly required property isPrismaInvariantError = true
-./utils: const APP_UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app"
-./utils: const DOCS_BASE = "https://docs.prisma.io/docs/orm/v8/reference/error-reference"
-./utils: const DOCS_ERRORS_VERSION = "v8"
-./utils: const UPGRADE_GUIDES_URL = "https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading"
-./utils: function abortable(signal: AbortSignal): <T>(promise: Promise<T>) => Promise<T>
-./utils: function and<T, U, E>(left: Result<T, readonly E[]>, right: Result<U, readonly E[]>): Result<void, readonly E[]>
-./utils: function assertDefined<T>(value: T | null | undefined, message: string): asserts value is T
-./utils: function assertNever(value: never, message?: string): never
-./utils: function blindCast<TargetType, _Reason extends string>(input: unknown): TargetType
-./utils: function canonicalStringify(value: unknown): string
-./utils: function castAs<Type>(value: Type): Type
-./utils: function clipToUtf8Bytes(text: string, maxBytes: number): string
-./utils: function counted(count: number, noun: string): string
-./utils: function docsUrlFor(code: string): string
-./utils: function hashContent(value: string): Promise<string>
-./utils: function ifDefined<K extends string, V>(key: K, value: V | undefined): Record<never, never> | { [P in K]: V; }
-./utils: function invariant(condition: boolean, message: string): asserts condition
-./utils: function isArrayEqual<T>(a: readonly T[], b: readonly T[]): boolean
-./utils: function isInvariantError(e: unknown): e is InvariantError
-./utils: function isRecord(value: unknown): value is Record<string, unknown>
-./utils: function isStructuredError(e: unknown): e is StructuredError
-./utils: function isStructuredErrorCode(code: string): code is StructuredError['code']
-./utils: function isThenable<T>(value: PromiseLike<T> | T): value is PromiseLike<T>
-./utils: function notOk<F>(failure: F): NotOk<F>
-./utils: function ok<T>(value: T): Ok<T>
-./utils: function okVoid(): Ok<void>
-./utils: function or<T, U, E>(left: Result<T, readonly E[]>, right: Result<U, readonly E[]>): Result<T | U, readonly E[]>
-./utils: function redactDatabaseUrl(url: string): RedactedDatabaseUrl
-./utils: function structuredError(code: StructuredError['code'], message: string, options?: StructuredErrorOptions): StructuredError
-./utils: function suppressIdleConnectionErrors<T extends ErrorEventSource>(target: T): T
-./utils: function utf8ByteLength(text: string): number
-./utils: function withoutTrailing(text: string, character: string): string
-./utils: interface Diagnostic
-./utils: interface Diagnostic, readonly optional property docsUrl?: string
-./utils: interface Diagnostic, readonly optional property meta?: Record<string, unknown>
-./utils: interface Diagnostic, readonly optional property where?: { readonly path?: string; readonly line?: number; }
-./utils: interface Diagnostic, readonly optional property why?: string
-./utils: interface Diagnostic, readonly required property code: `${string}.${string}`
-./utils: interface Diagnostic, readonly required property nextActions: readonly NextAction[]
-./utils: interface Diagnostic, readonly required property severity: 'error' | 'info' | 'warn'
-./utils: interface Diagnostic, readonly required property summary: string
-./utils: interface NextAction
-./utils: interface NextAction, readonly optional property command?: string
-./utils: interface NextAction, readonly optional property commands?: readonly string[]
-./utils: interface NextAction, readonly optional property reason?: string
-./utils: interface NextAction, readonly optional property url?: string
-./utils: interface NextAction, readonly required property kind: 'done' | 'edit-file' | 'open-url' | 'run-command' | 'user-choice'
-./utils: interface NextAction, readonly required property label: string
-./utils: interface NotOk, readonly required property failure: F
-./utils: interface NotOk, readonly required property ok: false
-./utils: interface NotOk, required method assertNotOk(): F
-./utils: interface NotOk, required method assertOk(): never
-./utils: interface NotOk<F>
-./utils: interface Ok, readonly required property ok: true
-./utils: interface Ok, readonly required property value: T
-./utils: interface Ok, required method assertNotOk(): never
-./utils: interface Ok, required method assertOk(): T
-./utils: interface Ok<T>
-./utils: interface RedactedDatabaseUrl
-./utils: interface RedactedDatabaseUrl, readonly optional property database?: string
-./utils: interface RedactedDatabaseUrl, readonly optional property host?: string
-./utils: interface RedactedDatabaseUrl, readonly optional property port?: string
-./utils: interface RedactedDatabaseUrl, readonly optional property username?: string
-./utils: interface StructuredError extends Error
-./utils: interface StructuredError, readonly optional property docsUrl?: string
-./utils: interface StructuredError, readonly optional property fix?: string
-./utils: interface StructuredError, readonly optional property meta?: Record<string, unknown>
-./utils: interface StructuredError, readonly optional property nextActions?: readonly NextAction[]
-./utils: interface StructuredError, readonly optional property severity?: 'error' | 'info' | 'warn'
-./utils: interface StructuredError, readonly optional property where?: { readonly path?: string; readonly line?: number; }
-./utils: interface StructuredError, readonly optional property why?: string
-./utils: interface StructuredError, readonly required property code: `${string}.${string}`
-./utils: interface StructuredErrorOptions
-./utils: interface StructuredErrorOptions, readonly optional property cause?: unknown
-./utils: interface StructuredErrorOptions, readonly optional property docsUrl?: string
-./utils: interface StructuredErrorOptions, readonly optional property fix?: string
-./utils: interface StructuredErrorOptions, readonly optional property meta?: Record<string, unknown>
-./utils: interface StructuredErrorOptions, readonly optional property nextActions?: readonly NextAction[]
-./utils: interface StructuredErrorOptions, readonly optional property severity?: 'error' | 'info' | 'warn'
-./utils: interface StructuredErrorOptions, readonly optional property where?: { readonly path?: string; readonly line?: number; }
-./utils: interface StructuredErrorOptions, readonly optional property why?: string
-./utils: type JsonArray = readonly JsonValue[]
-./utils: type JsonObject = { readonly [key: string]: JsonValue; }
-./utils: type JsonPrimitive = boolean | null | number | string
-./utils: type JsonValue = JsonArray | JsonObject | JsonPrimitive
-./utils: type Result<T, F> = NotOk<F> | Ok<T>
-./utils: type Simplify<T> = { [K in keyof T]: T[K]; } & {}
-./utils: type SimplifyDeep<T> = T extends readonly (infer Element)[] ? T extends unknown[] ? SimplifyDeep<Element>[] : readonly SimplifyDeep<Element>[] : T extends ((...args: never[]) => unknown) | Date | RegExp | Uint8Array | bigint | boolean | number | string | symbol ? T : T extends object ? { [K in keyof T]: SimplifyDeep<T[K]>; } : T
-./utils: type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends ((k: infer I) => void) ? I : never

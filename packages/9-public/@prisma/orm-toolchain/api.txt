@@ -3,6 +3,7 @@
 (not exported) const migrationListResultSchema: ObjectType<{ ok: true; summary: string; spaces: { space: string; migrations: { name: string; hash: string; fromContract: null | string; toContract: string; operationCount: number; createdAt: string; refs: string[]; providedInvariants: string[]; }[]; }[]; }, {}>
 (not exported) const migrationSpaceGraphEntrySchema: ObjectType<{ space: string; contracts: { hash: string; refs: string[]; }[]; migrations: { name: string; hash: string; fromContract: null | string; toContract: string; }[]; }, {}>
 (not exported) const migrationSpaceListEntrySchema: ObjectType<{ space: string; migrations: { name: string; hash: string; fromContract: null | string; toContract: string; operationCount: number; createdAt: string; refs: string[]; providedInvariants: string[]; }[]; }, {}>
+(not exported) function emit(contract: Contract, stack: EmitStackInput, targetFamily: EmissionSpi, options: EmitOptions_2): Promise<EmitResult_2>
 (not exported) interface AnsweredWithoutAsking
 (not exported) interface AnsweredWithoutAsking, readonly optional property removedNamespace?: string
 (not exported) interface AnsweredWithoutAsking, readonly required property subject: string
@@ -42,6 +43,27 @@
 (not exported) interface DescriptorMigrationPackage, readonly required property dirName: string
 (not exported) interface DescriptorMigrationPackage, readonly required property metadata: MigrationMetadata
 (not exported) interface DescriptorMigrationPackage, readonly required property ops: MigrationOps
+(not exported) interface EmitOptions_2
+(not exported) interface EmitOptions_2, readonly optional property outputJsonPath?: string
+(not exported) interface EmitOptions_2, readonly optional property supportsNamespaces?: boolean
+(not exported) interface EmitOptions_2, readonly required property deserializeContract: (json: Record<string, unknown>) => Contract
+(not exported) interface EmitOptions_2, readonly required property normalizeStorage: NormalizeStorage
+(not exported) interface EmitOptions_2, readonly required property serializeContract: SerializeContract
+(not exported) interface EmitOptions_2, readonly required property typesModule: string
+(not exported) interface EmitResult_2
+(not exported) interface EmitResult_2, readonly optional property executionHash?: string
+(not exported) interface EmitResult_2, readonly required property contractDts: string
+(not exported) interface EmitResult_2, readonly required property contractJson: string
+(not exported) interface EmitResult_2, readonly required property profileHash: string
+(not exported) interface EmitResult_2, readonly required property storageHash: string
+(not exported) interface EmitStackInput
+(not exported) interface EmitStackInput, readonly optional property aggregateDescriptors?: ReadonlyArray<AggregateDescriptor>
+(not exported) interface EmitStackInput, readonly optional property codecDescriptors?: ReadonlyArray<AnyCodecDescriptor>
+(not exported) interface EmitStackInput, readonly optional property codecLookup?: CodecLookup
+(not exported) interface EmitStackInput, readonly optional property codecTypeImports?: ReadonlyArray<TypesImportSpec>
+(not exported) interface EmitStackInput, readonly optional property extensionIds?: ReadonlyArray<string>
+(not exported) interface EmitStackInput, readonly optional property parameterizedOutputTypeImports?: ReadonlyArray<TypesImportSpec>
+(not exported) interface EmitStackInput, readonly optional property queryOperationTypeImports?: ReadonlyArray<TypesImportSpec>
 (not exported) interface ExecuteDbSignSuccess
 (not exported) interface ExecuteDbSignSuccess, readonly required property changePolicy: readonly ChangeStrategy[] | undefined
 (not exported) interface ExecuteDbSignSuccess, readonly required property spaces: readonly DbSignSpaceOutcome[]
@@ -240,76 +262,6 @@
 (not exported) type NamespaceAnswer = 'delete' | 'rename'
 (not exported) type SchemaEntityKindClassifier = (issue: SchemaDiffIssue) => string | undefined
 (not exported) type SchemaSubjectClassifier = (issue: SchemaDiffIssue) => DiffSubjectGranularity | undefined
-./cli-telemetry: const TELEMETRY_BACKEND_URL = "https://cmpbfbsdp09hr3jf7pojjs5qs.ewr.prisma.build"
-./cli-telemetry: const TELEMETRY_ENDPOINT_PATH = "/events"
-./cli-telemetry: function ensureInstallationId(): string
-./cli-telemetry: function loadProjectConfig(projectRoot: string): Promise<ProjectConfigFields>
-./cli-telemetry: function readUserConfig(): UserConfig
-./cli-telemetry: function resolveGating(inputs: GatingInputs): GatingResolution
-./cli-telemetry: function resolveTelemetryEndpoint(env?: Readonly<Record<string, string | undefined>>): string
-./cli-telemetry: function runTelemetry(inputs: RunTelemetryInputs): TelemetryRunOutcome
-./cli-telemetry: function sanitizeCommanderResult(input: CommanderResultShape): SanitisedCommand
-./cli-telemetry: function senderModuleUrl(importMetaUrl: string): string
-./cli-telemetry: function userConfigPath(): string
-./cli-telemetry: function writeUserConfig(partial: Partial<UserConfig>): void
-./cli-telemetry: interface CommanderOptionShape
-./cli-telemetry: interface CommanderOptionShape, readonly required property attributeName: string
-./cli-telemetry: interface CommanderOptionShape, readonly required property longName: null | string
-./cli-telemetry: interface CommanderOptionShape, readonly required property source: null | string
-./cli-telemetry: interface CommanderResultShape
-./cli-telemetry: interface CommanderResultShape, readonly required property commandPath: readonly string[]
-./cli-telemetry: interface CommanderResultShape, readonly required property options: readonly CommanderOptionShape[]
-./cli-telemetry: interface CommanderResultShape, readonly required property positionalArgs: readonly string[]
-./cli-telemetry: interface GatingInputs
-./cli-telemetry: interface GatingInputs, readonly required property config: UserConfig
-./cli-telemetry: interface GatingInputs, readonly required property env: Readonly<Record<string, string | undefined>>
-./cli-telemetry: interface ParentToSenderPayload
-./cli-telemetry: interface ParentToSenderPayload, readonly optional property databaseTarget?: string
-./cli-telemetry: interface ParentToSenderPayload, readonly optional property exitCode?: number
-./cli-telemetry: interface ParentToSenderPayload, readonly required property command: string
-./cli-telemetry: interface ParentToSenderPayload, readonly required property endpoint: string
-./cli-telemetry: interface ParentToSenderPayload, readonly required property flags: readonly string[]
-./cli-telemetry: interface ParentToSenderPayload, readonly required property installationId: string
-./cli-telemetry: interface ParentToSenderPayload, readonly required property projectRoot: string
-./cli-telemetry: interface ParentToSenderPayload, readonly required property version: string
-./cli-telemetry: interface ProjectConfigFields
-./cli-telemetry: interface ProjectConfigFields, readonly required property databaseTarget: null | string
-./cli-telemetry: interface ProjectConfigFields, readonly required property extensions: readonly string[]
-./cli-telemetry: interface RunTelemetryInputs
-./cli-telemetry: interface RunTelemetryInputs, readonly optional property databaseTarget?: string
-./cli-telemetry: interface RunTelemetryInputs, readonly optional property env?: Readonly<Record<string, string | undefined>>
-./cli-telemetry: interface RunTelemetryInputs, readonly optional property userConfig?: UserConfig
-./cli-telemetry: interface RunTelemetryInputs, readonly required property command: CommanderResultShape
-./cli-telemetry: interface RunTelemetryInputs, readonly required property exitCode: number | undefined
-./cli-telemetry: interface RunTelemetryInputs, readonly required property isCI: boolean
-./cli-telemetry: interface RunTelemetryInputs, readonly required property projectRoot: string
-./cli-telemetry: interface RunTelemetryInputs, readonly required property senderPath: string
-./cli-telemetry: interface RunTelemetryInputs, readonly required property version: string
-./cli-telemetry: interface SanitisedCommand
-./cli-telemetry: interface SanitisedCommand, readonly required property command: string
-./cli-telemetry: interface SanitisedCommand, readonly required property flags: readonly string[]
-./cli-telemetry: interface TelemetryEvent
-./cli-telemetry: interface TelemetryEvent, readonly required property agent: null | string
-./cli-telemetry: interface TelemetryEvent, readonly required property arch: string
-./cli-telemetry: interface TelemetryEvent, readonly required property command: string
-./cli-telemetry: interface TelemetryEvent, readonly required property databaseTarget: null | string
-./cli-telemetry: interface TelemetryEvent, readonly required property exitCode: null | number
-./cli-telemetry: interface TelemetryEvent, readonly required property extensions: readonly string[]
-./cli-telemetry: interface TelemetryEvent, readonly required property flags: readonly string[]
-./cli-telemetry: interface TelemetryEvent, readonly required property installationId: string
-./cli-telemetry: interface TelemetryEvent, readonly required property os: string
-./cli-telemetry: interface TelemetryEvent, readonly required property packageManager: null | string
-./cli-telemetry: interface TelemetryEvent, readonly required property runtimeName: string
-./cli-telemetry: interface TelemetryEvent, readonly required property runtimeVersion: string
-./cli-telemetry: interface TelemetryEvent, readonly required property tsVersion: null | string
-./cli-telemetry: interface TelemetryEvent, readonly required property version: string
-./cli-telemetry: interface UserConfig
-./cli-telemetry: interface UserConfig, readonly index signature [key: string]: unknown
-./cli-telemetry: interface UserConfig, readonly optional property enableTelemetry?: boolean
-./cli-telemetry: interface UserConfig, readonly optional property installationId?: string
-./cli-telemetry: type GatingDisabledReason = 'env-override' | 'stored-opt-out'
-./cli-telemetry: type GatingResolution = { readonly enabled: false; readonly reason: GatingDisabledReason; } | { readonly enabled: true; }
-./cli-telemetry: type TelemetryRunOutcome = { readonly spawned: false; readonly reason: 'ci' | 'fork-failed' | 'gated-off'; } | { readonly spawned: true; }
 ./cli/config-types: export defineConfig from @prisma/orm-framework/config/config-types
 ./cli/config-types: export type ContractConfig from @prisma/orm-framework/config/config-types
 ./cli/config-types: export type ContractSourceContext from @prisma/orm-framework/config/config-types
@@ -864,41 +816,6 @@
 ./emitter/domain-type-generation: type ResolvedFieldValueSet = { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }
 ./emitter/domain-type-generation: type StorageValueSetResolver = (modelName: string, fieldName: string, model: ContractModelBase) => ResolvedFieldValueSet | undefined
 ./emitter/domain-type-generation: type TypeOverride = { readonly output?: string; readonly input?: string; }
-./emitter: function deduplicateImports(imports: TypesImportSpec[]): TypesImportSpec[]
-./emitter: function emit(contract: Contract, stack: EmitStackInput, targetFamily: EmissionSpi, options: EmitOptions): Promise<EmitResult>
-./emitter: function generateCodecTypeIntersection(imports: ReadonlyArray<TypesImportSpec>, named: string): string
-./emitter: function generateContractDts(contract: Contract, emitter: EmissionSpi, codecTypeImports: ReadonlyArray<TypesImportSpec>, hashes: { readonly storageHash: string; readonly executionHash?: string; readonly profileHash: string; }, typesModule: string, options?: GenerateContractTypesOptions, codecLookup?: CodecLookup): string
-./emitter: function generateHashTypeAliases(hashes: { readonly storageHash: string; readonly executionHash?: string; readonly profileHash: string; }): string
-./emitter: function generateModelRelationsType(relations: Record<string, unknown>): string
-./emitter: function generateRootsType(roots: Record<string, CrossReference> | undefined): string
-./emitter: function getEmittedArtifactPaths(outputJsonPath: string): EmittedArtifactPaths
-./emitter: function serializeObjectKey(key: string): string
-./emitter: function serializeValue(value: unknown): string
-./emitter: function typesImportRequirements(imports: ReadonlyArray<TypesImportSpec>): ImportRequirement[]
-./emitter: interface EmitOptions
-./emitter: interface EmitOptions, readonly optional property outputJsonPath?: string
-./emitter: interface EmitOptions, readonly optional property supportsNamespaces?: boolean
-./emitter: interface EmitOptions, readonly required property deserializeContract: (json: Record<string, unknown>) => Contract
-./emitter: interface EmitOptions, readonly required property normalizeStorage: NormalizeStorage
-./emitter: interface EmitOptions, readonly required property serializeContract: SerializeContract
-./emitter: interface EmitOptions, readonly required property typesModule: string
-./emitter: interface EmitResult
-./emitter: interface EmitResult, readonly optional property executionHash?: string
-./emitter: interface EmitResult, readonly required property contractDts: string
-./emitter: interface EmitResult, readonly required property contractJson: string
-./emitter: interface EmitResult, readonly required property profileHash: string
-./emitter: interface EmitResult, readonly required property storageHash: string
-./emitter: interface EmitStackInput
-./emitter: interface EmitStackInput, readonly optional property aggregateDescriptors?: ReadonlyArray<AggregateDescriptor>
-./emitter: interface EmitStackInput, readonly optional property codecDescriptors?: ReadonlyArray<AnyCodecDescriptor>
-./emitter: interface EmitStackInput, readonly optional property codecLookup?: CodecLookup
-./emitter: interface EmitStackInput, readonly optional property codecTypeImports?: ReadonlyArray<TypesImportSpec>
-./emitter: interface EmitStackInput, readonly optional property extensionIds?: ReadonlyArray<string>
-./emitter: interface EmitStackInput, readonly optional property parameterizedOutputTypeImports?: ReadonlyArray<TypesImportSpec>
-./emitter: interface EmitStackInput, readonly optional property queryOperationTypeImports?: ReadonlyArray<TypesImportSpec>
-./emitter: interface EmittedArtifactPaths
-./emitter: interface EmittedArtifactPaths, readonly required property dtsPath: string
-./emitter: interface EmittedArtifactPaths, readonly required property jsonPath: string
 ./migration-tools/aggregate: function allStorageElementsExternal(contract: Contract): boolean
 ./migration-tools/aggregate: function buildFabricatedMigrationEdge(args: { readonly currentMarkerStorageHash: null | string | undefined; readonly destinationStorageHash: string; readonly operationCount: number; readonly destinationContractJson?: unknown; }): AggregateMigrationEdgeRef
 ./migration-tools/aggregate: function collectAggregateNamespaces(aggregate: ContractSpaceAggregate, originContract?: Contract | null): { readonly storage: { readonly namespaces: Readonly<Record<string, StorageNamespace>>; }; readonly contracts: readonly Contract[]; }
