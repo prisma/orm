@@ -1,4 +1,4 @@
-import { convertContractDocument } from '@internal/contract/stored-format';
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { Contract } from '@internal/contract/types';
 import type {
   ContractSpace,

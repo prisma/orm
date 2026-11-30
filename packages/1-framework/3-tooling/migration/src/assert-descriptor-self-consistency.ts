@@ -1,5 +1,5 @@
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { NormalizeStorage } from '@internal/contract/hashing';
-import { convertContractDocument } from '@internal/contract/stored-format';
 import { errorDescriptorHeadHashMismatch } from './errors';
 import { recomputePublishedStorageHash } from './hash';
 

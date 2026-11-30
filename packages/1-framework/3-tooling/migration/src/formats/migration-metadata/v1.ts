@@ -1,4 +1,4 @@
-import type { StoredDocument } from '@internal/contract/stored-format';
+import type { StoredDocument } from '@internal/contract/format-version';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type } from 'arktype';
 import type { MigrationMetadata } from '../../metadata';

@@ -1,11 +1,10 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { isPlainRecord } from '@internal/contract/is-plain-record';
 import {
-  CONTRACT_FORMAT,
   NEWEST_CONTRACT_FORMAT_VERSION,
   type NewestContractFormatVersion,
-  readStoredDocument,
-} from '@internal/contract/stored-format';
+} from '@internal/contract/format-version';
+import { isPlainRecord } from '@internal/contract/is-plain-record';
+import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import { withDerivedToOneRelationNullability } from '@internal/contract-authoring';
 import type { DataTypeLookup } from '@internal/framework-components/codec';

@@ -11,13 +11,11 @@ describe('format version entry points', () => {
     ]);
   });
 
-  it('keep how Prisma tells a contract built in memory, relabels an error with a path and converts a stored document in the stored-format entry', () => {
+  it('keep how Prisma tells a contract built in memory, relabels an error with a path and reads any stored file in the stored-format entry, and no name of the other entry', () => {
     expect(Object.keys(storedFormatEntry).sort()).toEqual([
       'CONTRACT_FORMAT',
       'CONTRACT_FORMAT_VERSIONS_READ',
-      'NEWEST_CONTRACT_FORMAT_VERSION',
       'carriesFormatVersion',
-      'convertContractDocument',
       'formatVersionErrorAt',
       'isContractBuiltInMemory',
       'readStoredDocument',
