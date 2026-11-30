@@ -61,6 +61,9 @@ Sent to thucydides-56 for the GA release plan: squash the release candidates' mi
 
 ## Known gaps, recorded for later slices
 
+- On SQLite, MySQL and MongoDB the fact "the policies are in the application marker's `meta.policies`" is written in each adapter's `readDatabaseConfig`, in the SQLite and MySQL `recordDatabasePolicies`, and in MongoDB's `markerSwapFailure`. Slice 5 removes them all when those targets get a config table.
+- On those targets a corrupt application marker row blocks the policies read with the marker's corrupt-row error, whose advice (delete the row) would also delete the policies. Slice 5.
+
 - On SQLite and MySQL, a `meta` column that is not valid JSON reads as the default policies rather than corrupt (`parseMeta` in `packages/2-sql-family/9-family/src/core/verify.ts`). Slice 5.
 - For a role named `prisma`, a pack's extension installed without a schema lands in the schema `prisma`. Slice 8.
 - No manual QA has covered an extension space through the upgrade (the QA setup has no extension installed).
