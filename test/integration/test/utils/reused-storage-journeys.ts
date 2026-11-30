@@ -219,6 +219,52 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   await expectSettled(journey, 'M3.06');
 }
 
+const unreferencedContract = `// use prisma-8
+
+model Person {
+  id   Int    @id
+  name String
+  @@map("accounts")
+}
+
+model Order {
+  id        Int @id
+  accountId Int @map("account_id")
+  @@map("orders")
+}
+`;
+
+/**
+ * `Account` removed and `Person` added in its table, where `Order` references the table with `ON DELETE NO ACTION` and the change removes that reference: `--delete` drops the foreign key first, so the delete neither fails on it nor reaches the orders, which keep their rows.
+ */
+export async function reusedTableDroppedReferenceJourney(
+  journey: StoredNameJourney,
+): Promise<void> {
+  await start(
+    journey,
+    referencedContract('Account').replace('onDelete: Cascade', 'onDelete: NoAction'),
+    `${ACCOUNT_SEED}; INSERT INTO "orders" (id, account_id) VALUES (10, 1), (11, 2)`,
+    'M8.01',
+  );
+  await emit(journey, unreferencedContract, 'M8.02');
+  const error = await refusal(journey, [], 'M8.03');
+  expect([error.code, flagsOf(error)], 'M8.03: asked about Account').toEqual([
+    'CLI.CONSENT_REQUIRED',
+    MODEL_FLAGS,
+  ]);
+  expect(error.why, 'M8.03: the delete does not act on the orders').not.toContain('"orders"');
+  expect(await planAndApply(journey, ['--delete', 'Account'], 'M8.04')).toEqual([
+    { label: 'Drop constraint "orders_account_id_fkey" on "orders"', operationClass: 'widening' },
+    { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
+    { label: 'Drop index "orders_account_id_idx_3b48271c"', operationClass: 'widening' },
+  ]);
+  expect(
+    [await accounts(journey), await rows(journey, 'SELECT id FROM "orders" ORDER BY id')],
+    'M8.05: the orders keep their rows',
+  ).toEqual([[], [{ id: 10 }, { id: 11 }]]);
+  await expectSettled(journey, 'M8.06');
+}
+
 const fieldContract = (field: string) => `// use prisma-8
 
 model User {

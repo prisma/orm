@@ -20,6 +20,7 @@ import {
   reusedKeyColumnJourney,
   reusedReferencedTableJourney,
   reusedStoredValueJourney,
+  reusedTableDroppedReferenceJourney,
   reusedTableJourney,
   reusedTableWithDbFlagJourney,
   reusedTableWithNewColumnJourney,
@@ -81,6 +82,10 @@ const OTHER_CASES: readonly Case[] = [
   {
     name: 'gives new values to a reused primary key column another table references through the route of its refusal',
     follow: reusedKeyColumnRouteJourney,
+  },
+  {
+    name: 'drops the foreign key the change removes before deleting the rows it references',
+    follow: reusedTableDroppedReferenceJourney,
   },
   {
     name: 'adds back the check of a reused enum column after --delete',

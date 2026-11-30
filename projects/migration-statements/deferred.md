@@ -812,3 +812,48 @@ When a field is removed and its column is dropped (no new field reuses it), the 
 Nothing is lost, but the plan cannot be applied, and the user's only route is to drop the index by hand. The reused-column drop on this branch avoids it by dropping each partial or expression index of the table before the column (`sqliteDropColumnCalls` in `planner.ts`). The fix here is the same: in the issue planner, put the drop of each partial or expression index of a table before a drop of one of its columns. The same holds for the reused-column drop under `migration plan`, which plans from the contract and cannot see an index only the database has; the fix should cover both paths and share `sqliteDropColumnCalls`'s rule.
 
 **Why deferred:** it is the contract-driven drop on `main`, not this slice's reused-column path, and it changes the issue planner's emission order for every SQLite plan.
+
+## A contract space that declares objects only in other namespaces is not seen by a reused-column drop from the contracts
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951548, 2026-12-01, by reading the code; not run.
+
+`#otherSpaceInComposition` in `packages/2-sql-family/9-family/src/core/migrations/statement-planning.ts` asks the ownership oracle which spaces declare the unbound namespace and each namespace the origin and destination contracts name. A space that declares objects only in another namespace, such as a view in `audit` that reads the app's column, is not found, so under `migration plan` the plan offers `--delete` and writes a bare `DROP COLUMN`. At apply the drop fails inside its transaction and changes nothing; `db update` against the database reads the view and refuses with the rename. Nothing is lost.
+
+Why deferred: the oracle (`SchemaOwnership` in `packages/1-framework/1-core/framework-components/src/control/control-migration-types.ts`) can say which spaces declare a namespace it is asked about, but cannot list the spaces or namespaces of the composition, so the family cannot ask about the right namespace or tell that another space exists. Either needs a change to that framework interface. It belongs with the entry above, whose fix (giving the offline plan the objects other spaces declare) would also close this.
+
+## The question about deleted rows can leave out a referencing table in another namespace
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comments 4745951556 and 4745951573, 2026-12-01, by reading the code; not run.
+
+`referencingTables` and `quotedTables` in `packages/3-targets/postgres/1-target/src/core/migrations/operation-subjects.ts` build the PostgreSQL advice that says what deleting rows does to the rows of other tables. Two cases word it wrong:
+
+- `billing.entries` and `audit.entries` both reference the deleted rows: the advice names `"entries"` once, since it keeps only the table name.
+- The same plan renames namespace `old_app` to `new_app` and reuses `accounts` there: the delete names `new_app.accounts`, the lookup reads the origin contract, whose foreign keys target `old_app.accounts`, and finds none, so the advice leaves out the cascade.
+
+The delete itself is right in both cases, and the question still asks; only its description of the effect on other tables is short. Fix: carry the namespace in `ReferencingTable` and qualify the names that collide, and for a `DeleteEveryRowCall` look up the removed model's origin table (`modelTable(locator.contract, model)`) instead of the call's coordinate.
+
+Why deferred: wording of the advice, not what the plan does; the namespace-rename case needs a namespace rename and a reused table in one plan.
+
+## The delete of a reused table's rows does not see rows that row-level security hides from the migration role
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951587, 2026-12-01, by reading the code; not run.
+
+`DeleteEveryRowCall` runs `DELETE FROM <table>` with the postcheck `SELECT NOT EXISTS (SELECT 1 FROM <table>)`. When the table has row-level security enabled and the migration role neither bypasses it (superuser, `BYPASSRLS`) nor owns the table without `FORCE ROW LEVEL SECURITY`, both statements see only the rows the policies show the role. Hidden rows survive, the postcheck passes, and the new model then reads them. Nothing is deleted that the user did not agree to; the opposite: rows the user agreed to delete stay.
+
+Why deferred: the fix is a choice between a check that cannot be fooled by row-level security (for example a count read with row security off, which needs privileges the role may lack) and a refusal before the delete when row-level security may hide rows from the role. The Prisma tables migration already makes the refusal for its marker copy (`migration.ts`), which is a precedent, but the rule for user tables needs a decision on how a plan learns the role's privileges.
+
+## A text match in a policy of an observed table can refuse a reused column's drop that nothing blocks
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951626, 2026-12-01, by reading the code; not run.
+
+`droppedBeforeColumn` in `packages/3-targets/postgres/1-target/src/core/migrations/working-schema.ts` finds the policies that use a dropped column by matching their SQL as text (`sqlMentionsColumn` in `column-mentions.ts`). A policy of another table that names the table and the column in a string, such as `kind = 'users n'` on table `audit` for a drop of `users.n`, matches. When `audit` is `@@control(observed)`, the family refuses the drop, though PostgreSQL would drop the column without touching the policy. The refusal is loud and offers the rename; nothing is lost.
+
+Why deferred: `db update` could take the policies that use the column from PostgreSQL's dependency records, which it already reads for the objects the schema does not show, but `migration plan` plans from the contracts, which have only the text, and both must drop the same objects. Splitting the two needs a decision on how the two paths stay in agreement.
+
+## SQLite: a column whose name contains a double quote escapes the trigger check of its drop
+
+**Found:** CodeRabbit's fourth review of the storage takeovers pull request (prisma/orm#31295), comment 4745951632, 2026-12-01, by reading the code; not run.
+
+`triggersLostByColumnDropSql` in `packages/3-targets/sqlite/1-target/src/contract-free/table-dependents.ts` finds a trigger that names the dropped column by searching its SQL for the raw name. For a column named `a"b`, SQL writes `"a""b"`, so the search misses it, and an in-place drop under `migration plan` can leave such a trigger broken. Introspection (`sqlNamesIdentifier`) matches the doubled form, so `db update` refuses before asking.
+
+Why deferred: a column name with a double quote is rare, and the fix (searching for the doubled form as well, in SQL) belongs with the text-match rules the check shares with introspection.

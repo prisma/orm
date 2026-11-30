@@ -723,25 +723,35 @@ export function createDbSignCommand(
         }
         const spaces = signed.value.spaces;
 
+        const advanced: (AdvancedRef & { readonly previousHash: string | undefined })[] = [];
+        const unwritten: (UnwrittenRef & { readonly cause: unknown })[] = [];
         const app = spaces.find((outcome) => isSigned(outcome) && outcome.space === APP_SPACE_ID);
         if (advancement !== null && app !== undefined && isSigned(app)) {
+          const hash = app.contract.storageHash;
           const recorded = await recordStorageContract({
             config: ctx.config,
             migrationsDir,
-            hash: app.contract.storageHash,
+            hash,
             contractIR: advancement.contractIR,
             answered: false,
-          });
-          if (!recorded.ok) return notOk(normalizeError(recorded.failure));
-          if (recorded.value.warning !== undefined) {
+          }).catch((error: unknown) => notOk(error));
+          if (!recorded.ok) {
+            const cause = recorded.failure;
+            unwritten.push({
+              space: APP_SPACE_ID,
+              name: advancement.name,
+              hash,
+              reason: `its contract snapshot was not written: ${cause instanceof Error ? cause.message : String(cause)}`,
+              cause,
+            });
+          } else if (recorded.value.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
         }
-        const advanced: (AdvancedRef & { readonly previousHash: string | undefined })[] = [];
-        const unwritten: (UnwrittenRef & { readonly cause: unknown })[] = [];
         if (advancement !== null) {
           for (const outcome of spaces) {
             if (!isSigned(outcome)) continue;
+            if (unwritten.some(({ space }) => space === outcome.space)) continue;
             const ref = {
               space: outcome.space,
               name: advancement.name,

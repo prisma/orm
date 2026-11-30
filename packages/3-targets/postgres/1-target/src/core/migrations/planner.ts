@@ -76,6 +76,7 @@ import {
 } from './control-policy';
 import { buildPostgresPlanDiff } from './diff-database-schema';
 import { droppedRelationNames } from './dropped-relation-names';
+import { foreignKeysBeforePurges } from './foreign-keys-before-purges';
 import { pairCheckRenames, pairIndexRenames } from './index-and-check-renames';
 import {
   coalesceSubtreeIssues,
@@ -578,6 +579,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       }),
       schemaDiffPartition.kept,
     );
+    const purgeReferences = foreignKeysBeforePurges({
+      purges: storedRewrites.value.reusedTableCalls,
+      structural: ordered.structural,
+      schema,
+      ddlSchemaOf,
+    });
     const droppedByStructural = droppedRelationNames(ordered.structural, schema, ddlSchemaOf);
     const beforeStructural = (call: PostgresOpFactoryCall) => {
       if (!(call instanceof RenameConstraintCall || call instanceof RenameIndexCall)) return false;
@@ -594,9 +601,10 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     };
     const calls = [
       ...statements.value.calls,
+      ...purgeReferences.drops,
       ...storedRewrites.value.reusedTableCalls,
       ...renamePartition.kept.filter(beforeStructural),
-      ...ordered.structural,
+      ...purgeReferences.structural,
       ...renamePartition.kept.filter((call) => !beforeStructural(call)),
       ...ordered.policyCalls,
       ...fieldEventPartition.kept,
@@ -645,6 +653,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
           storedValues: storedRewrites.value.storedValues,
           storedKeys: storedRewrites.value.storedKeys,
           rowDeletions: storedRewrites.value.rowDeletions,
+          referencesDroppedFirst: purgeReferences.references,
         }),
         {
           fromContract: options.fromContract,
@@ -983,11 +992,31 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
               table: on.table,
             },
           });
-          const unshown = first.unshown.map((dependent) =>
-            dependent.policyOn === undefined
-              ? { object: `${dependent.kind} "${dependent.name}"`, effect: 'blocking' as const }
-              : policy(dependent.name, dependent.policyOn),
-          );
+          const hiddenPolicy = (
+            name: string,
+            on: { readonly schemaName: string; readonly table: string },
+          ): ColumnDependent => ({
+            object: `row-level security policy "${name}"`,
+            effect: 'blocking',
+            reason: `of table "${on.schemaName === ddlSchemaOf(namespaceId) ? on.table : `${on.schemaName}.${on.table}`}" uses it, and the database does not show that table to the role this plan connects as`,
+          });
+          const unshown = first.unshown.map((dependent) => {
+            if (dependent.policyOn === undefined) {
+              return {
+                object: `${dependent.kind} "${dependent.name}"`,
+                effect: 'blocking' as const,
+              };
+            }
+            const declared =
+              tableAt(
+                options.contract.storage,
+                namespaceIdOfDdlSchema(options.contract, dependent.policyOn.schemaName),
+                dependent.policyOn.table,
+              ) !== undefined;
+            return declared
+              ? hiddenPolicy(dependent.name, dependent.policyOn)
+              : policy(dependent.name, dependent.policyOn);
+          });
           return {
             objects: [
               ...first.policies.map((found) =>

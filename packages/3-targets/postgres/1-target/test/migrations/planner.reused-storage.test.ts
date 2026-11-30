@@ -395,6 +395,77 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     ]);
   });
 
+  it('drops a foreign key into the table that the change removes before deleting the rows, and does not name its table', async () => {
+    const order = (references: ModelSpec['references']) => ({
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        ...(references === undefined ? {} : { references }),
+      },
+    });
+    const result = plan(
+      contractOf('from', {
+        ...account,
+        ...order({ account_id: { table: 'accounts', onDelete: 'noAction' } }),
+      }),
+      contractOf('to', { ...person, ...order(undefined) }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Drop constraint "orders_account_id_fkey" on "orders"',
+      'Delete every row of "accounts"',
+    ]);
+    expect(result.dataLoss).toEqual([
+      {
+        operationIndex: 1,
+        subject: { kind: 'model', namespaceId: NS, model: 'Account' },
+        loss: 'drop',
+        label: 'Delete every row of "accounts"',
+      },
+    ]);
+  });
+
+  it('drops the foreign key into the table of a table the change drops before deleting the rows', async () => {
+    const order = {
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        references: { account_id: { table: 'accounts', onDelete: 'cascade' as const } },
+      },
+    };
+    const result = plan(contractOf('from', { ...account, ...order }), contractOf('to', person));
+    expect(await labelsOf(result)).toEqual([
+      'Drop constraint "orders_account_id_fkey" on "orders"',
+      'Delete every row of "accounts"',
+      'Drop table "orders"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('keeps a foreign key into the table that the change changes in place after deleting the rows, and names its table', async () => {
+    const order = (onDelete: ReferentialAction) => ({
+      Order: {
+        table: 'orders',
+        fields: { accountId: 'account_id' },
+        references: { account_id: { table: 'accounts', onDelete } },
+      },
+    });
+    const result = plan(
+      contractOf('from', { ...account, ...order('cascade') }),
+      contractOf('to', { ...person, ...order('restrict') }),
+    );
+    expect(await labelsOf(result)).toEqual([
+      'Delete every row of "accounts"',
+      'Drop constraint "orders_account_id_fkey" on "orders"',
+      'Add foreign key "orders_account_id_fkey" on "orders"',
+    ]);
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+    ]);
+  });
+
   it('deletes the rows of a removed variant stored in a table of its own, and asks about the variant', async () => {
     const result = plan(
       contractOf('from', {
@@ -487,6 +558,26 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     );
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
       'Deleting these rows also deletes the rows of "comments" that reference them, sets the reference to NULL in the rows of "links" that reference them and fails the delete if a row of "notes" references them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
+    ]);
+  });
+});
+
+describe('Postgres planner, the rows of a removed variant that shares its table', () => {
+  it('names the table itself when rows of other variants reference the deleted rows through a foreign key of the table', () => {
+    const task = {
+      Task: {
+        table: 'tasks',
+        fields: { type: 'type', parentId: 'parent_id?' },
+        references: { parent_id: { table: 'tasks', onDelete: 'cascade' as const } },
+      },
+      Feature: { table: 'tasks', base: 'Task', fields: {} },
+    };
+    const result = plan(
+      contractOf('from', { ...task, Bug: { table: 'tasks', base: 'Task', fields: {} } }),
+      contractOf('to', task),
+    );
+    expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
+      'Deleting these rows also deletes the rows of "tasks" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
     ]);
   });
 });
@@ -679,6 +770,30 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       };
       expectRefused(planResult(from, to, [], start), `Cannot drop column "users"."n": ${reason}`);
       expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
+    });
+
+    it('a table this contract declares that the database does not show, which the plan cannot drop the policy of', async () => {
+      const from = contractOf('from', { ...fromUsers, ...postsWith() });
+      const to = contractOf('to', { ...toUsers, ...postsWith() });
+      const start = {
+        database: withColumnDependents(
+          postgresContractToSchema(contractOf('database', fromUsers), postgresTypeComponents),
+          'users',
+          [
+            {
+              column: 'n',
+              kind: 'policy',
+              name: 'posts_read',
+              policyOn: { schemaName: 'public', table: 'posts' },
+            },
+          ],
+        ),
+        origin: null,
+      };
+      expectRefused(
+        planResult(from, to, [], start),
+        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and the database does not show that table to the role this plan connects as; this plan does not drop it first',
+      );
     });
 
     it('a table another contract space declares, read from the database', async () => {
