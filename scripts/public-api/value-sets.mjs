@@ -41,6 +41,7 @@ const GENERIC_NAME = /^([A-Za-z_$][\w$]*)<.*>$/s;
 const KIND_MEMBER = /^(?:readonly )?kind\??: (.*)$/;
 const PROPERTY =
   /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*), (?:(?:readonly|static|protected|public|abstract) )*(?:required|optional) property ([A-Za-z_$][\w$]*)\??: (.*)$/;
+const STATIC_MEMBER = /^[^,]*, (?:(?:readonly|protected|public|abstract) )*static /;
 const DECLARATION =
   /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*)(?:<.*?>)?(?: extends (.*?))?(?: implements .*)?$/;
 const KIND_PROPERTY =
@@ -215,7 +216,8 @@ function readList(text) {
     if (property) {
       addProperty(properties, `${property[1]}.${property[2]}`, property[3], path);
       if (!declarations.has(property[1])) declarations.set(property[1], new Map());
-      declarations.get(property[1]).set(property[2], property[3]);
+      if (!STATIC_MEMBER.test(declaration))
+        declarations.get(property[1]).set(property[2], property[3]);
     }
     const alias = aliasOf(declaration);
     if (!alias) continue;
@@ -395,7 +397,9 @@ function objectMembers(members, list, seen) {
   return found;
 }
 
-const valueKey = (value) => (/^['"]/.test(value) ? `'${value.slice(1, -1)}'` : value);
+// A string literal written in either quotes, as one key: the text it holds, as JSON writes it.
+const valueKey = (value) =>
+  /^['"]/.test(value) ? JSON.stringify(value.slice(1, -1).replace(/\\(['"\\])/g, '$1')) : value;
 
 // Each property that tells the members of a union of objects apart, with the values each member
 // gives it. A property qualifies when every member gives it a literal, a union of literals or the
@@ -457,7 +461,7 @@ function setsByOtherProperty(name, members, list, paths) {
     resolved.forEach(({ written }, index) => {
       if (NAME.test(written) || GENERIC_NAME.test(written)) return;
       for (const value of values[index].filter((each) => !SENTINEL.test(each))) {
-        const label = /^'/.test(value) ? value.slice(1, -1) : value;
+        const label = /^"/.test(value) ? JSON.parse(value) : value;
         for (const [other, type] of inlineProperties(written)) {
           if (other === property) continue;
           for (const path of paths) {

@@ -549,6 +549,31 @@ describe('findValueSets on a union told apart by a property other than kind', ()
     );
   });
 
+  it('does not read a static property of the members as the property that tells them apart', () => {
+    deepStrictEqual(
+      named(
+        "./a: class A, static readonly required property tag: 'a'",
+        "./a: class B, static readonly required property tag: 'b'",
+        './a: type U = A | B',
+      ),
+      [],
+    );
+  });
+
+  it('reads a value that holds a quote, written in either quotes', () => {
+    deepStrictEqual(
+      named(
+        "./a: type Said = { readonly word: \"can't\"; readonly note: 'x' | 'y'; } | { readonly word: 'won\\'t'; }",
+        "./a: type Same = { readonly word: \"a\"; } | { readonly word: 'a'; } | { readonly word: 'b'; }",
+      ),
+      [
+        ["Said.can't.note", false],
+        ['Said.word', false],
+        ['Same.word', false],
+      ],
+    );
+  });
+
   it('reads only kind when every member has a literal kind', () => {
     deepStrictEqual(
       named(
