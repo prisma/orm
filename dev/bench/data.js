@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796076293847,
+  "lastUpdate": 1796080265291,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -464523,6 +464523,401 @@ window.BENCHMARK_DATA = {
             "name": "product search query",
             "value": 3713,
             "range": "±1.18%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "utsavrai2115@gmail.com",
+            "name": "Utsav Rai",
+            "username": "utsxvrai"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d1ab781cc1a51f925742e87a043c5b3529b36813",
+          "message": "fix(client-engine-runtime): deduplicate values in IN lists (#31160)\n\n## Linked issue\n\nFixes #31122\n\n## Summary\n\nA to-one `include` sends the related query with every parent row's\nforeign key in the `IN` list, so 50 posts by one author bind the same id\n50 times (6.x sent it once). Repeated values never change the result of\n`IN`/`NOT IN`, but each one costs a bind parameter and counts towards\nthe chunking limit, so the interpreter now drops them when it renders a\nparameter tuple.\n\n## Testing performed\n\n- `pnpm build`\n- `pnpm exec vitest run packages/client-engine-runtime` (290 passed; the\nnew dedupe and chunking tests fail without the change)\n- `eslint` and `prettier --check` on the changed files\n- Not run: the SQLite functional suites (`batching-relation`,\n`fluent-api`)\n\n## Skill update\n\nn/a — internal only (same results, fewer bind parameters)\n\n## Checklist\n\n- [x] All commits are signed off (`git commit -s`) per the DCO.\n- [x] Tests are updated.\n- [x] For a bug fix: I searched for the same bug elsewhere and fixed\nevery occurrence.\n- [x] The **Skill update** section above is filled in.\n\n## Notes for the reviewer\n\nWhere I looked: in the query compiler, `parameterTuple` is only written\nby `visit_parameterized_row`, which renders `IN`/`NOT IN` lists, so\ndeduplicating there covers includes, `findUnique` batching and\nuser-written `in: [...]` filters at once. `parameterTupleList` (`INSERT\n... VALUES`, the MSSQL `UNION ALL SELECT` rows) is left untouched, since\nrepeated rows there are meaningful; a test guards that. Values are\ncompared with strict equality, so distinct `Date`/`Decimal` objects are\nkept rather than risk merging values that differ. One path I couldn't\nconfirm is unused: quaint's generic `visit_expression(ParameterizedRow)`\nfallback, which as far as I can tell is only reached for `IN`.\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Duplicate values in query `IN` lists are now deduplicated, reducing\nrepeated query parameters. Separately created date values with matching\ntimestamps remain distinct.\n* Query lists are chunked after duplicate values are removed;\ntuple-valued `IN` elements remain intact.\n  * Duplicate rows in `INSERT VALUES` queries continue to be preserved.\n* Including a shared related record across many results now avoids\nrepeating its binding in applicable queries.\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\n---------\n\nSigned-off-by: utsxvrai <utsavrai2115@gmail.com>\nSigned-off-by: willbot <w.a.madden+machine@gmail.com>\nSigned-off-by: Will Madden <madden@prisma.io>\nCo-authored-by: willbot <w.a.madden+machine@gmail.com>",
+          "timestamp": "2026-12-01T10:01:53+11:00",
+          "tree_id": "2fb55bf84b636c52c971a85ea6541363918c9eb0",
+          "url": "https://github.com/prisma/orm/commit/d1ab781cc1a51f925742e87a043c5b3529b36813"
+        },
+        "date": 1796080232679,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 164089,
+            "range": "±0.73%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 147338,
+            "range": "±0.67%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 81331,
+            "range": "±1.23%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 85638,
+            "range": "±0.82%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 29117,
+            "range": "±0.60%",
+            "unit": "ops/sec",
+            "extra": "91 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1832930,
+            "range": "±0.54%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 157949,
+            "range": "±0.31%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 78957,
+            "range": "±0.12%",
+            "unit": "ops/sec",
+            "extra": "98 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 1331,
+            "range": "±1.02%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 1.67,
+            "range": "±16.19%",
+            "unit": "ops/sec",
+            "extra": "14 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 1.15,
+            "range": "±14.04%",
+            "unit": "ops/sec",
+            "extra": "11 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.08802604675293,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.73152732849121,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.5,
+            "range": "±13.19%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 12280,
+            "range": "±12.67%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 9086,
+            "range": "±0.91%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 2258,
+            "range": "±0.46%",
+            "unit": "ops/sec",
+            "extra": "96 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 551011,
+            "range": "±0.46%",
+            "unit": "ops/sec",
+            "extra": "97 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 279587,
+            "range": "±0.86%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 195010,
+            "range": "±1.32%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 6544,
+            "range": "±1.74%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 7270,
+            "range": "±1.12%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 6873,
+            "range": "±1.27%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 6483,
+            "range": "±1.68%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 6716,
+            "range": "±0.94%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 7519,
+            "range": "±1.04%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 3915,
+            "range": "±1.36%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 3455,
+            "range": "±2.11%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1847,
+            "range": "±1.76%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1810,
+            "range": "±1.33%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 10724,
+            "range": "±1.61%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 5937,
+            "range": "±1.40%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 5706,
+            "range": "±1.29%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 4502,
+            "range": "±0.70%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 5203,
+            "range": "±1.30%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "count all",
+            "value": 11666,
+            "range": "±1.59%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 9562,
+            "range": "±0.88%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 9226,
+            "range": "±1.12%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 9185,
+            "range": "±1.20%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 4521,
+            "range": "±0.95%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 2392,
+            "range": "±1.67%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 5946,
+            "range": "±1.40%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 7983,
+            "range": "±1.42%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 2203,
+            "range": "±1.39%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 2246,
+            "range": "±1.95%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1399,
+            "range": "±1.43%",
+            "unit": "ops/sec",
+            "extra": "90 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1860,
+            "range": "±1.03%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1880,
+            "range": "±1.36%",
+            "unit": "ops/sec",
+            "extra": "88 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 2778,
+            "range": "±1.06%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 4894,
+            "range": "±1.61%",
             "unit": "ops/sec",
             "extra": "88 samples"
           }
