@@ -154,11 +154,6 @@ function decideByEvidence(row) {
       reason:
         'wiring: another package of ours imports it across the package boundary, so it cannot be unpublished',
     };
-  const hasChildren = rows.some(
-    (other) => other.package === row.package && other.subpath.startsWith(`${row.subpath}/`),
-  );
-  if (hasChildren && (found.docs || found.strings))
-    return { decision: 'keep', reason: 'the name for the whole module, which the docs use' };
   if (found.strings)
     return { decision: 'keep', reason: 'package source names it for generated or loaded code' };
   if (found.docs || found.outsideDocs.size)
