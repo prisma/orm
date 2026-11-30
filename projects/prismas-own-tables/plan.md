@@ -12,7 +12,7 @@ Eight slices, one pull request each, in this order. PostgreSQL comes first becau
 | --- | --- |
 | 1. PostgreSQL: the `_prisma` contract space, applied first, and the schema renamed to `prisma` | Merged in [prisma/orm#31234](https://github.com/prisma/orm/pull/31234), together with slice 2, after prisma/orm#31203 |
 | 2. PostgreSQL: split the marker into signatures and configuration | Merged into slice 1's branch by [prisma/orm#31242](https://github.com/prisma/orm/pull/31242), and into `main` with it |
-| 3. Commands read the policies from the database's configuration | Not started. Design with the operator first |
+| 3. Commands read the policies from the database's configuration | Designed: [slices/3-policies-path/spec.md](slices/3-policies-path/spec.md), shape agreed with the operator (one `readDatabaseConfig` read). Not built |
 | 4. Rename the concept from "marker" to "signature" | Not started |
 | 5. SQLite, MySQL, MariaDB and MongoDB | Not started |
 | 6. Prisma Studio reads the new names | Done: [prisma/studio#1615](https://github.com/prisma/studio/pull/1615) reads `prisma`, released in Studio 0.37.0. Console (`prisma/pdp-control-plane`) still moves to that release |
