@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "roots": {
     "readings": {
       "model": "Reading",
@@ -106,7 +106,7 @@
     },
     "storageHash": "f16ce771a284b456e333dc49362d5b8892f4b39db661a8b9fb839884effba5fa"
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
   "meta": {},
   "_generated": {
