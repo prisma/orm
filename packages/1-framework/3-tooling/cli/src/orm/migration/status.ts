@@ -1,6 +1,6 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import {
   type DatabasePolicies,
   type DatabasePolicyDifference,
@@ -35,6 +35,7 @@ import {
   unreadableFiles,
   unreadableRefNamed,
 } from '../../control-api/operations/contract-space-aggregate-loader';
+import { databaseConfigOfAppMarker } from '../../control-api/operations/database-policies';
 import { hasMigrationPath } from '../../control-api/operations/graph-queries';
 import {
   refuseMissingInvariantPath,
@@ -415,7 +416,7 @@ export const migrationStatusCommand = defineOrmCommand({
     if (!loaded.ok) {
       return notOk(normalizeError(loaded.failure));
     }
-    const { aggregate, contractHash, markerLocation, contractRefusal } = loaded.value;
+    const { aggregate, contractHash, configLocation, contractRefusal } = loaded.value;
     const invocation = cliInvocation(ctx, args.flags.db);
     const refs: Refs = aggregate.app.refs;
     findings.push(
@@ -548,17 +549,15 @@ export const migrationStatusCommand = defineOrmCommand({
     let reportedUnreadablePolicies = false;
     /** The database's policies, or undefined when they cannot be read, which is reported once as a finding. */
     const appPoliciesInForce = (): DatabasePolicies | undefined => {
-      const read = databasePoliciesOf(database.markersBySpace.get(aggregate.app.spaceId));
+      const read = databasePoliciesOf(
+        databaseConfigOfAppMarker(database.markersBySpace, aggregate.app.spaceId),
+      );
       if (read.ok) return read.value;
       if (!reportedUnreadablePolicies) {
         reportedUnreadablePolicies = true;
         findings.push(
           markerPoliciesUnreadableFinding(
-            errorMarkerPoliciesCorrupt({
-              why: read.failure.why,
-              space: aggregate.app.spaceId,
-              markerLocation,
-            }),
+            errorPoliciesCorrupt({ why: read.failure.why, configLocation }),
           ),
         );
       }

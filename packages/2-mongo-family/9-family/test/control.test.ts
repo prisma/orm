@@ -1,4 +1,3 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
 import {
   compareMarkerDatabasePolicies,
   createControlStack,
@@ -69,6 +68,36 @@ describe('createMongoFamilyInstance', () => {
       }),
     );
     expect(instance.markerLocation).toBe('stub_markers');
+  });
+
+  it('names the config location its control adapter names', () => {
+    const instance = createMongoFamilyInstance(
+      createControlStack({
+        family: mongoFamilyDescriptor,
+        target: stubMongoTargetDescriptor,
+        adapter: stubAdapterDescriptor({ configLocation: 'stub_config' }),
+      }),
+    );
+    expect(instance.configLocation).toBe('stub_config');
+  });
+
+  it("reads the database's config through its control adapter", async () => {
+    const instance = createMongoFamilyInstance(
+      createControlStack({
+        family: mongoFamilyDescriptor,
+        target: stubMongoTargetDescriptor,
+        adapter: stubAdapterDescriptor({
+          readDatabaseConfig: async () => ({ policies: { change: ['migrate'] } }),
+        }),
+      }),
+    );
+    const driver = { targetId: 'mongo' } as Parameters<
+      typeof instance.readDatabaseConfig
+    >[0]['driver'];
+
+    expect(await instance.readDatabaseConfig({ driver })).toEqual({
+      policies: { change: ['migrate'] },
+    });
   });
 
   it('verify() requires a valid contract', async () => {
@@ -273,6 +302,7 @@ describe('createMongoFamilyInstance', () => {
       let changed = false;
       const adapter = {
         readMarker: async () => ({ ...expected, meta: { policies } }),
+        readDatabaseConfig: async () => ({ policies }),
         initMarker: async (...args: unknown[]) => {
           writes.push(['init', ...args.slice(1)]);
         },
@@ -284,11 +314,7 @@ describe('createMongoFamilyInstance', () => {
           }
           const held = args[4] as DatabasePolicies | undefined;
           return (
-            held === undefined ||
-            compareMarkerDatabasePolicies(
-              { ...expected, meta: { policies } } as unknown as ContractMarkerRecord,
-              held,
-            ).kind === 'held'
+            held === undefined || compareMarkerDatabasePolicies({ policies }, held).kind === 'held'
           );
         },
       } as unknown as MongoControlAdapter<'mongo'>;

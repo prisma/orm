@@ -101,6 +101,26 @@ describe('MysqlControlAdapter', () => {
     );
   });
 
+  it("names the application space's marker as where the policies are recorded", () => {
+    expect(createAdapter().configLocation).toBe("the application space's marker in _prisma_marker");
+  });
+
+  it("reads the policies from the application space's marker", async () => {
+    const driver = catalogDriver(
+      ['_prisma_marker'],
+      [{ ...markerRow, meta: '{"policies":{"change":["migrate"]}}' }],
+    );
+    expect(await createAdapter().readDatabaseConfig(driver)).toEqual({
+      policies: { change: ['migrate'] },
+    });
+  });
+
+  it('records no policies when there is no application marker', async () => {
+    expect(await createAdapter().readDatabaseConfig(catalogDriver([], []))).toEqual({
+      policies: undefined,
+    });
+  });
+
   it('refuses a marker row whose invariants are not JSON', async () => {
     const driver = catalogDriver(['_prisma_marker'], [{ ...markerRow, invariants: '[' }]);
     await expect(createAdapter().readMarker(driver, 'app')).rejects.toThrow(/corrupt/);

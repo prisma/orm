@@ -95,24 +95,41 @@ export function errorMarkerRowCorrupt(options: {
 }
 
 /**
- * The application space's marker records policies that cannot be read. Deleting the marker would
- * drop the policies and the invariants it records, so the advice keeps it.
+ * The database records policies that cannot be read. Deleting them would leave the database with the default policies, so the advice keeps them.
  */
-export function errorMarkerPoliciesCorrupt(options: {
+export function errorPoliciesCorrupt(options: {
   readonly why: string;
-  readonly space: string;
-  readonly markerLocation: string;
+  readonly configLocation: string;
 }): CliStructuredError {
-  const advice =
-    'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.';
+  const advice = `Ask whoever owns this database to correct the policies recorded in ${options.configLocation}.`;
   return new CliStructuredError(
-    'CONTRACT.MARKER_ROW_CORRUPT',
-    "The marker's policies cannot be read",
+    'CONTRACT.POLICIES_CORRUPT',
+    "The database's policies cannot be read",
     {
       why: options.why,
-      fix: `${advice} The marker for space "${options.space}" in ${options.markerLocation} also records the database's contract and invariants.`,
+      fix: `${advice} Do not delete them: the database would then read as having the default policies.`,
       nextActions: [{ kind: 'user-choice', label: advice }],
-      meta: { space: options.space },
+      meta: { configLocation: options.configLocation },
+    },
+  );
+}
+
+/**
+ * The database's policies could not be read: the role may not read where they are recorded, or the read failed.
+ */
+export function errorPoliciesReadFailed(options: {
+  readonly why: string;
+  readonly configLocation: string;
+  readonly cause?: unknown;
+}): CliStructuredError {
+  return new CliStructuredError(
+    'CONTRACT.POLICIES_READ_FAILED',
+    "Database error while reading the database's policies",
+    {
+      why: options.why,
+      fix: `Could not read the database's policies from ${options.configLocation}. Verify read permissions, connectivity, and locks, then retry.`,
+      meta: { configLocation: options.configLocation },
+      ...ifDefined('cause', options.cause),
     },
   );
 }

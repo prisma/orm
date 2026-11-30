@@ -270,7 +270,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     }).toEqual({ started: [], invariants: [], policies: MIGRATE_ONLY });
   });
 
-  it('reports policies it cannot read inside its transaction as a corrupt marker, keeping the row', async () => {
+  it('reports policies it cannot read inside its transaction as corrupt policies, keeping the row', async () => {
     await applyContract();
     await driver.query(`UPDATE _prisma_marker SET meta = '{"policies":"strict"}' WHERE space = ?`, [
       APP_SPACE_ID,
@@ -280,7 +280,10 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
       run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
         expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
       }),
-    ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.POLICIES_CORRUPT',
+      meta: { configLocation: "the application space's marker in _prisma_marker" },
+    });
     expect(await recordedPolicies()).toBe('strict');
   });
 

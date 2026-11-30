@@ -365,14 +365,41 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
         expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
       }),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
-        },
-      ],
+      code: 'CONTRACT.POLICIES_CORRUPT',
+      fix: expect.stringContaining('the policies recorded in prisma.config'),
+      meta: { configLocation: 'prisma.config' },
     });
+  });
+
+  it('checks the policies in prisma.config under the lock when the database has no application signature', {
+    timeout: testTimeout,
+  }, async () => {
+    await applyContract(MIGRATE_ONLY);
+    await driver.query('DELETE FROM prisma.signatures WHERE space = $1', [APP_SPACE_ID]);
+
+    const result = await run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
+      expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
+    });
+
+    expect(result.assertNotOk()).toMatchObject({
+      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
+    });
+  });
+
+  it('records a run that changes only the policies through the adapter, as the one row of prisma.config', {
+    timeout: testTimeout,
+  }, async () => {
+    await applyContract(MIGRATE_ONLY);
+
+    const result = await run([
+      { plan: selfEdgePlan(), migrationEdges: [], databasePolicies: RECONCILE_ONLY },
+    ]);
+
+    result.assertOk();
+    expect({
+      config: await familyInstance.readDatabaseConfig({ driver }),
+      rows: (await driver.query('select count(*)::int as n from prisma.config')).rows,
+    }).toEqual({ config: { policies: RECONCILE_ONLY }, rows: [{ n: 1 }] });
   });
 });

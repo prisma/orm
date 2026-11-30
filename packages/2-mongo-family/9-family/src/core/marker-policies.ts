@@ -1,6 +1,7 @@
 import type { ContractMarkerRecord } from '@internal/contract/types';
 import {
   compareMarkerDatabasePolicies,
+  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
 } from '@internal/framework-components/control';
 
@@ -14,7 +15,7 @@ export type MarkerSwapFailure =
 
 /**
  * Why the swap of a marker expected at `expectedStorageHash`, guarded by `checkedPolicies` when given,
- * failed. `found` is the marker read after the swap. When it holds both again, another process
+ * failed. `found` is the marker read after the swap; MongoDB records the database's policies in the application space's marker, so they are read from it. When it holds both again, another process
  * changed the marker and changed it back while the swap ran.
  */
 export function markerSwapFailure(
@@ -24,7 +25,10 @@ export function markerSwapFailure(
 ): MarkerSwapFailure {
   if (found?.storageHash !== expectedStorageHash) return { kind: 'storageHashMoved', found };
   if (checkedPolicies === undefined) return { kind: 'markerChanged', found };
-  const comparison = compareMarkerDatabasePolicies(found, checkedPolicies);
+  const comparison = compareMarkerDatabasePolicies(
+    { policies: found.meta[DATABASE_POLICIES_META_KEY] },
+    checkedPolicies,
+  );
   switch (comparison.kind) {
     case 'moved':
       return { kind: 'policiesMoved', found: comparison.found };

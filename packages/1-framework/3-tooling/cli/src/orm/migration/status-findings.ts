@@ -133,13 +133,13 @@ export function markerPoliciesUnreadableFinding(corrupt: CliStructuredError): St
   const message = `${corrupt.message}: ${corrupt.why ?? ''}`;
   return {
     document: {
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code: 'CONTRACT.POLICIES_CORRUPT',
       severity: 'warn',
       message,
       hints: corrupt.fix === undefined ? [] : [corrupt.fix],
     },
     diagnostic: {
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code: 'CONTRACT.POLICIES_CORRUPT',
       severity: 'warn',
       summary: corrupt.message,
       ...ifDefined('why', corrupt.why),

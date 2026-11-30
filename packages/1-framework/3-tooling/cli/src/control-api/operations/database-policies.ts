@@ -1,8 +1,10 @@
 import type { ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import {
   type ChangeStrategy,
   DATA_PROTECTION_KEYS,
+  DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   type DatabasePolicyDifference,
   type DeclaredDatabasePolicies,
@@ -36,22 +38,26 @@ import {
   type PlanSpace,
 } from './plan-arguments';
 
+/** The database's config as the application space's marker carries it in `meta.policies`. */
+export function databaseConfigOfAppMarker(
+  markers: ReadonlyMap<string, ContractMarkerRecord | null>,
+  appSpaceId: string,
+): DatabaseConfigRecord {
+  return { policies: markers.get(appSpaceId)?.meta[DATABASE_POLICIES_META_KEY] };
+}
+
 /**
  * The database's policies in force: what the application space's marker records, filled from
- * the defaults. A marker whose recorded policies are not valid is a corrupt marker row.
+ * the defaults. Recorded policies that are not valid are corrupt policies, named by where they are recorded.
  */
 export function databasePoliciesInForce(
   markers: ReadonlyMap<string, ContractMarkerRecord | null>,
   appSpaceId: string,
-  markerLocation: string,
+  configLocation: string,
 ): DatabasePolicies {
-  const inForce = databasePoliciesOf(markers.get(appSpaceId));
+  const inForce = databasePoliciesOf(databaseConfigOfAppMarker(markers, appSpaceId));
   if (!inForce.ok) {
-    throw errorMarkerPoliciesCorrupt({
-      why: inForce.failure.why,
-      space: appSpaceId,
-      markerLocation,
-    });
+    throw errorPoliciesCorrupt({ why: inForce.failure.why, configLocation });
   }
   return inForce.value;
 }

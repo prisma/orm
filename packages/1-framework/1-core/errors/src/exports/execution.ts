@@ -1,10 +1,11 @@
 export {
   errorHashMismatch,
   errorMarkerMissing,
-  errorMarkerPoliciesCorrupt,
   errorMarkerReadFailed,
   errorMarkerRequired,
   errorMarkerRowCorrupt,
+  errorPoliciesCorrupt,
+  errorPoliciesReadFailed,
   errorRuntime,
   errorTargetMismatch,
   parseMarkerRowSafely,

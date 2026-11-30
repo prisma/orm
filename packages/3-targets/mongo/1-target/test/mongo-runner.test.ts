@@ -257,7 +257,9 @@ describe('MongoMigrationRunner schema verification', () => {
     const calls = { initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 };
     const ops: MarkerOperations = {
       markerLocation: '_prisma_migrations',
+      configLocation: "the application space's marker in _prisma_migrations",
       readMarker: async () => null,
+      readDatabaseConfig: async () => ({ policies: undefined }),
       initMarker: async () => {
         calls.initMarker++;
       },
@@ -414,7 +416,9 @@ function makeLedgerHarness(): {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const markerOps: MarkerOperations = {
     markerLocation: '_prisma_migrations',
+    configLocation: "the application space's marker in _prisma_migrations",
     readMarker: async () => null,
+    readDatabaseConfig: async () => ({ policies: undefined }),
     initMarker: async () => {},
     updateMarker: async () => true,
     writeLedgerEntry: async (_space, entry) => {

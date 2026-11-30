@@ -283,7 +283,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       inForce: databasePoliciesInForce(
         markerRows,
         aggregate.app.spaceId,
-        familyInstance.markerLocation,
+        familyInstance.configLocation,
       ),
       ref: options.ref,
       permitPolicyChange: options.permitPolicyChange,

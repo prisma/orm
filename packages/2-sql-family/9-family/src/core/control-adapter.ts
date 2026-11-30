@@ -2,6 +2,8 @@ import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract
 import type {
   ControlAdapterInstance,
   ControlStack,
+  DatabaseConfigRecord,
+  DatabasePolicies,
   MarkerDestination,
   MarkerInsert,
 } from '@internal/framework-components/control';
@@ -55,6 +57,22 @@ export interface SqlControlAdapter<TTarget extends string = string>
     ExecuteRequestLowerer {
   /** Where the database keeps the contract markers, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. */
   readonly markerLocation: string;
+
+  /** Where the database records its config, as messages name it to the user, such as `prisma.config` on PostgreSQL. */
+  readonly configLocation: string;
+
+  /**
+   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. A target that keeps its policies in the application space's marker builds the record from that marker. See `ControlFamilyInstance.readDatabaseConfig`.
+   */
+  readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>;
+
+  /**
+   * Records the database's policies apart from any marker, on a target whose config is its own store, such as `prisma.config` on PostgreSQL. The adapter's marker writes call it for `MarkerDestination.databasePolicies`, so it is the one code that writes them. A target that keeps the policies in the application space's marker has none: they are written with that marker.
+   */
+  recordDatabasePolicies?(
+    driver: SqlControlDriverInstance<TTarget>,
+    policies: DatabasePolicies,
+  ): Promise<void>;
 
   /**
    * Reads the contract marker for `space` from the database, returning

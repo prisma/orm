@@ -329,7 +329,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
             [{ plan: selfEdgePlan(), migrationEdges: [] }],
             DEFAULT_DATABASE_POLICIES,
           ),
-        ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+        ).rejects.toMatchObject({ code: 'CONTRACT.POLICIES_CORRUPT' });
         expect(await recordedPolicies(family, driver)).toBe('strict');
       }),
     );

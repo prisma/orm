@@ -36,6 +36,7 @@ interface FakeDatabaseScript {
 export function fakeDatabase(script: FakeDatabaseScript = {}) {
   const counters = { connections: 0, closes: 0 };
   const familyInstance = {
+    configLocation: 'prisma.config',
     deserializeContract: (json: unknown) => json,
     readAllMarkers: async () => {
       if (script.readMarkersError !== undefined) {

@@ -6,6 +6,8 @@ import { codecForRef, type DataType } from '@internal/framework-components/codec
 import {
   APP_SPACE_ID,
   type ControlStack,
+  DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type MarkerDestination,
   type MarkerInsert,
 } from '@internal/framework-components/control';
@@ -66,6 +68,7 @@ function unsupportedDdl(ast: DdlNode): Error {
 export class MysqlControlAdapter<TargetId extends string> implements SqlControlAdapter<TargetId> {
   readonly familyId = 'sql' as const;
   readonly markerLocation = MARKER_TABLE_NAME;
+  readonly configLocation = `the application space's marker in ${MARKER_TABLE_NAME}`;
 
   /** `declaredDataTypes` are the stack's data types, which introspection resolves each column's reported type over. */
   constructor(
@@ -128,6 +131,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   ): Promise<ContractMarkerRecord | null> {
     const result = await readMarkerResult(driver, space);
     return result.kind === 'present' ? result.record : null;
+  }
+
+  /** MySQL and MariaDB record the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  async readDatabaseConfig(
+    driver: SqlControlDriverInstance<TargetId>,
+  ): Promise<DatabaseConfigRecord> {
+    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   async readAllMarkers(

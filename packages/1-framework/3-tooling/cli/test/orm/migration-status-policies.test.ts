@@ -84,7 +84,7 @@ describe('migration status --to <ref>, the ref declares policies', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toMatchObject([
-      { code: 'CONTRACT.MARKER_ROW_CORRUPT', severity: 'warn' },
+      { code: 'CONTRACT.POLICIES_CORRUPT', severity: 'warn' },
     ]);
     expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
@@ -143,13 +143,13 @@ describe('migration status on a marker outside the migration graph', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'CONTRACT.MARKER_ROW_CORRUPT',
+        code: 'CONTRACT.POLICIES_CORRUPT',
         severity: 'warn',
         nextActions: [
           {
             kind: 'user-choice',
             label:
-              'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+              'Ask whoever owns this database to correct the policies recorded in prisma.config.',
           },
         ],
       },
@@ -158,7 +158,7 @@ describe('migration status on a marker outside the migration graph', () => {
     expect(run.presented?.data).toMatchObject({
       summary: `Database marker ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
       diagnostics: [
-        { code: 'CONTRACT.MARKER_ROW_CORRUPT' },
+        { code: 'CONTRACT.POLICIES_CORRUPT' },
         {
           code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
           hints: [

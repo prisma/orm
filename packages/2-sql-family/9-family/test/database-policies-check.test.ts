@@ -1,4 +1,3 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
@@ -7,39 +6,33 @@ import { checkDatabasePoliciesHeld } from '../src/core/migrations/database-polic
 
 const driver = {} as SqlControlDriverInstance<string>;
 
-function familyWithAppMeta(meta: Record<string, unknown>) {
-  const spacesRead: string[] = [];
-  const marker: ContractMarkerRecord = {
-    storageHash: 'hash',
-    profileHash: 'profile',
-    contractJson: null,
-    canonicalVersion: null,
-    updatedAt: new Date(0),
-    appTag: null,
-    meta,
-    invariants: [],
-  };
+function familyRecording(policies: unknown) {
+  const reads: string[] = [];
   const family = {
-    markerLocation: 'prisma_contract.marker',
-    readMarker: async ({ space }: { readonly space: string }) => {
-      spacesRead.push(space);
-      return marker;
+    configLocation: 'prisma.config',
+    readDatabaseConfig: async () => {
+      reads.push('config');
+      return { policies };
+    },
+    readMarker: async () => {
+      reads.push('marker');
+      return null;
     },
   } as unknown as SqlControlFamilyInstance;
-  return { family, spacesRead };
+  return { family, reads };
 }
 
 describe('checkDatabasePoliciesHeld', () => {
-  it("passes when the application space's marker still records the policies checked", async () => {
-    const { family, spacesRead } = familyWithAppMeta({});
+  it("passes when the database's config still records the policies checked, reading no marker", async () => {
+    const { family, reads } = familyRecording(undefined);
 
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);
 
-    expect({ ok: result.ok, spacesRead }).toEqual({ ok: true, spacesRead: ['app'] });
+    expect({ ok: result.ok, reads }).toEqual({ ok: true, reads: ['config'] });
   });
 
   it('fails as a concurrent change naming the policies found when they moved', async () => {
-    const { family } = familyWithAppMeta({ policies: { change: ['migrate'] } });
+    const { family } = familyRecording({ change: ['migrate'] });
 
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);
 
@@ -53,15 +46,15 @@ describe('checkDatabasePoliciesHeld', () => {
     });
   });
 
-  it('throws a corrupt-marker error, keeping the marker, when the policies cannot be read', async () => {
-    const { family } = familyWithAppMeta({ policies: 'strict' });
+  it('throws a corrupt-policies error naming where they are recorded when they cannot be read', async () => {
+    const { family } = familyRecording('strict');
 
     await expect(
       checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      fix: expect.stringContaining('The marker for space "app" in prisma_contract.marker'),
-      meta: { space: 'app' },
+      code: 'CONTRACT.POLICIES_CORRUPT',
+      fix: expect.stringContaining('prisma.config'),
+      meta: { configLocation: 'prisma.config' },
     });
   });
 });

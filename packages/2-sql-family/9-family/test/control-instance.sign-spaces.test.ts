@@ -25,6 +25,8 @@ function createMarkerStore(
     readonly casLosesOn?: string;
     readonly bootstrapSql?: string;
     readonly holdsMarkerLockOutsideTransaction?: boolean;
+    readonly recordedPolicies?: unknown;
+    readonly recordsPoliciesApart?: boolean;
   } = {},
 ) {
   let markers = new Map(Object.entries(initial));
@@ -33,6 +35,11 @@ function createMarkerStore(
     familyId: 'sql',
     targetId: 'postgres',
     markerLocation: 'stub_marker',
+    configLocation: 'stub_config',
+    async readDatabaseConfig() {
+      events.push('read config');
+      return { policies: options.recordedPolicies };
+    },
     bootstrapSignMarkerQueries: () => (options.bootstrapSql === undefined ? [] : [{}]),
     async lowerToExecuteRequest() {
       return { sql: options.bootstrapSql, params: [] };
@@ -62,6 +69,13 @@ function createMarkerStore(
             } finally {
               events.push('release lock');
             }
+          },
+        }
+      : {}),
+    ...(options.recordsPoliciesApart === true
+      ? {
+          async recordDatabasePolicies(_driver: unknown, policies: unknown) {
+            events.push(`record policies ${JSON.stringify(policies)}`);
           },
         }
       : {}),
@@ -126,6 +140,36 @@ const appHashes = { storageHash: FIXTURE_HASH, profileHash: 'fixture-profile-v1'
 describe('sql family markerLocation', () => {
   it('names the marker location its control adapter names', () => {
     expect(createMarkerStore({}).instance.markerLocation).toBe('stub_marker');
+  });
+});
+
+describe("sql family database's config", () => {
+  it('names the config location its control adapter names', () => {
+    expect(createMarkerStore({}).instance.configLocation).toBe('stub_config');
+  });
+
+  it('reads the config through its control adapter, whatever the markers hold', async () => {
+    const store = createMarkerStore({}, { recordedPolicies: { change: ['migrate'] } });
+
+    expect(await store.instance.readDatabaseConfig({ driver })).toEqual({
+      policies: { change: ['migrate'] },
+    });
+  });
+
+  it('records the policies through its control adapter, writing no marker', async () => {
+    const store = createMarkerStore({}, { recordsPoliciesApart: true });
+
+    await store.instance.recordDatabasePolicies({ driver, policies: DEFAULT_DATABASE_POLICIES });
+
+    expect(store.events).toEqual([`record policies ${JSON.stringify(DEFAULT_DATABASE_POLICIES)}`]);
+  });
+
+  it('refuses to record the policies apart on a target that keeps them in the application marker', async () => {
+    const store = createMarkerStore({});
+
+    await expect(
+      store.instance.recordDatabasePolicies({ driver, policies: DEFAULT_DATABASE_POLICIES }),
+    ).rejects.toThrow("records the database's policies in the application space's marker");
   });
 });
 
@@ -277,12 +321,11 @@ describe('sql family signSpaces', () => {
   });
 
   it('signs nothing when the policies changed after the check, and reports them on the application space', async () => {
-    const moved = {
-      storageHash: 'old-app',
-      profileHash: 'old-app-profile',
-      meta: { policies: { change: ['migrate'] } },
-    };
-    const store = createMarkerStore({ [APP_SPACE_ID]: moved });
+    const moved = { storageHash: 'old-app', profileHash: 'old-app-profile' };
+    const store = createMarkerStore(
+      { [APP_SPACE_ID]: moved },
+      { recordedPolicies: { change: ['migrate'] } },
+    );
 
     const signatures = await store.instance.signSpaces({
       driver,
@@ -310,13 +353,10 @@ describe('sql family signSpaces', () => {
   });
 
   it('signs an extension space without the application space when the policies still hold', async () => {
-    const store = createMarkerStore({
-      [APP_SPACE_ID]: {
-        storageHash: 'old-app',
-        profileHash: 'old-app-profile',
-        meta: { policies: { change: ['migrate'] } },
-      },
-    });
+    const store = createMarkerStore(
+      { [APP_SPACE_ID]: { storageHash: 'old-app', profileHash: 'old-app-profile' } },
+      { recordedPolicies: { change: ['migrate'] } },
+    );
 
     const signatures = await store.instance.signSpaces({
       driver,
@@ -334,13 +374,10 @@ describe('sql family signSpaces', () => {
   });
 
   it('signs no extension space without the application space when the policies moved', async () => {
-    const store = createMarkerStore({
-      [APP_SPACE_ID]: {
-        storageHash: 'old-app',
-        profileHash: 'old-app-profile',
-        meta: { policies: { change: ['migrate'] } },
-      },
-    });
+    const store = createMarkerStore(
+      { [APP_SPACE_ID]: { storageHash: 'old-app', profileHash: 'old-app-profile' } },
+      { recordedPolicies: { change: ['migrate'] } },
+    );
 
     const signatures = await store.instance.signSpaces({
       driver,
@@ -362,6 +399,32 @@ describe('sql family signSpaces', () => {
         },
       ],
       ext: undefined,
+    });
+  });
+
+  it('compares the policies the config records when the database has no application marker', async () => {
+    const store = createMarkerStore({}, { recordedPolicies: { change: ['migrate'] } });
+
+    const signatures = await store.instance.signSpaces({
+      driver,
+      spaces: [{ space: APP_SPACE_ID, contract: appContract, expected: null }],
+      expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
+    });
+
+    expect({ signatures, events: store.events }).toEqual({
+      signatures: [
+        {
+          status: 'conflict',
+          reason: 'databasePolicies',
+          space: APP_SPACE_ID,
+          checked: DEFAULT_DATABASE_POLICIES,
+          comparison: {
+            kind: 'moved',
+            found: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] },
+          },
+        },
+      ],
+      events: ['BEGIN', 'lock', 'read config', 'COMMIT'],
     });
   });
 

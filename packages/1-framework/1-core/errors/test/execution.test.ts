@@ -4,10 +4,11 @@ import { CliStructuredError } from '../src/control';
 import {
   errorHashMismatch,
   errorMarkerMissing,
-  errorMarkerPoliciesCorrupt,
   errorMarkerReadFailed,
   errorMarkerRequired,
   errorMarkerRowCorrupt,
+  errorPoliciesCorrupt,
+  errorPoliciesReadFailed,
   errorRuntime,
   errorTargetMismatch,
   parseMarkerRowSafely,
@@ -114,30 +115,55 @@ describe('Runtime Errors', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false);
   });
 
-  it('errorMarkerPoliciesCorrupt keeps the marker, whatever the database stores it in', () => {
-    const error = errorMarkerPoliciesCorrupt({
-      why: 'meta.policies is not a valid policy declaration',
-      space: 'app',
-      markerLocation: '_prisma_migrations',
+  it('errorPoliciesCorrupt names where the policies are recorded and keeps them', () => {
+    const error = errorPoliciesCorrupt({
+      why: 'The policies the database records are not a valid policy declaration',
+      configLocation: 'prisma.config',
     });
     expect({
       code: error.code,
       message: error.message,
+      why: error.why,
       fix: error.fix,
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      message: "The marker's policies cannot be read",
-      fix: 'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker. The marker for space "app" in _prisma_migrations also records the database\'s contract and invariants.',
+      code: 'CONTRACT.POLICIES_CORRUPT',
+      message: "The database's policies cannot be read",
+      why: 'The policies the database records are not a valid policy declaration',
+      fix: 'Ask whoever owns this database to correct the policies recorded in prisma.config. Do not delete them: the database would then read as having the default policies.',
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+            'Ask whoever owns this database to correct the policies recorded in prisma.config.',
         },
       ],
-      meta: { space: 'app' },
+      meta: { configLocation: 'prisma.config' },
+    });
+  });
+
+  it('errorPoliciesReadFailed names where the policies are recorded and keeps the cause', () => {
+    const cause = new Error('permission denied for table config');
+    const error = errorPoliciesReadFailed({
+      why: 'The role may not read prisma.config.',
+      configLocation: 'prisma.config',
+      cause,
+    });
+    expect({
+      code: error.code,
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      meta: error.meta,
+      cause: error.cause,
+    }).toEqual({
+      code: 'CONTRACT.POLICIES_READ_FAILED',
+      message: "Database error while reading the database's policies",
+      why: 'The role may not read prisma.config.',
+      fix: "Could not read the database's policies from prisma.config. Verify read permissions, connectivity, and locks, then retry.",
+      meta: { configLocation: 'prisma.config' },
+      cause,
     });
   });
 

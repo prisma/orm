@@ -609,7 +609,7 @@ export function createMigrateCommand(
         const inForce = databasePoliciesInForce(
           markers,
           aggregate.app.spaceId,
-          familyInstance.markerLocation,
+          familyInstance.configLocation,
         );
         const planned = await planEverySpace({
           aggregate,

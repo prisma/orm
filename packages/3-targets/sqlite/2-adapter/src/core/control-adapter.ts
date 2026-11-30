@@ -24,6 +24,7 @@ import {
 import {
   APP_SPACE_ID,
   DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   type MarkerDestination,
   type MarkerInsert,
@@ -147,6 +148,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
   readonly markerLocation = SQLITE_MARKER_TABLE;
+  readonly configLocation = `the application space's marker in ${SQLITE_MARKER_TABLE}`;
 
   private readonly codecRegistry: SqliteCodecRegistry;
   private readonly declaredDataTypes: readonly DataType[];
@@ -244,6 +246,14 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<MarkerReadResult> {
     const markerContext = { space, markerLocation: SQLITE_MARKER_TABLE };
     return withMarkerReadErrorHandling(() => this.readMarkerResult(driver, space), markerContext);
+  }
+
+  /** SQLite records the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  async readDatabaseConfig(
+    driver: SqlControlDriverInstance<'sqlite'>,
+  ): Promise<DatabaseConfigRecord> {
+    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   /**

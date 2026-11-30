@@ -1,6 +1,5 @@
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import {
-  APP_SPACE_ID,
   compareMarkerDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
@@ -11,9 +10,9 @@ import { notOk, okVoid, type Result } from '@internal/utils/result';
 import type { SqlControlFamilyInstance } from '../control-instance';
 
 /**
- * Compares the policies a caller checked with the application space's marker. A runner calls it before
- * its first space, under its lock or inside its transaction: a change fails the run as
- * `MIGRATION.MARKER_CAS_FAILURE`, and policies that cannot be read throw `CONTRACT.MARKER_ROW_CORRUPT`.
+ * Compares the policies a caller checked with those the database's config records. A runner calls it
+ * before its first space, under its lock or inside its transaction: a change fails the run as
+ * `MIGRATION.MARKER_CAS_FAILURE`, and policies that cannot be read throw `CONTRACT.POLICIES_CORRUPT`.
  */
 export async function checkDatabasePoliciesHeld(
   family: SqlControlFamilyInstance,
@@ -21,7 +20,7 @@ export async function checkDatabasePoliciesHeld(
   checked: DatabasePolicies,
 ): Promise<Result<void, MigrationRunnerFailure>> {
   const comparison = compareMarkerDatabasePolicies(
-    await family.readMarker({ driver, space: APP_SPACE_ID }),
+    await family.readDatabaseConfig({ driver }),
     checked,
   );
   switch (comparison.kind) {
@@ -30,10 +29,6 @@ export async function checkDatabasePoliciesHeld(
     case 'moved':
       return notOk(databasePoliciesMovedFailure(checked, comparison.found));
     case 'unreadable':
-      throw errorMarkerPoliciesCorrupt({
-        why: comparison.why,
-        space: APP_SPACE_ID,
-        markerLocation: family.markerLocation,
-      });
+      throw errorPoliciesCorrupt({ why: comparison.why, configLocation: family.configLocation });
   }
 }

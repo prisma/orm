@@ -1,13 +1,13 @@
 /**
  * The database's policies: its change policy and its data protection policy. A ref declares them;
- * the application space's marker records them in `meta.policies`. See ADR 320.
+ * the database records them in its config. See ADR 320.
  */
 
-import type { ContractMarkerRecord } from '@internal/contract/types';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type ArkError, type } from 'arktype';
 import { type MigrationRunnerFailure, migrationRunnerFailure } from './control-migration-types';
 import { APP_SPACE_ID } from './control-spaces';
+import type { DatabaseConfigRecord } from './database-config';
 
 export const CHANGE_STRATEGIES = ['migrate', 'reconcile'] as const;
 export const DATA_LOSS_LEVELS = [
@@ -56,7 +56,7 @@ export const DATA_PROTECTION_KEYS = [
   'accessWidening',
 ] as const satisfies readonly (keyof DatabasePolicies['dataProtection'])[];
 
-/** The key of the marker's `meta` that holds the database's policies. */
+/** The key of the application space's marker's `meta` that holds the database's policies, on a target that records them there. */
 export const DATABASE_POLICIES_META_KEY = 'policies';
 
 export const DEFAULT_DATABASE_POLICIES: DatabasePolicies = {
@@ -84,7 +84,7 @@ const partialDataProtectionSchema = type({
   'accessWidening?': accessWideningSchema,
 }).narrow(notAList);
 
-/** Policies with any setting left out: what a ref declares, and what a marker may record. */
+/** Policies with any setting left out: what a ref declares, and what a database may record. */
 export const PartialDatabasePoliciesSchema = type({
   '+': 'reject',
   'change?': changeSchema,
@@ -136,7 +136,7 @@ function problemOf(error: ArkError): string {
     : error.problem;
 }
 
-/** Reads a policy declaration, as a ref declares it and a marker records it, rejecting any value the declaration may not hold. */
+/** Reads a policy declaration, as a ref declares it and a database records it, rejecting any value the declaration may not hold. */
 export function parseDeclaredDatabasePolicies(
   value: unknown,
 ): Result<DeclaredDatabasePolicies, readonly DeclaredDatabasePoliciesIssue[]> {
@@ -147,27 +147,26 @@ export function parseDeclaredDatabasePolicies(
   return ok(declared);
 }
 
-/** Why a marker's recorded policies cannot be read. */
+/** Why the policies a database records cannot be read. */
 export interface DatabasePoliciesUnreadable {
   readonly why: string;
 }
 
 /**
- * The policies in force on a database whose application space's marker is `marker`: what it
- * records, with every absent setting taken from {@link DEFAULT_DATABASE_POLICIES}.
+ * The policies in force on a database whose config is `config`: what it records, with every
+ * absent setting taken from {@link DEFAULT_DATABASE_POLICIES}.
  */
 export function databasePoliciesOf(
-  marker: ContractMarkerRecord | null | undefined,
+  config: DatabaseConfigRecord,
 ): Result<DatabasePolicies, DatabasePoliciesUnreadable> {
-  const recorded = marker?.meta[DATABASE_POLICIES_META_KEY];
-  if (recorded === undefined) return ok(DEFAULT_DATABASE_POLICIES);
-  const declared = parseDeclaredDatabasePolicies(recorded);
+  if (config.policies === undefined) return ok(DEFAULT_DATABASE_POLICIES);
+  const declared = parseDeclaredDatabasePolicies(config.policies);
   if (!declared.ok) {
     const issues = declared.failure
       .map(({ path, problem }) => (path === '' ? problem : `${path} ${problem}`))
       .join('\n');
     return notOk({
-      why: `The marker's meta.${DATABASE_POLICIES_META_KEY} is not a valid policy declaration: ${issues}`,
+      why: `The policies the database records are not a valid policy declaration: ${issues}`,
     });
   }
   return ok(withDeclaredDatabasePolicies(DEFAULT_DATABASE_POLICIES, declared.value));
@@ -222,21 +221,21 @@ export function databasePolicyDifferences(
   return differences;
 }
 
-/** How the policies a marker records compare with those a caller checked. */
+/** How the policies a database records compare with those a caller checked. */
 export type MarkerDatabasePoliciesComparison =
   | { readonly kind: 'held' }
   | { readonly kind: 'moved'; readonly found: DatabasePolicies }
   | { readonly kind: 'unreadable'; readonly why: string };
 
 /**
- * Compares the policies `marker` records with `checked`, as a runner checks under its lock that the
+ * Compares the policies `config` records with `checked`, as a runner checks under its lock that the
  * policies a caller checked are still those in force.
  */
 export function compareMarkerDatabasePolicies(
-  marker: ContractMarkerRecord | null | undefined,
+  config: DatabaseConfigRecord,
   checked: DatabasePolicies,
 ): MarkerDatabasePoliciesComparison {
-  const inForce = databasePoliciesOf(marker);
+  const inForce = databasePoliciesOf(config);
   if (!inForce.ok) return { kind: 'unreadable', why: inForce.failure.why };
   return databasePolicyDifferences(checked, inForce.value).length === 0
     ? { kind: 'held' }
@@ -286,7 +285,7 @@ export function databasePoliciesMovedFailure(
   );
 }
 
-/** The policies as a marker stores them under {@link DATABASE_POLICIES_META_KEY}: plain JSON. */
+/** The policies as a database stores them: plain JSON. */
 export interface StoredDatabasePolicies {
   readonly change: ChangeStrategy[];
   readonly dataProtection: {

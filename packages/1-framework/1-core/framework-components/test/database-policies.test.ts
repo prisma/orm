@@ -1,5 +1,5 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
+import type { DatabaseConfigRecord } from '../src/control/database-config';
 import {
   compareMarkerDatabasePolicies,
   DATA_PROTECTION_KEYS,
@@ -17,18 +17,11 @@ import {
   withDeclaredDatabasePolicies,
 } from '../src/control/database-policies';
 
-function markerWithMeta(meta: Record<string, unknown>): ContractMarkerRecord {
-  return {
-    storageHash: 'a'.repeat(64),
-    profileHash: 'a'.repeat(64),
-    contractJson: null,
-    canonicalVersion: null,
-    updatedAt: new Date(0),
-    appTag: null,
-    meta,
-    invariants: [],
-  };
+function recording(policies: unknown): DatabaseConfigRecord {
+  return { policies };
 }
+
+const RECORDING_NONE: DatabaseConfigRecord = { policies: undefined };
 
 const MIGRATE_ONLY: DatabasePolicies = {
   change: ['migrate'],
@@ -39,29 +32,24 @@ const MIGRATE_ONLY: DatabasePolicies = {
 };
 
 describe('databasePoliciesOf', () => {
-  it('gives the defaults when there is no marker', () => {
-    expect(databasePoliciesOf(undefined).assertOk()).toEqual(DEFAULT_DATABASE_POLICIES);
+  it('gives the defaults when the database records no policies', () => {
+    expect(databasePoliciesOf(RECORDING_NONE).assertOk()).toEqual(DEFAULT_DATABASE_POLICIES);
   });
 
-  it('gives the defaults when the marker records no policies', () => {
-    expect(databasePoliciesOf(markerWithMeta({})).assertOk()).toEqual(DEFAULT_DATABASE_POLICIES);
+  it('reads the policies the database records', () => {
+    expect(databasePoliciesOf(recording(MIGRATE_ONLY)).assertOk()).toEqual(MIGRATE_ONLY);
   });
 
-  it('reads the policies the marker records under the policies key', () => {
+  it('keeps the key a marker records the policies under', () => {
     expect(DATABASE_POLICIES_META_KEY).toBe('policies');
-    expect(databasePoliciesOf(markerWithMeta({ policies: MIGRATE_ONLY })).assertOk()).toEqual(
-      MIGRATE_ONLY,
-    );
   });
 
-  it('fills settings the marker leaves out from the defaults, and sorts the strategies', () => {
+  it('fills settings the database leaves out from the defaults, and sorts the strategies', () => {
     expect(
       databasePoliciesOf(
-        markerWithMeta({
-          policies: {
-            change: ['reconcile', 'migrate'],
-            dataProtection: { dataLoss: 'data-loss-permitted' },
-          },
+        recording({
+          change: ['reconcile', 'migrate'],
+          dataProtection: { dataLoss: 'data-loss-permitted' },
         }),
       ).assertOk(),
     ).toEqual({
@@ -79,10 +67,17 @@ describe('databasePoliciesOf', () => {
     ['an unknown strategy', { change: ['deploy'] }],
     ['an unknown data loss level', { dataProtection: { dataLoss: 'anything-goes' } }],
     ['an unknown key', { change: ['migrate'], mode: 'strict' }],
-  ])('returns why the policies cannot be read when meta.policies is %s', (_, policies) => {
-    expect(databasePoliciesOf(markerWithMeta({ policies })).assertNotOk()).toEqual({
-      why: expect.stringContaining("The marker's meta.policies is not a valid policy declaration"),
+    ['JSON null', null],
+  ])('returns why the policies cannot be read when the database records %s', (_, policies) => {
+    expect(databasePoliciesOf(recording(policies)).assertNotOk()).toEqual({
+      why: expect.stringContaining(
+        'The policies the database records are not a valid policy declaration',
+      ),
     });
+  });
+
+  it('names no marker field in why the policies cannot be read', () => {
+    expect(databasePoliciesOf(recording('x')).assertNotOk().why).not.toContain('meta');
   });
 });
 
@@ -174,8 +169,8 @@ describe('a policy declaration that is a list', () => {
     expect(PartialDatabasePoliciesSchema.allows(value)).toBe(false);
   });
 
-  it('makes a marker that records one unreadable, not the default policies', () => {
-    expect(databasePoliciesOf(markerWithMeta({ policies: [] }))).toMatchObject({ ok: false });
+  it('makes a database that records one unreadable, not the default policies', () => {
+    expect(databasePoliciesOf(recording([]))).toMatchObject({ ok: false });
   });
 });
 
@@ -206,25 +201,23 @@ describe('parseDeclaredDatabasePolicies', () => {
 });
 
 describe('compareMarkerDatabasePolicies', () => {
-  it('holds the defaults when the marker records nothing', () => {
-    expect(compareMarkerDatabasePolicies(markerWithMeta({}), DEFAULT_DATABASE_POLICIES)).toEqual({
+  it('holds the defaults when the database records nothing', () => {
+    expect(compareMarkerDatabasePolicies(RECORDING_NONE, DEFAULT_DATABASE_POLICIES)).toEqual({
       kind: 'held',
     });
   });
 
   it('reports the policies another run recorded as moved, with the policies found', () => {
     expect(
-      compareMarkerDatabasePolicies(
-        markerWithMeta({ policies: MIGRATE_ONLY }),
-        DEFAULT_DATABASE_POLICIES,
-      ),
+      compareMarkerDatabasePolicies(recording(MIGRATE_ONLY), DEFAULT_DATABASE_POLICIES),
     ).toEqual({ kind: 'moved', found: MIGRATE_ONLY });
   });
 
-  it('reports a marker whose policies cannot be read as unreadable, not moved', () => {
-    expect(
-      compareMarkerDatabasePolicies(markerWithMeta({ policies: 'x' }), DEFAULT_DATABASE_POLICIES),
-    ).toMatchObject({ kind: 'unreadable', why: expect.stringContaining('meta.policies') });
+  it('reports policies that cannot be read as unreadable, not moved', () => {
+    expect(compareMarkerDatabasePolicies(recording('x'), DEFAULT_DATABASE_POLICIES)).toMatchObject({
+      kind: 'unreadable',
+      why: expect.stringContaining('not a valid policy declaration'),
+    });
   });
 });
 

@@ -43,6 +43,31 @@ beforeEach(async () => {
   await db.collection('_prisma_migrations').deleteMany({});
 });
 
+describe("the database's config", { timeout: timeouts.databaseOperation }, () => {
+  it("names the application space's marker as where the policies are recorded", () => {
+    expect(controlAdapter.configLocation).toBe(
+      "the application space's marker in _prisma_migrations",
+    );
+  });
+
+  it("is read from the application space's marker", async () => {
+    await controlAdapter.initMarker(driver, 'app', {
+      storageHash: 'a1',
+      profileHash: 'p',
+      databasePolicies: MIGRATE_ONLY,
+    });
+    await controlAdapter.initMarker(driver, 'audit', { storageHash: 'b1', profileHash: 'p' });
+
+    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: MIGRATE_ONLY });
+  });
+
+  it('records no policies when there is no application marker', async () => {
+    await controlAdapter.initMarker(driver, 'audit', { storageHash: 'b1', profileHash: 'p' });
+
+    expect(await controlAdapter.readDatabaseConfig(driver)).toEqual({ policies: undefined });
+  });
+});
+
 describe('database policies in the marker', { timeout: timeouts.databaseOperation }, () => {
   it('initMarker records them in meta.policies', async () => {
     await controlAdapter.initMarker(driver, 'app', {

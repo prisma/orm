@@ -83,10 +83,16 @@ function fakeFamily(
 ): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'markerLocation' | 'accessChangesOf'
+    | 'familyId'
+    | 'deserializeContract'
+    | 'readAllMarkers'
+    | 'markerLocation'
+    | 'configLocation'
+    | 'accessChangesOf'
   > = {
     familyId: 'sql',
     markerLocation: 'prisma_contract.marker',
+    configLocation: 'prisma.config',
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllMarkers: async () => markers,
@@ -285,21 +291,22 @@ describe('executeMigrate, database policies', () => {
     });
   });
 
-  it('reports a marker whose policies are not valid as a corrupt marker of the application space', async () => {
+  it('reports policies that are not valid as corrupt policies, naming where they are recorded', async () => {
     await expect(
       migrate({ markers: new Map([['app', markerAt(APP_HEAD, { policies: 'strict' })]]) }),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      why: expect.stringContaining("The marker's meta.policies is not a valid policy declaration"),
-      fix: 'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker. The marker for space "app" in prisma_contract.marker also records the database\'s contract and invariants.',
+      code: 'CONTRACT.POLICIES_CORRUPT',
+      why: expect.stringContaining(
+        'The policies the database records are not a valid policy declaration',
+      ),
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+            'Ask whoever owns this database to correct the policies recorded in prisma.config.',
         },
       ],
-      meta: { space: 'app' },
+      meta: { configLocation: 'prisma.config' },
     });
   });
 

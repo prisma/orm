@@ -208,7 +208,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   const inForce = databasePoliciesInForce(
     markerRows,
     aggregate.app.spaceId,
-    familyInstance.markerLocation,
+    familyInstance.configLocation,
   );
 
   // Plan every space via graph-walk. App space targets `ref` when

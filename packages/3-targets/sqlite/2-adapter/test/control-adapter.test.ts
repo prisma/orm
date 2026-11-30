@@ -267,6 +267,60 @@ describe('SqliteControlAdapter.markerLocation', () => {
   });
 });
 
+describe("SqliteControlAdapter's database config", () => {
+  const MARKER_TABLE_SQL = `
+    CREATE TABLE _prisma_marker (
+      space TEXT PRIMARY KEY,
+      core_hash TEXT NOT NULL,
+      profile_hash TEXT NOT NULL,
+      contract_json TEXT,
+      canonical_version INTEGER,
+      updated_at TEXT NOT NULL,
+      app_tag TEXT,
+      meta TEXT NOT NULL DEFAULT '{}',
+      invariants TEXT NOT NULL DEFAULT '[]'
+    )
+  `;
+
+  function markerRow(space: string, meta: string) {
+    return `INSERT INTO _prisma_marker (space, core_hash, profile_hash, updated_at, meta)
+      VALUES ('${space}', 'abc', 'def', '2024-01-01T00:00:00.000Z', '${meta}')`;
+  }
+
+  const adapter = createTestSqliteControlAdapter(createSqliteBuiltinCodecLookup());
+
+  it("names the application space's marker as where the policies are recorded", () => {
+    expect(adapter.configLocation).toBe("the application space's marker in _prisma_marker");
+  });
+
+  it("reads the policies from the application space's marker", async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+    driver.db.exec(markerRow('app', '{"policies":{"change":["migrate"]}}'));
+    driver.db.exec(markerRow('ext', '{"policies":{"change":["reconcile"]}}'));
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({
+      policies: { change: ['migrate'] },
+    });
+    await driver.close();
+  });
+
+  it('records no policies when there is no application marker', async () => {
+    const driver = createMemoryDriver();
+    driver.db.exec(MARKER_TABLE_SQL);
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
+    await driver.close();
+  });
+
+  it('records no policies when there is no marker table', async () => {
+    const driver = createMemoryDriver();
+
+    await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
+    await driver.close();
+  });
+});
+
 describe('SqliteControlAdapter.readMarker', () => {
   it('throws CONTRACT.MARKER_ROW_CORRUPT when marker row fails validation', async () => {
     const driver = createMemoryDriver();

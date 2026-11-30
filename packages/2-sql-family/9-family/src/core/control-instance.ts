@@ -12,6 +12,7 @@ import type {
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   DiffSubjectGranularity,
   MarkerDestination,
   MarkerHashes,
@@ -310,6 +311,14 @@ export interface SqlControlFamilyInstance
     readonly expectedFrom: string;
     readonly destination: MarkerDestination;
   }): Promise<boolean>;
+
+  /**
+   * Records the database's policies, without writing a marker, as a run that changes only the policies does. See `SqlControlAdapter.recordDatabasePolicies`: a target that keeps the policies in the application space's marker has no such write, and this throws there; it writes them through {@link updateMarker}.
+   */
+  recordDatabasePolicies(options: {
+    readonly driver: SqlControlDriverInstance<string>;
+    readonly policies: DatabasePolicies;
+  }): Promise<void>;
 
   /**
    * Appends a ledger entry for `space`; see
@@ -730,7 +739,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     checked: DatabasePolicies,
   ): Promise<SpaceSignature | undefined> => {
     const comparison = compareMarkerDatabasePolicies(
-      await controlAdapter.readMarker(driver, APP_SPACE_ID),
+      await controlAdapter.readDatabaseConfig(driver),
       checked,
     );
     if (comparison.kind === 'held') return undefined;
@@ -796,6 +805,10 @@ export function createSqlFamilyInstance<TTargetId extends string>(
 
     get markerLocation(): string {
       return getControlAdapter().markerLocation;
+    },
+
+    get configLocation(): string {
+      return getControlAdapter().configLocation;
     },
 
     deserializeContract(contractJson: unknown): Contract {
@@ -1001,6 +1014,23 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
     }): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
       return getControlAdapter().readAllMarkers(options.driver);
+    },
+    async readDatabaseConfig(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+    }): Promise<DatabaseConfigRecord> {
+      return getControlAdapter().readDatabaseConfig(options.driver);
+    },
+    async recordDatabasePolicies(options: {
+      readonly driver: SqlControlDriverInstance<string>;
+      readonly policies: DatabasePolicies;
+    }): Promise<void> {
+      const controlAdapter = getControlAdapter();
+      if (controlAdapter.recordDatabasePolicies === undefined) {
+        throw new InvariantError(
+          `The ${controlAdapter.targetId} target records the database's policies in the application space's marker; write them with updateMarker.`,
+        );
+      }
+      await controlAdapter.recordDatabasePolicies(options.driver, options.policies);
     },
     async readLedger(options: {
       readonly driver: SqlControlDriverInstance<string>;

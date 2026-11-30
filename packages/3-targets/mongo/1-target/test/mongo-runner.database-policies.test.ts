@@ -6,6 +6,7 @@ import type {
 } from '@internal/family-mongo/control-adapter';
 import {
   compareMarkerDatabasePolicies,
+  DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
   type MigrationOperationPolicy,
@@ -85,7 +86,9 @@ class MarkerStore {
 
   readonly ops: MarkerOperations = {
     markerLocation: '_prisma_migrations',
+    configLocation: "the application space's marker in _prisma_migrations",
     readMarker: async () => this.marker,
+    readDatabaseConfig: async () => ({ policies: this.marker?.meta[DATABASE_POLICIES_META_KEY] }),
     initMarker: async (_space, destination) => {
       this.marker = {
         storageHash: destination.storageHash,
@@ -102,7 +105,10 @@ class MarkerStore {
       if (this.marker?.storageHash !== expectedFrom) return false;
       if (
         checkedPolicies !== undefined &&
-        compareMarkerDatabasePolicies(this.marker, checkedPolicies).kind !== 'held'
+        compareMarkerDatabasePolicies(
+          { policies: this.marker.meta[DATABASE_POLICIES_META_KEY] },
+          checkedPolicies,
+        ).kind !== 'held'
       ) {
         return false;
       }
@@ -156,6 +162,7 @@ function runSpaces(
   const family = {
     createRunnerDependencies: () => dependencies,
     markerLocation: '_prisma_migrations',
+    configLocation: "the application space's marker in _prisma_migrations",
   } as unknown as MongoControlFamilyInstance;
   return mongoTargetDescriptor.migrations.createRunner(family).execute({
     driver: {} as never,
@@ -364,7 +371,7 @@ describe('MongoMigrationRunner database policies', () => {
     });
   });
 
-  it('reports policies that become unreadable after the check as a corrupt marker, not a moved storage hash', async () => {
+  it('reports policies that become unreadable after the check as corrupt policies, not a moved storage hash', async () => {
     const store = new MarkerStore(markerAt('start', {}));
 
     await expect(
@@ -382,7 +389,7 @@ describe('MongoMigrationRunner database policies', () => {
         ],
         DEFAULT_DATABASE_POLICIES,
       ),
-    ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+    ).rejects.toMatchObject({ code: 'CONTRACT.POLICIES_CORRUPT' });
     expect(store.marker?.storageHash).toBe('start');
   });
 
@@ -438,7 +445,7 @@ describe('MongoMigrationRunner database policies', () => {
     });
   });
 
-  it('reports policies it cannot read as a corrupt marker, keeping the marker', async () => {
+  it('reports policies it cannot read as corrupt policies, naming where they are recorded', async () => {
     const store = new MarkerStore(markerAt('start', { policies: 'strict' }));
 
     await expect(
@@ -448,14 +455,8 @@ describe('MongoMigrationRunner database policies', () => {
         DEFAULT_DATABASE_POLICIES,
       ),
     ).rejects.toMatchObject({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
-        },
-      ],
+      code: 'CONTRACT.POLICIES_CORRUPT',
+      meta: { configLocation: "the application space's marker in _prisma_migrations" },
     });
   });
 

@@ -1,5 +1,5 @@
 import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
-import { errorMarkerPoliciesCorrupt } from '@internal/errors/execution';
+import { errorPoliciesCorrupt } from '@internal/errors/execution';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ChangeStrategy,
@@ -156,7 +156,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const markers = await familyInstance.readAllMarkers({ driver });
   const appSpaceId = aggregate.app.spaceId;
   const inForce = markers.has(appSpaceId)
-    ? databasePoliciesInForce(markers, appSpaceId, familyInstance.markerLocation)
+    ? databasePoliciesInForce(markers, appSpaceId, familyInstance.configLocation)
     : undefined;
   if (inForce !== undefined) {
     const permitted = checkRunPolicies({
@@ -247,10 +247,9 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   if (policiesConflict !== undefined) {
     const { comparison } = policiesConflict;
     if (comparison.kind === 'unreadable') {
-      throw errorMarkerPoliciesCorrupt({
+      throw errorPoliciesCorrupt({
         why: comparison.why,
-        space: appSpaceId,
-        markerLocation: familyInstance.markerLocation,
+        configLocation: familyInstance.configLocation,
       });
     }
     return notOk(

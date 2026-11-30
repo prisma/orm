@@ -2191,48 +2191,37 @@ describe('PostgresControlAdapter', () => {
     });
   });
 
-  describe('the policies in prisma.config', () => {
+  describe('the signatures, read apart from prisma.config', () => {
     const policies = { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } };
 
-    function signatureRow(space: string, rowPolicies: unknown) {
+    function signatureRow(space: string) {
       return {
         space,
         core_hash: 'abc',
         profile_hash: 'def',
         signed_at: new Date('2024-01-01T00:00:00Z'),
         invariants: '{}',
-        policies: rowPolicies,
-        config_row: rowPolicies === undefined ? null : true,
       };
     }
 
-    function driverReturning(
-      rows: ReadonlyArray<Record<string, unknown>>,
-      options: { readonly configTable: boolean } = { configTable: true },
-    ) {
-      const signatureReads: string[] = [];
+    function driverReturning(rows: ReadonlyArray<Record<string, unknown>>) {
+      const statements: string[] = [];
       const driver: SqlControlDriverInstance<'postgres'> = {
         familyId: 'sql',
         targetId: 'postgres',
-        query: async <Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) => {
-          if (sql.includes('pg_catalog.pg_attribute')) {
-            const configColumns = options.configTable ? [{ column_name: 'policies' }] : [];
-            return {
-              rows: (params?.[1] === 'config' ? configColumns : []) as unknown as Row[],
-            };
-          }
+        query: async <Row = Record<string, unknown>>(sql: string) => {
+          statements.push(sql);
           if (sql.includes('"information_schema"')) {
             return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
           if (sql.includes('"prisma"."signatures"')) {
-            signatureReads.push(sql);
             return { rows: rows as unknown as Row[] };
           }
-          return { rows: [] as unknown as Row[] };
+          return { rows: [{ policies }] as unknown as Row[] };
         },
         close: async () => {},
       };
-      return { driver, signatureReads };
+      return { driver, statements };
     }
 
     const adapter = createTestPostgresControlAdapter(
@@ -2240,93 +2229,42 @@ describe('PostgresControlAdapter', () => {
       createPostgresBuiltinDataTypeLookup(),
     );
 
-    it('come back as meta.policies on the application space, read in the same statement as its signature', async () => {
-      const { driver, signatureReads } = driverReturning([signatureRow('app', policies)]);
+    it("read the application space's signature without reading or carrying the policies", async () => {
+      const { driver, statements } = driverReturning([signatureRow('app')]);
 
       const record = await adapter.readMarker(driver, 'app');
 
-      expect({ meta: record?.meta, joinsConfig: signatureReads[0] }).toEqual({
-        meta: { policies },
-        joinsConfig: expect.stringContaining('LEFT JOIN "prisma"."config"'),
-      });
-    });
-
-    it('come back as they are stored, for the framework to parse', async () => {
-      const { driver } = driverReturning([signatureRow('app', 'strict')]);
-
-      const result = await adapter.readMarkerDiscriminated(driver, 'app');
-
-      expect(result).toMatchObject({ kind: 'present', record: { meta: { policies: 'strict' } } });
-    });
-
-    it('come back as null when they are stored as JSON null, for the framework to report as unreadable', async () => {
-      const { driver } = driverReturning([signatureRow('app', null)]);
-
-      await expect(adapter.readMarker(driver, 'app')).resolves.toMatchObject({
-        meta: { policies: null },
-      });
-    });
-
-    it('leave the application space with no meta when config has no row', async () => {
-      const { driver } = driverReturning([signatureRow('app', undefined)]);
-
-      await expect(adapter.readMarker(driver, 'app')).resolves.toMatchObject({ meta: {} });
-    });
-
-    it('leave the application space with no meta, and are not read, when there is no config table', async () => {
-      const { driver, signatureReads } = driverReturning([signatureRow('app', undefined)], {
-        configTable: false,
-      });
-
-      const record = await adapter.readMarker(driver, 'app');
-
-      expect({ meta: record?.meta, reads: signatureReads }).toEqual({
+      expect({ meta: record?.meta, statements }).toEqual({
         meta: {},
-        reads: [expect.not.stringContaining('config')],
+        statements: [expect.any(String), expect.not.stringContaining('config')],
       });
     });
 
-    it('are not carried by another space', async () => {
-      const { driver } = driverReturning([signatureRow('extension', policies)]);
-
-      await expect(adapter.readMarker(driver, 'extension')).resolves.toMatchObject({ meta: {} });
-    });
-
-    it('come back on the application space alone when every signature is read', async () => {
-      const { driver, signatureReads } = driverReturning([
-        signatureRow('app', policies),
-        signatureRow('extension', policies),
-      ]);
+    it('read every signature without reading or carrying the policies', async () => {
+      const { driver, statements } = driverReturning([signatureRow('app'), signatureRow('ext')]);
 
       const markers = await adapter.readAllMarkers(driver);
 
       expect({
         app: markers.get('app')?.meta,
-        extension: markers.get('extension')?.meta,
-        joinsConfig: signatureReads[0],
-      }).toEqual({
-        app: { policies },
-        extension: {},
-        joinsConfig: expect.stringContaining('LEFT JOIN "prisma"."config"'),
-      });
-    });
-
-    it('are not read by the check the SQL client makes on first use', async () => {
-      const { driver, signatureReads } = driverReturning([signatureRow('app', policies)]);
-
-      const result = await adapter.readSignatureDiscriminated(driver, 'app');
-
-      expect({ result, reads: signatureReads }).toMatchObject({
-        result: { kind: 'present', record: { meta: {} } },
-        reads: [expect.not.stringContaining('config')],
-      });
+        ext: markers.get('ext')?.meta,
+        reads: statements.filter((sql) => sql.includes('config')),
+      }).toEqual({ app: {}, ext: {}, reads: [] });
     });
   });
 
-  describe("the Prisma space's own row", () => {
-    const signatureColumns = ['space', 'core_hash', 'profile_hash', 'invariants'];
+  describe('readDatabaseConfig', () => {
+    const policies = { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } };
 
-    function recordingDriver(configColumns: readonly string[]) {
+    function configDriver(
+      options: {
+        readonly policiesColumn?: boolean;
+        readonly rows?: ReadonlyArray<Record<string, unknown>>;
+        readonly access?: { readonly readable: boolean; readonly filtered: boolean };
+        readonly earlierRelease?: boolean;
+        readonly selectFails?: Error;
+      } = {},
+    ) {
       const statements: string[] = [];
       const driver: SqlControlDriverInstance<'postgres'> = {
         familyId: 'sql',
@@ -2334,45 +2272,125 @@ describe('PostgresControlAdapter', () => {
         query: async <Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) => {
           statements.push(sql);
           if (sql.includes('pg_catalog.pg_attribute')) {
-            const columns = params?.[1] === 'config' ? configColumns : signatureColumns;
-            return { rows: columns.map((column_name) => ({ column_name })) as unknown as Row[] };
+            const columns =
+              params?.[1] === 'config' && options.policiesColumn !== false
+                ? [{ column_name: 'id' }, { column_name: 'policies' }]
+                : [];
+            return { rows: columns as unknown as Row[] };
           }
           if (sql.includes('pg_catalog.row_security_active')) {
-            return { rows: [{ readable: true, filtered: false }] as unknown as Row[] };
+            return {
+              rows: [options.access ?? { readable: true, filtered: false }] as unknown as Row[],
+            };
           }
-          if (sql.includes('"information_schema"')) {
-            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
+          if (sql.includes('"information_schema"."tables"')) {
+            return {
+              rows: (options.earlierRelease === true
+                ? [{ table_schema: 'prisma_contract' }]
+                : []) as unknown as Row[],
+            };
           }
-          return {
-            rows: [
-              { space: '_prisma', core_hash: 'abc', profile_hash: 'def', invariants: '{}' },
-            ] as unknown as Row[],
-          };
+          if (sql.includes('"prisma"."config"')) {
+            if (options.selectFails !== undefined) throw options.selectFails;
+            return { rows: (options.rows ?? [{ policies }]) as unknown as Row[] };
+          }
+          return { rows: [] as unknown as Row[] };
         },
         close: async () => {},
       };
       return { driver, statements };
     }
 
-    it('is read among every signature, when config has its policies column, through those columns and the policies alone', async () => {
-      const { driver, statements } = recordingDriver(['id', 'policies']);
-      const adapter = createTestPostgresControlAdapter(
-        createPostgresBuiltinCodecLookup(),
-        createPostgresBuiltinDataTypeLookup(),
-      );
+    const adapter = createTestPostgresControlAdapter(
+      createPostgresBuiltinCodecLookup(),
+      createPostgresBuiltinDataTypeLookup(),
+    );
 
-      const all = await adapter.readAllMarkers(driver);
+    it('names prisma.config as where the database records its config', () => {
+      expect(adapter.configLocation).toBe('prisma.config');
+    });
 
-      expect({ all: all.get('_prisma')?.storageHash, statements }).toEqual({
-        all: 'abc',
-        statements: [
-          expect.stringContaining('"information_schema"."tables"'),
-          expect.stringContaining('pg_catalog.pg_attribute'),
-          expect.stringContaining('pg_catalog.row_security_active'),
-          'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants", "config"."policies" AS "policies", "config"."policies" IS NOT NULL AS "config_row" FROM "prisma"."signatures" LEFT JOIN "prisma"."config" ON true',
-        ],
+    it('reads the policies from the one row of prisma.config, and no signature', async () => {
+      const { driver, statements } = configDriver();
+
+      const config = await adapter.readDatabaseConfig(driver);
+
+      expect({
+        config,
+        signatureReads: statements.filter((sql) => sql.includes('signatures')),
+      }).toEqual({ config: { policies }, signatureReads: [] });
+    });
+
+    it('passes the policies on as stored, for the framework to parse', async () => {
+      const { driver } = configDriver({ rows: [{ policies: 'strict' }] });
+
+      await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: 'strict' });
+    });
+
+    it('passes policies stored as JSON null on as null, for the framework to report as unreadable', async () => {
+      const { driver } = configDriver({ rows: [{ policies: null }] });
+
+      await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: null });
+    });
+
+    it('records no policies when prisma.config has no row', async () => {
+      const { driver } = configDriver({ rows: [] });
+
+      await expect(adapter.readDatabaseConfig(driver)).resolves.toEqual({ policies: undefined });
+    });
+
+    it('records no policies, and reads nothing from prisma.config, when it has no policies column', async () => {
+      const { driver, statements } = configDriver({ policiesColumn: false });
+
+      const config = await adapter.readDatabaseConfig(driver);
+
+      expect({
+        config,
+        reads: statements.filter((sql) => sql.includes('"prisma"."config"')),
+      }).toEqual({ config: { policies: undefined }, reads: [] });
+    });
+
+    it('asks for the tables to be brought up to date when a release candidate left them', async () => {
+      const { driver } = configDriver({ policiesColumn: false, earlierRelease: true });
+
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+        code: 'CONTRACT.PRISMA_SPACE_BEHIND',
       });
     });
+
+    it('refuses a role that may not read prisma.config, naming the policies', async () => {
+      const { driver } = configDriver({ access: { readable: false, filtered: false } });
+
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+        code: 'CONTRACT.POLICIES_READ_FAILED',
+        why: expect.stringContaining('may not read prisma.config'),
+        meta: { configLocation: 'prisma.config' },
+      });
+    });
+
+    it('refuses a role that row-level security applies to on prisma.config', async () => {
+      const { driver } = configDriver({ access: { readable: true, filtered: true } });
+
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+        code: 'CONTRACT.POLICIES_READ_FAILED',
+        why: expect.stringContaining('Row-level security'),
+      });
+    });
+
+    it('reports a failed read of prisma.config as the policies, keeping the cause', async () => {
+      const cause = new Error('canceling statement due to lock timeout');
+      const { driver } = configDriver({ selectFails: cause });
+
+      await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
+        code: 'CONTRACT.POLICIES_READ_FAILED',
+        why: 'canceling statement due to lock timeout',
+        cause,
+      });
+    });
+  });
+
+  describe("the Prisma space's own row", () => {
+    const signatureColumns = ['space', 'core_hash', 'profile_hash', 'invariants'];
 
     it('is read through the columns every release of Prisma 8 reads it through, and no others', async () => {
       const statements: Array<{ sql: string; params: readonly unknown[] | undefined }> = [];
@@ -2424,7 +2442,6 @@ describe('PostgresControlAdapter', () => {
         ],
         allStatements: [
           expect.stringContaining('"information_schema"."tables"'),
-          expect.stringContaining('pg_catalog.pg_attribute'),
           'SELECT "signatures"."space" AS "space", "signatures"."core_hash" AS "core_hash", "signatures"."profile_hash" AS "profile_hash", "signatures"."invariants" AS "invariants" FROM "prisma"."signatures"',
         ],
       });

@@ -153,6 +153,7 @@ export {
   databaseCapabilitiesNotProvidedIssue,
   databaseCapabilitiesNotProvidedText,
 } from '../control/database-capabilities-not-provided';
+export type { DatabaseConfigRecord } from '../control/database-config';
 export {
   ACCESS_WIDENING_LEVELS,
   type AccessWideningLevel,
