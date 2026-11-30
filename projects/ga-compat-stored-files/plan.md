@@ -7,7 +7,7 @@ The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream
 1. Format versions.
 2. Hashes. After 1, because both rewrite every committed contract and migration, and the second upgrade script starts from the first one's output.
 3. The runtime marker check. Independent of 1 and 2; built at the same time as 1.
-4. Frozen example files. After 2 and after the capabilities rename, because both change what a version 1 contract holds.
+4. Fixed inputs for the version 1 parser tests, in the close-out pull request. After 2 and after the capabilities rename, because both change what a version 1 contract holds.
 
 ## 1. Format versions
 
@@ -54,17 +54,20 @@ The spec is [spec.md](spec.md). Four pull requests, then a close-out. The stream
 - A decision record: the check only warns. It supersedes the read-failure paragraph in the record on the marker.
 - The open pull request that retries a failed marker read is closed if it is redundant.
 
-## 4. Frozen example files
+## 4. Fixed inputs for the version 1 parser tests
 
-**What changes for a user.** Nothing. From here a change that stops the current code reading a file of a format version it promises to read fails a unit test.
+**What changes for a user.** Nothing. From here a change that stops the current code reading a version 1 file fails a unit test.
 
-**How.**
+**What already exists on `main`.** The saved contracts behind both families' hash tests (`test/fixtures/hash-rules/`) are fixed version 1 contracts, never regenerated. The `migration.json` and ref tests read fixed literals for format version 0.
 
-- One complete example of each kind of stored file, in format version 1, exactly as this release writes it: a SQL `contract.json` and a MongoDB `contract.json`, a `migration.json` with its `ops.json`, and a ref file.
-- A unit test per version unit that parses its example and checks the result, and for a contract also that the hashes computed from it are the ones it records.
-- The examples are never regenerated. They sit where `pnpm fixtures:emit` does not reach, and a change that breaks one is a change that breaks users, so the code is fixed, not the example. A later format version adds its own examples beside these.
+**What is left, in existing test files.**
 
-**Why not saved samples from a release.** The first plan saved a whole project and Prisma's database records from a published release, and ran the CLI against them on a real database. The file half adds nothing a frozen example per version does not. The database half adds nothing once Prisma's own tables are created and brought up to date by the ORM's own migration system: an old database is migrated, not read in an old layout, and the migration system's own tests cover that. The branch `ga-compat-samples` holds the first build and is not merged.
+- The `migration.json` and ref tests for format version 1 parse what the printer prints, so a change to the printer and the parser together passes. Each gets a fixed version 1 literal that the parser must read into the expected value.
+- The hash tests hash the saved contracts without parsing them. Each family's saved contracts are also read by that family's contract parser, so a parser change that refuses one fails.
+
+These go in the close-out pull request, since they are a few tests.
+
+**Why not saved samples from a release.** The first plan saved a whole project and Prisma's database records from a published release, and ran the CLI against them on a real database. The file half adds nothing a fixed input per version does not. The database half adds nothing once Prisma's own tables are created and brought up to date by the ORM's own migration system: an old database is migrated, not read in an old layout, and the migration system's own tests cover that. The branch `ga-compat-samples` holds the first build and is not merged.
 
 ## Close-out
 

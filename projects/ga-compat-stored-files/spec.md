@@ -36,9 +36,9 @@ Today none of this is guaranteed. Only `contract.json` carries a format version,
 - The check still runs once, before the first use of the database.
 - If the database cannot be reached at all, the user's own query fails with its own error.
 
-### 4. Frozen example files
+### 4. Fixed inputs for the version 1 parser tests
 
-- One complete example of each kind of stored file in format version 1, never regenerated, read by that version's parser in a unit test. For a contract, the test also checks that the hashes computed from it are the ones it records.
+- Each version 1 parser has a unit test that reads a fixed input, never regenerated: a SQL and a MongoDB contract, a `migration.json` and a ref. For a contract, the test also checks that the hashes computed from it are the ones it records.
 
 ### 5. For release-candidate users
 
