@@ -77,11 +77,11 @@ The repository layer is the **successor** to the ORM lane, not an extension of i
 
 ### 9) Capability-driven strategy selection
 
-The repository layer reads **contract capabilities** (ADR 031) to choose between single-query and multi-query strategies:
+The repository layer reads the capabilities the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)) to choose between single-query and multi-query strategies:
 
 - When `RETURNING` is available, a CREATE can be lowered to a single statement; when absent, the repository issues INSERT + SELECT. A database without `RETURNING` reports at most one generated value per statement, so an operation that would need several generated keys back (a multi-row create returning rows) is refused before it runs
 - When CTE-based nested mutations are feasible (e.g., writable CTEs on Postgres), prefer single-statement lowering via the lane; otherwise, fall back to multi-statement orchestration
-- Includes load with the one-query include, a correlated subquery per include that aggregates the related rows into JSON, when the contract's `sql` group reports `jsonAgg`, `outerReferencesInDerivedTables` and `jsonAggWithoutTruncation`. When it lacks any of them, includes load with one query per relation, and a prepared read with includes is refused, because a prepared read is one statement. There is no user switch between the two (ADR 296)
+- Includes load with the one-query include, a correlated subquery per include that aggregates the related rows into JSON, when the contract requires `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`. When it lacks any of them, includes load with one query per relation, and a prepared read with includes is refused, because a prepared read is one statement. There is no user switch between the two (ADR 296)
 - Strategy selection is deterministic given the same contract and capabilities — no runtime feature detection
 
 ## Consequences
@@ -128,7 +128,7 @@ For includes on a database that cannot run the one-query include:
 - **ADR 011** — Unified Plan Model (Plan structure used by dispatched queries)
 - **ADR 014** — Runtime Hook API (telemetry and lifecycle hooks for individual Plans)
 - **ADR 015** — ORM as Optional Extension (predecessor this layer supersedes)
-- **ADR 031** — Adapter capability discovery & negotiation (capability-driven strategy selection)
+- **ADR 335** — A contract lists the capabilities it requires (the capabilities strategy selection reads)
 - **ADR 140** — Package Layering & Target-Family Namespacing (layer ordering and dependency rules)
 - **ADR 155** — Driver/Codec boundary and lowering responsibilities (codec and driver boundary for Plan execution)
 - **ADR 158** — Execution mutation defaults (execution-plane semantics consumed by repository operations)

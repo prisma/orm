@@ -219,7 +219,7 @@ A contract authored half-and-half (some models in PSL, some in TS, against the s
 
 - **`ALTER INDEX` rendering paths for `type`/`options` changes.** Always `DROP` + `CREATE`. Postgres has no clean `ALTER` primitive for index method or for the heterogeneous space of `WITH` keys.
 - **Per-column index options.** `options` is a single record on the index node, not per-column. Per-column operator classes (e.g. for `gist` and `gin`) live in their own design space and would attach to the column reference, not the index.
-- **Capability gating per index type.** Capabilities describe the runtime environment (is this server version, this connection, this extension installed). The registry is the *design-time* vocabulary — it answers "can this contract name `bm25`?", not "does the database have ParadeDB installed?". The latter surfaces as a Postgres DDL error at apply time, which is the correct boundary.
+- **Capability gating per index type.** Capabilities are what a contract requires of its database version and its connection. The registry is the *design-time* vocabulary — it answers "can this contract name `bm25`?", not "does the database have ParadeDB installed?". The latter surfaces as a Postgres DDL error at apply time, which is the correct boundary.
 - **Built-in registry entries seeded by the framework.** The registry is open by design; there is no fixed list of "official" types. Default-method (B-tree) indexes are expressed by *omitting* `type` entirely, which is consistent with the introspection rule that drops `'btree'` to `undefined`.
 
 ## Alternatives considered
@@ -234,7 +234,7 @@ A common TypeScript pattern: each pack augments a global type to add its entries
 
 ### Capability gating per index type
 
-The capability system ([ADR 117](ADR%20117%20-%20Extension%20capability%20keys.md)) negotiates runtime environment features (server version, installed extensions). It is not the right vocabulary for a *design-time* decision about whether a contract can name a given `type` value. A registered entry asserts a vocabulary, not a runtime property. If the database lacks the underlying server-side extension, Postgres surfaces that as a DDL error at apply time — the correct layer for a runtime failure.
+The capability system ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)) records what a contract requires of its database version and connection. It is not the right vocabulary for a *design-time* decision about whether a contract can name a given `type` value. A registered entry asserts a vocabulary, not a runtime property. If the database lacks the underlying server-side extension, Postgres surfaces that as a DDL error at apply time — the correct layer for a runtime failure.
 
 ### Closed-set identifier syntax in PSL (`type: BTree`)
 
@@ -242,5 +242,5 @@ Prisma's stable PSL uses identifier values for `@@index(type:)`. Rejected becaus
 
 ## References
 
-- [ADR 117 — Extension capability keys](ADR%20117%20-%20Extension%20capability%20keys.md). The orthogonal mechanism that index types are *not*: capabilities describe the runtime environment, the registry describes the design-time vocabulary.
+- [ADR 335 — A contract lists the capabilities it requires](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md). The orthogonal mechanism that index types are *not*: capabilities are what a contract requires of the database and connection, the registry describes the design-time vocabulary.
 - [ADR 161 — Explicit foreign key constraint and index configuration](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md). Neighbouring decision in the index/constraint area; same model of explicit, contract-visible configuration with per-node fields.

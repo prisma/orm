@@ -10,7 +10,7 @@ Data types in the system are identified by codec IDs (e.g., `pg/int4@1`, `pg/tex
 
 Meanwhile, the ORM aggregate layer has already been forced to work around the absence of type-level semantic information. `NumericNativeType` in `sql-orm-client/src/types.ts` enumerates 14 Postgres-specific native type strings to decide which fields support `sum` and `avg`. This is brittle, target-specific, and violates the adapter boundary.
 
-Operations already have a capability-gating mechanism (ADR 117), but that gates *extension operations* (e.g., pgvector's `cosineDistance`) — it does not describe the *intrinsic semantic capabilities* of a data type. We need a layer between individual codec identity and individual operation signatures: a vocabulary of **traits** that codecs declare and that DSL surfaces can require.
+Extension operations (e.g., pgvector's `cosineDistance`) exist only on a contract whose extension registers them, but that does not describe the *intrinsic semantic capabilities* of a data type. We need a layer between individual codec identity and individual operation signatures: a vocabulary of **traits** that codecs declare and that DSL surfaces can require.
 
 ## Problem
 
@@ -277,9 +277,9 @@ Gate methods by checking `codecId` against known lists (e.g., `['pg/int4@1', 'pg
 
 Continue using `nativeType` string matching. Rejected because it is target-specific, does not work for extension types, and requires maintaining parallel type enumerations.
 
-### Reuse the capability system (ADR 117)
+### Reuse the capability system ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
-Add traits as capability keys (e.g., `sql.order`). Rejected because capabilities describe *environment features* negotiated at connect time, not *intrinsic type semantics*. Traits are static properties of a codec — they do not depend on the server version, installed extensions, or adapter profile.
+Add traits as capability keys (e.g., `db.order`). Rejected because a capability is something a contract requires of its database or connection, not an *intrinsic type semantic*. Traits are static properties of a codec — they do not depend on the server version or the connection.
 
 ### Trait interfaces instead of string tags
 
@@ -310,7 +310,7 @@ Model traits as TypeScript interfaces that codecs extend (e.g., `interface Order
 
 - ADR 030 — Result decoding & codecs registry
 - ADR 114 — Extension codecs & branded types
-- ADR 117 — Extension capability keys
+- ADR 335 — A contract lists the capabilities it requires
 - ADR 113 — Extension function & operator registry
 - [ADR 180 — Dot-path field accessor](ADR%20180%20-%20Dot-path%20field%20accessor.md) — trait-gating applies to expressions returned by the dot-path accessor
 - PR #247 — feat: Introduce codec trait system

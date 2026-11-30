@@ -2,7 +2,7 @@
 
 Status: **Accepted**
 
-Related: [ADR 065 — Adapter capability schema & discovery](<./ADR 065 - Adapter capability schema & negotiation v1.md>) describes the adapter-reported capabilities. This ADR adds seven of them. [ADR 239 — Errors are structural envelopes with dotted namespace codes](<./ADR 239 - Errors are structural envelopes with dotted namespace codes.md>) describes the error codes used below.
+Related: [ADR 335 — A contract lists the capabilities it requires](<./ADR 335 - A contract lists the capabilities it requires.md>) describes capabilities. This ADR adds seven of them. [ADR 239 — Errors are structural envelopes with dotted namespace codes](<./ADR 239 - Errors are structural envelopes with dotted namespace codes.md>) describes the error codes used below.
 
 ## At a glance
 
@@ -54,7 +54,7 @@ SELECT "id" AS "id" FROM "public"."job" WHERE "state" = $1 ORDER BY "createdAt" 
 ## Decision
 
 1. **Four methods, named after the SQL they render.** A select on the typed SQL builder and a collection on the ORM client both have `forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()`. Each takes an optional object: `nowait` or `skipLocked` on both, and `of` on the typed SQL builder only.
-2. **One capability per lock strength or option.** Seven adapter-reported capabilities say which strengths and options a target can render. A method or option exists only when the adapter reports the capabilities it needs. The Postgres adapter reports all seven, and the SQLite adapter reports none.
+2. **One capability per lock strength or option.** Seven database capabilities say which strengths and options a target can render. A method or option exists only when the contract requires the capabilities it needs. Every PostgreSQL version provides all seven; SQLite provides none.
 3. **One target-neutral clause in the shared select tree.** The lock is a `LockingClause` on `SelectAst`. It records what is locked and how to wait, in words that are not any one dialect's SQL. Each target's renderer writes its own SQL for it or refuses it. A renderer never drops it.
 4. **The ORM client locks only the model's own rows.** It always renders `OF` the model's table. Tables the ORM joins on the caller's behalf, such as the variant tables of a polymorphic model, are never locked. Because it always renders `OF`, the ORM client's methods also need the `OF` capability.
 5. **Locks that cannot run as written are refused before a statement is sent.** Postgres refuses to lock a select with `DISTINCT`, grouping or aggregation, so the typed SQL builder and the ORM client refuse those shapes first. The ORM client also refuses a lock together with `include()`, because that lowering adds aggregation. Two further refusals are this design's own rules, not Postgres's. The typed SQL builder refuses a locked select used as a subquery, and the ORM client refuses a lock together with a mutation. All of these use one code, `ORM.LOCK_INCOMPATIBLE`. The tree node holds no such rule, because other dialects accept some of these shapes.
@@ -97,7 +97,7 @@ The rest of this ADR follows a call through these steps:
 
 ```mermaid
 flowchart LR
-  F["adapter-reported capabilities"] -.->|"decide which methods and options exist"| B
+  F["capabilities the contract requires"] -.->|"decide which methods and options exist"| B
   A["user code: forUpdate(options)"] --> B["typed SQL builder or ORM client"]
   B --> C["SelectAst with a LockingClause"]
   C --> D["target renderer"]
@@ -113,38 +113,38 @@ Each lock strength and each option has its own boolean capability:
 
 | Capability | What the target can render |
 |---|---|
-| `sql.forUpdate` | `FOR UPDATE` |
-| `sql.forShare` | `FOR SHARE` or its equivalent |
-| `sql.lockOf` | a table list on a locking clause (`OF`) |
-| `sql.lockNowait` | `NOWAIT` or its equivalent |
-| `sql.lockSkipLocked` | `SKIP LOCKED` or its equivalent |
-| `postgres.forNoKeyUpdate` | `FOR NO KEY UPDATE` |
-| `postgres.forKeyShare` | `FOR KEY SHARE` |
+| `db.forUpdate` | `FOR UPDATE` |
+| `db.forShare` | `FOR SHARE` or its equivalent |
+| `db.lockOf` | a table list on a locking clause (`OF`) |
+| `db.lockNowait` | `NOWAIT` or its equivalent |
+| `db.lockSkipLocked` | `SKIP LOCKED` or its equivalent |
+| `db.forNoKeyUpdate` | `FOR NO KEY UPDATE` |
+| `db.forKeyShare` | `FOR KEY SHARE` |
 
-A capability is in the `sql` group when databases outside the Postgres family have the feature. It is in the `postgres` group when only Postgres and databases that speak its dialect have it.
+All seven are database capabilities, under `db.`, because the database decides whether it can take the lock.
 
-The adapter reports its capabilities, and the emitted contract records them. The typed SQL builder and the ORM client read them from the contract to decide which methods and options exist. The Postgres adapter declares its list once, in [`postgres/src/core/capabilities.ts`](../../../packages/3-targets/postgres/2-adapter/src/core/capabilities.ts), and both its runtime profile and its descriptor use that list.
+The PostgreSQL target's list of what each version provides ([`server-version.ts`](../../../packages/3-targets/postgres/1-target/src/core/server-version.ts)) includes them, the author spreads a version's list into `requiredCapabilities`, and the contract records them. The typed SQL builder and the ORM client read them from the contract to decide which methods and options exist.
 
 Which capabilities each strength and option needs is declared once, in [`relational-core/src/ast/locking.ts`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/locking.ts). The typed SQL builder, the ORM client and the Postgres renderer all read it:
 
 ```ts
 export const lockStrengthCapabilities = {
-  forUpdate: { sql: { forUpdate: true } },
-  forNoKeyUpdate: { postgres: { forNoKeyUpdate: true } },
-  forShare: { sql: { forShare: true } },
-  forKeyShare: { postgres: { forKeyShare: true } },
+  forUpdate: { db: { forUpdate: true } },
+  forNoKeyUpdate: { db: { forNoKeyUpdate: true } },
+  forShare: { db: { forShare: true } },
+  forKeyShare: { db: { forKeyShare: true } },
 } as const satisfies Record<LockStrength, CapabilityRequirement>;
 
 export const lockOptionCapabilities = {
-  of: { sql: { lockOf: true } },
-  nowait: { sql: { lockNowait: true } },
-  skipLocked: { sql: { lockSkipLocked: true } },
+  of: { db: { lockOf: true } },
+  nowait: { db: { lockNowait: true } },
+  skipLocked: { db: { lockSkipLocked: true } },
 } as const satisfies Record<'of' | LockWaitPolicy, CapabilityRequirement>;
 ```
 
 ### Why seven capabilities
 
-The capabilities must still fit when Prisma gains adapters for other databases. This survey is the reason for the split:
+The capabilities must fit every database Prisma supports or may support. This survey is the reason for the split:
 
 | Database | FOR UPDATE | FOR SHARE | FOR NO KEY UPDATE, FOR KEY SHARE | OF table | NOWAIT | SKIP LOCKED |
 |---|---|---|---|---|---|---|
@@ -157,17 +157,19 @@ The capabilities must still fit when Prisma gains adapters for other databases. 
 | SQL Server | approximated by the table hints `UPDLOCK, ROWLOCK` | approximated by `HOLDLOCK` | no | per table, through hints | `NOWAIT` hint | approximated by `READPAST` |
 | SQLite, Cloudflare D1 | no | no | no | no | no | no |
 
-`FOR UPDATE`, `FOR SHARE`, `OF`, `NOWAIT` and `SKIP LOCKED` each vary independently across these databases. Any coarser set of capabilities would have to be split as soon as one of them gained an adapter. `FOR NO KEY UPDATE` and `FOR KEY SHARE` always appear together, but they are two capabilities because each is needed by its own method. SQLite and D1 have no row locks, because a writer locks the whole database.
+`FOR UPDATE`, `FOR SHARE`, `OF`, `NOWAIT` and `SKIP LOCKED` each vary independently across these databases. Any coarser set of capabilities would have to be split as soon as Prisma supported one of them. `FOR NO KEY UPDATE` and `FOR KEY SHARE` always appear together, but they are two capabilities because each is needed by its own method. SQLite and D1 have no row locks, because a writer locks the whole database.
 
-With these capabilities, an adapter for each database would report:
+With these capabilities, each database would provide:
 
-| Adapter | Capabilities |
+| Database | Capabilities |
 |---|---|
-| MySQL | the five `sql` capabilities |
-| Vitess, MariaDB | `sql.forUpdate`, `sql.forShare`, `sql.lockNowait`, `sql.lockSkipLocked` |
-| Oracle | `sql.forUpdate`, `sql.lockNowait`, `sql.lockSkipLocked` |
-| SQL Server | the five `sql` capabilities |
+| MySQL | the five other than `db.forNoKeyUpdate` and `db.forKeyShare` |
+| Vitess, MariaDB | `db.forUpdate`, `db.forShare`, `db.lockNowait`, `db.lockSkipLocked` |
+| Oracle | `db.forUpdate`, `db.lockNowait`, `db.lockSkipLocked` |
+| SQL Server | the five other than `db.forNoKeyUpdate` and `db.forKeyShare` |
 | CockroachDB | all seven |
+
+The MySQL and MariaDB targets do not support row locks yet: their lists provide none of these, and their renderer refuses a lock.
 
 Some differences in the survey are about meaning, not syntax, and capabilities do not record them:
 
@@ -175,7 +177,7 @@ Some differences in the survey are about meaning, not syntax, and capabilities d
 - **CockroachDB.** It treats `FOR SHARE` more weakly than Postgres does.
 - **SQL Server.** Its table hints only approximate the Postgres clauses. `HOLDLOCK` means serializable isolation for that table, which holds wider locks than `FOR SHARE`. `READPAST` skips locked rows but not locked pages. It is also allowed only under some isolation settings: not under read-committed snapshot isolation unless the query also asks for `READCOMMITTEDLOCK`.
 
-In each case the adapter would report the capability, because it can render something close enough to be useful. Its documentation must state the difference.
+In each case the target would provide the capability, because it can render something close enough to be useful. Its documentation must state the difference.
 
 ## The typed SQL builder
 
@@ -223,7 +225,7 @@ SELECT ... FROM "public"."job" WHERE "job"."state" = $1 ORDER BY "job"."createdA
 
 The ORM client has no `of` option. Its lowering is the step that turns a collection into a `SelectAst`, and that step adds joins the caller never wrote. A polymorphic model, for example, outer-joins its variant tables. If the lock had no `OF`, Postgres would try to lock every table in `FROM`, and it refuses to lock the nullable side of an outer join. So the ORM client always renders `OF` the model's own table, under the name the lowering writes in `FROM`. That locks exactly the rows the caller asked for, whatever the lowering adds.
 
-Because it always renders `OF`, each ORM method needs `sql.lockOf` as well as its strength's capability. The method follows the `distinctOn` pattern. Without its capabilities, its parameter list is `never`, so even `forUpdate()` with no arguments is a type error. At run time it checks again and throws `ORM.CAPABILITY_MISSING`.
+Because it always renders `OF`, each ORM method needs `db.lockOf` as well as its strength's capability. The method follows the `distinctOn` pattern. Without its capabilities, its parameter list is `never`, so even `forUpdate()` with no arguments is a type error. At run time it checks again and throws `ORM.CAPABILITY_MISSING`.
 
 The lock applies to reads through `all()` and `first()`. A lock together with `include()`, `distinct()`, `distinctOn()`, `groupBy()`, `aggregate()` or a mutation is refused; the reasons are in the table below.
 
@@ -261,7 +263,7 @@ A target-neutral node also lets each target write its own syntax. SQL Server, fo
 
 The Postgres renderer writes one clause per entry after `OFFSET`, in order. Each clause is the strength keyword, then `OF "a", "b"` when `of` is set, then `NOWAIT` or `SKIP LOCKED` when `waitPolicy` is set. Names in `of` are quoted like any other identifier.
 
-The renderer receives the adapter's capabilities as a required argument, and checks each clause against them before writing it. A clause they do not include is refused with `RUNTIME.AST_UNSUPPORTED`. The Postgres adapter passes its own list, which includes all seven capabilities, so through that adapter the check never fails. It exists for an adapter that reuses this renderer while reporting fewer capabilities.
+The renderer checks each clause against the capabilities the contract requires before writing it. A clause they do not include is refused with `RUNTIME.AST_UNSUPPORTED`. The builders already refuse such a clause, so the check fails only for a tree built by hand.
 
 The SQLite renderer refuses any lock with `RUNTIME.AST_UNSUPPORTED`. A renderer that dropped the clause would turn a lock into no lock, which is the worst possible result.
 
@@ -278,7 +280,7 @@ The SQLite renderer refuses any lock with `RUNTIME.AST_UNSUPPORTED`. A renderer 
 | a lock inside an `include()` refinement | ORM client, at the call, and again when the parent read is compiled | `ORM.LOCK_INCOMPATIBLE`, `includeRefinement` | the lock is on a related collection, not on the one being read |
 | `groupBy()` or `aggregate()` on a locked collection | ORM client, at the call | `ORM.LOCK_INCOMPATIBLE`, `groupBy` or `aggregate` | Postgres refuses to lock grouped or aggregated rows |
 | a mutation method on a locked collection | ORM client, before the first statement | `ORM.LOCK_INCOMPATIBLE`, `mutation` | a mutation already locks the rows it changes; silently dropping the lock would hide a mistake |
-| a clause the given capabilities do not include | Postgres renderer | `RUNTIME.AST_UNSUPPORTED`, feature `locking-clause` | see "Rendering" |
+| a clause the contract's capabilities do not include | Postgres renderer | `RUNTIME.AST_UNSUPPORTED`, feature `locking-clause` | see "Rendering" |
 | any lock | SQLite renderer | `RUNTIME.AST_UNSUPPORTED`, feature `locking-clause` | SQLite has no row locks |
 | a lock on the nullable side of an outer join | the database | Postgres's own error | the typed SQL builder leaves `of` to the author |
 | a locked row under `nowait` | the database | SQLSTATE `55P03` | the row is held by another transaction |
@@ -287,9 +289,9 @@ The `meta.conflict` values form one union, `LockConflict`, declared in `relation
 
 ## Consequences
 
-**For adapter authors**
+**For target and adapter authors**
 
-- An adapter reports exactly the locking capabilities its target can render.
+- A target provides exactly the locking capabilities it can render: in each version's list on PostgreSQL, in its adapter's fixed list on MySQL, MariaDB and SQLite.
 - Its renderer must either render every `LockingClause` it receives or refuse it with `RUNTIME.AST_UNSUPPORTED`. Dropping the clause is never correct.
 
 **For code that builds or rewrites a `SelectAst` or an ORM `CollectionState`**
@@ -307,7 +309,7 @@ The `meta.conflict` values form one union, `LockConflict`, declared in `relation
 
 **One method, `lock(strength, options)`.** Every other clause on the typed SQL builder uses a SQL word: `distinctOn`, `groupBy`, `orderBy`, `limit`. With four methods, each strength has its own capability in the types. A single method that takes the strength as a string cannot express that.
 
-**One capability, `postgres.rowLocking`, or two, `rowLocking` and `keyLocking`.** The survey shows the options vary independently of the strengths. A coarser set would have to be split for the first non-Postgres adapter.
+**One capability, `db.rowLocking`, or two, `db.rowLocking` and `db.keyLocking`.** The survey shows the options vary independently of the strengths. A coarser set would have to be split for the first database other than PostgreSQL that supports locks.
 
 **A `wait: 'nowait' | 'skipLocked'` option.** `forUpdate({ skipLocked: true })` reads like the SQL it renders, and the union type makes the two options exclusive just as well. The tree still keeps a single `waitPolicy` field.
 
@@ -321,7 +323,7 @@ The `meta.conflict` values form one union, `LockConflict`, declared in `relation
 
 **An `of` option on the ORM client, or no `OF` at all.** Either way, the caller would need to know which tables the lowering joins.
 
-**Rendering the ORM client's lock without `OF` on a target that lacks `sql.lockOf`.** That would lock every table the lowering joins, which is exactly what `OF` prevents. The ORM client's methods need `sql.lockOf` instead.
+**Rendering the ORM client's lock without `OF` on a target that lacks `db.lockOf`.** That would lock every table the lowering joins, which is exactly what `OF` prevents. The ORM client's methods need `db.lockOf` instead.
 
 **Locking together with `include()`.** The lock would have to go on the inner base-table select of the include lowering, with `OF` that table. That is the only arrangement Postgres accepts, because the outer levels carry JSON aggregation. The `OF` name would then come from the lowering rather than from the method call, because the base table gets an alias inside the include shape. The read-then-write and work-queue patterns do not use `include()`, so the combination is refused. This design allows it without changing the node.
 

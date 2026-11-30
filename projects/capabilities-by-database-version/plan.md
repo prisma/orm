@@ -2,6 +2,23 @@
 
 Delivers [spec.md](spec.md). Each slice is one pull request. The order is the recommended one; the building session may change it with a reason.
 
+## Status
+
+| Slice | State |
+| --- | --- |
+| 1. Each component declares its own capabilities (PostgreSQL) | Merged in prisma/orm#31218 |
+| 2. The client goes by the contract | Merged in prisma/orm#31218 |
+| 3. Signing checks the database | Merged in prisma/orm#31218 |
+| The author writes one list; release candidate projects keep working | Merged in prisma/orm#31218 |
+| The stored field is `requiredCapabilities`, keyed `db.` and `conn.` | Merged in prisma/orm#31263 |
+| 8. Decision records and docs describe the current design | In this pull request ([slice-docs-cleanup.md](slice-docs-cleanup.md)) |
+| 4. The other targets | Not started; GA does not wait for it |
+| 5. Syntax in the Prisma schema language | Not started; the design is needed before the project closes |
+| 6. Tell a user whose contract leaves out their connection's capabilities | Not started |
+| 7. A way to keep those warnings quiet | Not started; follows slice 6 |
+| 9. Records and close-out | Not started |
+| Before 8.0: remove the release candidate stopgap | Not started; due with the 8.0 release |
+
 ## Before the first slice
 
 Confirm two things in the code and record the answers here:
