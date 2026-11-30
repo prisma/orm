@@ -1,7 +1,7 @@
 import pg from 'pg'
 import { describe, expect, it } from 'vitest'
 
-import { customParsers, mapArg, normalize_timestamp, normalize_timestamptz } from '../conversion'
+import { customParsers, mapArg } from '../conversion'
 
 describe('mapArg', () => {
   it('converts a date with a 4-digit year (value >= 1000-01-01) to the correct date', () => {
@@ -92,34 +92,50 @@ describe('customParsers', () => {
   })
 })
 
-describe('normalize_timestamp', () => {
-  it('leaves standard 4-digit years unaffected', () => {
-    expect(normalize_timestamp('2026-09-02 05:00:00')).toBe('2026-09-02T05:00:00+00:00')
+describe('dates and timestamps with years above 9999', () => {
+  const { DATE, TIMESTAMP, TIMESTAMPTZ } = pg.types.builtins
+  const DATE_ARRAY = 1182
+  const TIMESTAMP_ARRAY = 1115
+  const TIMESTAMPTZ_ARRAY = 1185
+  const instant = (value: unknown) => new Date(String(value)).toISOString()
+
+  it('leaves 4-digit years unchanged', () => {
+    expect(customParsers[DATE]('2026-09-02')).toBe('2026-09-02')
+    expect(customParsers[TIMESTAMP]('2026-09-02 05:00:00')).toBe('2026-09-02T05:00:00+00:00')
+    expect(customParsers[TIMESTAMPTZ]('2026-09-02 05:00:00+00')).toBe('2026-09-02T05:00:00+00:00')
   })
 
   it.each([
-    ['10000-01-01 00:00:00', '+010000-01-01T00:00:00+00:00'],
-    ['99999-12-31 23:59:59', '+099999-12-31T23:59:59+00:00'],
-    ['202609-02-05 05:00:00', '+202609-02-05T05:00:00+00:00'],
-  ])('formats expanded year %s as %s', (input, expected) => {
-    const result = normalize_timestamp(input)
-    expect(result).toBe(expected)
-    expect(Number.isNaN(new Date(result).getTime())).toBe(false)
-  })
-})
-
-describe('normalize_timestamptz', () => {
-  it('leaves standard 4-digit years unaffected', () => {
-    expect(normalize_timestamptz('2026-09-02 05:00:00+00')).toBe('2026-09-02T05:00:00+00:00')
+    ['10000-01-01 00:00:00', '+010000-01-01T00:00:00.000Z'],
+    ['99999-12-31 23:59:59', '+099999-12-31T23:59:59.000Z'],
+    ['202609-02-05 05:00:00', '+202609-02-05T05:00:00.000Z'],
+    ['10000-06-15 12:34:56.123456', '+010000-06-15T12:34:56.123Z'],
+  ])('reads timestamp %s as %s', (input, expected) => {
+    expect(instant(customParsers[TIMESTAMP](input))).toBe(expected)
   })
 
   it.each([
-    ['10000-01-01 00:00:00+00', '+010000-01-01T00:00:00+00:00'],
-    ['99999-12-31 23:59:59+00', '+099999-12-31T23:59:59+00:00'],
-    ['202609-02-05 05:00:00+00', '+202609-02-05T05:00:00+00:00'],
-  ])('formats expanded year %s as %s', (input, expected) => {
-    const result = normalize_timestamptz(input)
-    expect(result).toBe(expected)
-    expect(Number.isNaN(new Date(result).getTime())).toBe(false)
+    ['10000-01-01 00:00:00+00', '+010000-01-01T00:00:00.000Z'],
+    ['99999-12-31 23:59:59+00', '+099999-12-31T23:59:59.000Z'],
+    ['202609-02-05 05:00:00+00', '+202609-02-05T05:00:00.000Z'],
+    ['10000-06-15 12:34:56.123456+00', '+010000-06-15T12:34:56.123Z'],
+  ])('reads timestamptz %s as %s', (input, expected) => {
+    expect(instant(customParsers[TIMESTAMPTZ](input))).toBe(expected)
+  })
+
+  it('reads a date', () => {
+    expect(instant(customParsers[DATE]('10000-01-01'))).toBe('+010000-01-01T00:00:00.000Z')
+  })
+
+  it('reads arrays', () => {
+    expect(customParsers[DATE_ARRAY]('{10000-01-01,2026-09-02}')).toEqual(['+010000-01-01', '2026-09-02'])
+    expect(customParsers[TIMESTAMP_ARRAY]('{"10000-01-01 00:00:00","2026-09-02 05:00:00"}')).toEqual([
+      '+010000-01-01T00:00:00+00:00',
+      '2026-09-02T05:00:00+00:00',
+    ])
+    expect(customParsers[TIMESTAMPTZ_ARRAY]('{"10000-01-01 00:00:00+00","2026-09-02 05:00:00+00"}')).toEqual([
+      '+010000-01-01T00:00:00+00:00',
+      '2026-09-02T05:00:00+00:00',
+    ])
   })
 })

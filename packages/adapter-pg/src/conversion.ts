@@ -294,12 +294,16 @@ function normalize_numeric(numeric: string): string {
 /* Time-related data-types  */
 /****************************/
 
+function expandYear(value: string): string {
+  return value.replace(/^(\d{5,})(?=-)/, (_, year: string) => `+${year.padStart(6, '0')}`)
+}
+
 /*
  * DATE, DATE_ARRAY - converts value (or value elements) to a string in the format YYYY-MM-DD
  */
 
 function normalize_date(date: string): string {
-  return date
+  return expandYear(date)
 }
 
 /*
@@ -307,14 +311,12 @@ function normalize_date(date: string): string {
  * ex: 1996-12-19T16:39:57-08:00
  */
 
-export function normalize_timestamp(time: string): string {
-  const iso = `${time.replace(' ', 'T')}+00:00`
-  return iso.replace(/^(\d{5,})(?=-)/, (_, year: string) => `+${year.padStart(6, '0')}`)
+function normalize_timestamp(time: string): string {
+  return expandYear(`${time.replace(' ', 'T')}+00:00`)
 }
 
-export function normalize_timestamptz(time: string): string {
-  const iso = time.replace(' ', 'T').replace(/[+-]\d{2}(:\d{2})?$/, '+00:00')
-  return iso.replace(/^(\d{5,})(?=-)/, (_, year: string) => `+${year.padStart(6, '0')}`)
+function normalize_timestamptz(time: string): string {
+  return expandYear(time.replace(' ', 'T').replace(/[+-]\d{2}(:\d{2})?$/, '+00:00'))
 }
 
 /*
