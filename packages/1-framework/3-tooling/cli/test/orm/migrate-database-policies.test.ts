@@ -221,6 +221,7 @@ describe('db migrate --permit-policy-change', () => {
         invocation: expect.objectContaining({
           rerunArgs: ['--to', 'production', '--permit-policy-change'],
           targetRef: 'production',
+          advancedRef: 'db',
         }),
       }),
     );

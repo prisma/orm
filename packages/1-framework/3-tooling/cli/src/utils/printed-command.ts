@@ -28,6 +28,8 @@ export interface CliInvocation {
   readonly statementArgs?: readonly string[];
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
+  /** The ref the run advances once it has applied, when it advances one; a re-run with the same flags advances it too. */
+  readonly advancedRef?: string;
 }
 
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */
@@ -75,13 +77,6 @@ export function rerunFlags(flags: {
     ...(flags.noAdvanceRef === true ? ['--no-advance-ref'] : []),
     ...(flags.permitPolicyChange === true ? ['--permit-policy-change'] : []),
   ];
-}
-
-/** Whether the run was given `--advance-ref` with `ref`. */
-export function rerunAdvancesRef(invocation: CliInvocation, ref: string): boolean {
-  const given = invocation.rerunArgs ?? [];
-  const flag = given.indexOf('--advance-ref');
-  return flag !== -1 && given[flag + 1] === shellQuoted(ref);
 }
 
 /** The `db migrate` the user ran, with the flags they gave. */

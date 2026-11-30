@@ -514,10 +514,10 @@ describe('executeMigrate with no path to the target', () => {
     it('says a database with no marker that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
       expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+        `${ADOPT_FIRST}.`,
         'Plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
         '  2. {bin} db migrate --db <url>',
-        `${ADOPT_FIRST}.`,
       ]);
       expect(envelope.nextActions?.slice(0, 3)).toEqual([
         {

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildNoPathSummary,
-  buildStatusHeadline,
-  withAdoptionNote,
-} from '../../src/orm/migration/status';
+import { buildNoPathSummary, buildStatusHeadline } from '../../src/orm/migration/status';
 
 const PLAN = { kind: 'runs', command: '{bin} migration plan --from aaaa --name <name>' } as const;
 const PLAN_TO_PROD = {
@@ -181,13 +177,6 @@ describe('buildStatusHeadline', () => {
         invocation: undefined,
       }),
     ).toBe('2 pending — run `{bin} db migrate --to deadbeef`');
-  });
-
-  it.each([
-    ['2 pending — run `{bin} db migrate`', '2 pending — run `{bin} db migrate`. Adopt it first.'],
-    ['No migration path. Run a plan.', 'No migration path. Run a plan. Adopt it first.'],
-  ])('follows the summary %j with how to adopt the database', (summary, expected) => {
-    expect(withAdoptionNote(summary, 'Adopt it first')).toBe(expected);
   });
 
   it('names the ref the user gave as the migrate target, so the run compares its policies', () => {

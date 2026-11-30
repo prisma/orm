@@ -70,12 +70,18 @@ function migrateError(
   failedMigration: WrittenMigration | undefined = undefined,
   rerunArgs: readonly string[] = [],
   targetRef: string | undefined = undefined,
+  advancedRef: string | undefined = undefined,
 ) {
   return migrateRunnerFailureError(
     failure,
     runnerFailureFacts(failure, []),
     failedMigration === undefined ? undefined : onDisk(failedMigration),
-    { ...invocation, rerunArgs, ...(targetRef === undefined ? {} : { targetRef }) },
+    {
+      ...invocation,
+      rerunArgs,
+      ...(targetRef === undefined ? {} : { targetRef }),
+      ...(advancedRef === undefined ? {} : { advancedRef }),
+    },
   );
 }
 
@@ -175,19 +181,22 @@ describe('a failed schema check after apply', () => {
       ]);
     });
 
-    it('says the apply moves the ref when the run advanced the ref its --to named', () => {
+    it.each([
+      ['--advance-ref names it', ['--to', 'staging', '--advance-ref', 'staging'], 'staging'],
+      ['it is the db ref, which the run advances by default', ['--to', 'db'], 'db'],
+    ] as const)('says the apply moves the ref its --to named when %s', (_, given, ref) => {
       const failed = { directory: `${PROJECT}/${INITIAL}`, from: FROM };
-      const given = ['--to', 'staging', '--advance-ref', 'staging'];
       const [contractCause] = (
-        migrateError(schemaCheckFailure([plain]), failed, given, 'staging').nextActions ?? []
+        migrateError(schemaCheckFailure([plain]), failed, given, ref, ref).nextActions ?? []
       ).map(({ label }) => label);
+      const apply = ref === 'db' ? '{bin} db migrate' : `{bin} db migrate --advance-ref ${ref}`;
       expect(contractCause).toBe(
         CONTRACT_CAUSE(
           `\`${INITIAL}\``,
           `{bin} migration plan --from ${FROM} --name initial`,
         ).replace(
           /`\{bin\} db migrate`$/,
-          "`{bin} db migrate --advance-ref staging`, which goes to the new migration's contract and not to the one `staging` names, and then moves `staging` to the new migration's contract",
+          `\`${apply}\`, which goes to the new migration's contract and not to the one \`${ref}\` names, and then moves \`${ref}\` to the new migration's contract`,
         ),
       );
     });

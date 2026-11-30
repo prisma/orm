@@ -526,22 +526,20 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
 /**
  * The choices a refusal of `migration plan`'s origin gives, for `reason`: a plan from a contract
  * `migration plan` can start from, and the `db` ref pointed at the contract the database is at,
- * which `migration ref set` takes for any contract a migration records. The contracts are listed
- * when the plan's candidates are all of them.
+ * which `migration ref set` takes for any contract a migration records: the one there is, or one
+ * `migration list` shows.
  */
 function originChoices(space: PlanSpace, reason: string, invocation: CliInvocation | undefined) {
   const choice = migrationPlanChoice(space, reason);
-  const refTargets = choice.candidates.filter((candidate) => candidate !== '@empty');
   const recorded = [...space.graph.nodes].filter((hash) => hash !== EMPTY_CONTRACT_HASH);
-  const listsEveryRecorded =
-    refTargets.length > 0 && recorded.every((hash) => refTargets.includes(hash));
+  const [onlyRecorded] = recorded;
   const refSet = cliCommand(invocation, 'migration ref set', ['db', CONTRACT_PLACEHOLDER]);
   const refChoice = `Point the db ref at the contract your database is at with \`${refSet}\`, replacing ${CONTRACT_PLACEHOLDER} with ${
-    listsEveryRecorded
-      ? `one of ${refTargets.map((target) => `\`${target}\``).join(', ')}`
+    recorded.length === 1 && onlyRecorded !== undefined
+      ? `one of \`${onlyRecorded}\``
       : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
-          recorded.length > 0
-            ? ` (\`${cliCommand(invocation, 'migration status')}\` marks the one the database is at)`
+          recorded.length > 1
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` marks the one the database's marker names)`
             : ''
         }`
   }`;
@@ -1143,10 +1141,10 @@ export function planThenApply(
   const adoptFirst = noMarkerText(invocation, plan);
   return {
     fix: [
+      ...(adoptFirst === undefined ? [] : [`${adoptFirst}.`]),
       'Plan the missing edge, then apply it:',
       `  1. ${planStep}`,
       `  2. ${applyCommand}`,
-      ...(adoptFirst === undefined ? [] : [`${adoptFirst}.`]),
       `${ROLLBACK_IS_DESTRUCTIVE}.`,
       `${RENAMES_AND_DATA_NEED_MORE}.`,
       `Inspect the on-disk graph with \`${listCommand}\`, or \`${showCommand}\` for any bundle in the path you expected.`,

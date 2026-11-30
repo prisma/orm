@@ -30,7 +30,6 @@ import {
   printedPlan,
   printedWayToTarget,
   quotedPlan,
-  rerunAdvancesRef,
   selfEmitCommand,
   writtenMigrationRunCommand,
 } from './printed-command';
@@ -76,15 +75,15 @@ function dbMigrateAgain(invocation: CliInvocation): string {
 
 /**
  * Applying a migration planned after a change of the contract source, which ends at the new emitted
- * contract and not at the one the ref the run's `--to` named: the apply moves that ref only when the
- * run was given `--advance-ref` with it.
+ * contract and not at the one the ref the run's `--to` named: the apply moves that ref only when it
+ * is the ref the run advances.
  */
 function applyToEmitted(invocation: CliInvocation): string {
   const apply = quoted(dbMigrateToEmitted(invocation));
   const ref = invocation.targetRef;
   if (ref === undefined) return apply;
   const goes = `${apply}, which goes to the new migration's contract and not to the one \`${ref}\` names`;
-  if (rerunAdvancesRef(invocation, ref)) {
+  if (invocation.advancedRef === ref) {
     return `${goes}, and then moves \`${ref}\` to the new migration's contract`;
   }
   const refSet = quoted(

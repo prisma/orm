@@ -327,7 +327,7 @@ describe('the db ref choice when the history ends past contracts the database ma
   ] as const)('%s does not limit the db ref to where the history ends', (_, make) => {
     const labels = (make().nextActions ?? []).map(({ label }) => label);
     expect(labels.filter((label) => label.startsWith('Point the db ref'))).toEqual([
-      'Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` marks the one the database is at)',
+      "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` marks the one the database's marker names)",
     ]);
     expect(labels.find((label) => label.startsWith('Plan from an explicit origin'))).toContain(
       `with \`{bin} migration plan --from ${END}\`. `,

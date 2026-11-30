@@ -1066,20 +1066,16 @@ export function unreachableSpaceFailure(
   },
 ): CliStructuredError {
   if (space.spaceId === run.appSpaceId) {
-    const position = space.position ?? databasePositionOf(space.fromHash);
     return buildPathNotFoundFailure(
       space.spaceId,
       space.fromHash,
       space.targetHash,
-      {
-        ...migrationPlanArguments(
-          run.appSpace,
-          position,
-          planEndOf(run.target),
-          cliCommand(run.invocation, 'db sign'),
-        ),
-        position,
-      },
+      migrationPlanArguments(
+        run.appSpace,
+        space.position ?? databasePositionOf(space.fromHash),
+        planEndOf(run.target),
+        cliCommand(run.invocation, 'db sign'),
+      ),
       run.invocation,
     );
   }

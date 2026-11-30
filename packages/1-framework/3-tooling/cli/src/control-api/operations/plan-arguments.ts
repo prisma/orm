@@ -54,7 +54,7 @@ export interface MigrationPlanArguments {
   readonly from: MigrationPlanArgument;
   readonly to: MigrationPlanTargetArgument;
   /**
-   * Where the database is, when its marker was read.
+   * Where the plan takes the database to be: by its marker when that was read.
    *
    * @internal
    */
@@ -296,6 +296,7 @@ export function migrationPlanArguments(
   return {
     from: start.from,
     to,
+    position,
     ...ifDefined('startsAfterUnapplied', start.afterUnapplied ? true : undefined),
   };
 }
@@ -349,7 +350,6 @@ export function migrationPlanForDatabase(
   const target = planEndContract(space, end);
   return {
     ...plan,
-    position,
     ...ifDefined(
       'migrationsToTarget',
       target === undefined ? undefined : migrationsToTarget(space, marker, target),
