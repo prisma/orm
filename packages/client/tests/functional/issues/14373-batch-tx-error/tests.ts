@@ -88,25 +88,28 @@ testMatrix.setupTestSuite(({ clientEngineExecutor, driverAdapter }) => {
     await waitFor(() => expect(queriesExecuted).toBe(1))
   })
 
-  testIf(driverAdapter !== 'js_d1')('reports the failed query in an automatic batch of an interactive transaction', async () => {
-    const results = await prisma.$transaction(async (tx) =>
-      Promise.allSettled([
-        tx.user.update({ where: { email: 'notthere@example.com' }, data: { memo: 'id is 1' } }),
-        tx.post.findMany({}),
-      ]),
-    )
+  testIf(driverAdapter !== 'js_d1')(
+    'reports the failed query in an automatic batch of an interactive transaction',
+    async () => {
+      const results = await prisma.$transaction(async (tx) =>
+        Promise.allSettled([
+          tx.user.update({ where: { email: 'notthere@example.com' }, data: { memo: 'id is 1' } }),
+          tx.post.findMany({}),
+        ]),
+      )
 
-    expect(
-      results.map((result) =>
-        result.status === 'rejected'
-          ? { code: result.reason.code, batchRequestIdx: result.reason.batchRequestIdx }
-          : result.status,
-      ),
-    ).toEqual([
-      { code: 'P2025', batchRequestIdx: 0 },
-      { code: 'P2025', batchRequestIdx: 0 },
-    ])
-  })
+      expect(
+        results.map((result) =>
+          result.status === 'rejected'
+            ? { code: result.reason.code, batchRequestIdx: result.reason.batchRequestIdx }
+            : result.status,
+        ),
+      ).toEqual([
+        { code: 'P2025', batchRequestIdx: 0 },
+        { code: 'P2025', batchRequestIdx: 0 },
+      ])
+    },
+  )
 
   test('reports the failed query even when a query skipped after it rejects first', async () => {
     await ensureUser('taken@example.com')
