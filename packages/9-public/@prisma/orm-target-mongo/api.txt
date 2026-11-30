@@ -475,7 +475,22 @@
 ./target/migration: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; }): MongoMigrationPlanOperation
 ./target/migration: function unsetField(collectionName: string, field: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target/migration: function validatedCollection(name: string, schema: Record<string, unknown>, indexes: ReadonlyArray<{ keys: MongoIndexKey[]; unique?: boolean; }>): MongoMigrationPlanOperation[]
-./target/pack: export default = const mongoTargetPack: { readonly kind: 'target'; readonly familyId: 'mongo'; readonly targetId: 'mongo'; readonly id: 'mongo'; readonly version: '0.0.1'; readonly capabilities: Record<string, never>; readonly defaultNamespaceId: '__unbound__'; readonly types: { readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor>; }; }; readonly authoring: { readonly type: typeof mongoAuthoringTypes; }; readonly controlMutationDefaults: ControlMutationDefaults; readonly generatorFunctions: typeof mongoTargetDescriptorMeta.generatorFunctions; readonly __codecTypes?: CodecTypes; readonly __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams; readonly __dataTypeArguments?: (typeof mongoTargetDescriptorMeta)['__dataTypeArguments']; }
+./target/pack: export default = const mongoTargetPack: MongoTargetPack
+./target/pack: interface MongoTargetPack
+./target/pack: interface MongoTargetPack, readonly optional property __codecTypes?: CodecTypes
+./target/pack: interface MongoTargetPack, readonly optional property __dataTypeArguments?: (typeof mongoTargetDescriptorMeta)['__dataTypeArguments']
+./target/pack: interface MongoTargetPack, readonly optional property __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams
+./target/pack: interface MongoTargetPack, readonly required property authoring: { readonly type: typeof mongoAuthoringTypes; }
+./target/pack: interface MongoTargetPack, readonly required property capabilities: Record<string, never>
+./target/pack: interface MongoTargetPack, readonly required property controlMutationDefaults: ControlMutationDefaults
+./target/pack: interface MongoTargetPack, readonly required property defaultNamespaceId: '__unbound__'
+./target/pack: interface MongoTargetPack, readonly required property familyId: 'mongo'
+./target/pack: interface MongoTargetPack, readonly required property generatorFunctions: typeof mongoTargetDescriptorMeta.generatorFunctions
+./target/pack: interface MongoTargetPack, readonly required property id: 'mongo'
+./target/pack: interface MongoTargetPack, readonly required property kind: 'target'
+./target/pack: interface MongoTargetPack, readonly required property targetId: 'mongo'
+./target/pack: interface MongoTargetPack, readonly required property types: { readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor>; }; }
+./target/pack: interface MongoTargetPack, readonly required property version: '0.0.1'
 ./target/pack: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./target/pack: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./target/pack: type CodecTypes = { readonly 'mongo/objectId@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; readonly 'mongo/string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order' | 'textual'; }; readonly 'mongo/double@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int32@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/bool@1': { readonly input: boolean; readonly output: boolean; readonly traits: 'boolean' | 'equality'; }; readonly 'mongo/date@1': { readonly input: Date; readonly output: Date; readonly traits: 'equality' | 'order'; }; readonly 'mongo/vector@1': { readonly input: readonly number[]; readonly output: readonly number[]; readonly traits: 'equality'; }; readonly 'mongo/int64@1': { readonly input: bigint; readonly output: bigint; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int64Number@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/decimal128@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'numeric' | 'order'; readonly keepsWrittenForm: true; }; readonly 'mongo/binary@1': { readonly input: Uint8Array; readonly output: Uint8Array; readonly traits: 'equality'; }; readonly 'mongo/json@1': { readonly input: JsonValue; readonly output: JsonValue; readonly traits: never; }; readonly 'mongo/bson@1': { readonly input: BsonInputValue; readonly output: BsonValue; readonly traits: never; }; readonly 'mongo/date-instant@1': { readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-instant-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-temporal@1': { readonly input: Temporal.PlainDate; readonly output: Temporal.PlainDate; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-temporal@1': { readonly input: Temporal.PlainTime; readonly output: Temporal.PlainTime; readonly traits: 'equality' | 'order'; }; readonly 'mongo/duration-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; }
@@ -707,6 +722,21 @@
 ./target: interface MongoOperationsLocation, readonly optional property migrations?: readonly Pick<MigrationRunnerPerSpaceOptions['migrationEdges'][number], 'dirName' | 'operationCount'>[]
 ./target: interface MongoOperationsLocation, readonly optional property space?: string
 ./target: interface MongoRuntimeTargetInstance extends RuntimeTargetInstance<'mongo', 'mongo'>
+./target: interface MongoTargetPack
+./target: interface MongoTargetPack, readonly optional property __codecTypes?: CodecTypes
+./target: interface MongoTargetPack, readonly optional property __dataTypeArguments?: (typeof mongoTargetDescriptorMeta)['__dataTypeArguments']
+./target: interface MongoTargetPack, readonly optional property __parameterizedOutputTypes?: ParameterizedOutputTypesForTypeParams
+./target: interface MongoTargetPack, readonly required property authoring: { readonly type: typeof mongoAuthoringTypes; }
+./target: interface MongoTargetPack, readonly required property capabilities: Record<string, never>
+./target: interface MongoTargetPack, readonly required property controlMutationDefaults: ControlMutationDefaults
+./target: interface MongoTargetPack, readonly required property defaultNamespaceId: '__unbound__'
+./target: interface MongoTargetPack, readonly required property familyId: 'mongo'
+./target: interface MongoTargetPack, readonly required property generatorFunctions: typeof mongoTargetDescriptorMeta.generatorFunctions
+./target: interface MongoTargetPack, readonly required property id: 'mongo'
+./target: interface MongoTargetPack, readonly required property kind: 'target'
+./target: interface MongoTargetPack, readonly required property targetId: 'mongo'
+./target: interface MongoTargetPack, readonly required property types: { readonly codecTypes: { readonly codecDescriptors: ReadonlyArray<AnyCodecDescriptor>; }; }
+./target: interface MongoTargetPack, readonly required property version: '0.0.1'
 ./target: interface ParameterizedOutputTypesForTypeParams extends ParameterizedOutputTypesFunction
 ./target: interface ParameterizedOutputTypesForTypeParams, readonly required property outputTypes: OutputTypeMap<this['typeParams']>
 ./target: interface RenderMigrationMeta
