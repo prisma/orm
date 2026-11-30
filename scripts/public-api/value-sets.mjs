@@ -14,8 +14,9 @@
 // a property of an exported class, interface or object-type alias whose type is written as a union of literals, named
 // `Type.property`. A member may name another such alias of the same package, or be the values or
 // keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`). Or a
-// union of literals on a property of one member of a union told apart by `kind`, named
-// `Type.kind.property`. Types that are not exported count too, since an exported type that refers
+// union of literals on a property of the members of one `kind` of a union told apart by `kind`,
+// named `Type.kind.property`: the values of every member of that kind together, open when one of
+// them is the placeholder. Types that are not exported count too, since an exported type that refers
 // to one hands its values to users; a numbered name such as `Foo_2` is refused, because the
 // bundler may give it another number in the next build.
 
@@ -145,18 +146,20 @@ function inlineProperties(body) {
   return found;
 }
 
-// The properties of the members of a union, by `Type.kind.property`, each with the type it has in
-// every member of that kind. A property that is a single literal in each of several members of one
-// kind tells those members apart, as a migration statement's `entity` does; the union's own entry
-// covers it.
+// The properties of the members of a union, by `Type.kind.property`, with the values every member
+// of that kind gives them. A member written for several kinds counts for each. The placeholder
+// `'%future added value'` on the property, as on a migration statement's `entity`, makes the set
+// open; a property that tells several members of one kind apart without it is a set like any other.
 function memberProperties(name, members) {
   const found = new Map();
   for (const member of members) {
     const kinds = inlineKinds(member);
-    if (kinds?.length !== 1 || SENTINEL.test(kinds[0])) continue;
-    for (const [property, type] of inlineProperties(member)) {
-      const key = `${name}.${kinds[0].slice(1, -1)}.${property}`;
-      found.set(key, [...(found.get(key) ?? []), type]);
+    if (kinds === undefined || kinds.some((kind) => SENTINEL.test(kind))) continue;
+    for (const kind of kinds) {
+      for (const [property, type] of inlineProperties(member)) {
+        const key = `${name}.${kind.slice(1, -1)}.${property}`;
+        found.set(key, [...(found.get(key) ?? []), SENTINEL.test(type) ? '(string & {})' : type]);
+      }
     }
   }
   return found;
@@ -205,8 +208,7 @@ function readList(text) {
       }
     } else {
       for (const [key, types] of memberProperties(name, members)) {
-        const discriminates = types.length > 1 && types.every((type) => LITERAL.test(type));
-        if (!discriminates) for (const type of types) addProperty(properties, key, type, path);
+        for (const type of types) addProperty(properties, key, type, path);
       }
     }
   }

@@ -129,7 +129,9 @@ describe('findValueSets', () => {
       sets.map(({ name, open }) => [name, open]),
       [
         ['OpenRename', true],
+        ['OpenRename.rename.entity', true],
         ['Rename', false],
+        ['Rename.rename.entity', false],
       ],
     );
   });
@@ -146,7 +148,9 @@ describe('findValueSets', () => {
       sets.map(({ name, open }) => [name, open]),
       [
         ['OpenStatement', true],
+        ['OpenStatement.rename.entity', true],
         ['Statement', false],
+        ['Statement.rename.entity', true],
         ['TwoKinds', false],
       ],
     );
@@ -342,7 +346,7 @@ describe('findValueSets', () => {
     );
   });
 
-  it('reads the values of every member of one kind under one entry for a property, unless the property tells them apart', () => {
+  it('reads the values of every member of one kind under one entry for a property', () => {
     const sets = findValueSets(
       api(
         "./a: type Form = { readonly kind: 'tag'; readonly tag: string; } | { readonly kind: 'plain'; readonly syntax: 'string' | 'boolean'; } | { readonly kind: 'plain'; readonly syntax: 'number' | 'bigint'; }",
@@ -355,6 +359,30 @@ describe('findValueSets', () => {
       [
         ['Form.plain.syntax', false],
         ['Mixed.plain.syntax', true],
+        ['Split.plain.syntax', false],
+      ],
+    );
+  });
+
+  it('reads a second property that tells members of one kind apart as a set, open only with its placeholder', () => {
+    const named = (line) => findValueSets(api(line)).map(({ name, open }) => [name, open]);
+    deepStrictEqual(
+      named(
+        "./a: type S = { readonly kind: '%future added value'; } | { readonly kind: 'rename' | 'convert'; readonly entity: '%future added value'; } | { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'convert'; readonly entity: 'model'; }",
+      ),
+      [
+        ['S', true],
+        ['S.convert.entity', true],
+        ['S.rename.entity', true],
+      ],
+    );
+    deepStrictEqual(
+      named(
+        "./a: type S = { readonly kind: '%future added value'; } | { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'convert'; readonly entity: 'model'; }",
+      ),
+      [
+        ['S', true],
+        ['S.rename.entity', false],
       ],
     );
   });
