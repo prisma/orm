@@ -1562,7 +1562,7 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3aa7db10871e4252",
+    "fingerprint": "e4f5ae174d4255b1",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DecodeContext.aliasSource, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
@@ -1571,7 +1571,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3aa7db10871e4252",
+    "fingerprint": "e4f5ae174d4255b1",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too. It also uses DecodeContext.aliasSource, which now carries a catch-all member. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
@@ -1580,7 +1580,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3aa7db10871e4252",
+    "fingerprint": "e4f5ae174d4255b1",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses DecodeContext.aliasSource, which now carries a catch-all member. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
@@ -2552,7 +2552,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13f1e35d76ec5b49",
+    "fingerprint": "9f3cbe138cfea49d",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
