@@ -5,6 +5,7 @@ import type {
 } from '@internal/sql-contract/types';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
+import type { ScalarUpdateValues } from '../src/exports/index';
 import type { ModelCallbackTools, VariantAwareModelAccessor } from '../src/types';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 import type { TestContract } from './helpers';
@@ -21,6 +22,7 @@ declare const posts: Collection<TestContract, 'Post'>;
 declare const users: Collection<TestContract, 'User'>;
 declare const tasks: Collection<PolyContract, 'Task'>;
 declare const twoEnums: Collection<UserValuesContract<'a' | 'b', 'x' | 'y'>, 'User'>;
+declare const lists: Collection<UserValuesContract<string[], string>, 'User'>;
 declare const subset: Collection<UserValuesContract<'a' | 'b' | 'c', 'a' | 'b'>, 'User'>;
 
 const matching = posts.where({ id: 1 });
@@ -126,6 +128,44 @@ describe('updateAll with a callback', () => {
   test('refuses the discriminator', () => {
     // @ts-expect-error the discriminator cannot be updated
     tasks.where({ id: 1 }).updateAll((t) => ({ type: t.type }));
+  });
+});
+
+describe('updateAll with a callback, edge cases', () => {
+  test('takes raw SQL for a list column and refuses a copy between a list and a scalar column', () => {
+    const listed = lists.where({ id: 1 });
+    listed.updateAll((u, { fns }) => ({ name: fns.raw`${u.email}`.returns('pg/text@1') }));
+    // @ts-expect-error name is a list column, email is not
+    listed.updateAll((u) => ({ name: u.email }));
+    // @ts-expect-error email is not a list column, name is
+    listed.updateAll((u) => ({ email: u.name }));
+  });
+
+  test('gives the callback after variant the fields of the variant, those of its own table too', () => {
+    tasks
+      .where({ id: 1 })
+      .variant('feature')
+      .updateAll((t) => {
+        expectTypeOf(t.priority.returnType.codecId).toEqualTypeOf<'pg/int4@1'>();
+        return { title: t.title, projectId: t.priority };
+      });
+  });
+
+  test('refuses one explicit type argument', () => {
+    // @ts-expect-error updateAll takes two type arguments
+    matching.updateAll<{ title: string }>(() => ({ title: 'x' }));
+  });
+
+  test('refuses a wrong value returned from a block body', () => {
+    // @ts-expect-error views is an int4 column, title is text
+    matching.updateAll((p) => {
+      return { title: p.views };
+    });
+  });
+
+  test('takes the values of a helper typed with ScalarUpdateValues', () => {
+    const draft = (): ScalarUpdateValues<TestContract, 'Post'> => ({ title: 'Draft' });
+    expectTypeOf(matching.updateAll(() => draft())).not.toBeAny();
   });
 });
 
