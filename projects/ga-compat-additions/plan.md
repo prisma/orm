@@ -36,7 +36,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 Agreed on 2026-11-29. Recorded in ADR 342.
 
 - `fragment` is a member of the facade's client: `db.fragment`, `tx.fragment`, the serverless client and its connections, Supabase's role-bound clients, and the SQLite and MySQL clients. `orm()`'s client holds only the contract's namespaces or models; the SQLite special case is gone. The MongoDB client holds none of our names.
-- A contributed aggregate operation is refused only for the collection members 8.0 has (`reservedCollectionMemberNames`). A member added later goes on `collectionMembersExtensionsMayTake`, and an operation with its name wins on that client. Nothing moves under `using`.
+- A contributed aggregate operation is refused only for the collection members 8.0 has (`reservedCollectionMemberNames`). Until 8.0.0 a new member goes on that list; an operation named like a member added after 8.0.0 wins on that client. An operation named like a member every object inherits (`valueOf`, `toString`) is refused too. Nothing moves under `using`.
 - The shared registries (column operators, aggregate operations, `using` methods) still refuse two contributions with one name; not part of this project.
 - ADRs 020 and 259 updated in place; the stream spec's section 5.1 gains the client half.
 - An upgrade-instruction entry for `db.orm.fragment` → `db.fragment`.

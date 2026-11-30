@@ -153,7 +153,7 @@ The rows a contribution settles into decide the call shapes the operation surfac
 
 `count` has both shapes because PostgreSQL declares it over `{ kind: 'any' }` — an input match that answers a call with a value and a call without one — and not because anything special-cases it.
 
-One naming constraint applies. Include reducers install into the ORM collection's own namespace, beside `select`, `where`, `include`, and the rest of the query builder, so an operation may not take the name of a member every collection has in Prisma 8.0; `orm(...)` rejects one that does with `ORM.AGGREGATE_OPERATION_RESERVED`. Those names are a fixed list. A member added to collections in a later 8.x release is not on it, so an operation that already has its name keeps working: its reducer takes the name on the collection, in the types and at run time, and the new member is not reachable there.
+One naming constraint applies. Include reducers install into the ORM collection's own namespace, beside `select`, `where`, `include`, and the rest of the query builder, so an operation may not take the name of a member every collection has in Prisma 8.0; `orm(...)` rejects one that does with `ORM.AGGREGATE_OPERATION_RESERVED`. Those names are a fixed list. A member added to collections in a later 8.x release is not on it, so an operation that already has its name keeps working: its reducer takes the name on the collection, and the new member is not reachable there. An operation also may not take the name of a member every JavaScript object inherits, such as `valueOf` or `toString`; `orm(...)` rejects it with the same error.
 
 ```ts
 // `where` is a member every collection has in 8.0: orm(...) throws ORM.AGGREGATE_OPERATION_RESERVED.

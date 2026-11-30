@@ -12,7 +12,7 @@ changes:
         - '(?<![\w$])orm\.fragment\('
   - id: aggregate-operation-names-after-8-0
     summary: |
-      Additive: `orm()` refuses a contributed aggregate operation with `ORM.AGGREGATE_OPERATION_RESERVED` only when its name is one of the members a collection has in Prisma 8.0. An operation named like a member added later to the base collection class is installed, and its reducer takes the name on the collection, in the types and at run time. It never takes a name from a member that a user's own collection class declares.
+      `orm()` refuses a contributed aggregate operation with `ORM.AGGREGATE_OPERATION_RESERVED` only when its name is one of the members a collection has in Prisma 8.0. An operation named like a member added later to the base collection class is installed, and its reducer takes the name on the collection. It never takes a name from a member that a user's own collection class declares. One new refusal: an operation named like a member every JavaScript object inherits, such as `valueOf` or `toString`, is now refused with the same error, where it used to be skipped without one. Rename such an operation.
 ---
 
 # The ORM client holds only the contract's namespaces
@@ -38,4 +38,6 @@ A facade or client that offers `orm` offers `fragment` beside it:
 
 ## `aggregate-operation-names-after-8-0`
 
-An extension that contributes an aggregate operation keeps working when a later 8.x release adds a member to collections with the same name. `orm()` refuses an operation only when its name is one a collection has in Prisma 8.0, such as `where`, `with`, `fragment` or `using`. For a name that a member added later to the base collection class has, the reducer is installed and takes the name on the collection: the collection type has the reducer's signature for it, and the new member is not reachable on that client's collections. A member that a user's own collection class declares, at any depth, always keeps its name, and the operation gets no reducer on that class's collections.
+An extension that contributes an aggregate operation keeps working when a later 8.x release adds a member to collections with the same name. `orm()` refuses an operation only when its name is one a collection has in Prisma 8.0, such as `where`, `with`, `fragment` or `using`. For a name that a member added later to the base collection class has, the reducer is installed and takes the name on the collection, and the new member is not reachable on that client's collections. A member that a user's own collection class declares, at any depth, always keeps its name, and the operation gets no reducer on that class's collections.
+
+One name is newly refused. An operation named like a member every JavaScript object inherits (`valueOf`, `toString`, `toLocaleString`, `hasOwnProperty`, `isPrototypeOf`, `propertyIsEnumerable`, `constructor`, `__proto__` and the `__define…__`/`__lookup…__` names) used to be skipped without an error, so it never appeared on a collection. `orm()` now refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. Rename the operation.
