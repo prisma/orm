@@ -109,7 +109,7 @@ If that prints `[{ id: 1, email: 'alice@example.com' }]`, the project is wired e
 - The contract source exists at `src/prisma/contract.{prisma,ts}` (a starter model from `init`, or the inferred contract from `contract infer`, or whatever the bootstrap tool generated).
 - `src/prisma/db.ts` exists and instantiates the runtime with the emitted contract.
 - `DATABASE_URL` is set in `.env` (or wherever the runtime's config tells it to look).
-- The database has been initialised (`db init`) or contract signature-signed (`db sign`), so the signature row exists and the schema matches the contract.
+- The database has been initialised (`db init`) or signed (`db sign`), so its contract signature exists and the schema matches the contract.
 
 The three workflows below each describe how their path gets the user to that state. After that, the arc above is the same.
 

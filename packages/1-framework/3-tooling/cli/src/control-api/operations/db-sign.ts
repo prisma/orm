@@ -3,10 +3,10 @@ import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   ChangeStrategy,
+  ContractSignatureHashes,
   ControlDriverInstance,
   ControlExtensionDescriptor,
   ControlFamilyInstance,
-  SignatureHashes,
   SpaceDatabasePoliciesConflict,
   SpaceSignOutcome,
   SpaceToSign,
@@ -54,7 +54,7 @@ export interface ExecuteDbSignOptions<TFamilyId extends string, TTargetId extend
 export interface DbSignSpaceFailure {
   readonly space: string;
   readonly status: 'failed';
-  readonly contract: SignatureHashes;
+  readonly contract: ContractSignatureHashes;
   readonly schema: VerifyDatabaseSchemaResult;
 }
 
@@ -62,7 +62,7 @@ export interface DbSignSpaceFailure {
 export interface DbSignSpaceMissingInvariants {
   readonly space: string;
   readonly status: 'missing-invariants';
-  readonly contract: SignatureHashes;
+  readonly contract: ContractSignatureHashes;
   readonly missingInvariants: readonly string[];
   readonly schema?: VerifyDatabaseSchemaResult;
 }
@@ -123,7 +123,9 @@ export interface SignContractSpacesOptions<TFamilyId extends string, TTargetId e
   readonly onProgress?: OnControlProgress;
 }
 
-function signatureHashes(signature: ContractSignatureRecord | undefined): SignatureHashes | null {
+function signatureHashes(
+  signature: ContractSignatureRecord | undefined,
+): ContractSignatureHashes | null {
   return signature === undefined
     ? null
     : { storageHash: signature.storageHash, profileHash: signature.profileHash };
@@ -139,7 +141,7 @@ function missingInvariants(
     .sort();
 }
 
-function contractHashes(space: AggregateContractSpace): SignatureHashes {
+function contractHashes(space: AggregateContractSpace): ContractSignatureHashes {
   const contract = space.contract();
   return { storageHash: contract.storage.storageHash, profileHash: contract.profileHash };
 }

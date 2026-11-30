@@ -10,7 +10,7 @@ changes:
         - 'CONTRACT\.(?:MARKER_ROW_CORRUPT|SIGNATURE_ROW_CORRUPT)'
 ---
 
-# The runtime's signature check only warns
+# The runtime's contract signature check only warns
 
 ## `runtime-signature-check-only-warns`
 

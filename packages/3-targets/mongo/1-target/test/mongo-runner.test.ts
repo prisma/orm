@@ -1,6 +1,6 @@
 import type {
+  ContractSignatureOperations,
   MongoRunnerDependencies,
-  SignatureOperations,
 } from '@internal/family-mongo/control-adapter';
 import type {
   MigrationPlan,
@@ -247,15 +247,18 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 });
 
 describe('MongoMigrationRunner schema verification', () => {
-  interface SignatureCallLog {
+  interface ContractSignatureCallLog {
     readonly initSignature: number;
     readonly updateSignature: number;
     readonly writeLedgerEntry: number;
   }
 
-  function makeTrackingSignatureOps(): { ops: SignatureOperations; calls: SignatureCallLog } {
+  function makeTrackingSignatureOps(): {
+    ops: ContractSignatureOperations;
+    calls: ContractSignatureCallLog;
+  } {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
-    const ops: SignatureOperations = {
+    const ops: ContractSignatureOperations = {
       signatureLocation: '_prisma_migrations',
       databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
       readSignature: async () => null,
@@ -276,7 +279,7 @@ describe('MongoMigrationRunner schema verification', () => {
 
   function makeHarnessWithDrift(): {
     runner: MongoMigrationRunner;
-    calls: SignatureCallLog;
+    calls: ContractSignatureCallLog;
   } {
     const { ops, calls } = makeTrackingSignatureOps();
     const driver = new StubMongoDriver();
@@ -324,7 +327,7 @@ describe('MongoMigrationRunner schema verification', () => {
 
   it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
     const { ops, calls } = makeTrackingSignatureOps();
-    const trackingReadSignature: SignatureOperations = {
+    const trackingReadSignature: ContractSignatureOperations = {
       ...ops,
       readSignature: async () => ({
         storageHash: 'dest',
@@ -407,14 +410,14 @@ describe('MongoMigrationRunner schema verification', () => {
 
 const LEDGER_TEST_SPACE_ID = 'ledger-test';
 
-type LedgerEntryPayload = Parameters<SignatureOperations['writeLedgerEntry']>[1];
+type LedgerEntryPayload = Parameters<ContractSignatureOperations['writeLedgerEntry']>[1];
 
 function makeLedgerHarness(): {
   runner: MongoMigrationRunner;
   ledgerEntries: LedgerEntryPayload[];
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
-  const signatureOps: SignatureOperations = {
+  const signatureOps: ContractSignatureOperations = {
     signatureLocation: '_prisma_migrations',
     databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
     readSignature: async () => null,

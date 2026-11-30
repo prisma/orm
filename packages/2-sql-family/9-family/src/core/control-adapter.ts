@@ -1,11 +1,11 @@
 import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import type {
+  ContractSignatureDestination,
+  ContractSignatureInsert,
   ControlAdapterInstance,
   ControlStack,
   DatabaseConfigRecord,
   DatabasePolicies,
-  SignatureDestination,
-  SignatureInsert,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import type {
@@ -125,7 +125,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   insertSignature(
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
-    destination: SignatureInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void>;
 
   /**
@@ -137,7 +137,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
   initSignature(
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void>;
 
   /**
@@ -151,7 +151,7 @@ export interface SqlControlAdapter<TTarget extends string = string>
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean>;
 
   /**

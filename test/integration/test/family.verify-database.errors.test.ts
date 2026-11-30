@@ -238,7 +238,7 @@ describe('family instance verify - errors', () => {
           expect(result).toMatchObject({
             ok: false,
             code: 'CONTRACT.SIGNATURE_MISMATCH',
-            summary: 'Hash mismatch',
+            summary: 'The database is signed with a different contract',
             contract: expectedContract,
             signature: { storageHash: 'different-hash' },
           });
@@ -292,7 +292,7 @@ describe('family instance verify - errors', () => {
           expect(result).toMatchObject({
             ok: false,
             code: 'CONTRACT.SIGNATURE_MISMATCH',
-            summary: 'Hash mismatch',
+            summary: 'The database is signed for other capabilities',
             contract: expectedContract,
             signature: { profileHash: 'different-profile-hash' },
           });

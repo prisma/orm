@@ -26,12 +26,12 @@ import {
 } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
+  type ContractSignatureInsert,
   DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
   type SchemaNodeRef,
-  type SignatureDestination,
-  type SignatureInsert,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
@@ -41,6 +41,7 @@ import type {
   AnyQueryAst,
   CodecRef,
   ContractCodecRegistry,
+  ContractSignatureReadResult,
   DdlColumn,
   DdlNode,
   DdlTableConstraint,
@@ -48,7 +49,6 @@ import type {
   LiteralColumnDefault,
   LoweredStatement,
   LowererContext,
-  SignatureReadResult,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
@@ -254,7 +254,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   async readSignatureDiscriminated(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-  ): Promise<SignatureReadResult> {
+  ): Promise<ContractSignatureReadResult> {
     const signatureContext = { space, signatureLocation: SQLITE_MARKER_TABLE };
     return withSignatureReadErrorHandling(
       () => this.readSignatureResult(driver, space),
@@ -398,7 +398,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   async insertSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-    destination: SignatureInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void> {
     await execute(
       (query) => this.lower(query, { contract: undefined }),
@@ -422,7 +422,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   async initSignature(
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
     const meta = await this.metaWithPolicies(driver, space, destination.databasePolicies);
     await execute(
@@ -463,7 +463,7 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
     driver: SqlControlDriverInstance<'sqlite'>,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean> {
     const currentInvariants =
       destination.invariants === undefined

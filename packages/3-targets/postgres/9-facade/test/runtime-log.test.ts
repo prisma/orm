@@ -36,7 +36,7 @@ const fixtureContract = contractFromJson<Contract>(fixtureContractJson);
 const url = 'postgres://localhost:5432/db';
 const signatureMissing = expect.objectContaining({
   code: 'CONTRACT.SIGNATURE_MISSING',
-  scope: 'signature-verification',
+  scope: 'contract-signature-verification',
 });
 
 function spyLog() {
@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 
 describe('postgres log option', () => {
-  it('receives the signature-verification warning when the database has no contract signature', async () => {
+  it('receives the contract-signature-verification warning when the database has no contract signature', async () => {
     const log = spyLog();
     const db = postgres({ contract: fixtureContract, url, log });
 
@@ -82,7 +82,7 @@ describe('postgres log option', () => {
 });
 
 describe('postgresServerless log option', () => {
-  it('receives the signature-verification warning when the database has no contract signature', async () => {
+  it('receives the contract-signature-verification warning when the database has no contract signature', async () => {
     const log = spyLog();
     const db = await postgresServerless({ contract: fixtureContract, log }).connect({
       url,

@@ -1,5 +1,5 @@
 import { SqlConnectionError } from '@internal/sql-errors';
-import type { SignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
 import { withTransaction } from '../src/sql-runtime';
 import {
@@ -13,7 +13,7 @@ import {
 } from './closed-runtime-stub';
 
 function absentSignatureReader() {
-  return vi.fn<(queryable: SqlQueryable) => Promise<SignatureReadResult>>(async () => ({
+  return vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(async () => ({
     kind: 'absent',
   }));
 }
@@ -125,7 +125,7 @@ describe('a signature read that fails', () => {
   it('rejects the call when the database cannot be reached, and is retried by the next query instead of failing every later query', async () => {
     const unreachable = new SqlConnectionError('connect ECONNREFUSED 127.0.0.1:5432');
     const readSignature = vi
-      .fn<(queryable: SqlQueryable) => Promise<SignatureReadResult>>()
+      .fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>()
       .mockRejectedValueOnce(unreachable)
       .mockResolvedValue({ kind: 'absent' });
     const { runtime, driver } = setupWithSignatureReader(readSignature);
@@ -139,7 +139,7 @@ describe('a signature read that fails', () => {
 
   it('runs the query when the read fails for another reason, and is not tried again', async () => {
     const readSignature = vi
-      .fn<(queryable: SqlQueryable) => Promise<SignatureReadResult>>()
+      .fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>()
       .mockRejectedValue(new Error('relation "prisma_contract.marker" does not exist'));
     const { runtime, driver } = setupWithSignatureReader(readSignature);
 

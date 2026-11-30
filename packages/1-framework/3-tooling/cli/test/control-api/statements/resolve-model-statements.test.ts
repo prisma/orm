@@ -293,7 +293,7 @@ describe('resolveStatements, origin contract unknown', () => {
     );
   });
 
-  it('says there is no signature when there is no hash to look for', () => {
+  it('says the database has no contract signature when there is no hash to look for', () => {
     const result = resolveStatements({
       statements: renameStatements(['Profile:User']),
       origin: {
@@ -307,7 +307,7 @@ describe('resolveStatements, origin contract unknown', () => {
     expectFailure(
       result,
       'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      'no signature',
+      'no contract signature',
       'no earlier contract',
     );
   });

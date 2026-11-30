@@ -2,11 +2,11 @@
 changes:
   - id: contract-signature-flag
     summary: |
-      `prisma db verify --marker-only` is now `prisma db verify --signature-only`; the old flag is refused. Run this guide's colocated script: it changes the flag in `package.json` scripts, CI workflow files, shell scripts, Markdown and code, on each line that also says `verify`.
+      `prisma db verify --marker-only` is now `prisma db verify --signature-only`; the old flag is refused. Run this guide's colocated script: it changes the flag wherever it is written as a whole word, in `package.json` scripts, CI workflow files, shell scripts, Markdown and code, including an argument array that spreads the command over several lines.
     detection:
       glob: "**/*"
       matches:
-        - 'verify[^\n]*--marker-only(?![\w-])'
+        - '(?<![\w-])--marker-only(?![\w-])'
     script: ./scripts/contract-signature-names/contract-signature-names.ts
   - id: contract-signature-error-codes
     summary: |
@@ -19,21 +19,23 @@ changes:
     script: ./scripts/contract-signature-names/contract-signature-names.ts
   - id: contract-signature-json-fields
     summary: |
-      In `--json` output the field `marker` is now `signature` (in `db verify`, `db init`, `db update` and each `perSpace` entry of `db init`, `db update` and `db migrate`), `markerHash` of `db migrate` is `signatureHash`, the `db verify` mode `marker-only` is `signature-only`, and the error values `orphanMarker` and `markerChanged` are `orphanSignature` and `signatureChanged`. The script renames them where it can tell they are Prisma's; the guide says how to find the rest.
+      In `--json` output the field `marker` is now `signature` (in `db verify`, `db init`, `db update` and each `perSpace` entry of `db init`, `db update` and `db migrate`), `markerHash` of `db migrate` is `signatureHash`, and the `db verify` mode `marker-only` is `signature-only`. The error values `orphanMarker` and `markerChanged` are `orphanSignature` and `signatureChanged`, and the scope of the client's warnings about the contract signature, `marker-verification`, is `contract-signature-verification`. The script renames them where it can tell they are Prisma's; the guide says how to find the rest.
     detection:
       glob: "**/*"
       matches:
         - '--json[\s\S]*\.marker(?:Hash)?(?![\w$])'
+        - '--json[\s\S]*\{[^{}]*(?<![\w$.])marker(?:Hash)?(?![\w$])[^{}]*\}\s*=(?![=>])'
         - '\bdb\s+(?:verify|init|update|migrate)\b[^\n]*--json[^\n]*\.marker'
-        - "['\"`](?:orphanMarker|markerChanged|marker-only)['\"`]"
+        - "['\"`](?:orphanMarker|markerChanged|marker-only|marker-verification)['\"`]"
     script: ./scripts/contract-signature-names/contract-signature-names.ts
   - id: contract-signature-published-names
     summary: |
-      Every name the platform packages published with Marker in it says Signature, such as `ContractMarkerRecord`, now `ContractSignatureRecord`, and the adapter methods `readMarker`, `readAllMarkers`, `initMarker` and `updateMarker`, now `readSignature`, `readAllSignatures`, `initSignature` and `updateSignature`; the outcome of signing a space, `SpaceSignature`, is `SpaceSignOutcome`. The path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm-target-mysql/target/signature-lock`. The script renames them in each file that imports from an `@prisma/orm-*` package.
+      Every name the platform packages published with Marker in it says Signature: a type that stands alone in an import says `ContractSignature`, such as `MarkerDestination`, now `ContractSignatureDestination`, and the adapter methods `readMarker`, `readAllMarkers`, `initMarker` and `updateMarker` are `readSignature`, `readAllSignatures`, `initSignature` and `updateSignature`; the outcome of signing a space, `SpaceSignature`, is `SpaceSignOutcome`. The path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm-target-mysql/target/signature-lock`. The script renames a name where a file imports it from an `@prisma/orm-*` package, and a renamed member where such a file reads, writes or declares it.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs,jsx}"
       matches:
-        - '@prisma/orm-[\s\S]*(?<![\w$])(?:buildSignMarkerBootstrapQueries|MARKER_LOCK_TIMEOUT_SECONDS|withMarkerReadErrorHandling|bootstrapSignMarkerQueries|VERIFY_CODE_MARKER_MISSING|databaseMarkerHashBySpace|ContractMarkerRecordLike|currentMarkerStorageHash|currentMarkerInvariants|readMarkerDiscriminated|SpaceMarkerHashConflict|parseContractMarkerRow|rethrowMarkerReadError|errorMarkerReadFailed|errorMarkerRowCorrupt|ContractMarkerRecord|contractHashAtMarker|parseMarkerRowSafely|SpaceMarkerConflict|errorMarkerMissing|MarkerCheckSection|VerifyMarkerOption|acquireMarkerLock|ContractMarkerRow|currentMarkerHash|MarkerCheckResult|MarkerDestination|MarkerSwapFailure|markerRowsBySpace|markerSwapFailure|releaseMarkerLock|SpaceMarkerRecord|MarkerOperations|MarkerReadResult|markerInvariants|markersBySpaceId|sameMarkerHashes|holdMarkerLock|markerLocation|readAllMarkers|SpaceSignature|withMarkerLock|currentMarker|markerChanged|orphanMarkers|insertMarker|MarkerHashes|MarkerInsert|MarkerReader|markerReader|orphanMarker|updateMarker|verifyMarker|markerCheck|markerDrift|initMarker|lockMarker|markerHash|readMarker|skipMarker|markerOps)(?![\w$])'
+        - '(?<![\w$])(?:buildSignMarkerBootstrapQueries|MARKER_LOCK_TIMEOUT_SECONDS|withMarkerReadErrorHandling|VERIFY_CODE_MARKER_MISSING|ContractMarkerRecordLike|SpaceMarkerHashConflict|parseContractMarkerRow|rethrowMarkerReadError|errorMarkerReadFailed|errorMarkerRowCorrupt|ContractMarkerRecord|contractHashAtMarker|parseMarkerRowSafely|SpaceMarkerConflict|MarkerCheckSection|VerifyMarkerOption|errorMarkerMissing|ContractMarkerRow|MarkerCheckResult|MarkerDestination|MarkerSwapFailure|SpaceMarkerRecord|acquireMarkerLock|markerSwapFailure|releaseMarkerLock|MarkerOperations|MarkerReadResult|sameMarkerHashes|SpaceSignature|withMarkerLock|MarkerHashes|MarkerInsert|MarkerReader)(?![\w$])[^;]*?\bfrom\s*[''"]@prisma/orm-'
+        - '@prisma/orm-[\s\S]*(?:\.\s*(?:bootstrapSignMarkerQueries|databaseMarkerHashBySpace|currentMarkerStorageHash|currentMarkerInvariants|readMarkerDiscriminated|currentMarkerHash|markerRowsBySpace|markerInvariants|markersBySpaceId|holdMarkerLock|markerLocation|readAllMarkers|currentMarker|orphanMarkers|insertMarker|markerReader|updateMarker|verifyMarker|markerCheck|markerDrift|initMarker|lockMarker|markerHash|readMarker|skipMarker|markerOps)(?![\w$])|(?:(?<!\$)\{|[,;])\s*(?:(?:readonly|async|public|private|protected|static|override)\s+)*(?:bootstrapSignMarkerQueries|databaseMarkerHashBySpace|currentMarkerStorageHash|currentMarkerInvariants|readMarkerDiscriminated|currentMarkerHash|markerRowsBySpace|markerInvariants|markersBySpaceId|holdMarkerLock|markerLocation|readAllMarkers|currentMarker|orphanMarkers|insertMarker|markerReader|updateMarker|verifyMarker|markerCheck|markerDrift|initMarker|lockMarker|markerHash|readMarker|skipMarker|markerOps)\s*\??\s*[:(]|\breadonly\s+(?:bootstrapSignMarkerQueries|databaseMarkerHashBySpace|currentMarkerStorageHash|currentMarkerInvariants|readMarkerDiscriminated|currentMarkerHash|markerRowsBySpace|markerInvariants|markersBySpaceId|holdMarkerLock|markerLocation|readAllMarkers|currentMarker|orphanMarkers|insertMarker|markerReader|updateMarker|verifyMarker|markerCheck|markerDrift|initMarker|lockMarker|markerHash|readMarker|skipMarker|markerOps)\s*=)'
         - '@prisma/orm-target-mysql/target/marker-lock'
     script: ./scripts/contract-signature-names/contract-signature-names.ts
 ---
@@ -47,6 +49,8 @@ If you do nothing:
 - An extension or target that imports a renamed name, such as `ContractMarkerRecord` or `MarkerDestination`, no longer type-checks, and an import of `@prisma/orm-target-mysql/target/marker-lock` fails to resolve.
 - A target that implements `SqlControlAdapter` or `MongoControlAdapter` no longer implements them: the methods are now `readSignature`, `readAllSignatures`, `initSignature`, `updateSignature` and the others below, and the property `markerLocation` is `signatureLocation`.
 - Code that matches an error code such as `CONTRACT.MARKER_MISSING` stops matching, and a runner that returns `MIGRATION.MARKER_ORIGIN_MISMATCH` or `MIGRATION.MARKER_CAS_FAILURE` no longer type-checks against `SqlMigrationRunnerErrorCode` or `MongoMigrationRunnerErrorCode`.
+- A `log` that filters the client's warnings by their scope, `marker-verification`, stops matching them: the scope is now `contract-signature-verification`.
+- In JavaScript, or a project that does not type-check, `verifyMarker: false` on a client is ignored without an error, and the check the client makes on its first use of the database comes back on.
 - A CI step or script that runs `prisma db verify --marker-only` fails.
 
 Nothing in the database changes: no table, column, row, lock name or grant is renamed, so no SQL and no new grant is needed. On SQLite and MySQL the table is still named `_prisma_marker`, and a target's own tables keep their names.
@@ -55,9 +59,9 @@ Nothing in the database changes: no table, column, row, lock name or grant is re
 
 ### What changed
 
-The flag, the codes and the `--json` fields change as for an application: `db verify --marker-only` is `--signature-only`; the nine codes `CONTRACT.MARKER_*` and `MIGRATION.MARKER_*` say `SIGNATURE`; `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED` and their factories `errorMarkerRequired` and `errorFamilyReadMarkerSqlRequired` are gone; the `--json` fields `marker` and `markerHash` are `signature` and `signatureHash`; the error values `orphanMarker` and `markerChanged` are `orphanSignature` and `signatureChanged`.
+The flag, the codes, the values and the `--json` fields change as for an application: `db verify --marker-only` is `--signature-only`; the nine codes `CONTRACT.MARKER_*` and `MIGRATION.MARKER_*` say `SIGNATURE`; `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED` and their factories `errorMarkerRequired` and `errorFamilyReadMarkerSqlRequired` are gone; the `--json` fields `marker` and `markerHash` are `signature` and `signatureHash`; the error values `orphanMarker` and `markerChanged` are `orphanSignature` and `signatureChanged`; the scope of the client's warnings, `marker-verification`, is `contract-signature-verification`.
 
-The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm-target-mysql/target/signature-lock`. Each published name below is renamed:
+The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm-target-mysql/target/signature-lock`. A type that stands alone in an import says `ContractSignature`, so it is not read as a function or attribute signature; a member of an interface says `signature`. Each published name below is renamed:
 
 | Before | Now |
 | --- | --- |
@@ -81,27 +85,25 @@ The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm
 | `insertMarker` | `insertSignature` |
 | `lockMarker` | `lockSignature` |
 | `MARKER_LOCK_TIMEOUT_SECONDS` | `SIGNATURE_LOCK_TIMEOUT_SECONDS` |
-| `markerChanged` | `signatureChanged` |
 | `markerCheck` | `signatureCheck` |
-| `MarkerCheckResult` | `SignatureCheckResult` |
-| `MarkerCheckSection` | `SignatureCheckSection` |
-| `MarkerDestination` | `SignatureDestination` |
+| `MarkerCheckResult` | `ContractSignatureCheckResult` |
+| `MarkerCheckSection` | `ContractSignatureCheckSection` |
+| `MarkerDestination` | `ContractSignatureDestination` |
 | `markerDrift` | `signatureDrift` |
 | `markerHash` | `signatureHash` |
-| `MarkerHashes` | `SignatureHashes` |
-| `MarkerInsert` | `SignatureInsert` |
+| `MarkerHashes` | `ContractSignatureHashes` |
+| `MarkerInsert` | `ContractSignatureInsert` |
 | `markerInvariants` | `signatureInvariants` |
 | `markerLocation` | `signatureLocation` |
-| `MarkerOperations` | `SignatureOperations` |
+| `MarkerOperations` | `ContractSignatureOperations` |
 | `markerOps` | `signatureOps` |
-| `MarkerReader` | `SignatureReader` |
+| `MarkerReader` | `ContractSignatureReader` |
 | `markerReader` | `signatureReader` |
-| `MarkerReadResult` | `SignatureReadResult` |
+| `MarkerReadResult` | `ContractSignatureReadResult` |
 | `markerRowsBySpace` | `signatureRowsBySpace` |
 | `markersBySpaceId` | `signaturesBySpaceId` |
-| `MarkerSwapFailure` | `SignatureSwapFailure` |
+| `MarkerSwapFailure` | `ContractSignatureSwapFailure` |
 | `markerSwapFailure` | `signatureSwapFailure` |
-| `orphanMarker` | `orphanSignature` |
 | `orphanMarkers` | `orphanSignatures` |
 | `parseContractMarkerRow` | `parseContractSignatureRow` |
 | `parseMarkerRowSafely` | `parseSignatureRowSafely` |
@@ -110,18 +112,20 @@ The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm
 | `readMarkerDiscriminated` | `readSignatureDiscriminated` |
 | `releaseMarkerLock` | `releaseSignatureLock` |
 | `rethrowMarkerReadError` | `rethrowSignatureReadError` |
-| `sameMarkerHashes` | `sameSignatureHashes` |
+| `sameMarkerHashes` | `sameContractSignatureHashes` |
 | `skipMarker` | `skipSignature` |
-| `SpaceMarkerConflict` | `SpaceSignatureConflict` |
+| `SpaceMarkerConflict` | `SpaceSignConflict` |
 | `SpaceMarkerHashConflict` | `SpaceSignatureHashConflict` |
 | `SpaceMarkerRecord` | `SpaceSignatureRecord` |
 | `SpaceSignature` | `SpaceSignOutcome` |
 | `updateMarker` | `updateSignature` |
 | `VERIFY_CODE_MARKER_MISSING` | `VERIFY_CODE_SIGNATURE_MISSING` |
+| `verifyMarker` | `verifyContractSignature` |
+| `VerifyMarkerOption` | `VerifyContractSignatureOption` |
 | `withMarkerLock` | `withSignatureLock` |
 | `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
 
-The client option `verifyMarker` is now `verifyContractSignature`, and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`. The option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature. An extension that builds a client, or passes the option through, renames it; the script does so in each file that imports from an `@prisma/orm-*` package.
+The client option `verifyMarker` is now `verifyContractSignature`, and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`. The option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature.
 
 ### Run the script
 
@@ -131,7 +135,7 @@ Commit your work first. Then run the script that sits beside this guide in the `
 node .agents/skills/prisma-8/upgrading/extension/upgrades/<this upgrade>/scripts/contract-signature-names/contract-signature-names.ts .
 ```
 
-It is the same script as the application guide's. In a code file that imports from an `@prisma/orm-*` package it renames each name in the table wherever it appears in the file: imports, types, the methods a target implements, and calls. It also renames the path, the flag, the codes, the two error values and the `--json` fields, as the application guide says, prints each file it changed, and a second run changes nothing.
+It is the same script as the application guide's. In a code file that imports a renamed name from an `@prisma/orm-*` package, it renames that import and the file's uses of it; a name the file re-exports keeps the name the file exports (`export { ContractSignatureRow as ContractMarkerRow }`), so your own users are not broken. In a file that imports from such a package, it renames each renamed member where the file reads it (`.readMarker`), writes it as a key (`markerLocation: …`), or declares it in a class, interface or object (`async readMarker(…) {`, `readonly markerLocation = …`). It never renames a variable, parameter, function or export your code declares. It also renames the path, the flag, the codes, the values and the `--json` fields, as the application guide says, prints each file it changed, and a second run changes nothing.
 
 ```ts
 // before
@@ -148,11 +152,18 @@ async readSignature(driver, space): Promise<ContractSignatureRecord | null> { �
 ### Change by hand what the script cannot
 
 - **The two removed codes and factories.** Remove code that calls `errorMarkerRequired` or `errorFamilyReadMarkerSqlRequired`, or matches their codes.
-- **A name in a file with no Prisma import.** The script renames names only in a file that imports from an `@prisma/orm-*` package, so it does not touch a project's own `readMarker` or `markerHash` elsewhere. A file that implements a Prisma interface without importing from Prisma, for example through a type imported from another of your files, is left as it was; the type check names each such member. This search lists the old names left:
+- **A name in a file with no Prisma import.** A file that implements a Prisma interface without importing from Prisma, for example through a type imported from another of your files, is left as it was; the type check names each such member. In JavaScript, nothing names it, so search. This search lists the old names left; change each one that is Prisma's:
 
   ```sh
-  grep -rnwE --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build 'ContractMarkerRecord|ContractMarkerRecordLike|ContractMarkerRow|MARKER_LOCK_TIMEOUT_SECONDS|MarkerCheckResult|MarkerCheckSection|MarkerDestination|MarkerHashes|MarkerInsert|MarkerOperations|MarkerReadResult|MarkerReader|MarkerSwapFailure|SpaceMarkerConflict|SpaceMarkerHashConflict|SpaceMarkerRecord|SpaceSignature|VERIFY_CODE_MARKER_MISSING|acquireMarkerLock|bootstrapSignMarkerQueries|buildSignMarkerBootstrapQueries|contractHashAtMarker|currentMarker|currentMarkerHash|currentMarkerInvariants|currentMarkerStorageHash|databaseMarkerHashBySpace|errorMarkerMissing|errorMarkerReadFailed|errorMarkerRowCorrupt|holdMarkerLock|initMarker|insertMarker|lockMarker|markerChanged|markerCheck|markerDrift|markerHash|markerInvariants|markerLocation|markerOps|markerReader|markerRowsBySpace|markerSwapFailure|markersBySpaceId|orphanMarker|orphanMarkers|parseContractMarkerRow|parseMarkerRowSafely|readAllMarkers|readMarker|readMarkerDiscriminated|releaseMarkerLock|rethrowMarkerReadError|sameMarkerHashes|skipMarker|updateMarker|withMarkerLock|withMarkerReadErrorHandling' .
+  grep -rnwE --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude-dir=upgrading 'ContractMarkerRecord|ContractMarkerRecordLike|ContractMarkerRow|MARKER_LOCK_TIMEOUT_SECONDS|MarkerCheckResult|MarkerCheckSection|MarkerDestination|MarkerHashes|MarkerInsert|MarkerOperations|MarkerReadResult|MarkerReader|MarkerSwapFailure|SpaceMarkerConflict|SpaceMarkerHashConflict|SpaceMarkerRecord|SpaceSignature|VERIFY_CODE_MARKER_MISSING|VerifyMarkerOption|acquireMarkerLock|bootstrapSignMarkerQueries|buildSignMarkerBootstrapQueries|contractHashAtMarker|currentMarker|currentMarkerHash|currentMarkerInvariants|currentMarkerStorageHash|databaseMarkerHashBySpace|errorMarkerMissing|errorMarkerReadFailed|errorMarkerRowCorrupt|holdMarkerLock|initMarker|insertMarker|lockMarker|markerCheck|markerDrift|markerHash|markerInvariants|markerLocation|markerOps|markerReader|markerRowsBySpace|markerSwapFailure|markersBySpaceId|orphanMarkers|parseContractMarkerRow|parseMarkerRowSafely|readAllMarkers|readMarker|readMarkerDiscriminated|releaseMarkerLock|rethrowMarkerReadError|sameMarkerHashes|skipMarker|updateMarker|verifyMarker|withMarkerLock|withMarkerReadErrorHandling' .
   ```
 
-- **A name of your own that the script renamed.** In a file that imports from Prisma, a name of your own that equals one in the table, such as a local `markerHash`, is renamed too. Review the script's changes.
+- **`--json` output read away from the command.** As in the application guide, find the readers with this search:
+
+  ```sh
+  grep -rnE --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=build --exclude-dir=upgrading '\.marker(Hash)?\b|\[.marker(Hash)?.\]|\{[^}]*\bmarker(Hash)?\b[^}]*\}[[:space:]]*=' .
+  ```
+
 - **Your target's own table and messages.** A target that stores signatures in a table of its own keeps its table name; rename only what the code calls it, if you want the code to match. Messages your target writes that say "marker" are yours to reword.
+
+The searches leave out the `upgrading` folder of the skill copy, whose guides name the old names.

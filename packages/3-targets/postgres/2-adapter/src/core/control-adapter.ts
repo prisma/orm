@@ -6,6 +6,7 @@ import type {
 } from '@internal/contract/types';
 import {
   errorDatabasePoliciesReadFailed,
+  errorSignatureReadFailed,
   errorSignatureRowCorrupt,
   rethrowSignatureReadError,
   withSignatureReadErrorHandling,
@@ -30,22 +31,24 @@ import {
 } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
+  type ContractSignatureInsert,
   type DatabaseConfigRecord,
   type DatabasePolicies,
   isPrismaSpace,
   type SchemaNodeRef,
-  type SignatureDestination,
-  type SignatureInsert,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
   CodecRef,
   ContractCodecRegistry,
+  ContractSignatureReadResult,
   DdlColumn,
   DdlNode,
   DdlTableConstraint,
@@ -53,7 +56,6 @@ import type {
   LiteralColumnDefault,
   LoweredStatement,
   LowererContext,
-  SignatureReadResult,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
@@ -180,6 +182,26 @@ const CONFIG_ACCESS_SQL = `SELECT pg_catalog.has_column_privilege(c.oid, $3, 'SE
   pg_catalog.row_security_active(c.oid) AS "filtered"
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2`;
+
+const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
+
+/** A read of `prisma.signatures` the role may not make names the table and the grant, as the policies read does; any other failure keeps the generic advice. */
+async function withSignatureReadAdvice<T>(operation: () => Promise<T>, space: string): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (SqlQueryError.is(error) && error.sqlState === INSUFFICIENT_PRIVILEGE_SQLSTATE) {
+      throw errorSignatureReadFailed({
+        why: `The role that runs this command may not read the table ${POSTGRES_SIGNATURES_TABLE}, which records the contract signatures: ${error.message}`,
+        space,
+        signatureLocation: POSTGRES_SIGNATURES_TABLE,
+        fix: `Grant the role that runs this command SELECT on the table ${POSTGRES_SIGNATURES_TABLE}, or run the command as a role that has it.`,
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
 
 function errorConfigUnreadable(
   why: string,
@@ -377,10 +399,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   async readSignatureDiscriminated(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-  ): Promise<SignatureReadResult> {
+  ): Promise<ContractSignatureReadResult> {
     const signatureContext = { space, signatureLocation: POSTGRES_SIGNATURES_TABLE };
     return withSignatureReadErrorHandling(
-      () => this.readSignatureResult(driver, space),
+      () => withSignatureReadAdvice(() => this.readSignatureResult(driver, space), space),
       signatureContext,
     );
   }
@@ -431,7 +453,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const signatureContext = { space: APP_SPACE_ID, signatureLocation: POSTGRES_SIGNATURES_TABLE };
     return withSignatureReadErrorHandling(
-      () => this.readAllSignaturesResult(driver),
+      () => withSignatureReadAdvice(() => this.readAllSignaturesResult(driver), APP_SPACE_ID),
       signatureContext,
     );
   }
@@ -538,7 +560,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   async insertSignature(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-    destination: SignatureInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
@@ -562,7 +584,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   async initSignature(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
     await execute(
       (query) => this.lower(query, { contract: undefined }),
@@ -576,7 +598,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           invariants: destination.invariants ?? [],
         })
         .onConflict(signatures.space)
-        .doUpdate((excluded: ExcludedProxy<SignatureUpsertSchema>) => ({
+        .doUpdate((excluded: ExcludedProxy<ContractSignatureUpsertSchema>) => ({
           core_hash: excluded.core_hash,
           profile_hash: excluded.profile_hash,
           signed_at: NOW,
@@ -597,7 +619,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean> {
     const currentInvariants =
       destination.invariants === undefined
@@ -2175,7 +2197,7 @@ async function pgRenderAlterTable(
   };
 }
 
-type SignatureUpsertSchema = {
+type ContractSignatureUpsertSchema = {
   readonly space: ColumnDescriptor;
   readonly core_hash: ColumnDescriptor;
   readonly profile_hash: ColumnDescriptor;

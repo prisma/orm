@@ -24,25 +24,31 @@ export function errorSignatureMissing(options?: { readonly why?: string }): CliS
 }
 
 /**
- * Contract hash does not match the database's contract signature.
+ * The database is signed with a different contract than this one.
  */
-export function errorHashMismatch(options?: {
+export function errorSignatureMismatch(options?: {
   readonly why?: string;
   readonly expected?: string;
   readonly actual?: string;
 }): CliStructuredError {
-  return new CliStructuredError('CONTRACT.SIGNATURE_MISMATCH', 'Hash mismatch', {
-    why: options?.why ?? "Contract hash does not match the database's contract signature",
-    fix: 'Migrate database or re-sign if intentional',
-    ...(options?.expected !== undefined || options?.actual !== undefined
-      ? {
-          meta: {
-            ...ifDefined('expected', options?.expected),
-            ...ifDefined('actual', options?.actual),
-          },
-        }
-      : {}),
-  });
+  return new CliStructuredError(
+    'CONTRACT.SIGNATURE_MISMATCH',
+    'The database is signed with a different contract',
+    {
+      why:
+        options?.why ??
+        "The database's contract signature records a different contract than this one: the database has not been migrated to this contract, or this contract is older than the database.",
+      fix: "Run `{bin} db migrate` to apply the migrations that lead to this contract, or, where the database's change policy permits reconcile, `{bin} db update`. If the database is ahead of this contract, deploy the newer contract instead.",
+      ...(options?.expected !== undefined || options?.actual !== undefined
+        ? {
+            meta: {
+              ...ifDefined('expected', options?.expected),
+              ...ifDefined('actual', options?.actual),
+            },
+          }
+        : {}),
+    },
+  );
 }
 
 /**
@@ -130,20 +136,24 @@ export function errorDatabasePoliciesReadFailed(options: {
 }
 
 /**
- * Driver-level failure while reading the contract signature table.
+ * The contract signature could not be read: the role may not read where it is recorded, or the read failed.
  */
 export function errorSignatureReadFailed(options: {
   readonly why: string;
   readonly space: string;
   readonly signatureLocation: string;
+  /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
+  readonly fix?: string;
   readonly cause?: unknown;
 }): CliStructuredError {
   return new CliStructuredError(
     'CONTRACT.SIGNATURE_READ_FAILED',
-    'Database error while reading contract signature',
+    'Could not read the contract signature',
     {
       why: options.why,
-      fix: `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
+      fix:
+        options.fix ??
+        `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
       meta: { space: options.space },
       ...ifDefined('cause', options.cause),
     },

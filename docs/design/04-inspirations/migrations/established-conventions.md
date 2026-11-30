@@ -101,7 +101,7 @@ Our signature also carries information no other system tracks: `invariants[]` (p
 
 ### Verdict
 
-**Adopt "contract signature" and "ledger" as user-facing terms** — they map cleanly to Sqitch's two-table split, which is the established convention for graph-shaped systems. Document the contract signature as *"the database's record of what state it's at right now"* and the ledger as *"the audit log of what was applied, when, by whom"*. Don't reuse "schema_migrations" / "_prisma_migrations" naming — it implies a single-purpose table our split deliberately rejects.
+**Adopt "contract signature" and "ledger" as user-facing terms** — "contract signature" names the record after `db sign`, the command that writes it, and PostgreSQL keeps it in `prisma.signatures`, where "marker" told a reader who found the table nothing; the two records map cleanly to Sqitch's two-table split, which is the established convention for graph-shaped systems. Document the contract signature as *"the database's record of what state it's at right now"* and the ledger as *"the audit log of what was applied, when, by whom"*. Don't reuse "schema_migrations" / "_prisma_migrations" naming — it implies a single-purpose table our split deliberately rejects.
 
 ---
 

@@ -111,7 +111,7 @@ export const NOW = new RawExpr({
 
 type Lower = (query: AnyQueryAst) => LoweredStatement;
 
-type SignatureDriver = {
+type ContractSignatureDriver = {
   query<Row = Record<string, unknown>>(
     sql: string,
     params?: readonly unknown[],
@@ -127,7 +127,7 @@ export function mergeInvariants(
 
 export async function execute(
   lower: Lower,
-  driver: SignatureDriver,
+  driver: ContractSignatureDriver,
   query: AnyQueryAst,
 ): Promise<readonly Record<string, unknown>[]> {
   const lowered = lower(query);
@@ -136,14 +136,14 @@ export async function execute(
   return result.rows;
 }
 
-export type PostgresSignatureDriver = SignatureDriver;
+export type PostgresSignatureDriver = ContractSignatureDriver;
 export type PostgresSignatureLower = Lower;
 export type PostgresSignatureWriteDriver = SqlControlDriverInstance<'postgres'>;
 
 /** Whether one of Prisma's own tables exists in `schema`. Reads `information_schema.tables`, so a database without the schema answers no instead of raising "relation does not exist". */
 export async function prismaTableExists(
   lower: Lower,
-  driver: SignatureDriver,
+  driver: ContractSignatureDriver,
   table: PrismaTableName | typeof RELEASE_CANDIDATE_MARKER_TABLE,
   schema: string = PRISMA_TABLES_SCHEMA,
 ): Promise<boolean> {
@@ -163,7 +163,7 @@ WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped`
 
 /** Whether one of Prisma's own tables in `schema` has every column in `columns`, by name, whatever privileges the role holds on it. A role that may not read the table then gets PostgreSQL's permission error from the read that follows, never a table that seems to lack the column. */
 export async function prismaTableHasColumns(
-  driver: SignatureDriver,
+  driver: ContractSignatureDriver,
   table: PrismaTableName,
   columns: readonly string[],
   schema: string = PRISMA_TABLES_SCHEMA,

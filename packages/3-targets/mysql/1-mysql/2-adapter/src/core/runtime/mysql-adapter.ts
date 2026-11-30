@@ -9,10 +9,10 @@ import {
   type SqlQueryable,
 } from '@internal/sql-relational-core/ast';
 import { structuredError } from '@internal/utils/structured-error';
-import { readSignatureResult, type SignatureQuery } from '../signature-read';
+import { type ContractSignatureQuery, readSignatureResult } from '../signature-read';
 import type { MysqlContract, MysqlSqlRenderer } from '../sql-renderer';
 
-function signatureQuery(queryable: SqlQueryable): SignatureQuery {
+function signatureQuery(queryable: SqlQueryable): ContractSignatureQuery {
   return {
     async query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) {
       const rows: Row[] = [];

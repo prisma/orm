@@ -1,5 +1,6 @@
 import { CliStructuredError } from '@internal/errors/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import { SqlQueryError } from '@internal/sql-errors';
 import {
   PrimaryKey,
   SqlForeignKeyIR,
@@ -2131,6 +2132,39 @@ describe('PostgresControlAdapter', () => {
         );
         return true;
       });
+    });
+
+    it('names the table and the grant when the role may not read the signatures', async () => {
+      const adapter = createTestPostgresControlAdapter(
+        createPostgresBuiltinCodecLookup(),
+        createPostgresBuiltinDataTypeLookup(),
+      );
+      const driver: SqlControlDriverInstance<'postgres'> = {
+        familyId: 'sql',
+        targetId: 'postgres',
+        query: async <Row = Record<string, unknown>>(sql: string) => {
+          if (sql.includes('"information_schema"."tables"')) {
+            return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
+          }
+          throw new SqlQueryError('permission denied for table signatures', { sqlState: '42501' });
+        },
+        close: async () => {},
+      };
+
+      for (const read of [
+        () => adapter.readSignature(driver, 'app'),
+        () => adapter.readAllSignatures(driver),
+      ]) {
+        await expect(read()).rejects.toSatisfy((err: unknown) => {
+          expect((err as CliStructuredError).toEnvelope()).toMatchObject({
+            code: 'CONTRACT.SIGNATURE_READ_FAILED',
+            summary: 'Could not read the contract signature',
+            why: 'The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for table signatures',
+            fix: 'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+          });
+          return true;
+        });
+      }
     });
   });
 

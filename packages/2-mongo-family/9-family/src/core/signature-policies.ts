@@ -6,7 +6,7 @@ import {
 } from '@internal/framework-components/control';
 
 /** Why a signature's compare-and-swap failed, read from the signature as it is afterwards. */
-export type SignatureSwapFailure =
+export type ContractSignatureSwapFailure =
   | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null }
   | { readonly kind: 'policiesMoved'; readonly found: DatabasePolicies }
   | { readonly kind: 'policiesUnreadable'; readonly why: string }
@@ -22,7 +22,7 @@ export function signatureSwapFailure(
   found: ContractSignatureRecord | null,
   expectedStorageHash: string,
   checkedPolicies: DatabasePolicies | undefined,
-): SignatureSwapFailure {
+): ContractSignatureSwapFailure {
   if (found?.storageHash !== expectedStorageHash) return { kind: 'storageHashMoved', found };
   if (checkedPolicies === undefined) return { kind: 'signatureChanged', found };
   const comparison = compareDatabasePolicies(

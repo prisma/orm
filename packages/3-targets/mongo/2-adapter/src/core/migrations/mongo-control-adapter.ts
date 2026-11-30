@@ -6,6 +6,7 @@ import type {
 } from '@internal/family-mongo/control-adapter';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
   type ControlDriverInstance,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
@@ -13,7 +14,6 @@ import {
   type DatabaseConfigRecord,
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
-  type SignatureDestination,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
@@ -47,8 +47,8 @@ import {
   parseMongoSignatureDocSafely,
 } from '../signature-ledger';
 import {
+  type ContractSignatureLedgerDocShape,
   SIGNATURE_LEDGER_COLLECTION,
-  type SignatureLedgerDocShape,
 } from '../signature-ledger-collection';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, isMongoControlDriver, requireMongoControlDriver } from './mongo-control-driver';
@@ -148,7 +148,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly databaseConfigLocation =
     `the application space's contract signature in ${MONGO_SIGNATURE_COLLECTION}`;
   readonly #adapter: MongoAdapter;
-  readonly #signatureLedgerCollection = collection<SignatureLedgerDocShape>(
+  readonly #signatureLedgerCollection = collection<ContractSignatureLedgerDocShape>(
     SIGNATURE_LEDGER_COLLECTION,
   );
 
@@ -270,7 +270,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   async initSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
     const { databasePolicies } = destination;
     const document: Record<string, MongoValue> = {
@@ -295,7 +295,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies?: DatabasePolicies,
   ): Promise<boolean> {
     const { invariants, databasePolicies } = destination;

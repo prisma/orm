@@ -8,12 +8,12 @@ import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { codecForRef, type DataType } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
+  type ContractSignatureInsert,
   type ControlStack,
   DATABASE_POLICIES_META_KEY,
   type DatabaseConfigRecord,
   type DatabasePolicies,
-  type SignatureDestination,
-  type SignatureInsert,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
@@ -182,7 +182,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   async insertSignature(
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
-    destination: SignatureInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void> {
     await insertSignatureRow(driver, space, destination);
   }
@@ -190,7 +190,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
   async initSignature(
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
     await upsertSignatureRow(driver, space, destination);
   }
@@ -207,7 +207,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     driver: SqlControlDriverInstance<TargetId>,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean> {
     return compareAndSwapSignatureRow(driver, space, expectedFrom, destination);
   }

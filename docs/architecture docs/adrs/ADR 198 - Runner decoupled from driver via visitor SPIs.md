@@ -10,12 +10,12 @@ export interface MongoRunnerDependencies {
   readonly adapter: MongoAdapter;
   readonly driver: MongoDriver;
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
-  readonly signatureOps: SignatureOperations;
+  readonly signatureOps: ContractSignatureOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
 }
 ```
 
-Every dependency is an abstract interface or a function over family-layer types. `MongoInspectionCommandVisitor` is the visitor SPI from `@internal/mongo-query-ast`. `MongoAdapter` and `MongoDriver` are the runtime query-execution abstractions already used by the rest of the system. `executeDdl` runs one DDL command from the `@internal/mongo-query-ast` command union, and `introspectSchema` reads the live database as a `MongoSchemaIR`. `SignatureOperations` is a small interface covering the four signature-ledger calls. The runner has zero imports from `mongodb`.
+Every dependency is an abstract interface or a function over family-layer types. `MongoInspectionCommandVisitor` is the visitor SPI from `@internal/mongo-query-ast`. `MongoAdapter` and `MongoDriver` are the runtime query-execution abstractions already used by the rest of the system. `executeDdl` runs one DDL command from the `@internal/mongo-query-ast` command union, and `introspectSchema` reads the live database as a `MongoSchemaIR`. `ContractSignatureOperations` is a small interface covering the four signature-ledger calls. The runner has zero imports from `mongodb`.
 
 The concrete implementations live in the adapter (`@internal/adapter-mongo`). The `MongoControlAdapter` SPI in the family layer (`@internal/family-mongo/control-adapter`) declares the method that builds them for one control driver, and `MongoControlAdapterImpl` implements it:
 
@@ -66,7 +66,7 @@ The adapter's `createRunnerDependencies` is the only place in the system where t
 
 ## Decision
 
-The runner depends on `MongoRunnerDependencies`, not on `mongodb`'s `Db` type: the inspection visitor, the runtime `MongoAdapter` and `MongoDriver`, the `executeDdl` function, the `SignatureOperations` interface, and `introspectSchema`. Every member is typed by the family layer (`@internal/mongo-query-ast`, `@internal/mongo-lowering`, `@internal/family-mongo`). Concrete implementations stay in the adapter, which builds them behind the family's `MongoControlAdapter` SPI; the target reaches them through the family instance.
+The runner depends on `MongoRunnerDependencies`, not on `mongodb`'s `Db` type: the inspection visitor, the runtime `MongoAdapter` and `MongoDriver`, the `executeDdl` function, the `ContractSignatureOperations` interface, and `introspectSchema`. Every member is typed by the family layer (`@internal/mongo-query-ast`, `@internal/mongo-lowering`, `@internal/family-mongo`). Concrete implementations stay in the adapter, which builds them behind the family's `MongoControlAdapter` SPI; the target reaches them through the family instance.
 
 This gives the runner a clean package-layer position. It lives in the target package (`@internal/target-mongo`), which sits above the family-layer types but below the adapter. A target-layer module must not import adapter or driver code, and the runner's dependencies are the only way it reaches the database.
 
@@ -92,12 +92,12 @@ Data-transform operations (backfills, field renames, etc.) do not go through the
 
 A separate DML executor that called `db.collection(...)` directly for data transforms would duplicate the command dispatch the adapter and driver already perform, and would add a `Db` dependency to the runner's interface. Both DDL and DML go through the existing abstractions instead.
 
-### SignatureOperations
+### ContractSignatureOperations
 
-The runner needs to read, initialize, and CAS-update the migration contract signature, and append ledger entries ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)). These four operations are abstracted behind a `SignatureOperations` interface:
+The runner needs to read, initialize, and CAS-update the migration contract signature, and append ledger entries ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md)). These four operations are abstracted behind a `ContractSignatureOperations` interface:
 
 ```ts
-export interface SignatureOperations {
+export interface ContractSignatureOperations {
   readSignature(space: string): Promise<ContractSignatureRecord | null>;
   initSignature(
     space: string,
@@ -132,7 +132,7 @@ export interface SignatureOperations {
 
 Every method takes the contract space, so each space addresses its own signature document ([ADR 212](ADR%20212%20-%20Contract%20spaces.md)).
 
-The concrete implementation calls into the migration signature collection per [ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md) — but the runner interacts only with the interface. This was the last remaining `Db` dependency in the runner; extracting it completed the decoupling.
+The concrete implementation calls into the collection that holds the contract signatures, `_prisma_migrations`, per [ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md) — but the runner interacts only with the interface. This was the last remaining `Db` dependency in the runner; extracting it completed the decoupling.
 
 ### Composition site
 
@@ -140,7 +140,7 @@ The target descriptor's `mongoTargetDescriptor.migrations.createRunner(family)` 
 
 ## Consequences
 
-- **Testability.** The runner can be unit-tested with no `mongodb` dependency. Tests supply an `executeDdl` that records the commands it receives, in-memory `SignatureOperations`, and a stub inspection visitor.
+- **Testability.** The runner can be unit-tested with no `mongodb` dependency. Tests supply an `executeDdl` that records the commands it receives, in-memory `ContractSignatureOperations`, and a stub inspection visitor.
 - **Extensibility.** Adding a new DDL command kind means a new case in the adapter's `lowerDdlCommand` and a wire command for it — not a runner change. The runner's three-phase loop ([ADR 191](ADR%20191%20-%20Generic%20three-phase%20migration%20operation%20envelope.md)) is generic over the commands inside the envelope.
 - **Layering.** The runner has no import from `mongodb`, and the target package imports neither the adapter nor the driver. `pnpm lint:deps` cannot enforce that: `architecture.config.json` maps the target package to the `extensions` domain and the adapter and driver to the `targets` domain, and `extensions` may import `targets`. The boundary is enforced by `scripts/lint-target-layering.mjs`, run by `pnpm lint:deps`, which fails when a package in a database folder depends on a sibling that is not numbered lower ([ADR 278](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md)); the target is numbered below the adapter and driver.
 
@@ -160,4 +160,4 @@ The runner could dispatch each DDL command to an adapter-side executor through a
 
 ### Contract signature operations as a separate service
 
-Rather than injecting `SignatureOperations` alongside the command visitors, the signature could be managed by a separate framework-level service that the runner calls indirectly. We chose direct injection because the signature is tightly coupled to the runner's execution loop — reading it before operations, CAS-updating it after. An extra layer of indirection would add complexity without enabling any meaningful reuse.
+Rather than injecting `ContractSignatureOperations` alongside the command visitors, the signature could be managed by a separate framework-level service that the runner calls indirectly. We chose direct injection because the signature is tightly coupled to the runner's execution loop — reading it before operations, CAS-updating it after. An extra layer of indirection would add complexity without enabling any meaningful reuse.

@@ -860,7 +860,7 @@ describe('migrate', () => {
             { label: 'Create relation users' },
             {
               label: [
-                { text: 'signature ', tone: 'muted' },
+                { text: 'signed with contract ', tone: 'muted' },
                 { text: C2, tone: 'identifier' },
               ],
             },

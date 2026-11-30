@@ -3,9 +3,9 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { describe, expect, it } from 'vitest';
 import type { CliInvocation } from '../../src/utils/printed-command';
 import {
-  errorSignatureMismatch,
+  type ContractSignatureOutsideGraph,
+  errorSignatureOutsideGraph,
   readLedgerQuietly,
-  type SignatureOutsideGraph,
 } from '../../src/utils/signature-mismatch';
 import { buildGraph, entry } from './graph-helpers';
 
@@ -80,9 +80,9 @@ function expectedEnvelope(args: {
 
 function mismatch(
   ledger: readonly LedgerEntryRecord[] | undefined,
-  overrides: Partial<SignatureOutsideGraph> = {},
+  overrides: Partial<ContractSignatureOutsideGraph> = {},
 ) {
-  return errorSignatureMismatch({
+  return errorSignatureOutsideGraph({
     spaceId: 'app',
     owner: { kind: 'application', emittedContractHash: HASH_B },
     signatureHash: HASH_DELETED,
@@ -104,7 +104,7 @@ const META = {
   change: DEFAULT_CHANGE,
 };
 
-describe('errorSignatureMismatch', () => {
+describe('errorSignatureOutsideGraph', () => {
   it('names the last graph contract and the migration no longer on disk', () => {
     const ledger = [
       applied('20261001T0000_initial', null, HASH_A),

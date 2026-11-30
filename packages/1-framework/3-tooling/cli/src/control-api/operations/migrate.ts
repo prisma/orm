@@ -57,7 +57,7 @@ import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
-import { errorSignatureMismatch, readLedgerQuietly } from '../../utils/signature-mismatch';
+import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-mismatch';
 import { subjectText } from '../statements/plan-questions';
 import type {
   MigratePathDecision,
@@ -631,7 +631,7 @@ export type SpacePathOutcome =
       readonly liveSignature: ContractSignatureRecordLike | null;
       readonly targetHash: string;
     }
-  | SignatureOutsideGraphOutcome
+  | ContractSignatureOutsideGraphOutcome
   | {
       readonly kind: 'unreachable';
       readonly spaceId: string;
@@ -824,7 +824,7 @@ export function spacePathOfRecordedPath(
  * contract is the target: no migration records how the database got there. An extension space
  * that ships no migrations is never one: its signature advances to the extension's head without DDL.
  */
-export interface SignatureOutsideGraphOutcome {
+export interface ContractSignatureOutsideGraphOutcome {
   readonly kind: 'signature-outside-graph';
   readonly spaceId: string;
   readonly signatureHash: string;
@@ -832,7 +832,7 @@ export interface SignatureOutsideGraphOutcome {
 }
 
 /** Every outcome a run can continue past; a signature outside its graph refuses the run. */
-export type PlannedSpaceOutcome = Exclude<SpacePathOutcome, SignatureOutsideGraphOutcome>;
+export type PlannedSpaceOutcome = Exclude<SpacePathOutcome, ContractSignatureOutsideGraphOutcome>;
 
 interface PlanSpacesInputs {
   readonly aggregate: Pick<ContractSpaceAggregate, 'targetId' | 'app' | 'extensions'>;
@@ -898,7 +898,7 @@ export async function planEverySpace(
       continue;
     }
     return notOk(
-      errorSignatureMismatch({
+      errorSignatureOutsideGraph({
         spaceId: space.spaceId,
         owner:
           space.spaceId === aggregate.app.spaceId

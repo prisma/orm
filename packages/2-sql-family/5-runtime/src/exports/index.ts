@@ -19,7 +19,7 @@ export type {
   TransactionActivity,
   TransactionEnded,
 } from '@internal/framework-components/runtime';
-export type { SignatureReadResult } from '@internal/sql-relational-core/ast';
+export type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 export {
   type ActivityExecuteOptions,
   type ActivityHandle,
@@ -75,9 +75,9 @@ export type {
   PreparedStatement,
 } from '../prepared/types';
 export type {
+  ContractSignatureReader,
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
-  SignatureReader,
   TelemetryOutcome,
   VerifyContractSignatureOption,
 } from '../runtime-spi';

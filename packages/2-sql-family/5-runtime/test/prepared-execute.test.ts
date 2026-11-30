@@ -1,5 +1,5 @@
 import type {
-  SignatureReadResult,
+  ContractSignatureReadResult,
   SqlDriver,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
@@ -185,7 +185,7 @@ describe('aborting a prepared execute', () => {
     const readingSignature = new Promise<void>((resolve) => {
       (
         stackInstance.adapter.profile as unknown as {
-          readSignature: () => Promise<SignatureReadResult>;
+          readSignature: () => Promise<ContractSignatureReadResult>;
         }
       ).readSignature = async () => {
         resolve();

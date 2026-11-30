@@ -1,7 +1,7 @@
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import { SqlConnectionError } from '@internal/sql-errors';
 import type {
-  SignatureReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -31,7 +31,7 @@ class RawConnectionRuntime extends SqlRuntimeBase {
   }
 }
 
-type ReadSignature = (queryable: SqlQueryable) => Promise<SignatureReadResult>;
+type ReadSignature = (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>;
 
 function setup(options: { readSignature?: ReadSignature; verifyContractSignature?: false } = {}) {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
@@ -147,7 +147,7 @@ describe('the contract signature check before a connection is taken', () => {
   });
 
   it('acquires no connection while the signature read is still running', async () => {
-    const signatureRead = deferred<SignatureReadResult>();
+    const signatureRead = deferred<ContractSignatureReadResult>();
     const { runtime, acquireConnection } = setup({ readSignature: () => signatureRead.promise });
 
     const opening = runtime.connection();
@@ -160,7 +160,7 @@ describe('the contract signature check before a connection is taken', () => {
   });
 
   it('shares one signature read among concurrent first calls of every kind', async () => {
-    const signatureRead = deferred<SignatureReadResult>();
+    const signatureRead = deferred<ContractSignatureReadResult>();
     const { runtime, readSignature, acquireConnection } = setup({
       readSignature: () => signatureRead.promise,
     });
@@ -228,7 +228,7 @@ describe('the contract signature check before a connection is taken', () => {
           [
             {
               code: 'CONTRACT.SIGNATURE_READ_FAILED',
-              scope: 'signature-verification',
+              scope: 'contract-signature-verification',
               expected: { storageHash: 'signature-before-connection', profileHash: 'testprofile' },
               actual: null,
               message: 'Contract signature could not be read from database',
@@ -272,7 +272,7 @@ describe('the contract signature check before a connection is taken', () => {
             [
               {
                 code: 'CONTRACT.SIGNATURE_MISSING',
-                scope: 'signature-verification',
+                scope: 'contract-signature-verification',
                 expected: {
                   storageHash: 'signature-before-connection',
                   profileHash: 'testprofile',

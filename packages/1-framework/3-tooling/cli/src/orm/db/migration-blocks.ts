@@ -57,7 +57,7 @@ function spaceNodes(
         ? [
             {
               label: [
-                { text: 'signature ', tone: 'muted' as const },
+                { text: 'signed with contract ', tone: 'muted' as const },
                 { text: space.signature.storageHash, tone: 'identifier' as const },
               ],
             },

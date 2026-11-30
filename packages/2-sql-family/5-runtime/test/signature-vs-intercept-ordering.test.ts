@@ -224,7 +224,7 @@ describe('signature verification runs before intercept.onQuery', () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_MISMATCH',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
       }),
     );
     expect(onQuery).toHaveBeenCalled();

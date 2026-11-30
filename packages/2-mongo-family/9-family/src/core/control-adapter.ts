@@ -1,11 +1,11 @@
 import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import type {
+  ContractSignatureDestination,
   ControlAdapterDescriptor,
   ControlAdapterInstance,
   ControlDriverInstance,
   DatabaseConfigRecord,
   DatabasePolicies,
-  SignatureDestination,
 } from '@internal/framework-components/control';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
@@ -20,7 +20,7 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
  * own signature row independently — see ADR 212 for the per-space
  * mechanism.
  */
-export interface SignatureOperations {
+export interface ContractSignatureOperations {
   /** Where the database keeps the contract signatures, as messages name it to the user. */
   readonly signatureLocation: string;
   /** Where the database records its config, as messages name it to the user. */
@@ -28,11 +28,11 @@ export interface SignatureOperations {
   readSignature(space: string): Promise<ContractSignatureRecord | null>;
   /** Reads the database's config; see `MongoControlAdapter.readDatabaseConfig`. */
   readDatabaseConfig(): Promise<DatabaseConfigRecord>;
-  initSignature(space: string, destination: SignatureDestination): Promise<void>;
+  initSignature(space: string, destination: ContractSignatureDestination): Promise<void>;
   updateSignature(
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies?: DatabasePolicies,
   ): Promise<boolean>;
   writeLedgerEntry(
@@ -56,7 +56,7 @@ export interface MongoRunnerDependencies {
   readonly adapter: MongoAdapter;
   readonly driver: MongoQueryable;
   readonly executeDdl: (command: AnyMongoDdlCommand) => Promise<void>;
-  readonly signatureOps: SignatureOperations;
+  readonly signatureOps: ContractSignatureOperations;
   readonly introspectSchema: () => Promise<MongoSchemaIR>;
 }
 
@@ -115,7 +115,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   initSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void>;
 
   /**
@@ -125,7 +125,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies?: DatabasePolicies,
   ): Promise<boolean>;
 

@@ -12,7 +12,7 @@ export type AdapterTarget = string;
  * changes the database brings up to date. Callers distinguish these to produce appropriate log
  * diagnostics for each case.
  */
-export type SignatureReadResult =
+export type ContractSignatureReadResult =
   | { readonly kind: 'present'; readonly record: ContractSignatureRecord }
   | { readonly kind: 'absent' }
   | { readonly kind: 'no-table' }
@@ -25,7 +25,7 @@ export interface AdapterProfile<TTarget extends AdapterTarget = AdapterTarget> {
   /**
    * Reads the contract signature via the supplied queryable. The adapter owns the full flow — probing for the signature storage, issuing the read, and decoding the row — so callers receive a tagged result rather than a raw driver error when the signature storage is absent.
    */
-  readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>;
+  readSignature(queryable: SqlQueryable): Promise<ContractSignatureReadResult>;
 }
 
 export interface LowererContext<TContract = unknown> {

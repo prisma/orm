@@ -1,6 +1,6 @@
 import type {
+  ContractSignatureOperations,
   MongoRunnerDependencies,
-  SignatureOperations,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type {
@@ -52,7 +52,7 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NOOP_SIGNATURE_OPS: SignatureOperations = {
+export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
   signatureLocation: '_prisma_migrations',
   databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
   readSignature: async () => null,
@@ -273,7 +273,10 @@ export interface Harness {
 }
 
 export function makeHarness(
-  options: { readonly ddlError?: unknown; readonly signatureOps?: SignatureOperations } = {},
+  options: {
+    readonly ddlError?: unknown;
+    readonly signatureOps?: ContractSignatureOperations;
+  } = {},
 ): Harness {
   const log = new EventLog();
   const driver = new StubMongoDriver(log);

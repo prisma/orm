@@ -66,7 +66,7 @@ export const NOW = new RawExpr({
 
 type Lower = (query: AnyQueryAst) => LoweredStatement;
 
-type SignatureDriver = {
+type ContractSignatureDriver = {
   query<Row = Record<string, unknown>>(
     sql: string,
     params?: readonly unknown[],
@@ -82,7 +82,7 @@ export function mergeInvariants(
 
 export async function execute(
   lower: Lower,
-  driver: SignatureDriver,
+  driver: ContractSignatureDriver,
   query: AnyQueryAst,
 ): Promise<readonly Record<string, unknown>[]> {
   const lowered = lower(query);

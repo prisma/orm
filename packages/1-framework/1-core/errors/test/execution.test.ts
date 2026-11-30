@@ -4,8 +4,8 @@ import { CliStructuredError } from '../src/control';
 import {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
-  errorHashMismatch,
   errorRuntime,
+  errorSignatureMismatch,
   errorSignatureMissing,
   errorSignatureReadFailed,
   errorSignatureRowCorrupt,
@@ -27,32 +27,32 @@ describe('Runtime Errors', () => {
     expect(error.why).toBe('Custom reason');
   });
 
-  it('errorHashMismatch creates correct error', () => {
-    const error = errorHashMismatch();
+  it('errorSignatureMismatch creates correct error', () => {
+    const error = errorSignatureMismatch();
     expect(error.code).toBe('CONTRACT.SIGNATURE_MISMATCH');
-    expect(error.message).toBe('Hash mismatch');
+    expect(error.message).toBe('The database is signed with a different contract');
   });
 
-  it('errorHashMismatch with expected and actual', () => {
-    const error = errorHashMismatch({ expected: 'hash1', actual: 'hash2' });
+  it('errorSignatureMismatch with expected and actual', () => {
+    const error = errorSignatureMismatch({ expected: 'hash1', actual: 'hash2' });
     expect(error.meta?.['expected']).toBe('hash1');
     expect(error.meta?.['actual']).toBe('hash2');
   });
 
-  it('errorHashMismatch with expected only', () => {
-    const error = errorHashMismatch({ expected: 'hash1' });
+  it('errorSignatureMismatch with expected only', () => {
+    const error = errorSignatureMismatch({ expected: 'hash1' });
     expect(error.meta?.['expected']).toBe('hash1');
     expect(error.meta?.['actual']).toBeUndefined();
   });
 
-  it('errorHashMismatch with actual only', () => {
-    const error = errorHashMismatch({ actual: 'hash2' });
+  it('errorSignatureMismatch with actual only', () => {
+    const error = errorSignatureMismatch({ actual: 'hash2' });
     expect(error.meta?.['expected']).toBeUndefined();
     expect(error.meta?.['actual']).toBe('hash2');
   });
 
-  it('errorHashMismatch with custom why', () => {
-    const error = errorHashMismatch({ why: 'Custom reason' });
+  it('errorSignatureMismatch with custom why', () => {
+    const error = errorSignatureMismatch({ why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
   });
 
@@ -195,7 +195,7 @@ describe('Runtime Errors', () => {
       signatureLocation: 'prisma.signatures',
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
-    expect(error.message).toBe('Database error while reading contract signature');
+    expect(error.message).toBe('Could not read the contract signature');
     expect(error.fix).toContain('space "app"');
     expect(error.fix).toContain('prisma.signatures');
     expect(error.meta).toEqual({ space: 'app' });

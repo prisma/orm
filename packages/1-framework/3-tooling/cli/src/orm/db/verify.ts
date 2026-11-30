@@ -1,7 +1,7 @@
 import { ormConfigSection } from '@internal/config-loader';
 import type { VerifyDatabaseResult } from '@internal/framework-components/control';
 import {
-  VERIFY_CODE_HASH_MISMATCH,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
@@ -14,8 +14,8 @@ import { createControlClient } from '../../control-api/client';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
-  errorHashMismatch,
   errorRuntime,
+  errorSignatureMismatch,
   errorSignatureMissing,
   errorTargetMismatch,
 } from '../../utils/cli-errors';
@@ -146,14 +146,16 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
   if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
     return errorSignatureMissing();
   }
-  if (result.code === VERIFY_CODE_HASH_MISMATCH) {
+  if (result.code === VERIFY_CODE_SIGNATURE_MISMATCH) {
     const storageMatch = result.signature?.storageHash === result.contract.storageHash;
     if (!storageMatch) {
-      return errorHashMismatch({
-        why: "Contract storageHash does not match the database's contract signature",
-        expected: result.contract.storageHash,
-        ...ifDefined('actual', result.signature?.storageHash),
-      });
+      return errorStorageHashMismatch(
+        {
+          expected: result.contract.storageHash,
+          ...ifDefined('actual', result.signature?.storageHash),
+        },
+        invocation,
+      );
     }
     const profileMatch =
       !result.contract.profileHash || result.signature?.profileHash === result.contract.profileHash;
@@ -166,8 +168,7 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
         invocation,
       );
     }
-    return errorHashMismatch({
-      why: "Contract hash does not match the database's contract signature",
+    return errorSignatureMismatch({
       ...ifDefined('expected', result.contract.profileHash),
       ...ifDefined('actual', result.signature?.profileHash),
     });
@@ -181,6 +182,40 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
   });
 }
 
+/** The database is signed with another contract's storage hash: its schema may not be this contract's. */
+function errorStorageHashMismatch(
+  hashes: {
+    readonly expected: string;
+    readonly actual?: string;
+  },
+  invocation: CliInvocation,
+): ActionableCliError {
+  const migrate = cliCommand(invocation, 'db migrate');
+  const update = cliCommand(invocation, 'db update');
+  return new ActionableCliError(
+    'CONTRACT.SIGNATURE_MISMATCH',
+    'The database is signed with a different contract',
+    {
+      why: `The database's contract signature records contract ${hashes.actual ?? 'none'}, and this contract is ${hashes.expected}: the database has not been migrated to this contract, or this contract is older than the database.`,
+      fix: `Run \`${migrate}\` to apply the migrations that lead to this contract, or, where the database's change policy permits reconcile, \`${update}\`. If the database is ahead of this contract, deploy the newer contract instead.`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'Apply the migrations that lead to this contract',
+          command: migrate,
+        },
+        {
+          kind: 'run-command',
+          label:
+            "Or, where the database's change policy permits reconcile, update it to this contract",
+          command: update,
+        },
+      ],
+      meta: hashes,
+    },
+  );
+}
+
 /** The signature holds the contract's storage hash and another profile hash: migrating changes nothing, signing records the contract's capabilities. */
 function errorProfileHashMismatch(
   hashes: {
@@ -189,18 +224,22 @@ function errorProfileHashMismatch(
   },
   invocation: CliInvocation,
 ): ActionableCliError {
-  return new ActionableCliError('CONTRACT.SIGNATURE_MISMATCH', 'Hash mismatch', {
-    why: "Contract profileHash does not match the database's contract signature. The database matches the contract's storage, but it was signed for another list of capabilities.",
-    nextActions: [
-      {
-        kind: 'run-command',
-        label:
-          "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its signature",
-        command: cliCommand(invocation, 'db sign'),
-      },
-    ],
-    ...(Object.keys(hashes).length > 0 ? { meta: hashes } : {}),
-  });
+  return new ActionableCliError(
+    'CONTRACT.SIGNATURE_MISMATCH',
+    'The database is signed for other capabilities',
+    {
+      why: "Contract profileHash does not match the database's contract signature. The database matches the contract's storage, but it was signed for another list of capabilities.",
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Sign the database, which first checks that it provides the contract's capabilities and then records the contract's profile hash in its signature",
+          command: cliCommand(invocation, 'db sign'),
+        },
+      ],
+      ...(Object.keys(hashes).length > 0 ? { meta: hashes } : {}),
+    },
+  );
 }
 
 function verifyDocument(inputs: {
@@ -414,11 +453,11 @@ export function createDbVerifyCommand(
       summary:
         "Check whether the database's contract signature and live schema match your contract",
       description:
-        "Verifies the database's contract signature first, then checks the database schema\n" +
-        'matches your contract. Use `--signature-only` for signature-only verification,\n' +
-        '`--schema-only` to skip contract signature checks and inspect only the live schema,\n' +
-        'and `--strict` to fail if the database includes elements not present in\n' +
-        'the contract.\n' +
+        "Verifies the database's contract signature first, then checks that the\n" +
+        'database schema matches your contract. Use `--signature-only` to check\n' +
+        'only the contract signature, `--schema-only` to skip it and inspect only\n' +
+        'the live schema, and `--strict` to fail if the database includes elements\n' +
+        'not present in the contract.\n' +
         'Exit codes: 0 = the database matches the contract, 2 = the check could\n' +
         'not run (conflicting mode flags, no emitted contract, unreachable\n' +
         'database), 4 = drift or a contract signature finding.',
@@ -642,7 +681,7 @@ export function createDbVerifyCommand(
           const document = verifyDocument({
             ok: true,
             mode,
-            summary: 'Contract signature matches contract',
+            summary: "The database's contract signature matches the contract",
             verified,
             schema: undefined,
             schemaVerification: 'skipped',
@@ -685,7 +724,7 @@ export function createDbVerifyCommand(
         const document = verifyDocument({
           ok: true,
           mode,
-          summary: 'Contract signature and schema match contract',
+          summary: "The database's contract signature and schema match the contract",
           verified,
           schema: schemaSummary(combined),
           schemaVerification: 'performed',

@@ -123,7 +123,7 @@ describe('sqlite runtime verify-contract-signature: missing signature table', {
     expect(log.warn).toHaveBeenCalledOnce();
     expect(log.warn).toHaveBeenCalledWith({
       code: 'CONTRACT.SIGNATURE_MISSING',
-      scope: 'signature-verification',
+      scope: 'contract-signature-verification',
       expected: {
         storageHash: contract.storage.storageHash,
         profileHash: contract.profileHash ?? null,

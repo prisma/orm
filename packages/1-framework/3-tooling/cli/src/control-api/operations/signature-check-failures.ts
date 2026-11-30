@@ -1,4 +1,4 @@
-import type { SignatureCheckResult } from '@internal/migration-tools/aggregate';
+import type { ContractSignatureCheckResult } from '@internal/migration-tools/aggregate';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
@@ -7,7 +7,7 @@ import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 export function mapSignatureCheckFailures(
   appSpaceId: string,
   section: {
-    readonly perSpace: ReadonlyMap<string, SignatureCheckResult>;
+    readonly perSpace: ReadonlyMap<string, ContractSignatureCheckResult>;
     readonly orphanSignatures: readonly { readonly spaceId: string; readonly row: unknown }[];
   },
   migrationsDir: string,

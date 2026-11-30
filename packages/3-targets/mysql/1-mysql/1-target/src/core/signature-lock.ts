@@ -25,7 +25,7 @@ export async function acquireSignatureLock(
   if (lockResult(rows) !== '1') {
     throw mysqlError(
       'MIGRATION.SIGNATURE_LOCK_TIMEOUT',
-      `Another process held the migration signature lock for ${timeoutSeconds} seconds.`,
+      `Another process held the lock that guards this database's contract signatures for ${timeoutSeconds} seconds.`,
       {
         why: 'A migration or db sign on this database is still running, and they write the contract signatures one at a time.',
         fix: 'Wait for the other process to finish, then run the command again.',

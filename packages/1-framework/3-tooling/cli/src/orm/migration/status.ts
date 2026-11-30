@@ -81,6 +81,7 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
+  jsonAdvice,
   noSignatureText,
   type PrintedPlan,
   printedPlan,
@@ -412,9 +413,10 @@ export const migrationStatusCommand = defineOrmCommand({
   help: {
     summary: 'Show migration path and pending status',
     description:
-      "Shows which migrations are pending between the database's contract signature and the\n" +
-      "target contract. Reads the database's contract signature by default. --from names the\n" +
-      'origin instead and runs offline, unless --from or --to is @db, which reads\n' +
+      'Shows which migrations are pending between the contract the database is\n' +
+      "signed with and the target contract. Reads the database's contract\n" +
+      'signature by default. --from names the origin instead and runs offline,\n' +
+      'unless --from or --to is @db, which reads\n' +
       'the database. Use `migration graph` for topology, `migration log` for\n' +
       'history, and `migration list` for on-disk enumeration.',
     examples: [
@@ -819,13 +821,19 @@ export const migrationStatusCommand = defineOrmCommand({
       }
 
       const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
-      const documentDiagnostics: StatusDiagnosticJson[] = findings.map(
-        (finding) => finding.document,
+      const documentDiagnostics: StatusDiagnosticJson[] = findings.map(({ document }) =>
+        'hints' in document
+          ? {
+              ...document,
+              message: jsonAdvice(document.message),
+              hints: document.hints.map(jsonAdvice),
+            }
+          : { ...document, message: jsonAdvice(document.message) },
       );
       const document: MigrationStatusResult = {
         ok: true,
         spaces: statusSpaces,
-        summary,
+        summary: jsonAdvice(summary),
         diagnostics: documentDiagnostics,
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };

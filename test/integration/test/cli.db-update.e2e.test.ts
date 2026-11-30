@@ -239,8 +239,8 @@ withTempDir(({ createTempDir }) => {
           const applyOutput = stripAnsi(apply.stderr);
 
           expect(applyOutput).toContain('Applied');
-          // The per-space tree ends on the signature the space was signed with.
-          expect(applyOutput).toMatch(/signature /);
+          // The per-space tree ends on the contract the space was signed with.
+          expect(applyOutput).toMatch(/signed with contract /);
 
           // Verify slug column exists in database
           await withClient(connectionString, async (client) => {

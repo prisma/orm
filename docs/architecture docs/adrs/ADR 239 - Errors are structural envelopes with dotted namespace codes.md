@@ -317,7 +317,7 @@ The 46 numeric codes. Grouped by destination namespace; a `↦ merges` note mark
 | PN-CON-4016 | `errorEnumCodecNotInPackStack` | `CONTRACT.ENUM_CODEC_NOT_IN_PACK_STACK` |
 | PN-RUN-3000 | `errorRuntime` | `CONTRACT.VERIFY_FAILED` |
 | PN-RUN-3001 | `errorSignatureMissing` | `CONTRACT.SIGNATURE_MISSING` ↦ merges with existing runtime code |
-| PN-RUN-3002 | `errorHashMismatch` | `CONTRACT.SIGNATURE_MISMATCH` ↦ merges with existing runtime code |
+| PN-RUN-3002 | `errorSignatureMismatch` | `CONTRACT.SIGNATURE_MISMATCH` ↦ merges with existing runtime code |
 | PN-RUN-3003 | `errorTargetMismatch` | `CONTRACT.TARGET_MISMATCH` |
 | PN-RUN-3004 | `errorSchemaVerificationFailed` (since removed; `db verify` and `db sign` raise the code as a diagnostic) | `CONTRACT.SCHEMA_VERIFICATION_FAILED` |
 | PN-RUN-3005 | `errorSignatureRowCorrupt` | `CONTRACT.SIGNATURE_ROW_CORRUPT` |

@@ -790,8 +790,8 @@
 ./adapter/control: class SqliteControlAdapter, readonly required property targetId: "sqlite"
 ./adapter/control: class SqliteControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./adapter/control: class SqliteControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
-./adapter/control: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: SignatureDestination): Promise<void>
-./adapter/control: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: SignatureInsert): Promise<void>
+./adapter/control: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter/control: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
 ./adapter/control: class SqliteControlAdapter, required method lockSignature(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<unknown>): LoweredStatement
@@ -800,10 +800,10 @@
 ./adapter/control: class SqliteControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'sqlite'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class SqliteControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'sqlite'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class SqliteControlAdapter, required method readSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureRecord | null>
-./adapter/control: class SqliteControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<SignatureReadResult>
+./adapter/control: class SqliteControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureReadResult>
 ./adapter/control: class SqliteControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'sqlite'>, policies: DatabasePolicies): Promise<void>
 ./adapter/control: class SqliteControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
-./adapter/control: class SqliteControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: SignatureDestination): Promise<boolean>
+./adapter/control: class SqliteControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./adapter/control: class SqliteControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'sqlite'>, fn: () => Promise<T>): Promise<T>
 ./adapter/control: class SqliteControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<'sqlite'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./adapter/control: export default = const sqliteAdapterDescriptor: SqlControlAdapterDescriptor<'sqlite'>
@@ -829,8 +829,8 @@
 ./adapter: class SqliteControlAdapter, readonly required property targetId: "sqlite"
 ./adapter: class SqliteControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./adapter: class SqliteControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
-./adapter: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: SignatureDestination): Promise<void>
-./adapter: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: SignatureInsert): Promise<void>
+./adapter: class SqliteControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter: class SqliteControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter: class SqliteControlAdapter, required method introspect(driver: SqlControlDriverInstance<'sqlite'>, contract?: unknown): Promise<SqlSchemaIR>
 ./adapter: class SqliteControlAdapter, required method lockSignature(_driver: SqlControlDriverInstance<'sqlite'>): Promise<void>
 ./adapter: class SqliteControlAdapter, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<unknown>): LoweredStatement
@@ -839,10 +839,10 @@
 ./adapter: class SqliteControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'sqlite'>): Promise<DatabaseConfigRecord>
 ./adapter: class SqliteControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'sqlite'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter: class SqliteControlAdapter, required method readSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureRecord | null>
-./adapter: class SqliteControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<SignatureReadResult>
+./adapter: class SqliteControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'sqlite'>, space: string): Promise<ContractSignatureReadResult>
 ./adapter: class SqliteControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'sqlite'>, policies: DatabasePolicies): Promise<void>
 ./adapter: class SqliteControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
-./adapter: class SqliteControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: SignatureDestination): Promise<boolean>
+./adapter: class SqliteControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'sqlite'>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./adapter: class SqliteControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'sqlite'>, fn: () => Promise<T>): Promise<T>
 ./adapter: class SqliteControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<'sqlite'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./adapter: const blobColumn: { readonly codecId: "sqlite/blob@1"; }

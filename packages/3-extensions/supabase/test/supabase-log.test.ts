@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('supabase log option', () => {
-  it('receives the signature-verification warning when the database has no contract signature', async () => {
+  it('receives the contract-signature-verification warning when the database has no contract signature', async () => {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const db = await supabase({
       contract,
@@ -67,7 +67,7 @@ describe('supabase log option', () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_MISSING',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
       }),
     );
     await db.close();

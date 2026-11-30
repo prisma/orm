@@ -1,5 +1,5 @@
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
-import type { SignatureReadResult, SqlDriver } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult, SqlDriver } from '@internal/sql-relational-core/ast';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -41,13 +41,9 @@ function unreachableDriver(failure: unknown): SqlDriver {
 describe('when the signature cannot be read', () => {
   it('warns with CONTRACT.SIGNATURE_READ_FAILED and runs the query', async () => {
     const { runtime, log } = failingRuntime(
-      structuredError(
-        'CONTRACT.SIGNATURE_READ_FAILED',
-        'Database error while reading contract signature',
-        {
-          why: 'permission denied for table _prisma_marker',
-        },
-      ),
+      structuredError('CONTRACT.SIGNATURE_READ_FAILED', 'Could not read the contract signature', {
+        why: 'permission denied for table _prisma_marker',
+      }),
     );
 
     const rows = await runtime.query(createPlan()).toArray();
@@ -57,13 +53,13 @@ describe('when the signature cannot be read', () => {
       [
         {
           code: 'CONTRACT.SIGNATURE_READ_FAILED',
-          scope: 'signature-verification',
+          scope: 'contract-signature-verification',
           expected,
           actual: null,
           message: 'Contract signature could not be read from database',
           error: {
             code: 'CONTRACT.SIGNATURE_READ_FAILED',
-            message: 'Database error while reading contract signature',
+            message: 'Could not read the contract signature',
             why: 'permission denied for table _prisma_marker',
           },
         },
@@ -85,7 +81,7 @@ describe('when the signature cannot be read', () => {
       [
         {
           code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-          scope: 'signature-verification',
+          scope: 'contract-signature-verification',
           expected,
           actual: null,
           message: 'Contract signature in database could not be decoded',
@@ -112,7 +108,7 @@ describe('when the signature cannot be read', () => {
       [
         {
           code: 'CONTRACT.SIGNATURE_READ_FAILED',
-          scope: 'signature-verification',
+          scope: 'contract-signature-verification',
           expected,
           actual: null,
           message: 'Contract signature could not be read from database',
@@ -135,7 +131,7 @@ describe('when the signature cannot be read', () => {
       [
         {
           code: 'CONTRACT.SIGNATURE_READ_FAILED',
-          scope: 'signature-verification',
+          scope: 'contract-signature-verification',
           expected,
           actual: null,
           message: 'Contract signature could not be read from database',
@@ -150,14 +146,10 @@ describe('when the signature cannot be read', () => {
       sqlState: '42501',
     });
     const { runtime, log, readSignatureSpy } = failingRuntime(
-      structuredError(
-        'CONTRACT.SIGNATURE_READ_FAILED',
-        'Database error while reading contract signature',
-        {
-          why: statementError.message,
-          cause: statementError,
-        },
-      ),
+      structuredError('CONTRACT.SIGNATURE_READ_FAILED', 'Could not read the contract signature', {
+        why: statementError.message,
+        cause: statementError,
+      }),
     );
 
     await expect(runtime.query(createPlan()).toArray()).resolves.toEqual([{}]);
@@ -168,13 +160,13 @@ describe('when the signature cannot be read', () => {
       [
         {
           code: 'CONTRACT.SIGNATURE_READ_FAILED',
-          scope: 'signature-verification',
+          scope: 'contract-signature-verification',
           expected,
           actual: null,
           message: 'Contract signature could not be read from database',
           error: {
             code: 'CONTRACT.SIGNATURE_READ_FAILED',
-            message: 'Database error while reading contract signature',
+            message: 'Could not read the contract signature',
             why: 'permission denied for table signature',
           },
         },
@@ -191,7 +183,7 @@ describe('when the signature cannot be read', () => {
       [
         {
           code: 'CONTRACT.SIGNATURE_READ_FAILED',
-          scope: 'signature-verification',
+          scope: 'contract-signature-verification',
           expected,
           actual: null,
           message: 'Contract signature could not be read from database',
@@ -214,7 +206,7 @@ describe('when the signature cannot be read', () => {
 
   it('single-flights a failing signature read under concurrent first queries', async () => {
     let failSignature: (error: Error) => void = () => {};
-    const signaturePromise = new Promise<SignatureReadResult>((_, reject) => {
+    const signaturePromise = new Promise<ContractSignatureReadResult>((_, reject) => {
       failSignature = reject;
     });
     const readSignatureSpy = vi.fn().mockImplementation(() => signaturePromise);
@@ -249,14 +241,10 @@ describe('when the signature read cannot reach the database', () => {
     [
       'a SqlConnectionError the signature reader wrapped in CONTRACT.SIGNATURE_READ_FAILED',
       refused,
-      structuredError(
-        'CONTRACT.SIGNATURE_READ_FAILED',
-        'Database error while reading contract signature',
-        {
-          why: refused.message,
-          cause: refused,
-        },
-      ),
+      structuredError('CONTRACT.SIGNATURE_READ_FAILED', 'Could not read the contract signature', {
+        why: refused.message,
+        cause: refused,
+      }),
     ],
     ['DRIVER.NOT_CONNECTED', notConnected, notConnected],
     ['DRIVER.CONNECTION_FAILED', connectionFailed, connectionFailed],
@@ -294,10 +282,11 @@ describe('when the signature read cannot reach the database', () => {
         [
           {
             code: 'CONTRACT.SIGNATURE_MISMATCH',
-            scope: 'signature-verification',
+            scope: 'contract-signature-verification',
             expected,
             actual: { storageHash: 'stale', profileHash: 'test-profile' },
-            message: "The database is signed with a different contract than the runtime's",
+            message:
+              'The database is signed with a different contract than the one this client was built with',
           },
         ],
       ]);

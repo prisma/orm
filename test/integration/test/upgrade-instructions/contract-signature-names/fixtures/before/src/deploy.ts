@@ -10,3 +10,28 @@ export async function signedHash(): Promise<string | undefined> {
 export function expectMigrated(result: unknown, hash: string): void {
   expect(result).toMatchObject({ ok: true, markerHash: hash, perSpace: [{ marker: { storageHash: hash } }] });
 }
+
+export async function check(): Promise<void> {
+  await execa('prisma', [
+    'db',
+    'verify',
+    '--marker-only',
+  ]);
+}
+
+export async function migrated(): Promise<string> {
+  const { stdout } = await execa('prisma', ['db', 'migrate', '--json']);
+  const { marker, markerHash: hash } = JSON.parse(stdout);
+  const ok = hash !== undefined;
+  return ok ? marker.storageHash : 'none';
+}
+
+export async function stored(): Promise<string> {
+  const { stdout } = await execa('prisma', ['db', 'verify', '--json']);
+  const marker: { storageHash: string } = JSON.parse(stdout).marker;
+  return marker.storageHash;
+}
+
+export function show(marker: { storageHash: string }): string {
+  return marker.storageHash;
+}

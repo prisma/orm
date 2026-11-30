@@ -19,7 +19,7 @@ export type SpaceOwner =
   | { readonly kind: 'extension' };
 
 /** A space whose signature names a contract that is not a node of the space's migration graph. */
-export interface SignatureOutsideGraph {
+export interface ContractSignatureOutsideGraph {
   readonly spaceId: string;
   readonly owner: SpaceOwner;
   readonly signatureHash: string;
@@ -135,7 +135,7 @@ const MOVE_WITH_DB_UPDATE = 'Move it with db update; its data stays:';
 
 /** The `db update` arguments that name the target as the command was given it, or undefined when `db update` cannot reach it. */
 function reconcileArgs(
-  found: SignatureOutsideGraph,
+  found: ContractSignatureOutsideGraph,
   owner: SpaceOwner & { readonly kind: 'application' },
 ) {
   const reachable =
@@ -147,7 +147,7 @@ function reconcileArgs(
 }
 
 function applicationAdvice(
-  found: SignatureOutsideGraph,
+  found: ContractSignatureOutsideGraph,
   owner: SpaceOwner & { readonly kind: 'application' },
   history: LedgerAfterGraph | undefined,
 ): Advice {
@@ -180,7 +180,7 @@ function applicationAdvice(
   };
 }
 
-function extensionAdvice(found: SignatureOutsideGraph): Advice {
+function extensionAdvice(found: ContractSignatureOutsideGraph): Advice {
   const install = `Install a version of the extension whose migrations include the contract the database is at (${found.signatureHash}), or ask the extension's maintainers for one.`;
   const list = cliCommand(found.invocation, 'migration list', ['--space', found.spaceId]);
   return {
@@ -197,7 +197,9 @@ function extensionAdvice(found: SignatureOutsideGraph): Advice {
  * starts or ends at. It explains the cause from the ledger and gives the ways back onto the graph,
  * none of which resets the database.
  */
-export function errorSignatureMismatch(found: SignatureOutsideGraph): ActionableCliError {
+export function errorSignatureOutsideGraph(
+  found: ContractSignatureOutsideGraph,
+): ActionableCliError {
   const { spaceId, signatureHash, targetHash, invocation, owner } = found;
   const history =
     found.ledger === undefined ? undefined : ledgerAfterGraph(found.ledger, found.graph);

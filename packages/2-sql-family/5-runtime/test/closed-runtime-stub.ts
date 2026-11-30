@@ -1,6 +1,6 @@
 import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type {
-  SignatureReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -201,7 +201,7 @@ export function setup(
 }
 
 export function setupWithSignatureReader(
-  readSignature: (queryable: SqlQueryable) => Promise<SignatureReadResult>,
+  readSignature: (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>,
 ): ClosedRuntimeFixture {
   const stub = createStubDriver();
   const base = createStubAdapter();

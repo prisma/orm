@@ -324,7 +324,7 @@ Used both for runner telemetry and for understanding which transitions a workflo
 - **MigrationPlanned** — a new migration package was scaffolded from a contract diff.
 - **MigrationEmitted** — `migration.ts` was run; `ops.json` + `migration.json` were (re)written.
 - **MigrationExecuted** — runner executed a migration's ops; contract signature advanced.
-- **SignatureAdvanced** — signature write succeeded for a contract space.
+- **ContractSignatureAdvanced** — signature write succeeded for a contract space.
 - **InvariantSatisfied** — a data transform's postcondition passed and its `invariantId` was unioned into the signature's invariants set.
 - **RefMoved** — the contract a ref points at changed on disk.
 - **DriftDetected** — verifier or runtime found a mismatch.

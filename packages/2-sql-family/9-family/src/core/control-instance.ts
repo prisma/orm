@@ -13,6 +13,8 @@ import type {
   TargetDescriptor,
 } from '@internal/framework-components/components';
 import type {
+  ContractSignatureDestination,
+  ContractSignatureHashes,
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
@@ -27,8 +29,6 @@ import type {
   PslContractInferCapable,
   SchemaDiffIssue,
   SchemaViewCapable,
-  SignatureDestination,
-  SignatureHashes,
   SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
@@ -39,8 +39,8 @@ import {
   compareDatabasePolicies,
   type DatabasePolicies,
   SchemaTreeNode,
-  sameSignatureHashes,
-  VERIFY_CODE_HASH_MISMATCH,
+  sameContractSignatureHashes,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
@@ -302,7 +302,7 @@ export interface SqlControlFamilyInstance
   initSignature(options: {
     readonly driver: SqlControlDriverInstance<string>;
     readonly space: string;
-    readonly destination: SignatureDestination;
+    readonly destination: ContractSignatureDestination;
   }): Promise<void>;
 
   /**
@@ -313,7 +313,7 @@ export interface SqlControlFamilyInstance
     readonly driver: SqlControlDriverInstance<string>;
     readonly space: string;
     readonly expectedFrom: string;
-    readonly destination: SignatureDestination;
+    readonly destination: ContractSignatureDestination;
   }): Promise<boolean>;
 
   /**
@@ -687,7 +687,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         : contractOrJson,
     );
 
-  const contractHashesOf = (contract: SpaceToSign['contract']): SignatureHashes => {
+  const contractHashesOf = (contract: SpaceToSign['contract']): ContractSignatureHashes => {
     const storageHash = contract.storage.storageHash;
     const profileHash =
       'profileHash' in contract && typeof contract.profileHash === 'string'
@@ -704,14 +704,14 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
 
-    const readHashes = async (): Promise<SignatureHashes | null> => {
+    const readHashes = async (): Promise<ContractSignatureHashes | null> => {
       const signature = await controlAdapter.readSignature(driver, space);
       return signature === null
         ? null
         : { storageHash: signature.storageHash, profileHash: signature.profileHash };
     };
     const existing = await readHashes();
-    if (!sameSignatureHashes(existing, expected)) {
+    if (!sameContractSignatureHashes(existing, expected)) {
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
@@ -897,8 +897,8 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         const totalTime = Date.now() - startTime;
         return createVerifyResult({
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed with a different contract',
           contractStorageHash,
           signature,
           expectedTargetId,
@@ -915,8 +915,8 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         const totalTime = Date.now() - startTime;
         return createVerifyResult({
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed for other capabilities',
           contractStorageHash,
           contractProfileHash,
           signature,
@@ -1039,7 +1039,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
     async initSignature(options: {
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
-      readonly destination: SignatureDestination;
+      readonly destination: ContractSignatureDestination;
     }): Promise<void> {
       return getControlAdapter().initSignature(options.driver, options.space, options.destination);
     },
@@ -1047,7 +1047,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
       readonly driver: SqlControlDriverInstance<string>;
       readonly space: string;
       readonly expectedFrom: string;
-      readonly destination: SignatureDestination;
+      readonly destination: ContractSignatureDestination;
     }): Promise<boolean> {
       return getControlAdapter().updateSignature(
         options.driver,

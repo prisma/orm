@@ -409,7 +409,7 @@ export default defineConfig({
 
 Success:
 ```text
-✔ Contract signature and schema match contract
+✔ The database's contract signature and schema match the contract
   verification: signature + schema
   storageHash: abc123...
   profileHash: def456...
@@ -417,7 +417,7 @@ Success:
 
 Signature-only success:
 ```text
-✔ Contract signature matches contract
+✔ The database's contract signature matches the contract
   verification: signature only (--signature-only)
   storageHash: abc123...
   profileHash: def456...
@@ -440,7 +440,7 @@ Schema drift failure:
 ```json
 {
   "ok": true,
-  "summary": "Contract signature and schema match contract",
+  "summary": "The database's contract signature and schema match the contract",
   "mode": "full",
   "contract": {
     "storageHash": "abc123...",
@@ -479,7 +479,7 @@ Schema drift failure:
 
 - `PN-CLI-4010`: Missing driver in config — provide a driver descriptor
 - `PN-RUN-3001`: Signature missing - Contract signature not found in database
-- `PN-RUN-3002`: Hash mismatch - Contract hash does not match contract signature
+- `PN-RUN-3002`: The database is signed with a different contract
 - `PN-RUN-3003`: Target mismatch - Contract target does not match config target
 - Exit code 1 with schema verification payload: Schema does not match the contract (default mode or `--schema-only`)
 
@@ -1244,7 +1244,7 @@ prisma migration show [target] [--config <path>] [--json] [-v] [-q] [--color/--n
 
 ### `prisma migration status`
 
-Shows which migrations are pending between the database's contract signature and the target contract. It reads the database's contract signature by default and needs a connection. `--from` names the origin instead and runs offline, unless `--from` or `--to` is `@db`, which reads the database.
+Shows which migrations are pending between the contract the database is signed with and the target contract. It reads the database's contract signature by default and needs a connection. `--from` names the origin instead and runs offline, unless `--from` or `--to` is `@db`, which reads the database.
 
 ```bash
 prisma migration status [--db <url>] [--to <contract>] [--from <contract>] [--space <id>] [--legend] [--ascii] [--config <path>] [--json] [-v] [-q] [--color/--no-color]

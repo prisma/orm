@@ -5,8 +5,8 @@ import type {
   RuntimeMode,
 } from '@internal/framework-components/runtime';
 import {
+  type ContractSignatureReadResult,
   RawQueryAst,
-  type SignatureReadResult,
   type SqlDriver,
   type SqlTransaction,
 } from '@internal/sql-relational-core/ast';
@@ -165,7 +165,7 @@ export interface SetupOptions {
   readonly failures?: DriverFailures;
   readonly activityFinalized?: SqlMiddleware['activityFinalized'];
   readonly beforeHookFailure?: Error;
-  readonly readSignature?: () => Promise<SignatureReadResult>;
+  readonly readSignature?: () => Promise<ContractSignatureReadResult>;
   readonly log?: Log;
   readonly mode?: RuntimeMode;
   /** Middleware registered after the recorder. */

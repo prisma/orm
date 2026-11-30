@@ -4,7 +4,7 @@ import type { Contract } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   createControlStack,
-  sameSignatureHashes,
+  sameContractSignatureHashes,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
@@ -260,7 +260,7 @@ function signSummary(spaces: readonly DbSignSpaceOutcome[]): string {
     ...(refused.length === 0
       ? []
       : [
-          `${refused.length === 1 ? 'space' : 'spaces'} ${quotedList(refused)} ${refused.length === 1 ? 'requires invariants its signature does' : 'require invariants their signatures do'} not record`,
+          `${refused.length === 1 ? 'space' : 'spaces'} ${quotedList(refused)} ${refused.length === 1 ? 'requires invariants its contract signature does' : 'require invariants their contract signatures do'} not record`,
         ]),
     ...(lacking.length === 0
       ? []
@@ -307,7 +307,7 @@ function signatureConflictDiagnostic(
   rerun: string,
 ): Diagnostic {
   const { expected, found } = outcome;
-  const changedBack = expected !== null && sameSignatureHashes(found, expected);
+  const changedBack = expected !== null && sameContractSignatureHashes(found, expected);
   return {
     code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
     severity: 'error',
@@ -528,8 +528,8 @@ export function createDbSignCommand(
       description:
         'Verifies that your database schema satisfies the emitted contract and the\n' +
         'contract of every extension that ships one, and writes or updates the\n' +
-        'signature of each that does. A signature records that this database\n' +
-        'instance is aligned with a specific contract version.\n' +
+        'contract signature of each that does. A contract signature records that\n' +
+        'this database instance is aligned with a specific contract version.\n' +
         'Idempotent. After signing, the db ref of each signed space is advanced to\n' +
         'its contract; pass --no-advance-ref to sign without touching any ref,\n' +
         'which is what a CI or deployment pipeline usually wants.\n' +
@@ -538,8 +538,8 @@ export function createDbSignCommand(
         'signed the database but could not write every ref,\n' +
         '4 = schema verification failed for a space,\n' +
         'or its signature changed while db sign ran; its signature was not written.\n' +
-        'Also 4 when a space requires invariants its contract signature does not record;\n' +
-        'its signature is not written, and db migrate provides them.\n' +
+        'Also 4 when a space requires invariants its contract signature does not\n' +
+        'record; its signature is not written, and db migrate provides them.\n' +
         '--force signs a database whose change policy permits only migrations.\n' +
         'It overrides only that refusal: the schema is still verified against\n' +
         "every contract, and the database's recorded policies stay as they are.",

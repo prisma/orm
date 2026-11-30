@@ -63,7 +63,7 @@ export interface VerifierInput {
  * case for greenfield spaces (no signature row written yet — `db init`
  * not run).
  */
-export type SignatureCheckResult =
+export type ContractSignatureCheckResult =
   | { readonly kind: 'ok' }
   | { readonly kind: 'absent' }
   | {
@@ -74,8 +74,8 @@ export type SignatureCheckResult =
   | { readonly kind: 'missingInvariants'; readonly missing: readonly string[] }
   | { readonly kind: '%future added value' };
 
-export interface SignatureCheckSection {
-  readonly perSpace: ReadonlyMap<string, SignatureCheckResult>;
+export interface ContractSignatureCheckSection {
+  readonly perSpace: ReadonlyMap<string, ContractSignatureCheckResult>;
   readonly orphanSignatures: readonly {
     readonly spaceId: string;
     readonly row: ContractSignatureRecordLike;
@@ -101,7 +101,7 @@ export interface SchemaCheckSection {
 }
 
 export interface VerifierSuccess {
-  readonly signatureCheck: SignatureCheckSection;
+  readonly signatureCheck: ContractSignatureCheckSection;
   readonly schemaCheck: SchemaCheckSection;
 }
 
@@ -161,7 +161,7 @@ function runVerifyMigration(input: VerifierInput): VerifierOutput {
   const aggregateSpaceIds = new Set(allSpaces.map((m) => m.spaceId));
 
   // Signature check per contract space.
-  const signaturePerSpace = new Map<string, SignatureCheckResult>();
+  const signaturePerSpace = new Map<string, ContractSignatureCheckResult>();
   for (const space of allSpaces) {
     const signature = signaturesBySpaceId.get(space.spaceId) ?? null;
     if (signature === null) {

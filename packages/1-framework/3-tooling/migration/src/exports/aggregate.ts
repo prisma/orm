@@ -43,9 +43,9 @@ export type {
   ContractSpaceAggregate,
 } from '../aggregate/types';
 export {
+  type ContractSignatureCheckResult,
+  type ContractSignatureCheckSection,
   type SchemaCheckSection,
-  type SignatureCheckResult,
-  type SignatureCheckSection,
   type VerifierError,
   type VerifierInput,
   type VerifierOutput,

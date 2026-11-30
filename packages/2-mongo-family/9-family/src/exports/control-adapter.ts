@@ -1,6 +1,6 @@
 export type {
+  ContractSignatureOperations,
   MongoControlAdapter,
   MongoControlAdapterDescriptor,
   MongoRunnerDependencies,
-  SignatureOperations,
 } from '../core/control-adapter';

@@ -2,13 +2,14 @@ import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/
 import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import { fieldRewriteOf, signatureSwapFailure } from '@internal/family-mongo/control';
 import type {
+  ContractSignatureOperations,
   MongoRunnerDependencies,
-  SignatureOperations,
 } from '@internal/family-mongo/control-adapter';
 import { collationsMatch, verifyMongoSchema } from '@internal/family-mongo/schema-verify';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
   compareDatabasePolicies,
   type DatabasePolicies,
   databasePoliciesMovedFailure,
@@ -34,7 +35,6 @@ import {
   migrationSubjectKey,
   type OperationContext,
   type RowsWithoutValue,
-  type SignatureDestination,
   schemaCheckWhy,
   type VerifyDatabaseSchemaResult,
   withDatabaseUnchanged,
@@ -372,7 +372,7 @@ function storageHashMovedFailure(
   space: string,
   expectedFrom: string,
   found: ContractSignatureRecord | null,
-  destination: SignatureDestination,
+  destination: ContractSignatureDestination,
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
     'MIGRATION.SIGNATURE_CAS_FAILURE',
@@ -392,7 +392,7 @@ function storageHashMovedFailure(
 function signatureChangedFailure(
   space: string,
   expectedFrom: string,
-  destination: SignatureDestination,
+  destination: ContractSignatureDestination,
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
   return migrationRunnerFailure(
     'MIGRATION.SIGNATURE_CAS_FAILURE',
@@ -1368,7 +1368,7 @@ function bypassValidationRefusal(
  * first operation. The application space's signature is later written only while they still hold.
  */
 export async function checkDatabasePolicies(
-  signatureOps: SignatureOperations,
+  signatureOps: ContractSignatureOperations,
   checked: DatabasePolicies,
 ): Promise<Result<void, MongoMigrationRunnerFailure>> {
   const comparison = compareDatabasePolicies(await signatureOps.readDatabaseConfig(), checked);
@@ -1384,7 +1384,7 @@ export async function checkDatabasePolicies(
   }
 }
 
-function policiesCorrupt(signatureOps: SignatureOperations, why: string) {
+function policiesCorrupt(signatureOps: ContractSignatureOperations, why: string) {
   return errorDatabasePoliciesCorrupt({
     why,
     databaseConfigLocation: signatureOps.databaseConfigLocation,
@@ -2208,10 +2208,10 @@ export class MongoMigrationRunner {
    * policies read as those the run checked.
    */
   private async updateSignature(
-    signatureOps: SignatureOperations,
+    signatureOps: ContractSignatureOperations,
     space: string,
     expectedFrom: string,
-    destination: SignatureDestination,
+    destination: ContractSignatureDestination,
     checkedPolicies: DatabasePolicies | undefined,
   ): Promise<MongoMigrationRunnerFailure | undefined> {
     if (await signatureOps.updateSignature(space, expectedFrom, destination, checkedPolicies)) {
@@ -2230,7 +2230,7 @@ export class MongoMigrationRunner {
   }
 
   private async recordLedgerEntries(
-    signatureOps: SignatureOperations,
+    signatureOps: ContractSignatureOperations,
     space: string,
     options: MongoMigrationRunnerExecuteOptions,
   ): Promise<void> {

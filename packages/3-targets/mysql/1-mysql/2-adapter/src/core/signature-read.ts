@@ -1,14 +1,14 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { withSignatureReadErrorHandling } from '@internal/errors/execution';
 import { parseContractSignatureRow } from '@internal/family-sql/verify';
-import type { SignatureReadResult } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
 import { MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { structuredError } from '@internal/utils/structured-error';
 
 /** What reading the signature needs of a connection: one statement at a time, its rows returned whole. */
-export interface SignatureQuery {
+export interface ContractSignatureQuery {
   query<Row = Record<string, unknown>>(
     sql: string,
     params?: readonly unknown[],
@@ -19,7 +19,7 @@ const SIGNATURE_COLUMNS =
   'space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants';
 
 /** Whether the connection's database has the table `name`. */
-export async function tableExists(driver: SignatureQuery, name: string): Promise<boolean> {
+export async function tableExists(driver: ContractSignatureQuery, name: string): Promise<boolean> {
   const { rows } = await driver.query(
     'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
     [name],
@@ -57,7 +57,7 @@ export function decodeMysqlSignatureRow(
 }
 
 export async function readSignatureRows(
-  driver: SignatureQuery,
+  driver: ContractSignatureQuery,
   space: string | undefined,
 ): Promise<readonly Readonly<Record<string, unknown>>[] | undefined> {
   if (!(await tableExists(driver, MARKER_TABLE_NAME))) return undefined;
@@ -71,9 +71,9 @@ export async function readSignatureRows(
 
 /** The signature of `space`, or whether the signature table or the space's row is missing. */
 export async function readSignatureResult(
-  driver: SignatureQuery,
+  driver: ContractSignatureQuery,
   space: string,
-): Promise<SignatureReadResult> {
+): Promise<ContractSignatureReadResult> {
   return withSignatureReadErrorHandling(
     async () => {
       const rows = await readSignatureRows(driver, space);

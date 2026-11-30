@@ -9,8 +9,8 @@ import {
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
+  ContractSignatureReadResult,
   PreparedStatementHandle,
-  SignatureReadResult,
   SqlDriver,
   SqlExecuteRequest,
   SqlQueryable,
@@ -201,7 +201,7 @@ export function createRecordingDriver(
   return driver;
 }
 
-type ReadSignature = (queryable: SqlQueryable) => Promise<SignatureReadResult>;
+type ReadSignature = (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>;
 
 function createStubAdapter(readSignature: ReadSignature = async () => ({ kind: 'absent' })) {
   const codec: Codec<string> = {

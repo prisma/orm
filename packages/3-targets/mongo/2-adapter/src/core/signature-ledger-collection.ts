@@ -6,7 +6,7 @@
  * accessor is typed without threading a contract, codecs, or paths at the call
  * sites.
  */
-export type SignatureLedgerDocShape = {
+export type ContractSignatureLedgerDocShape = {
   readonly _id: { readonly codecId: 'mongo/string@1'; readonly nullable: false };
   // Signature fields
   readonly space: { readonly codecId: 'mongo/string@1'; readonly nullable: false };

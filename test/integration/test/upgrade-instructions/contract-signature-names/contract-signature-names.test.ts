@@ -1,18 +1,26 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
 import { afterAll, describe, expect, it } from 'vitest';
 import { guideChange, patternsOf } from '../guide-detections';
+import {
+  importedNamesPattern,
+  jsonReadersSearch,
+  leftoverNamesSearch,
+  membersPattern,
+} from './guide-searches';
 
 const SCRIPT_PATHS = {
   app: 'upgrade-instructions/pending/contract-signature-names/app/scripts/contract-signature-names/contract-signature-names.ts',
@@ -70,7 +78,11 @@ function copyOfBefore(): string {
 }
 
 function run(audience: Audience, root: string): string {
-  const result = spawnSync(process.execPath, [join(repoRoot, SCRIPT_PATHS[audience]), root], {
+  return runScript(SCRIPT_PATHS[audience], root);
+}
+
+function runScript(script: string, root: string): string {
+  const result = spawnSync(process.execPath, [join(repoRoot, script), root], {
     encoding: 'utf8',
   });
   expect(result.stderr).toBe('');
@@ -104,14 +116,66 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
     const root = copyOfBefore();
     run(audience, root);
 
-    expect(readFileSync(join(root, 'src/map.ts'), 'utf8')).toBe(
-      readFileSync(join(before, 'src/map.ts'), 'utf8'),
-    );
+    for (const path of ['src/map.ts', 'src/pins.ts'])
+      expect(readFileSync(join(root, path), 'utf8'), path).toBe(
+        readFileSync(join(before, path), 'utf8'),
+      );
     expect(readFileSync(join(root, 'docs/map.md'), 'utf8')).toBe(
       readFileSync(join(before, 'docs/map.md'), 'utf8'),
     );
     expect(readFileSync(join(root, 'src/handle-error.ts'), 'utf8')).toContain(
       "'CONTRACT.MARKER_REQUIRED'",
+    );
+  });
+});
+
+it('leaves every name a file imports from another file of the project exported by that file', () => {
+  const sources = Object.entries(tree(after)).filter(([path]) => /\.ts$/.test(path));
+  const files = new Map(sources);
+  const imports = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'\.\/([\w-]+)'/g;
+  let checked = 0;
+  for (const [path, source] of sources)
+    for (const match of source.matchAll(imports)) {
+      const target = files.get(join(dirname(path), `${match[2]}.ts`));
+      if (target === undefined) continue;
+      for (const name of (match[1] ?? '')
+        .split(',')
+        .map((entry) => entry.replace(/^\s*type\s+/, '').trim())) {
+        expect(target, `${path} imports ${name}`).toMatch(
+          new RegExp(`export (?:async )?(?:function|const|let|class|interface|type) ${name}\\b`),
+        );
+        checked++;
+      }
+    }
+  expect(checked).toBeGreaterThan(0);
+});
+
+describe('beside platform-paths-an-extension-uses', () => {
+  const PLATFORM_PATHS =
+    'upgrade-instructions/pending/platform-paths-an-extension-uses/extension/scripts/platform-paths-an-extension-uses/platform-paths-an-extension-uses.ts';
+
+  function project(): string {
+    const root = mkdtempSync(join(tmpdir(), 'contract-signature-order-'));
+    workDirs.push(root);
+    mkdirSync(join(root, 'src'));
+    writeFileSync(
+      join(root, 'src/row.ts'),
+      "import { type ContractMarkerRow, parseContractMarkerRow } from '@prisma/orm-family-sql/family';\n\nexport const read = (row: unknown): ContractMarkerRow => parseContractMarkerRow(row);\n",
+    );
+    return root;
+  }
+
+  it('gives the same result whichever runs first', () => {
+    const signatureFirst = project();
+    runScript(SCRIPT_PATHS.extension, signatureFirst);
+    runScript(PLATFORM_PATHS, signatureFirst);
+    const pathsFirst = project();
+    runScript(PLATFORM_PATHS, pathsFirst);
+    runScript(SCRIPT_PATHS.extension, pathsFirst);
+
+    expect(tree(signatureFirst)).toEqual(tree(pathsFirst));
+    expect(tree(pathsFirst)['src/row.ts']).toBe(
+      "import { type ContractSignatureRow, parseContractSignatureRow } from '@prisma/orm-family-sql/family/verify';\n\nexport const read = (row: unknown): ContractSignatureRow => parseContractSignatureRow(row);\n",
     );
   });
 });
@@ -137,17 +201,61 @@ describe('the renamed names', () => {
           readFileSync(join(publicDir, name, 'api.txt'), 'utf8').match(/[A-Za-z_$][\w$]*/g) ?? [],
       ),
     );
-    const expected = Object.fromEntries(
-      [
-        ...Object.entries(table.identifiers).filter(([, now]) => published.has(now)),
-        ['SpaceSignature', 'SpaceSignOutcome'],
-      ].sort(([a], [b]) => (a === b ? 0 : (a ?? '') < (b ?? '') ? -1 : 1)),
-    );
-    const { NAMES } = await import(join(repoRoot, SCRIPT_PATHS.app));
+    const { EXPORTS, MEMBERS, VALUES } = await import(join(repoRoot, SCRIPT_PATHS.app));
+    const expected = Object.fromEntries([
+      ...Object.entries(table.identifiers).filter(
+        ([old, now]) => published.has(now) && !Object.hasOwn(VALUES, old),
+      ),
+      ['SpaceSignature', 'SpaceSignOutcome'],
+    ]);
     const sorted = (record: Record<string, string>) =>
       Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
-    expect(sorted(NAMES)).toEqual(sorted(expected));
+    expect(sorted({ ...EXPORTS, ...MEMBERS })).toEqual(sorted(expected));
+    expect(Object.keys(EXPORTS).filter((name) => Object.hasOwn(MEMBERS, name))).toEqual([]);
+  });
+
+  it('are exports where a package declares them, and members where an interface or options object holds them', async () => {
+    const publicDir = join(repoRoot, 'packages/9-public/@prisma');
+    const lines = readdirSync(publicDir).flatMap((name) =>
+      readFileSync(join(publicDir, name, 'api.txt'), 'utf8').split('\n'),
+    );
+    const declared = new Set(
+      lines.flatMap(
+        (line) =>
+          /^[^ ]+: (?:function|interface|type|const|class|enum) ([\w$]+)/.exec(line)?.slice(1) ??
+          [],
+      ),
+    );
+    const { EXPORTS, MEMBERS } = await import(join(repoRoot, SCRIPT_PATHS.app));
+    const exported = Object.entries(EXPORTS as Record<string, string>).filter(
+      ([old]) => old !== 'SpaceSignature',
+    );
+
+    expect(exported.filter(([, now]) => !declared.has(now))).toEqual([]);
+    expect(
+      Object.values(MEMBERS as Record<string, string>).filter(
+        (now) =>
+          declared.has(now) ||
+          !lines.some((line) => new RegExp(`(?:property|method|readonly) ${now}\\b`).test(line)),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('the guides’ searches', () => {
+  it.each(AUDIENCES)('in the %s guide are built from the script’s names', (audience) => {
+    const guide = readFileSync(join(repoRoot, GUIDE_PATHS[audience]), 'utf8');
+    const matches = guideChange(GUIDE_PATHS[audience], 'contract-signature-published-names')
+      .detection?.matches;
+
+    expect(matches).toEqual([
+      importedNamesPattern(),
+      membersPattern(),
+      '@prisma/orm-target-mysql/target/marker-lock',
+    ]);
+    expect(guide).toContain(leftoverNamesSearch());
+    expect(guide).toContain(jsonReadersSearch());
   });
 });
 

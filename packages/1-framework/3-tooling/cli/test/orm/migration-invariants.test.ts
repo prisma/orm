@@ -25,14 +25,14 @@ afterEach(removeOfflineProjects);
 const TO_HASH = `${'a'.repeat(64)}`;
 const REF_HASH = `${'b'.repeat(64)}`;
 
-interface SignatureScript {
+interface ContractSignatureScript {
   readonly hash?: string;
   readonly invariants?: readonly string[];
 }
 
 function driverConfig(
   project: OfflineProject,
-  signature: SignatureScript = {},
+  signature: ContractSignatureScript = {},
 ): Record<string, unknown> {
   const signatures =
     signature.hash === undefined

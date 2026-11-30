@@ -1,8 +1,8 @@
 export {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
-  errorHashMismatch,
   errorRuntime,
+  errorSignatureMismatch,
   errorSignatureMissing,
   errorSignatureReadFailed,
   errorSignatureRowCorrupt,

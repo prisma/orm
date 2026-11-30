@@ -21,6 +21,9 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const table = JSON.parse(readFileSync(join(here, 'rename-marker-to-signature.json'), 'utf8'));
 const dryRun = process.argv.includes('--dry-run');
+// The first pass's names that a later review renamed again are renamed with the same rule, so a
+// re-run after a merge of main takes either form to the final name.
+const renames = { ...table.identifiers, ...table.renamedAgain };
 
 const included = [
   'packages/',
@@ -105,16 +108,13 @@ function buildRules() {
       new RegExp(`(?<![\\w.])(?<!Renamed from \`)${escapeRegExp(from)}(?![\\w])`, 'g'),
       to,
     ]);
-  const ids = Object.keys(table.identifiers);
+  const ids = Object.keys(renames);
   if (ids.length > 0) {
     const alternation = ids
       .sort((a, b) => b.length - a.length)
       .map(escapeRegExp)
       .join('|');
-    rules.push([
-      new RegExp(`(?<![\\w$])(?:${alternation})(?![\\w$])`, 'g'),
-      (m) => table.identifiers[m],
-    ]);
+    rules.push([new RegExp(`(?<![\\w$])(?:${alternation})(?![\\w$])`, 'g'), (m) => renames[m]]);
   }
   for (const [from, to] of Object.entries(table.strings))
     rules.push([new RegExp(`(?<![A-Za-z0-9_$])${escapeRegExp(from)}(?![A-Za-z0-9_$-])`, 'g'), to]);
@@ -164,8 +164,8 @@ function main() {
   const changed = [];
   const skipped = new Map();
   const collisions = [];
-  const newNames = new Set(Object.values(table.identifiers));
-  const oldNames = new Set(Object.keys(table.identifiers));
+  const newNames = new Set(Object.values(renames));
+  const oldNames = new Set(Object.keys(renames));
   const anyRule = new RegExp(rules.map(([r]) => r.source).join('|'));
 
   for (const file of trackedFiles()) {
@@ -199,7 +199,7 @@ function main() {
     const tokens = new Set(source.match(/[\w$]+/g));
     for (const name of tokens)
       if (newNames.has(name) && !oldNames.has(name)) {
-        const old = Object.keys(table.identifiers).find((k) => table.identifiers[k] === name);
+        const old = Object.keys(renames).find((k) => renames[k] === name);
         if (old !== undefined && tokens.has(old))
           collisions.push(`${file}: ${old} -> ${name} already present`);
       }

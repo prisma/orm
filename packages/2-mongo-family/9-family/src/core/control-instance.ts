@@ -5,6 +5,7 @@ import type {
 } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSignatureHashes,
   ControlDriverInstance,
   ControlFamilyInstance,
   ControlStack,
@@ -15,7 +16,6 @@ import type {
   OperationPreview,
   OperationPreviewCapable,
   SchemaViewCapable,
-  SignatureHashes,
   SpaceDatabasePoliciesConflict,
   SpaceSignOutcome,
   SpaceToSign,
@@ -26,8 +26,8 @@ import {
   APP_SPACE_ID,
   compareDatabasePolicies,
   type DatabasePolicies,
-  sameSignatureHashes,
-  VERIFY_CODE_HASH_MISMATCH,
+  sameContractSignatureHashes,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
@@ -219,7 +219,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     return driver;
   }
 
-  function contractHashesOf(contract: SpaceToSign['contract']): SignatureHashes {
+  function contractHashesOf(contract: SpaceToSign['contract']): ContractSignatureHashes {
     return { storageHash: contract.storage.storageHash, profileHash: contract.profileHash };
   }
 
@@ -246,11 +246,11 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     const controlAdapter = getControlAdapter();
 
     const signature = await controlAdapter.readSignature(driver, space);
-    const existing: SignatureHashes | null =
+    const existing: ContractSignatureHashes | null =
       signature === null
         ? null
         : { storageHash: signature.storageHash, profileHash: signature.profileHash };
-    if (!sameSignatureHashes(existing, expected)) {
+    if (!sameContractSignatureHashes(existing, expected)) {
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
@@ -369,8 +369,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed with a different contract',
           signature,
           totalTime: Date.now() - startTime,
         });
@@ -380,8 +380,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed for other capabilities',
           signature,
           totalTime: Date.now() - startTime,
         });

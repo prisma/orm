@@ -1,4 +1,4 @@
-# ADR 333 — The runtime's signature check only warns
+# ADR 333 — The runtime's contract signature check only warns
 
 **Status:** Accepted
 **Date:** 2026-11-24
@@ -19,7 +19,7 @@ The runtime reads the signature once, before its first use of the database. The 
 ```ts
 log.warn({
   code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-  scope: 'signature-verification',
+  scope: 'contract-signature-verification',
   expected: { storageHash: '6b46…', profileHash: '9d1f…' },
   actual: null,
   message: 'Contract signature in database could not be decoded',

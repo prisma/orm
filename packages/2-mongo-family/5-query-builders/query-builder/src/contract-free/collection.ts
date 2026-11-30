@@ -131,7 +131,7 @@ export class FilteredBuilder<Shape extends DocShape> {
  * `new MongoMatchStage(...)`, `MongoAndExpr.of([...])`, or `new AggregateCommand(...)`.
  *
  * ```ts
- * const signatureLedger = collection<SignatureLedgerDocShape>('_prisma_migrations');
+ * const signatureLedger = collection<ContractSignatureLedgerDocShape>('_prisma_migrations');
  *
  * // aggregate
  * signatureLedger.aggregate().match(f => f._id.eq(space)).limit(1).build();

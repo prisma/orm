@@ -89,13 +89,13 @@ export type {
   OperationPreviewStatement,
 } from '../control/control-operation-preview';
 export type {
+  ContractSignatureHashes,
   EmitContractResult,
   IntrospectSchemaResult,
   OperationContext,
-  SignatureHashes,
   SpaceDatabasePoliciesConflict,
-  SpaceSignatureConflict,
   SpaceSignatureHashConflict,
+  SpaceSignConflict,
   SpaceSigned,
   SpaceSignOutcome,
   SpaceToSign,
@@ -103,9 +103,9 @@ export type {
   VerifyDatabaseSchemaResult,
 } from '../control/control-operation-results';
 export {
-  sameSignatureHashes,
-  VERIFY_CODE_HASH_MISMATCH,
+  sameContractSignatureHashes,
   VERIFY_CODE_SCHEMA_FAILURE,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '../control/control-operation-results';
@@ -251,7 +251,10 @@ export type {
   SchemaVerifyOptions,
   SchemaVerifyResult,
 } from '../control/schema-verifier';
-export type { SignatureDestination, SignatureInsert } from '../control/signature-destination';
+export type {
+  ContractSignatureDestination,
+  ContractSignatureInsert,
+} from '../control/signature-destination';
 export type {
   VerificationStatus,
   VerifierIssueCategory,

@@ -29,9 +29,9 @@ import type {
   Adapter,
   AnyQueryAst,
   ContractCodecRegistry,
+  ContractSignatureReadResult,
   LoweredStatement,
   PreparedExecuteRequest,
-  SignatureReadResult,
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
@@ -1615,7 +1615,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const expectedProfileHash = this.contract.profileHash ?? null;
     const expected = { storageHash: expectedStorageHash, profileHash: expectedProfileHash };
 
-    let readResult: SignatureReadResult;
+    let readResult: ContractSignatureReadResult;
     try {
       readResult = await this.familyAdapter.signatureReader.readSignature(this.driver);
     } catch (error) {
@@ -1626,7 +1626,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       const corrupt = isStructuredError(error) && error.code === 'CONTRACT.SIGNATURE_ROW_CORRUPT';
       this.sqlCtx.log.warn({
         code: corrupt ? 'CONTRACT.SIGNATURE_ROW_CORRUPT' : 'CONTRACT.SIGNATURE_READ_FAILED',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected,
         actual: null,
         message: corrupt
@@ -1640,7 +1640,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (readResult.kind === 'earlier-release') {
       this.sqlCtx.log.warn({
         code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected,
         actual: null,
         message:
@@ -1652,7 +1652,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (readResult.kind !== 'present') {
       this.sqlCtx.log.warn({
         code: 'CONTRACT.SIGNATURE_MISSING',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected,
         actual: null,
         message: 'Contract signature not found in database',
@@ -1668,10 +1668,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (!storageHashMatch || !profileHashMatch) {
       this.sqlCtx.log.warn({
         code: 'CONTRACT.SIGNATURE_MISMATCH',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected,
         actual: { storageHash: signature.storageHash, profileHash: signature.profileHash ?? null },
-        message: "The database is signed with a different contract than the runtime's",
+        message:
+          'The database is signed with a different contract than the one this client was built with',
       });
     }
   }

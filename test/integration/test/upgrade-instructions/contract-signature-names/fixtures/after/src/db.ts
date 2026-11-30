@@ -7,3 +7,6 @@ const check: VerifyContractSignatureOption = false;
 
 export const db = postgres({ contract, url: process.env['DATABASE_URL'], verifyContractSignature: check });
 export const admin = supabase({ contract, url: process.env['SUPABASE_URL'], jwtSecret: 'secret', verifyContractSignature: false });
+
+export const isSignatureWarning = (event: { scope: string }): boolean =>
+  event.scope === 'contract-signature-verification';

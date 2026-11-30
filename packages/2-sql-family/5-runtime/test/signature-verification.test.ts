@@ -1,4 +1,4 @@
-import type { SignatureReadResult } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
 import { buildRuntime, createPlan, signatureRecord } from './signature-verification-fixture';
 
@@ -25,7 +25,7 @@ describe('verifyContractSignature', () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_MISSING',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected: {
           storageHash: 'test',
           profileHash: 'test-profile',
@@ -45,7 +45,7 @@ describe('verifyContractSignature', () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_MISSING',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         actual: null,
       }),
     );
@@ -60,7 +60,7 @@ describe('verifyContractSignature', () => {
     expect(log.warn).toHaveBeenCalledOnce();
     expect(log.warn).toHaveBeenCalledWith({
       code: 'CONTRACT.PRISMA_SPACE_BEHIND',
-      scope: 'signature-verification',
+      scope: 'contract-signature-verification',
       expected: { storageHash: 'test', profileHash: 'test-profile' },
       actual: null,
       message:
@@ -96,7 +96,7 @@ describe('verifyContractSignature', () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_MISMATCH',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected: {
           storageHash: 'test',
           profileHash: 'test-profile',
@@ -122,7 +122,7 @@ describe('verifyContractSignature', () => {
     expect(log.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_MISMATCH',
-        scope: 'signature-verification',
+        scope: 'contract-signature-verification',
         expected: expect.objectContaining({ profileHash: 'test-profile' }),
         actual: expect.objectContaining({ profileHash: 'other-profile' }),
       }),
@@ -169,8 +169,8 @@ describe('verifyContractSignature', () => {
     // Hold the signature read open until we have N concurrent query() calls
     // sitting at the verifyContractSignature gate. Without single-flight, each one would
     // call readSignature() and emit a log line independently.
-    let releaseSignature: (result: SignatureReadResult) => void = () => {};
-    const signaturePromise = new Promise<SignatureReadResult>((resolve) => {
+    let releaseSignature: (result: ContractSignatureReadResult) => void = () => {};
+    const signaturePromise = new Promise<ContractSignatureReadResult>((resolve) => {
       releaseSignature = resolve;
     });
     const readSignatureSpy = vi.fn().mockImplementation(() => signaturePromise);

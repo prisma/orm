@@ -10,7 +10,7 @@ import type { RuntimeLog } from '@internal/framework-components/runtime';
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
-  SignatureReadResult,
+  ContractSignatureReadResult,
   SqlDriver,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
@@ -74,7 +74,7 @@ export function signatureRecord(
 
 function createStubAdapter(
   codecs: ReadonlyArray<Codec<string>>,
-  signatureResult: SignatureReadResult,
+  signatureResult: ContractSignatureReadResult,
   readSignatureSpy?: ReturnType<typeof vi.fn>,
 ) {
   const readSignatureImpl = async () => signatureResult;
@@ -153,7 +153,7 @@ type SqlTestStackInstance = ExecutionStackInstance<
 >;
 
 interface BuildRuntimeOptions {
-  readonly signatureResult: SignatureReadResult;
+  readonly signatureResult: ContractSignatureReadResult;
   readonly verifyContractSignature?: 'onFirstUse' | false;
   readonly log?: RuntimeLog;
   readonly driver?: SqlDriver;

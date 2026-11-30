@@ -3,7 +3,7 @@ import type { DatabasePolicies, DatabasePoliciesComparison } from './database-po
 import type { SchemaDiffIssue } from './schema-diff';
 
 export const VERIFY_CODE_SIGNATURE_MISSING = 'CONTRACT.SIGNATURE_MISSING';
-export const VERIFY_CODE_HASH_MISMATCH = 'CONTRACT.SIGNATURE_MISMATCH';
+export const VERIFY_CODE_SIGNATURE_MISMATCH = 'CONTRACT.SIGNATURE_MISMATCH';
 export const VERIFY_CODE_TARGET_MISMATCH = 'CONTRACT.TARGET_MISMATCH';
 export const VERIFY_CODE_SCHEMA_FAILURE = 'CONTRACT.SCHEMA_VERIFICATION_FAILED';
 
@@ -106,13 +106,16 @@ export interface IntrospectSchemaResult<TSchemaIR> {
 }
 
 /** The two hashes a contract signature holds. */
-export interface SignatureHashes {
+export interface ContractSignatureHashes {
   readonly storageHash: string;
   readonly profileHash: string;
 }
 
 /** Whether two signatures hold the same hashes, `null` standing for no signature. */
-export function sameSignatureHashes(a: SignatureHashes | null, b: SignatureHashes | null): boolean {
+export function sameContractSignatureHashes(
+  a: ContractSignatureHashes | null,
+  b: ContractSignatureHashes | null,
+): boolean {
   if (a === null || b === null) return a === b;
   return a.storageHash === b.storageHash && a.profileHash === b.profileHash;
 }
@@ -124,7 +127,7 @@ export interface SpaceToSign {
   /**
    * The space's signature as the caller read it before verifying the space, or `null` when it had none. The signature is written only while it still holds these hashes.
    */
-  readonly expected: SignatureHashes | null;
+  readonly expected: ContractSignatureHashes | null;
 }
 
 /**
@@ -134,13 +137,13 @@ export type SpaceSigned =
   | {
       readonly status: 'created' | 'unchanged';
       readonly space: string;
-      readonly contract: SignatureHashes;
+      readonly contract: ContractSignatureHashes;
     }
   | {
       readonly status: 'updated';
       readonly space: string;
-      readonly contract: SignatureHashes;
-      readonly previous: SignatureHashes;
+      readonly contract: ContractSignatureHashes;
+      readonly previous: ContractSignatureHashes;
     };
 
 /**
@@ -150,9 +153,9 @@ export interface SpaceSignatureHashConflict {
   readonly status: 'conflict';
   readonly reason: 'storageHash';
   readonly space: string;
-  readonly contract: SignatureHashes;
-  readonly expected: SignatureHashes | null;
-  readonly found: SignatureHashes | null;
+  readonly contract: ContractSignatureHashes;
+  readonly expected: ContractSignatureHashes | null;
+  readonly found: ContractSignatureHashes | null;
 }
 
 /**
@@ -166,7 +169,7 @@ export interface SpaceDatabasePoliciesConflict {
   readonly comparison: Exclude<DatabasePoliciesComparison, { readonly kind: 'held' }>;
 }
 
-export type SpaceSignatureConflict = SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict;
+export type SpaceSignConflict = SpaceSignatureHashConflict | SpaceDatabasePoliciesConflict;
 
 /** What signing did to one contract space's signature. */
-export type SpaceSignOutcome = SpaceSigned | SpaceSignatureConflict;
+export type SpaceSignOutcome = SpaceSigned | SpaceSignConflict;

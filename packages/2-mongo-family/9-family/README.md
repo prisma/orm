@@ -24,7 +24,7 @@ This package is the Mongo family integration point for both control-plane assemb
 ## Entrypoints
 
 - `./control`: control-plane entrypoint exporting `mongoFamilyDescriptor`, `createMongoFamilyInstance`, `MongoControlFamilyInstance`, and family-shared helpers (`contractToMongoSchemaIR`, `formatMongoOperations`, `diffMongoSchemas`)
-- `./control-adapter`: SPI surface — `MongoControlAdapter` and `MongoControlAdapterDescriptor`, implemented by `@internal/adapter-mongo`, plus the runner dependency types `MongoRunnerDependencies` and `SignatureOperations`
+- `./control-adapter`: SPI surface — `MongoControlAdapter` and `MongoControlAdapterDescriptor`, implemented by `@internal/adapter-mongo`, plus the runner dependency types `MongoRunnerDependencies` and `ContractSignatureOperations`
 - `./ir`: Mongo family IR abstract bases (`MongoContractSerializerBase`, `MongoSchemaVerifierBase`) extended by target packages. The concrete `MongoStorage` storage class lives in the foundation package `@internal/mongo-contract`.
 - `./migration`: migration authoring — `Migration` class, factory functions, and strategies (re-exported from `@internal/target-mongo/migration`)
 - `./pack`: pure pack ref for TypeScript authoring flows such as `@internal/mongo-contract-ts/contract-builder`
@@ -138,7 +138,7 @@ Run `node <directory>/migration.ts` from any directory to produce `ops.json` and
 
 - `src/core/control-descriptor.ts`: `MongoFamilyDescriptor` implementation
 - `src/core/control-instance.ts`: `createMongoFamilyInstance()` and `MongoControlFamilyInstance` — resolves the `MongoControlAdapter` from the control stack and dispatches wire-level work through it
-- `src/core/control-adapter.ts`: `MongoControlAdapter` SPI definition and the `MongoRunnerDependencies` and `SignatureOperations` types it returns
+- `src/core/control-adapter.ts`: `MongoControlAdapter` SPI definition and the `MongoRunnerDependencies` and `ContractSignatureOperations` types it returns
 - `src/core/control-target-descriptor.ts`: `MongoControlTargetDescriptor` interface (concrete `mongoTargetDescriptor` lives in `@internal/target-mongo`)
 - `src/core/ir/`: Mongo family IR abstract bases (`MongoContractSerializerBase`, `MongoSchemaVerifierBase`); the concrete `MongoStorage` class lives at `@internal/mongo-contract/ir/mongo-storage.ts`
 - `src/core/operation-preview.ts`: family-shared `formatMongoOperations` / `mongoOperationsToPreview`

@@ -880,8 +880,8 @@ function detectOrphanSignatures(
   orphans.sort((a, b) => a.localeCompare(b));
   const summary =
     orphans.length === 1
-      ? `Orphan contract-space signature detected for "${orphans[0]}"`
-      : `Orphan contract-space signatures detected for ${orphans.length} spaces`;
+      ? `Orphan contract signature detected for space "${orphans[0]}"`
+      : `Orphan contract signatures detected for ${orphans.length} spaces`;
   return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
     why: `The database has \`${signatureLocation}\` rows for spaces (${orphans
       .map((s) => `"${s}"`)

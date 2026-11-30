@@ -600,8 +600,8 @@
 ./adapter/control: class PostgresControlAdapter, readonly required property targetId: "postgres"
 ./adapter/control: class PostgresControlAdapter, required method bootstrapControlTableQueries(): readonly DdlNode[]
 ./adapter/control: class PostgresControlAdapter, required method bootstrapSignQueries(): readonly DdlNode[]
-./adapter/control: class PostgresControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: SignatureDestination): Promise<void>
-./adapter/control: class PostgresControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: SignatureInsert): Promise<void>
+./adapter/control: class PostgresControlAdapter, required method initSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: ContractSignatureDestination): Promise<void>
+./adapter/control: class PostgresControlAdapter, required method insertSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, destination: ContractSignatureInsert): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method introspect(driver: SqlControlDriverInstance<'postgres'>, contract?: unknown, schema?: string): Promise<PostgresDatabaseSchemaNode>
 ./adapter/control: class PostgresControlAdapter, required method lockSignature(driver: SqlControlDriverInstance<'postgres'>): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method lower(ast: AnyQueryAst | PostgresDdlNode, context: LowererContext<unknown>): LoweredStatement
@@ -610,10 +610,10 @@
 ./adapter/control: class PostgresControlAdapter, required method readDatabaseConfig(driver: SqlControlDriverInstance<'postgres'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class PostgresControlAdapter, required method readLedger(driver: SqlControlDriverInstance<'postgres'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class PostgresControlAdapter, required method readSignature(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractSignatureRecord | null>
-./adapter/control: class PostgresControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<SignatureReadResult>
+./adapter/control: class PostgresControlAdapter, required method readSignatureDiscriminated(driver: SqlControlDriverInstance<'postgres'>, space: string): Promise<ContractSignatureReadResult>
 ./adapter/control: class PostgresControlAdapter, required method recordDatabasePolicies(driver: SqlControlDriverInstance<'postgres'>, policies: DatabasePolicies): Promise<void>
 ./adapter/control: class PostgresControlAdapter, required method renderColumnDefault(column: DdlColumn, table: string): Promise<string>
-./adapter/control: class PostgresControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, expectedFrom: string, destination: SignatureDestination): Promise<boolean>
+./adapter/control: class PostgresControlAdapter, required method updateSignature(driver: SqlControlDriverInstance<'postgres'>, space: string, expectedFrom: string, destination: ContractSignatureDestination): Promise<boolean>
 ./adapter/control: class PostgresControlAdapter, required method withTransaction<T>(driver: SqlControlDriverInstance<'postgres'>, fn: () => Promise<T>): Promise<T>
 ./adapter/control: class PostgresControlAdapter, required method writeLedgerEntry(driver: SqlControlDriverInstance<'postgres'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; readonly destinationContractJson?: unknown; }): Promise<void>
 ./adapter/control: export default = const postgresAdapterDescriptor: SqlControlAdapterDescriptor<'postgres'>

@@ -106,7 +106,7 @@ function harness(config: Record<string, unknown>) {
 function verified(overrides: Partial<VerifyDatabaseResult> = {}): VerifyDatabaseResult {
   return {
     ok: true,
-    summary: 'Contract signature matches contract',
+    summary: "The database's contract signature matches the contract",
     contract: { storageHash: HASH_A },
     signature: { storageHash: HASH_A },
     target: { expected: 'postgres', actual: 'postgres' },
@@ -183,7 +183,7 @@ describe('db verify', () => {
       expect(run.presented?.data).toMatchObject({
         ok: true,
         mode: 'full',
-        summary: 'Contract signature and schema match contract',
+        summary: "The database's contract signature and schema match the contract",
         unclaimed: [],
       });
     });
@@ -208,7 +208,7 @@ describe('db verify', () => {
       expect(run.presented?.presentation.human[1]).toEqual({
         kind: 'summary',
         status: 'ok',
-        text: 'Contract signature and schema match contract',
+        text: "The database's contract signature and schema match the contract",
       });
       expect(run.presented?.presentation.stdout).toEqual([]);
       expect(run.stdout).toBe('');
@@ -347,7 +347,7 @@ describe('db verify', () => {
       );
     });
 
-    it('keeps the migrate advice when the storage hash differs', async () => {
+    it('advises db migrate, or db update where the policy permits it, when the storage hash differs', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
         verified({
@@ -360,9 +360,23 @@ describe('db verify', () => {
 
       const run = await harness(ormConfig()).run(['db', 'verify', '--json'], { cwd: dir });
 
-      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
-        { kind: 'user-choice', label: 'Migrate database or re-sign if intentional' },
-      ]);
+      expect(diagnosticsOf(run)[0]).toMatchObject({
+        summary: 'The database is signed with a different contract',
+        nextActions: [
+          {
+            kind: 'run-command',
+            label: 'Apply the migrations that lead to this contract',
+            command: 'prisma-test db migrate',
+          },
+          {
+            kind: 'run-command',
+            label:
+              "Or, where the database's change policy permits reconcile, update it to this contract",
+            command: 'prisma-test db update',
+          },
+        ],
+        meta: { actual: HASH_B },
+      });
     });
 
     it('reports a target mismatch under its own code', async () => {

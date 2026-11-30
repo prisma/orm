@@ -199,13 +199,13 @@
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
-./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: SignatureDestination): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureDestination): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
 ./adapter/control: class MongoControlAdapterImpl, required method readAllSignatures(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter/control: class MongoControlAdapterImpl, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class MongoControlAdapterImpl, required method readLedger(driver: ControlDriverInstance<'mongo', 'mongo'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractSignatureRecord | null>
-./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expectedFrom: string, destination: SignatureDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expectedFrom: string, destination: ContractSignatureDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntry(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)

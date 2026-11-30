@@ -34,7 +34,7 @@ export interface AdapterProfile<TTarget extends string = string> {
   readonly id: string;
   readonly target: TTarget;
   readonly capabilities: Record<string, unknown>;
-  readSignatureStatement(): SignatureStatement;
+  readSignatureStatement(): ContractSignatureStatement;
   parseSignatureRow(row: unknown): ContractSignatureRecord;
 }
 

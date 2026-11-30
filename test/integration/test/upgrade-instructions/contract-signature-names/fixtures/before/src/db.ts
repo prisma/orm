@@ -7,3 +7,6 @@ const check: VerifyMarkerOption = false;
 
 export const db = postgres({ contract, url: process.env['DATABASE_URL'], verifyMarker: check });
 export const admin = supabase({ contract, url: process.env['SUPABASE_URL'], jwtSecret: 'secret', verifyMarker: false });
+
+export const isSignatureWarning = (event: { scope: string }): boolean =>
+  event.scope === 'marker-verification';

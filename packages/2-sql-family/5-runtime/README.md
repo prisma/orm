@@ -23,7 +23,7 @@ Execute SQL query Plans with deterministic verification, guardrails, and feedbac
 - **Mutation Default Generator Composition**: Assemble execution default generators from composed target/adapter/extension contributors
 - **No Implicit Generator Baseline**: Runtime resolves generator ids only from composed contributors (no built-in runtime fallback table)
 - **SQL Context Creation**: Create runtime contexts with SQL contracts, adapters, and codecs
-- **SQL Contract signature Bootstrap**: Provide test-utility helpers for bootstrapping the signature table; signature reads and writes both go through the control adapter SPI
+- **Contract Signature Table Bootstrap**: Provide test-utility helpers for bootstrapping the contract signature table; signature reads and writes both go through the control adapter SPI
 - **Codec Encoding/Decoding**: Encode parameters and decode rows using SQL codec registries
 - **Codec Validation**: Validate that codec registries contain all required codecs
 - **SQL Family Adapter**: `SqlRuntime` builds its own `RuntimeFamilyAdapter` (`sql-family-adapter.ts`, interface in `runtime-spi.ts`); users and extensions do not implement it

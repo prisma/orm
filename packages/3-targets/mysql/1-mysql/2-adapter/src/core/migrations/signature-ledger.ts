@@ -1,9 +1,9 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
   DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
-  type SignatureDestination,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
@@ -64,7 +64,7 @@ export async function readLedgerEntries(
 
 const SIGNATURE_INSERT = `INSERT INTO ${quoteIdentifier(MARKER_TABLE_NAME)} (space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants) VALUES (?, ?, ?, NULL, NULL, CURRENT_TIMESTAMP(3), NULL, ?, ?)`;
 
-function metaOnInsert(destination: SignatureDestination): Record<string, unknown> {
+function metaOnInsert(destination: ContractSignatureDestination): Record<string, unknown> {
   return destination.databasePolicies === undefined
     ? {}
     : { [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(destination.databasePolicies) };
@@ -72,7 +72,7 @@ function metaOnInsert(destination: SignatureDestination): Record<string, unknown
 
 function signatureInsertParams(
   space: string,
-  destination: SignatureDestination,
+  destination: ContractSignatureDestination,
 ): readonly unknown[] {
   return [
     space,
@@ -87,7 +87,7 @@ function signatureInsertParams(
 export async function insertSignatureRow(
   driver: Driver,
   space: string,
-  destination: SignatureDestination,
+  destination: ContractSignatureDestination,
 ): Promise<void> {
   await driver.query(SIGNATURE_INSERT, signatureInsertParams(space, destination));
 }
@@ -96,7 +96,7 @@ export async function insertSignatureRow(
 export async function upsertSignatureRow(
   driver: Driver,
   space: string,
-  destination: SignatureDestination,
+  destination: ContractSignatureDestination,
 ): Promise<void> {
   const columns =
     'core_hash = ?, profile_hash = ?, contract_json = NULL, canonical_version = NULL, updated_at = CURRENT_TIMESTAMP(3), app_tag = NULL, invariants = ?';
@@ -164,7 +164,7 @@ export async function compareAndSwapSignatureRow(
   driver: Driver,
   space: string,
   expectedFrom: string,
-  destination: SignatureDestination,
+  destination: ContractSignatureDestination,
 ): Promise<boolean> {
   const { rows } = await driver.query(
     `SELECT core_hash, meta, invariants FROM ${quoteIdentifier(MARKER_TABLE_NAME)} WHERE space = ? FOR UPDATE`,

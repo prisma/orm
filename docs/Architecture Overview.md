@@ -42,7 +42,7 @@ Behavior comes from adapters, extension packs, and runtime plugins, not global f
 All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
 
 ### Feedback before execution
-Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. The SQL runtime's signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 022, ADR 021, ADR 333, ADR 115, ADR 162)
+Fast, targeted feedback at authoring, planning, and execution time. AST-first lints (SQL domain) and budgets inspect `plan.ast` when present; offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. The SQL runtime's contract signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 022, ADR 021, ADR 333, ADR 115, ADR 162)
 
 ## Architecture at a Glance
 

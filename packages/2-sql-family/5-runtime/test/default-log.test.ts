@@ -1,5 +1,5 @@
 import type { RuntimeLog } from '@internal/framework-components/runtime';
-import type { SignatureReadResult } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { structuredError } from '@internal/utils/structured-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
@@ -34,7 +34,7 @@ function consoleCalls(): Record<ConsoleMethod, unknown[][]> {
 
 const silent: RuntimeLog = { info() {}, warn() {}, error() {} };
 
-const signatureResults: ReadonlyArray<readonly [string, SignatureReadResult, string]> = [
+const signatureResults: ReadonlyArray<readonly [string, ContractSignatureReadResult, string]> = [
   [
     'a signature for another contract',
     { kind: 'present', record: signatureRecord({ storageHash: 'stale' }) },
@@ -76,7 +76,7 @@ describe('a runtime given no log', () => {
       expect(consoleCalls()).toEqual({
         debug: [],
         info: [],
-        warn: [[expect.objectContaining({ code, scope: 'signature-verification' })]],
+        warn: [[expect.objectContaining({ code, scope: 'contract-signature-verification' })]],
         error: [],
       });
     },
@@ -86,10 +86,7 @@ describe('a runtime given no log', () => {
     const readSignatureSpy = vi
       .fn()
       .mockRejectedValue(
-        structuredError(
-          'CONTRACT.SIGNATURE_READ_FAILED',
-          'Database error while reading contract signature',
-        ),
+        structuredError('CONTRACT.SIGNATURE_READ_FAILED', 'Could not read the contract signature'),
       );
     const runtime = buildRuntime({ signatureResult: { kind: 'absent' }, readSignatureSpy });
 

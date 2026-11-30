@@ -1,11 +1,11 @@
 import type { ExecutionPlan } from '@internal/framework-components/runtime';
-import type { SignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
 
 /**
  * Reader of the SQL contract signature. SQL runtimes call `readSignature` on the driver before their first use of the database (unless `verifyContractSignature` is false). The adapter owns the full signature-read flow — probing for storage, issuing the read, decoding the row — and returns a tagged result so callers can distinguish "signature storage missing", "no row for this space", and "present".
  */
-export interface SignatureReader {
-  readSignature(queryable: SqlQueryable): Promise<SignatureReadResult>;
+export interface ContractSignatureReader {
+  readSignature(queryable: SqlQueryable): Promise<ContractSignatureReadResult>;
 }
 
 /**
@@ -18,7 +18,7 @@ export interface SignatureReader {
  */
 export interface RuntimeFamilyAdapter<TContract = unknown> {
   readonly contract: TContract;
-  readonly signatureReader: SignatureReader;
+  readonly signatureReader: ContractSignatureReader;
   validatePlan(plan: ExecutionPlan, contract: TContract): void;
 }
 

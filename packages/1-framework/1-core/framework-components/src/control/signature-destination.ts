@@ -1,7 +1,7 @@
 import type { DatabasePolicies } from './database-policies';
 
 /** What a signature write records for a space. */
-export interface SignatureDestination {
+export interface ContractSignatureDestination {
   readonly storageHash: string;
   readonly profileHash: string;
   /** Written verbatim when supplied, merged with the stored ones by an update; left as stored when omitted. */
@@ -10,7 +10,7 @@ export interface SignatureDestination {
   readonly databasePolicies?: DatabasePolicies;
 }
 
-export type SignatureInsert = Pick<
-  SignatureDestination,
+export type ContractSignatureInsert = Pick<
+  ContractSignatureDestination,
   'storageHash' | 'profileHash' | 'invariants'
 >;

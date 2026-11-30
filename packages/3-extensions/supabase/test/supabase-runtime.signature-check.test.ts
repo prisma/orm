@@ -1,5 +1,5 @@
 import type {
-  SignatureReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -85,7 +85,7 @@ function createPooledDriver(size: number) {
 }
 
 function signatureReadThroughQueryable() {
-  return vi.fn(async (queryable: SqlQueryable): Promise<SignatureReadResult> => {
+  return vi.fn(async (queryable: SqlQueryable): Promise<ContractSignatureReadResult> => {
     for await (const _row of queryable.query({ sql: 'select signature' })) {
       // drain
     }

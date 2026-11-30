@@ -1,8 +1,8 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { MongoControlFamilyInstance } from '@internal/family-mongo/control';
 import type {
+  ContractSignatureOperations,
   MongoRunnerDependencies,
-  SignatureOperations,
 } from '@internal/family-mongo/control-adapter';
 import {
   compareDatabasePolicies,
@@ -79,12 +79,12 @@ function signatureAt(storageHash: string, meta: Record<string, unknown>): Contra
   };
 }
 
-class SignatureStore {
+class ContractSignatureStore {
   readonly ledger: string[] = [];
 
   constructor(public signature: ContractSignatureRecord | null = null) {}
 
-  readonly ops: SignatureOperations = {
+  readonly ops: ContractSignatureOperations = {
     signatureLocation: '_prisma_migrations',
     databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
     readSignature: async () => this.signature,
@@ -131,7 +131,7 @@ class SignatureStore {
 }
 
 function makeDependencies(
-  store: SignatureStore,
+  store: ContractSignatureStore,
   inspection = new StubInspectionExecutor(),
   executeDdl: MongoRunnerDependencies['executeDdl'] = async () => {},
 ): MongoRunnerDependencies {
@@ -145,7 +145,7 @@ function makeDependencies(
   };
 }
 
-function makeRunner(store: SignatureStore, inspection = new StubInspectionExecutor()) {
+function makeRunner(store: ContractSignatureStore, inspection = new StubInspectionExecutor()) {
   return new MongoMigrationRunner(makeDependencies(store, inspection));
 }
 
@@ -229,7 +229,7 @@ function run(
 
 describe('MongoMigrationRunner database policies', () => {
   it('records the policies with the signature of a first run', async () => {
-    const store = new SignatureStore();
+    const store = new ContractSignatureStore();
 
     const result = await run(
       makeRunner(store),
@@ -243,7 +243,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('leaves the policies when a later run does not set them', async () => {
-    const store = new SignatureStore(signatureAt('mid', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('mid', { policies: MIGRATE_ONLY }));
 
     const result = await run(makeRunner(store), makePlan([createCollection('items')], 'mid'), [
       edge('mid', DEST, '002_items'),
@@ -257,7 +257,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('writes the signature and no ledger entry for a run with no migrations', async () => {
-    const store = new SignatureStore(signatureAt(DEST, {}));
+    const store = new ContractSignatureStore(signatureAt(DEST, {}));
 
     const result = await run(makeRunner(store), makePlan([], DEST), [], MIGRATE_ONLY);
 
@@ -269,7 +269,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('leaves the policies unchanged when the second of two migrations fails', async () => {
-    const store = new SignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'orders' }];
 
@@ -288,7 +288,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('records the policies and writes no ledger entry for a db update that changes nothing', async () => {
-    const store = new SignatureStore(signatureAt(DEST, {}));
+    const store = new ContractSignatureStore(signatureAt(DEST, {}));
 
     const result = await run(
       makeRunner(store),
@@ -305,7 +305,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('fails as a concurrent change, before the first space runs an operation, when the policies moved after the caller checked them', async () => {
-    const store = new SignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
     const commands: unknown[] = [];
 
     const result = await runSpaces(
@@ -344,7 +344,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('leaves the application signature when its policies move after the check, swapping only while it stores the checked ones', async () => {
-    const store = new SignatureStore(signatureAt('start', {}));
+    const store = new ContractSignatureStore(signatureAt('start', {}));
 
     const result = await runSpaces(
       makeDependencies(store, undefined, async () => {
@@ -374,7 +374,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('reports policies that become unreadable after the check as corrupt policies, not a moved storage hash', async () => {
-    const store = new SignatureStore(signatureAt('start', {}));
+    const store = new ContractSignatureStore(signatureAt('start', {}));
 
     await expect(
       runSpaces(
@@ -396,7 +396,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('writes the signature when another process stored the same policies in another form', async () => {
-    const store = new SignatureStore(signatureAt('start', {}));
+    const store = new ContractSignatureStore(signatureAt('start', {}));
 
     const result = await runSpaces(
       makeDependencies(store, undefined, async () => {
@@ -423,7 +423,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('says the signature was changed and changed back when the swap fails while the signature holds the hash and the policies', async () => {
-    const store = new SignatureStore(signatureAt('start', {}));
+    const store = new ContractSignatureStore(signatureAt('start', {}));
     const dependencies = makeDependencies(store);
 
     const result = await runSpaces(
@@ -448,7 +448,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it('reports policies it cannot read as corrupt policies, naming where they are recorded', async () => {
-    const store = new SignatureStore(signatureAt('start', { policies: 'strict' }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: 'strict' }));
 
     await expect(
       runSpaces(
@@ -465,9 +465,13 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it("guards the application space's signature with the policies in force, and leaves an extension space's signature unguarded", async () => {
-    const appStore = new SignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
-    const extensionStore = new SignatureStore(signatureAt('start', {}));
-    const runWith = (store: SignatureStore, policiesInForce: DatabasePolicies, spaceId?: string) =>
+    const appStore = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const extensionStore = new ContractSignatureStore(signatureAt('start', {}));
+    const runWith = (
+      store: ContractSignatureStore,
+      policiesInForce: DatabasePolicies,
+      spaceId?: string,
+    ) =>
       makeRunner(store).execute({
         plan: {
           ...makePlan([createCollection('items')], 'start'),
@@ -499,7 +503,7 @@ describe('MongoMigrationRunner database policies', () => {
   });
 
   it("gives an extension space's refusal the ways the database's policies permit, as the application space's", async () => {
-    const store = new SignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
+    const store = new ContractSignatureStore(signatureAt('start', { policies: MIGRATE_ONLY }));
     const inspection = new StubInspectionExecutor();
     inspection.collections = [{ name: 'audit_log' }];
 

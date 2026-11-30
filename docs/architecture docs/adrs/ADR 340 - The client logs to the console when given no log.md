@@ -18,10 +18,10 @@ The runtime's first use of the database checks the signature, finds a mismatch, 
 ```ts
 {
   code: 'CONTRACT.SIGNATURE_MISMATCH',
-  scope: 'signature-verification',
+  scope: 'contract-signature-verification',
   expected: { storageHash: '…', profileHash: '…' },
   actual: { storageHash: '…', profileHash: '…' },
-  message: 'The database is signed with a different contract than the runtime\'s',
+  message: 'The database is signed with a different contract than the one this client was built with',
 }
 ```
 
@@ -50,7 +50,7 @@ Each family keeps its own copy of the default, in its runtime package. The frame
 
 ## Why
 
-The runtime reports several problems only through its log, and does not stop the application for them: a database never signed, or signed for another contract, or whose signature cannot be read ([ADR 333](ADR%20333%20-%20The%20runtime's%20signature%20check%20only%20warns.md)); a connection that does not provide a capability the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)); a lint rule set to warn; a budget exceeded in permissive mode; `close()` waiting for activities never ended; and an error a middleware hook throws, which the runtime swallows. When the default drops them, nothing reports these problems at all. For the signature warnings, that silence is the only sign an application gives that it is pointed at the wrong database.
+The runtime reports several problems only through its log, and does not stop the application for them: a database never signed, or signed for another contract, or whose signature cannot be read ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)); a connection that does not provide a capability the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)); a lint rule set to warn; a budget exceeded in permissive mode; `close()` waiting for activities never ended; and an error a middleware hook throws, which the runtime swallows. When the default drops them, nothing reports these problems at all. For the signature warnings, that silence is the only sign an application gives that it is pointed at the wrong database.
 
 Debug events are dropped because they come once per statement or more: the framework logs each middleware interception and rewrite at debug level, and the cache middleware logs each hit and miss. Printing them by default would fill an application's console.
 

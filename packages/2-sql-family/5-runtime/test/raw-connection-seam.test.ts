@@ -10,7 +10,7 @@ import type { ActivityParent, RuntimeExecuteOptions } from '@internal/framework-
 import { SqlStorage } from '@internal/sql-contract/types';
 import type {
   Codec,
-  SignatureReadResult,
+  ContractSignatureReadResult,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
@@ -65,7 +65,7 @@ function createStubAdapter() {
       id: 'test-profile',
       target: 'postgres',
       capabilities: {},
-      readSignature: async (_queryable: SqlQueryable): Promise<SignatureReadResult> => ({
+      readSignature: async (_queryable: SqlQueryable): Promise<ContractSignatureReadResult> => ({
         kind: 'absent',
       }),
     },
@@ -195,7 +195,7 @@ function afterIdleTurns(): Promise<void> {
 
 function createTestSetup(options?: {
   middleware?: readonly SqlMiddleware[];
-  readSignature?: (queryable: SqlQueryable) => Promise<SignatureReadResult>;
+  readSignature?: (queryable: SqlQueryable) => Promise<ContractSignatureReadResult>;
   closeRefusal?: CloseRefusal;
   ownsDriver?: boolean;
   log?: RuntimeOptions['log'];
@@ -307,7 +307,7 @@ describe('acquireRawConnection', () => {
 
   function pendingSignatureReader() {
     let finishRead: () => void = () => {};
-    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<SignatureReadResult>>(
+    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(
       () =>
         new Promise((resolve) => {
           finishRead = () => resolve({ kind: 'absent' });
@@ -677,7 +677,7 @@ describe('queryAgainstQueryable', () => {
   });
 
   it('reads the contract signature through the driver, not the raw connection a subclass supplies', async () => {
-    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<SignatureReadResult>>(
+    const readSignature = vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(
       async () => ({
         kind: 'absent',
       }),

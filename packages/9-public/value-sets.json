@@ -530,7 +530,7 @@
     },
     {
       "package": "@prisma/orm-family-sql",
-      "type": "SignatureReadResult",
+      "type": "ContractSignatureReadResult",
       "status": "closed",
       "reason": "Fixed by its meaning: the signature row is present, absent, or its table is missing."
     },

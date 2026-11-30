@@ -155,7 +155,7 @@ describe('migration status', () => {
 
     expect(run.presented?.data).toMatchObject({
       summary: expect.stringContaining(
-        'record it with `{bin} db sign --db <url>`, then plan from there',
+        'record it with `prisma db sign --db <url>`, then plan from there',
       ),
     });
   });
@@ -271,7 +271,7 @@ describe('migration status', () => {
     });
   });
 
-  it('keeps the findings in the json document as well as on the envelope', async () => {
+  it('keeps the findings in the json document as well as on the envelope, naming prisma in their advice', async () => {
     const project = await projectWithOneMigration();
     const db = fakeDatabase({ signatures: signaturesAt(HASH_UNKNOWN) });
 
@@ -286,7 +286,10 @@ describe('migration status', () => {
         severity: 'warn',
         message:
           'Database was updated outside the migration system (contract signature for space "app" does not match any migration)',
-        hints: [expect.stringContaining('db sign'), expect.stringContaining('db update')],
+        hints: [
+          "Run 'prisma db sign' to overwrite the contract signature if the database already matches the contract",
+          "Run 'prisma db update' to push the current contract to the database",
+        ],
       },
     ]);
   });
@@ -368,13 +371,13 @@ describe('migration status', () => {
       'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     expect(run.exitCode).toBe(0);
     expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
+      summary: `1 pending — run \`prisma db migrate --to ${HASH_HEAD.slice(0, 12)} --db <url>\``,
       diagnostics: [
         {
           code: 'CONTRACT.SIGNATURE_MISSING',
           severity: 'info',
           message: 'Database not signed',
-          hints: [adoptFirst],
+          hints: [adoptFirst.replaceAll('{bin}', 'prisma')],
         },
       ],
     });
@@ -468,7 +471,7 @@ describe('migration status', () => {
     });
 
     expect(run.presented?.data).toMatchObject({
-      summary: `1 pending — run \`{bin} db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
+      summary: `1 pending — run \`prisma db migrate --to ${HASH_HEAD.slice(0, 12)}\``,
       diagnostics: [],
     });
   });

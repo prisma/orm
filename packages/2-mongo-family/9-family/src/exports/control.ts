@@ -13,4 +13,7 @@ export {
 } from '../core/operation-preview';
 export { diffMongoSchemas } from '../core/schema-diff';
 export { canonicalizeSchemasForVerification } from '../core/schema-verify/canonicalize-introspection';
-export { type SignatureSwapFailure, signatureSwapFailure } from '../core/signature-policies';
+export {
+  type ContractSignatureSwapFailure,
+  signatureSwapFailure,
+} from '../core/signature-policies';

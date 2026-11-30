@@ -57,8 +57,8 @@ import {
 } from './printed-command';
 
 export {
-  errorHashMismatch,
   errorRuntime,
+  errorSignatureMismatch,
   errorSignatureMissing,
   errorTargetMismatch,
 } from '@internal/errors/execution';

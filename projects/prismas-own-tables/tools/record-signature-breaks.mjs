@@ -25,6 +25,14 @@ const WHY =
 const OUTCOME_RENAMES = { SpaceSignature: 'SpaceSignOutcome' };
 const OUTCOME_WHY =
   'the outcome of signing a space is no longer named like the signature it writes';
+/** Names with no "marker" in them, renamed to say the code they hold. */
+const CODE_NAMES = {
+  errorHashMismatch: 'errorSignatureMismatch',
+  VERIFY_CODE_HASH_MISMATCH: 'VERIFY_CODE_SIGNATURE_MISMATCH',
+};
+const CODE_NAMES_WHY =
+  'its name now says the code it holds, `CONTRACT.SIGNATURE_MISMATCH` (which was `CONTRACT.MARKER_MISMATCH`)';
+const newNameOf = (name) => table.identifiers[name] ?? OUTCOME_RENAMES[name] ?? CODE_NAMES[name];
 const removedFactories = {
   errorMarkerRequired: 'CONTRACT.MARKER_REQUIRED',
   errorFamilyReadMarkerSqlRequired: 'CONFIG.FAMILY_READ_MARKER_REQUIRED',
@@ -125,7 +133,7 @@ function renamesThrough(pkg, lines, self) {
       if (own.length === 0) continue;
       const found = [...renamesIn(own), ...outcomeRenamesIn(own)];
       if (found.length > 0) {
-        const now = table.identifiers[type] ?? OUTCOME_RENAMES[type] ?? type;
+        const now = newNameOf(type) ?? type;
         if (!through.includes(`\`${now}\``)) through.push(`\`${now}\``);
         for (const item of found) renamed.add(item);
       }
@@ -176,6 +184,8 @@ function newReason(pkg, record, message) {
     return `\`${record.export}\` is removed with its code \`${removedFactories[record.export]}\`, which no command raised; there is no replacement.`;
   if (Object.hasOwn(table.identifiers, record.export))
     return `\`${record.export}\` is renamed \`${table.identifiers[record.export]}\` because ${WHY}.`;
+  if (Object.hasOwn(CODE_NAMES, record.export))
+    return `\`${record.export}\` is renamed \`${CODE_NAMES[record.export]}\` because ${CODE_NAMES_WHY}.`;
   const said = changeSentences(pkg, record.path, record.export, message);
   if (said === '') {
     console.error(
@@ -198,6 +208,8 @@ function renameSentence(pkg, record, message) {
     return `It is now removed with its code \`${removedFactories[record.export]}\`, which no command raised.`;
   if (Object.hasOwn(table.identifiers, record.export))
     return `It is now renamed \`${table.identifiers[record.export]}\`, because ${WHY}.`;
+  if (Object.hasOwn(CODE_NAMES, record.export))
+    return `It is now renamed \`${CODE_NAMES[record.export]}\`, because ${CODE_NAMES_WHY}.`;
   const said = changeSentences(pkg, record.path, record.export, message);
   return said === '' ? undefined : said;
 }
@@ -235,6 +247,7 @@ function currentNames(reason) {
   for (const [from, to] of [
     ...Object.entries(table.identifiers),
     ...Object.entries(OUTCOME_RENAMES),
+    ...Object.entries(CODE_NAMES),
   ]) {
     out = out.replace(
       new RegExp(`(\`?)(?<![\\w$])${from}(?![\\w$])(\`?)`, 'g'),
@@ -328,9 +341,11 @@ for (const line of facadeProblems()) {
     line,
   );
   if (unsaid) {
-    const old = Object.keys(table.identifiers).find(
-      (name) => table.identifiers[name] === unsaid[3],
-    );
+    const old = [
+      ...Object.keys(table.identifiers),
+      ...Object.keys(OUTCOME_RENAMES),
+      ...Object.keys(CODE_NAMES),
+    ].find((name) => newNameOf(name) === unsaid[3]);
     if (old !== undefined) {
       const key = `${unsaid[1]}\0${unsaid[2]}`;
       if (!lostByRecord.has(key)) lostByRecord.set(key, []);
@@ -364,7 +379,7 @@ for (const key of new Set([...lostByRecord.keys(), ...movedPaths.keys()])) {
     )
       .split('\n')
       .filter((line) => line.startsWith(`./${old.split('/').slice(2).join('/')}: `));
-    for (const name of Object.keys(table.identifiers))
+    for (const name of [...Object.keys(table.identifiers), ...Object.keys(CODE_NAMES)])
       if (lines.some((line) => new RegExp(`(?<![\\w$])${name}(?![\\w$])`).test(line)))
         names.push(name);
   }
@@ -373,7 +388,7 @@ for (const key of new Set([...lostByRecord.keys(), ...movedPaths.keys()])) {
     .map((name) =>
       Object.hasOwn(removedFactories, name)
         ? `\`${name}\` is removed`
-        : `\`${name}\` is \`${table.identifiers[name] ?? OUTCOME_RENAMES[name]}\``,
+        : `\`${name}\` is \`${newNameOf(name)}\``,
     );
   if (described.length === 0 && old === undefined) continue;
   if (described.length > 0)
