@@ -331,7 +331,7 @@ describe('ref set', () => {
         error: {
           code: 'MIGRATION.REF_SET_EMPTY_SENTINEL',
           summary: `A ref cannot point at the empty contract: "${typed}"`,
-          why: `"${typed}" names the empty contract, the state of a database before any migration. A ref names a contract a migration leads to.`,
+          why: `"${typed}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
           meta: { input: typed, hash: EMPTY_CONTRACT_HASH },
         },
       },

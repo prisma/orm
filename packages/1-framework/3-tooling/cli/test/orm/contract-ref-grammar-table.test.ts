@@ -107,9 +107,10 @@ function envelopeOutcome(
     terminal !== undefined && terminal.kind === 'result'
       ? (terminal.envelope as { ok: boolean; error?: { code: string } })
       : undefined;
-  return envelope?.ok === false
-    ? { accepted: false, code: envelope.error?.code ?? '' }
-    : { accepted: true };
+  if (envelope === undefined) {
+    throw new Error('The run ended with no result envelope');
+  }
+  return envelope.ok ? { accepted: true } : { accepted: false, code: envelope.error?.code ?? '' };
 }
 
 async function viaSnapshot(input: string): Promise<Outcome> {

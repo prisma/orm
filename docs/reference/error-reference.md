@@ -2178,7 +2178,7 @@ A warning diagnostic on a successful `db migrate`: the migrations applied, but t
 
 ### MIGRATION.REF_SET_EMPTY_SENTINEL
 
-`migration ref set` was asked to point a ref at the empty contract, the state of a database before any migration, however it was written: `@empty`, the hash `empty`, or `<dir>^` of a migration that starts from it. A ref names a contract a migration leads to. The message shows the argument as typed. Point the ref at a contract `migration list` shows. Payload: `input`, `hash`.
+`migration ref set` was asked to point a ref at the empty contract, the state of a database before any migration, however it was written: `@empty`, the hash `empty`, or `<dir>^` of a migration that starts from it. `migration ref set` points a ref only at a contract a migration leads to. The message shows the argument as typed. Point the ref at a contract `migration list` shows. Payload: `input`, `hash`.
 
 ### MIGRATION.REF_TARGET_EMPTY
 

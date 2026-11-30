@@ -346,7 +346,7 @@ export function errorRefSetEmptySentinel(input: string, hash: string): Actionabl
     'MIGRATION.REF_SET_EMPTY_SENTINEL',
     `A ref cannot point at the empty contract: "${input}"`,
     {
-      why: `"${input}" names the empty contract, the state of a database before any migration. A ref names a contract a migration leads to.`,
+      why: `"${input}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
       fix,
       nextActions: [chooseAction(fix)],
       meta: { input, hash },
