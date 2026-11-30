@@ -27,7 +27,7 @@ What matters, from the session:
 | #31258 | A PSL contract can use an extension's index type through the SQL `defineConfig` | Merged |
 | #31260, #31266 | Declaration emit (TS2742) works under pnpm; `contract-types` is types-only | Merged |
 | #31262 | The `prisma-8` upgrade skill looks up on npm any Prisma package published from another repository, instead of assuming the ORM's version, and picks the `prisma` CLI by the toolchain it carries; planning-doc updates; this handover | Merged |
-| The pull request that carries this line | Each SQL database package's `contract-builder` exports `IndexTypeBuilder` and `IndexTypeRegistration`, so a contract that uses an extension's index type (ParadeDB's `bm25`) passes declaration emit under pnpm; #31260 missed these two | Merged |
+| #31283 | Each SQL database package's `contract-builder` exports `IndexTypeBuilder` and `IndexTypeRegistration`, so a contract that uses an extension's index type (ParadeDB's `bm25`) passes declaration emit under pnpm; #31260 missed these two | Merged |
 
 ### The new repository (`prisma/orm-extension-paradedb`)
 
