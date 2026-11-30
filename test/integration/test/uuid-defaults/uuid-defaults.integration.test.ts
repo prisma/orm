@@ -130,13 +130,13 @@ async function initAndVerify(
       migrationsDir,
       strict: true,
       skipSchema: false,
-      skipMarker: false,
+      skipSignature: false,
     });
     if (!verified.ok) return { init: 'applied', verify: verified.failure };
     return {
       init: 'applied',
       verify: {
-        markerDrift: verified.value.markerDrift,
+        signatureDrift: verified.value.signatureDrift,
         unclaimed: verified.value.unclaimed,
         issues: [...verified.value.schemaResults.values()].flatMap(
           (result) => result.schema.issues,
@@ -250,7 +250,7 @@ const accessorAgreeing = {
 
 const initializedAndVerified = {
   init: 'applied',
-  verify: { markerDrift: null, unclaimed: [], issues: [] },
+  verify: { signatureDrift: null, unclaimed: [], issues: [] },
 };
 
 describe(

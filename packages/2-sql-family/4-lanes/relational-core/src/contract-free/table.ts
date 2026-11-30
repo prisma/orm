@@ -444,16 +444,16 @@ export class CfSelectQuery {
  * without per-call-site codec or column-name threading.
  *
  * ```ts
- * const marker = pgTable({ name: 'marker', schema: 'prisma' }, {
+ * const signature = pgTable({ name: 'signatures', schema: 'prisma' }, {
  *   space:      text(),
  *   core_hash:  text(),
  *   updated_at: timestamptz(),
  * });
  *
- * const query = marker.update()
+ * const query = signature.update()
  *   .set({ core_hash: newHash, updated_at: NOW })
- *   .where(marker.space.eq(space).and(marker.core_hash.eq(expectedFrom)))
- *   .returning(marker.space)
+ *   .where(signature.space.eq(space).and(signature.core_hash.eq(expectedFrom)))
+ *   .returning(signature.space)
  *   .build();
  * ```
  */

@@ -28,7 +28,7 @@ describe('isInvariantError', () => {
   });
 
   it('false for a structuredError', () => {
-    expect(isInvariantError(structuredError('CONTRACT.MARKER_MISSING', 'm'))).toBe(false);
+    expect(isInvariantError(structuredError('CONTRACT.SIGNATURE_MISSING', 'm'))).toBe(false);
   });
 
   it('false for null', () => {

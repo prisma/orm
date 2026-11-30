@@ -246,11 +246,11 @@ withTempDir(({ createTempDir }) => {
         expect(colInfo.rows).toEqual(scenario.expectedColumnInfo);
 
         if (scenario.assertReapplyNoop) {
-          // Re-apply must be a no-op: the marker advanced past this
+          // Re-apply must be a no-op: the signature advanced past this
           // migration and the dataTransform op is idempotency-skipped
           // because its `check` query now returns 0 rows (all NULLs
           // were backfilled by the first apply). Pins both the
-          // runner's marker-CAS ledger advance and the data-transform
+          // runner's signature-CAS ledger advance and the data-transform
           // check-driven skip path (spec AC4.2 idempotency half).
           const reapply = await runMigrate(ctx);
           expect(reapply.exitCode, `reapply: ${reapply.stdout}\n${reapply.stderr}`).toBe(0);

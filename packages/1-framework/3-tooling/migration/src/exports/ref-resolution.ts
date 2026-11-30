@@ -1,8 +1,8 @@
 export {
   EMPTY_CONTRACT_REF,
-  isLiveMarkerRef,
+  isLiveSignatureRef,
   isReservedContractRef,
-  LIVE_MARKER_REF,
+  LIVE_SIGNATURE_REF,
   parseContractRef,
   RESERVED_CONTRACT_REFS,
   WORKING_CONTRACT_REF,

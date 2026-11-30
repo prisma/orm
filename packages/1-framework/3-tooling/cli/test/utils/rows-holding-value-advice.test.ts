@@ -56,7 +56,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
           operationId: 'removeStoredValue.task.status.archived',
           description:
             'ensure column "status" of "task" takes NULL, or no row holds "archived" in it',
-          planStartsFromMarker: false,
+          planStartsFromSignature: false,
         },
       },
       { migrationPlan: toEmitted(originOf(FROM)), invocation: WITH_STATEMENTS },
@@ -90,7 +90,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
           operationId: 'removeStoredValue.task.status.archived',
           description:
             'ensure column "status" of "task" takes NULL, or no row holds "archived" in it',
-          planStartsFromMarker: true,
+          planStartsFromSignature: true,
         },
       },
       onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),

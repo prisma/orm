@@ -21,7 +21,7 @@ const baselineMetadata = {
  * Single baseline migration: creates the `test_audit_event` collection
  * from the empty schema. The op carries the same `invariantId`
  * declared in the head ref, so a runner that walks this migration
- * graph from a fresh marker reaches the head ref in one step.
+ * graph from a fresh signature reaches the head ref in one step.
  *
  * Symbolic ops (framework-level
  * {@link import('@internal/framework-components/control').MigrationPlanOperation}

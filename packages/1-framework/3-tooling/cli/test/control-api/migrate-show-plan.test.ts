@@ -138,7 +138,7 @@ describe('executeMigrateShowPlan', () => {
         },
       ]);
       expect(result.value.summary).toBe('1 migration will run');
-      expect(result.value.databaseMarkerHashBySpace).toBeUndefined();
+      expect(result.value.databaseSignatureHashBySpace).toBeUndefined();
       expect(result.value.contractHash).toBe(HASH_B);
     }
     expect(mocks.createControlClient).not.toHaveBeenCalled();
@@ -238,7 +238,7 @@ describe('executeMigrateShowPlan', () => {
       `{bin} migration plan --from ${HASH_B}`,
       '{bin} db migrate',
     ]);
-    expect(result.ok ? undefined : result.failure.fix).not.toContain('no marker');
+    expect(result.ok ? undefined : result.failure.fix).not.toMatch(/no (contract )?signature/);
   });
 
   it('plans the first migration from @empty as a command when --from names the empty contract and the project has no migrations', async () => {

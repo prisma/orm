@@ -1,4 +1,4 @@
-import type { ContractMarkerRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ACCESS_FORBIDDEN,
@@ -10,10 +10,10 @@ import {
   DROP_COLUMN,
   forbidding,
   LATER_MIGRATION,
-  markerAt,
   migrate,
   production,
   removeProjectDirs,
+  signatureAt,
 } from './migrate-data-protection.fixtures';
 
 const KEEP_DATA =
@@ -25,7 +25,7 @@ describe('executeMigrate, data protection', () => {
   it('refuses a migration that loses data under data-loss-forbidden, and runs nothing', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [CREATE_TABLE, DROP_COLUMN],
-      markers: forbidding(DATA_LOSS_FORBIDDEN),
+      signatures: forbidding(DATA_LOSS_FORBIDDEN),
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual({
@@ -58,7 +58,7 @@ describe('executeMigrate, data protection', () => {
   it('refuses a migration that disables row-level security under access-widening-forbidden', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [CREATE_TABLE, DISABLE_RLS],
-      markers: forbidding(ACCESS_FORBIDDEN),
+      signatures: forbidding(ACCESS_FORBIDDEN),
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
@@ -84,7 +84,7 @@ describe('executeMigrate, data protection', () => {
   it('reports both settings in one error when the migration breaks both', async () => {
     const { result } = await migrate({
       appOps: [DROP_COLUMN, DISABLE_RLS],
-      markers: forbidding({
+      signatures: forbidding({
         dataProtection: {
           dataLoss: 'data-loss-forbidden',
           accessWidening: 'access-widening-forbidden',
@@ -101,13 +101,13 @@ describe('executeMigrate, data protection', () => {
   });
 
   it.each([
-    { level: 'data-loss-with-consent', markers: new Map<string, ContractMarkerRecord>() },
+    { level: 'data-loss-with-consent', signatures: new Map<string, ContractSignatureRecord>() },
     {
       level: 'data-loss-permitted',
-      markers: forbidding({ dataProtection: { dataLoss: 'data-loss-permitted' } }),
+      signatures: forbidding({ dataProtection: { dataLoss: 'data-loss-permitted' } }),
     },
-  ])('runs a migration that loses data under $level', async ({ markers }) => {
-    const { result, runnerCalls } = await migrate({ appOps: [DROP_COLUMN], markers });
+  ])('runs a migration that loses data under $level', async ({ signatures }) => {
+    const { result, runnerCalls } = await migrate({ appOps: [DROP_COLUMN], signatures });
 
     expect({ ok: result.ok, spaces: runnerCalls.map((call) => call.map((o) => o.space)) }).toEqual({
       ok: true,
@@ -118,7 +118,7 @@ describe('executeMigrate, data protection', () => {
   it('runs under the settings the ref declares when the run consents to loosening forbidden', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [DROP_COLUMN],
-      markers: forbidding(DATA_LOSS_FORBIDDEN),
+      signatures: forbidding(DATA_LOSS_FORBIDDEN),
       ref: production({ dataProtection: { dataLoss: 'data-loss-with-consent' } }),
       permitPolicyChange: true,
     });
@@ -134,7 +134,7 @@ describe('executeMigrate, data protection', () => {
   it('refuses, naming the ref, when the run consents to tightening to forbidden with a lossy migration pending', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [DROP_COLUMN],
-      markers: new Map(),
+      signatures: new Map(),
       ref: production(DATA_LOSS_FORBIDDEN),
       permitPolicyChange: true,
     });
@@ -150,7 +150,7 @@ describe('executeMigrate, data protection', () => {
   it('records the policies of a run with nothing pending, since it has no operation to refuse', async () => {
     const { result, runnerCalls } = await migrate({
       appOps: [DROP_COLUMN],
-      markers: new Map([['app', markerAt(APP_HEAD)]]),
+      signatures: new Map([['app', signatureAt(APP_HEAD)]]),
       ref: production(DATA_LOSS_FORBIDDEN),
       permitPolicyChange: true,
     });
@@ -170,7 +170,7 @@ describe('executeMigrate, data protection', () => {
     const { result } = await migrate({
       earlierOps: [CREATE_TABLE],
       appOps: [DROP_COLUMN],
-      markers: forbidding(DATA_LOSS_FORBIDDEN),
+      signatures: forbidding(DATA_LOSS_FORBIDDEN),
     });
 
     const envelope = result.ok ? undefined : result.failure.toEnvelope();

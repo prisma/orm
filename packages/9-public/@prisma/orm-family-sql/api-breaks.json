@@ -707,8 +707,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66e9802c64d2a0c0",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker."
+    "fingerprint": "7a620d0bc57eaf92",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -725,8 +725,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "502afd04c35fbb64",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker."
+    "fingerprint": "e4518b87c364f67a",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -905,8 +905,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "49492e7ec0209c2a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker."
+    "fingerprint": "f894110fc9d624dd",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlFamilyInstance`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -941,8 +941,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "387189e0dfd2f320",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker."
+    "fingerprint": "0165a74222d0df9a",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlFamilyInstance`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `initMarker` is `initSignature`, `MarkerDestination` is `ContractSignatureDestination` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/control",
@@ -1112,8 +1112,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "66e9802c64d2a0c0",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker."
+    "fingerprint": "7a620d0bc57eaf92",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
   },
   {
     "path": "./family/diff",
@@ -1535,8 +1535,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d5bfc716da3eceb4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "bdd6b29c57290374",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault, Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `RuntimeExecutionOptions` and `VerifyContractSignatureOption`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature` and `VerifyMarkerOption` is `VerifyContractSignatureOption`."
   },
   {
     "path": "./runtime",
@@ -1553,8 +1553,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df88197e3cf9ab32",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "81e2c85d07d2dbe5",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AdapterProfile` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./runtime",
@@ -1562,8 +1562,8 @@
     "test": "constructor",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ca46d11f134804c",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DecodeContext.aliasSource, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The optional `prepare` field added since breaks nothing itself."
+    "fingerprint": "3aa7db10871e4252",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, DecodeContext.aliasSource, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -1571,8 +1571,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ca46d11f134804c",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too. It also uses DecodeContext.aliasSource, which now carries a catch-all member. The optional `prepare` field added since breaks nothing itself."
+    "fingerprint": "3aa7db10871e4252",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded and TransactionEnded.outcome, which now carry one too. It also uses DecodeContext.aliasSource, which now carries a catch-all member. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -1580,8 +1580,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3ca46d11f134804c",
-    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses DecodeContext.aliasSource, which now carries a catch-all member. The optional `prepare` field added since breaks nothing itself."
+    "fingerprint": "3aa7db10871e4252",
+    "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The protected members only the Supabase extension uses, `beginTransactionOn`, `connectionActivitySource`, `connectionRoute` and `startActivityOnRoute`, are renamed with the `ea_` prefix, because that seam is Early Access. It also uses DecodeContext.aliasSource, which now carries a catch-all member. It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -1616,8 +1616,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "88c498deab7757b2",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "50d8dfbb299d89dc",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ColumnDefault and ContractFieldType, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AdapterProfile` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./runtime",
@@ -1625,8 +1625,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "60034ce1eb2f4e74",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "581d2eb4bff29c9f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses Activity, ActivityContext.mode, ActivityContext.scope, ActivityEndedResult, ActivityFinalizedResult.outcome, ClientActivityEnded.outcome, ClientActivityEnded.source, ColumnDefault, ContractFieldType, StatementActivity.returns, StatementEnded, SyntaxKind, TokenKind and TransactionEnded.outcome, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `RuntimeExecutionOptions` and `VerifyContractSignatureOption`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature` and `VerifyMarkerOption` is `VerifyContractSignatureOption`."
   },
   {
     "path": "./runtime",
@@ -2354,8 +2354,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "28432c2fcf339a1d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "c3fd1be329b8d597",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The client option `verifyMarker` is `verifyContractSignature` and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`; not `verifySignature`, because beside options such as `jwtSecret` that would read as checking a cryptographic signature. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature` and `VerifyMarkerOption` is `VerifyContractSignatureOption`."
   },
   {
     "path": "./runtime",
@@ -2417,8 +2417,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "87a819a5708de5d8",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker."
+    "fingerprint": "2033d9ed230a8340",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's marker. `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, `SqlControlFamilyInstance` and `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2426,8 +2426,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "873ca7df7df2d2ae",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "c225177eee3c5b6b",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2435,8 +2435,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e06e93a3091afd49",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "ff03bd6b77080b96",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. `MIGRATION.CONCURRENT_CHANGE` names what happened, another process changing the signature or the database's policies, not the mechanism."
   },
   {
     "path": "./family/control",
@@ -2444,8 +2444,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "62a0259423b3d637",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "c5ef464d0b9e2b66",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2453,8 +2453,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8c1c6a30e6f6da6b",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "83e8af58335aae0e",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2462,8 +2462,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "da4faee04b3c2294",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "79d92735e9d1dae4",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./relational-core",
@@ -2471,8 +2471,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a15c80e46b96b343",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "04eb54f3ed6ff5fa",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `readMarker` is `readSignature`. It uses `AdapterProfile` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./relational-core",
@@ -2480,8 +2480,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df3f237bb1741aec",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "33cb5a4b90949a6a",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`. It uses `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./relational-core",
@@ -2489,8 +2489,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7d450b39d2c5f902",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It is now renamed `ContractSignatureReadResult`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./relational-core/ast",
@@ -2498,8 +2498,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a15c80e46b96b343",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "04eb54f3ed6ff5fa",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `readMarker` is `readSignature`. It uses `AdapterProfile` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./relational-core/ast",
@@ -2507,8 +2507,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df3f237bb1741aec",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "33cb5a4b90949a6a",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`. It uses `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./relational-core/ast",
@@ -2516,8 +2516,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7d450b39d2c5f902",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It is now renamed `ContractSignatureReadResult`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./runtime",
@@ -2525,8 +2525,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7d450b39d2c5f902",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It is now renamed `ContractSignatureReadResult`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./runtime",
@@ -2534,8 +2534,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "2ae1e87119a47cd1",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It is now renamed `ContractSignatureReader`, because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
   },
   {
     "path": "./runtime",
@@ -2543,8 +2543,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c9ce980c14cb667b",
-    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "5fb77d54c0a04418",
+    "reason": "A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `markerReader` is `signatureReader` and `MarkerReader` is `ContractSignatureReader`. It uses `ContractSignatureReader` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./runtime",
@@ -2552,8 +2552,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fe94cb28f1f4d1ee",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The optional `prepare` field added since breaks nothing itself."
+    "fingerprint": "13f1e35d76ec5b49",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses `RuntimeExecutionOptions`, `AdapterProfile`, `VerifyContractSignatureOption` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `verifyMarker` is `verifyContractSignature`, `VerifyMarkerOption` is `VerifyContractSignatureOption`, `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`. The optional `prepare` field added since breaks nothing itself."
   },
   {
     "path": "./runtime",
@@ -2561,8 +2561,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3e781c35847e5bc4",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "358464a29761e3ec",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AdapterProfile` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult`, `readMarker` is `readSignature` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./runtime",
@@ -2570,8 +2570,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "54eb2681e69b7819",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "7eae39b203ebd29b",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ColumnDefault, ContractFieldType, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`."
   },
   {
     "path": "./runtime",
@@ -2579,8 +2579,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a0a446873ba8f9d",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234)."
+    "fingerprint": "abb803304448d26c",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `readMarker` is `readSignature`. It uses `AdapterProfile` and `ContractSignatureReadResult`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `ContractMarkerRecord` is `ContractSignatureRecord`."
   },
   {
     "path": "./runtime",
@@ -2588,8 +2588,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1d9f84db1448a2d3",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
+    "fingerprint": "cd196187e3974fd2",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`."
   },
   {
     "path": "./runtime",
@@ -2597,8 +2597,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b941ee98099c0d9",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "eb25c17f5a959bd3",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. A marker read can now report that Prisma's own tables are in a release candidate's schema (prisma/orm#31234). It uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`."
   },
   {
     "path": "./runtime",
@@ -2606,8 +2606,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0de98f57f8ff31dc",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "fingerprint": "2df912ba35b65e17",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. It uses ContractFieldType, ColumnDefault, SyntaxKind and TokenKind, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -2624,8 +2624,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "1de79406d70afd89",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It also uses RelationModelRefSource, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member."
+    "fingerprint": "24a300c9b505a16f",
+    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. The option or input that gives that list is named `requiredCapabilities` too. An index type's options validator, which these types carry, is now typed as a Standard Schema (`StandardSchemaV1`) of the options an author writes; a registration written with arktype's `type(...)` still compiles, and code that calls a registered entry's `options` directly calls `options['~standard'].validate(value)` instead. It also uses RelationModelRefSource, RelationModelSource, RelationState and TargetFieldRefSource, which now carry a catch-all member. It uses `AdapterProfile`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MarkerReadResult` is `ContractSignatureReadResult` and `readMarker` is `readSignature`."
   },
   {
     "path": "./contract",
@@ -3283,6 +3283,42 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "The path is no longer published; `ExtractCodecTypesFromPack` is published at `@prisma/orm-family-sql/contract-ts/contract-builder`."
+  },
+  {
+    "path": "./family/control-adapter",
+    "export": "SqlControlAdapter",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d591e6137122abb1",
+    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature` and `updateMarker` is `updateSignature`."
+  },
+  {
+    "path": "./family/verify",
+    "export": "ContractMarkerRow",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`ContractMarkerRow` is renamed `ContractSignatureRow` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./family/verify",
+    "export": "parseContractMarkerRow",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseContractMarkerRow` is renamed `parseContractSignatureRow` because the contract marker is now called the contract signature, after the command that writes it, `db sign`."
+  },
+  {
+    "path": "./runtime",
+    "export": "VerifyMarkerOption",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`VerifyMarkerOption` is renamed `VerifyContractSignatureOption` because the contract marker is now called the contract signature, after the command that writes it, `db sign`. The client option `verifyMarker` is `verifyContractSignature` and its type `VerifyMarkerOption` is `VerifyContractSignatureOption`; not `verifySignature`, because beside options such as `jwtSecret` that would read as checking a cryptographic signature."
   },
   {
     "path": "./contract-ts/contract-builder",

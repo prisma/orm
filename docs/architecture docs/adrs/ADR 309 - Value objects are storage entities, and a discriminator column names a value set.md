@@ -74,7 +74,7 @@ Both are enforced where the database can enforce them, as an enum's value set is
 
 ## Why
 
-Which plane an entity belongs to depends on what it is used for. The migration planner, the database marker and the saved contract snapshots all work in storage hashes, so a fact the planner must see belongs in storage. A value object's fields are such a fact: they are the keys every row holds in that column, or every subdocument holds in that collection. A discriminator's values are the same kind of fact for its column. The domain plane may refer to the storage plane, never the reverse, so the domain field keeps its reference and storage keeps the definition.
+Which plane an entity belongs to depends on what it is used for. The migration planner, the database's contract signature and the saved contract snapshots all work in storage hashes, so a fact the planner must see belongs in storage. A value object's fields are such a fact: they are the keys every row holds in that column, or every subdocument holds in that collection. A discriminator's values are the same kind of fact for its column. The domain plane may refer to the storage plane, never the reverse, so the domain field keeps its reference and storage keeps the definition.
 
 When these facts sit only in the domain plane, a change to them is invisible to the migration system:
 
@@ -117,7 +117,7 @@ The value must be an object, or for a list an array of objects. Each required me
 - every value object change and every discriminator value change on a target with no check renderer, which today are SQLite and MySQL;
 - on Postgres, a change to a member's codec or type parameters that keeps the JSON type the check reads, such as `pg/text@1` to `pg/varchar@1`: the check expression, and so its name, stay the same.
 
-The system handles these rather than refusing them: `migration plan` writes the package with no operations and reports it, naming the storage entities that changed, and `db migrate` applies it by moving the marker to the new hash.
+The system handles these rather than refusing them: `migration plan` writes the package with no operations and reports it, naming the storage entities that changed, and `db migrate` applies it by moving the contract signature to the new hash.
 
 **Who reads them.** The migration planner compares them between the origin and destination contracts, to find renamed and removed value object fields and changed discriminator values, and to order the row rewrite between the old check's drop and the new check's creation, as for an enum value. Type emission and the ORM read value objects from the storage plane through the domain field's reference.
 

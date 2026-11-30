@@ -76,7 +76,7 @@ async function migrateContract(
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -224,7 +224,7 @@ model Reading {
 
       await withClient(database.connectionString, async (client) => {
         const runtime = await createTestRuntimeFromClient(contract, client, {
-          verifyMarker: false,
+          verifyContractSignature: false,
         });
 
         const insert = InsertAst.into(table).withRows([
@@ -315,7 +315,7 @@ model Reading {
 
       await withClient(database.connectionString, async (client) => {
         const runtime = await createTestRuntimeFromClient(contract, client, {
-          verifyMarker: false,
+          verifyContractSignature: false,
         });
 
         const insert = InsertAst.into(table).withRows([

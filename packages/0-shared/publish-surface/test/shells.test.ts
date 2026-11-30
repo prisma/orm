@@ -370,7 +370,7 @@ describe('publicShells', () => {
         'target/diff-database-schema',
         'target/errors',
         'target/issue-planner',
-        'target/marker-lock',
+        'target/signature-lock',
         'target/native-type-normalizer',
         'target/op-factory-call',
         'target/planner',

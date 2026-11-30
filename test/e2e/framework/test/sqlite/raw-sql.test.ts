@@ -33,7 +33,7 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const client = sqlite({
     contract: contractFromJson<Contract>(contractJson),
     path: dbPath,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(middleware ? { middleware } : {}),
   });
   const contract = client.contract;

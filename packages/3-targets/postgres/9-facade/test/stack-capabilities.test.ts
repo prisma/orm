@@ -48,7 +48,7 @@ describe('postgres() checks its stack against the contract when its runtime is c
 
   it('warns nothing when the signature check is turned off', async () => {
     const log = spyLog();
-    await runtimeCreatedFor(requiringBatches, { log, verifyMarker: false });
+    await runtimeCreatedFor(requiringBatches, { log, verifyContractSignature: false });
     expect(log.warn).not.toHaveBeenCalled();
   });
 

@@ -180,7 +180,7 @@ describe('errorChangePolicyForbids', () => {
     },
     { permitPolicyChange: false, reconcile: '{bin} db update --to production --db <url>' },
   ])(
-    "names the ref the user gave when the marker's policy refuses db migrate, repeating --permit-policy-change only when given: $permitPolicyChange",
+    "names the ref the user gave when the signature's policy refuses db migrate, repeating --permit-policy-change only when given: $permitPolicyChange",
     ({ permitPolicyChange, reconcile }) => {
       expect(
         errorChangePolicyForbids({
@@ -202,7 +202,7 @@ describe('errorChangePolicyForbids', () => {
     },
   );
 
-  it("names the ref the user gave when the marker's policy refuses db update", () => {
+  it("names the ref the user gave when the signature's policy refuses db update", () => {
     const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET}\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate --to production --db <url>\`.`;
 
     expect(

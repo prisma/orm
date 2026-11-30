@@ -139,7 +139,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
       await db.dropDatabase();
     });
 
-    it('creates marker when schema matches', async () => {
+    it('creates signature when schema matches', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -160,9 +160,12 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
         spaces: [{ space: 'app', status: 'created' }],
       });
 
-      const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-      expect(marker).not.toBeNull();
-      expect(marker!.storageHash).toBe(testContract.storage.storageHash);
+      const signature = await controlAdapter.readSignature(
+        new MongoControlDriver(db, client),
+        'app',
+      );
+      expect(signature).not.toBeNull();
+      expect(signature!.storageHash).toBe(testContract.storage.storageHash);
       expect(dbRefHash(testSetup.testDir)).toBe(testContract.storage.storageHash);
     });
 
@@ -191,7 +194,7 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
       });
     });
 
-    it('updates the marker when the contract lists other capabilities', async () => {
+    it('updates the signature when the contract lists other capabilities', async () => {
       await db.createCollection('users');
       await db.collection('users').createIndex({ email: 1 }, { unique: true });
 
@@ -224,8 +227,11 @@ describe('mongo db sign command (e2e)', { timeout: timeouts.spinUpMongoMemorySer
         spaces: [{ space: 'app', status: 'updated' }],
       });
 
-      const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-      expect(marker).toMatchObject({
+      const signature = await controlAdapter.readSignature(
+        new MongoControlDriver(db, client),
+        'app',
+      );
+      expect(signature).toMatchObject({
         storageHash: updatedContract.storage.storageHash,
         profileHash: updatedContract.profileHash,
       });

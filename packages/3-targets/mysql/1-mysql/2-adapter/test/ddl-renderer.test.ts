@@ -10,7 +10,7 @@ import { createAdapter } from './helpers';
 const where = { table: 't', column: 'c' };
 
 describe('MySQL DDL', () => {
-  it('creates the marker and ledger tables', async () => {
+  it('creates the signature and ledger tables', async () => {
     const adapter = createAdapter();
     const statements = await Promise.all(
       buildControlTableBootstrapQueries().map(

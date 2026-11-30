@@ -1,6 +1,6 @@
 # Slice 3: commands read the database's config on its own
 
-Part of [the plan](../../plan.md). Read [ADR 320](../../../../docs/architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (the policies), [ADR 021](../../../../docs/architecture%20docs/adrs/ADR%20021%20-%20Contract%20Marker%20Storage.md) (the marker and `prisma.config`), and slice 2's [spec](../2-postgres-signatures-config/spec.md) first. The design is strong guidance and our best effort, not a fixed specification. Its purpose is fixed: before `8.0.0`, the framework reads and checks a database's policies as the database's, not as a field of one space's marker, so no target has to present them as one. Where the code shows the mechanism wrong, say so with evidence.
+Part of [the plan](../../plan.md). Read [ADR 320](../../../../docs/architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md) (the policies), [ADR 021](../../../../docs/architecture%20docs/adrs/ADR%20021%20-%20Contract%20Signature%20Storage.md) (the marker and `prisma.config`), and slice 2's [spec](../2-postgres-signatures-config/spec.md) first. The design is strong guidance and our best effort, not a fixed specification. Its purpose is fixed: before `8.0.0`, the framework reads and checks a database's policies as the database's, not as a field of one space's marker, so no target has to present them as one. Where the code shows the mechanism wrong, say so with evidence.
 
 ## Where it stands today
 

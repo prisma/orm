@@ -10,7 +10,7 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   planTo,
   readPolicyRef,
@@ -104,7 +104,7 @@ withTempDir(({ createTempDir }) => {
           expect({
             config: config.rows.map((row) => row.policies),
             read: await recordedPolicies(project),
-            meta: (await appMarker(project))?.meta,
+            meta: (await appSignature(project))?.meta,
           }).toEqual({ config: [recorded], read: recorded, meta: {} });
 
           const status = await runMigrationStatus(project.ctx, ['--to', 'production', '--json']);

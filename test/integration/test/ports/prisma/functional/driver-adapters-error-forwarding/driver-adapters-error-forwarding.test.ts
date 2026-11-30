@@ -11,7 +11,7 @@ const contract = contractFromJson<Contract>(contractJson);
 function clientRejectingQueries(error: Error) {
   const pg = new Client();
   vi.spyOn(pg, 'query').mockRejectedValue(error);
-  return postgres({ contract, pg, verifyMarker: false });
+  return postgres({ contract, pg, verifyContractSignature: false });
 }
 
 function clientRejectingTransactionStart(error: Error) {
@@ -28,7 +28,7 @@ function clientRejectingTransactionStart(error: Error) {
       return transactionClient as unknown as PoolClient;
     }),
   }) as unknown as Pool;
-  return postgres({ contract, pg: pool, verifyMarker: false });
+  return postgres({ contract, pg: pool, verifyContractSignature: false });
 }
 
 describe('ports/prisma/functional/driver-adapters/error-forwarding', () => {

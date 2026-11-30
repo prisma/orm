@@ -162,7 +162,7 @@ describe('the string date and time codecs read ISO 8601 from PostgreSQL', () => 
     const driver = postgresRuntimeDriverDescriptor.create();
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: true });
     session = driver;
-    runtime = createTestRuntime({ stackInstance, context, driver, verifyMarker: false });
+    runtime = createTestRuntime({ stackInstance, context, driver, verifyContractSignature: false });
 
     await driver.execute({
       sql: `CREATE TABLE "Moments" (

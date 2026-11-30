@@ -25,7 +25,7 @@ export function mapPlannerError(
   context: {
     readonly action: 'dbInit' | 'dbUpdate';
     readonly aggregate: ContractSpaceAggregate;
-    readonly markerRows: ReadonlyMap<string, { readonly storageHash: string }>;
+    readonly signatureRows: ReadonlyMap<string, { readonly storageHash: string }>;
     readonly invocation: CliInvocation;
     /** The `migration plan` that takes the database where `db update` was going. */
     readonly migrationPlan: MigrationPlanArguments;
@@ -63,7 +63,7 @@ export function mapPlannerError(
   const headRef = requireHeadRef(space);
   const unplannable: UnplannableExtensionSpace = {
     spaceId: error.spaceId,
-    fromHash: context.markerRows.get(error.spaceId)?.storageHash ?? EMPTY_CONTRACT_HASH,
+    fromHash: context.signatureRows.get(error.spaceId)?.storageHash ?? EMPTY_CONTRACT_HASH,
     targetHash: headRef.hash,
     command: context.action === 'dbInit' ? 'db init' : 'db update',
     invocation: context.invocation,
