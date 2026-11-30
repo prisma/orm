@@ -5,7 +5,7 @@ import { DriverAdapterError, type SqlQuery } from '@prisma/driver-adapter-utils'
 import pg, { DatabaseError } from 'pg'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type PrismaPgAdapter, PrismaPgAdapterFactory, withDatabase } from '../pg'
+import { PrismaPgAdapter, PrismaPgAdapterFactory, withDatabase } from '../pg'
 
 describe('PrismaPgAdapterFactory', () => {
   it('should subscribe to pool error events', async () => {
@@ -632,6 +632,21 @@ describe('withDatabase', () => {
     })
   })
 
+  it('changes the database of a socket URL with credentials and an empty host', () => {
+    const config = withDatabase(
+      { connectionString: 'socket://user:pass@/var/run/pgsql?encoding=utf8&db=maindb' },
+      'shadow_db',
+    )
+    expect(config.connectionString).toBe('socket://user:pass@/var/run/pgsql?encoding=utf8&db=shadow_db')
+    const params = new pg.Client(config).connectionParameters
+    expect(params).toMatchObject({
+      host: '/var/run/pgsql',
+      user: 'user',
+      password: 'pass',
+      database: 'shadow_db',
+    })
+  })
+
   it('accepts a unix-socket connection string', () => {
     const config = withDatabase({ connectionString: '/var/run/postgresql maindb' }, 'shadow_db')
     const params = new pg.Client(config).connectionParameters
@@ -727,6 +742,40 @@ describe('connectToShadowDb', () => {
     } finally {
       endSpy.mockRestore()
       await originalDispose()
+    }
+  })
+
+  it('closes the admin connection when creating the database fails', async () => {
+    const order: string[] = []
+    const factory = new PrismaPgAdapterFactory({ user: 'user', host: 'host', database: 'maindb', port: 5432 })
+    const mainAdapter = await factory.connect()
+    const { originalDispose } = stubDatabaseScripts(mainAdapter, order)
+    mainAdapter.executeScript = () => Promise.reject(new Error('create failed'))
+    vi.spyOn(factory, 'connect').mockResolvedValue(mainAdapter)
+
+    try {
+      await expect(factory.connectToShadowDb()).rejects.toThrow('create failed')
+      expect(order).toEqual(['dispose admin connection'])
+    } finally {
+      await originalDispose()
+    }
+  })
+
+  it('leaves a pool the user passed in open', async () => {
+    const userPool = new pg.Pool({ user: 'user', host: 'host', database: 'maindb', port: 5432 })
+    const userPoolEnd = vi.spyOn(userPool, 'end')
+    const factory = new PrismaPgAdapterFactory(userPool, { disposeExternalPool: true })
+    const executeScript = vi.spyOn(PrismaPgAdapter.prototype, 'executeScript').mockResolvedValue()
+
+    try {
+      const shadow = await factory.connectToShadowDb()
+      await shadow.dispose()
+      expect(executeScript).toHaveBeenCalledWith(expect.stringMatching(/^DROP DATABASE /))
+      expect(userPoolEnd).not.toHaveBeenCalled()
+    } finally {
+      executeScript.mockRestore()
+      userPoolEnd.mockRestore()
+      await userPool.end()
     }
   })
 })

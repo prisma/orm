@@ -401,9 +401,7 @@ export function withDatabase(config: pg.PoolConfig, database: string): pg.PoolCo
   }
 
   if (/^socket:/i.test(connectionString)) {
-    const url = parseUrl(connectionString)
-    url.searchParams.set('db', database)
-    return { ...config, connectionString: url.toString(), database }
+    return { ...config, connectionString: withSocketDatabase(connectionString, database), database }
   }
 
   const parts = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)[^?#]*(.*)$/i.exec(connectionString)
@@ -418,12 +416,17 @@ export function withDatabase(config: pg.PoolConfig, database: string): pg.PoolCo
   }
 }
 
-function parseUrl(connectionString: string): URL {
-  try {
-    return new URL(connectionString)
-  } catch {
-    throw new Error(unsupportedConnectionStringMessage)
-  }
+function withSocketDatabase(connectionString: string, database: string): string {
+  const fragmentStart = connectionString.search(/#|$/)
+  const beforeFragment = connectionString.slice(0, fragmentStart)
+  const fragment = connectionString.slice(fragmentStart)
+  const queryStart = beforeFragment.search(/\?|$/)
+  const base = beforeFragment.slice(0, queryStart)
+  const query = beforeFragment.slice(queryStart + 1)
+  const isDbParam = (param: string) => param === 'db' || param.startsWith('db=')
+  const params = query === '' ? [] : query.split('&').filter((param) => !isDbParam(param))
+  params.push(`db=${encodeURIComponent(database)}`)
+  return `${base}?${params.join('&')}${fragment}`
 }
 
 export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFactory {
@@ -476,7 +479,12 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
     const shadowConfig = withDatabase(this.config, database)
 
     const conn = this.externalPool ? new PrismaPgAdapter(this.externalPool, this.options) : await this.connect()
-    await conn.executeScript(`CREATE DATABASE "${database}"`)
+    try {
+      await conn.executeScript(`CREATE DATABASE "${database}"`)
+    } catch (error) {
+      await conn.dispose()
+      throw error
+    }
 
     const client = new pg.Pool(shadowConfig)
     return new PrismaPgAdapter(client, undefined, async () => {
