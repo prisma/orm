@@ -156,8 +156,9 @@ export interface ColumnDependent {
   /** The object as the target names it to a user, such as `row-level security policy "posts_read"`. */
   readonly object: string;
   /**
-   * The table a contract declares the object on, or `undefined` for an object no contract can
-   * declare, such as a view.
+   * The table a contract declares the object on, which the diff creates again when the table is
+   * managed, or `undefined` when the target does not drop the object before the column: a view, a
+   * foreign key into the column, a trigger or another object the target only reports.
    */
   readonly table: ModelTable | undefined;
 }
@@ -673,9 +674,11 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const label = `Cannot drop column "${location.table}"."${location.column}"`;
     const routes = `To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.`;
     const dependents = this.#target.columnDependents(location);
+    const notDropped = dependents.objects.flatMap(({ object, table }) =>
+      table === undefined ? [object] : [],
+    );
     const notCreatedAgain = dependents.objects.flatMap(({ object, table }) => {
-      if (table === undefined)
-        return [{ object, uses: `${object} uses it, which no contract can declare` }];
+      if (table === undefined) return [];
       const why = this.#notManagedReason(table, location.namespaceId);
       return why === undefined
         ? []
@@ -686,11 +689,26 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
             },
           ];
     });
-    if (notCreatedAgain.length > 0) {
+    if (notCreatedAgain.length > 0 || notDropped.length > 0) {
+      const consequences = [
+        ...(notCreatedAgain.length > 0
+          ? [
+              `This plan would not create ${joinedList(notCreatedAgain.map(({ object }) => object))} again.`,
+            ]
+          : []),
+        ...(notDropped.length > 0
+          ? [
+              `This plan does not drop ${joinedList(notDropped)}, so dropping the column would fail.`,
+            ]
+          : []),
+      ];
       return renameRefused(
         undefined,
-        `${label}: ${notCreatedAgain.map(({ uses }) => uses).join('; ')}`,
-        `${change}, so answering with --delete would drop the column, and with it ${joinedList(notCreatedAgain.map(({ object }) => object))}, which this plan would not create again. ${routes}`,
+        `${label}: ${[
+          ...notCreatedAgain.map(({ uses }) => uses),
+          ...notDropped.map((object) => `${object} uses it, which this plan does not drop first`),
+        ].join('; ')}`,
+        `${change}, so answering with --delete would drop the column, which needs ${joinedList([...notCreatedAgain.map(({ object }) => object), ...notDropped])} gone first. ${consequences.join(' ')} ${routes}`,
         location,
       );
     }

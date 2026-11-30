@@ -655,7 +655,16 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       [
         'no table, such as a view, read from the database',
         { kind: 'view', name: 'reporting.user_names', policyOn: undefined },
-        'view "reporting.user_names" uses it, which no contract can declare',
+        'view "reporting.user_names" uses it, which this plan does not drop first',
+      ],
+      [
+        'no table, such as a foreign key into the column, read from the database',
+        {
+          kind: 'table constraint',
+          name: 'posts_author_n_fkey on ext.posts',
+          policyOn: undefined,
+        },
+        'table constraint "posts_author_n_fkey on ext.posts" uses it, which this plan does not drop first',
       ],
     ])('%s', async (_, dependent, reason) => {
       const from = contractOf('from', fromUsers);

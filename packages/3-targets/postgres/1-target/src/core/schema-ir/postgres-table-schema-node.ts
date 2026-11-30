@@ -17,8 +17,11 @@ import type { PostgresPolicySchemaNode } from './postgres-policy-schema-node';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
 /**
- * An object the database records as using a column of a table, which the schema tree does not
- * show: a policy of a table in a schema that was not read, a view, a trigger or another object.
+ * An object that keeps PostgreSQL from dropping a column of the table without `CASCADE`, as the
+ * database's dependency records show it: a foreign key into the column, a view or materialized view,
+ * a rule, a trigger, a generated column of the table, a policy of a table in a schema that was not
+ * read, or another object. It leaves out the table's own constraints and indexes, which the drop
+ * removes, and the policies of tables in the schemas read, which the tree shows as policies.
  */
 export interface PostgresColumnDependent {
   readonly column: string;

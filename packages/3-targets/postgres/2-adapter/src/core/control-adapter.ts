@@ -1640,35 +1640,36 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 }
 
 /**
- * The objects that depend normally on a column of a table in schema `$1`, and not automatically as the table's own constraints do, which `DROP COLUMN` without `CASCADE` cannot drop, apart from the policies of tables in the schemas `$2` that introspection reads as policies. A view is named, not its rewrite rule; a policy comes with its own name and table, any other object with the kind and schema-qualified identity `pg_identify_object` gives it.
+ * The objects that keep `DROP COLUMN` without `CASCADE` from dropping a column of a table in schema `$1`: those that depend on the column normally and not also automatically, as the table's own constraints and indexes do, apart from the policies of tables in the schemas `$2`, which introspection reads as policies. Each object's dependencies on one column are grouped in a single pass over `pg_depend`, so the cost stays linear in the number of dependents. A view is named, not its `_RETURN` rule; a generated column is named, not its expression; a policy comes with its own name and table; any other object with the kind and schema-qualified identity `pg_identify_object` gives it.
  */
 const COLUMN_DEPENDENTS_SQL = `SELECT t.relname AS "table", a.attname AS "column", o.type AS "kind",
   COALESCE(p.polname, o.identity) AS "name", pn.nspname AS "policy_schema", pc.relname AS "policy_table"
-FROM pg_catalog.pg_depend d
+FROM (
+  SELECT dep.classid, dep.objid, dep.objsubid, dep.refobjid, dep.refobjsubid
+  FROM pg_catalog.pg_depend dep
+  JOIN pg_catalog.pg_class t ON t.oid = dep.refobjid
+  JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
+  WHERE dep.refclassid = 'pg_catalog.pg_class'::regclass
+    AND dep.refobjsubid > 0
+    AND t.relkind IN ('r', 'p')
+    AND tn.nspname = $1
+  GROUP BY dep.classid, dep.objid, dep.objsubid, dep.refobjid, dep.refobjsubid
+  HAVING bool_or(dep.deptype = 'n') AND NOT bool_or(dep.deptype IN ('a', 'i'))
+) d
 JOIN pg_catalog.pg_class t ON t.oid = d.refobjid
-JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
 JOIN pg_catalog.pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
-LEFT JOIN pg_catalog.pg_rewrite r ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND r.oid = d.objid
+LEFT JOIN pg_catalog.pg_rewrite v ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND v.oid = d.objid
+  AND v.rulename = '_RETURN'
+LEFT JOIN pg_catalog.pg_attrdef g ON d.classid = 'pg_catalog.pg_attrdef'::regclass AND g.oid = d.objid
 LEFT JOIN pg_catalog.pg_policy p ON d.classid = 'pg_catalog.pg_policy'::regclass AND p.oid = d.objid
 LEFT JOIN pg_catalog.pg_class pc ON pc.oid = p.polrelid
 LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
 CROSS JOIN LATERAL pg_catalog.pg_identify_object(
-  CASE WHEN r.oid IS NULL THEN d.classid ELSE 'pg_catalog.pg_class'::regclass END,
-  COALESCE(r.ev_class, d.objid),
-  CASE WHEN r.oid IS NULL THEN d.objsubid ELSE 0 END
+  CASE WHEN v.oid IS NULL AND g.oid IS NULL THEN d.classid ELSE 'pg_catalog.pg_class'::regclass END,
+  COALESCE(v.ev_class, g.adrelid, d.objid),
+  COALESCE(g.adnum, CASE WHEN v.oid IS NULL THEN d.objsubid ELSE 0 END)
 ) o
-WHERE d.refclassid = 'pg_catalog.pg_class'::regclass
-  AND d.refobjsubid > 0
-  AND d.deptype = 'n'
-  AND tn.nspname = $1
-  AND (r.oid IS NULL OR r.ev_class <> t.oid)
-  AND NOT (p.oid IS NOT NULL AND pn.nspname = ANY($2::text[]))
-  AND NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_depend own
-    WHERE own.classid = d.classid AND own.objid = d.objid
-      AND own.refclassid = d.refclassid AND own.refobjid = d.refobjid
-      AND own.refobjsubid = d.refobjsubid AND own.deptype IN ('a', 'i')
-  )
+WHERE NOT (p.oid IS NOT NULL AND pn.nspname = ANY($2::text[]))
 ORDER BY 1, 2, 3, 4`;
 
 /**

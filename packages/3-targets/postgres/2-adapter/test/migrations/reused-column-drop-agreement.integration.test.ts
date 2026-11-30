@@ -9,6 +9,7 @@ import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import {
+  PostgresDatabaseSchemaNode,
   PostgresRlsEnablement,
   PostgresRlsPolicy,
   postgresCreateNamespace,
@@ -66,6 +67,7 @@ function contractOf(
   field: string,
   policyUsing?: string,
   postsPolicyUsing?: string,
+  nUnique = false,
 ): Contract<SqlStorage> {
   const int4 = { dataType: 'pg/int4', codecId: 'pg/int4@1' };
   const policies = [
@@ -86,7 +88,7 @@ function contractOf(
               users: new StorageTable({
                 columns: { id: { ...int4, nullable: false }, n: { ...int4, nullable: true } },
                 primaryKey: { columns: ['id'] },
-                uniques: [],
+                uniques: nUnique ? [{ columns: ['n'] }] : [],
                 indexes: [
                   indexOn('users_n_expr_idx', '(n + 1)'),
                   indexOn('users_id_expr_idx', '(id + 1)'),
@@ -176,6 +178,9 @@ describe('a reused column drop planned from the contract and from the database',
   beforeEach(async () => {
     driver = await createDriver(database.connectionString);
     await resetDatabase(driver);
+    for (const schema of ['ext', 'reporting']) {
+      await driver.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    }
   }, testTimeout);
 
   afterEach(async () => {
@@ -382,6 +387,66 @@ describe('a reused column drop planned from the contract and from the database',
     );
     expect(policies.rows).toEqual([{ policyname: 'posts_read' }]);
   });
+  it('reads every object that keeps Postgres from dropping a column, and none that the drop removes by itself', {
+    timeout: testTimeout,
+  }, async () => {
+    for (const statement of [
+      `CREATE TABLE public.users (
+         id int4 PRIMARY KEY,
+         n int4 CONSTRAINT users_n_key UNIQUE,
+         g int4 GENERATED ALWAYS AS (n + 1) STORED,
+         CONSTRAINT users_n_check CHECK (n > 0)
+       )`,
+      'CREATE INDEX users_n_expr_idx ON public.users ((n + 1))',
+      'CREATE STATISTICS users_stats ON n, id FROM public.users',
+      'CREATE TABLE public.local_posts (id int4 PRIMARY KEY, user_n int4 REFERENCES public.users (n))',
+      'ALTER TABLE public.local_posts ENABLE ROW LEVEL SECURITY',
+      'CREATE POLICY local_posts_read ON public.local_posts FOR SELECT USING (EXISTS (SELECT 1 FROM public.users WHERE users.n > 0))',
+      'CREATE SCHEMA ext',
+      'CREATE TABLE ext.posts (id int4 PRIMARY KEY, author_n int4 REFERENCES public.users (n))',
+      'ALTER TABLE ext.posts ENABLE ROW LEVEL SECURITY',
+      'CREATE POLICY posts_read ON ext.posts FOR SELECT USING (EXISTS (SELECT 1 FROM public.users WHERE users.n > 0))',
+      'CREATE RULE posts_rule AS ON INSERT TO ext.posts WHERE (SELECT count(*) FROM public.users WHERE users.n > 0) > 0 DO ALSO NOTHING',
+      'CREATE RULE users_rule AS ON INSERT TO public.users WHERE NEW.n > 0 DO ALSO NOTHING',
+      'CREATE VIEW ext.user_names AS SELECT n FROM public.users',
+      'CREATE MATERIALIZED VIEW ext.user_names_saved AS SELECT n FROM public.users',
+      'CREATE FUNCTION public.unchanged() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$',
+      'CREATE TRIGGER users_n_trg BEFORE UPDATE OF n ON public.users FOR EACH ROW EXECUTE FUNCTION public.unchanged()',
+    ]) {
+      await driver!.query(statement);
+    }
+
+    const schema = await familyInstance.introspect({ driver: driver! });
+    PostgresDatabaseSchemaNode.assert(schema);
+
+    expect(schema.namespaces['public']?.tables['users']?.columnDependents).toEqual([
+      { column: 'n', kind: 'materialized view', name: 'ext.user_names_saved', policyOn: undefined },
+      {
+        column: 'n',
+        kind: 'policy',
+        name: 'posts_read',
+        policyOn: { schemaName: 'ext', table: 'posts' },
+      },
+      { column: 'n', kind: 'rule', name: 'posts_rule on ext.posts', policyOn: undefined },
+      { column: 'n', kind: 'rule', name: 'users_rule on public.users', policyOn: undefined },
+      { column: 'n', kind: 'table column', name: 'public.users.g', policyOn: undefined },
+      {
+        column: 'n',
+        kind: 'table constraint',
+        name: 'local_posts_user_n_fkey on public.local_posts',
+        policyOn: undefined,
+      },
+      {
+        column: 'n',
+        kind: 'table constraint',
+        name: 'posts_author_n_fkey on ext.posts',
+        policyOn: undefined,
+      },
+      { column: 'n', kind: 'trigger', name: 'users_n_trg on public.users', policyOn: undefined },
+      { column: 'n', kind: 'view', name: 'ext.user_names', policyOn: undefined },
+    ]);
+  });
+
   it.each([
     [
       'a policy of a table in a schema the plan does not read',
@@ -392,20 +457,44 @@ describe('a reused column drop planned from the contract and from the database',
         'CREATE POLICY audit_read ON ext.audit FOR SELECT USING (EXISTS (SELECT 1 FROM public.users WHERE users.n > 0))',
       ],
       'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
+      false,
     ],
     [
       'a view in any schema',
       ['CREATE SCHEMA reporting', 'CREATE VIEW reporting.user_names AS SELECT n FROM public.users'],
-      'view "reporting.user_names" uses it, which no contract can declare',
+      'view "reporting.user_names" uses it, which this plan does not drop first',
+      false,
+    ],
+    [
+      'a foreign key from a table no contract declares',
+      [
+        'ALTER TABLE public.users ADD CONSTRAINT users_n_key UNIQUE (n)',
+        'CREATE SCHEMA ext',
+        'CREATE TABLE ext.posts (id int4 PRIMARY KEY, author_n int4 REFERENCES public.users (n))',
+      ],
+      'table constraint "posts_author_n_fkey on ext.posts" uses it, which this plan does not drop first',
+      true,
     ],
   ])(
     'refuses to drop the column when %s uses it, as the database records, and plans the rename that keeps it',
     {
       timeout: testTimeout,
     },
-    async (_, statements, reason) => {
-      const origin = contractOf('reused-column-unread-origin', 'nick');
-      const destination = contractOf('reused-column-unread-destination', 'alias');
+    async (_, statements, reason, nUnique) => {
+      const origin = contractOf(
+        'reused-column-unread-origin',
+        'nick',
+        undefined,
+        undefined,
+        nUnique,
+      );
+      const destination = contractOf(
+        'reused-column-unread-destination',
+        'alias',
+        undefined,
+        undefined,
+        nUnique,
+      );
       await driver!.query(
         `CREATE TABLE public.users (
          id int4 PRIMARY KEY,

@@ -304,7 +304,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       undefined,
       'row-level security policy "audit_read" of table "audit" uses it, and table "audit" is set to @@control(observed)',
-      'row-level security policy "audit_read"',
+      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
     ],
     [
       'on a table no contract declares',
@@ -313,7 +313,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       undefined,
       'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"',
-      'row-level security policy "audit_read"',
+      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
     ],
     [
       'on a table another contract space declares',
@@ -322,7 +322,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       otherSpace(true),
       'row-level security policy "audit_read" of table "audit" uses it, and another contract space declares table "audit"',
-      'row-level security policy "audit_read"',
+      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
     ],
     [
       'in another namespace',
@@ -331,7 +331,7 @@ describe('planStatements, a new field stored in a column that objects of the dat
       true,
       undefined,
       'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
-      'row-level security policy "audit_read"',
+      'row-level security policy "audit_read" gone first. This plan would not create row-level security policy "audit_read" again.',
     ],
     [
       'that belongs to no table',
@@ -339,15 +339,27 @@ describe('planStatements, a new field stored in a column that objects of the dat
       [{ object: 'view "app.user_names"', table: undefined }],
       true,
       undefined,
-      'view "app.user_names" uses it, which no contract can declare',
-      'view "app.user_names"',
+      'view "app.user_names" uses it, which this plan does not drop first',
+      'view "app.user_names" gone first. This plan does not drop view "app.user_names", so dropping the column would fail.',
+    ],
+    [
+      'that belongs to no table, beside one of a table no contract declares',
+      undefined,
+      [
+        auditPolicy,
+        { object: 'table constraint "posts_author_n_fkey on app.posts"', table: undefined },
+      ],
+      true,
+      undefined,
+      'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"; table constraint "posts_author_n_fkey on app.posts" uses it, which this plan does not drop first',
+      'row-level security policy "audit_read" and table constraint "posts_author_n_fkey on app.posts" gone first. This plan would not create row-level security policy "audit_read" again. This plan does not drop table constraint "posts_author_n_fkey on app.posts", so dropping the column would fail.',
     ],
   ])(
     'refuses the drop when an object %s uses the column, and plans the rename it offers',
-    (_, audit, objects, complete, ownership, reason, named) => {
+    (_, audit, objects, complete, ownership, reason, consequence) => {
       expect(rejection(planWith(audit, { objects, complete }, ownership))).toMatchObject({
         summary: `Cannot drop column "users"."n": ${reason}`,
-        why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, and with it ${named}, which this plan would not create again. ${routes}`,
+        why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, which needs ${consequence} ${routes}`,
       });
       expect(
         planned(
