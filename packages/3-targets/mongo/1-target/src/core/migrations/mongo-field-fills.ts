@@ -25,7 +25,7 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableFieldNameReason } from './migration-factories';
-import { collectionControlPolicy } from './mongo-control-policy';
+import { rewritesToFitValidator } from './mongo-control-policy';
 import { discriminatorRenameOf } from './mongo-discriminator-renames';
 import { modelCoordinates } from './mongo-model-coordinates';
 import {
@@ -174,7 +174,7 @@ export function planFieldFills(
       return [];
     }
     if (input.schema.collection(collection) === undefined) return [];
-    if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
+    if (!rewritesToFitValidator(input.contract, collection)) return [];
     return Object.entries(definition.fields)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .flatMap(([field, contractField]): FieldFill[] => {

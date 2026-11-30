@@ -8,6 +8,7 @@ import {
   type ModelSpec,
   NS,
   plan,
+  planned,
   refusal,
   schemaCollection,
 } from './mongo-statement-fixtures';
@@ -176,16 +177,14 @@ describe('MongoMigrationPlanner, enum value refusals', () => {
     ]);
   });
 
-  it('refuses a removal in a time-series collection', () => {
+  it('plans no removal in a time-series collection', () => {
+    const timeSeries = { timeField: 'at' };
     const result = plan({
-      from: users('from', BEFORE),
-      to: users('to', REMOVED),
+      from: users('from', BEFORE, undefined, timeSeries),
+      to: users('to', REMOVED, undefined, timeSeries),
       schema: [schemaCollection('users', { timeseries: true })],
     });
-    expect(refusal(result).map(({ summary }) => summary)).toEqual([
-      'Cannot remove enum value "Status.ARCHIVED" inside field "status" from collection "users": it is a time-series collection',
-      'Cannot remove enum value "Status.ARCHIVED" inside field "tags" from collection "users": it is a time-series collection',
-    ]);
+    expect(planned(result).labels).toEqual([]);
   });
 
   it('refuses a removal in a collection another root model shares with no discriminator and stores the field untyped by the enum', () => {

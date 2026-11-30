@@ -22,8 +22,8 @@ import {
   documentsNotOfType,
   unrewritableFieldNameReason,
 } from './migration-factories';
-import { collectionControlPolicy } from './mongo-control-policy';
-import type { PlannedRewrite } from './mongo-rewrite-refusals';
+import { collectionControlPolicy, managedTimeSeriesCollection } from './mongo-control-policy';
+import { type PlannedRewrite, timeSeriesRefusal } from './mongo-rewrite-refusals';
 import {
   embeddedModelReason,
   type ModelMatchInput,
@@ -95,6 +95,29 @@ function unrewritableReason(contract: MongoContract, field: FieldCoordinate): st
 }
 
 /**
+ * The refusal of a `--convert` of a field of a time-series collection. The plan finds no type change there, since it rewrites no document of a collection without a validator, so the statement is refused before it is matched with one.
+ */
+function timeSeriesConversionRefusal(
+  statement: ResolvedFieldConvertStatement,
+  contract: MongoContract,
+): MigrationPlannerConflict | undefined {
+  const model = modelAt(contract, statement.field);
+  const collection = collectionOfModel(contract.domain, statement.field);
+  if (model === undefined || collection === undefined) return undefined;
+  if (!managedTimeSeriesCollection(contract, collection)) return undefined;
+  return timeSeriesRefusal({
+    kind: 'conversion',
+    collection,
+    field: ownStoredNameOf(model, statement.field.field),
+    variant: selectedVariantOf(contract.domain, statement.field),
+    model: statement.field,
+    storedKey: undefined,
+    keepAdvice: undefined,
+    renameStatement: undefined,
+  });
+}
+
+/**
  * The data transform of `--convert`: its check and its run select the documents whose field holds
  * a type the new field does not allow, and the user writes the update.
  */
@@ -109,6 +132,8 @@ export function convertTransform(
   if (unrewritable !== undefined) {
     return refuse(statement, unrewritable, 'Leave out this statement.', contracts);
   }
+  const timeSeries = timeSeriesConversionRefusal(statement, contracts.contract);
+  if (timeSeries !== undefined) return { kind: 'refused', conflict: timeSeries };
   if (change === undefined) {
     return refuse(statement, 'its type does not change', 'Leave out this statement.', contracts);
   }

@@ -2,6 +2,8 @@ import { asNamespaceId } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   contract,
+  type FieldTypeSpec,
+  NS,
   plan,
   planned,
   profiles,
@@ -331,6 +333,68 @@ describe('MongoMigrationPlanner, a field of a time-series collection', () => {
       plan({ from: readings('from', ['value']), to: readings('to', ['value']), schema }).kind,
     ).toBe('success');
   });
+
+  const typed = (seed: string, types: Readonly<Record<string, FieldTypeSpec>>) =>
+    contract(
+      seed,
+      {
+        Reading: {
+          collection: 'readings',
+          fields: ['_id', 'at', ...Object.keys(types)],
+          types: {
+            _id: { codecId: 'mongo/objectId@1' },
+            at: { codecId: 'mongo/date@1' },
+            ...types,
+          },
+        },
+      },
+      { readings: { timeField: 'at' } },
+    );
+  const LEAVE_OUT =
+    'Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before keep their values.';
+
+  it.each([
+    {
+      statement: '--convert',
+      from: typed('from', { value: { codecId: 'mongo/int32@1' } }),
+      to: typed('to', { value: { codecId: 'mongo/string@1' } }),
+      given: {
+        kind: 'convert',
+        entity: 'field',
+        field: { namespaceId: NS, model: 'Reading', field: 'value' },
+      },
+      conflict: {
+        kind: 'typeChangeRefused',
+        summary:
+          'Cannot convert field "value" in collection "readings": it is a time-series collection',
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot convert the values of the field. ${LEAVE_OUT}`,
+      },
+    },
+    {
+      statement: '--backfill',
+      from: typed('from', {}),
+      to: typed('to', { unit: { codecId: 'mongo/string@1' } }),
+      given: {
+        kind: 'backfill',
+        entity: 'field',
+        field: { namespaceId: NS, model: 'Reading', field: 'unit' },
+      },
+      conflict: {
+        kind: 'fieldFillRefused',
+        summary:
+          'Cannot backfill field "unit" in collection "readings": it is a time-series collection',
+        why: `MongoDB updates the documents of a time-series collection only through its metaField, so a data transform cannot fill the field. ${LEAVE_OUT}`,
+      },
+    },
+  ] as const)(
+    'refuses $statement, and the plan without it, as the refusal says, plans nothing',
+    ({ from, to, given, conflict }) => {
+      expect({
+        refused: refusal(plan({ from, to, schema, statements: [given] })),
+        without: planned(plan({ from, to, schema })).labels,
+      }).toEqual({ refused: [conflict], without: [] });
+    },
+  );
 
   it('is removed from the contract with nothing planned, since the collection has no validator', () => {
     expect(

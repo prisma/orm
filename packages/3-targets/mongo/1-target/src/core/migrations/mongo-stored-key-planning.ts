@@ -30,12 +30,15 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
-import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
+import {
+  collectionControlOf,
+  collectionControlPolicy,
+  rewritesToFitValidator,
+} from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
-  isTimeSeriesCollection,
   type PlannedRewrite,
   type RewriteCollection,
   rewriteRefusals,
@@ -469,7 +472,11 @@ export function planStoredKeyRewrites(
     }
     for (const place of places.value) {
       if (input.schema.collection(place.collection) === undefined) continue;
-      if (change.to === undefined && isTimeSeriesCollection(input.schema, place.collection)) {
+      if (
+        change.to === undefined &&
+        change.statement === undefined &&
+        !rewritesToFitValidator(contract, place.collection)
+      ) {
         continue;
       }
       const policy = collectionControlPolicy(contract, place.collection);
@@ -609,7 +616,7 @@ function validatorKeyRemovals(
 ): readonly (StoredKeyRewrite<RemoveStoredKeyCall> & { readonly key: string })[] {
   return input.schema.collections.flatMap((origin) => {
     const collection = origin.name;
-    if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
+    if (!rewritesToFitValidator(input.contract, collection)) return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
     const kept = declaredKeysOf(after);

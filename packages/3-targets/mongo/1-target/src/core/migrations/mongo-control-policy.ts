@@ -7,6 +7,7 @@ import {
 import {
   collectionControlPoliciesOf,
   collectionControlPolicyOf,
+  getsValidator,
   MongoCollection,
   type MongoContract,
 } from '@internal/mongo-contract';
@@ -68,4 +69,23 @@ export function collectionControlOf(
     policy: originalPolicy === 'managed' ? policy : originalPolicy,
     declared: original.control,
   };
+}
+
+/**
+ * Whether the plan rewrites the documents of `collection` for a change no statement asks for. It does so only to make them fit the collection's new validator, so only in a collection that gets one, as `getsValidator` decides: its control policy is `managed`, and it is not a time-series collection.
+ */
+export function rewritesToFitValidator(contract: MongoContract, collection: string): boolean {
+  const declared = declaredCollection(contract, collection);
+  return getsValidator(collection, {
+    collections: declared === undefined ? {} : { [collection]: declared },
+    defaultControlPolicy: contract.defaultControlPolicy,
+  });
+}
+
+/** Whether `contract` declares `collection` as a time-series collection whose control policy is `managed`: the plan leaves its documents as they are only because it has no validator. */
+export function managedTimeSeriesCollection(contract: MongoContract, collection: string): boolean {
+  return (
+    collectionControlPolicy(contract, collection) === 'managed' &&
+    declaredCollection(contract, collection)?.options?.timeseries !== undefined
+  );
 }

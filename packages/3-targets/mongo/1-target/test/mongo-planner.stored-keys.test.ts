@@ -246,39 +246,6 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
     });
   });
 
-  it('without an origin contract, refuses a key removal in a time-series collection', () => {
-    const validator = (...keys: string[]) => ({
-      bsonType: 'object',
-      properties: {
-        addresses: {
-          bsonType: 'array',
-          items: {
-            bsonType: 'object',
-            properties: Object.fromEntries(keys.map((key) => [key, { bsonType: 'string' }])),
-          },
-        },
-      },
-    });
-    expect(
-      refusal(
-        plan({
-          from: null,
-          to: users('to', { zip: STRING }, { jsonSchema: validator('zip') }),
-          schema: [
-            schemaCollection('users', { jsonSchema: validator('street', 'zip'), timeseries: true }),
-          ],
-        }),
-      ),
-    ).toEqual([
-      {
-        kind: 'fieldRemovalRefused',
-        summary:
-          'Cannot remove key "street" inside field "addresses" in collection "users": it is a time-series collection',
-        why: 'MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be removed from the documents that hold it. Keep the key in the contract, as an optional field if new documents leave it out, then run this command again.',
-      },
-    ]);
-  });
-
   it('refuses a rename in a time-series collection', () => {
     expect(
       refusal(
@@ -294,7 +261,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
         kind: 'statementRefused',
         summary:
           'Cannot rename value object field "Address.street" inside field "addresses" in collection "users": it is a time-series collection',
-        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be renamed in the documents. Keep the key's name in the contract, then run this command again.",
+        why: "MongoDB updates the documents of a time-series collection only through its metaField, so the key cannot be renamed in the documents. Keep the key's name in the contract, then run this command again without this statement.",
       },
     ]);
   });

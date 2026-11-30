@@ -46,6 +46,7 @@ import {
   collectionControlOf,
   collectionControlPolicy,
   managedOnBothSides,
+  rewritesToFitValidator,
 } from './mongo-control-policy';
 import { documentMoveOf, type MovingModel } from './mongo-document-moves';
 import {
@@ -1851,7 +1852,7 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
     if (originCollection === undefined) return [];
     const collection = input.collectionAfterRenames(originCollection);
     if (!input.keptCollections.has(collection)) return [];
-    if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
+    if (!rewritesToFitValidator(input.contract, collection)) return [];
     const destination = destinationModelOf(origin, input);
     if (destination === undefined) return [];
     const model = modelAt(input.fromContract, origin);
@@ -1910,7 +1911,7 @@ export function planValidatorFieldRemovals(input: {
   readonly contract: MongoContract;
 }): readonly FieldRemoval[] {
   return input.origin.collections.flatMap((originCollection) => {
-    if (collectionControlPolicy(input.contract, originCollection.name) !== 'managed') return [];
+    if (!rewritesToFitValidator(input.contract, originCollection.name)) return [];
     const destination = input.destination.collection(originCollection.name);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
     const kept = validatorFieldNamesOf(destination.validator.jsonSchema);

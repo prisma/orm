@@ -845,6 +845,7 @@
 ./contract: function documentIdRefusalReason(codecId: string, forbidden: readonly string[]): string
 ./contract: function embeddingModelOf(domain: ApplicationDomain, reference: MongoModelReference): string | undefined
 ./contract: function fieldBsonTypeRefusalOf(codecId: string, lookups: TypeLookups): FieldBsonTypeRefusal | undefined
+./contract: function getsValidator(name: string, declared: DeclaredCollections): boolean
 ./contract: function hasOwnFieldStoredAs(model: StoredNamesModel, storedName: string): boolean
 ./contract: function indexLookupKey(index: MongoIndexLookupInput): string
 ./contract: function isEmbedRelation(relation: ContractRelation): relation is ContractEmbedRelation

@@ -22,7 +22,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { collectionControlPolicy } from './mongo-control-policy';
+import { collectionControlPolicy, rewritesToFitValidator } from './mongo-control-policy';
 import { discriminatorRenameOf } from './mongo-discriminator-renames';
 import { type DocumentMove, documentMoveOf, type MovingModel } from './mongo-document-moves';
 import { documentCollectionOf, modelCoordinates, sameModel } from './mongo-model-coordinates';
@@ -31,6 +31,7 @@ import { inTwoSteps } from './mongo-rewrite-overlaps';
 import {
   SEPARATE_THE_MODELS,
   sharedCollectionWhy,
+  TIME_SERIES_LEAVE_OUT,
   TIME_SERIES_UPDATES,
 } from './mongo-rewrite-refusals';
 import {
@@ -287,7 +288,7 @@ function collectionRefusal(
     change,
     label,
     `collection "${change.collection}" is a time-series collection`,
-    `${TIME_SERIES_UPDATES}, so the plan does not rewrite or delete the documents of a variant there. Keep the variant and its discriminator value in the contract, then run this command again.`,
+    `${TIME_SERIES_UPDATES}, so the plan does not rewrite the documents of a variant there. ${TIME_SERIES_LEAVE_OUT}`,
   );
 }
 
@@ -474,8 +475,8 @@ function callOf(change: VariantChange): ReplaceStoredValueCall | DeleteDocuments
  * Deletes run first, so later rewrites read fewer documents; a delete and a replacement of the same
  * value are refused for the whole plan (see `overlapRefusal`), so the order does not decide what the
  * documents end as. A rewrite that would reach the documents of another root model in the same
- * collection is refused. In a collection whose control policy is not `managed`, a statement is refused and a
- * delete left out. The discriminator is read from the destination's base, so a base that renames it
+ * collection is refused. In a collection whose control policy is not `managed`, a statement is refused. A delete is
+ * left out in a collection that gets no validator (see `rewritesToFitValidator`). The discriminator is read from the destination's base, so a base that renames it
  * is followed, and a base that no longer has one keeps every document. A replacement of an enum value
  * that already moves a variant's value is that variant's replacement. With no origin contract,
  * nothing is known to have changed.
@@ -488,10 +489,9 @@ export function planVariantDocumentRewrites(
   const changes = modelCoordinates(fromContract).flatMap((origin) => {
     const change = changeOf(origin, fromContract, input);
     if (change === undefined) return [];
-    const unmanagedDelete =
-      change.to === undefined &&
-      collectionControlPolicy(input.contract, change.collection) !== 'managed';
-    return unmanagedDelete ? [] : [change];
+    const leftOut =
+      change.to === undefined && !rewritesToFitValidator(input.contract, change.collection);
+    return leftOut ? [] : [change];
   });
   const refusals = changes.flatMap((change) => {
     const refusal =

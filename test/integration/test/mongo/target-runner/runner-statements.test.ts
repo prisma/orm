@@ -211,7 +211,7 @@ describe('MongoMigrationPlanner and runner - statements', () => {
   );
 
   it(
-    'refuses at plan time to rename or remove a field of a live time-series collection, and plans nothing once it is kept',
+    'refuses at plan time to rename a field of a live time-series collection, and plans nothing when it is removed or kept',
     async () => {
       const withFields = (storageHash: string, fields: readonly string[]) =>
         contract(
@@ -254,15 +254,13 @@ describe('MongoMigrationPlanner and runner - statements', () => {
 
       expect({
         renamed: renamed.kind === 'failure' ? renamed.conflicts.map(({ summary }) => summary) : [],
-        removed: removed.kind === 'failure' ? removed.conflicts.map(({ summary }) => summary) : [],
+        removed: removed.kind === 'success' ? removed.plan.operations.length : removed.conflicts,
         kept: kept.kind === 'success' ? kept.plan.operations.length : kept.conflicts,
       }).toEqual({
         renamed: [
           'Cannot rename field "Reading.value" to "Reading.reading": collection "readings" is a time-series collection',
         ],
-        removed: [
-          'Cannot remove field "value" from collection "readings": it is a time-series collection',
-        ],
+        removed: 0,
         kept: 0,
       });
     },

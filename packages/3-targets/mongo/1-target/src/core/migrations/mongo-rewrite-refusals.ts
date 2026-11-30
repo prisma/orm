@@ -10,7 +10,6 @@ import {
   validatorRootShapesOf,
 } from '@internal/mongo-contract';
 import type { MongoFieldRewriteMeta } from '@internal/mongo-query-ast/control';
-import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { joinedList, modelNamesText, quotedList } from './mongo-plan-text';
 import { renameRefused } from './mongo-storage-renames';
 
@@ -67,6 +66,10 @@ export function earlierMigrationText(
 export const TIME_SERIES_UPDATES =
   'MongoDB updates the documents of a time-series collection only through its metaField';
 
+/** The advice for a statement refused in a time-series collection: the change it would rewrite the documents for needs no rewrite there. */
+export const TIME_SERIES_LEAVE_OUT =
+  'Run this command again without this statement: the collection has no validator, so without it the plan rewrites nothing there, and the documents written before keep their values.';
+
 /** What a planned rewrite does to a field's documents: a kind an operation's `meta.rewrite` names, or one carried out by an operation that names none. */
 export type RewriteKind = MongoFieldRewriteMeta['kind'] | 'removal' | 'conversion' | 'backfill';
 
@@ -97,7 +100,10 @@ interface RewriteWords {
   readonly preposition: string;
   /** Whether the rewrite reaches only the documents that hold the field, or every document its filter selects. */
   readonly reaches: 'holding' | 'selected';
-  readonly timeSeries: string;
+  /**
+   * Why a time-series collection refuses the rewrite, as the refusal's advice, given whether a statement asks for the rewrite; `undefined` for a kind the planner plans only to fit documents to a validator, so only in a collection the contract gives one (see `rewritesToFitValidator`). If the origin holds that collection as time-series, the contract changes the collection's time-series option, which MongoDB cannot change and the collection plan refuses.
+   */
+  readonly timeSeries: ((fromStatement: boolean) => string) | undefined;
   readonly sharedChange: string;
   readonly sharedGoal: (model: string, others: string) => string;
 }
@@ -109,8 +115,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'remove',
     preposition: 'from',
     reaches: 'holding',
-    timeSeries:
-      'so the field cannot be removed from the documents that hold it. Keep the field in the contract, as an optional field if new documents leave it out, then run this command again.',
+    timeSeries: undefined,
     sharedChange: 'removing the field would remove it from the documents',
     sharedGoal: (_model, others) => `To keep it in ${others} documents only`,
   },
@@ -120,8 +125,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'cast',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so the values of the field cannot be cast. Keep the field's type in the contract, then run this command again.",
+    timeSeries: undefined,
     sharedChange: 'casting the field would cast it in the documents',
     sharedGoal: (model) => `To change it in ${model} documents only`,
   },
@@ -131,8 +135,8 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'convert',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so a data transform cannot convert the values of the field. Keep the field's type in the contract, then run this command again.",
+    timeSeries: () =>
+      `so a data transform cannot convert the values of the field. ${TIME_SERIES_LEAVE_OUT}`,
     sharedChange: 'the data transform would convert it in the documents',
     sharedGoal: (model) => `To change it in ${model} documents only`,
   },
@@ -142,8 +146,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'fill',
     preposition: 'in',
     reaches: 'selected',
-    timeSeries:
-      'so the field cannot be filled in the documents. Make the field optional in the contract, then run this command again.',
+    timeSeries: undefined,
     sharedChange: 'filling the field would add it to the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -153,8 +156,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'backfill',
     preposition: 'in',
     reaches: 'selected',
-    timeSeries:
-      'so a data transform cannot fill the field. Make the field optional in the contract, then run this command again.',
+    timeSeries: () => `so a data transform cannot fill the field. ${TIME_SERIES_LEAVE_OUT}`,
     sharedChange: 'the data transform would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -164,8 +166,8 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'rename a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so the key cannot be renamed in the documents. Keep the key's name in the contract, then run this command again.",
+    timeSeries: (fromStatement) =>
+      `so the key cannot be renamed in the documents. Keep the key's name in the contract, then run this command again${fromStatement ? ' without this statement' : ''}.`,
     sharedChange: 'renaming the key would rename it in the documents',
     sharedGoal: (model) => `To rename it in ${model} documents only`,
   },
@@ -175,8 +177,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'remove a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      'so the key cannot be removed from the documents that hold it. Keep the key in the contract, as an optional field if new documents leave it out, then run this command again.',
+    timeSeries: undefined,
     sharedChange: 'removing the key would remove it from the documents',
     sharedGoal: (_model, others) => `To keep it in ${others} documents only`,
   },
@@ -186,8 +187,8 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'replace a value inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      "so the stored value cannot be replaced in the documents. Keep the enum value's stored value in the contract, then run this command again.",
+    timeSeries: (fromStatement) =>
+      `so the stored value cannot be replaced in the documents. Keep the enum value's stored value in the contract, then run this command again${fromStatement ? ' without this statement' : ''}.`,
     sharedChange: 'replacing the value would replace it in the documents',
     sharedGoal: (model) => `To replace it in ${model} documents only`,
   },
@@ -197,8 +198,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'remove a value inside',
     preposition: 'from',
     reaches: 'holding',
-    timeSeries:
-      'so the stored value cannot be removed from the documents that hold it. Keep the enum value in the contract, then run this command again.',
+    timeSeries: undefined,
     sharedChange: 'removing the value would remove it from the documents',
     sharedGoal: (_model, others) => `To keep it in ${others} documents only`,
   },
@@ -208,8 +208,7 @@ const WORDS: Readonly<Record<RewriteKind, RewriteWords>> = {
     verb: 'fill a key inside',
     preposition: 'in',
     reaches: 'holding',
-    timeSeries:
-      'so the key cannot be filled in the documents. Make the key optional in the contract, then run this command again.',
+    timeSeries: () => `so a data transform cannot fill the key. ${TIME_SERIES_LEAVE_OUT}`,
     sharedChange: 'filling the key would fill it in the documents',
     sharedGoal: (model) => `To fill it in ${model} documents only`,
   },
@@ -220,15 +219,6 @@ export interface RewriteCollection {
   readonly timeSeries: boolean;
   /** The `$jsonSchema` of the collection's validator before the change; `undefined` when it has none. */
   readonly validator: unknown;
-}
-
-/**
- * Whether the plan's origin holds collection `name` as a time-series collection. Such a collection
- * has no validator, so no change to the contract makes its documents stop fitting one: the plan
- * rewrites them only for a statement, which `rewriteRefusals` then refuses.
- */
-export function isTimeSeriesCollection(schema: MongoSchemaIR, name: string): boolean {
-  return schema.collection(name)?.options?.timeseries !== undefined;
 }
 
 /** What a rewrite does, as a refusal names it: the key it rewrites inside the field, when it names one. */
@@ -251,12 +241,14 @@ function refusalOf(
     : { kind: conflictKind, summary, why };
 }
 
-function timeSeriesRefusal(rewrite: PlannedRewrite): MigrationPlannerConflict {
+/** The refusal of a rewrite in a time-series collection, whose documents MongoDB does not let an update change outside the metaField. */
+export function timeSeriesRefusal(rewrite: PlannedRewrite): MigrationPlannerConflict | undefined {
   const words = WORDS[rewrite.kind];
+  if (words.timeSeries === undefined) return undefined;
   return refusalOf(
     rewrite,
     `Cannot ${action(rewrite)} field ${JSON.stringify(rewrite.field)} ${words.preposition} collection ${JSON.stringify(rewrite.collection)}: it is a time-series collection`,
-    `${TIME_SERIES_UPDATES}, ${words.timeSeries}`,
+    `${TIME_SERIES_UPDATES}, ${words.timeSeries(rewrite.keepAdvice === undefined)}`,
   );
 }
 
@@ -333,8 +325,9 @@ export function rewriteRefusals(
   arrivalOf: ArrivalOf | undefined,
 ): readonly MigrationPlannerConflict[] {
   const shared = sharedCollectionRefusal(rewrite, contract, collection.validator, arrivalOf);
+  const timeSeries = collection.timeSeries ? timeSeriesRefusal(rewrite) : undefined;
   return [
-    ...(collection.timeSeries ? [timeSeriesRefusal(rewrite)] : []),
+    ...(timeSeries === undefined ? [] : [timeSeries]),
     ...(shared === undefined ? [] : [shared]),
   ];
 }

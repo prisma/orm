@@ -51,7 +51,7 @@ function conflictsOf(schema: MongoSchemaIR) {
 const refusal = {
   kind: 'timeSeriesValidator',
   summary: 'Collection readings is a time-series collection, so it cannot have a validator',
-  why: 'MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. If the contract was emitted from models, run contract emit again: a contract built from models gives a time-series collection no validator. If it was written by hand, remove the validator from collection readings, or remove its timeseries option.',
+  why: 'MongoDB refuses a validator on a time-series collection, when it creates the collection and in a later collMod. If the contract was emitted from models, run `contract emit` again: a contract built from models gives a time-series collection no validator. If it was written by hand, remove the validator from collection readings, or remove its timeseries option.',
 };
 
 describe('a contract emitted before a time-series collection got no validator', () => {

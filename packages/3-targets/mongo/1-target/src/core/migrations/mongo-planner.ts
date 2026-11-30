@@ -31,7 +31,10 @@ import {
   convertTransform,
   type PlannedTransform,
 } from './mongo-data-transforms';
-import { documentsNotRewrittenWarnings } from './mongo-documents-not-rewritten';
+import {
+  documentsNotRewrittenWarnings,
+  timeSeriesDocumentsNotRewrittenWarnings,
+} from './mongo-documents-not-rewritten';
 import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
@@ -42,11 +45,7 @@ import {
   type RewriteFacts,
   variantDiscriminatorFilter,
 } from './mongo-rewrite-overlaps';
-import {
-  isTimeSeriesCollection,
-  type PlannedRewrite,
-  rewriteRefusals,
-} from './mongo-rewrite-refusals';
+import { type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import {
   arrivalOf,
   type FieldRemoval,
@@ -60,7 +59,7 @@ import {
 } from './mongo-statement-planning';
 import type { CollectionRenames } from './mongo-storage-renames';
 import { planStoredKeyFills } from './mongo-stored-key-fills';
-import { planStoredKeyRewrites } from './mongo-stored-key-planning';
+import { planStoredKeyRewrites, rewriteCollectionOf } from './mongo-stored-key-planning';
 import { suppressedCallWarning } from './mongo-suppressed-calls';
 import {
   castFieldCallOf,
@@ -360,10 +359,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       statements: options.statements,
     });
     if (!plannedFills.ok) return { kind: 'failure', conflicts: [...plannedFills.failure] };
-    const outsideTimeSeries = (collection: string) => !isTimeSeriesCollection(schema, collection);
-    const fills = plannedFills.value.filter(({ call }) =>
-      outsideTimeSeries(call.options.collection),
-    );
+    const fills = plannedFills.value;
     const variants = planVariantDocumentRewrites({
       statements: options.statements,
       fromContract,
@@ -384,7 +380,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     if (!variants.ok) return { kind: 'failure', conflicts: [...variants.failure] };
     const { deletes: variantDeletes, replacements: variantReplacements } = variants.value;
     const variantCalls = new Set<OpFactoryCall>(variantReplacements.map(({ call }) => call));
-    const removals: readonly FieldRemoval[] = (
+    const removals: readonly FieldRemoval[] =
       fromContract === null
         ? planValidatorFieldRemovals({ origin: schema, destination: destinationIR, contract })
         : planFieldRemovals({
@@ -397,8 +393,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
             keptCollections: new Set(
               schema.collectionNames.filter((name) => destinationIR.collection(name) !== undefined),
             ),
-          })
-    ).filter(({ call }) => outsideTimeSeries(call.collection));
+          });
     const typeChanges: readonly TypeChange[] =
       fromContract === null
         ? planValidatorTypeChanges({ origin: schema, destination: destinationIR, contract })
@@ -440,9 +435,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       }
       return [];
     });
-    const unconverted = typeChanges.filter(
-      (change) => !converted.includes(change) && outsideTimeSeries(change.collection),
-    );
+    const unconverted = typeChanges.filter((change) => !converted.includes(change));
     const rewritable = unconverted.filter(
       (change) => unrewritableFieldNameReason(change.field) === undefined,
     );
@@ -511,10 +504,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
         rewriteRefusals(
           rewrite,
           contract,
-          {
-            timeSeries: isTimeSeriesCollection(schema, rewrite.collection),
-            validator: schema.collection(rewrite.collection)?.validator?.jsonSchema,
-          },
+          rewriteCollectionOf(schema, rewrite.collection),
           arrivals,
         ),
       ),
@@ -705,6 +695,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       ...warnings,
       ...storedKeys.value.warnings,
       ...(match === undefined ? [] : documentsNotRewrittenWarnings(match)),
+      ...(match === undefined ? [] : timeSeriesDocumentsNotRewrittenWarnings(match)),
     ];
     const fieldLoss: readonly MigrationDataLoss[] = [
       ...variantDeletes.map(

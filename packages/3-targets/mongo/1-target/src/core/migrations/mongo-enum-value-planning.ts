@@ -32,7 +32,7 @@ import { bsonTypesOfCodec, codecStoresValue } from '@internal/mongo-contract/dat
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type StoredValue, unrewritableKeyReason } from './migration-factories';
-import { collectionControlPolicy } from './mongo-control-policy';
+import { collectionControlPolicy, rewritesToFitValidator } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import { joinedList, ONE_AT_A_TIME } from './mongo-plan-text';
 import { inTwoSteps } from './mongo-rewrite-overlaps';
@@ -766,8 +766,7 @@ function planEnum(
   const removals: EnumValueRewrite<RemoveStoredValueCall>[] = [];
   for (const change of checked) {
     for (const enumPlace of live) {
-      const policy = collectionControlPolicy(contract, enumPlace.place.collection);
-      if (policy !== 'managed') continue;
+      if (!rewritesAt(contract, change, enumPlace.place.collection)) continue;
       const at = {
         collection: enumPlace.place.collection,
         field: enumPlace.place.field,
@@ -812,6 +811,15 @@ function planEnum(
   return ok({ replacements, removals });
 }
 
+/**
+ * Whether the plan rewrites the stored value a change names in `collection`. A removal follows no statement, so it is planned only where the documents must fit a new validator; a replacement moves a value the user keeps, so it is planned, or refused, wherever the control policy is `managed`.
+ */
+function rewritesAt(contract: MongoContract, change: ValueChange, collection: string): boolean {
+  return change.to === undefined
+    ? rewritesToFitValidator(contract, collection)
+    : collectionControlPolicy(contract, collection) === 'managed';
+}
+
 /** The refusals of the places a change rewrites: keys MongoDB cannot rewrite, unmanaged collections for a rename, time-series and shared collections. */
 function placeRefusals(
   enums: EnumComparison,
@@ -831,6 +839,9 @@ function placeRefusals(
     const kind: PlannedRewrite['kind'] =
       change.to === undefined ? 'removeStoredValue' : 'replaceStoredValue';
     for (const { place, keys, together } of places) {
+      if (change.to === undefined && !rewritesToFitValidator(input.contract, place.collection)) {
+        continue;
+      }
       const policy = collectionControlPolicy(input.contract, place.collection);
       if (policy !== 'managed') {
         if (change.statement !== undefined) {

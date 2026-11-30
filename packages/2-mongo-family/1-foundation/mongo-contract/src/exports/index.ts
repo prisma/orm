@@ -153,6 +153,7 @@ export {
 } from '../stored-names';
 export { validateMongoStorage } from '../validate-storage';
 export type { DeclaredCollections } from '../validated-collections';
+export { getsValidator } from '../validated-collections';
 export {
   validatorEnumMemberRefusalOf,
   validatorEnumRefusalOf,

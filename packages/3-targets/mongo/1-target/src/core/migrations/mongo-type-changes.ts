@@ -21,7 +21,7 @@ import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { castsFrom, isConvertTarget } from './bson-convert';
 import { type CastFieldOptions, unrewritableFieldNameReason } from './migration-factories';
-import { collectionControlPolicy } from './mongo-control-policy';
+import { rewritesToFitValidator } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import {
   destinationFieldOf,
@@ -151,7 +151,7 @@ export function planFieldTypeChanges(
     if (destination === undefined || destinationModel === undefined) return [];
     const collection = collectionOfModel(input.contract.domain, destination);
     if (collection === undefined || !input.keptCollections.has(collection)) return [];
-    if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
+    if (!rewritesToFitValidator(input.contract, collection)) return [];
     return Object.keys(model.fields)
       .sort()
       .flatMap((field): TypeChange[] => {
@@ -188,7 +188,7 @@ export function planValidatorTypeChanges(input: {
 }): readonly TypeChange[] {
   return input.origin.collections.flatMap((originCollection) => {
     const collection = originCollection.name;
-    if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
+    if (!rewritesToFitValidator(input.contract, collection)) return [];
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
     const before = validatorDocumentShapesOf(originCollection.validator.jsonSchema);

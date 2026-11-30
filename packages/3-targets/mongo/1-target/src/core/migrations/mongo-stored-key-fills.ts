@@ -33,15 +33,10 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
-import { collectionControlPolicy } from './mongo-control-policy';
+import { collectionControlPolicy, rewritesToFitValidator } from './mongo-control-policy';
 import { temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
-import {
-  type ArrivalOf,
-  isTimeSeriesCollection,
-  type PlannedRewrite,
-  rewriteRefusals,
-} from './mongo-rewrite-refusals';
+import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
@@ -347,23 +342,21 @@ function fillPlaces(
     if (input.schema.collection(place.collection) === undefined) continue;
     if (
       required.statement === undefined &&
-      isTimeSeriesCollection(input.schema, place.collection)
+      !rewritesToFitValidator(input.contract, place.collection)
     ) {
       continue;
     }
     const policy = collectionControlPolicy(input.contract, place.collection);
     if (policy !== 'managed') {
-      if (required.statement !== undefined) {
-        conflicts.push(
-          refused(
-            required,
-            contracts,
-            `collection "${place.collection}" has control policy "${policy}"`,
-            () =>
-              'Statements fill only fields of collections whose control policy is "managed". Fill the field in the database yourself and leave out this statement.',
-          ),
-        );
-      }
+      conflicts.push(
+        refused(
+          required,
+          contracts,
+          `collection "${place.collection}" has control policy "${policy}"`,
+          () =>
+            'Statements fill only fields of collections whose control policy is "managed". Fill the field in the database yourself and leave out this statement.',
+        ),
+      );
       continue;
     }
     const unrewritable = namesOnPath(place, required.key).find(
