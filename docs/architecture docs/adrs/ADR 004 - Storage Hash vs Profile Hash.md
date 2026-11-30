@@ -12,9 +12,9 @@
 - Split hashing into two layers
 - **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
 - **profileHash**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
-- Store both in artifacts and in the database marker
+- Store both in artifacts and in the database's contract signature
 - Use storageHash for applicability of migrations and plan verification
-- The runtime compares the marker's `profile_hash` with the contract's `profileHash` and warns when they differ; `prisma db verify` reports the difference. The runtime never computes a profile of its own
+- The runtime compares the contract signature's `profile_hash` with the contract's `profileHash` and warns when they differ; `prisma db verify` reports the difference. The runtime never computes a profile of its own
 
 ## Details
 
@@ -27,20 +27,20 @@
 - Emitter produces `contract.json` and computes both hashes via canonicalization:
   - `storageHash = sha256(canonicalize({ storage: normalizeStorage(storage) }))`
   - `profileHash = sha256(canonicalize({ requiredCapabilities: flagsThatAreOn(requiredCapabilities) }))`
-- Database marker stores both hashes (plus optional diagnostic JSON and metadata)
-  - Note: the Postgres marker table column is still named `core_hash`, but it stores the **contract `storageHash`**
+- Contract signature stores both hashes (plus optional diagnostic JSON and metadata)
+  - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
-- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads marker `profile_hash`, compares it with the contract's `profileHash` and warns when they differ
+- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads the contract signature's `profile_hash`, compares it with the contract's `profileHash` and warns when they differ
 - Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
 
 #### storageHash mismatch
 - **Migrations**: edge is inapplicable and must be re-planned
-- **Runtime**: a warning, `CONTRACT.MARKER_MISMATCH` ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); `prisma db verify` fails on it
+- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH` ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); `prisma db verify` fails on it
 
 #### profileHash mismatch
-- **Runtime**: a warning, `CONTRACT.MARKER_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.
+- **Runtime**: a warning, `CONTRACT.SIGNATURE_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.
 - **Advisors**: suggest upgrading the database, or removing the capability from the contract's required capabilities
 - **PPg**: can surface remediation instructions
 
@@ -67,15 +67,15 @@
 
 ### Trade-offs
 
-- Slightly more complexity in artifacts and marker schema
+- Slightly more complexity in artifacts and contract signature schema
 
 ## Scope and non-goals
 
 ### In scope for MVP
 
 - Define canonicalization rules and implement both hashes in emitter
-- Persist both hashes in the database marker and artifacts
-- Runtime comparison of both hashes with the marker, with a warning on a mismatch (`CONTRACT.MARKER_MISMATCH`)
+- Persist both hashes in the database's contract signature and artifacts
+- Runtime comparison of both hashes with the contract signature, with a warning on a mismatch (`CONTRACT.SIGNATURE_MISMATCH`)
 - Preflight diagnostics for both categories
 
 ### Out of scope for MVP
@@ -86,7 +86,7 @@
 ## Backwards compatibility and migration
 
 - Existing contracts without profileHash are treated as profileHash = null
-- Marker migration adds a nullable profile_hash column and a marker schema version bump
+- Contract signature migration adds a nullable profile_hash column and a signature schema version bump
 - Old environments continue to verify coreHash as before
 
 ## Open questions
@@ -97,4 +97,4 @@
 
 - Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for the capabilities the contract requires
 - Verify storageHash for applicability and safety, surface profileHash drift with advisor guidance
-- Persist both in artifacts and database markers to support deterministic planning, safe execution, and platform insights
+- Persist both in artifacts and contract signatures to support deterministic planning, safe execution, and platform insights

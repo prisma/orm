@@ -81,7 +81,6 @@
     "./full-text": "./dist/full-text.mjs",
     "./full-text-index-authoring": "./dist/full-text-index-authoring.mjs",
     "./issue-planner": "./dist/issue-planner.mjs",
-    "./marker-lock": "./dist/marker-lock.mjs",
     "./migration": "./dist/migration.mjs",
     "./native-type-normalizer": "./dist/native-type-normalizer.mjs",
     "./op-factory-call": "./dist/op-factory-call.mjs",
@@ -102,6 +101,7 @@
     "./schema-ir-annotations": "./dist/schema-ir-annotations.mjs",
     "./server-version": "./dist/server-version.mjs",
     "./server-version-range": "./dist/server-version-range.mjs",
+    "./signature-lock": "./dist/signature-lock.mjs",
     "./sql-utils": "./dist/sql-utils.mjs",
     "./types": "./dist/types.mjs",
     "./package.json": "./package.json"

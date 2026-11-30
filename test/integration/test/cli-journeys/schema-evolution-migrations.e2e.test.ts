@@ -179,7 +179,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'init → swap → plan (uses --from marker hash) → apply → status',
+      'init → swap → plan (uses --from signature hash) → apply → status',
       async () => {
         const ctx: JourneyContext = setupJourney({
           connectionString: db.connectionString,
@@ -198,19 +198,19 @@ withTempDir(({ createTempDir }) => {
         expect(emit.exitCode, 'Z.01: contract emit v2').toBe(0);
 
         // Z.02: migration plan --name initial-evolution
-        // Since db init set the marker but no migration chain exists, migration plan
-        // creates from ∅ → additive. The marker won't match the chain root.
+        // Since db init set the signature but no migration chain exists, migration plan
+        // creates from ∅ → additive. The signature won't match the chain root.
         // Instead, we use db update for this transition (which is how it works in practice).
         // Journey Z tests the realistic "switch to migrations" workflow.
         clearDbRefForGreenfieldPlan(ctx.testDir);
         const plan = await runMigrationPlan(ctx, ['--name', 'initial-evolution']);
         expect(plan.exitCode, 'Z.02: migration plan').toBe(0);
 
-        // migrate fails because the db init marker doesn't match
-        // the migration chain root (planned from ∅→additive, but marker is at base).
+        // migrate fails because the db init signature doesn't match
+        // the migration chain root (planned from ∅→additive, but signature is at base).
         // Then db update recovers by applying the schema directly.
         const apply = await runMigrate(ctx);
-        expect(apply.exitCode, 'migrate rejects marker mismatch').toBe(2);
+        expect(apply.exitCode, 'migrate rejects signature mismatch').toBe(2);
 
         const update = await runDbUpdate(ctx);
         expect(update.exitCode, 'Z.03: db update recovery').toBe(0);

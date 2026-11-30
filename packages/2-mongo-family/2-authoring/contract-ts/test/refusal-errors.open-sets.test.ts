@@ -40,6 +40,62 @@ describe('refusalError for a value a later release adds', () => {
     expect(error.message).toContain('with a different type and collation.');
   });
 
+  const unusableName = (subject: string) =>
+    refusalError({
+      kind: 'nameUnsupported',
+      key: { kind: 'model', model: 'User' },
+      subject,
+      name: '__proto__',
+    }).message;
+
+  it('names each subject whose name cannot be a key', () => {
+    expect(
+      [
+        'model',
+        'valueObject',
+        'enum',
+        'root',
+        'collection',
+        'field',
+        'valueObjectField',
+        'relation',
+      ].map((subject) => unusableName(subject).replace(/ is named .*/, '')),
+    ).toEqual([
+      'A model',
+      'A value object',
+      'An enum',
+      'A root of model "User"',
+      'A collection',
+      'A field',
+      'A field',
+      'A relation',
+    ]);
+  });
+
+  it('treats a subject its own release cannot produce as a bug', () => {
+    expect(() => unusableName('index')).toThrow(
+      'The contract builder refused a name of a subject it does not word, "index".',
+    );
+  });
+
+  it('words each collection setting a model without a collection defines', () => {
+    expect(
+      ['indexes', 'collectionOptions', 'controlPolicy', 'shardKey'].map(
+        (setting) =>
+          refusalError({
+            kind: 'collectionSettingWithoutCollection',
+            key: { kind: 'collectionSettings', model: 'User' },
+            setting,
+          }).message,
+      ),
+    ).toEqual([
+      'Model "User" defines indexes but has no collection to attach them to.',
+      'Model "User" defines collectionOptions but has no collection to attach them to.',
+      'Model "User" defines controlPolicy but has no collection to attach it to.',
+      'Model "User" defines shardKey but has no collection to attach them to.',
+    ]);
+  });
+
   it('treats a refusal of a kind its own release cannot produce as a bug', () => {
     expect(() => refusalError({ kind: '%future added value', key: undefined })).toThrow(
       /words every refusal of its own release/,

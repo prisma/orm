@@ -12,7 +12,7 @@ import type {
 } from '@internal/framework-components/emission';
 import { type ImportRequirement, renderImports } from '@internal/ts-render';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   deduplicateImports,
   fieldTypesMapExpression,
@@ -105,7 +105,7 @@ export function generateContractDts(
   // Validate all namespace entries are present.
   for (const [nsId, ns] of namespaceEntries) {
     if (ns === undefined) {
-      throw new InternalError(`domain namespace "${nsId}" is not present on the contract`);
+      throw new InvariantError(`domain namespace "${nsId}" is not present on the contract`);
     }
   }
 

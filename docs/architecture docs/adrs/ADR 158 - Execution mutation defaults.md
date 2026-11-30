@@ -27,7 +27,7 @@ We specifically need:
 
 - a place to record mutation-default intent that is addressable by **(table, column)** so SQL lanes can use it
 - one shared implementation so lanes don’t drift
-- a hashing/verification story where changing mutation defaults does **not** force unnecessary database marker updates
+- a hashing/verification story where changing mutation defaults does **not** force unnecessary contract signature updates
 
 ## Design constraints
 
@@ -35,7 +35,7 @@ We specifically need:
 - **Table/column addressing**: SQL lanes operate on tables and columns; mutation defaults must be discoverable without consulting models.
 - **Shared execution behavior**: we don’t want each lane reimplementing defaulting rules.
 - **Generator compatibility**: a generator must be compatible with the backing column type (at minimum by `codecId`, and later by column facets like length/precision when available).
-- **No unnecessary marker updates**: edits to execution-only semantics (like mutation defaults) must not require updating DB marker verification state.
+- **No unnecessary signature updates**: edits to execution-only semantics (like mutation defaults) must not require updating contract signature verification state.
 
 ## Decision
 
@@ -101,11 +101,11 @@ When authoring a mutation:
 
 If both an execution mutation default and a database default exist for the same column, the execution default shadows the database default on writes through the ORM, and a write outside the ORM gets the database default. This is allowed, and authoring emits no diagnostic: the user wrote both on purpose, as in Prisma 7's `@default(now()) @updatedAt` ([`explicit-opt-in-over-diagnostics.mdc`](../../../.agents/rules/explicit-opt-in-over-diagnostics.mdc)).
 
-## Hashing and marker verification
+## Hashing and contract signature verification
 
 Today, the contract’s hashing split (for example, `coreHash` vs `profileHash`) is too coarse for execution-only semantics.
 
-Mutation defaults change how the execution plane fills omitted values, but they do **not** change what the database must satisfy. We should not have to update the database marker for those edits.
+Mutation defaults change how the execution plane fills omitted values, but they do **not** change what the database must satisfy. We should not have to update the database's contract signature for those edits.
 
 ### Proposed hash model: section-owned hashes
 
@@ -116,12 +116,12 @@ Move to section-owned hashes, where each top-level section computes its own hash
 - `executionHash`: hash of `execution` (including `execution.mutations.defaults`)
 - `contractHash` (optional): hash of `{ storageHash, executionHash, ... }` for distribution/debugging
 
-### Marker verification under the new scheme
+### Contract signature verification under the new scheme
 
-The database marker verifies only what the database must satisfy:
+The database's contract signature verifies only what the database must satisfy:
 
 - verify `storageHash` and `profileHash`
-- do **not** require marker updates when `executionHash` changes
+- do **not** require signature updates when `executionHash` changes
 
 ## Worked example (proposed contract shape)
 
@@ -184,30 +184,30 @@ flowchart TD
   SH --> Root[contractHash]
   EH --> Root
 
-  SH --> Marker[(DB marker)]
+  SH --> Signature[(contract signature)]
   Caps --> PH[profileHash]
-  PH --> Marker
-  EH -. not required .-> Marker
+  PH --> Signature
+  EH -. not required .-> Signature
 ```
 
 ## Consequences
 
 ### Benefits
 
-- Storage remains DB-verifiable and marker semantics stay crisp.
+- Storage remains DB-verifiable and contract signature semantics stay crisp.
 - Mutation defaults work for SQL lanes (table/column addressing).
 - One shared defaulting implementation reduces drift across lanes.
-- Execution-only changes don’t require database marker updates.
+- Execution-only changes don’t require contract signature updates.
 
 ### Costs
 
 - Adds a new contract section (`execution`) and associated hashing model changes.
 - Requires a generator registry + compatibility validation infrastructure in the execution plane.
-- Requires evolving existing hashing/marker ADRs (follow-up work) to match the new scheme.
+- Requires evolving existing hashing and signature ADRs (follow-up work) to match the new scheme.
 
 ## Related
 
-- ADR 021 — Contract Marker Storage
+- ADR 021 — Contract Signature Storage
 - ADR 004 — Storage Hash vs Profile Hash (this ADR proposes an evolution beyond that split)
 - ADR 155 — Driver/Codec boundary value representation and responsibilities (codecId-based compatibility reasoning)
 

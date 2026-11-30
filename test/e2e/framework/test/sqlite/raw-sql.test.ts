@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import type { SqlParamRefMutator } from '@prisma/orm-family-sql/relational-core/middleware';
+import type { SqlParamRefMutator } from '@prisma/orm-family-sql/relational-core';
 import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
 import { sql } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
@@ -33,7 +33,7 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const client = sqlite({
     contract: contractFromJson<Contract>(contractJson),
     path: dbPath,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(middleware ? { middleware } : {}),
   });
   const contract = client.contract;

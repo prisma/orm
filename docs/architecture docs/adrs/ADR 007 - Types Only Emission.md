@@ -65,7 +65,7 @@ const rows = await runtime.execute(plan)
 ### Plans and verification
 
 - Plans embed `meta.coreHash`
-- Runtime verifier compares with DB marker per ADR 021
+- Runtime verifier compares with contract signature per ADR 021
 - Plan hashing ignores lane details per ADR 013
 
 ### Lanes and code generation
@@ -123,7 +123,7 @@ const rows = await runtime.execute(plan)
 - ADR 008 — Dev auto-emit, CI explicit emit
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 011 — Unified Plan model across lanes
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 025 — Plan caching & memoization
 - ADR 097 — Tooling runs on canonical JSON only
 - ADR 098 — Runtime accepts contract object or JSON

@@ -8,7 +8,7 @@ import type { Contract } from './fixtures/generated/contract';
 import contractJson from './fixtures/generated/contract.json' with { type: 'json' };
 
 const contract = contractFromJson<Contract>(contractJson);
-const options = { contract, verifyMarker: false as const };
+const options = { contract, verifyContractSignature: false as const };
 
 type Queryable = Pick<PostgresTransactionContext<Contract>, 'raw' | 'execute' | 'query'>;
 

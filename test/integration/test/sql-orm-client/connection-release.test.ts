@@ -93,7 +93,7 @@ async function createPooledRuntime(pool: Pool, strategy: IncludeStrategy) {
     context,
     adapter: instance.adapter,
     driver: instance.driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const parents = new Collection({ runtime, context }, 'Parent', { namespaceId: 'public' });
   const included = parents

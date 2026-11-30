@@ -26,7 +26,7 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Type } from 'arktype';
 import { contractError } from './contract-errors';
 import { standardSchemaProblems } from './standard-schema-problems';
@@ -126,7 +126,7 @@ function patternOf(text: string, signedKeys: readonly string[] = []): RegExp {
 }
 
 function refuseDeclaration(id: DataTypeId, why: string): never {
-  throw new InternalError(`Data type ${id}: ${why}`);
+  throw new InvariantError(`Data type ${id}: ${why}`);
 }
 
 function checkText(id: DataTypeId, text: SqlTypeText, paramKeys: readonly string[]): void {
@@ -391,7 +391,7 @@ export function sqlBaseName<Params extends SqlTypeParams>(
   params: SqlTypeParams,
 ): string {
   if (type.sql.nameIsCatalogText) {
-    throw new InternalError(
+    throw new InvariantError(
       `Data type ${type.id} names its type by its catalog text, so it has no base name.`,
     );
   }
@@ -405,7 +405,7 @@ export function sqlBaseName<Params extends SqlTypeParams>(
     undefined,
   );
   if (fewest === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Data type ${type.id} has no written text and no render, so it has no base name.`,
     );
   }
@@ -429,7 +429,7 @@ export function unquotedSqlBaseName<Params extends SqlTypeParams>(
   if (type.sql.claimsKind === undefined) return sqlBaseName(type, params);
   const { typeName } = validateSqlTypeParams(type, params);
   if (typeof typeName !== 'string') {
-    throw new InternalError(
+    throw new InvariantError(
       `Data type ${type.id} claims the kind "${type.sql.claimsKind}" but declares no string typeName parameter.`,
     );
   }
@@ -458,7 +458,9 @@ export function sqlDataTypeOfCodec(codecId: string, lookups: TypeLookups): SqlDa
     );
   }
   if (!isSqlDataType(type)) {
-    throw new InternalError(`Data type ${type.id} is not a SQL data type, so it has no type name.`);
+    throw new InvariantError(
+      `Data type ${type.id} is not a SQL data type, so it has no type name.`,
+    );
   }
   return type;
 }
@@ -587,7 +589,7 @@ export function renderSqlCatalogText<Params extends SqlTypeParams>(
 ): string {
   const validated = validateSqlTypeParams(type, params);
   if (type.sql.claimsKind !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Data type ${type.id} claims the kind "${type.sql.claimsKind}" and has no catalog text.`,
     );
   }

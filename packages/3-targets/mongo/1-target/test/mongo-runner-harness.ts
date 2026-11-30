@@ -1,5 +1,5 @@
 import type {
-  MarkerOperations,
+  ContractSignatureOperations,
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
@@ -52,11 +52,13 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NOOP_MARKER_OPS: MarkerOperations = {
-  markerLocation: '_prisma_migrations',
-  readMarker: async () => null,
-  initMarker: async () => {},
-  updateMarker: async () => true,
+export const NOOP_SIGNATURE_OPS: ContractSignatureOperations = {
+  signatureLocation: '_prisma_migrations',
+  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
+  readSignature: async () => null,
+  readDatabaseConfig: async () => ({ policies: undefined }),
+  initSignature: async () => {},
+  updateSignature: async () => true,
   writeLedgerEntry: async () => {},
 };
 
@@ -254,7 +256,7 @@ export function makePlan(ops: readonly AnyMongoMigrationOperation[]): MigrationP
 export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -271,7 +273,10 @@ export interface Harness {
 }
 
 export function makeHarness(
-  options: { readonly ddlError?: unknown; readonly markerOps?: MarkerOperations } = {},
+  options: {
+    readonly ddlError?: unknown;
+    readonly signatureOps?: ContractSignatureOperations;
+  } = {},
 ): Harness {
   const log = new EventLog();
   const driver = new StubMongoDriver(log);
@@ -287,7 +292,7 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    markerOps: options.markerOps ?? NOOP_MARKER_OPS,
+    signatureOps: options.signatureOps ?? NOOP_SIGNATURE_OPS,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {
@@ -301,7 +306,7 @@ export function makeHarness(
 }
 
 export function makeContract(profileHash: string): MongoContract {
-  // The runner reads `profileHash` for marker writes and `storage` (via
+  // The runner reads `profileHash` for signature writes and `storage` (via
   // `verifyMongoSchema → contractToMongoSchemaIR`) for post-apply
   // verification. Empty `collections` paired with the harness's empty
   // `introspectSchema` stub produces a passing verify.

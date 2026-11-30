@@ -7,7 +7,7 @@
 - **Migration identity (section 3 below).** `migrationId` is now computed from `(strippedManifest, ops)` only. The full source and destination contract IRs are not part of the hash input. ADR 199 captures the storage-only identity model.
 - **Contracts embedded in the manifest (section 7 below).** `migration.json` no longer inlines `fromContract` / `toContract`. The full contract IRs live as sibling `start-contract.json` / `end-contract.json` files next to the manifest (the snapshot convention from ADR 197); the manifest itself records only the storage-hash bookends. The author-time data-migration code reads the snapshots through TypeScript imports. The change was driven by TML-2512; the runner-independence property — apply only needs `migration.json` + `ops.json` per package — is locked in by regression tests in `@internal/migration-tools`.
 
-**Target resolution by walking to a tip (2026-09-24).** `findLeaf`, `findLatestMigration` and the codes `MIGRATION.AMBIGUOUS_TARGET`, `MIGRATION.NO_TARGET` and `MIGRATION.NO_INITIAL_MIGRATION` described in section 2 were removed. No command resolves a target by walking from the empty hash to a single leaf: origins and destinations come from a ref, the emitted head, the live marker, or an explicit flag, and a graph with several branch tips is a normal state rather than an error. `migration plan` and `migration new` resolve a missing `--from` the same way (the `db` ref, else greenfield on an empty graph, else `MIGRATION.PLAN_ORIGIN_UNKNOWN`). Removed in [prisma/orm#30389](https://github.com/prisma/orm/pull/30389), which lists the sites that changed.
+**Target resolution by walking to a tip (2026-09-24).** `findLeaf`, `findLatestMigration` and the codes `MIGRATION.AMBIGUOUS_TARGET`, `MIGRATION.NO_TARGET` and `MIGRATION.NO_INITIAL_MIGRATION` described in section 2 were removed. No command resolves a target by walking from the empty hash to a single leaf: origins and destinations come from a ref, the emitted head, the live contract signature, or an explicit flag, and a graph with several branch tips is a normal state rather than an error. `migration plan` and `migration new` resolve a missing `--from` the same way (the `db` ref, else greenfield on an empty graph, else `MIGRATION.PLAN_ORIGIN_UNKNOWN`). Removed in [prisma/orm#30389](https://github.com/prisma/orm/pull/30389), which lists the sites that changed.
 
 The rest of the body — offline planning via contract-to-schemaIR conversion, graph-topology ordering, direct SQL on disk, transactional apply with resume semantics, and "from" contract resolution — remains accurate.
 
@@ -15,7 +15,7 @@ The rest of the body — offline planning via contract-to-schemaIR conversion, g
 
 ## Context
 
-Prisma Next models migrations as directed edges between contract hashes (ADR 001). The planner, runner, marker, and ledger infrastructure existed for `db init` (bootstrap a fresh DB from a contract) and `db update` (push changes to a live DB). However, there was no way to persist migration edges to disk, which is required for:
+Prisma Next models migrations as directed edges between contract hashes (ADR 001). The planner, runner, contract signature, and ledger infrastructure existed for `db init` (bootstrap a fresh DB from a contract) and `db update` (push changes to a live DB). However, there was no way to persist migration edges to disk, which is required for:
 
 - **Reviewable schema changes**: Teams need migration files in version control for code review and audit trails.
 - **Offline planning**: Planning a migration without a database connection, so CI, agents, and developers get identical results.
@@ -35,7 +35,7 @@ Key tensions:
 
 ## Constraints
 
-- **ADR 001**: Migrations are directed edges from `fromHash` to `toHash`, applicable only when the DB marker equals `fromHash`.
+- **ADR 001**: Migrations are directed edges from `fromHash` to `toHash`, applicable only when the database's contract signature equals `fromHash`.
 - **ADR 010**: Canonicalization rules applied before all hashing.
 - **ADR 028**: On-disk format with `migration.json` + `ops.json`, content-addressed `migrationId`.
 - **ADR 039**: Migration graph path resolution, cycle/orphan detection.
@@ -61,7 +61,7 @@ Migrations are directed edges in a graph where nodes are contract hashes and edg
 
 **Branch detection**: Two migrations sharing the same `from` hash that target different `to` hashes create divergent branches, detected as `AMBIGUOUS_TARGET`. This is a hard error requiring explicit resolution — the system never silently picks a winner.
 
-**Ref-based targeting**: Named refs map environment names (e.g., `staging`, `production`) to a `(hash, invariants)` tuple. Storage is per-file: `migrations/refs/<name>.json`, each file carrying `{ hash, invariants: string[] }`. When a ref is provided via `--to`, `migration status` and `migrate` use the ref hash as the structural target *and* compute `effectiveRequired = ref.invariants − marker.invariants` to drive invariant-aware routing through `findPathWithInvariants`. This allows commands to work on divergent graphs by selecting a specific branch and additionally requires the selected path to apply the named data invariants. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
+**Ref-based targeting**: Named refs map environment names (e.g., `staging`, `production`) to a `(hash, invariants)` tuple. Storage is per-file: `migrations/refs/<name>.json`, each file carrying `{ hash, invariants: string[] }`. When a ref is provided via `--to`, `migration status` and `migrate` use the ref hash as the structural target *and* compute `effectiveRequired = ref.invariants − contract signature.invariants` to drive invariant-aware routing through `findPathWithInvariants`. This allows commands to work on divergent graphs by selecting a specific branch and additionally requires the selected path to apply the named data invariants. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).
 
 ### 3. Content-addressed migration identity
 
@@ -82,15 +82,15 @@ The `from` and `to` hashes are included in the manifest and therefore in the `mi
 `migrate` executes each pending migration as an independent `runner.execute()` call within a single transaction:
 
 1. Acquire advisory lock
-2. Validate marker matches the migration's `from` hash
+2. Validate contract signature matches the migration's `from` hash
 3. Execute operations (precheck → SQL → postcheck per operation)
 4. Verify schema against destination contract
-5. Update marker and ledger
+5. Update signature and ledger
 6. Commit
 
-The first migration uses `origin: null` — the runner expects no marker on a fresh database, not `EMPTY_CONTRACT_HASH`. Subsequent migrations validate the marker against their `from` hash.
+The first migration uses `origin: null` — the runner expects no signature on a fresh database, not `EMPTY_CONTRACT_HASH`. Subsequent migrations validate the signature against their `from` hash.
 
-If migration N fails, migrations 1..N-1 are already committed. Re-running `migrate` resumes from the last successful state. The marker reflects progress. If a migration fails, the transaction rolls back and the marker stays at the previous state — partially applied migrations are impossible.
+If migration N fails, migrations 1..N-1 are already committed. Re-running `migrate` resumes from the last successful state. The signature reflects progress. If a migration fails, the transaction rolls back and the signature stays at the previous state — partially applied migrations are impossible.
 
 `migrate` is policy-agnostic — it derives allowed operation classes from the operations already present in `ops.json`. The policy gate belongs at plan time (`migration plan`), not apply time.
 
@@ -119,14 +119,14 @@ When `--from` is provided, graph reconstruction and target resolution are skippe
 - **Deterministic ordering**: Graph-topology ordering via BFS shortest-path provides unambiguous ordering even with revisited contract hashes and cycles.
 - **Structural branch detection**: Parallel development produces a hard error with clear resolution steps, not silent data loss.
 - **Ref-based targeting**: Named refs allow commands to work on divergent graphs by explicitly selecting a target branch.
-- **Resume safety**: Transactional per-migration execution with marker-based progress tracking.
+- **Resume safety**: Transactional per-migration execution with contract signature-based progress tracking.
 - **Reuse**: No new planner — offline planning reuses the existing `PostgresMigrationPlanner` via schema IR conversion.
 
 ### Negative
 
 - **Lossy conversion**: `contractToSchemaIR` drops codec metadata. If the planner ever needs codec-level information, the converter must be extended.
 - **Manual branch resolution**: Two developers planning concurrently must resolve the branch manually (delete one migration, re-plan, or use `--from`). Future `migration rebase` tooling can automate this.
-- **No `db update` to migrations transition path**: Databases managed with `db update` have a marker but no migration history. Switching to migrations requires a baseline migration. Closed by ADR 218: `migration plan` auto-emits a baseline bundle on an empty graph when the `db` ref is non-null.
+- **No `db update` to migrations transition path**: Databases managed with `db update` have a contract signature but no migration history. Switching to migrations requires a baseline migration. Closed by ADR 218: `migration plan` auto-emits a baseline bundle on an empty graph when the `db` ref is non-null.
 
 ## Alternatives considered
 

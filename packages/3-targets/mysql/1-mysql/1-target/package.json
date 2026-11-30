@@ -68,10 +68,10 @@
     "./default-normalizer": "./dist/default-normalizer.mjs",
     "./descriptor-meta-runtime": "./dist/descriptor-meta-runtime.mjs",
     "./errors": "./dist/errors.mjs",
-    "./marker-lock": "./dist/marker-lock.mjs",
     "./migration": "./dist/migration.mjs",
     "./pack": "./dist/pack.mjs",
     "./runtime": "./dist/runtime.mjs",
+    "./signature-lock": "./dist/signature-lock.mjs",
     "./sql-utils": "./dist/sql-utils.mjs",
     "./types": "./dist/types.mjs",
     "./package.json": "./package.json"

@@ -73,7 +73,7 @@ describe('createTestRuntime target list decoding', () => {
       stackInstance: { adapter: stubAdapter, stack: { target: {} } },
       context: createTestContext(contract, stubAdapter),
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const plan = planFromAst(
@@ -111,7 +111,7 @@ describe('createTestRuntime target list decoding', () => {
       stackInstance: { adapter: stubAdapter, stack: { target } },
       context: createTestContext(contract, stubAdapter),
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const plan = planFromAst(

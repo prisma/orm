@@ -156,6 +156,8 @@
 ./contract-builder: export type FullTextMatchesOptions from @prisma/orm-target-postgres/target/operation-types
 ./contract-builder: export type FullTextRankOptions from @prisma/orm-target-postgres/target/operation-types
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type IndexTypeBuilder from @prisma/orm-family-sql/contract/index-types
+./contract-builder: export type IndexTypeRegistration from @prisma/orm-family-sql/contract/index-types
 ./contract-builder: export type JsonValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type NamespaceId from @prisma/orm-framework/contract/types
@@ -248,6 +250,7 @@
 ./migration-tools/spaces: everything from @prisma/orm-toolchain/migration-tools/spaces
 ./migration: everything from @prisma/orm-target-postgres/target/migration
 ./orm-client: everything from @prisma/orm-family-sql/orm-client
+./relational-core/ast: everything from @prisma/orm-family-sql/relational-core/ast
 ./runtime: class Ea_PostgresRuntimeImpl, protected required method getListDecoder(): PostgresListDecoder_2
 ./runtime: class Ea_PostgresRuntimeImpl<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> extends SqlRuntimeBase<TContract>
 ./runtime: const isPgClient: (pg: Client | Pool) => pg is Client

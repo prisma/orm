@@ -133,8 +133,16 @@ type CreateTestRuntimeOptions<TContract extends Contract<SqlStorage>> = Omit<
 export function createTestRuntime<TContract extends Contract<SqlStorage>>(
   options: CreateTestRuntimeOptions<TContract>,
 ): Runtime {
-  const { stackInstance, context, driver, verifyMarker, middleware, mode, log, closeRefusal } =
-    options;
+  const {
+    stackInstance,
+    context,
+    driver,
+    verifyContractSignature,
+    middleware,
+    mode,
+    log,
+    closeRefusal,
+  } = options;
   const target = blindCast<
     TargetListDecoderContribution,
     'test stack target may contribute the runtime list-decoder hook structurally'
@@ -144,7 +152,7 @@ export function createTestRuntime<TContract extends Contract<SqlStorage>>(
       context,
       adapter: stackInstance.adapter,
       driver,
-      ...ifDefined('verifyMarker', verifyMarker),
+      ...ifDefined('verifyContractSignature', verifyContractSignature),
       ...ifDefined('middleware', middleware),
       ...ifDefined('mode', mode),
       ...ifDefined('log', log),
@@ -175,17 +183,17 @@ export async function drainPlanExecution(
 }
 
 /**
- * Sets up database schema and data, then writes the contract marker. This helper DRYs up the common pattern of database setup in tests.
+ * Sets up database schema and data, then writes the contract signature. This helper DRYs up the common pattern of database setup in tests.
  *
- * Callers must supply `bootstrapMarkerTables` (typically
- * `bootstrapPostgresSignMarkerTables` from integration `postgres-bootstrap.ts`)
+ * Callers must supply `bootstrapSignatureTables` (typically
+ * `bootstrapPostgresSignTables` from integration `postgres-bootstrap.ts`)
  * so this package does not depend on the postgres adapter/target packs.
  */
 export async function setupTestDatabase<TClient extends TestSqlClient>(
   client: TClient,
   contract: Contract<SqlStorage>,
   setupFn: (client: TClient) => Promise<void>,
-  bootstrapMarkerTables: (client: TClient) => Promise<void>,
+  bootstrapSignatureTables: (client: TClient) => Promise<void>,
 ): Promise<void> {
   await client.query('drop schema if exists prisma_contract cascade');
   await client.query('drop schema if exists prisma cascade');
@@ -193,12 +201,12 @@ export async function setupTestDatabase<TClient extends TestSqlClient>(
 
   await setupFn(client);
 
-  await bootstrapMarkerTables(client);
-  await writeTestContractMarker(client, contract);
+  await bootstrapSignatureTables(client);
+  await writeTestContractSignature(client, contract);
 }
 
-export interface SeedMarkerInput {
-  /** Logical space for the marker row; defaults to {@link APP_SPACE_ID}. */
+export interface SeedSignatureInput {
+  /** Logical space for the signature row; defaults to {@link APP_SPACE_ID}. */
   readonly space?: string;
   readonly storageHash: string;
   readonly profileHash: string;
@@ -206,12 +214,15 @@ export interface SeedMarkerInput {
 }
 
 /**
- * Seeds a contract marker row directly via raw SQL. Test-only: the production
- * write path goes through the control adapter SPI (`initMarker`/`updateMarker`),
+ * Seeds a contract signature row directly via raw SQL. Test-only: the production
+ * write path goes through the control adapter SPI (`initSignature`/`updateSignature`),
  * which needs a `ControlDriverInstance`; these fixtures hold a raw `pg.Client`,
  * so they perform a minimal `INSERT` over the columns the runtime reads back.
  */
-export async function seedTestMarker(client: TestSqlClient, input: SeedMarkerInput): Promise<void> {
+export async function seedTestSignature(
+  client: TestSqlClient,
+  input: SeedSignatureInput,
+): Promise<void> {
   await client.query(
     `insert into prisma.signatures (space, core_hash, profile_hash, invariants)
      values ($1, $2, $3, $4::text[])`,
@@ -220,14 +231,14 @@ export async function seedTestMarker(client: TestSqlClient, input: SeedMarkerInp
 }
 
 /**
- * Seeds the app-space marker for a contract. Thin wrapper over
- * {@link seedTestMarker} for the common "write the marker for this contract" case.
+ * Seeds the app-space signature for a contract. Thin wrapper over
+ * {@link seedTestSignature} for the common "write the signature for this contract" case.
  */
-export async function writeTestContractMarker(
+export async function writeTestContractSignature(
   client: TestSqlClient,
   contract: Contract<SqlStorage>,
 ): Promise<void> {
-  await seedTestMarker(client, {
+  await seedTestSignature(client, {
     storageHash: contract.storage.storageHash,
     profileHash: contract.profileHash,
   });
@@ -479,7 +490,7 @@ export function createStubAdapter(): StubAdapter {
       id: 'stub-profile',
       target: 'postgres',
       capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst, _ctx: { contract: Contract<SqlStorage>; params?: readonly unknown[] }) {
       const sqlText = JSON.stringify(ast);

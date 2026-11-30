@@ -1,7 +1,11 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import { computeStorageHash } from '@internal/contract/hashing';
-import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import { emit as emitContractArtifacts } from '@internal/emitter';
 import { CliStructuredError } from '@internal/errors/control';
 import type { AuthoringPslBlockDescriptorNamespace } from '@internal/framework-components/authoring';
@@ -13,6 +17,7 @@ import type {
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   MigrationPlanOperation,
   OperationPreview,
   VerifyDatabaseResult,
@@ -36,7 +41,7 @@ import {
 } from '@internal/migration-tools/spaces';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
 import { errorContractTypesModuleMissing } from '../utils/cli-errors';
@@ -289,7 +294,7 @@ class ControlClientImpl implements ControlClient {
       action: 'verify',
       kind: 'spanStart',
       spanId: 'verify',
-      label: 'Verifying database marker...',
+      label: 'Verifying contract signature...',
     });
 
     try {
@@ -502,7 +507,7 @@ class ControlClientImpl implements ControlClient {
       frameworkComponents,
       mode: options.strict ? 'strict' : 'lenient',
       skipSchema: options.skipSchema,
-      skipMarker: options.skipMarker,
+      skipSignature: options.skipSignature,
       ...ifDefined('prismaSpace', this.options.target.contractSpace),
       ...ifDefined('invocation', options.invocation),
       ...ifDefined('verifySnapshotContent', this.snapshotVerifier),
@@ -569,18 +574,23 @@ class ControlClientImpl implements ControlClient {
     return ok(applied.value);
   }
 
-  async readMarker(): Promise<ContractMarkerRecord | null> {
+  async readSignature(): Promise<ContractSignatureRecord | null> {
     const { driver, familyInstance } = await this.ensureConnected();
-    // The CLI client's readMarker reads the app's marker. Per-extension
+    // The CLI client's readSignature reads the app's signature. Per-extension
     // readers go through the orchestrator's per-space planner / runner
     // boundary, which threads the extension's space id through the
     // family interface explicitly.
-    return familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    return familyInstance.readSignature({ driver, space: APP_SPACE_ID });
   }
 
-  async readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
+  async readAllSignatures(): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const { driver, familyInstance } = await this.ensureConnected();
-    return familyInstance.readAllMarkers({ driver });
+    return familyInstance.readAllSignatures({ driver });
+  }
+
+  async readDatabaseConfig(): Promise<DatabaseConfigRecord> {
+    const { driver, familyInstance } = await this.ensureConnected();
+    return familyInstance.readDatabaseConfig({ driver });
   }
 
   /** Reads the per-migration journal; omit `space` to return every space. */
@@ -712,7 +722,7 @@ class ControlClientImpl implements ControlClient {
     this.init();
 
     if (!this.familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
 
     onProgress?.({
@@ -820,7 +830,7 @@ class ControlClientImpl implements ControlClient {
     }
     this.init();
     if (!this.familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
 
     let contract: Contract;
@@ -884,7 +894,7 @@ class ControlClientImpl implements ControlClient {
   ): ReturnType<typeof emitContractArtifacts> {
     const familyInstance = this.familyInstance;
     if (!familyInstance) {
-      throw new InternalError('Family instance was not initialized. This is a bug.');
+      throw new InvariantError('Family instance was not initialized. This is a bug.');
     }
     const { contractSerializer } = this.options.target;
     return emitContractArtifacts(contract, this.stack!, this.options.family.emission, {

@@ -112,7 +112,7 @@ describe('integration: prepared whole-query raw statements', {
       context,
       adapter: stackInstance.adapter,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     closeFns.push(

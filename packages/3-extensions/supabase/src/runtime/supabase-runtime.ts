@@ -125,7 +125,7 @@ export class SupabaseRuntimeImpl<
       Ea_PreparedStatementQueryTarget &
       Ea_PreparedStatementExecuteTarget = {
       [ea_transactionStart]: ea_createTransactionStart(),
-      [activitySource]: self.connectionActivitySource(conn, () => session),
+      [activitySource]: self.ea_connectionActivitySource(conn, () => session),
       query<Row>(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: ActivityExecuteOptions,
@@ -157,7 +157,7 @@ export class SupabaseRuntimeImpl<
       },
 
       async transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction> {
-        return self.beginTransactionOn(conn, session, parent, options);
+        return self.ea_beginTransactionOn(conn, session, parent, options);
       },
 
       /**
@@ -220,7 +220,7 @@ export class SupabaseRuntimeImpl<
         connection: (options?: ActivityExecuteOptions) => open(options)(),
         [activitySource]: {
           startActivity: async (activity) =>
-            runtime().startActivityOnRoute(route, activity, undefined),
+            runtime().ea_startActivityOnRoute(route, activity, undefined),
           planContentHash: async (plan) =>
             runtime().planContentHashFor(plan, 'connection', undefined),
         },

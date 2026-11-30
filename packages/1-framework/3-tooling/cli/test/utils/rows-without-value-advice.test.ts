@@ -385,7 +385,7 @@ describe('the advice for rows a required field has no value for', () => {
       failedPrecheck: {
         operationId: 'alterNullability.setNotNull.Item.note',
         description: 'ensure no NULL values in "note"',
-        planStartsFromMarker: true,
+        planStartsFromSignature: true,
       },
     };
     expect(

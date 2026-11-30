@@ -46,7 +46,7 @@ describe('errorChangePolicyForbids', () => {
         spaceId: 'app',
         command: 'db update',
         change: ['migrate'],
-        source: { kind: 'marker' },
+        source: { kind: 'database' },
         targetHash: TARGET,
         migrationPlan: { from: NOT_RECORDED, to: { kind: 'default' } },
         invocation: undefined,
@@ -62,7 +62,7 @@ describe('errorChangePolicyForbids', () => {
         spaceId: 'app',
         command: 'db update',
         change: ['migrate'],
-        source: { kind: 'marker' },
+        source: { kind: 'database' },
         targetHash: TARGET,
         migrationPlan: { from: reference(TARGET), to: { kind: 'default' } },
         invocation,
@@ -72,7 +72,7 @@ describe('errorChangePolicyForbids', () => {
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
       severity: 'error',
       summary: "This database's change policy permits only migrations",
-      why: 'The marker records change: migrate, so db update may not move it.',
+      why: 'The database records change: migrate, so db update may not move it.',
       fix: recovery,
       nextActions: [{ kind: 'user-choice', label: recovery }],
       meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
@@ -85,14 +85,14 @@ describe('errorChangePolicyForbids', () => {
         spaceId: 'app',
         command: 'db sign',
         change: ['migrate'],
-        source: { kind: 'marker' },
+        source: { kind: 'database' },
         targetHash: TARGET,
         migrationPlan: { from: reference(TARGET), to: { kind: 'default' } },
         invocation,
       }).toEnvelope(),
     ).toMatchObject({
       summary: "This database's change policy permits only migrations",
-      why: 'The marker records change: migrate, so db sign may not sign it.',
+      why: 'The database records change: migrate, so db sign may not sign it.',
       meta: { spaceId: 'app', command: 'db sign', change: ['migrate'] },
     });
   });
@@ -105,7 +105,7 @@ describe('errorChangePolicyForbids', () => {
         spaceId: 'app',
         command: 'db migrate',
         change: ['reconcile'],
-        source: { kind: 'marker' },
+        source: { kind: 'database' },
         targetHash: TARGET,
         migrationPlan: { from: reference(TARGET), to: { kind: 'default' } },
         invocation,
@@ -115,7 +115,7 @@ describe('errorChangePolicyForbids', () => {
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
       severity: 'error',
       summary: "This database's change policy permits only db update",
-      why: 'The marker records change: reconcile, so db migrate may not move it.',
+      why: 'The database records change: reconcile, so db migrate may not move it.',
       fix: `Reconcile the database: ${reconcile}`,
       nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
       meta: { spaceId: 'app', command: 'db migrate', change: ['reconcile'] },
@@ -180,14 +180,14 @@ describe('errorChangePolicyForbids', () => {
     },
     { permitPolicyChange: false, reconcile: '{bin} db update --to production --db <url>' },
   ])(
-    "names the ref the user gave when the marker's policy refuses db migrate, repeating --permit-policy-change only when given: $permitPolicyChange",
+    "names the ref the user gave when the signature's policy refuses db migrate, repeating --permit-policy-change only when given: $permitPolicyChange",
     ({ permitPolicyChange, reconcile }) => {
       expect(
         errorChangePolicyForbids({
           spaceId: 'app',
           command: 'db migrate',
           change: ['reconcile'],
-          source: { kind: 'marker' },
+          source: { kind: 'database' },
           targetHash: TARGET,
           migrationPlan: { from: reference(TARGET), to: { kind: 'default' } },
           ref: { name: 'production', permitPolicyChange },
@@ -195,14 +195,14 @@ describe('errorChangePolicyForbids', () => {
         }).toEnvelope(),
       ).toMatchObject({
         summary: "This database's change policy permits only db update",
-        why: 'The marker records change: reconcile, so db migrate may not move it.',
+        why: 'The database records change: reconcile, so db migrate may not move it.',
         fix: `Reconcile the database: ${reconcile}`,
         nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
       });
     },
   );
 
-  it("names the ref the user gave when the marker's policy refuses db update", () => {
+  it("names the ref the user gave when the signature's policy refuses db update", () => {
     const recovery = `Author a migration with \`{bin} migration plan --from ${TARGET}\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate --to production --db <url>\`.`;
 
     expect(
@@ -210,7 +210,7 @@ describe('errorChangePolicyForbids', () => {
         spaceId: 'app',
         command: 'db update',
         change: ['migrate'],
-        source: { kind: 'marker' },
+        source: { kind: 'database' },
         targetHash: TARGET,
         migrationPlan: { from: reference(TARGET), to: { kind: 'default' } },
         ref: { name: 'production', permitPolicyChange: false },

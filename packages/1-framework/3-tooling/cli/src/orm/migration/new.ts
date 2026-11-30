@@ -8,6 +8,7 @@ import { join, resolve } from 'pathe';
 import type { MigrationNewResult } from '../../control-api/operations/migration-new';
 import { executeMigrationNewCommand } from '../../control-api/operations/migration-new';
 import type { CreateControlClient } from '../../control-api/types';
+import { RECORDED_OR_EMPTY_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliInvocation, selfEmitCommand } from '../../utils/printed-command';
 import { valueLines } from '../data-lines';
@@ -82,8 +83,8 @@ export function createMigrationNewCommand(createClient: CreateControlClient) {
           placeholder: 'slug',
         }),
         from: flag.string({
-          brief: 'Starting contract hash (default: the db ref)',
-          placeholder: 'hash',
+          brief: `Starting contract reference (${RECORDED_OR_EMPTY_CONTRACT_REF_FORMS}); default: the db ref`,
+          placeholder: 'contract',
         }),
       },
     },

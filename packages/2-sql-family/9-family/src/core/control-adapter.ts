@@ -1,9 +1,11 @@
-import type { ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord, LedgerEntryRecord } from '@internal/contract/types';
 import type {
+  ContractSignatureDestination,
+  ContractSignatureInsert,
   ControlAdapterInstance,
   ControlStack,
-  MarkerDestination,
-  MarkerInsert,
+  DatabaseConfigRecord,
+  DatabasePolicies,
 } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import type {
@@ -53,41 +55,57 @@ export interface ExecuteRequestLowerer extends Lowerer {
 export interface SqlControlAdapter<TTarget extends string = string>
   extends ControlAdapterInstance<'sql', TTarget>,
     ExecuteRequestLowerer {
-  /** Where the database keeps the contract markers, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. */
-  readonly markerLocation: string;
+  /** Where the database keeps the contract signatures, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. */
+  readonly signatureLocation: string;
+
+  /** Where the database records its config, as messages name it to the user, such as "the table prisma.config" on PostgreSQL. */
+  readonly databaseConfigLocation: string;
 
   /**
-   * Reads the contract marker for `space` from the database, returning
-   * `null` if no marker row exists for that space (or if the marker
+   * Reads the database's config from wherever the target records it, whatever contract spaces the database has signed. A database that records none reads as a record whose fields are all `undefined`. A target that keeps its policies in the application space's signature builds the record from that signature. See `ControlFamilyInstance.readDatabaseConfig`.
+   */
+  readDatabaseConfig(driver: SqlControlDriverInstance<TTarget>): Promise<DatabaseConfigRecord>;
+
+  /**
+   * Records the database's policies in its config without signing any space, as a run that changes only the policies does. A target that keeps the policies in the application space's signature sets them there, keeping the rest of that signature, and refuses when the database has no application signature.
+   */
+  recordDatabasePolicies(
+    driver: SqlControlDriverInstance<TTarget>,
+    policies: DatabasePolicies,
+  ): Promise<void>;
+
+  /**
+   * Reads the contract signature for `space` from the database, returning
+   * `null` if no signature row exists for that space (or if the signature
    * table itself is missing). Implementations are responsible for the
    * dialect-specific existence probe (e.g. Postgres
    * `information_schema.tables` vs SQLite `sqlite_master`) and parameter
    * placeholders.
    *
    * `space` is required so callers cannot accidentally fall through to
-   * the app's marker row when reading per-extension markers.
+   * the app's signature row when reading per-extension signatures.
    *
-   * A target whose tables an earlier release left in another form, which a command that changes the database brings up to date, throws `CONTRACT.PRISMA_SPACE_BEHIND` here and in {@link readAllMarkers} and {@link readLedger}, except for the `_prisma` space, whose row no earlier release wrote.
+   * A target whose tables an earlier release left in another form, which a command that changes the database brings up to date, throws `CONTRACT.PRISMA_SPACE_BEHIND` here and in {@link readAllSignatures} and {@link readLedger}, except for the `_prisma` space, whose row no earlier release wrote.
    *
    * @param driver - ControlDriverInstance for executing queries (target-specific)
-   * @param space - Contract space id whose marker row to read (e.g. `'app'`)
-   * @returns Resolved marker record, or `null` if not yet stamped.
+   * @param space - Contract space id whose signature row to read (e.g. `'app'`)
+   * @returns Resolved signature record, or `null` if not yet stamped.
    */
-  readMarker(
+  readSignature(
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
-  ): Promise<ContractMarkerRecord | null>;
+  ): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every marker row from `prisma.signatures` on PostgreSQL (one per
+   * Reads every signature row from `prisma.signatures` on PostgreSQL (one per
    * contract space) and returns them keyed by `space`. Used by the
-   * per-space verifier to detect marker-vs-on-disk drift and orphan
-   * marker rows. Returns an empty map when the marker table does not
+   * per-space verifier to detect signature-vs-on-disk drift and orphan
+   * signature rows. Returns an empty map when the signature table does not
    * yet exist (fresh database / never-signed project).
    */
-  readAllMarkers(
+  readAllSignatures(
     driver: SqlControlDriverInstance<TTarget>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
 
   /**
    * Reads the per-migration ledger journal in apply order. When `space` is
@@ -99,41 +117,41 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<readonly LedgerEntryRecord[]>;
 
   /**
-   * Inserts the initial marker row for `space` (`INSERT` only). Fails when a
+   * Inserts the initial signature row for `space` (`INSERT` only). Fails when a
    * row for that space already exists. Used by `signSpaces()` so concurrent first-time
    * stamps cannot silently overwrite each other. `updated_at` is DB-side
-   * (`now()` / `strftime('%Y-%m-%dT%H:%M:%fZ','now')`). Mirrors `MongoControlAdapter.initMarker`.
+   * (`now()` / `strftime('%Y-%m-%dT%H:%M:%fZ','now')`). Mirrors `MongoControlAdapter.initSignature`.
    */
-  insertMarker(
+  insertSignature(
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
-    destination: MarkerInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void>;
 
   /**
-   * Writes the initial marker row for `space` as an upsert (`INSERT … ON
+   * Writes the initial signature row for `space` as an upsert (`INSERT … ON
    * CONFLICT (space) DO UPDATE SET …`), so re-stamping a space overwrites the
    * existing row rather than failing. `updated_at` is stamped with a DB-side
    * time expression (`now()` / `strftime('%Y-%m-%dT%H:%M:%fZ','now')`), never an app-side clock.
    */
-  initMarker(
+  initSignature(
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void>;
 
   /**
-   * Atomically advances the marker row for `space` (compare-and-swap on
+   * Atomically advances the signature row for `space` (compare-and-swap on
    * `core_hash = expectedFrom`). Returns `true` when the swap matched a row,
-   * `false` when another process advanced the marker first. `destination.invariants`
+   * `false` when another process advanced the signature first. `destination.invariants`
    * is written verbatim when supplied (the union/dedupe policy lives upstream)
-   * and left untouched when omitted. Mirrors `MongoControlAdapter.updateMarker`.
+   * and left untouched when omitted. Mirrors `MongoControlAdapter.updateSignature`.
    */
-  updateMarker(
+  updateSignature(
     driver: SqlControlDriverInstance<TTarget>,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean>;
 
   /**
@@ -162,14 +180,17 @@ export interface SqlControlAdapter<TTarget extends string = string>
   withTransaction<T>(driver: SqlControlDriverInstance<TTarget>, fn: () => Promise<T>): Promise<T>;
 
   /**
-   * Inside a transaction `withTransaction` opened, takes the marker lock for `db sign` while it reads and writes markers. Migration runners take the same lock themselves. The lock covers the marker table, so it is the same for every space. The adapter decides how long the lock lives and releases it no later than when that transaction ends, whether it commits or rolls back. A target that already holds the lock there, through `withTransaction` or {@link holdMarkerLock}, does nothing here.
+   * Inside a transaction `withTransaction` opened, takes the signature lock for `db sign` while it reads and writes signatures. Migration runners take the same lock themselves. The lock covers the signature table, so it is the same for every space. The adapter decides how long the lock lives and releases it no later than when that transaction ends, whether it commits or rolls back. A target that already holds the lock there, through `withTransaction` or {@link holdSignatureLock}, does nothing here.
    */
-  lockMarker(driver: SqlControlDriverInstance<TTarget>): Promise<void>;
+  lockSignature(driver: SqlControlDriverInstance<TTarget>): Promise<void>;
 
   /**
-   * For a target whose DDL ends an open transaction: takes the marker lock outside any transaction, runs `work`, and releases the lock when `work` ends. `signSpaces` then creates the marker table inside `work`, under the lock, before the transaction that writes the markers. Without it, `signSpaces` takes the lock with {@link lockMarker} and creates the marker table inside that transaction.
+   * For a target whose DDL ends an open transaction: takes the signature lock outside any transaction, runs `work`, and releases the lock when `work` ends. `signSpaces` then creates the signature table inside `work`, under the lock, before the transaction that writes the signatures. Without it, `signSpaces` takes the lock with {@link lockSignature} and creates the signature table inside that transaction.
    */
-  holdMarkerLock?<T>(driver: SqlControlDriverInstance<TTarget>, work: () => Promise<T>): Promise<T>;
+  holdSignatureLock?<T>(
+    driver: SqlControlDriverInstance<TTarget>,
+    work: () => Promise<T>,
+  ): Promise<T>;
 
   /**
    * Introspects a database schema and returns the target's schema-IR node.
@@ -195,16 +216,16 @@ export interface SqlControlAdapter<TTarget extends string = string>
   ): Promise<SqlSchemaIRNode>;
 
   /**
-   * Ordered DDL queries that bootstrap marker/ledger control tables for migration
+   * Ordered DDL queries that bootstrap signature/ledger control tables for migration
    * runners. Postgres includes `CREATE SCHEMA`; SQLite does not.
    */
   bootstrapControlTableQueries(): readonly DdlNode[];
 
   /**
-   * Ordered DDL queries that bootstrap the marker table (and Postgres schema) for
+   * Ordered DDL queries that bootstrap the signature table (and Postgres schema) for
    * `sign` — excludes the ledger table.
    */
-  bootstrapSignMarkerQueries(): readonly DdlNode[];
+  bootstrapSignQueries(): readonly DdlNode[];
 }
 
 /**

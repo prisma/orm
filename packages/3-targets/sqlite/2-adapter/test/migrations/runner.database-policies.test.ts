@@ -130,14 +130,14 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
   }
 
   async function recordedPolicies(): Promise<unknown> {
-    return (await familyInstance.readMarker({ driver, space: APP_SPACE_ID }))?.meta['policies'];
+    return (await familyInstance.readSignature({ driver, space: APP_SPACE_ID }))?.meta['policies'];
   }
 
   async function ledgerLength(): Promise<number> {
     return (await familyInstance.readLedger({ driver, space: APP_SPACE_ID })).length;
   }
 
-  it('records the policies with the marker of a first run', async () => {
+  it('records the policies with the signature of a first run', async () => {
     await applyContract(MIGRATE_ONLY);
 
     expect(await recordedPolicies()).toEqual(MIGRATE_ONLY);
@@ -149,14 +149,14 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     const result = await run([{ plan: selfEdgePlan(['inv-a']), migrationEdges: [] }]);
 
     result.assertOk();
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
-    expect({ invariants: marker?.invariants, policies: marker?.meta['policies'] }).toEqual({
+    const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
+    expect({ invariants: signature?.invariants, policies: signature?.meta['policies'] }).toEqual({
       invariants: ['inv-a'],
       policies: MIGRATE_ONLY,
     });
   });
 
-  it('writes the marker and no ledger entry for a run with no migrations', async () => {
+  it('writes the signature and no ledger entry for a run with no migrations', async () => {
     await applyContract();
     const ledgerBefore = await ledgerLength();
 
@@ -254,7 +254,7 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to migrate; dataProtection.dataLoss moved from data-loss-with-consent to data-loss-forbidden; dataProtection.accessWidening moved from access-widening-with-consent to access-widening-forbidden. Run the command again to check them anew. The failed apply changed nothing.",
       meta: {
         reason: 'databasePolicies',
@@ -262,15 +262,15 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
         foundDatabasePolicies: MIGRATE_ONLY,
       },
     });
-    const marker = await familyInstance.readMarker({ driver, space: APP_SPACE_ID });
+    const signature = await familyInstance.readSignature({ driver, space: APP_SPACE_ID });
     expect({
       started,
-      invariants: marker?.invariants,
-      policies: marker?.meta['policies'],
+      invariants: signature?.invariants,
+      policies: signature?.meta['policies'],
     }).toEqual({ started: [], invariants: [], policies: MIGRATE_ONLY });
   });
 
-  it('reports policies it cannot read inside its transaction as a corrupt marker, keeping the row', async () => {
+  it('reports policies it cannot read inside its transaction as corrupt policies, keeping the row', async () => {
     await applyContract();
     await driver.query(`UPDATE _prisma_marker SET meta = '{"policies":"strict"}' WHERE space = ?`, [
       APP_SPACE_ID,
@@ -280,11 +280,16 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
       run([{ plan: selfEdgePlan(), migrationEdges: [] }], {
         expectedDatabasePolicies: DEFAULT_DATABASE_POLICIES,
       }),
-    ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      meta: {
+        databaseConfigLocation: "the application space's contract signature in _prisma_marker",
+      },
+    });
     expect(await recordedPolicies()).toBe('strict');
   });
 
-  it("ignores policies an extension space's marker carries: the application space's marker governs", async () => {
+  it("ignores policies an extension space's signature carries: the application space's signature governs", async () => {
     await applyContract();
     const extension = createLedgerTestPlan({
       destinationHash: contract.storage.storageHash,
@@ -303,13 +308,13 @@ describe('SqliteMigrationRunner database policies', { timeout: timeouts.database
     );
 
     result.assertOk();
-    const extensionMarker = await familyInstance.readMarker({
+    const extensionSignature = await familyInstance.readSignature({
       driver,
       space: LEDGER_TEST_SPACE_ID,
     });
     expect({
       app: await recordedPolicies(),
-      extension: extensionMarker?.meta['policies'],
+      extension: extensionSignature?.meta['policies'],
     }).toEqual({ app: RECONCILE_ONLY, extension: MIGRATE_ONLY });
   });
 });

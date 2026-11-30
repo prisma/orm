@@ -1,4 +1,5 @@
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import {
@@ -6,8 +7,7 @@ import {
   type MigrationPlanArguments,
   type MigrationPlanTargetArgument,
   migrationPlanFromForStatements,
-  noMarkerReplayText,
-  type RunnablePlanArgument,
+  noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
 import { chooseAction, runCommandAction } from './next-actions';
@@ -28,6 +28,8 @@ export interface CliInvocation {
   readonly statementArgs?: readonly string[];
   /** The ref the run's `--to` named, when it named one. */
   readonly targetRef?: string;
+  /** The ref the run advances once it has applied, when it advances one. */
+  readonly refToAdvance?: string;
 }
 
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */
@@ -162,7 +164,7 @@ export function cliCommand(
 /** A `migration plan` that starts at `from`, as advice prints it; `from` resolves as printed. */
 export function printedPlanCommand(
   invocation: CliInvocation | undefined,
-  from: RunnablePlanArgument,
+  from: WrittenPlanArgument,
   flags: readonly string[],
 ): string {
   return cliCommand(invocation, 'migration plan', [...argumentWords('--from', from), ...flags]);
@@ -211,7 +213,7 @@ export function printedPlan(
  *   with `apply`;
  * - `at-target`: the database is already there, as `reason` says, and there is nothing to move;
  * - `on-disk`: migrations on disk lead there; `reason` says why no plan is printed, `text` says to
- *   apply them with `apply`, and `adoptFirst`, for a database with no marker, how to adopt one that
+ *   apply them with `apply`, and `adoptFirst`, for a database with no signature, how to adopt one that
  *   is not empty before that;
  * - `none`: no `migration plan` moves it, for `reason`, which says what does where something can;
  *   `applyFirst` when the database has to apply migrations on disk before the command runs again.
@@ -230,7 +232,7 @@ export type PrintedWayToTarget =
 
 /**
  * The `db migrate` that applies migrations on disk the database has not applied, which `runs` as
- * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no marker;
+ * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no signature;
  * `text` says to run it and then the command again.
  */
 export interface ApplyFirst {
@@ -261,13 +263,16 @@ export function printedWayToTarget(
       };
     case 'on-disk': {
       const onDisk = `Migrations on disk already lead from the database to ${target}, so a migration planned now would be a second path between the same two contracts, and \`db migrate\` applies only one of them`;
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       const reason = adoptFirst === undefined ? onDisk : `${onDisk}. ${adoptFirst}`;
+      const applyThem = onlyWhenEmpty(adoptFirst, plan)
+        ? 'On an empty database, apply them'
+        : 'Apply them';
       return {
         kind: 'on-disk',
         reason,
         apply,
-        text: `${reason}. Apply them with \`${apply}\`, which names the migration.ts to change if one of them fails`,
+        text: `${reason}. ${applyThem} with \`${apply}\`, which names the migration.ts to change if one of them fails`,
         ...ifDefined('adoptFirst', adoptFirst),
       };
     }
@@ -281,14 +286,19 @@ export function printedWayToTarget(
       };
     }
     case 'plan-needed': {
-      const adoptFirst = noMarkerText(invocation, plan);
+      const adoptFirst = noSignatureText(invocation, plan);
       if (
         plan.startsAfterUnapplied === true &&
         carriesStatement(flags) &&
         plan.from.kind !== 'none' &&
         !(plan.from.kind === 'reference' && plan.from.reference === '@empty')
       ) {
-        return applyUnappliedFirst(invocation, plan.from, adoptFirst);
+        return applyUnappliedFirst(
+          invocation,
+          plan.from,
+          adoptFirst,
+          onlyWhenEmpty(adoptFirst, plan),
+        );
       }
       const printed = printedPlan(invocation, plan, flags);
       if (printed.kind === 'none') return printed;
@@ -301,37 +311,53 @@ export function printedWayToTarget(
         afterPlan:
           adoptFirst === undefined
             ? `${run}, and apply it with \`${apply}\``
-            : `${run}. ${adoptFirst}. Then apply it with \`${apply}\``,
+            : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${apply}\``,
       };
+    }
+    default: {
+      const later: '%future added value' = migrations.kind;
+      throw new InvariantError(`The migrations to a plan's target are of kind "${later}".`);
     }
   }
 }
 
 /**
- * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
- * is empty, and how to adopt it when it is not.
+ * For a database with no signature in a space with migrations, why `db migrate` fits it only when it
+ * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
+ * refuses it.
  */
-function noMarkerText(
+export function noSignatureText(
   invocation: CliInvocation | undefined,
   plan: MigrationPlanArguments,
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
-  return noMarkerReplayText(
-    cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
+  return noSignatureReplayText(
+    plan.signRefused === true
+      ? undefined
+      : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
     cliCommand(invocation, 'migration list'),
   );
+}
+
+/** Whether advice for a database with no signature applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
+export function onlyWhenEmpty(
+  adoptFirst: string | undefined,
+  plan: MigrationPlanArguments,
+): boolean {
+  return adoptFirst !== undefined && plan.signRefused === true;
 }
 
 /**
  * Why advice that carries a statement prints no plan from `from`, past migrations on disk the
  * database has not applied: one of them may already make the change. It says to apply them first,
- * after `adoptFirst` for a database with no marker, then run the command again. It never offers
+ * after `adoptFirst` for a database with no signature, then run the command again. It never offers
  * `@empty` as where to apply them to, since that empties the database.
  */
 function applyUnappliedFirst(
   invocation: CliInvocation | undefined,
   from: Exclude<MigrationPlanArgument, { readonly kind: 'none' }>,
   adoptFirst: string | undefined,
+  emptyOnly: boolean,
 ): Extract<PrintedWayToTarget, { readonly kind: 'none' }> {
   const lead =
     'Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it';
@@ -351,7 +377,7 @@ function applyUnappliedFirst(
     !runs && candidates.length > 0
       ? `, replacing ${CONTRACT_PLACEHOLDER} with one of ${candidates.map((each) => `\`${each}\``).join(', ')}`
       : '';
-  const apply = `Apply them first with ${migrate}${choose}, which names the migration.ts to change if one of them fails, then run the command again`;
+  const apply = `${emptyOnly ? 'On an empty database, apply' : 'Apply'} them first with ${migrate}${choose}, which names the migration.ts to change if one of them fails, then run the command again`;
   return {
     kind: 'none',
     reason: adoptFirst === undefined ? `${lead}. ${apply}` : `${lead}. ${adoptFirst}. ${apply}`,
@@ -393,6 +419,10 @@ function targetText(to: MigrationPlanTargetArgument): string {
       return 'the emitted contract';
     case 'none':
       return 'the contract the run moves it to';
+    default: {
+      const later: '%future added value' = to.kind;
+      throw new InvariantError(`A plan target of kind "${later}" has no wording.`);
+    }
   }
 }
 
@@ -468,8 +498,20 @@ export function planAction(label: string, plan: PrintedPlan): NextAction {
   }
 }
 
-function argumentWords(flag: string, argument: RunnablePlanArgument): readonly string[] {
-  return argument.kind === 'reference' ? [flag, shellQuoted(argument.reference)] : [];
+/** A plan argument that names where a plan starts or ends, written as flags. */
+type WrittenPlanArgument = Exclude<MigrationPlanArgument, { readonly kind: 'ambiguous' | 'none' }>;
+
+function argumentWords(flag: string, argument: WrittenPlanArgument): readonly string[] {
+  switch (argument.kind) {
+    case 'reference':
+      return [flag, shellQuoted(argument.reference)];
+    case 'default':
+      return [];
+    default: {
+      const later: '%future added value' = argument.kind;
+      throw new InvariantError(`A plan argument of kind "${later}" has no flags.`);
+    }
+  }
 }
 
 /**

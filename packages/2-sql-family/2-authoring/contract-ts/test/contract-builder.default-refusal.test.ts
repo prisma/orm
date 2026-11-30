@@ -1,6 +1,6 @@
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type { TargetPackRef } from '@internal/framework-components/components';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import {
@@ -140,7 +140,7 @@ describe('a scalar default on a list field', () => {
 
 describe('an internal error thrown while a default is encoded', () => {
   it('is rethrown unchanged', () => {
-    const bug = new InternalError('codec bug');
+    const bug = new InvariantError('codec bug');
     expect(() =>
       buildWithDefault(
         { codecId: 'pg/int8@1', value: 1n },

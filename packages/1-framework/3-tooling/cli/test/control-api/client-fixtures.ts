@@ -63,14 +63,15 @@ export function createMockComponents() {
   const mockFamilyInstance = {
     introspect: async () => ({ tables: [] }),
     deserializeContract: (ir: unknown) => ir as Contract,
-    readMarker: async () => null,
-    readAllMarkers: async () => new Map(),
+    readSignature: async () => null,
+    readAllSignatures: async () => new Map(),
+    readDatabaseConfig: async () => ({ policies: undefined }),
     readLedger: async () => [],
     verify: async (): Promise<VerifyDatabaseResult> => ({
       ok: true,
       summary: 'Verification passed',
       contract: { storageHash: 'test-hash' },
-      marker: { storageHash: 'test-hash' },
+      signature: { storageHash: 'test-hash' },
       target: { expected: 'postgres' },
       timings: { total: 10 },
     }),

@@ -11,29 +11,39 @@ const describe = (name, error) =>
   `${name}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`;
 
 if (isMainThread) {
-  process.once('message', (job) => {
-    const thread = new Worker(new URL(import.meta.url), {
-      workerData: job,
-      resourceLimits: { maxOldGenerationSizeMb: HEAP_MB, stackSizeMb: STACK_MB },
-    });
-    thread.on('message', (reply) => {
-      process.send(
-        reply.result
-          ? {
-              result: {
-                ...reply.result,
-                maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
-              },
-            }
-          : reply,
-      );
-    });
-    thread.on('error', (error) => process.send({ error: describe(job.name, error) }));
-  });
+  process.once('message', (job) => runThread(job));
 } else {
   try {
     parentPort.postMessage({ result: checkPackage(workerData) });
   } catch (error) {
     parentPort.postMessage({ error: describe(workerData.name, error) });
   }
+}
+
+function runThread(job) {
+  const thread = new Worker(new URL(import.meta.url), {
+    workerData: job,
+    resourceLimits: { maxOldGenerationSizeMb: HEAP_MB, stackSizeMb: STACK_MB },
+  });
+  let replied = false;
+  const reply = (message) => {
+    replied = true;
+    process.send(message, () => process.disconnect());
+  };
+  thread.on('message', (message) => {
+    reply(
+      message.result
+        ? {
+            result: {
+              ...message.result,
+              maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
+            },
+          }
+        : message,
+    );
+  });
+  thread.on('error', (error) => reply({ error: describe(job.name, error) }));
+  thread.on('exit', () => {
+    if (!replied) process.disconnect();
+  });
 }

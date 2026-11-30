@@ -11,7 +11,6 @@ export {
   errorDatabaseConnectionRequired,
   errorDriverRequired,
   errorEnumCodecNotInPackStack,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
   errorJsonFormatNotSupported,

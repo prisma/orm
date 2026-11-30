@@ -31,7 +31,8 @@ export type ScopeResolution =
   | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol }
   | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol }
   | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol }
-  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol };
+  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol }
+  | { readonly kind: '%future added value' };
 
 function* recordNames(...records: readonly Readonly<Record<string, unknown>>[]): Iterable<string> {
   for (const record of records) yield* Object.keys(record);

@@ -50,9 +50,14 @@ export interface FailedMigrationOnDisk {
 /** What a runner failure says of a type change that failed: who converted the values, and how it failed. */
 export function failedTypeChangeText(change: FailedTypeChangeReport): string {
   if (change.by === 'cast') {
-    return change.reason === 'noCast'
-      ? `The database has no cast from the old type of field "${change.field}" to its new type.`
-      : `A value of field "${change.field}" cannot be converted to its new type by the database's cast.`;
+    switch (change.reason) {
+      case 'noCast':
+        return `The database has no cast from the old type of field "${change.field}" to its new type.`;
+      case 'value':
+        return `A value of field "${change.field}" cannot be converted to its new type by the database's cast.`;
+      default:
+        return `The database's cast of field "${change.field}" to its new type failed.`;
+    }
   }
   switch (change.reason) {
     case 'value':
@@ -61,6 +66,8 @@ export function failedTypeChangeText(change: FailedTypeChangeReport): string {
       return `The conversion of field "${change.field}" left a value its new type cannot hold.`;
     case 'expressionError':
       return `The conversion of field "${change.field}" failed with an error in its expression.`;
+    default:
+      return `The conversion of field "${change.field}" failed.`;
   }
 }
 
@@ -75,16 +82,21 @@ function dbMigrateAgain(invocation: CliInvocation): string {
 
 /**
  * Applying a migration planned after a change of the contract source, which ends at the new emitted
- * contract: the ref the run's `--to` named still names the contract the failed migration went to.
+ * contract and not at the one the ref the run's `--to` named: the apply moves that ref only when it
+ * is the ref the run advances.
  */
 function applyToEmitted(invocation: CliInvocation): string {
   const apply = quoted(dbMigrateToEmitted(invocation));
   const ref = invocation.targetRef;
   if (ref === undefined) return apply;
+  const goes = `${apply}, which goes to the new migration's contract and not to the one \`${ref}\` names`;
+  if (invocation.refToAdvance === ref) {
+    return `${goes}, and then moves \`${ref}\` to the new migration's contract`;
+  }
   const refSet = quoted(
     cliCommand(invocation, 'migration ref set', [shellQuoted(ref), CONTRACT_PLACEHOLDER]),
   );
-  return `${apply}, which goes to the new migration's contract and not to \`${ref}\`; \`${ref}\` still names the contract the failed migration went to, so if it should name the new one, run ${refSet} with the contract the new migration ends at`;
+  return `${goes}; \`${ref}\` keeps naming the contract the run was going to, so if it should name the new one, run ${refSet} with the contract the new migration ends at`;
 }
 
 /**
@@ -536,15 +548,22 @@ function migrateFailedTypeChangeAdvice(
   const deleted = `\`${statementFlag({ verb: 'delete', text: change.field })}\``;
   return [
     editFileAction(
-      `${changeText} ${file} changes field "${change.field}" ${
-        change.reason === 'noCast'
-          ? 'with a cast the database does not have between these types: replace it'
-          : "with the database's cast, which met a value it cannot cast: replace that cast"
-      } with your own conversion of the values there, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
+      `${changeText} ${file} changes field "${change.field}" ${castReplacement(change.reason)} with your own conversion of the values there, ${run}, and re-run ${dbMigrateAgain(invocation)}`,
     ),
     ...changeValueAdvice(change, dbMigrateAgain(invocation)),
     replan('Delete', [convert], failedMigration, deleted),
   ];
+}
+
+function castReplacement(reason: FailedTypeChangeReport['reason']): string {
+  switch (reason) {
+    case 'noCast':
+      return 'with a cast the database does not have between these types: replace it';
+    case 'value':
+      return "with the database's cast, which met a value it cannot cast: replace that cast";
+    default:
+      return "with the database's cast, which failed: replace that cast";
+  }
 }
 
 function migrateRowsWithoutValueAdvice(
@@ -785,6 +804,7 @@ export function migrateAdvice(
   facts: RunnerFailureFacts,
   failedOnDisk: FailedMigrationOnDisk | undefined,
   invocation: CliInvocation,
+  signPermitted: boolean,
 ): RunnerAdvice {
   if (refusedForDatabaseCapabilities(failure)) return [];
   const failedMigration =
@@ -812,7 +832,7 @@ export function migrateAdvice(
     return migrateSchemaCheckAdvice(failedMigration, invocation);
   }
   if (facts.failedPrecheck !== undefined) {
-    return migrateFailedPrecheckAdvice(facts.failedPrecheck, invocation);
+    return migrateFailedPrecheckAdvice(facts.failedPrecheck, invocation, signPermitted);
   }
   return [resolveTheCause(invocation)];
 }

@@ -41,7 +41,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 - **The npm name stays `@prisma/orm-extension-paradedb`.** Prisma still publishes it, and the published-surface record (ADR 242) and the extension-tier record (ADR 313) name a third-party extension that Prisma publishes `@prisma/orm-extension-<name>`, in a package of its own. Keeping the name means no application changes an import. If the ParadeDB team takes it over and publishes it themselves, the community-package record (ADR 308) gives `@paradedb/prisma-orm`; renaming is their call at that time.
 - **The repository is `prisma/orm-extension-paradedb`.** No document sets a convention for repository names, so the repository takes the name of the one package it publishes. A GitHub transfer to the ParadeDB org later keeps the history and redirects the old URL.
-- **The version line continues at `0.18.0`, published from the new repository.** ADR 330 already gave this package its own numbers, starting at `0.18.0`, and that number belongs to the new repository now. Its first publish accepts the ORM release that is current when it is ready: the exact release candidate before release 8.0, or `^8.0.1` after it.
+- **The first version is `8.0.1-ea.0`, published from the new repository after ORM release 8.0, once a `prisma` CLI release carries the 8.0 toolchain, with peers `^8.0.1` (decided 2026-11-29).** The version is the new repository's own choice; nothing in this repository depends on it. The one constraint comes from this repository's history: it must sort above every `8.0.0-rc.N` and development build already on the registry, so update tools offer it. `0.18.0`, the earlier plan, sorts below all of them, so no user's range, update tool or skill run would ever reach it.
 - **The package is hand-written and imports only `@prisma/orm-*` packages**, listed as peer dependencies, the way the library-integration record (ADR 328) does it for Better Auth. Today's split into an internal source package and a generated shell exists only because of this repository's build; outside it, one package is simpler.
 - **The repository keeps its git history.** The three folders have stable paths in this repository's history, so their history can be carried across.
 
@@ -55,10 +55,10 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 ## Place in the larger world
 
-- **This repository's release.** The release plan, `levels.ts`, the publish script and their test fixtures know about the package's own version. All of that goes. The release procedure already covers both cases: "If the package has been removed from this repository by then, it is not in the table, and the notes say who publishes it now."
+- **This repository's release.** prisma/orm#31251 removed the package's own-version entry, the release plan's handling of it and the publish script's skip. This repository's release procedure and release notes do not mention ParadeDB: the new repository publishes when its maintainers choose, and its `CONTRIBUTING.md` says how its first release retires the release candidates published from here.
 - **The framework's own tests.** ParadeDB is the only extension that registers an index type (ADR 210). Integration and end-to-end tests here use it for that, and for the contract-space, PSL and declaration-emit paths. Each such test either moves to the new repository (when it tests ParadeDB) or moves to a test-only pack here (when it tests the framework).
 - **The Prisma 7 adoption path.** prisma/orm#31251 removed the mapping of a Prisma 7 `pg_search` extension to this package; Prisma 7's `pg_search` is now read as a plain database extension.
-- **The `prisma-8` skill.** prisma/orm#31251 removed ParadeDB from it. Its upgrade flows still assume every `@prisma/orm-*` package is published from this repository at every release (see [deferred.md](deferred.md)).
+- **The `prisma-8` skill.** prisma/orm#31251 removed ParadeDB from it. Its upgrade flows treat a Prisma package published from another repository like an extension published by someone else, and tell an application and an extension author how to choose the `prisma` CLI's version; a step that a package with versions of its own (or `prisma`) has no release for is taken together with the next step that has one.
 - **The docs site (`prisma/web`).** The ParadeDB pages are hidden. They change only to say where the package is maintained, and only if they are published.
 - **npm.** Publishing from the new repository needs a trusted publisher configured on npm for this package. Only a Prisma npm admin can do this.
 
@@ -68,7 +68,7 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 - **A test that cannot reach its database fails with a message on how to start one.** It never skips. Today the demo's database test skips in CI, so nothing checks the extension against a real `pg_search`.
 - **The new repository finds out early when the ORM breaks it.** A scheduled CI run builds and tests it against the ORM's `dev` packages, published on every push to `main`, beside the run against the versions it declares.
 - **The new repository follows the `prisma-8` skill's extension-upgrade flow** to move to each new ORM release, as any outside extension author would. Where the flow fails it, the flow is fixed here.
-- **The removal comes first (decided 2026-11-29).** This repository's main need is to stop carrying ParadeDB, so it is deleted here now, before the new repository publishes. The cost is a gap: release candidates cut in between ship no ParadeDB release, and an application that uses ParadeDB stays on the ORM release it is on until the new repository publishes one that accepts a later release. This repository gives those users no instructions (#31251's decision); the new repository's first release tells them what to install.
+- **The removal comes first (decided 2026-11-29).** This repository's main need is to stop carrying ParadeDB, so it is deleted here now, before the new repository publishes. The cost is a gap: release candidates cut in between ship no ParadeDB release, and an application that uses ParadeDB stays on the ORM release it is on until the new repository publishes one that accepts a later release. This repository's release notes carry one line for them: stay on `8.0.0-rc.25` until the new repository publishes `8.0.1-ea.0`, after release 8.0; the upgrade flow then takes them there in one move.
 
 ## Shape between slices
 
@@ -80,8 +80,9 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 
 ## Done when
 
-- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@0.18.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
+- `prisma/orm-extension-paradedb` publishes `@prisma/orm-extension-paradedb@8.0.1-ea.0` with provenance from its own CI, and a fresh application installs it beside `@prisma/orm-postgres`, emits a contract with a BM25 index, applies its migrations to a ParadeDB database and runs a ranked search.
 - Its CI runs every check listed above, its database tests run against a pinned `paradedb/paradedb` image and fail when they cannot connect, and its scheduled run against the ORM's `dev` packages is green.
+- npm lists only `prisma/orm-extension-paradedb`'s `publish.yml` as trusted publisher of the package; the one that named `prisma/orm` is removed.
 - This repository has no ParadeDB source, shell, demo or release-plan entry. Its documentation no longer describes ParadeDB as part of this repository. Its CI is green with the framework tests moved to the test-only pack.
 
 ## References
@@ -93,6 +94,5 @@ Each is our current best judgment, with its reason. Any of them can be reopened 
 - [ADR 328 — A library integration uses only published entrypoints](../../docs/architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)
 - [ADR 330 — A maturity level is written in a package's version](../../docs/architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)
 - [Package naming conventions](../../docs/reference/Package%20Naming%20Conventions.md)
-- [Releasing](../../docs/oss/releasing.md), step 3
 - [Extension upgrade flow](../../skills/prisma-8/references/upgrade-extension.md)
 - [Maturity project spec](../maturity-versions-and-dependencies/spec.md), non-goal on the ParadeDB handover

@@ -28,8 +28,8 @@ import { createPrismaTables } from '../postgres-bootstrap';
  *      the same high-level API a user writes, not a bespoke low-level stack.
  *
  * `returning` capability is enabled by default so `create/update/delete` read
- * rows back, matching Prisma Client behaviour. `verifyMarker: false` skips the
- * facade's marker-verification round-trip, which would otherwise acquire its own
+ * rows back, matching Prisma Client behaviour. `verifyContractSignature: false` skips the
+ * facade's signature-verification round-trip, which would otherwise acquire its own
  * connection and deadlock against PGlite's single-connection limit inside a
  * `transaction(...)`.
  */
@@ -145,7 +145,7 @@ async function pushContract(connectionString: string, contractJson: unknown): Pr
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -192,7 +192,7 @@ export async function withPostgresPort<TContract extends Contract<SqlStorage>>(
   const client = postgres({
     contract,
     url: database.connectionString,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const runtime = await client.connect();
   try {

@@ -98,7 +98,7 @@ describe('integration: a write annotated with invalidateAnnotation invalidates o
     return postgres({
       contract: database.contract,
       pg: client,
-      verifyMarker: false,
+      verifyContractSignature: false,
       extensions: [pgvector],
       log,
       middleware: [

@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -24,6 +24,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const AUDIT_SPACE = 'audit';
@@ -110,7 +111,7 @@ const migrations = {
   ControlFamilyInstance<'sql', unknown>
 >;
 
-function markerWith(policies: DeclaredDatabasePolicies | undefined): ContractMarkerRecord {
+function signatureWith(policies: DeclaredDatabasePolicies | undefined): ContractSignatureRecord {
   return {
     storageHash: ORIGIN_HASH,
     profileHash: '',
@@ -156,8 +157,10 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: {
       familyId: 'sql',
-      markerLocation: 'prisma_contract.marker',
-      readAllMarkers: async () => new Map([['app', markerWith(policies)]]),
+      signatureLocation: 'prisma.signatures',
+      readAllSignatures: async () => new Map([['app', signatureWith(policies)]]),
+      readDatabaseConfig: async () =>
+        configOfAppSignature(new Map([['app', signatureWith(policies)]])),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),

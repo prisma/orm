@@ -16,7 +16,7 @@ import {
 import { defineContract, field, model } from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 
@@ -42,7 +42,7 @@ async function createRuntime(path: string, middleware: readonly SqlMiddleware[] 
   const adapter = instance.adapter;
   const driver = instance.driver;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   return {

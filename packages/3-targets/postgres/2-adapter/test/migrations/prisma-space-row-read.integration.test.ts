@@ -19,7 +19,7 @@ const outcome = async (read: () => Promise<unknown>) =>
   );
 
 const refusedConfig = {
-  failed: 'CONTRACT.MARKER_READ_FAILED',
+  failed: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
   fix: expect.stringContaining('prisma.config'),
 };
 
@@ -54,21 +54,25 @@ describe("reading the Prisma space's own row from a database a later release cha
   }, testTimeout);
 
   it('finds the row by itself', { timeout: testTimeout }, async () => {
-    const record = await controlAdapter.readMarker(driver, PRISMA_SPACE_ID);
+    const record = await controlAdapter.readSignature(driver, PRISMA_SPACE_ID);
 
     expect(record).toMatchObject({ storageHash: headHash, invariants: [] });
   });
 
-  it('finds the row among every signature, and reads the application row as recording no policies', {
+  it('finds the row among every signature, and reads the database as recording no policies', {
     timeout: testTimeout,
   }, async () => {
-    const markers = await controlAdapter.readAllMarkers(driver);
+    const signatures = await controlAdapter.readAllSignatures(driver);
 
     expect({
-      spaces: [...markers.keys()].sort(),
-      prisma: markers.get(PRISMA_SPACE_ID)?.storageHash,
-      app: markers.get(APP_SPACE_ID)?.meta,
-    }).toEqual({ spaces: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(), prisma: headHash, app: {} });
+      spaces: [...signatures.keys()].sort(),
+      prisma: signatures.get(PRISMA_SPACE_ID)?.storageHash,
+      config: await controlAdapter.readDatabaseConfig(driver),
+    }).toEqual({
+      spaces: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
+      prisma: headHash,
+      config: { policies: undefined },
+    });
   });
 });
 
@@ -99,17 +103,17 @@ describe('reading the policies as a role that may read prisma.signatures and not
     await database.close();
   }, testTimeout);
 
-  it('fails to read the application space rather than reading the defaults', {
+  it('reads every signature, and fails to read the policies rather than reading the defaults', {
     timeout: testTimeout,
   }, async () => {
     expect({
-      app: await outcome(() => controlAdapter.readMarker(driver, APP_SPACE_ID)),
-      all: await outcome(() => controlAdapter.readAllMarkers(driver)),
-      prisma: (await controlAdapter.readMarker(driver, PRISMA_SPACE_ID))?.storageHash,
+      app: (await controlAdapter.readSignature(driver, APP_SPACE_ID))?.storageHash,
+      all: [...(await controlAdapter.readAllSignatures(driver)).keys()].sort(),
+      config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
     }).toEqual({
-      app: refusedConfig,
-      all: refusedConfig,
-      prisma: headHash,
+      app: 'app-hash',
+      all: [PRISMA_SPACE_ID, APP_SPACE_ID].sort(),
+      config: refusedConfig,
     });
   });
 });
@@ -142,13 +146,13 @@ describe('reading the policies as a role that row-level security on prisma.confi
     await database.close();
   }, testTimeout);
 
-  it('fails to read the application space rather than reading the defaults', {
+  it('reads the signatures, and fails to read the policies rather than reading the defaults', {
     timeout: testTimeout,
   }, async () => {
     expect({
       visibleRows: (await driver.query('select * from prisma.config')).rows.length,
-      app: await outcome(() => controlAdapter.readMarker(driver, APP_SPACE_ID)),
-      all: await outcome(() => controlAdapter.readAllMarkers(driver)),
-    }).toEqual({ visibleRows: 0, app: refusedConfig, all: refusedConfig });
+      app: (await controlAdapter.readSignature(driver, APP_SPACE_ID))?.storageHash,
+      config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
+    }).toEqual({ visibleRows: 0, app: 'app-hash', config: refusedConfig });
   });
 });

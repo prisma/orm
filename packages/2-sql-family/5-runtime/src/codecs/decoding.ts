@@ -13,7 +13,7 @@ import type {
   SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 
 type ColumnRef = { table: string; column: string };
@@ -48,7 +48,7 @@ export interface DecodeContext {
    * runtime's own doing, while a row spec is the author's declaration about a
    * statement the runtime never inspected.
    */
-  readonly aliasSource: 'projection' | 'row-spec';
+  readonly aliasSource: 'projection' | 'row-spec' | (string & {});
 }
 
 const WIRE_PREVIEW_LIMIT = 100;
@@ -187,7 +187,7 @@ function wrapDecodeFailure(
   codec: Codec,
   wireValue: unknown,
 ): never {
-  if (isInternalError(error)) throw error;
+  if (isInvariantError(error)) throw error;
   const message = error instanceof Error ? error.message : String(error);
   const target = ref ? `${ref.table}.${ref.column}` : alias;
   const wrapped = runtimeError(
@@ -318,7 +318,7 @@ async function decodeField(
 }
 
 /**
- * Decodes a row by dispatching all per-cell codec calls concurrently via `Promise.all`. Each cell follows the single-armed `decodeField` path. Structured envelopes thrown by codec bodies (anything passing `isStructuredError`) and an `InternalError` pass through unchanged; all other failures are wrapped in `RUNTIME.DECODE_FAILED` with `{ table, column, codec }` (or `{ alias, codec }` when no column ref is resolvable) and the original error attached on `cause`.
+ * Decodes a row by dispatching all per-cell codec calls concurrently via `Promise.all`. Each cell follows the single-armed `decodeField` path. Structured envelopes thrown by codec bodies (anything passing `isStructuredError`) and an `InvariantError` pass through unchanged; all other failures are wrapped in `RUNTIME.DECODE_FAILED` with `{ table, column, codec }` (or `{ alias, codec }` when no column ref is resolvable) and the original error attached on `cause`.
  *
  * When `rowCtx.signal` is provided:
  *
@@ -326,6 +326,35 @@ async function decodeField(
  * - **Mid-flight aborts** race the per-cell `Promise.all` against the signal so the runtime returns promptly even when codec bodies ignore it. In-flight bodies that ignore the signal complete in the background (cooperative cancellation).
  * - Existing structured envelopes (any dotted-code error passing `isStructuredError`, e.g. `RUNTIME.DECODE_FAILED`) from codec bodies pass through unchanged (no double wrap).
  */
+function missingAliasError(
+  source: DecodeContext['aliasSource'],
+  alias: string,
+  aliases: ReadonlyArray<string>,
+  row: Record<string, unknown>,
+) {
+  switch (source) {
+    case 'row-spec':
+      return runtimeError(
+        'RUNTIME.RAW_ROW_COLUMN_MISSING',
+        `Raw statement result has no column "${alias}", which its row spec declares`,
+        { column: alias, declaredColumns: aliases, resultColumns: Object.keys(row) },
+      );
+    case 'projection':
+      return runtimeError('RUNTIME.DECODE_FAILED', `Row missing projection alias "${alias}"`, {
+        alias,
+        expectedAliases: aliases,
+        presentKeys: Object.keys(row),
+      });
+    default:
+      return runtimeError('RUNTIME.DECODE_FAILED', `Row missing column "${alias}"`, {
+        alias,
+        aliasSource: source,
+        expectedAliases: aliases,
+        presentKeys: Object.keys(row),
+      });
+  }
+}
+
 export async function decodeRow(
   row: Record<string, unknown>,
   decodeCtx: DecodeContext,
@@ -340,21 +369,7 @@ export async function decodeRow(
   if (decodeCtx.aliases !== undefined) {
     for (const alias of decodeCtx.aliases) {
       if (!Object.hasOwn(row, alias)) {
-        throw decodeCtx.aliasSource === 'row-spec'
-          ? runtimeError(
-              'RUNTIME.RAW_ROW_COLUMN_MISSING',
-              `Raw statement result has no column "${alias}", which its row spec declares`,
-              {
-                column: alias,
-                declaredColumns: decodeCtx.aliases,
-                resultColumns: Object.keys(row),
-              },
-            )
-          : runtimeError('RUNTIME.DECODE_FAILED', `Row missing projection alias "${alias}"`, {
-              alias,
-              expectedAliases: decodeCtx.aliases,
-              presentKeys: Object.keys(row),
-            });
+        throw missingAliasError(decodeCtx.aliasSource, alias, decodeCtx.aliases, row);
       }
     }
   }

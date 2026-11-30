@@ -103,16 +103,16 @@ export interface SqlParamRefMutator<
 }
 
 /**
- * Internal-only view of the mutator that exposes the post-mutation params
- * array to the SQL runtime. The runtime calls `currentParams()` after the
+ * The SQL runtime's view of the mutator, which exposes the post-mutation
+ * params array. The runtime calls `currentParams()` after the
  * `beforeEncode` chain has run; the result is the plan's original
  * `params` by reference identity if no middleware mutated, otherwise a
  * frozen new array carrying the mutations applied in chain order.
  *
- * Family-internal contract — `SqlMiddleware` consumers never see this
- * shape; they receive the public `SqlParamRefMutator` view above.
+ * `SqlMiddleware` consumers never see this shape; they receive the
+ * `SqlParamRefMutator` view above.
  */
-export interface SqlParamRefMutatorInternal<
+export interface SqlRuntimeParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
 > extends SqlParamRefMutator<TCodecMap> {
   currentParams(): readonly unknown[];
@@ -121,7 +121,7 @@ export interface SqlParamRefMutatorInternal<
 type AnyHandle = ParamRefHandle<string | undefined>;
 
 /**
- * Build a {@link SqlParamRefMutatorInternal} for the given lowered plan.
+ * Build a {@link SqlRuntimeParamRefMutator} for the given lowered plan.
  *
  * The mutator captures `plan.params` by reference and walks
  * `plan.ast` (via `collectOrderedParamRefs`) on demand to build
@@ -137,7 +137,7 @@ type AnyHandle = ParamRefHandle<string | undefined>;
  */
 export function createSqlParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
->(plan: SqlExecutionPlan): SqlParamRefMutatorInternal<TCodecMap> {
+>(plan: SqlExecutionPlan): SqlRuntimeParamRefMutator<TCodecMap> {
   const originalParams = plan.params;
   const refs: ReadonlyArray<AnyParamRef> = plan.ast ? collectOrderedParamRefs(plan.ast) : [];
   let workingParams: unknown[] | undefined;

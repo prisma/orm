@@ -45,7 +45,7 @@ Minimum to run Plans safely:
 Required for migrations and PPg preflight:
 - Additive DDL ops executors: create table/collection, add nullable column/field, create index, add FK or equivalent relation construct
 - Idempotency checks and pre/post verification vocabulary implemented
-- Contract marker storage and verification modes supported (References ADR 021)
+- Contract signature storage and verification modes supported (References ADR 021)
 - Advisory lock strategy implemented (References ADR 043)
 - EXPLAIN integration returns normalized shape or explicit not supported
 - Transactional DDL or compensation plan declared per op family (References ADR 037)
@@ -57,7 +57,7 @@ Enables full guardrails and platform features:
 - Prepared statement management and invalidation (References ADR 084 and ADR 095)
 - Partial indexes, deferrable constraints, savepoints if target supports them
 - Advanced EXPLAIN normalization for budget policies with stable fields
-- Multi-tenant contract enforcement primitives and marker scoping (References ADR 033)
+- Multi-tenant contract enforcement primitives and contract signature scoping (References ADR 033)
 - Backfill orchestration hints and safe long-running op boundaries
 - Performance scaling under concurrent load within published budgets
 - Extended error mapping for deadlocks, timeouts, serialization failures
@@ -98,7 +98,7 @@ Enables full guardrails and platform features:
 
 ## Acceptance thresholds
 - L0 requires 100% pass of execute and determinism suites
-- L1 additionally requires 100% pass of additive DDL and marker suites, plus EXPLAIN normalization if declared in capabilities
+- L1 additionally requires 100% pass of additive DDL and contract signature suites, plus EXPLAIN normalization if declared in capabilities
 - L2 requires L1 plus advanced features supported by the target, with performance gates met on publish profiles
 - Fail any required item and the level is not granted
 

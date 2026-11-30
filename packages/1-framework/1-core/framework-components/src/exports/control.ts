@@ -89,24 +89,24 @@ export type {
   OperationPreviewStatement,
 } from '../control/control-operation-preview';
 export type {
+  ContractSignatureHashes,
   EmitContractResult,
   IntrospectSchemaResult,
-  MarkerHashes,
   OperationContext,
   SpaceDatabasePoliciesConflict,
-  SpaceMarkerConflict,
-  SpaceMarkerHashConflict,
-  SpaceSignature,
+  SpaceSignatureHashConflict,
+  SpaceSignConflict,
   SpaceSigned,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from '../control/control-operation-results';
 export {
-  sameMarkerHashes,
-  VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  sameContractSignatureHashes,
   VERIFY_CODE_SCHEMA_FAILURE,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '../control/control-operation-results';
 export type {
@@ -153,17 +153,19 @@ export {
   databaseCapabilitiesNotProvidedIssue,
   databaseCapabilitiesNotProvidedText,
 } from '../control/database-capabilities-not-provided';
+export type { DatabaseConfigRecord } from '../control/database-config';
 export {
   ACCESS_WIDENING_LEVELS,
   type AccessWideningLevel,
   CHANGE_STRATEGIES,
   type ChangeStrategy,
-  compareMarkerDatabasePolicies,
+  compareDatabasePolicies,
   DATA_LOSS_LEVELS,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
   DATABASE_POLICIES_META_KEY,
   type DatabasePolicies,
+  type DatabasePoliciesComparison,
   type DatabasePolicyDifference,
   type DataLossLevel,
   DEFAULT_DATABASE_POLICIES,
@@ -173,13 +175,11 @@ export {
   databasePoliciesOf,
   databasePolicyDifferences,
   databasePolicyValueText,
-  type MarkerDatabasePoliciesComparison,
   movedDatabasePoliciesWhy,
   parseDeclaredDatabasePolicies,
   storedDatabasePolicies,
   withDeclaredDatabasePolicies,
 } from '../control/database-policies';
-export type { MarkerDestination, MarkerInsert } from '../control/marker-destination';
 export type {
   AppliedMigrationStatement,
   EnumValueCoordinate,
@@ -251,6 +251,10 @@ export type {
   SchemaVerifyOptions,
   SchemaVerifyResult,
 } from '../control/schema-verifier';
+export type {
+  ContractSignatureDestination,
+  ContractSignatureInsert,
+} from '../control/signature-destination';
 export type {
   VerificationStatus,
   VerifierIssueCategory,

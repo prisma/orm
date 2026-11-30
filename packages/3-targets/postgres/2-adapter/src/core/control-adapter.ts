@@ -1,14 +1,15 @@
 import type {
   ColumnDefault,
   ColumnDefaultLiteralInputValue,
-  ContractMarkerRecord,
+  ContractSignatureRecord,
   LedgerEntryRecord,
 } from '@internal/contract/types';
 import {
-  errorMarkerReadFailed,
-  errorMarkerRowCorrupt,
-  rethrowMarkerReadError,
-  withMarkerReadErrorHandling,
+  errorDatabasePoliciesReadFailed,
+  errorSignatureReadFailed,
+  errorSignatureRowCorrupt,
+  rethrowSignatureReadError,
+  withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
 import {
   type ContractColumn,
@@ -21,7 +22,7 @@ import {
   resolveIntrospectedColumnType,
   type SqlControlAdapter,
 } from '@internal/family-sql/control-adapter';
-import { parseContractMarkerRow } from '@internal/family-sql/verify';
+import { parseContractSignatureRow } from '@internal/family-sql/verify';
 import {
   type CodecLookupWithDescriptors,
   codecForRef,
@@ -30,10 +31,11 @@ import {
 } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
+  type ContractSignatureDestination,
+  type ContractSignatureInsert,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   isPrismaSpace,
-  type MarkerDestination,
-  type MarkerInsert,
   type SchemaNodeRef,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
@@ -41,10 +43,12 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
   CodecRef,
   ContractCodecRegistry,
+  ContractSignatureReadResult,
   DdlColumn,
   DdlNode,
   DdlTableConstraint,
@@ -52,8 +56,6 @@ import type {
   LiteralColumnDefault,
   LoweredStatement,
   LowererContext,
-  MarkerReadResult,
-  SelectAst,
   SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
 import {
@@ -84,7 +86,7 @@ import {
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_SCHEMA,
   prismaTableLocation,
-  RECORD_DATABASE_POLICIES_SQL,
+  qualifiedPrismaTable,
 } from '@internal/target-postgres/contract-free';
 import type {
   AddColumnAction,
@@ -113,10 +115,10 @@ import type {
 } from '@internal/target-postgres/ddl';
 import { readPostgresDefault } from '@internal/target-postgres/default-normalizer';
 import { postgresError } from '@internal/target-postgres/errors';
-import { MARKER_LOCK_KEY, MARKER_LOCK_SQL } from '@internal/target-postgres/marker-lock';
 import { introspectedTypeText } from '@internal/target-postgres/native-type-normalizer';
 import { POLICY_COMMAND_SQL, policyRoleList } from '@internal/target-postgres/rls-canonicalize';
 import { readPostgresServerVersionNumber } from '@internal/target-postgres/server-version';
+import { SIGNATURE_LOCK_KEY, SIGNATURE_LOCK_SQL } from '@internal/target-postgres/signature-lock';
 import {
   CONTROL_PLANE_LC_MONETARY,
   escapeLiteral,
@@ -135,10 +137,16 @@ import {
 } from '@internal/target-postgres/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isStructuredError } from '@internal/utils/structured-error';
 import { adapterError } from './adapter-errors';
 import { encodeControlQueryParams } from './control-codecs';
 import {
-  CONFIG_ROW_ALIAS,
+  errorPrismaTablesFromEarlierRelease,
+  errorPrismaTablesMissing,
+  prismaTablesFromEarlierRelease,
+} from './prisma-tables-state';
+import { reportedSqlType } from './reported-sql-type';
+import {
   config,
   execute,
   ledger,
@@ -150,19 +158,14 @@ import {
   prismaTableExists,
   prismaTableHasColumns,
   signatures,
-  withPolicies,
-} from './marker-ledger';
-import {
-  errorPrismaTablesFromEarlierRelease,
-  errorPrismaTablesMissing,
-  prismaTablesFromEarlierRelease,
-} from './prisma-tables-state';
-import { reportedSqlType } from './reported-sql-type';
+} from './signature-ledger';
 import { renderLoweredSql } from './sql-renderer';
 import type { PostgresContract } from './types';
 
 const POSTGRES_SIGNATURES_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.signatures);
 const POSTGRES_CONFIG_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.config);
+/** Where messages say the policies are recorded: named as a table, so nobody reads it as the project's `prisma.config.ts`. */
+const POSTGRES_DATABASE_CONFIG_LOCATION = `the table ${POSTGRES_CONFIG_TABLE}`;
 const POSTGRES_LEDGER_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.ledger);
 
 /**
@@ -170,17 +173,8 @@ const POSTGRES_LEDGER_TABLE = prismaTableLocation(PRISMA_TABLE_NAMES.ledger);
  */
 const OTHER_TOOL_MIGRATION_TABLES: ReadonlySet<string> = new Set(['_prisma_migrations']);
 
-function markerRowDecodeWhy(detail: string): string {
-  return `Invalid contract marker row: ${detail}`;
-}
-
-/** The policies the framework reads from the application space's record, which on PostgreSQL are the one row of `prisma.config`, passed on as stored, JSON `null` included. */
-function policiesMeta(
-  space: string,
-  configRow: unknown,
-  policies: unknown,
-): { readonly meta?: { policies: unknown } } {
-  return space === APP_SPACE_ID && configRow === true ? { meta: { policies } } : {};
+function signatureRowDecodeWhy(detail: string): string {
+  return `Invalid contract signature row: ${detail}`;
 }
 
 /** Whether the role may read the policies column of `prisma.config`, and whether row-level security filters what it reads there, from the catalogues. */
@@ -189,9 +183,54 @@ const CONFIG_ACCESS_SQL = `SELECT pg_catalog.has_column_privilege(c.oid, $3, 'SE
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2`;
 
-function errorConfigUnreadable(why: string) {
-  return errorMarkerReadFailed({ why, space: APP_SPACE_ID, markerLocation: POSTGRES_CONFIG_TABLE });
+const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
+
+/** The grants a role needs to read `prisma.signatures`, as the server's refusal names them; both when its message is not recognised, for example in another language. */
+function missingSignatureGrants(message: string): {
+  readonly text: string;
+  readonly count: number;
+} {
+  const usage = `USAGE on the schema ${PRISMA_TABLES_SCHEMA}`;
+  const select = `SELECT on the table ${POSTGRES_SIGNATURES_TABLE}`;
+  if (/permission denied for schema/i.test(message)) return { text: usage, count: 1 };
+  if (/permission denied for (?:table|relation)/i.test(message)) return { text: select, count: 1 };
+  return { text: `${usage} and ${select}`, count: 2 };
 }
+
+/** A read of `prisma.signatures` the role may not make names the table and the grant, as the policies read does; any other failure keeps the generic advice. */
+async function withSignatureReadAdvice<T>(operation: () => Promise<T>, space: string): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (SqlQueryError.is(error) && error.sqlState === INSUFFICIENT_PRIVILEGE_SQLSTATE) {
+      const grants = missingSignatureGrants(error.message);
+      throw errorSignatureReadFailed({
+        why: `The role that runs this command may not read the table ${POSTGRES_SIGNATURES_TABLE}, which records the contract signatures: ${error.message}`,
+        space,
+        signatureLocation: POSTGRES_SIGNATURES_TABLE,
+        fix: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
+function errorConfigUnreadable(
+  why: string,
+  options: { readonly fix?: string; readonly cause?: unknown } = {},
+) {
+  return errorDatabasePoliciesReadFailed({
+    why,
+    databaseConfigLocation: POSTGRES_DATABASE_CONFIG_LOCATION,
+    ...ifDefined('fix', options.fix),
+    ...ifDefined('cause', options.cause),
+  });
+}
+
+/** Records the database's policies, in the form the framework stores them, as the one row of `prisma.config`. Its one parameter is that form as JSON text. */
+const RECORD_DATABASE_POLICIES_SQL = `INSERT INTO ${qualifiedPrismaTable(PRISMA_TABLE_NAMES.config)} ("policies") VALUES ($1::jsonb)
+ON CONFLICT ("id") DO UPDATE SET "policies" = EXCLUDED."policies"`;
 
 /** Refuses a role that would read no row of `prisma.config` while it holds one, so the defaults are never read in place of the policies. Under row-level security a role cannot tell a hidden row from a missing one, so any filtering is refused. */
 async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres'>): Promise<void> {
@@ -203,68 +242,49 @@ async function assertPoliciesReadable(driver: SqlControlDriverInstance<'postgres
   if (access === undefined) return;
   if (!access.readable) {
     throw errorConfigUnreadable(
-      `The role that runs this command may not read ${POSTGRES_CONFIG_TABLE}, which records the database's policies. Grant it SELECT on ${POSTGRES_CONFIG_TABLE}.`,
+      `The role that runs this command may not read ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies.`,
+      {
+        fix: `Grant the role that runs this command SELECT on ${POSTGRES_DATABASE_CONFIG_LOCATION}, or run the command as a role that has it.`,
+      },
     );
   }
   if (access.filtered) {
     throw errorConfigUnreadable(
-      `Row-level security applies to the role that runs this command on ${POSTGRES_CONFIG_TABLE}, which records the database's policies, so Prisma cannot tell whether it hides the policies. Run the command as a role row-level security does not apply to, such as the table's owner, or disable row-level security on ${POSTGRES_CONFIG_TABLE}.`,
+      `Row-level security applies to the role that runs this command on ${POSTGRES_DATABASE_CONFIG_LOCATION}, which records the database's policies, so Prisma cannot tell whether it hides them.`,
+      {
+        fix: `Run the command as a role that row-level security does not apply to on ${POSTGRES_DATABASE_CONFIG_LOCATION}, such as the table's owner, or disable row-level security on that table.`,
+      },
     );
   }
 }
 
-/** `query` with the policies of `prisma.config`, when that table holds them. A database without the table, such as one a later release changed, reads as recording no policies; a role that may not read the table, or that row-level security applies to there, gets an error, so it never reads the defaults in place of the policies. */
-async function withPoliciesWhenRecorded(
-  driver: SqlControlDriverInstance<'postgres'>,
-  query: SelectAst,
-): Promise<SelectAst> {
-  if (
-    !(await prismaTableHasColumns(driver, PRISMA_TABLE_NAMES.config, [config.policies.columnName]))
-  ) {
-    return query;
-  }
-  await assertPoliciesReadable(driver);
-  return withPolicies(query);
-}
-
-/** A row of `prisma.signatures`, with `prisma.config`'s policies beside it, in the form the SQL family's marker parser reads, whose `updated_at` is the row's `signed_at`. */
-function decodePostgresMarkerRow(row: unknown, space: string): Record<string, unknown> {
+/** A row of `prisma.signatures` in the form the SQL family's signature parser reads, whose `updated_at` is the row's `signed_at`. */
+function decodePostgresSignatureRow(row: unknown, space: string): Record<string, unknown> {
   if (typeof row !== 'object' || row === null) {
-    const cause = new TypeError(`expected object marker row, got ${typeof row}`);
-    throw errorMarkerRowCorrupt({
-      why: markerRowDecodeWhy(cause.message),
+    const cause = new TypeError(`expected object signature row, got ${typeof row}`);
+    throw errorSignatureRowCorrupt({
+      why: signatureRowDecodeWhy(cause.message),
       space,
-      markerLocation: POSTGRES_SIGNATURES_TABLE,
+      signatureLocation: POSTGRES_SIGNATURES_TABLE,
       cause,
     });
   }
-  const {
-    signed_at,
-    invariants,
-    policies,
-    [CONFIG_ROW_ALIAS]: configRow,
-    ...record
-  } = blindCast<
-    {
-      readonly invariants: unknown;
-      readonly signed_at?: unknown;
-      readonly policies?: unknown;
-    } & Record<string, unknown>,
+  const { signed_at, invariants, ...record } = blindCast<
+    { readonly invariants: unknown; readonly signed_at?: unknown } & Record<string, unknown>,
     'Postgres signature rows are object-shaped at this boundary'
   >(row);
   try {
     return {
       ...record,
-      ...policiesMeta(space, configRow, policies),
       ...ifDefined('updated_at', signed_at),
       invariants: parsePostgresListText(invariants),
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw errorMarkerRowCorrupt({
-      why: markerRowDecodeWhy(message),
+    throw errorSignatureRowCorrupt({
+      why: signatureRowDecodeWhy(message),
       space,
-      markerLocation: POSTGRES_SIGNATURES_TABLE,
+      signatureLocation: POSTGRES_SIGNATURES_TABLE,
       cause: error,
     });
   }
@@ -287,7 +307,8 @@ type PostgresLedgerRow = {
 export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
-  readonly markerLocation = POSTGRES_SIGNATURES_TABLE;
+  readonly signatureLocation = POSTGRES_SIGNATURES_TABLE;
+  readonly databaseConfigLocation = POSTGRES_DATABASE_CONFIG_LOCATION;
 
   /** `declaredDataTypes` are the stack's data types in assembly order, which introspection resolves each column's reported type over. */
   constructor(
@@ -302,7 +323,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   }
 
   /** None: the first migration of the target's `_prisma` contract space creates the tables. */
-  bootstrapSignMarkerQueries(): readonly DdlNode[] {
+  bootstrapSignQueries(): readonly DdlNode[] {
     return [];
   }
 
@@ -379,54 +400,80 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
    * (e.g. PGlite's TCP proxy) don't fully recover from extended-protocol
    * parse errors, so we probe before reading.
    */
-  async readMarker(
+  async readSignature(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-  ): Promise<ContractMarkerRecord | null> {
-    const result = await this.readMarkerDiscriminated(driver, space);
+  ): Promise<ContractSignatureRecord | null> {
+    const result = await this.readSignatureDiscriminated(driver, space);
     if (result.kind === 'earlier-release') throw errorPrismaTablesFromEarlierRelease();
     return result.kind === 'present' ? result.record : null;
   }
 
-  async readMarkerDiscriminated(
-    driver: SqlControlDriverInstance<'postgres'>,
-    space: string,
-  ): Promise<MarkerReadResult> {
-    const markerContext = { space, markerLocation: POSTGRES_SIGNATURES_TABLE };
-    return withMarkerReadErrorHandling(
-      () => this.readMarkerResult(driver, space, 'with-policies'),
-      markerContext,
-    );
-  }
-
-  /** Reads the signature of `space` from `prisma.signatures` alone, as the SQL client's check on first use does: it compares hashes, so a role needs `SELECT` on that table only. */
   async readSignatureDiscriminated(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-  ): Promise<MarkerReadResult> {
-    const markerContext = { space, markerLocation: POSTGRES_SIGNATURES_TABLE };
-    return withMarkerReadErrorHandling(
-      () => this.readMarkerResult(driver, space, 'signature-only'),
-      markerContext,
+  ): Promise<ContractSignatureReadResult> {
+    const signatureContext = { space, signatureLocation: POSTGRES_SIGNATURES_TABLE };
+    return withSignatureReadErrorHandling(
+      () => withSignatureReadAdvice(() => this.readSignatureResult(driver, space), space),
+      signatureContext,
     );
   }
 
   /**
+   * Reads the database's config from the one row of `prisma.config`, whatever `prisma.signatures` holds. A database without the table, or without its policies column, records no policies, unless a release candidate of Prisma 8 left the tables in its own schema, which a command that changes the database brings up to date first. A role that may not read the table, or that row-level security applies to there, gets `CONTRACT.DATABASE_POLICIES_READ_FAILED`, so it never reads the defaults in place of the policies.
+   */
+  async readDatabaseConfig(
+    driver: SqlControlDriverInstance<'postgres'>,
+  ): Promise<DatabaseConfigRecord> {
+    try {
+      return await this.readDatabaseConfigResult(driver);
+    } catch (error) {
+      if (isStructuredError(error)) throw error;
+      throw errorConfigUnreadable(error instanceof Error ? error.message : String(error), {
+        cause: error,
+      });
+    }
+  }
+
+  private async readDatabaseConfigResult(
+    driver: SqlControlDriverInstance<'postgres'>,
+  ): Promise<DatabaseConfigRecord> {
+    const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
+    if (
+      !(await prismaTableHasColumns(driver, PRISMA_TABLE_NAMES.config, [
+        config.policies.columnName,
+      ]))
+    ) {
+      if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
+        throw errorPrismaTablesFromEarlierRelease();
+      }
+      return { policies: undefined };
+    }
+    await assertPoliciesReadable(driver);
+    const [row] = await execute(lower, driver, config.select(config.policies).build());
+    return { policies: row?.['policies'] };
+  }
+
+  /**
    * Reads every row from `prisma.signatures` and returns them keyed
-   * by `space`. Mirrors the existence probe in {@link readMarker}: a
+   * by `space`. Mirrors the existence probe in {@link readSignature}: a
    * fresh database without the `prisma` schema returns an empty
    * map rather than raising "relation does not exist".
    */
-  async readAllMarkers(
+  async readAllSignatures(
     driver: SqlControlDriverInstance<'postgres'>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-    const markerContext = { space: APP_SPACE_ID, markerLocation: POSTGRES_SIGNATURES_TABLE };
-    return withMarkerReadErrorHandling(() => this.readAllMarkersResult(driver), markerContext);
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+    const signatureContext = { space: APP_SPACE_ID, signatureLocation: POSTGRES_SIGNATURES_TABLE };
+    return withSignatureReadErrorHandling(
+      () => withSignatureReadAdvice(() => this.readAllSignaturesResult(driver), APP_SPACE_ID),
+      signatureContext,
+    );
   }
 
-  private async readAllMarkersResult(
+  private async readAllSignaturesResult(
     driver: SqlControlDriverInstance<'postgres'>,
-  ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
+  ): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
       if (await prismaTablesFromEarlierRelease(lower, driver, undefined)) {
@@ -435,25 +482,25 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       return new Map();
     }
 
-    const fetch = await withPoliciesWhenRecorded(
+    const rawRows = await execute(
+      lower,
       driver,
       signatures.select(...PRISMA_SPACE_SIGNATURE_COLUMNS).build(),
     );
-    const rawRows = await execute(lower, driver, fetch);
     const rows = blindCast<
       ReadonlyArray<{ space: string } & Record<string, unknown>>,
       'Driver returns rows shaped by SELECT'
     >(rawRows);
 
-    const out = new Map<string, ContractMarkerRecord>();
+    const out = new Map<string, ContractSignatureRecord>();
     for (const row of rows) {
       try {
-        const decodedRow = decodePostgresMarkerRow(row, row.space);
-        out.set(row.space, parseContractMarkerRow(decodedRow));
+        const decodedRow = decodePostgresSignatureRow(row, row.space);
+        out.set(row.space, parseContractSignatureRow(decodedRow));
       } catch (error) {
-        rethrowMarkerReadError(error, {
+        rethrowSignatureReadError(error, {
           space: row.space,
-          markerLocation: POSTGRES_SIGNATURES_TABLE,
+          signatureLocation: POSTGRES_SIGNATURES_TABLE,
         });
       }
     }
@@ -470,8 +517,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     driver: SqlControlDriverInstance<'postgres'>,
     space?: string,
   ): Promise<readonly LedgerEntryRecord[]> {
-    const ledgerContext = { space: space ?? '*', markerLocation: POSTGRES_LEDGER_TABLE };
-    return withMarkerReadErrorHandling(() => this.readLedgerResult(driver, space), ledgerContext);
+    const ledgerContext = { space: space ?? '*', signatureLocation: POSTGRES_LEDGER_TABLE };
+    return withSignatureReadErrorHandling(
+      () => this.readLedgerResult(driver, space),
+      ledgerContext,
+    );
   }
 
   private async readLedgerResult(
@@ -518,16 +568,16 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   /**
    * Stamps the initial signature row for `space` via the shared contract-free DML
    * builder, lowered through {@link lower} and executed on the driver. See the
-   * `SqlControlAdapter.initMarker` contract.
+   * `SqlControlAdapter.initSignature` contract.
    */
-  async insertMarker(
+  async insertSignature(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-    destination: MarkerInsert,
+    destination: ContractSignatureInsert,
   ): Promise<void> {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
-      throw errorPrismaTablesMissing([PRISMA_TABLE_NAMES.signatures], this.markerLocation);
+      throw errorPrismaTablesMissing([PRISMA_TABLE_NAMES.signatures], this.signatureLocation);
     }
     await execute(
       lower,
@@ -544,10 +594,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     );
   }
 
-  async initMarker(
+  async initSignature(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<void> {
     await execute(
       (query) => this.lower(query, { contract: undefined }),
@@ -561,7 +611,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
           invariants: destination.invariants ?? [],
         })
         .onConflict(signatures.space)
-        .doUpdate((excluded: ExcludedProxy<SignatureUpsertSchema>) => ({
+        .doUpdate((excluded: ExcludedProxy<ContractSignatureUpsertSchema>) => ({
           core_hash: excluded.core_hash,
           profile_hash: excluded.profile_hash,
           signed_at: NOW,
@@ -569,23 +619,25 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         }))
         .build(),
     );
-    await this.recordDatabasePolicies(driver, destination.databasePolicies);
+    if (destination.databasePolicies !== undefined) {
+      await this.recordDatabasePolicies(driver, destination.databasePolicies);
+    }
   }
 
   /**
    * Compare-and-swap advance of the signature row for `space`. See the
-   * `SqlControlAdapter.updateMarker` contract.
+   * `SqlControlAdapter.updateSignature` contract.
    */
-  async updateMarker(
+  async updateSignature(
     driver: SqlControlDriverInstance<'postgres'>,
     space: string,
     expectedFrom: string,
-    destination: MarkerDestination,
+    destination: ContractSignatureDestination,
   ): Promise<boolean> {
     const currentInvariants =
       destination.invariants === undefined
         ? []
-        : ((await this.readMarker(driver, space))?.invariants ?? []);
+        : ((await this.readSignature(driver, space))?.invariants ?? []);
     const mergedInvariants =
       destination.invariants === undefined
         ? undefined
@@ -605,16 +657,17 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
 
     const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
     if (rows.length === 0) return false;
-    await this.recordDatabasePolicies(driver, destination.databasePolicies);
+    if (destination.databasePolicies !== undefined) {
+      await this.recordDatabasePolicies(driver, destination.databasePolicies);
+    }
     return true;
   }
 
-  /** The database's policies are one row of `prisma.config`, written beside the application space's signature in the same transaction. */
-  private async recordDatabasePolicies(
+  /** The database's policies are the one row of `prisma.config`. The signature writes call this beside the application space's signature, in the same transaction, and the runner calls it for a run that changes only the policies. It is the only code outside the migrations of the `_prisma` contract space that writes the table. */
+  async recordDatabasePolicies(
     driver: SqlControlDriverInstance<'postgres'>,
-    policies: DatabasePolicies | undefined,
+    policies: DatabasePolicies,
   ): Promise<void> {
-    if (policies === undefined) return;
     await driver.query(RECORD_DATABASE_POLICIES_SQL, [
       JSON.stringify(storedDatabasePolicies(policies)),
     ]);
@@ -642,8 +695,8 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     return result;
   }
 
-  async lockMarker(driver: SqlControlDriverInstance<'postgres'>): Promise<void> {
-    await driver.query(MARKER_LOCK_SQL, [MARKER_LOCK_KEY]);
+  async lockSignature(driver: SqlControlDriverInstance<'postgres'>): Promise<void> {
+    await driver.query(SIGNATURE_LOCK_SQL, [SIGNATURE_LOCK_KEY]);
   }
 
   /**
@@ -693,11 +746,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
   /**
    * A signatures table in `prisma` that lacks a column the Prisma space's row is read through was not created by Prisma's first migration. For that row it reads as no row, so the phase runs the first migration, whose check of the table's columns stops it and names the table.
    */
-  private async readMarkerResult(
-    driver: SqlControlDriverInstance<'postgres'>,
-    space: string,
-    read: 'with-policies' | 'signature-only',
-  ) {
+  private async readSignatureResult(driver: SqlControlDriverInstance<'postgres'>, space: string) {
     const lower = (query: AnyQueryAst) => this.lower(query, { contract: undefined });
     if (!(await prismaTableExists(lower, driver, PRISMA_TABLE_NAMES.signatures))) {
       return (await prismaTablesFromEarlierRelease(lower, driver, space))
@@ -728,18 +777,14 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       .select(...selected)
       .where(signatures.space.eq(space))
       .build();
-    const fetch =
-      space === APP_SPACE_ID && read === 'with-policies'
-        ? await withPoliciesWhenRecorded(driver, signature)
-        : signature;
-    const result = await execute(lower, driver, fetch);
+    const result = await execute(lower, driver, signature);
     const row = result[0];
     if (!row) return { kind: 'absent' as const };
     try {
-      const decodedRow = decodePostgresMarkerRow(row, space);
-      return { kind: 'present' as const, record: parseContractMarkerRow(decodedRow) };
+      const decodedRow = decodePostgresSignatureRow(row, space);
+      return { kind: 'present' as const, record: parseContractSignatureRow(decodedRow) };
     } catch (error) {
-      rethrowMarkerReadError(error, { space, markerLocation: POSTGRES_SIGNATURES_TABLE });
+      rethrowSignatureReadError(error, { space, signatureLocation: POSTGRES_SIGNATURES_TABLE });
     }
   }
 
@@ -2165,7 +2210,7 @@ async function pgRenderAlterTable(
   };
 }
 
-type SignatureUpsertSchema = {
+type ContractSignatureUpsertSchema = {
   readonly space: ColumnDescriptor;
   readonly core_hash: ColumnDescriptor;
   readonly profile_hash: ColumnDescriptor;

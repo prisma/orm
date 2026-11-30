@@ -21,7 +21,7 @@ To keep developer DX high while preserving deterministic verification and toolin
 
 - A single runtime API that accepts `{ contract }` or `{ contractJson }`
 - Canonicalize and validate TS input so its behavior matches JSON input
-- Reuse the same verification modes and marker checks defined elsewhere
+- Reuse the same verification modes and contract signature checks defined elsewhere
 - Avoid performance regressions by caching canonicalization results
 
 ## Non-goals
@@ -55,7 +55,7 @@ In both cases the runtime proceeds with the same verification and execution pipe
 ### Verification modes
 
 - **verify**: "startup" | "onFirstUse" | "always" per ADR 021
-- **Startup**: verify DB marker before accepting connections
+- **Startup**: verify contract signature before accepting connections
 - **OnFirstUse**: verify at the first execution that touches the connection
 - **Always**: verify on every execution, intended for tests and high-safety contexts
 
@@ -84,7 +84,7 @@ createRuntime({
 
 - Purity or schema validation failure on contract input → ERR_CONTRACT_INVALID
 - Unsupported or mismatched canonicalVersion → ERR_CONTRACT_CANONICAL_VERSION
-- Marker mismatch according to verification mode → ERR_CONTRACT_MARKER_MISMATCH
+- Contract signature mismatch according to verification mode → `CONTRACT.SIGNATURE_MISMATCH`
 - Target profile mismatch (adapter vs contract target) → ERR_ADAPTER_PROFILE_MISMATCH
 - JSON canonicalization failure or hash mismatch → ERR_CONTRACT_CANONICALIZE
 
@@ -138,7 +138,7 @@ All errors use the envelope defined in ADR 027 with stable codes
 ## Testing
 
 - Golden tests asserting TS and JSON inputs produce identical coreHash and execution behavior
-- Fault injection for invalid contracts, marker mismatches, and adapter profile mismatches
+- Fault injection for invalid contracts, contract signature mismatches, and adapter profile mismatches
 - Benchmarks for startup canonicalization and steady-state overhead budgets
 
 ## Open questions
@@ -149,7 +149,7 @@ All errors use the envelope defined in ADR 027 with stable codes
 ## References
 
 - ADR 010 — Canonicalization rules for contract.json
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 025 — Plan caching & memoization in runtime
 - ADR 027 — Error envelope & stable codes
 - ADR 096 — TS-authored contract parity & purity rules

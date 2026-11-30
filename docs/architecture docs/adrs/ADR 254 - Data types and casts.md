@@ -405,7 +405,7 @@ The control stack assembles every pack's data types, codec descriptors, type con
 3. two entries claim one tag or one plain kind; for the same reason, two components register one type id, or two entries sit under one key;
 4. a type that is the source of some cast cannot be written, because a cast from a type nobody can write can never be exercised; a type can be written when it has an authoring entry of its own or a number entry's `types` names it;
 
-It refuses, as an `InternalError` naming the contributor and the id, declarations no user input can produce, because each is a bug in a pack:
+It refuses, as an `InvariantError` naming the contributor and the id, declarations no user input can produce, because each is a bug in a pack:
 
 5. a type constructor names a codec no component registers (amended 2026-10-22: field presets were removed by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md));
 6. a type constructor maps an argument onto a parameter that neither its codec's data type nor the codec declares;
@@ -417,10 +417,10 @@ The reverse of item 4 is not required: a type may be reachable only through cast
 
 A family may add checks for its own data types. The SQL family runs four when it creates its control instance, so the CLI reports them and the language server does not:
 
-8. two SQL data types would both recognise one reported type: their claiming texts collide, or they claim the same kind. Two texts collide when either text's pattern matches the other with each placeholder replaced by `1`. This is an `InternalError`;
+8. two SQL data types would both recognise one reported type: their claiming texts collide, or they claim the same kind. Two texts collide when either text's pattern matches the other with each placeholder replaced by `1`. This is an `InvariantError`;
 9. a type casts from `sql/expression` (`CONTRACT.DATA_TYPE_CASTS_FROM_SQL_EXPRESSION`);
-10. a codec represents a data type that is not a `SqlDataType`, because a codec represents a column's type and `sql/expression` is the one data type no column has. This is an `InternalError`;
-11. a type is stored as a data type that is not registered (`CONTRACT.DATA_TYPE_UNREGISTERED`); a type stored as a type that is itself stored as another is an `InternalError`.
+10. a codec represents a data type that is not a `SqlDataType`, because a codec represents a column's type and `sql/expression` is the one data type no column has. This is an `InvariantError`;
+11. a type is stored as a data type that is not registered (`CONTRACT.DATA_TYPE_UNREGISTERED`); a type stored as a type that is itself stored as another is an `InvariantError`.
 
 ## Printing
 

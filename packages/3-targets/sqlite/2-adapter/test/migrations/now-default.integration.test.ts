@@ -128,19 +128,19 @@ describe('a SQLite now() default', { timeout: timeouts.databaseOperation }, () =
     const row = await driver.query<{ createdAt: string }>('SELECT "createdAt" FROM "post"');
     await expectCodecText(row.rows[0]!.createdAt, before, after);
 
-    const marker = await driver.query<{ updated_at: string }>(
+    const signature = await driver.query<{ updated_at: string }>(
       'SELECT updated_at FROM _prisma_marker WHERE space = ?',
       [APP_SPACE_ID],
     );
-    await expectCodecText(marker.rows[0]!.updated_at, before, after);
+    await expectCodecText(signature.rows[0]!.updated_at, before, after);
 
     const controlDefaults = await driver.query<{ name: string; dflt_value: string }>(
-      `SELECT 'marker.updated_at' AS name, dflt_value FROM pragma_table_info('_prisma_marker') WHERE name = 'updated_at'
+      `SELECT 'signature.updated_at' AS name, dflt_value FROM pragma_table_info('_prisma_marker') WHERE name = 'updated_at'
        UNION ALL
        SELECT 'ledger.created_at', dflt_value FROM pragma_table_info('_prisma_ledger') WHERE name = 'created_at'`,
     );
     expect(controlDefaults.rows).toEqual([
-      { name: 'marker.updated_at', dflt_value: "strftime('%Y-%m-%dT%H:%M:%fZ','now')" },
+      { name: 'signature.updated_at', dflt_value: "strftime('%Y-%m-%dT%H:%M:%fZ','now')" },
       { name: 'ledger.created_at', dflt_value: "strftime('%Y-%m-%dT%H:%M:%fZ','now')" },
     ]);
   });

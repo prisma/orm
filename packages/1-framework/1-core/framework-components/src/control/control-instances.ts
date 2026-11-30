@@ -1,4 +1,8 @@
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type {
   AdapterInstance,
   DriverInstance,
@@ -9,11 +13,12 @@ import type {
 } from '../shared/framework-components';
 import type { MigrationPlanOperation } from './control-migration-types';
 import type {
-  SpaceSignature,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
 } from './control-operation-results';
+import type { DatabaseConfigRecord } from './database-config';
 import type { DatabasePolicies } from './database-policies';
 import type { MigrationAccessChange } from './migration-statements';
 
@@ -37,8 +42,11 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
    */
   accessChangesOf(operations: readonly MigrationPlanOperation[]): readonly MigrationAccessChange[];
 
-  /** Where the database keeps the contract markers, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. The control adapter names it. */
-  readonly markerLocation: string;
+  /** Where the database keeps the contract signatures, as messages name it to the user, such as `prisma.signatures` on PostgreSQL. The control adapter names it. */
+  readonly signatureLocation: string;
+
+  /** A phrase that names where the database records its config, for messages that tell the user what to correct or grant access to. The control adapter names it. */
+  readonly databaseConfigLocation: string;
 
   verify(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;
@@ -67,20 +75,20 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
   }): VerifyDatabaseSchemaResult;
 
   /**
-   * Writes the marker of every space in `spaces` with its contract's hashes. Does not check the schema: callers verify each space first. A space whose marker no longer holds `expected`, when it is read or when it is written, is reported as a conflict and its marker is left as it was. A family whose database can write every marker in one transaction takes the migration runner's marker lock and does so, so a failed write leaves every marker as it was. A family that cannot writes the markers one by one, so a failed write can leave earlier markers written; running the command again finishes the job.
+   * Writes the signature of every space in `spaces` with its contract's hashes. Does not check the schema: callers verify each space first. A space whose signature no longer holds `expected`, when it is read or when it is written, is reported as a conflict and its signature is left as it was. A family whose database can write every signature in one transaction takes the migration runner's signature lock and does so, so a failed write leaves every signature as it was. A family that cannot writes the signatures one by one, so a failed write can leave earlier signatures written; running the command again finishes the job.
    */
   signSpaces(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;
     readonly spaces: readonly SpaceToSign[];
     /**
-     * The database's policies as the caller read them when it checked the signature. The family compares them with the application space's marker before it writes any marker, under its lock where it has one, and writes the application space's marker only while it still records them. When they no longer hold it returns a `databasePolicies` conflict for the application space and signs nothing further.
+     * The database's policies as the caller read them when it checked the signature. The family compares them with the database's config before it writes any signature, under its lock where it has one, and writes the application space's signature only while it still records them. When they no longer hold it returns a `databasePolicies` conflict for the application space and signs nothing further.
      */
     readonly expectedDatabasePolicies?: DatabasePolicies;
-  }): Promise<readonly SpaceSignature[]>;
+  }): Promise<readonly SpaceSignOutcome[]>;
 
   /**
-   * Reads the contract marker for `space` from the database, returning
-   * `null` if no marker row exists for that space (or if the marker
+   * Reads the contract signature for `space` from the database: that space's signature. Read the database's policies with {@link readDatabaseConfig}, never from a signature, wherever the target stores them. Returns
+   * `null` if no signature row exists for that space (or if the signature
    * table itself is missing).
    *
    * `space` is required at every call site so the type system surfaces
@@ -89,26 +97,33 @@ export interface ControlFamilyInstance<TFamilyId extends string, TSchemaIR>
    * (`'app'`); per-extension callers pass the extension's space id.
    * Defaulting at the family-interface level was a silent bug door —
    * it let callers forget to pass `space` and collapse onto the app's
-   * marker row.
+   * signature row.
    *
    * Families whose underlying storage doesn't yet support per-space
-   * markers (Mongo, today) accept `space` for interface conformance and
+   * signatures (Mongo, today) accept `space` for interface conformance and
    * reject any non-`APP_SPACE_ID` value rather than silently ignoring
    * it; see the family-specific implementation for details.
    */
-  readMarker(options: {
+  readSignature(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;
     readonly space: string;
-  }): Promise<ContractMarkerRecord | null>;
+  }): Promise<ContractSignatureRecord | null>;
 
   /**
-   * Reads every marker row keyed by `space`. Used by the per-space
-   * verifier to detect orphan marker rows and marker-vs-on-disk drift.
-   * Returns an empty map when the marker table does not yet exist.
+   * Reads every signature row keyed by `space`, signatures alone, as {@link readSignature} does. Used by the per-space
+   * verifier to detect orphan signature rows and signature-vs-on-disk drift.
+   * Returns an empty map when the signature table does not yet exist.
    */
-  readAllMarkers(options: {
+  readAllSignatures(options: {
     readonly driver: ControlDriverInstance<TFamilyId, string>;
-  }): Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  }): Promise<ReadonlyMap<string, ContractSignatureRecord>>;
+
+  /**
+   * Reads the database's config: the one record of settings for the whole database, whatever contract spaces it has signed. A database that records none reads as a record whose fields are all `undefined`. A read that cannot see all of it fails rather than return a record missing what it could not see.
+   */
+  readDatabaseConfig(options: {
+    readonly driver: ControlDriverInstance<TFamilyId, string>;
+  }): Promise<DatabaseConfigRecord>;
 
   /**
    * Reads the per-migration ledger journal in apply order. When `space` is

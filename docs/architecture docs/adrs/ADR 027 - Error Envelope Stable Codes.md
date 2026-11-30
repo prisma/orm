@@ -27,7 +27,7 @@ export type ErrorCategory =
   | 'LINT'       // Guardrail rule violations
   | 'MIGRATION'  // Planner, runner, pre/post checks
   | 'PREFLIGHT'  // CI and PPg preflight
-  | 'CONTRACT'   // Contract hash, marker
+  | 'CONTRACT'   // Contract hash, contract signature
   | 'CONFIG'     // Misconfiguration, unsupported options
 
 export interface RuntimeError {
@@ -137,8 +137,8 @@ The migration authoring subsystem uses a separate error construction (`CliStruct
 - **PREFLIGHT.INSUFFICIENT_SIGNAL**: explain-only mode lacks required fields
 
 #### CONTRACT
-- **CONTRACT.MARKER_MISSING**: DB not stamped with contract marker
-- **CONTRACT.MARKER_MISMATCH**: DB marker hash differs from app
+- **CONTRACT.SIGNATURE_MISSING**: DB not stamped with contract signature
+- **CONTRACT.SIGNATURE_MISMATCH**: contract hash the database is signed with differs from app
 
 #### CONFIG
 - **CONFIG.INVALID**: invalid project or runtime configuration

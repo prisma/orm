@@ -1,5 +1,5 @@
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { NormalizeStorage } from '@internal/contract/hashing';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
 import { errorDescriptorHeadHashMismatch } from './errors';
 import { recomputePublishedStorageHash } from './hash';
 
@@ -30,7 +30,7 @@ export interface DescriptorSelfConsistencyInputs {
  * `storage` alone, in the family's normal form. Mismatch indicates the
  * extension author bumped `contractJson` without rerunning emit, leaving
  * the descriptor's `headRef.hash` stale; the consumer-side helpers
- * (drift detection, on-disk artefact emission, runner marker writes) all
+ * (drift detection, on-disk artefact emission, runner signature writes) all
  * trust `headRef.hash` as the canonical identity, so a stale value would
  * silently corrupt every downstream boundary.
  *

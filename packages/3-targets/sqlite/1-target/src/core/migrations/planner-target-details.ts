@@ -1,6 +1,13 @@
 import { ifDefined } from '@internal/utils/defined';
 
-export type OperationClass = 'table' | 'column' | 'primaryKey' | 'unique' | 'index' | 'foreignKey';
+export type OperationClass =
+  | 'table'
+  | 'column'
+  | 'primaryKey'
+  | 'unique'
+  | 'index'
+  | 'foreignKey'
+  | (string & {});
 
 export interface SqlitePlanTargetDetails {
   readonly objectType: OperationClass;

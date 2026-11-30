@@ -1,0 +1,15 @@
+import { expectTypeOf, test } from 'vitest';
+import type { DatabaseCapabilitiesNotProvided } from '../src/control/database-capabilities-not-provided';
+import type { MismatchExplanation } from '../src/control/schema-diff';
+
+test('narrowing an explanation on its cause reaches the payload of that cause', () => {
+  const explain = (explanation: MismatchExplanation) => {
+    if (explanation.cause === 'database-capabilities-not-provided') {
+      expectTypeOf(explanation.notProvided).toEqualTypeOf<DatabaseCapabilitiesNotProvided>();
+    }
+  };
+  void explain;
+  expectTypeOf<MismatchExplanation['cause']>().toEqualTypeOf<
+    'differs' | 'possibly-equivalent' | 'database-capabilities-not-provided' | '%future added value'
+  >();
+});

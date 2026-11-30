@@ -3,11 +3,11 @@
  *
  * Tests the summary line, diagnostic messages, and hints produced by
  * `migration status` across distinct user scenarios. Each test sets up
- * real state (contract, migrations on disk, DB marker) and asserts on
+ * real state (contract, migrations on disk, DB signature) and asserts on
  * the textual output — not implementation internals.
  *
  * Why journey tests? `migration status` synthesizes information from three
- * independent sources (contract on disk, migration graph on disk, DB marker)
+ * independent sources (contract on disk, migration graph on disk, DB signature)
  * and must produce actionable guidance for each combination. Unit tests
  * cover the individual functions; these tests verify the *user-visible*
  * output for realistic scenarios end-to-end.
@@ -91,23 +91,23 @@ withTempDir(({ createTempDir }) => {
 
     // -----------------------------------------------------------------------
     // Online scenarios — each gets its own database to avoid cross-test
-    // contamination (schema/marker from one test leaking into the next).
+    // contamination (schema/signature from one test leaking into the next).
     // -----------------------------------------------------------------------
 
     /**
      * Scenario: migrations exist on disk but the database has never been
-     * initialized (no marker row in prisma.signatures).
+     * initialized (no signature row in prisma.signatures).
      *
      * This happens when a developer clones a repo with existing migrations
      * and connects to a fresh database. The key signal is the missing
-     * marker — the user needs to run `migrate` to bring the DB
+     * signature — the user needs to run `migrate` to bring the DB
      * up to date.
      */
-    describe('fresh DB, migrations exist — MIGRATION.NO_MARKER', () => {
+    describe('fresh DB, migrations exist — MIGRATION.NO_SIGNATURE', () => {
       const db = useDevDatabase();
 
       it(
-        'emit → plan (no apply) → status warns about missing marker',
+        'emit → plan (no apply) → status warns about missing signature',
         async () => {
           const ctx: JourneyContext = setupJourney({
             connectionString: db.connectionString,
@@ -133,7 +133,7 @@ withTempDir(({ createTempDir }) => {
     /**
      * Scenario: the happy path — all planned migrations have been applied.
      *
-     * The DB marker matches the graph's target node. There is nothing to do.
+     * The DB signature matches the graph's target node. There is nothing to do.
      * Status should confirm this clearly so the user knows they're safe.
      */
     describe('all applied — up to date', () => {
@@ -294,15 +294,15 @@ withTempDir(({ createTempDir }) => {
      * Scenario: the database was updated directly via `db update` instead
      * of through the migration system.
      *
-     * The DB marker matches the live contract after db update, but no
-     * migration ends at that hash. Status warns MARKER_NOT_IN_HISTORY and
+     * The DB signature matches the live contract after db update, but no
+     * migration ends at that hash. Status warns SIGNATURE_NOT_IN_GRAPH and
      * says so in the headline, as `db migrate` refuses in the same state.
      */
-    describe('DB updated directly — marker ahead of graph', () => {
+    describe('DB updated directly — signature ahead of graph', () => {
       const db = useDevDatabase();
 
       it(
-        'emit → plan → apply → swap → emit → db update → marker-not-in-history warning',
+        'emit → plan → apply → swap → emit → db update → signature-not-in-graph warning',
         async () => {
           const ctx: JourneyContext = setupJourney({
             connectionString: db.connectionString,
@@ -328,7 +328,7 @@ withTempDir(({ createTempDir }) => {
           expect(status.exitCode).toBe(0);
           expect(out).toContain('@contract @db (db)');
           expect(out).toContain('is not in the on-disk migration graph');
-          expect(out).toContain('MIGRATION.MARKER_NOT_IN_HISTORY');
+          expect(out).toContain('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
           expect(out).not.toContain('Up to date');
         },
         timeouts.spinUpPpgDev,
@@ -336,18 +336,18 @@ withTempDir(({ createTempDir }) => {
     });
 
     /**
-     * Scenario: the DB marker doesn't match any node in the migration
+     * Scenario: the DB signature doesn't match any node in the migration
      * graph AND doesn't match the current contract. The database is at
      * an unknown state relative to both the migrations and the contract.
      *
      * This happens when someone ran `db update` or `db sign` to a
-     * contract state, then changed the contract again (so marker ≠
-     * contract) and there's no migration matching the marker either.
+     * contract state, then changed the contract again (so signature ≠
+     * contract) and there's no migration matching the signature either.
      * The command can't render meaningful applied/pending statuses, so
      * it bails out early with recovery hints: sign, update, infer, or
      * verify. This is the most disoriented state a user can be in.
      */
-    describe('marker off-graph, mismatches contract — bail-out with recovery hints', () => {
+    describe('signature off-graph, mismatches contract — bail-out with recovery hints', () => {
       const db = useDevDatabase();
 
       it(
@@ -366,14 +366,14 @@ withTempDir(({ createTempDir }) => {
           const apply0 = await runMigrate(ctx);
           expect(apply0.exitCode, 'apply').toBe(0);
 
-          // Push marker off-graph via db update to contract-additive
+          // Push signature off-graph via db update to contract-additive
           swapContract(ctx, 'contract-additive');
           const emit1 = await runContractEmit(ctx);
           expect(emit1.exitCode, 'emit v2').toBe(0);
           const update = await runDbUpdate(ctx);
           expect(update.exitCode, 'db update').toBe(0);
 
-          // Now swap to a *third* contract so marker ≠ contract
+          // Now swap to a *third* contract so signature ≠ contract
           swapContract(ctx, 'contract-phone');
           const emit2 = await runContractEmit(ctx);
           expect(emit2.exitCode, 'emit v3').toBe(0);
@@ -449,7 +449,7 @@ withTempDir(({ createTempDir }) => {
      * Scenario: two teammates branched migrations from the same point,
      * creating a diamond/fork in the graph, and no ref has been set.
      *
-     * The migration graph has two reachable leaves from the marker but
+     * The migration graph has two reachable leaves from the signature but
      * the live contract is a third variant (not on either branch). Status
      * defaults to the live contract as target and reports no path from the
      * database state to that contract.
@@ -520,7 +520,7 @@ withTempDir(({ createTempDir }) => {
     });
 
     /**
-     * Scenario: DB marker is on branch A, but the ref points at branch B.
+     * Scenario: DB signature is on branch A, but the ref points at branch B.
      * There is no path between them — the DB went down a different fork
      * than the one the ref targets.
      *
@@ -530,11 +530,11 @@ withTempDir(({ createTempDir }) => {
      * sequence of applies that will get them from where they are to where
      * the ref says they should be.
      */
-    describe('marker on wrong branch — no path to ref', () => {
+    describe('signature on wrong branch — no path to ref', () => {
       const db = useDevDatabase();
 
       it(
-        'apply branch A, ref points at branch B → no path between marker and ref',
+        'apply branch A, ref points at branch B → no path between signature and ref',
         async () => {
           const ctx: JourneyContext = setupJourney({
             connectionString: db.connectionString,

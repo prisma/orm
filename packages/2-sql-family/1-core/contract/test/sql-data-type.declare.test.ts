@@ -1,6 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import { dataType } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { isSqlDataType, sqlDataType } from '../src/sql-data-type';
@@ -24,7 +24,7 @@ describe('sqlDataType', () => {
   it('refuses a parameter schema that is not an object schema, naming the data type', () => {
     expect(() =>
       sqlDataType('t/scalar-params', { read: (json) => json, params: type('string') as never }),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
     expect(() =>
       sqlDataType('t/scalar-params', { read: (json) => json, params: type('string') as never }),
     ).toThrow(/t\/scalar-params/);
@@ -38,7 +38,7 @@ describe('sqlDataType', () => {
       sqlDataType('t/unreadable-params', { read: (json) => json, params: params as never }),
     ).toThrow(
       expect.objectContaining({
-        name: 'InternalError',
+        name: 'InvariantError',
         message: expect.stringMatching(/t\/unreadable-params/),
       }),
     );
@@ -111,7 +111,7 @@ describe('sqlDataType', () => {
     ])('refuses %s', (_why, text) => {
       expect(() =>
         sqlDataType('t/bad', { read: (json) => json, params: precisionParams, texts: [{ text }] }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
       expect(() =>
         sqlDataType('t/bad', { read: (json) => json, params: precisionParams, texts: [{ text }] }),
       ).toThrow(/t\/bad/);
@@ -130,7 +130,7 @@ describe('sqlDataType', () => {
     it('refuses a placeholder on a type without parameters', () => {
       expect(() =>
         sqlDataType('t/bad', { read: (json) => json, texts: [{ text: 'numeric({precision})' }] }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('accepts brackets, commas, spaces and placeholders in one text', () => {
@@ -153,7 +153,7 @@ describe('sqlDataType', () => {
             { text: 'integer', written: true },
           ],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('refuses two catalog texts with the same placeholders', () => {
@@ -197,7 +197,7 @@ describe('sqlDataType', () => {
             { text: 'y({b},{a})', written: true },
           ],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
   });
 
@@ -208,7 +208,7 @@ describe('sqlDataType', () => {
           read: (json) => json,
           texts: [{ text: 'geometry', written: true, display: 'Geometry ' }],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('refuses a display that writes a placeholder differently', () => {
@@ -246,7 +246,7 @@ describe('sqlDataType', () => {
   describe('render goes with claimsKind or nameIsCatalogText; fromReported goes with claimsKind, which excludes texts', () => {
     it('refuses render without claimsKind or nameIsCatalogText', () => {
       expect(() => sqlDataType('t/bad', { read: (json) => json, render: () => 'x' })).toThrow(
-        InternalError,
+        InvariantError,
       );
     });
 
@@ -288,7 +288,7 @@ describe('sqlDataType', () => {
             declare();
             return 'declared';
           } catch (error) {
-            return error instanceof InternalError ? 'refused' : 'other';
+            return error instanceof InvariantError ? 'refused' : 'other';
           }
         }),
       ).toEqual(['refused', 'refused', 'refused']);
@@ -307,7 +307,7 @@ describe('sqlDataType', () => {
           claimsKind: 'enum',
           texts: [{ text: 'enum' }],
         }),
-      ).toThrow(InternalError);
+      ).toThrow(InvariantError);
     });
 
     it('allows a kind claim with render and fromReported', () => {

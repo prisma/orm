@@ -52,7 +52,7 @@ class PostgresAdapterImpl
       id: profileId ?? 'postgres/default@1',
       target: 'postgres',
       capabilities: postgresAdapterCapabilities,
-      readMarker: (queryable: SqlQueryable) =>
+      readSignature: (queryable: SqlQueryable) =>
         controlAdapter.readSignatureDiscriminated(
           {
             familyId: 'sql',

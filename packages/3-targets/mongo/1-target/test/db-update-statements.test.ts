@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { executeDbUpdate } from '@internal/cli/control-api';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -50,7 +50,7 @@ function contractWithModel(storageHash: string, model: string): Contract {
 const origin = contractWithModel(ORIGIN_HASH, 'Profile');
 const destination = contractWithModel(DESTINATION_HASH, 'User');
 
-const marker: ContractMarkerRecord = {
+const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -63,7 +63,9 @@ const marker: ContractMarkerRecord = {
 
 const family = {
   familyId: 'mongo',
-  readAllMarkers: async () => new Map([['app', marker]]),
+  readAllSignatures: async () => new Map([['app', signature]]),
+  readDatabaseConfig: async () => ({ policies: undefined }),
+  databaseConfigLocation: "the application space's contract signature in _prisma_migrations",
   introspect: async () =>
     new MongoSchemaIR([new MongoSchemaCollection({ name: 'Profile' })], { fromDatabase: false }),
   deserializeContract: (json: unknown) => json as Contract,
@@ -161,8 +163,8 @@ describe('db update with statements on MongoDB', () => {
       adapter: {} as unknown as ControlAdapterInstance<'mongo', 'mongo'>,
       familyInstance: {
         ...family,
-        readAllMarkers: async () =>
-          new Map([['app', { ...marker, storageHash: from.storage.storageHash }]]),
+        readAllSignatures: async () =>
+          new Map([['app', { ...signature, storageHash: from.storage.storageHash }]]),
         introspect: async () =>
           new MongoSchemaIR([schemaCollection('users', { required: ['email', 'name'] })], {
             fromDatabase: false,
@@ -236,8 +238,8 @@ describe('db update with statements on MongoDB', () => {
         adapter: {} as unknown as ControlAdapterInstance<'mongo', 'mongo'>,
         familyInstance: {
           ...family,
-          readAllMarkers: async () =>
-            new Map([['app', { ...marker, storageHash: from.storage.storageHash }]]),
+          readAllSignatures: async () =>
+            new Map([['app', { ...signature, storageHash: from.storage.storageHash }]]),
           introspect: async () =>
             new MongoSchemaIR(
               live.map((name) => schemaCollection(name)),
