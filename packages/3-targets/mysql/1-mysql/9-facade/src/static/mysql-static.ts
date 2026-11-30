@@ -120,8 +120,7 @@ export function createMysqlStatic<
 }
 
 /**
- * The query surfaces of a MySQL client without a driver: `sql`, `raw`, `enums`, `toSql` and `fragment`. Use
- * it where loading the MySQL driver is not wanted.
+ * The query surfaces of a MySQL client without a driver: `sql`, `raw`, `enums`, `toSql` and `fragment`. Use it where loading the MySQL driver is not wanted.
  *
  * @example
  * ```ts

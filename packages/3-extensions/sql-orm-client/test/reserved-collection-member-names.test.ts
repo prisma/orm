@@ -128,9 +128,9 @@ const { version: rootVersion } = JSON.parse(
 ) as { version: string };
 
 function unreservedMemberAdvice(version: string): string {
-  return version.includes('-')
+  return version.startsWith('8.0.0-')
     ? 'Every member of a collection must be in reservedCollectionMemberNames. Until 8.0.0 is released, add each new collection member to that list.'
-    : 'A member added after 8.0.0 must not go on reservedCollectionMemberNames: that would refuse every extension that already contributes an aggregate operation with its name. Make it a method, not a field, have our own code call its implementation directly, list it in this test as a member added after 8.0.0, and follow ADR 342, section "An extension\'s aggregate operation keeps its name".';
+    : 'A member added after 8.0.0 must not go on reservedCollectionMemberNames: that would refuse every extension that already contributes an aggregate operation with its name. Make it a method, not a field, have our own code call its implementation directly, change this test so the new member is not required on reservedCollectionMemberNames, and follow ADR 342, section "An extension\'s aggregate operation keeps its name".';
 }
 
 describe('every member of a collection', () => {
@@ -144,13 +144,17 @@ describe('every member of a collection', () => {
 
   it('tells the author to reserve a new member before 8.0.0, and not to after it', () => {
     expect({
-      prerelease: unreservedMemberAdvice('8.0.0-rc.25'),
+      candidate: unreservedMemberAdvice('8.0.0-rc.25'),
       release: unreservedMemberAdvice('8.0.0'),
+      laterCandidate: unreservedMemberAdvice('8.1.0-rc.1'),
     }).toEqual({
-      prerelease: expect.stringContaining(
+      candidate: expect.stringContaining(
         'Until 8.0.0 is released, add each new collection member to that list.',
       ),
       release: expect.stringContaining(
+        'A member added after 8.0.0 must not go on reservedCollectionMemberNames',
+      ),
+      laterCandidate: expect.stringContaining(
         'A member added after 8.0.0 must not go on reservedCollectionMemberNames',
       ),
     });
