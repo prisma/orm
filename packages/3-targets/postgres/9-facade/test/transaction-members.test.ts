@@ -123,7 +123,12 @@ afterEach(() => {
 
 describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (transport) => {
   async function client(transactionOptions?: PostgresTransactionOptions) {
-    const options = { contract, verifyMarker: false as const, collections, transactionOptions };
+    const options = {
+      contract,
+      verifyContractSignature: false as const,
+      collections,
+      transactionOptions,
+    };
     return transport === 'pooled'
       ? postgres({ ...options, url })
       : postgresServerless(options).connect({ url });
@@ -294,7 +299,7 @@ describe.each(['pooled', 'serverless'] as const)('%s transaction isolation', (tr
 
 describe('a postgres transaction', () => {
   it('offers sql, raw, prepare and orm, and runs every statement inside the transaction', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
 
     await db.transaction(useEveryMember);
     await db.close();
@@ -303,7 +308,7 @@ describe('a postgres transaction', () => {
   });
 
   it("offers the client's toSql, sql and raw", async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
 
     const members = await db.transaction(async (tx) => ({
       toSql: tx.toSql,
@@ -318,7 +323,7 @@ describe('a postgres transaction', () => {
   });
 
   it('runs a statement prepared on the client inside the transaction it is given', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     const byId = await db.prepare({ id: 'pg/int4@1' }, (params) =>
       db.sql.public.posts
         .select('id')
@@ -335,7 +340,7 @@ describe('a postgres transaction', () => {
   });
 
   it('runs a prepared ORM read inside the transaction it is given', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     const ids = await db.prepare({}, () => db.orm.public.Post.select('id').prepared.all());
 
     await db.transaction(async (tx) => ids.query(tx, {}));
@@ -347,7 +352,7 @@ describe('a postgres transaction', () => {
   });
 
   it('refuses a prepared statement run on the transaction after it ends', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
     const byId = await db.prepare({ id: 'pg/int4@1' }, (params) =>
       db.sql.public.posts
         .select('id')
@@ -364,7 +369,11 @@ describe('a postgres transaction', () => {
 
 describe('a transaction on a serverless connection', () => {
   it('offers sql, raw, prepare and orm, and runs every statement inside the transaction', async () => {
-    const serverless = postgresServerless({ contract, verifyMarker: false, collections });
+    const serverless = postgresServerless({
+      contract,
+      verifyContractSignature: false,
+      collections,
+    });
     await using db = await serverless.connect({ url });
     recorded.statements.length = 0;
 
@@ -376,8 +385,12 @@ describe('a transaction on a serverless connection', () => {
 
 describe('fragment', () => {
   it('is one function on every client, connection and transaction, and on the static entry', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
-    const serverless = postgresServerless({ contract, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
+    const serverless = postgresServerless({
+      contract,
+      verifyContractSignature: false,
+      collections,
+    });
     await using connection = await serverless.connect({ url });
     const inTransactions = await db.transaction(async (tx) => [
       tx.fragment,
@@ -399,7 +412,7 @@ describe('fragment', () => {
   });
 
   it('applies a fragment made on the client to a collection inside a transaction', async () => {
-    const db = postgres({ contract, url, verifyMarker: false, collections });
+    const db = postgres({ contract, url, verifyContractSignature: false, collections });
     const titled = db.fragment({ title: { codecId: 'pg/text@1', nullable: false } }, (rows) =>
       rows.where((r) => r.title.eq('Hello')),
     );
@@ -420,7 +433,11 @@ describe('transaction() for a contract that does not list interactive transactio
   };
 
   it('is refused on the client, before it begins one', async () => {
-    const db = postgres({ contract: withoutInteractiveTransactions, url, verifyMarker: false });
+    const db = postgres({
+      contract: withoutInteractiveTransactions,
+      url,
+      verifyContractSignature: false,
+    });
     recorded.statements.length = 0;
 
     // @ts-expect-error the contract declares no dependency on conn.interactiveTransactions
@@ -432,7 +449,7 @@ describe('transaction() for a contract that does not list interactive transactio
   it('is refused on a serverless connection, before it begins one', async () => {
     const serverless = postgresServerless({
       contract: withoutInteractiveTransactions,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     await using db = await serverless.connect({ url });
     recorded.statements.length = 0;

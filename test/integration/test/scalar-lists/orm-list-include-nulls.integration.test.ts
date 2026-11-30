@@ -86,7 +86,7 @@ async function migrateContract(connectionString: string, contract: Contract<SqlS
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -140,7 +140,7 @@ describe.each(includeStrategies)(
           );
 
           const runtime = await createTestRuntimeFromClient(contract, client, {
-            verifyMarker: false,
+            verifyContractSignature: false,
           });
           const context = createExecutionContext({
             contract: withIncludeStrategy(contract, strategy),

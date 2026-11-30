@@ -142,7 +142,7 @@ describe('mixed-case native-enum cast against a live database', { concurrent: fa
     const driver = postgresRuntimeDriverDescriptor.create();
     await driver.connect({ kind: 'url', url: database.connectionString });
 
-    runtime = createTestRuntime({ stackInstance, context, driver, verifyMarker: false });
+    runtime = createTestRuntime({ stackInstance, context, driver, verifyContractSignature: false });
   }, timeouts.spinUpPpgDev);
 
   afterAll(async () => {

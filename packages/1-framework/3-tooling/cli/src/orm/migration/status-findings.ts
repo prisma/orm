@@ -63,24 +63,24 @@ export function contractUnreadableFinding(
 }
 
 /**
- * The database has no marker and migrations are left to apply: `adoptFirst` says why `db migrate`
+ * The database has no contract signature and migrations are left to apply: `adoptFirst` says why `db migrate`
  * fits it only when it is empty, and how to adopt it when it is not. An `info`, since a new empty
  * database is in this state too.
  */
-export function markerMissingFinding(adoptFirst: string): StatusFinding {
+export function signatureMissingFinding(adoptFirst: string): StatusFinding {
   const message = 'Database not signed';
   return {
     document: {
-      code: 'CONTRACT.MARKER_MISSING',
+      code: 'CONTRACT.SIGNATURE_MISSING',
       severity: 'info',
       message,
       hints: [adoptFirst],
     },
     diagnostic: {
-      code: 'CONTRACT.MARKER_MISSING',
+      code: 'CONTRACT.SIGNATURE_MISSING',
       severity: 'info',
       summary: message,
-      why: 'No marker is found in the database, and the application has migrations left to apply.',
+      why: 'No contract signature is found in the database, and the application has migrations left to apply.',
       nextActions: [chooseAction(adoptFirst)],
     },
   };
@@ -90,31 +90,32 @@ const AUTHOR_MIGRATIONS_BACK =
   "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again";
 
 /**
- * The marker of `space` names no contract in the migration graph. The advice follows the database's
+ * The signature of `space` names no contract in the migration graph. The advice follows the database's
  * change policy `change`; when the policies cannot be read (`undefined`), it recommends no command,
  * since the policy might forbid it.
  */
-export function markerNotInHistoryFinding(
+export function signatureNotInGraphFinding(
   space: string,
   change: readonly ChangeStrategy[] | undefined,
   invocation: CliInvocation | undefined,
 ): StatusFinding {
-  const message = `Database was updated outside the migration system (marker for space "${space}" does not match any migration)`;
-  const why = 'The marker the database carries names no contract in the on-disk migration graph.';
+  const message = `Database was updated outside the migration system (contract signature for space "${space}" does not match any migration)`;
+  const why =
+    'The contract signature the database carries names no contract in the on-disk migration graph.';
   if (change === undefined) {
     return {
       document: {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         message,
         hints: [POLICIES_FIRST],
       },
       diagnostic: {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         summary: message,
         why: `${why} ${POLICIES_FIRST}.`,
-        meta: { space },
+        meta: { spaceId: space },
         nextActions: [],
       },
     };
@@ -124,22 +125,22 @@ export function markerNotInHistoryFinding(
   const update = cliCommand(invocation, 'db update');
   const hints = reconciles
     ? [
-        `Run '${sign}' to overwrite the marker if the database already matches the contract`,
+        `Run '${sign}' to overwrite the contract signature if the database already matches the contract`,
         `Run '${update}' to push the current contract to the database`,
       ]
     : [AUTHOR_MIGRATIONS_BACK];
   return {
-    document: { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn', message, hints },
+    document: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', message, hints },
     diagnostic: {
-      code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'warn',
       summary: message,
       why,
-      meta: { space, change: [...change] },
+      meta: { spaceId: space, change: [...change] },
       nextActions: reconciles
         ? [
             runCommandAction(
-              'Overwrite the marker if the database already matches the contract',
+              'Overwrite the contract signature if the database already matches the contract',
               sign,
             ),
             runCommandAction('Or push the current contract to the database', update),
@@ -197,8 +198,8 @@ export function missingInvariantsFinding(inputs: {
       summary: message,
       why:
         inputs.refName === undefined
-          ? 'The database marker does not carry every invariant the target requires.'
-          : `The database marker does not carry every invariant \`${inputs.refName}\` requires.`,
+          ? "The database's contract signature does not carry every invariant the target requires."
+          : `The database's contract signature does not carry every invariant \`${inputs.refName}\` requires.`,
       nextActions: [
         runCommandAction(
           'Apply the migrations that provide them',

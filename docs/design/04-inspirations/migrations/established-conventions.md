@@ -95,13 +95,13 @@ The split matters when **rollback removes rows**: in Liquibase, a successful `ro
 
 ### Fit to our model
 
-We already split: **marker** (per-space, framework-issued *guarantee record* of current state) + **ledger** (optional audit log, user-owned, never read for routing decisions). ADR 208 names the split principle: *"the marker is the truth-of-record; the ledger is an audit artifact"*. This is **directly homologous to the Sqitch / Liquibase Secure split**.
+We already split: **contract signature** (per-space, framework-issued *guarantee record* of current state) + **ledger** (optional audit log, user-owned, never read for routing decisions). ADR 212 names the split principle: *"the signature is the truth-of-record; the ledger is an audit artifact"*. This is **directly homologous to the Sqitch / Liquibase Secure split**.
 
-Our marker also carries information no other system tracks: `invariants[]` (per ADR 208) and per-space ownership (per ADR 212). That's a genuine extension of the marker concept, not a rename.
+Our signature also carries information no other system tracks: `invariants[]` (per ADR 208) and per-space ownership (per ADR 212). That's a genuine extension of the signature concept, not a rename.
 
 ### Verdict
 
-**Adopt "marker" and "ledger" as user-facing terms** — they're already what we use internally and they map cleanly to Sqitch's two-table split, which is the established convention for graph-shaped systems. Document the marker as *"the database's record of what state it's at right now"* and the ledger as *"the audit log of what was applied, when, by whom"*. Don't reuse "schema_migrations" / "_prisma_migrations" naming — it implies a single-purpose table our split deliberately rejects.
+**Adopt "contract signature" and "ledger" as user-facing terms** — "contract signature" names the record after `db sign`, the command that writes it, and PostgreSQL keeps it in `prisma.signatures`, where "marker" told a reader who found the table nothing; the two records map cleanly to Sqitch's two-table split, which is the established convention for graph-shaped systems. Document the contract signature as *"the database's record of what state it's at right now"* and the ledger as *"the audit log of what was applied, when, by whom"*. Don't reuse "schema_migrations" / "_prisma_migrations" naming — it implies a single-purpose table our split deliberately rejects.
 
 ---
 
@@ -169,7 +169,7 @@ The trade-off: declarative systems own the schema lifecycle (which means they ha
 
 ### Verdict
 
-**Adopt the explicit "desired state" / "current state" framing** from Atlas verbatim where useful — it makes the conversation clearer than alternatives. "Desired state = the state declared by the contract (plus the ref's required invariants)"; "Current state = what the marker reports". Every CI/CD diagnostic becomes phraseable in those terms.
+**Adopt the explicit "desired state" / "current state" framing** from Atlas verbatim where useful — it makes the conversation clearer than alternatives. "Desired state = the state declared by the contract (plus the ref's required invariants)"; "Current state = what the contract signature reports". Every CI/CD diagnostic becomes phraseable in those terms.
 
 ---
 
@@ -272,7 +272,7 @@ Most surveyed systems answer #1 implicitly (during apply) and #2 only via shadow
 
 ### Fit to our model
 
-- **`db verify`** — answers #1. Live, read-only. Compares marker + introspection against the contract; reports drift kinds (matches ADR 123's taxonomy).
+- **`db verify`** — answers #1. Live, read-only. Compares contract signature + introspection against the contract; reports drift kinds (matches ADR 123's taxonomy).
 - Question #2 gets no sandbox verb. Every migration records its `from` and `to` contracts as on-disk snapshots, so diffing never needs a database, and behavioural enforcement happens during the real apply (pre/post invariants, destination-hash check).
 
 ### Verdict
@@ -301,7 +301,7 @@ Most surveyed systems answer #1 implicitly (during apply) and #2 only via shadow
 Adoption is two different operations conflated by most surveyed systems:
 
 1. **Bootstrap structure** — the DB is empty (or near-empty); apply migrations from `∅` to lay down schema.
-2. **Sign an already-matching DB** — the DB already has the structure; the framework just needs to record that it satisfies the contract (write the marker).
+2. **Sign an already-matching DB** — the DB already has the structure; the framework just needs to record that it satisfies the contract (write the contract signature).
 
 Surveyed systems mostly handle #2 via a `--fake`-style flag bolted onto the apply verb, with the side effect that *they don't actually check the live DB matches what the flag claims*. The flag is a trust-the-operator escape hatch.
 
@@ -310,7 +310,7 @@ Surveyed systems mostly handle #2 via a `--fake`-style flag bolted onto the appl
 Two explicit verbs, neither conflated with `migrate`:
 
 - **`db init`** — case #1. Lay down structure. Live, may mutate. Handles greenfield and brownfield-incremental.
-- **`db sign [<contract>]`** *(explicit: `db sign --contract <contract>`)* — case #2. **Verifies** that the live DB satisfies the contract, then writes the contract hash into the marker and, by default, advances the `db` ref to it (`--no-advance-ref` skips the ref). **Refuses if it doesn't satisfy** (unlike `--fake`, which trusts the operator blindly). No structural mutation. Default with no argument: the current `contract.json`.
+- **`db sign [<contract>]`** *(explicit: `db sign --contract <contract>`)* — case #2. **Verifies** that the live DB satisfies the contract, then writes the contract hash into the contract signature and, by default, advances the `db` ref to it (`--no-advance-ref` skips the ref). **Refuses if it doesn't satisfy** (unlike `--fake`, which trusts the operator blindly). No structural mutation. Default with no argument: the current `contract.json`.
 
 ### Verdict
 
@@ -330,7 +330,7 @@ ADR 122's three adoption paths (greenfield, brownfield-conservative, brownfield-
 - Atlas: schema drift between `--url` and `--dir` after the fact; `atlas migrate apply` blocks on unclean DB.
 - Prisma current: shadow-replay-vs-dev-DB drift in `migrate dev`; checksum drift for tampered files; the docs distinguish "drift" (live ≠ history) from "tampered migration" (file ≠ original checksum).
 
-ADR 123 (our own) is far more granular than any surveyed system: marker-level, schema-level, graph-level, capability, transactional, cache/freshness, canonicalization. **Most users will arrive with the simpler Prisma / Atlas mental model: drift = live DB diverges from history.**
+ADR 123 (our own) is far more granular than any surveyed system: drift in the contract signature, schema-level, graph-level, capability, transactional, cache/freshness, canonicalization. **Most users will arrive with the simpler Prisma / Atlas mental model: drift = live DB diverges from history.**
 
 ### Design pressure
 
@@ -338,11 +338,11 @@ Drift is a runtime concept (the database can change underneath us); systems diff
 
 ### Fit to our model
 
-We have the richest drift vocabulary of any surveyed system, but the user-facing surface should expose the simpler split: **marker drift** (the database's recorded state diverges from contract) vs **schema drift** (the recorded state matches contract but the live schema doesn't). Sub-classifications (orphan markers, hash mismatches, etc.) belong in the diagnostic envelope, not the user-facing vocabulary.
+We have the richest drift vocabulary of any surveyed system, but the user-facing surface should expose the simpler split: **contract signature drift** (the database's recorded state diverges from contract) vs **schema drift** (the recorded state matches contract but the live schema doesn't). Sub-classifications (orphan signatures, hash mismatches, etc.) belong in the diagnostic envelope, not the user-facing vocabulary.
 
 ### Verdict
 
-**Adopt "drift" as the user-facing umbrella term.** Distinguish at least **marker drift** and **schema drift** at the user-facing level; the full ADR 123 taxonomy belongs in the diagnostics, not the command names. Don't invent a parallel vocabulary.
+**Adopt "drift" as the user-facing umbrella term.** Distinguish at least **contract signature drift** and **schema drift** at the user-facing level; the full ADR 123 taxonomy belongs in the diagnostics, not the command names. Don't invent a parallel vocabulary.
 
 ---
 
@@ -396,7 +396,7 @@ The final step of the audit walks this table against every existing CLI command 
 |---|---|---|
 | **migration** (the unit of change) | **Adopt**, single-sense | Kill the directory / edge / act overload. *(open — Sqitch's "change" case)* |
 | **two-layer identity** (name + content hash) | **Adopt** | Already do via `migrationHash`. Surface name to users, hash in integrity claims. |
-| **marker** / **ledger** split | **Adopt** | Maps to Sqitch's `changes` / `events` and Liquibase Secure's DBCL / DBCLH. |
+| **contract signature** / **ledger** split | **Adopt** | Maps to Sqitch's `changes` / `events` and Liquibase Secure's DBCL / DBCLH. |
 | **strict linear** ordering | **Diverge** | Our graph is cyclic. Name the divergence explicitly. |
 | **`up` / `down` / `rollback` / `revert`** | **Avoid** | These import linear-undo semantics we don't honor. Use `migrate --to <earlier-ref>`. |
 | **declarative source of truth** | **Adopt** | `contract.json` is our `schema.prisma` / `atlas.hcl`. |
@@ -405,9 +405,9 @@ The final step of the audit walks this table against every existing CLI command 
 | **`status` for inspection** | **Adopt** | Universal. |
 | **`plan` / `diff` for migration authoring** | **Adopt** | `migration plan` is the analog of `atlas migrate diff`. |
 | **dev / deploy verb split** | **Reject** | One verb (`migrate --to <ref>`) regardless of environment. Safety semantics belong to the DB URL, not the verb. Verification splits out into its own verbs (`db verify`, `migration check`). |
-| **adoption as distinct verb** | **Adopt — but split into two verbs** | `db init` lays down structure; `db sign` verifies + writes marker for an already-matching DB. Don't import "baseline" wholesale (overloaded across systems). |
+| **adoption as distinct verb** | **Adopt — but split into two verbs** | `db init` lays down structure; `db sign` verifies + writes signature for an already-matching DB. Don't import "baseline" wholesale (overloaded across systems). |
 | **verification as its own verb(s)** | **Adopt — first-class** | `db verify` (does live DB satisfy contract?) and `migration check` (are the artifacts internally consistent?). Most surveyed systems entangle verification into `apply`. |
-| **drift** | **Adopt** with two-level surface | Marker drift vs schema drift in user-facing prose; ADR 123's full taxonomy in diagnostics. |
+| **drift** | **Adopt** with two-level surface | Signature drift vs schema drift in user-facing prose; ADR 123's full taxonomy in diagnostics. |
 | **refs** (named pointers to desired state) | **Novel — keep, anchor on Git** | No surveyed migration system has this. Borrow Git's mental model. |
 | **invariants** | **Novel — keep** | Sqitch's `verify` is narrower; we want the broader correctness primitive. |
 | **contract spaces** | **Novel — keep** | Django's apps + Sqitch's foreign-project refs are closest analogs; neither is sufficient. |

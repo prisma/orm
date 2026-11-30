@@ -20,7 +20,7 @@ const baselineMetadata = {
 /**
  * Single baseline migration: creates the `test_box` table from the empty
  * schema. The op carries the same `invariantId` declared in the head ref,
- * so a runner that walks this migration graph from a fresh marker reaches
+ * so a runner that walks this migration graph from a fresh signature reaches
  * the head ref in one step.
  */
 export const testContractSpaceBaselineMigration: MigrationPackage = {

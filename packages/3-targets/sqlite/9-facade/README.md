@@ -115,7 +115,7 @@ Pass `collections` to give models custom collection classes: `sqlite({ contract,
 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `Log` from `@prisma/orm-sqlite/family-runtime`. It receives:
 
-- the marker warnings `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED` and `CONTRACT.MARKER_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
+- the contract signature warnings `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED` and `CONTRACT.SIGNATURE_ROW_CORRUPT`, from the client's first use of the database (its first query, connection or transaction);
 - the warnings `lints()` emits for rules whose severity is `warn`;
 - `budgets()` violations, only in `mode: 'permissive'` (see *Running plans and rendering SQL*);
 - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
@@ -124,7 +124,7 @@ Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`
 
 Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`.
 
-`verifyMarker: false` turns off the marker check and its warnings.
+`verifyContractSignature: false` turns off the contract signature check and its warnings.
 
 `db.fragment` makes a fragment, a reusable query step. It needs no database connection. `db.orm` holds only the models, so a model may be named `fragment`:
 

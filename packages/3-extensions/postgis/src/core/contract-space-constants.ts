@@ -6,7 +6,7 @@
  * (`../exports/control`) all reference the same values without typos.
  *
  * The space identifier `'postgis'` is what the framework writes to
- * `migrations/` in the user's repo and what the marker table's
+ * `migrations/` in the user's repo and what the signature table's
  * `space` column carries for postgis-owned rows.
  *
  * The `postgis:*` invariantId namespace is locked here — once
@@ -35,7 +35,7 @@ export const POSTGIS_SEARCH_PATH_INSTALL_MIGRATION_NAME =
 /**
  * `postgis:*` invariantIds emitted by the baseline migration. Each id,
  * once published, is immutable: downstream consumers (other extensions,
- * the marker table) reference them by literal string match.
+ * the signature table) reference them by literal string match.
  */
 export const POSTGIS_INVARIANTS = {
   installPostgis: 'postgis:install-postgis-v1',

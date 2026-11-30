@@ -101,14 +101,14 @@ function useServer(start: () => Promise<Server>): {
       const db = postgres({
         contract,
         url: server.url,
-        verifyMarker: false,
+        verifyContractSignature: false,
         ...ifDefined('poolOptions', poolOptions),
       });
       clients.push(db);
       await db.execute(db.raw.sql`CREATE TABLE pool_rows (id INT)`.affectedCount().build());
       return db;
     },
-    /** Creates the table on a connection of its own, then returns a client that verifies the contract marker and has sent nothing yet. */
+    /** Creates the table on a connection of its own, then returns a client that verifies the contract signature and has sent nothing yet. */
     async openUnused(poolOptions) {
       if (server === undefined) throw new Error('Expected a started server');
       const setup = new pg.Client({ connectionString: server.url });
@@ -281,7 +281,7 @@ describe.each(servers)('postgres() with poolOptions.max of 1, on $name', ({ star
   );
 
   it.each(['the transaction', 'the query'])(
-    'runs a first transaction and a first query sent together, %s first, with the contract marker check on',
+    'runs a first transaction and a first query sent together, %s first, with the contract signature check on',
     async (first) => {
       const db = await server.openUnused({
         max: 1,

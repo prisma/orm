@@ -31,17 +31,17 @@ const testProfile: AdapterProfile = {
   id: 'test/default@1',
   target: 'postgres',
   capabilities: {},
-  readMarker: async () => ({ kind: 'absent' }),
+  readSignature: async () => ({ kind: 'absent' }),
 };
 
 describe('SqlFamilyAdapter', () => {
-  it('delegates readMarker to adapter profile', async () => {
+  it('delegates readSignature to adapter profile', async () => {
     const adapter = new SqlFamilyAdapter(testContract, testProfile);
     const fakeQueryable = {
       execute: async () => ({ affectedRows: 0 }),
       async *query() {},
     };
-    const result = await adapter.markerReader.readMarker(fakeQueryable);
+    const result = await adapter.signatureReader.readSignature(fakeQueryable);
 
     expect(result).toEqual({ kind: 'absent' });
   });

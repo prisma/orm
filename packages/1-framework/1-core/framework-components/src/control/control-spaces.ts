@@ -12,7 +12,7 @@ import type { MigrationMetadata, MigrationPlanOperation } from './control-migrat
  *
  * Lives in `framework-components/control` so every layer that has to
  * reason about space identity (the migration tooling, the SQL runtime's
- * marker reader, target-side statement builders, target-side adapters)
+ * signature reader, target-side statement builders, target-side adapters)
  * can import a single value rather than duplicating the literal. Raw
  * `'app'` string literals in framework / target / runtime / adapter
  * source code are forbidden and policed by

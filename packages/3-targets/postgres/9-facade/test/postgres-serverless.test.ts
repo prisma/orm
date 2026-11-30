@@ -66,7 +66,7 @@ const url = 'postgres://localhost:5432/db';
 function fixtureServerless() {
   return postgresServerless({
     contract: fixtureContract,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
 }
 
@@ -509,7 +509,7 @@ describe('postgresServerless options', () => {
     };
     const serverless = postgresServerless({
       contract: fixtureContract,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [spyMiddleware],
     });
 
@@ -521,7 +521,7 @@ describe('postgresServerless options', () => {
     await db.close();
   });
 
-  it('verifyMarker: false skips the marker read before the first query', async () => {
+  it('verifyContractSignature: false skips the signature read before the first query', async () => {
     const db = await fixtureServerless().connect({ url });
     const client = lastClient();
 

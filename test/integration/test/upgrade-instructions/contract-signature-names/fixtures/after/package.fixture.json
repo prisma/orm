@@ -1,0 +1,7 @@
+{
+  "name": "shop",
+  "scripts": {
+    "db:check": "prisma db verify --signature-only",
+    "db:check:json": "prisma db verify --signature-only --json"
+  }
+}

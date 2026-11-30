@@ -400,6 +400,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       contractColumns: '@prisma/orm-family-sql/family/control',
       ContractColumns: '@prisma/orm-family-sql/family/control',
       ContractMarkerRow: '@prisma/orm-family-sql/family/verify',
+      ContractSignatureRow: '@prisma/orm-family-sql/family/verify',
       contractNamespaceToSchemaIR: '@prisma/orm-family-sql/family/control',
       contractToSchemaIR: '@prisma/orm-family-sql/family/control',
       ContractToSchemaIROptions: '@prisma/orm-family-sql/family/control',
@@ -476,6 +477,7 @@ export const PATHS: Readonly<Record<string, Destination>> = {
       NoTable: '@prisma/orm-family-sql/family/control',
       otherSpaceDeclaring: '@prisma/orm-family-sql/family/control',
       parseContractMarkerRow: '@prisma/orm-family-sql/family/verify',
+      parseContractSignatureRow: '@prisma/orm-family-sql/family/verify',
       parseJsonPath: '@prisma/orm-family-sql/family/control',
       partitionCallsByControlPolicy: '@prisma/orm-family-sql/family/control',
       partitionIssuesByControlPolicy: '@prisma/orm-family-sql/family/control',
@@ -1350,8 +1352,10 @@ export const PATHS: Readonly<Record<string, Destination>> = {
   '@prisma/orm-toolchain/migration-tools/ref-resolution': { removed: true, to: null },
 };
 
-/** The exported names that contained "internal", and their new names. */
+/** The exported names that contained "internal", the two this script moves that the contract signature renamed, and their new names. */
 export const RENAMED: Readonly<Record<string, string>> = {
+  ContractMarkerRow: 'ContractSignatureRow',
+  parseContractMarkerRow: 'parseContractSignatureRow',
   InternalError: 'InvariantError',
   isInternalError: 'isInvariantError',
   PreparedStatementInternals: 'LoweredPreparedStatement',
@@ -1431,8 +1435,8 @@ const ERROR_PATHS: ReadonlySet<string> = new Set([
   '@prisma/orm-framework/utils/invariant-error',
 ]);
 
-const MARKER = 'isPrismaInternalError';
-const MARKER_RENAMED = 'isPrismaInvariantError';
+const PRISMA_ERROR_FLAG = 'isPrismaInternalError';
+const PRISMA_ERROR_FLAG_RENAMED = 'isPrismaInvariantError';
 const OLD_CLASS_NAME = 'InternalError';
 const NEW_CLASS_NAME = 'InvariantError';
 
@@ -1717,7 +1721,7 @@ export function rewriteWith(
   };
 
   const nameChecks: TS.StringLiteralLike[] = [];
-  const markers: TS.Node[] = [];
+  const flagUses: TS.Node[] = [];
 
   function collect(node: TS.Node): void {
     if (ts.isImportDeclaration(node)) visitImport(node);
@@ -1769,10 +1773,10 @@ export function rewriteWith(
     )
       nameChecks.push(node.expression);
     if (
-      (ts.isStringLiteral(node) && node.text === MARKER) ||
-      (ts.isIdentifier(node) && node.text === MARKER)
+      (ts.isStringLiteral(node) && node.text === PRISMA_ERROR_FLAG) ||
+      (ts.isIdentifier(node) && node.text === PRISMA_ERROR_FLAG)
     )
-      markers.push(node);
+      flagUses.push(node);
     ts.forEachChild(node, collect);
   }
   collect(file);
@@ -1828,18 +1832,18 @@ export function rewriteWith(
         `a check of an error's name against '${OLD_CLASS_NAME}', in a file with no Prisma import of InternalError; if it means Prisma's error, use isInvariantError`,
       );
   }
-  for (const node of markers) {
+  for (const node of flagUses) {
     if (!importsPrisma) {
       left.push(
-        `${MARKER}, in a file that imports nothing from Prisma; Prisma's error now carries ${MARKER_RENAMED}`,
+        `${PRISMA_ERROR_FLAG}, in a file that imports nothing from Prisma; Prisma's error now carries ${PRISMA_ERROR_FLAG_RENAMED}`,
       );
       continue;
     }
     replace(
       node,
       ts.isStringLiteral(node)
-        ? `${quoteOf(node)}${MARKER_RENAMED}${quoteOf(node)}`
-        : MARKER_RENAMED,
+        ? `${quoteOf(node)}${PRISMA_ERROR_FLAG_RENAMED}${quoteOf(node)}`
+        : PRISMA_ERROR_FLAG_RENAMED,
     );
   }
 

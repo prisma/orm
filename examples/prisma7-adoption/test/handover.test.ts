@@ -120,7 +120,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             expect(result).toMatchObject({
               ok: true,
               migrationsApplied: 1,
-              markerHash: storageHash(dir),
+              signatureHash: storageHash(dir),
               advancedRef: { name: 'db', hash: storageHash(dir) },
             });
             expect(dbRefHash(dir)).toBe(storageHash(dir));
@@ -363,7 +363,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             expect(replayed).toMatchObject({
               ok: true,
               migrationsApplied: 6,
-              markerHash: keyHash,
+              signatureHash: keyHash,
             });
             expect(await constraintNames(freshUrl)).toEqual(
               await constraintNames(connectionString),

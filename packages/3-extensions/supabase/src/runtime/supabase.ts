@@ -394,9 +394,9 @@ export default async function supabase<
   // It is contract-bound: a plan built against it carries the extension's
   // storageHash, so it must run on a runtime bound to the extension contract —
   // the app runtime would reject it (PLAN.HASH_MISMATCH). Its runtime shares
-  // the app runtime's driver (one pool, no second connection) and disables marker
+  // the app runtime's driver (one pool, no second connection) and disables signature
   // verification: the extension contract is external and owns no app-space
-  // marker, so its hashes must not be checked against the DB marker.
+  // signature, so its hashes must not be checked against the DB signature.
   const extContract = buildSchemasContract();
   const extContext = createExecutionContext({ contract: extContract, stack });
   const extStatic = ea_buildPostgresStaticContext(extContract, extContext, stack);
@@ -433,7 +433,7 @@ export default async function supabase<
     const extRuntime = new SupabaseRuntimeImpl({
       context: extContext,
       ...sharedOptions,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     if (binding !== undefined) {

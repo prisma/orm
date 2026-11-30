@@ -95,8 +95,8 @@ class SqliteAdapterImpl implements Adapter<AnyQueryAst, SqliteContract, SqliteLo
       id: profileId ?? 'sqlite/default@1',
       target: 'sqlite',
       capabilities: sqliteAdapterCapabilities,
-      readMarker: (queryable: SqlQueryable) =>
-        controlAdapter.readMarkerDiscriminated(
+      readSignature: (queryable: SqlQueryable) =>
+        controlAdapter.readSignatureDiscriminated(
           {
             familyId: 'sql',
             targetId: 'sqlite',

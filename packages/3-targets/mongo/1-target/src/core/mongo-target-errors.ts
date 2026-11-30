@@ -16,8 +16,8 @@ type MigrationSubcode =
 /** The codes the Mongo migration runner returns a failure with. */
 export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.EXECUTION_FAILED'
-  | 'MIGRATION.MARKER_CAS_FAILURE'
-  | 'MIGRATION.MARKER_ORIGIN_MISMATCH'
+  | 'MIGRATION.CONCURRENT_CHANGE'
+  | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH'
   | 'MIGRATION.POLICY_VIOLATION'
   | 'MIGRATION.POSTCHECK_FAILED'
   | 'MIGRATION.PRECHECK_FAILED'

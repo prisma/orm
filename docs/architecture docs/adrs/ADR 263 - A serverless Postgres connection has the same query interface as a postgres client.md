@@ -264,7 +264,7 @@ Two functions build the members for both:
 
 A client and a connection differ only in the two functions they pass. `getRuntime` returns the runtime for `runtime()` and throws once the owner is closed. `getRuntimeForWork` returns the runtime for the ORM, `query()`, `execute()`, `transaction()` and `prepare()`. A client passes the same function for both. A connection's `getRuntimeForWork` returns its runtime even after `close()`, so the runtime's shutdown rule decides.
 
-`postgres()` and `postgresServerless()` share one declaration of the options that say how queries run: `extensions`, `middleware`, `verifyMarker`, `log`, `cursor` and `mode`. Both also take `contract`. `postgres()` alone takes `url`, `pg` or `binding`, because a connection gets its URL from each `connect` call, and `poolOptions`, because a connection has no pool. A connection's `pg.Client` gets the same 20 second connect timeout that a client's pool gets by default, and there is no option to change it. A type test checks that the two option types differ in exactly `binding`, `url`, `pg` and `poolOptions`, so an option added to one factory's options and not the other's fails the build. Both compose the same execution stack of `postgresTarget`, `postgresAdapter` and `postgresDriver`.
+`postgres()` and `postgresServerless()` share one declaration of the options that say how queries run: `extensions`, `middleware`, `verifyContractSignature`, `log`, `cursor` and `mode`. Both also take `contract`. `postgres()` alone takes `url`, `pg` or `binding`, because a connection gets its URL from each `connect` call, and `poolOptions`, because a connection has no pool. A connection's `pg.Client` gets the same 20 second connect timeout that a client's pool gets by default, and there is no option to change it. A type test checks that the two option types differ in exactly `binding`, `url`, `pg` and `poolOptions`, so an option added to one factory's options and not the other's fails the build. Both compose the same execution stack of `postgresTarget`, `postgresAdapter` and `postgresDriver`.
 
 ## Consequences
 
@@ -309,7 +309,7 @@ A second entry point would offer a connection without `orm`, to save the 32 kB i
 
 ### `connect` stays lazy
 
-`connect` would create the `pg.Client` and bind the driver, and the first query would open the database connection, as ADR 159 does by default. A bad URL or an unreachable database would then fail at the first query, often as `CONTRACT.MARKER_READ_FAILED`, far from its cause, and a handler could not answer an unreachable database at `connect`. Connecting at `connect` costs nothing for a request that queries, and a request that does not query answers before `connect`.
+`connect` would create the `pg.Client` and bind the driver, and the first query would open the database connection, as ADR 159 does by default. A bad URL or an unreachable database would then fail at the first query, often as `CONTRACT.SIGNATURE_READ_FAILED`, far from its cause, and a handler could not answer an unreachable database at `connect`. Connecting at `connect` costs nothing for a request that queries, and a request that does not query answers before `connect`.
 
 ### The public `cursor` option keeps the driver's `disabled` flag
 

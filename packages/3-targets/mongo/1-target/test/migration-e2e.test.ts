@@ -62,10 +62,10 @@ const fixtureConfigSource = [
  * so this helper extracts it.
  */
 function extractDryRunOpsSection(stdout: string): string {
-  const marker = '--- ops.json ---\n';
-  const idx = stdout.indexOf(marker);
+  const separator = '--- ops.json ---\n';
+  const idx = stdout.indexOf(separator);
   if (idx < 0) return stdout;
-  return stdout.slice(idx + marker.length);
+  return stdout.slice(idx + separator.length);
 }
 
 describe('migration file E2E', () => {

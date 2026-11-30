@@ -8,7 +8,7 @@ This demo shows:
 
 - Using Prisma 8's query lanes (SQL DSL, Raw SQL, etc.)
 - Creating Plans and executing them via the Runtime
-- Contract verification and marker management
+- Contract verification and contract signature management
 - Native Prisma 8 patterns and best practices
 - ORM client end-to-end examples using `@internal/sql-orm-client`
 - **Two workflows**: Emit workflow (JSON-based) and No-Emit workflow (TypeScript-based)
@@ -39,7 +39,7 @@ Uses emitted `contract.json` and `contract.d.ts` files with the Postgres one-lin
 
 ```bash
 pnpm emit
-pnpm db:init   # Creates schema + contract marker
+pnpm db:init   # Creates schema + contract signature
 pnpm seed
 pnpm start -- users
 ```
@@ -448,7 +448,6 @@ Run `pnpm dev` for the Vite app that visualizes the contract. It renders directl
 - `src/main.ts` - App entrypoint with arktype config validation (emit workflow)
 - `src/main-no-emit.ts` - App entrypoint with arktype config validation (no-emit workflow)
 - `src/app/` - React browser visualization (validates contract, renders from constructed Contract)
-- `scripts/stamp-marker.ts` - Contract marker management
 - `scripts/seed.ts` - Database seeding (includes vector embeddings)
 - `src/queries/similarity-search.ts` - Example vector similarity search query
 - `src/queries/full-text-search.ts` - Example full-text search over the `post_title_search` index with `fullTextMatches`, `fullTextRank` and `fullTextHeadline`

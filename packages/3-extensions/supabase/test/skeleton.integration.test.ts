@@ -238,7 +238,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(
@@ -529,10 +529,10 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
 
-      // The operation itself succeeds (connectivity, markers ok); the schema
+      // The operation itself succeeds (connectivity, signatures ok); the schema
       // verification result for the app space carries the policy failure.
       expect(
         verifyResult.ok,
@@ -674,7 +674,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
       expect(
         verifyResult.ok,
@@ -755,7 +755,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
       expect(
         verifyResult.ok,
@@ -900,8 +900,8 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         ...base,
         storage: new SqlStorage({
           // A freshly constructed test contract carries a test storage hash;
-          // the marker check is skipped below because this test verifies the
-          // schema (the missing role), not migration-marker identity.
+          // the signature check is skipped below because this test verifies the
+          // schema (the missing role), not migration-signature identity.
           storageHash: coreHash('supabase-missing-role'),
 
           namespaces: { ...base.storage.namespaces, public: publicWithRole },
@@ -913,7 +913,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: true,
+        skipSignature: true,
       });
 
       expect(

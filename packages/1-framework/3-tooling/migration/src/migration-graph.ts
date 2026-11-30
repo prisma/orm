@@ -40,7 +40,7 @@ export function reconstructGraph(packages: readonly MigrationPackage[]): Migrati
 
   for (const pkg of packages) {
     // Manifest `from` is `string | null` (null = baseline). The graph layer
-    // is the marker/path layer where "no prior state" is encoded as the
+    // is the signature/path layer where "no prior state" is encoded as the
     // EMPTY_CONTRACT_HASH sentinel; bridge here so pathfinding stays string-
     // keyed.
     const from = pkg.metadata.from ?? EMPTY_CONTRACT_HASH;

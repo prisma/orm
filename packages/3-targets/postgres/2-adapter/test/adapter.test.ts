@@ -700,14 +700,14 @@ describe('Postgres adapter', () => {
     expect(sql).toContain('WHERE FALSE');
   });
 
-  it('exposes profile metadata: capabilities and readMarker', () => {
+  it('exposes profile metadata: capabilities and readSignature', () => {
     expect(adapter.profile.target).toBe('postgres');
     expect(adapter.profile.id).toBe('postgres/default@1');
     expect(adapter.profile.capabilities).toEqual({});
-    expect(typeof adapter.profile.readMarker).toBe('function');
+    expect(typeof adapter.profile.readSignature).toBe('function');
   });
 
-  it('readMarker returns no-table when neither prisma.signatures nor the release-candidate marker table exists', async () => {
+  it("readSignature returns no-table when neither prisma.signatures nor the release candidates' prisma_contract.marker exists", async () => {
     const calls: Array<{ sql: string; params: readonly unknown[] | undefined }> = [];
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -717,7 +717,7 @@ describe('Postgres adapter', () => {
       },
     };
 
-    const result = await adapter.profile.readMarker(queryable);
+    const result = await adapter.profile.readSignature(queryable);
 
     expect(result).toEqual({ kind: 'no-table' });
     expect(calls).toHaveLength(2);
@@ -727,7 +727,7 @@ describe('Postgres adapter', () => {
     expect(calls[1]?.params).toEqual(['prisma_contract', 'marker']);
   });
 
-  it('readMarker returns earlier-release when only the release-candidate marker table exists', async () => {
+  it("readSignature returns earlier-release when only the release candidates' prisma_contract.marker exists", async () => {
     let call = 0;
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -740,12 +740,12 @@ describe('Postgres adapter', () => {
       },
     };
 
-    const result = await adapter.profile.readMarker(queryable);
+    const result = await adapter.profile.readSignature(queryable);
 
     expect(result).toEqual({ kind: 'earlier-release' });
   });
 
-  it('readMarker returns absent when the table exists but holds no row for this space', async () => {
+  it('readSignature returns absent when the table exists but holds no row for this space', async () => {
     let call = 0;
     const queryable: SqlQueryable = {
       execute: async () => ({ affectedRows: 0 }),
@@ -758,7 +758,7 @@ describe('Postgres adapter', () => {
       },
     };
 
-    const result = await adapter.profile.readMarker(queryable);
+    const result = await adapter.profile.readSignature(queryable);
 
     expect(result).toEqual({ kind: 'absent' });
   });
@@ -881,8 +881,8 @@ describe('Postgres adapter', () => {
     expect(sql).toContain('"user"."id" IN ($1, 2)');
   });
 
-  it('readMarker parses a present signature row into a ContractMarkerRecord', async () => {
-    const markerRow = {
+  it('readSignature parses a present signature row into a ContractSignatureRecord', async () => {
+    const signatureRow = {
       core_hash: 'test-core',
       profile_hash: 'test-profile',
       signed_at: new Date('2026-04-30T00:00:00Z'),
@@ -893,14 +893,14 @@ describe('Postgres adapter', () => {
       execute: async () => ({ affectedRows: 0 }),
       async *query<Row>() {
         call += 1;
-        const rows = call === 1 ? [{ '1': 1 }] : [markerRow];
+        const rows = call === 1 ? [{ '1': 1 }] : [signatureRow];
         for (const row of rows) {
           yield row as Row;
         }
       },
     };
 
-    const result = await adapter.profile.readMarker(queryable);
+    const result = await adapter.profile.readSignature(queryable);
 
     expect(result.kind).toBe('present');
     if (result.kind !== 'present') return;

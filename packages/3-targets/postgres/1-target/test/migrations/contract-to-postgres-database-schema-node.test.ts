@@ -166,7 +166,7 @@ describe('contractToPostgresDatabaseSchemaNode', () => {
     );
   });
 
-  it('stamps rlsEnabled true from marker presence, even with zero policies', () => {
+  it('stamps rlsEnabled true from the rls entry, even with zero policies', () => {
     const root = contractToPostgresDatabaseSchemaNode(
       makeContract({ rlsMarkedTables: [TABLE_NAME] }),
       projectionOptions,
@@ -174,7 +174,7 @@ describe('contractToPostgresDatabaseSchemaNode', () => {
     expect(root.namespaces[SCHEMA_NAME]?.tables[TABLE_NAME]?.rlsEnabled).toBe(true);
   });
 
-  it('stamps rlsEnabled false on a table without a marker', () => {
+  it('stamps rlsEnabled false on a table without an rls entry', () => {
     const root = contractToPostgresDatabaseSchemaNode(makeContract({}), projectionOptions);
     expect(root.namespaces[SCHEMA_NAME]?.tables[TABLE_NAME]?.rlsEnabled).toBe(false);
   });

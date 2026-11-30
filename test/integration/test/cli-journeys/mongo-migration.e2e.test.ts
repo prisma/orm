@@ -461,14 +461,14 @@ MigrationCLI.run(import.meta.url, M);
 
     // The transform declares an invariantId and the ref requires it — apply
     // routes on the invariant and the Mongo runner accumulates it onto the
-    // marker doc via its aggregation-pipeline $setUnion merge (moved from
+    // signature doc via its aggregation-pipeline $setUnion merge (moved from
     // the deleted invariant-routing.mongo mirror).
     writeRefFile(ctx, 'prod', draftManifest.to, [INVARIANT_ID]);
     const apply1 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply1.exitCode, `migrate additive: ${apply1.stdout}\n${apply1.stderr}`).toBe(0);
     const apply1Result = parseJsonOutput<{
       ok: boolean;
-      markerHash: string;
+      signatureHash: string;
       pathDecision?: {
         requiredInvariants: readonly string[];
         satisfiedInvariants: readonly string[];
@@ -500,7 +500,7 @@ MigrationCLI.run(import.meta.url, M);
       true,
     );
 
-    // Status reads the marker document back and proves the invariant
+    // Status reads the signature document back and proves the invariant
     // accumulated onto it via the Mongo runner's server-side $setUnion
     // merge: nothing missing, path applied, up to date.
     const statusRef = await runMigrationStatus(ctx, ['--to', 'prod', '--json']);
@@ -518,17 +518,17 @@ MigrationCLI.run(import.meta.url, M);
       'path migrations applied',
     ).toBe(true);
 
-    // Re-apply is a true no-op: the CLI's marker subtraction empties the
+    // Re-apply is a true no-op: the CLI's signature subtraction empties the
     // required set and the runner short-circuits via its
-    // incomingIsSubsetOfExisting guard — marker unchanged, and the
+    // incomingIsSubsetOfExisting guard — signature unchanged, and the
     // postcheck sees all names already lower-case so data is byte-identical.
     const apply2 = await runMigrate(ctx, ['--to', 'prod', '--json']);
     expect(apply2.exitCode, `re-apply: ${apply2.stdout}\n${apply2.stderr}`).toBe(0);
-    const apply2Result = parseJsonOutput<{ ok: boolean; markerHash: string; summary: string }>(
+    const apply2Result = parseJsonOutput<{ ok: boolean; signatureHash: string; summary: string }>(
       apply2,
     );
     expect(apply2Result.ok, 're-apply ok').toBe(true);
-    expect(apply2Result.markerHash, 'marker unchanged').toBe(apply1Result.markerHash);
+    expect(apply2Result.signatureHash, 'signature unchanged').toBe(apply1Result.signatureHash);
     expect(apply2Result.summary, 'noop summary').toMatch(/up to date/i);
 
     const usersAfterReApply = await client

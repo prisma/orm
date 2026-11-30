@@ -15,7 +15,6 @@ import {
   errorDatabaseConnectionRequired,
   errorDriverRequired,
   errorEnumCodecNotInPackStack,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
   errorJsonFormatNotSupported,
@@ -307,17 +306,6 @@ describe('Config Errors', () => {
 
   it('errorQueryRunnerFactoryRequired with custom why', () => {
     const error = errorQueryRunnerFactoryRequired({ why: 'Custom reason' });
-    expect(error.why).toBe('Custom reason');
-  });
-
-  it('errorFamilyReadMarkerSqlRequired creates correct error', () => {
-    const error = errorFamilyReadMarkerSqlRequired();
-    expect(error.code).toBe('CONFIG.FAMILY_READ_MARKER_REQUIRED');
-    expect(error.message).toBe('Family readMarker() is required');
-  });
-
-  it('errorFamilyReadMarkerSqlRequired with custom why', () => {
-    const error = errorFamilyReadMarkerSqlRequired({ why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
   });
 

@@ -3,17 +3,17 @@ import type { ExecutionPlan, QueryPlan } from '@internal/framework-components/ru
 import { runtimeError } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AdapterProfile } from '@internal/sql-relational-core/ast';
-import type { MarkerReader, RuntimeFamilyAdapter } from './runtime-spi';
+import type { ContractSignatureReader, RuntimeFamilyAdapter } from './runtime-spi';
 
 export class SqlFamilyAdapter<TContract extends Contract<SqlStorage>>
   implements RuntimeFamilyAdapter<TContract>
 {
   readonly contract: TContract;
-  readonly markerReader: MarkerReader;
+  readonly signatureReader: ContractSignatureReader;
 
   constructor(contract: TContract, adapterProfile: AdapterProfile) {
     this.contract = contract;
-    this.markerReader = adapterProfile;
+    this.signatureReader = adapterProfile;
   }
 
   validatePlan(plan: ExecutionPlan, contract: TContract): void {

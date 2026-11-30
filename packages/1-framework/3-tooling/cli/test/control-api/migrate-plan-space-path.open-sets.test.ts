@@ -10,7 +10,7 @@ describe('spacePathOfRecordedPath for an outcome a later release adds', () => {
         {
           spaceId: 'app',
           isAppSpace: true,
-          liveMarker: null,
+          liveSignature: null,
           targetHash: 'head',
           targetInvariants: [],
           targetSpace: {} as AggregateContractSpace,

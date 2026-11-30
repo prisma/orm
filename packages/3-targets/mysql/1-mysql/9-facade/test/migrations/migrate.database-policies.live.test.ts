@@ -108,7 +108,7 @@ async function applyContract(
   if (planned.kind !== 'success') throw new Error(JSON.stringify(planned.conflicts));
   const migrationEdges = [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: undefined,
+      currentSignatureStorageHash: undefined,
       destinationStorageHash: destination.storageHash,
       operationCount: planned.plan.operations.length,
     }),
@@ -144,7 +144,7 @@ function selfEdgePlan(
 }
 
 async function recordedPolicies(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
-  return (await family.readMarker({ driver, space: 'app' }))?.meta['policies'];
+  return (await family.readSignature({ driver, space: 'app' }))?.meta['policies'];
 }
 
 async function ledgerLength(family: SqlControlFamilyInstance, driver: MysqlControlDriver) {
@@ -152,7 +152,7 @@ async function ledgerLength(family: SqlControlFamilyInstance, driver: MysqlContr
 }
 
 describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () => {
-  it('records the policies with the marker and keeps them through a later run without them', async () => {
+  it('records the policies with the signature and keeps them through a later run without them', async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         await applyContract(family, driver, MIGRATE_ONLY);
@@ -163,12 +163,12 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           migrationEdges: [],
         });
 
-        const marker = await family.readMarker({ driver, space: 'app' });
+        const signature = await family.readSignature({ driver, space: 'app' });
         expect({
           recorded,
           later: later.ok,
-          invariants: marker?.invariants,
-          kept: marker?.meta['policies'],
+          invariants: signature?.invariants,
+          kept: signature?.meta['policies'],
         }).toEqual({
           recorded: MIGRATE_ONLY,
           later: true,
@@ -179,7 +179,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
     );
   });
 
-  it('writes the marker and no ledger entry for a run with no migrations', async () => {
+  it('writes the signature and no ledger entry for a run with no migrations', async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         await applyContract(family, driver);
@@ -236,7 +236,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           }),
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: destination.storageHash,
+              currentSignatureStorageHash: destination.storageHash,
               destinationStorageHash: destination.storageHash,
               operationCount: 0,
             }),
@@ -299,7 +299,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           policies: await recordedPolicies(family, driver),
         }).toMatchObject({
           failure: {
-            code: 'MIGRATION.MARKER_CAS_FAILURE',
+            code: 'MIGRATION.CONCURRENT_CHANGE',
             meta: {
               reason: 'databasePolicies',
               databaseUnchanged: true,
@@ -314,7 +314,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
     );
   });
 
-  it('reports policies it cannot read under the marker lock as corrupt policies, keeping the row', async () => {
+  it('reports policies it cannot read under the signature lock as corrupt policies, keeping the row', async () => {
     await withMysqlDatabase(({ url }) =>
       withDriver(url, async (driver, family) => {
         await applyContract(family, driver);

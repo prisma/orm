@@ -1,19 +1,23 @@
-import type { Contract, ContractMarkerRecord, LedgerEntryRecord } from '@internal/contract/types';
+import type {
+  Contract,
+  ContractSignatureRecord,
+  LedgerEntryRecord,
+} from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSignatureHashes,
   ControlDriverInstance,
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
   DatabaseConfigRecord,
-  MarkerHashes,
   MigrationAccessChange,
   MigrationPlanOperation,
   OperationPreview,
   OperationPreviewCapable,
   SchemaViewCapable,
   SpaceDatabasePoliciesConflict,
-  SpaceSignature,
+  SpaceSignOutcome,
   SpaceToSign,
   VerifyDatabaseResult,
   VerifyDatabaseSchemaResult,
@@ -22,9 +26,9 @@ import {
   APP_SPACE_ID,
   compareDatabasePolicies,
   type DatabasePolicies,
-  sameMarkerHashes,
-  VERIFY_CODE_HASH_MISMATCH,
-  VERIFY_CODE_MARKER_MISSING,
+  sameContractSignatureHashes,
+  VERIFY_CODE_SIGNATURE_MISMATCH,
+  VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
@@ -43,11 +47,11 @@ import type {
 } from './control-adapter';
 import type { MongoControlExtensionDescriptor } from './control-types';
 import { MongoContractSerializer } from './ir/mongo-contract-serializer';
-import { markerSwapFailure } from './marker-policies';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
+import { signatureSwapFailure } from './signature-policies';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
@@ -110,7 +114,7 @@ function buildVerifyResult(opts: {
   summary: string;
   contractStorageHash: string;
   contractProfileHash?: string;
-  marker?: ContractMarkerRecord;
+  signature?: ContractSignatureRecord;
   expectedTargetId: string;
   actualTargetId?: string;
   contractPath: string;
@@ -126,9 +130,9 @@ function buildVerifyResult(opts: {
       ...ifDefined('profileHash', opts.contractProfileHash),
     },
     ...ifDefined(
-      'marker',
-      opts.marker
-        ? { storageHash: opts.marker.storageHash, profileHash: opts.marker.profileHash }
+      'signature',
+      opts.signature
+        ? { storageHash: opts.signature.storageHash, profileHash: opts.signature.profileHash }
         : undefined,
     ),
     target: {
@@ -149,7 +153,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   // `headRef.hash` that matches the canonical hash recomputed from its
   // `contractJson`. A stale value would silently corrupt every downstream
   // boundary that trusts `headRef.hash` as the canonical identity (drift
-  // detection, on-disk artefact emission, runner marker writes). Failing
+  // detection, on-disk artefact emission, runner signature writes). Failing
   // fast at descriptor-load time turns "extension author shipped an
   // inconsistent descriptor" into an explicit, actionable error
   // (`MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`) rather than a confusing
@@ -215,14 +219,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     return driver;
   }
 
-  function contractHashesOf(contract: SpaceToSign['contract']): MarkerHashes {
+  function contractHashesOf(contract: SpaceToSign['contract']): ContractSignatureHashes {
     return { storageHash: contract.storage.storageHash, profileHash: contract.profileHash };
   }
 
   function databasePoliciesConflict(
     checked: DatabasePolicies,
     comparison: SpaceDatabasePoliciesConflict['comparison'],
-  ): SpaceSignature {
+  ): SpaceSignOutcome {
     return {
       space: APP_SPACE_ID,
       status: 'conflict',
@@ -232,30 +236,32 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     };
   }
 
-  async function signSpaceMarker(
+  async function signSpace(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     { space, contract, expected }: SpaceToSign,
     checkedPolicies: DatabasePolicies | undefined,
-  ): Promise<SpaceSignature> {
+  ): Promise<SpaceSignOutcome> {
     const { storageHash, profileHash } = contractHashesOf(contract);
     const signed = { space, contract: { storageHash, profileHash } };
     const controlAdapter = getControlAdapter();
 
-    const marker = await controlAdapter.readMarker(driver, space);
-    const existing: MarkerHashes | null =
-      marker === null ? null : { storageHash: marker.storageHash, profileHash: marker.profileHash };
-    if (!sameMarkerHashes(existing, expected)) {
+    const signature = await controlAdapter.readSignature(driver, space);
+    const existing: ContractSignatureHashes | null =
+      signature === null
+        ? null
+        : { storageHash: signature.storageHash, profileHash: signature.profileHash };
+    if (!sameContractSignatureHashes(existing, expected)) {
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      await controlAdapter.initMarker(driver, space, { storageHash, profileHash });
+      await controlAdapter.initSignature(driver, space, { storageHash, profileHash });
       return { ...signed, status: 'created' };
     }
     if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
     }
     const guardedBy = space === APP_SPACE_ID ? checkedPolicies : undefined;
-    const updated = await controlAdapter.updateMarker(
+    const updated = await controlAdapter.updateSignature(
       driver,
       space,
       existing.storageHash,
@@ -263,8 +269,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       guardedBy,
     );
     if (updated) return { ...signed, status: 'updated', previous: existing };
-    const found = await controlAdapter.readMarker(driver, space);
-    const failure = markerSwapFailure(found, existing.storageHash, guardedBy);
+    const found = await controlAdapter.readSignature(driver, space);
+    const failure = signatureSwapFailure(found, existing.storageHash, guardedBy);
     if (guardedBy !== undefined && failure.kind === 'policiesMoved') {
       return databasePoliciesConflict(guardedBy, { kind: 'moved', found: failure.found });
     }
@@ -284,7 +290,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   async function databasePoliciesHeld(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     checked: DatabasePolicies,
-  ): Promise<SpaceSignature | undefined> {
+  ): Promise<SpaceSignOutcome | undefined> {
     const comparison = compareDatabasePolicies(
       await getControlAdapter().readDatabaseConfig(driver),
       checked,
@@ -295,8 +301,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   return {
     familyId: 'mongo' as const,
 
-    get markerLocation(): string {
-      return getControlAdapter().markerLocation;
+    get signatureLocation(): string {
+      return getControlAdapter().signatureLocation;
     },
 
     get databaseConfigLocation(): string {
@@ -344,36 +350,39 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         });
       }
 
-      const marker = await getControlAdapter().readMarker(asMongoDriver(driver), APP_SPACE_ID);
+      const signature = await getControlAdapter().readSignature(
+        asMongoDriver(driver),
+        APP_SPACE_ID,
+      );
 
-      if (!marker) {
+      if (!signature) {
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
-          code: VERIFY_CODE_MARKER_MISSING,
-          summary: 'Marker missing',
+          code: VERIFY_CODE_SIGNATURE_MISSING,
+          summary: 'Contract signature missing',
           totalTime: Date.now() - startTime,
         });
       }
 
-      if (marker.storageHash !== contractStorageHash) {
+      if (signature.storageHash !== contractStorageHash) {
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
-          marker,
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed with a different contract',
+          signature,
           totalTime: Date.now() - startTime,
         });
       }
 
-      if (contractProfileHash && marker.profileHash !== contractProfileHash) {
+      if (contractProfileHash && signature.profileHash !== contractProfileHash) {
         return buildVerifyResult({
           ...baseOpts,
           ok: false,
-          code: VERIFY_CODE_HASH_MISMATCH,
-          summary: 'Hash mismatch',
-          marker,
+          code: VERIFY_CODE_SIGNATURE_MISMATCH,
+          summary: 'The database is signed for other capabilities',
+          signature,
           totalTime: Date.now() - startTime,
         });
       }
@@ -382,7 +391,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         ...baseOpts,
         ok: true,
         summary: 'Database matches contract',
-        marker,
+        signature,
         totalTime: Date.now() - startTime,
       });
     },
@@ -402,26 +411,26 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       });
     },
 
-    async signSpaces(options): Promise<readonly SpaceSignature[]> {
+    async signSpaces(options): Promise<readonly SpaceSignOutcome[]> {
       const mongoDriver = asMongoDriver(options.driver);
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
         if (conflict !== undefined) return [conflict];
       }
-      const signatures: SpaceSignature[] = [];
+      const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {
-        signatures.push(await signSpaceMarker(mongoDriver, space, checked));
+        outcomes.push(await signSpace(mongoDriver, space, checked));
       }
-      return signatures;
+      return outcomes;
     },
 
-    async readMarker(options): Promise<ContractMarkerRecord | null> {
-      return getControlAdapter().readMarker(asMongoDriver(options.driver), options.space);
+    async readSignature(options): Promise<ContractSignatureRecord | null> {
+      return getControlAdapter().readSignature(asMongoDriver(options.driver), options.space);
     },
 
-    async readAllMarkers(options): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
-      return getControlAdapter().readAllMarkers(asMongoDriver(options.driver));
+    async readAllSignatures(options): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
+      return getControlAdapter().readAllSignatures(asMongoDriver(options.driver));
     },
 
     async readDatabaseConfig(options): Promise<DatabaseConfigRecord> {

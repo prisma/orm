@@ -524,7 +524,7 @@ describe('PostgresMigrationRunner - per-edge ledger', { concurrent: false }, () 
 
     const synthEdges = [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: contract.storage.storageHash,
         operationCount: planResult.plan.operations.length,
       }),

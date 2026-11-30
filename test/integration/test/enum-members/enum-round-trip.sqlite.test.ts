@@ -136,7 +136,7 @@ async function pushContract(path: string): Promise<void> {
           plan: planResult.plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: planResult.plan.origin?.storageHash,
+              currentSignatureStorageHash: planResult.plan.origin?.storageHash,
               destinationStorageHash: planResult.plan.destination.storageHash,
               operationCount: planResult.plan.operations.length,
             }),
@@ -163,7 +163,7 @@ beforeAll(async () => {
   directory = mkdtempSync(join(tmpdir(), 'enum-round-trip-sqlite-'));
   const path = join(directory, 'test.db');
   await pushContract(path);
-  client = sqlite({ contract, path, verifyMarker: false });
+  client = sqlite({ contract, path, verifyContractSignature: false });
   await client.connect();
 });
 

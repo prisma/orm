@@ -169,7 +169,7 @@ describe('db update --dry-run on a database whose data protection policy permits
           },
         ],
         execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: DEST_HASH },
+        signature: { storageHash: DEST_HASH },
       }),
     );
 
@@ -210,7 +210,7 @@ describe('db update --dry-run on a database whose data protection policy permits
           },
         ],
         execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: DEST_HASH },
+        signature: { storageHash: DEST_HASH },
       }),
     );
 
@@ -249,7 +249,7 @@ describe('db update --dry-run on a database whose data protection policy permits
           },
         ],
         execution: { operationsPlanned: 1, operationsExecuted: 1 },
-        marker: { storageHash: DEST_HASH },
+        signature: { storageHash: DEST_HASH },
       }),
     );
 

@@ -22,7 +22,7 @@ Provide SQLite-specific adapter implementation, codecs, and capabilities. Enable
   - Lower SQL ASTs to SQLite dialect SQL
   - Render JSON aggregation (`json_group_array`, `json_object`) and scalar subqueries
   - Advertise SQLite capabilities (`jsonAgg`, `returning`; no `lateral`, no `enums`)
-  - Provide target-specific marker SQL via `readMarkerStatement()` on `AdapterProfile`
+  - Provide target-specific contract signature SQL via `readSignatureStatement()` on `AdapterProfile`
   - Map SQLite errors to `RuntimeError` envelope
 - **Codec Definitions**: Define SQLite codecs for type conversion
   - Codecs for TEXT, INTEGER, REAL, BLOB, BOOLEAN (INTEGER 0/1), JSON (TEXT), BIGINT (INTEGER), and the date and time types, each stored as TEXT: an instant read as a `Date`, a `Temporal.Instant` or its text, a date and a time of day read as text or Temporal, and an ISO 8601 duration

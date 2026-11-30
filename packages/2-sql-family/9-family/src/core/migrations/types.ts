@@ -222,15 +222,15 @@ export interface SqlMigrationPlanContractInfo {
 export interface SqlMigrationPlan<TTargetDetails> extends MigrationPlan {
   /**
    * Contract space this plan applies to. The runner uses this to key the
-   * marker row (in `prisma.signatures` on PostgreSQL) it writes/reads (`space = <spaceId>`),
-   * so per-extension plans hit per-extension marker rows instead of all
+   * signature row (in `prisma.signatures` on PostgreSQL) it writes/reads (`space = <spaceId>`),
+   * so per-extension plans hit per-extension signature rows instead of all
    * collapsing onto the app's row.
    *
    * App-plan callers pass `APP_SPACE_ID` (`'app'`); per-extension plans
    * pass the extension's space id. Required at every call site so the
    * type system surfaces every place that needs to thread the value
    * (rather than letting an `?? APP_SPACE_ID` fall-through silently
-   * collapse per-space markers onto the `'app'` row).
+   * collapse per-space signatures onto the `'app'` row).
    *
    * @see specs/framework-mechanism.spec.md § 2.
    */
@@ -251,7 +251,7 @@ export interface SqlMigrationPlan<TTargetDetails> extends MigrationPlan {
   /**
    * Sorted, deduplicated invariant ids declared by this plan's data-transform
    * ops. Required at the SQL-family layer (the SQL runners consume this as
-   * the source of truth for marker writes and self-edge no-op checks); the
+   * the source of truth for signature writes and self-edge no-op checks); the
    * framework-level {@link MigrationPlan.providedInvariants} stays optional
    * because `db init` / `db update` plans don't have a corresponding
    * migration manifest.
@@ -317,7 +317,7 @@ export interface SqlMigrationPlannerPlanOptions {
   /**
    * Contract space the plan applies to. The planner stamps this onto
    * the produced {@link SqlMigrationPlan.spaceId} so the runner keys
-   * the marker row by the right space. App-plan callers pass
+   * the signature row by the right space. App-plan callers pass
    * `APP_SPACE_ID`; per-extension callers pass the extension's space
    * id.
    */
@@ -386,13 +386,13 @@ export interface SqlMigrationRunnerExecuteOptions<TTargetDetails>
    * Logical contract space this plan applies to. When omitted the
    * runner derives the space from {@link SqlMigrationPlan.spaceId};
    * when supplied, the runner asserts it matches `plan.spaceId` so a
-   * caller cannot accidentally write the marker row for a different
+   * caller cannot accidentally write the signature row for a different
    * space than the plan was produced for.
    */
   readonly space?: string;
   /**
    * Destination contract IR.
-   * Must correspond to `plan.destination` and is used for schema verification and marker/ledger writes.
+   * Must correspond to `plan.destination` and is used for schema verification and signature/ledger writes.
    */
   readonly destinationContract: Contract<SqlStorage>;
   /**
@@ -425,8 +425,8 @@ export interface SqlMigrationRunnerExecuteOptions<TTargetDetails>
 export type SqlMigrationRunnerErrorCode =
   | 'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED'
   | 'MIGRATION.DESTINATION_CONTRACT_MISMATCH'
-  | 'MIGRATION.MARKER_ORIGIN_MISMATCH'
-  | 'MIGRATION.MARKER_CAS_FAILURE'
+  | 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH'
+  | 'MIGRATION.CONCURRENT_CHANGE'
   | 'MIGRATION.POLICY_VIOLATION'
   | 'MIGRATION.PRECHECK_FAILED'
   | 'MIGRATION.POSTCHECK_FAILED'
@@ -457,8 +457,8 @@ export interface SqlMigrationRunner<TTargetDetails> {
    * transactional opens one transaction around every space (with any connection-level setup it
    * needs, such as SQLite's `PRAGMA foreign_keys` toggle), rolls back every space's writes on a
    * failure and reports `databaseUnchanged: true`. A target whose DDL commits as it runs applies,
-   * verifies and writes the marker of each space in turn, so the operations that already ran stay
-   * applied, and it reports whether the database changed. Creating the marker and ledger tables does
+   * verifies and writes the signature of each space in turn, so the operations that already ran stay
+   * applied, and it reports whether the database changed. Creating the signature and ledger tables does
    * not count as a change.
    *
    * Each entry must reference the same `driver` as the top-level `driver`.
@@ -474,8 +474,8 @@ export interface SqlMigrationRunner<TTargetDetails> {
    * transaction. {@link SqlMigrationRunner.execute} calls it for each space; a target whose DDL is
    * transactional calls it inside the transaction it opened.
    *
-   * Idempotent control-table setup and marker writes use `options.space` to address the per-space
-   * marker row.
+   * Idempotent control-table setup and signature writes use `options.space` to address the per-space
+   * signature row.
    */
   executeOnConnection(
     options: SqlMigrationRunnerExecuteOptions<TTargetDetails>,
