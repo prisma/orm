@@ -245,7 +245,7 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
     this.close()
   }
 
-  protected onError(error: unknown): never {
+  protected override onError(error: unknown): never {
     if (this.#releaseError === undefined && !isDriverError(error)) {
       this.#releaseError = error instanceof Error ? error : new Error(String(error))
     }

@@ -17,7 +17,7 @@ import { Debug, DriverAdapterError } from '@prisma/driver-adapter-utils'
 
 import { name as packageName } from '../package.json'
 import { customParsers, fieldToColumnType, mapArg, UnsupportedNativeDataType } from './conversion'
-import { convertDriverError } from './errors'
+import { convertDriverError, isDriverError } from './errors'
 
 const debug = Debug('prisma:driver-adapter:neon')
 
@@ -139,6 +139,7 @@ class NeonWsQueryable<ClientT extends neon.Pool | neon.PoolClient> extends NeonQ
 class NeonTransaction extends NeonWsQueryable<neon.PoolClient> implements Transaction {
   private closed = false
   private runningStatements = 0
+  #releaseError: Error | undefined
 
   constructor(
     client: neon.PoolClient,
@@ -182,7 +183,7 @@ class NeonTransaction extends NeonWsQueryable<neon.PoolClient> implements Transa
       if (this.runningStatements > 0) {
         this.client.release(new Error('Transaction closed with a statement still running'))
       } else {
-        this.client.release()
+        this.client.release(this.#releaseError)
       }
     }
   }
@@ -197,6 +198,13 @@ class NeonTransaction extends NeonWsQueryable<neon.PoolClient> implements Transa
     debug(`[js::rollback]`)
 
     this.close()
+  }
+
+  protected override onError(error: unknown): never {
+    if (this.#releaseError === undefined && !isDriverError(error)) {
+      this.#releaseError = error instanceof Error ? error : new Error(String(error))
+    }
+    super.onError(error)
   }
 
   async createSavepoint(name: string): Promise<void> {
