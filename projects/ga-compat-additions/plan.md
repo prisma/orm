@@ -8,7 +8,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
 | 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
-| 1c. Sets on types that are not exported | Not started; must be done before 8.0. 59 sets in 8 packages, listed in [unexported-sets.md](unexported-sets.md); about 10 are received by users and may grow, such as the database targets' error codes | |
+| 1c. Sets on types that are not exported | Built on branch `ga-compat-unexported-sets`, not yet in review. The check reads types that are not exported and a set on one member's property, and refuses numbered names; every set it finds is decided in [unexported-sets.md](unexported-sets.md) except `ConsentVerb`, which waits for a decision on how our code keeps reading consent safely. Sets told apart by a property other than `kind`, such as `ContractSourceProvider`, are the next slice | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
