@@ -38,15 +38,15 @@ Prisma 7 made every developer run `prisma generate` by hand, and a forgotten run
 Vite is the one build tool with a plugin today. Each database package publishes it as `./vite-plugin-contract-emit`, for example `@prisma/orm-postgres/vite-plugin-contract-emit`. The plugin:
 
 - loads `prisma.config.ts` with the CLI's config loader and emits once when the dev server starts;
-- watches the config module and every input the contract is built from (the PSL files, or the TypeScript modules of a TypeScript contract), and emits again when one changes, debounced so a burst of edits causes one emit;
-- writes both files atomically: it stages them, renames `contract.d.ts` before `contract.json`, and restores the previous pair if the second rename fails, so the dev server never reads a mismatched pair;
+- watches the config module, every input the contract is built from (the PSL files, or the TypeScript modules of a TypeScript contract), and the modules those import, and emits again when one changes. It waits 150 ms by default (`debounceMs`), so a burst of edits causes one emit;
+- writes both files through the same emit operation as `prisma contract emit`, which stages them, renames `contract.d.ts` before `contract.json`, and restores the previous pair if a rename fails, so the dev server never reads a mismatched pair; the plugin then reloads the page;
 - shows an emit error in Vite's error overlay and in the terminal.
 
 Projects on other build tools run `prisma contract emit` themselves, or in a watch script of their own.
 
 ### In CI: an explicit emit and a diff
 
-The emitted files are committed. CI runs `prisma contract emit` from the contract source and fails when the result differs from the committed files. [ADR 100](ADR%20100%20-%20CI%20contract%20emission%20trust%20model.md) records how CI treats the contract source as untrusted input when it emits.
+The emitted files are committed. CI runs `prisma contract emit` from the contract source and fails when the result differs from the committed files. [ADR 100](ADR%20100%20-%20CI%20contract%20emission%20trust%20model.md) proposes running that emit in a sandbox; `prisma contract emit` does not do that today.
 
 ### A contract used without emitting
 

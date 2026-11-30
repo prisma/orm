@@ -2,7 +2,7 @@
 
 ## At a glance
 
-A query returns one kind of result, which you can read row by row or await whole:
+A query returns one kind of result, which you can read row by row or await whole. With a PostgreSQL client:
 
 ```ts
 for await (const user of db.orm.public.User.all()) {
@@ -14,19 +14,19 @@ const users = await db.orm.public.User.all(); // every row
 
 ## Decision
 
-Every call that returns rows returns an `AsyncIterableResult<Row>`, which is both an `AsyncIterable<Row>` and a `PromiseLike<Row[]>`:
+Every call that can return many rows returns an `AsyncIterableResult<Row>`, which is both an `AsyncIterable<Row>` and a `PromiseLike<Row[]>`:
 
 - Loop over it with `for await` to read one row at a time, or await it (or call `toArray()`) to get every row.
-- It can be read once. Reading it a second time, by either route, throws and says to keep the array from `toArray()` instead.
+- It can be looped over once. A second loop, or a loop after an await (or an await after a loop), fails with `RUNTIME.ITERATOR_CONSUMED` and says what to do instead. Awaiting it again, or calling `toArray()` again, returns the same array.
 - There is no separate streaming API and no choice of mode at the call: the same call serves a small lookup and a large export.
 
-The SQL runtime returns it from every query, and the ORM client's reads, such as `all()`, return it too. Statements that change rows and return no rows use `execute()`, which resolves the statement's statistics instead.
+`query()` on the SQL and MongoDB runtimes returns it, and so do ORM calls that can return many rows, such as `all()`, `createAll()`, `updateAll()` and `deleteAll()`. ORM calls that return at most one row, such as `first()` and `create()`, return a promise of that row. A statement whose rows are not wanted runs through `execute()`, which resolves `{ affectedRows }`, and the ORM's `…AndCount()` calls resolve a count.
 
-How rows arrive is the driver's business, not the runtime's. The PostgreSQL driver reads through a server-side cursor in batches (100 rows unless `cursor.batchSize` says otherwise), so a loop holds one batch in memory at a time; with `cursor: { disabled: true }`, or in the `postgres()` client when no `cursor` option is given, it reads every row first. The runtime does not estimate result sizes or choose between buffering and streaming.
+How rows arrive is the driver's business, not the runtime's. The `postgres()` and `postgresServerless()` clients read every row before yielding the first, unless they are given a `cursor` option. With `cursor: {}` they read through a server-side cursor in batches of 100 rows (`cursor: { batchSize }` changes this), so a loop holds one batch in memory at a time. The PostgreSQL driver itself streams by default and takes `cursor: { disabled: true }`, which the clients pass when no `cursor` is given. The runtime does not choose between buffering and streaming.
 
 ## Why
 
-Most data layers return a complete array, `Promise<Row[]>`, and add a separate streaming API later. Everything built on the array, from result mapping to middleware, then assumes every row is in memory, and the streaming path becomes a second surface with its own gaps. One result type that is both iterable and awaitable keeps one surface for every lane, and lets a large read stream without the caller choosing a different API.
+Most data layers return a complete array, `Promise<Row[]>`, and add a separate streaming API later. Everything built on the array, from result mapping to middleware, then assumes every row is in memory, and the streaming path becomes a second surface with its own gaps. One result type that is both iterable and awaitable keeps one surface for every lane, and lets a large read stream, once the client is built with a `cursor` option, without the caller choosing a different API.
 
 ## Consequences
 
@@ -38,4 +38,4 @@ Most data layers return a complete array, `Promise<Row[]>`, and add a separate s
 ## Alternatives considered
 
 - **`Promise<Row[]>`, plus a separate `stream()` method.** Two surfaces that drift apart, and a choice the caller has to make at every call.
-- **Let the runtime pick buffering or streaming from a size estimate (EXPLAIN or a probe fetch).** It adds a round trip and a mode that changes with the data. The driver's cursor already bounds memory, so this was not built.
+- **Let the runtime pick buffering or streaming from a size estimate (EXPLAIN or a probe fetch).** It adds a round trip and a mode that changes with the data. The driver's cursor, when it is turned on, already bounds memory, so this was not built.
