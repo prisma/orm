@@ -204,13 +204,13 @@ describe('migration status on a signature outside the migration graph', () => {
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         meta: { space: 'app', change: ['migrate'] },
         nextActions: [{ kind: 'user-choice', label: advice }],
       },
     ]);
     expect(run.presented?.data).toMatchObject({
-      diagnostics: [{ code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', hints: [advice] }],
+      diagnostics: [{ code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', hints: [advice] }],
     });
   });
 
@@ -226,7 +226,7 @@ describe('migration status on a signature outside the migration graph', () => {
     });
 
     expect(run.presented?.diagnostics).toMatchObject([
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', meta: { space: 'app', change: ['migrate'] } },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', meta: { space: 'app', change: ['migrate'] } },
     ]);
   });
 
@@ -235,7 +235,7 @@ describe('migration status on a signature outside the migration graph', () => {
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         nextActions: [{ command: 'prisma-test db sign' }, { command: 'prisma-test db update' }],
       },
     ]);
@@ -257,14 +257,14 @@ describe('migration status on a signature outside the migration graph', () => {
           },
         ],
       },
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn', nextActions: [] },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', nextActions: [] },
     ]);
     expect(run.presented?.data).toMatchObject({
       summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
       diagnostics: [
         { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' },
         {
-          code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           hints: [
             "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first",
           ],

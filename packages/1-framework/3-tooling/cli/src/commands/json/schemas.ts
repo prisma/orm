@@ -89,8 +89,8 @@ const signatureMissingDiagnosticSchema = type({
   hints: 'string[]',
 });
 
-const signatureNotInHistoryDiagnosticSchema = type({
-  code: '"MIGRATION.SIGNATURE_NOT_IN_HISTORY"',
+const signatureNotInGraphDiagnosticSchema = type({
+  code: '"MIGRATION.SIGNATURE_NOT_IN_GRAPH"',
   severity: '"warn" | "info"',
   message: 'string',
   hints: 'string[]',
@@ -120,7 +120,7 @@ const unreadableFileDiagnosticSchema = type({
 
 export const statusDiagnosticSchema = contractUnreadableDiagnosticSchema
   .or(signatureMissingDiagnosticSchema)
-  .or(signatureNotInHistoryDiagnosticSchema)
+  .or(signatureNotInGraphDiagnosticSchema)
   .or(policiesUnreadableDiagnosticSchema)
   .or(missingInvariantsDiagnosticSchema)
   .or(unreadableFileDiagnosticSchema);

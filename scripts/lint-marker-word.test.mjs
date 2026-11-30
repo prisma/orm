@@ -248,6 +248,10 @@ describe('the old names', () => {
       ...names.neverReleased,
     ];
     assert.deepEqual(
+      names.neverReleasedCodes.filter((code) => !Object.hasOwn(table.codesRenamedAgain, code)),
+      [],
+    );
+    assert.deepEqual(
       listed.filter((name) => !known.has(name)),
       [],
     );
@@ -265,6 +269,16 @@ describe('the old names', () => {
       violationsIn('packages/1-framework/3-tooling/language-server/src/a.ts', help),
       [],
     );
+  });
+
+  it('fail when a code never released appears anywhere, even in backticks', () => {
+    const doc = 'It stops with `MIGRATION.SIGNATURE_CAS_FAILURE`.\n';
+    assert.equal(
+      violationsIn('upgrade-instructions/pending/some-change/app/instructions.md', doc).length,
+      1,
+    );
+    const source = "if (code === 'MIGRATION.SIGNATURE_NOT_IN_HISTORY') return;\n";
+    assert.equal(violationsIn('packages/x/src/a.ts', source).length, 1);
   });
 
   it('fail when a name never released appears in a pending upgrade guide, even in backticks', () => {

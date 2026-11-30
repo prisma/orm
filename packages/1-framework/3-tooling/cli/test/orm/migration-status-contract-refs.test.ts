@@ -238,7 +238,7 @@ describe('migration status with reserved contract references', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
     expect(run.presented?.data).toMatchObject({
       summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,

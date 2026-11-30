@@ -98,7 +98,7 @@ describe('SqliteMigrationRunner signature compare-and-swap', {
     });
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'storageHash',
         space: APP_SPACE_ID,

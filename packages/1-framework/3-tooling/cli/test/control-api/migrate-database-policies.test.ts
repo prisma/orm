@@ -335,7 +335,7 @@ describe('executeMigrate, database policies', () => {
       ref: PRODUCTION,
     });
 
-    expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+    expect(result.ok ? undefined : result.failure.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
     expect(runnerCalls).toEqual([]);
   });
 

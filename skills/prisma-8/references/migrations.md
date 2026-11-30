@@ -20,7 +20,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - User wants to run pending migrations against a local DB.
 - User hit `MIGRATION.HASH_MISMATCH`, `MIGRATION.UNFILLED_PLACEHOLDER`, or a partially-applied migration.
 - User mentions: *migrate, migration, db push, db update, `prisma migrate dev`, `prisma migrate deploy`, drift, hash mismatch, data backfill*.
-- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_MISMATCH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose contract signature is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, plan from the signature to the target instead (`references/debug.md`).
+- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose contract signature is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, plan from the signature to the target instead (`references/debug.md`).
 
 ## When Not to Use
 
@@ -94,7 +94,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | Moving a database whose history does not need to be kept (local, development, staging, preview) to the contract | `db update` | Fast, no migration files. Works whether or not the database is shared. |
 | A change other developers or environments will receive | `migration plan` + `db migrate` | Replayable, reviewable, content-hashed. |
 | A database that changes only through migrations, such as production | `migration plan` + `db migrate` | It must run a reviewed, hashed migration. |
-| A deploy says there is no migration path, or `MIGRATION.SIGNATURE_MISMATCH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
+| A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
 | Adding a column that needs a backfill | `migration plan --backfill Model.field` (writes `placeholder`), edit `migration.ts`, self-emit, then `db migrate` | `db update` does not author data transforms; the formal path does. Without `--backfill`, existing rows get a temporary value. |
 | Changing a field's type so values may not survive | `migration plan --convert Model.field`, fill `using`, self-emit, `db migrate` | Or `--delete Model.field` to let the database cast; the cast may cut or round values (Postgres cuts a longer text to a shorter `varchar`), and a value it cannot cast fails the apply. |
 | Recovering from drift (DB diverged from contract) | `db sign` after manual fix, *or* `migration plan` if Prisma 8 can plan the fix | Depends on which side is right. See *Recover from drift* below. |
@@ -152,7 +152,7 @@ If the `db` ref's pointer is itself missing and the hash isn't a graph node eith
 
 **Graph-node rule (plan time).** Any hash used as a `from` end — explicit `--from`, default `db` ref, or ref name — must already be a node in the on-disk migration graph once the graph is non-empty. The auto-baseline two-bundle emission is the one exception: it applies only on an **empty** graph with a non-null ref-resolved `from` and an available store entry. If the ref's pointer is missing and the hash isn't a graph node either, plan refuses with `MIGRATION.SNAPSHOT_MISSING` instead.
 
-**Apply-time complement.** `db migrate` reads the live signature before DDL. If the signed contract hash is not a graph node, the command refuses with `MIGRATION.SIGNATURE_MISMATCH` — catching drift the offline planner cannot see. This is separate from `MIGRATION.SIGNATURE_NOT_IN_HISTORY`, a warning `migration status` gives when the database's contract signature names no contract in the migration graph. See `references/migration-review.md` for the full diagnostic catalog.
+**Apply-time complement.** `db migrate` reads the live signature before DDL. If the signed contract hash is not a graph node, the command refuses with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` — catching drift the offline planner cannot see. This is separate from `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, a warning `migration status` gives when the database's contract signature names no contract in the migration graph. See `references/migration-review.md` for the full diagnostic catalog.
 
 `db` is a **default ref name**, not a reserved one. The framework overwrites it on the next dev cycle; you may `migration ref set db <hash>` explicitly and accept that a subsequent `db update` replaces it when run against the default URL.
 
@@ -504,7 +504,7 @@ Every database records two policies, and every command obeys them. On Postgres t
 | `migrate` | Walk the migration graph, running recorded migrations | `db migrate`, a Composer deploy |
 | `reconcile` | Plan and apply the difference to a contract, then sign | `db update`, `db sign` |
 
-A database that records nothing permits both. Production records `["migrate"]`, so `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`. The off-graph error (`MIGRATION.SIGNATURE_MISMATCH`) reads the policy and gives only the recovery it permits.
+A database that records nothing permits both. Production records `["migrate"]`, so `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) reads the policy and gives only the recovery it permits.
 
 **Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command enforces them before it runs anything:
 
@@ -568,7 +568,7 @@ pnpm prisma db sign --db $DATABASE_URL
 
 ## Workflow — A database whose contract signature is not in the migration graph
 
-**The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_MISMATCH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
+**The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
 
 **The usual cause.** The database applied a migration that was later planned again or deleted. The common case is a branch deployed to a shared environment, then rebased: each new plan of its migration has a new target hash, and the version the database applied is gone. The error's `why` names the last contract in the graph the database applied (`meta.lastGraphHash`) and the applied migrations that are no longer on disk (`meta.missingMigrations`).
 

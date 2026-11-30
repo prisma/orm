@@ -192,7 +192,7 @@ describe('signContractSpaces', () => {
       fix: failure.fix,
       meta: failure.meta,
     }).toEqual({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       why: "The database's policies changed after db sign checked them: change moved from migrate, reconcile to migrate. db sign did not sign the application space.",
       fix: 'Sign again, which checks the policies anew: {bin} db sign --config config/prisma.config.ts --db <url>',
       meta: {

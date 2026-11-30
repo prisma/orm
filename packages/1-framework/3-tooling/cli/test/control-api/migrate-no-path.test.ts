@@ -149,7 +149,7 @@ function migrate(args: {
 }
 
 describe('executeMigrate with no path to the target', () => {
-  it('reports SIGNATURE_MISMATCH, explained by the ledger, when the signature is not in the graph', async () => {
+  it('reports SIGNATURE_NOT_IN_GRAPH, explained by the ledger, when the signature is not in the graph', async () => {
     const projectDir = await projectWithOneAppEdge();
 
     const result = await migrate({
@@ -163,7 +163,7 @@ describe('executeMigrate with no path to the target', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual({
       ok: false,
-      code: 'MIGRATION.SIGNATURE_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: 'The database is at a contract that is not in the migration graph',
       why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
@@ -195,7 +195,7 @@ describe('executeMigrate with no path to the target', () => {
     });
   });
 
-  it('reports SIGNATURE_MISMATCH when every migration was deleted and the database has a signature', async () => {
+  it('reports SIGNATURE_NOT_IN_GRAPH when every migration was deleted and the database has a signature', async () => {
     const projectDir = createTestProjectDir('migrate-no-path');
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
@@ -209,7 +209,7 @@ describe('executeMigrate with no path to the target', () => {
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toEqual({
       ok: false,
-      code: 'MIGRATION.SIGNATURE_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: 'The database is at a contract that is not in the migration graph',
       why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`,

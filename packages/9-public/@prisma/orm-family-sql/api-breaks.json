@@ -2417,8 +2417,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "40a0ba095331833b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, `SqlControlFamilyInstance` and `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "2033d9ed230a8340",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). `SqlControlAdapter` gains the required `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`, and `SqlControlFamilyInstance` gains `databaseConfigLocation`, `readDatabaseConfig` and `recordDatabasePolicies`: the database's policies are read and written as its config through these members: PostgreSQL keeps that config in the table `prisma.config`, apart from every contract space's marker, while SQLite, MySQL and MariaDB still keep it in the application space's contract signature. It uses `SqlControlAdapter`, `SqlControlFamilyInstance` and `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `bootstrapSignMarkerQueries` is `bootstrapSignQueries`, `ContractMarkerRecord` is `ContractSignatureRecord`, `holdMarkerLock` is `holdSignatureLock`, `initMarker` is `initSignature`, `insertMarker` is `insertSignature`, `lockMarker` is `lockSignature`, `MarkerDestination` is `ContractSignatureDestination`, `MarkerInsert` is `ContractSignatureInsert`, `markerLocation` is `signatureLocation`, `readAllMarkers` is `readAllSignatures`, `readMarker` is `readSignature`, `updateMarker` is `updateSignature`, `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2426,8 +2426,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d1fbbdff3a8eb83a",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "c225177eee3c5b6b",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2435,8 +2435,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6a0c9c292fca5aec",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "ff03bd6b77080b96",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`. `MIGRATION.CONCURRENT_CHANGE` names what happened, another process changing the signature or the database's policies, not the mechanism."
   },
   {
     "path": "./family/control",
@@ -2444,8 +2444,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3d13a627441b244e",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "c5ef464d0b9e2b66",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2453,8 +2453,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9d796c8663e21dee",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "83e8af58335aae0e",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./family/control",
@@ -2462,8 +2462,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "bfb891a02eb1fc6f",
-    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
+    "fingerprint": "79d92735e9d1dae4",
+    "reason": "The migration runner can now fail with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses `SqlMigrationRunnerErrorCode`, which changed because the contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE` and `MIGRATION.MARKER_ORIGIN_MISMATCH` is `MIGRATION.SIGNATURE_ORIGIN_MISMATCH`."
   },
   {
     "path": "./relational-core",

@@ -329,7 +329,7 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'databasePolicies',
         databaseUnchanged: true,
@@ -364,7 +364,7 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
     });
     expect({ storageHash: store.signature?.storageHash, meta: store.signature?.meta }).toEqual({
@@ -439,7 +439,7 @@ describe('MongoMigrationRunner database policies', () => {
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       why: expect.stringContaining(
         'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
       ),

@@ -6,7 +6,7 @@ import {
   type ContractSignatureOutsideGraph,
   errorSignatureOutsideGraph,
   readLedgerQuietly,
-} from '../../src/utils/signature-mismatch';
+} from '../../src/utils/signature-not-in-graph';
 import { buildGraph, entry } from './graph-helpers';
 
 const HASH_A = 'a'.repeat(64);
@@ -65,7 +65,7 @@ function expectedEnvelope(args: {
 }) {
   return {
     ok: false,
-    code: 'MIGRATION.SIGNATURE_MISMATCH',
+    code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     severity: 'error',
     summary: SUMMARY,
     why: `${OPENING} ${args.why}`,
@@ -396,7 +396,7 @@ describe('errorSignatureOutsideGraph', () => {
 
     expect(mismatch(ledger, { spaceId: 'pgvector', owner: { kind: 'extension' } })).toEqual({
       ok: false,
-      code: 'MIGRATION.SIGNATURE_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: SUMMARY,
       why: `The database's contract signature names ${HASH_DELETED}, which no migration in migrations/pgvector starts or ends at. The migrations of extension space "pgvector" come with the extension; it was changed to a version whose migrations do not include that contract.`,

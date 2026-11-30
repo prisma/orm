@@ -307,7 +307,7 @@ export async function executeMigrateShowPlan(
   // currentSignature with full invariants), so the preview path is always the path migrate runs.
   //
   // An offline --from is not a database signature, so a --from outside the graph is a path that does
-  // not exist rather than MIGRATION.SIGNATURE_MISMATCH.
+  // not exist rather than MIGRATION.SIGNATURE_NOT_IN_GRAPH.
   const planned = outcomes ?? planSpaces(planInputs());
   const requestedTarget: MigrateTarget | undefined = targetsEmittedContract
     ? undefined

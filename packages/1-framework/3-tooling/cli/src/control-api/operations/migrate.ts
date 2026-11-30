@@ -57,7 +57,7 @@ import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import { declaredSettingsText, errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
-import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-mismatch';
+import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
 import { subjectText } from '../statements/plan-questions';
 import type {
   MigratePathDecision,
@@ -871,7 +871,7 @@ export function planSpaces(args: PlanSpacesInputs): ReadonlyMap<string, SpacePat
 
 /**
  * Plans every contract space from the database's signatures and refuses with
- * `MIGRATION.SIGNATURE_MISMATCH` for the first space, the application space first, whose signature is
+ * `MIGRATION.SIGNATURE_NOT_IN_GRAPH` for the first space, the application space first, whose signature is
  * outside its graph, before any other failure a space reports. `db migrate`, `db migrate --show`
  * and the control API's `migrate` all decide it here, so they refuse the same database with the
  * same envelope.

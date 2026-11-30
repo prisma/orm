@@ -1508,8 +1508,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a2fac6aee7b81037",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
+    "fingerprint": "303906431eb90470",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE`. `MIGRATION.CONCURRENT_CHANGE` names what happened, another process changing the signature or the database's policies, not the mechanism."
   },
   {
     "path": "./components",
@@ -2993,8 +2993,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a2fac6aee7b81037",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.SIGNATURE_CAS_FAILURE`."
+    "fingerprint": "303906431eb90470",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). It uses AccessWideningLevel, ChangeStrategy, DataLossLevel, DatabaseCapabilitiesNotProvidedFinding, FailedCast.reason, FailedCheck.phase, FailedConversion.reason, MigrationSubject, MismatchExplanation and RowsWithoutValue.reason, which now carry a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. The contract marker is now called the contract signature, after the command that writes it, `db sign`: `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE`. `MIGRATION.CONCURRENT_CHANGE` names what happened, another process changing the signature or the database's policies, not the mechanism."
   },
   {
     "path": "./components/control",

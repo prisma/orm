@@ -29,7 +29,7 @@ describe('migrationRunnerFailure', () => {
   });
 
   it('has empty meta when none is given', () => {
-    const failure = migrationRunnerFailure('MIGRATION.SIGNATURE_CAS_FAILURE', 'Signature changed');
+    const failure = migrationRunnerFailure('MIGRATION.CONCURRENT_CHANGE', 'Signature changed');
 
     expect({ meta: failure.meta, hasWhy: 'why' in failure }).toEqual({ meta: {}, hasWhy: false });
   });

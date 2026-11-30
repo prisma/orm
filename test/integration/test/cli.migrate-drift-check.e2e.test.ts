@@ -165,7 +165,7 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+            expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
             expect(err.meta).toMatchObject({
               signatureHash: staleSignature,
               missingMigrations: [],
@@ -190,10 +190,10 @@ withTempDir(({ createTempDir }) => {
 
             expect(drift.exitCode).toBe(2);
             expect(parseJsonOutput(drift)).toEqual({
-              code: 'MIGRATION.SIGNATURE_MISMATCH',
+              code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               severity: 'error',
               docsUrl:
-                'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_MISMATCH',
+                'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               summary: 'The database is at a contract that is not in the migration graph',
               why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
               nextActions: [
@@ -230,7 +230,7 @@ withTempDir(({ createTempDir }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
             const { targetHash } = await incidentDatabase(ctx);
             const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
-            expect(refused.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
             const preview = await runDbUpdate(ctx, [
               ...printedDbUpdateArgs(refused, 'Preview the changes'),
@@ -301,7 +301,7 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+            expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
             expect(err.meta?.signatureHash).toMatch(/^[a-f0-9]{64}$/);
             expect(err.meta?.missingMigrations).toEqual([]);
           });
@@ -332,7 +332,7 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--to', bundleDir, '--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.SIGNATURE_MISMATCH');
+            expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
           });
         });
       },

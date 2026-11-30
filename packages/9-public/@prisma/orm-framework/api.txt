@@ -936,7 +936,7 @@
 ./components/control: function createControlStack<TFamilyId extends string, TTargetId extends string>(input: CreateControlStackInput<TFamilyId, TTargetId>): ControlStack<TFamilyId, TTargetId>
 ./components/control: function databaseCapabilitiesNotProvidedIssue(input: { readonly path: readonly string[]; readonly expected: DiffableNode; readonly notProvided: DatabaseCapabilitiesNotProvided; }): SchemaDiffIssue
 ./components/control: function databaseCapabilitiesNotProvidedText(notProvided: DatabaseCapabilitiesNotProvided): string
-./components/control: function databasePoliciesMovedFailure(checked: DatabasePolicies, found: DatabasePolicies): MigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE'; }
+./components/control: function databasePoliciesMovedFailure(checked: DatabasePolicies, found: DatabasePolicies): MigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE'; }
 ./components/control: function databasePoliciesOf(config: DatabaseConfigRecord): Result<DatabasePolicies, DatabasePoliciesUnreadable>
 ./components/control: function databasePolicyDifferences(declared: DeclaredDatabasePolicies, inForce: DatabasePolicies): readonly DatabasePolicyDifference[]
 ./components/control: function databasePolicyValueText(value: DatabasePolicyDifference['declared']): string
@@ -2143,7 +2143,7 @@
 ./components: function dataTypeValuesEqual(a: DataTypeValue, b: DataTypeValue): boolean
 ./components: function databaseCapabilitiesNotProvidedIssue(input: { readonly path: readonly string[]; readonly expected: DiffableNode; readonly notProvided: DatabaseCapabilitiesNotProvided; }): SchemaDiffIssue
 ./components: function databaseCapabilitiesNotProvidedText(notProvided: DatabaseCapabilitiesNotProvided): string
-./components: function databasePoliciesMovedFailure(checked: DatabasePolicies, found: DatabasePolicies): MigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE'; }
+./components: function databasePoliciesMovedFailure(checked: DatabasePolicies, found: DatabasePolicies): MigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE'; }
 ./components: function databasePoliciesOf(config: DatabaseConfigRecord): Result<DatabasePolicies, DatabasePoliciesUnreadable>
 ./components: function databasePolicyDifferences(declared: DeclaredDatabasePolicies, inForce: DatabasePolicies): readonly DatabasePolicyDifference[]
 ./components: function databasePolicyValueText(value: DatabasePolicyDifference['declared']): string

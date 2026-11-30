@@ -77,7 +77,7 @@ describe('db sign when a signature changes while it runs', () => {
 
     expect(diagnosticsOf(run)).toEqual([
       {
-        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         severity: 'error',
         summary: 'Contract signature of space "app" changed while db sign ran',
         why: `Another process, such as migrate, changed the contract signature from ${HASH_PREVIOUS} to ${HASH_MOVED} after db sign read it, so db sign did not sign the space.`,
@@ -116,7 +116,7 @@ describe('db sign when a signature changes while it runs', () => {
 
     expect(diagnosticsOf(run)).toMatchObject([
       {
-        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         why: 'Another process changed the contract signature and changed it back while db sign was writing it, so db sign did not sign the space.',
         meta: {
           reason: 'signatureChanged',
@@ -147,7 +147,7 @@ describe('db sign when a signature changes while it runs', () => {
     const run = await harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir });
 
     expect(diagnosticsOf(run)).toMatchObject([
-      { code: 'MIGRATION.SIGNATURE_CAS_FAILURE', meta: { reason: 'storageHash' } },
+      { code: 'MIGRATION.CONCURRENT_CHANGE', meta: { reason: 'storageHash' } },
     ]);
   });
 
@@ -163,7 +163,7 @@ describe('db sign when a signature changes while it runs', () => {
 
     expect(diagnosticsOf(run)).toMatchObject([
       {
-        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         nextActions: [
           { command: 'prisma-test db sign --contract production --advance-ref production' },
         ],
@@ -182,7 +182,7 @@ describe('db sign when a signature changes while it runs', () => {
 
     expect(diagnosticsOf(run)).toMatchObject([
       {
-        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         nextActions: [{ command: 'prisma-test db sign --config custom.config.ts --db <url>' }],
       },
     ]);
@@ -198,7 +198,7 @@ describe('db sign when a signature changes while it runs', () => {
 
     expect(diagnosticsOf(run)).toMatchObject([
       {
-        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         nextActions: [{ command: 'prisma-test db sign --no-advance-ref' }],
       },
     ]);

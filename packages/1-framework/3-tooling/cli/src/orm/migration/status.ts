@@ -96,7 +96,7 @@ import {
   policiesUnreadableFinding,
   type StatusFinding,
   signatureMissingFinding,
-  signatureNotInHistoryFinding,
+  signatureNotInGraphFinding,
   unreadableFileFinding,
 } from './status-findings';
 import { unreadableFileDiagnostics } from './unreadable-files';
@@ -675,7 +675,7 @@ export const migrationStatusCommand = defineOrmCommand({
         if (signatureDiverged) {
           divergedSignature ??= { space: entry.space, signatureHash: readSignature.storageHash };
           findings.push(
-            signatureNotInHistoryFinding(
+            signatureNotInGraphFinding(
               entry.space,
               (await appPoliciesInForce())?.change,
               invocation,

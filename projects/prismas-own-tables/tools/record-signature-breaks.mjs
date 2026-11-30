@@ -32,6 +32,21 @@ const CODE_NAMES = {
 };
 const CODE_NAMES_WHY =
   'its name now says the code it holds, `CONTRACT.SIGNATURE_MISMATCH` (which was `CONTRACT.MARKER_MISMATCH`)';
+/** Why the codes renamed by a later decision did not only swap the word. */
+const DECIDED_CODE_WHY = new Map([
+  [
+    'MIGRATION.MARKER_MISMATCH',
+    '`MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` reported one condition from two commands, a signature outside the migration graph, so both are now `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.',
+  ],
+  [
+    'MIGRATION.MARKER_NOT_IN_HISTORY',
+    '`MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` reported one condition from two commands, a signature outside the migration graph, so both are now `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.',
+  ],
+  [
+    'MIGRATION.MARKER_CAS_FAILURE',
+    "`MIGRATION.CONCURRENT_CHANGE` names what happened, another process changing the signature or the database's policies, not the mechanism.",
+  ],
+]);
 const newNameOf = (name) => table.identifiers[name] ?? OUTCOME_RENAMES[name] ?? CODE_NAMES[name];
 const removedFactories = {
   errorMarkerRequired: 'CONTRACT.MARKER_REQUIRED',
@@ -152,6 +167,10 @@ function changeSentences(pkg, path, name, message) {
   if (direct.length > 0) sentences.push(`${capitalised(WHY)}: ${list(direct)}.`);
   const outcome = outcomeRenamesIn(lines);
   if (outcome.length > 0) sentences.push(`${capitalised(OUTCOME_WHY)}: ${list(outcome)}.`);
+  const decided = [...DECIDED_CODE_WHY.entries()]
+    .filter(([code]) => lines.some((line) => line.includes(code)))
+    .map(([, why]) => why);
+  for (const why of new Set(decided)) sentences.push(why);
   const { through, renamed } = renamesThrough(pkg, oldLines(pkg, path, name), name);
   const fresh = renamed.filter((item) => !direct.includes(item) && !outcome.includes(item));
   if (fresh.length > 0)
@@ -418,8 +437,13 @@ for (const file of execFileSync(
 // The records of renamed and removed error codes say why with the same words as the break records.
 const codesFile = 'packages/9-public/removed-error-codes.json';
 const codes = JSON.parse(readFileSync(codesFile, 'utf8'));
+const DECIDED_CODES = new Set([
+  'MIGRATION.MARKER_MISMATCH',
+  'MIGRATION.MARKER_NOT_IN_HISTORY',
+  'MIGRATION.MARKER_CAS_FAILURE',
+]);
 for (const record of codes)
-  if (record.replacedBy !== null)
+  if (record.replacedBy !== null && !DECIDED_CODES.has(record.code))
     record.reason = `${capitalised(WHY)}, so its code says signature.`;
 writeFileSync(codesFile, `${JSON.stringify(codes, null, 2)}\n`);
 

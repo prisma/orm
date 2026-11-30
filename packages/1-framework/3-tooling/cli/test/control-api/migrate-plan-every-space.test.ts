@@ -187,7 +187,7 @@ describe('planEverySpace', () => {
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_MISMATCH',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       meta: { spaceId: 'pgvector', signatureHash: EXT_DELETED, targetHash: EXT_HEAD },
     });
   });

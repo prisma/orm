@@ -309,7 +309,7 @@ function signatureConflictDiagnostic(
   const { expected, found } = outcome;
   const changedBack = expected !== null && sameContractSignatureHashes(found, expected);
   return {
-    code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+    code: 'MIGRATION.CONCURRENT_CHANGE',
     severity: 'error',
     summary: `Contract signature of space "${outcome.space}" changed while db sign ran`,
     why: changedBack

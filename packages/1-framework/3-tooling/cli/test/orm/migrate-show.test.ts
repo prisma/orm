@@ -233,7 +233,7 @@ describe('migrate --show', () => {
       expect(run.exitCode).toBe(2);
       expect(run.json.at(-1)).toMatchObject({
         kind: 'result',
-        envelope: { ok: false, error: { code: 'MIGRATION.SIGNATURE_MISMATCH' } },
+        envelope: { ok: false, error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' } },
       });
     });
 
@@ -253,7 +253,7 @@ describe('migrate --show', () => {
         envelope: {
           ok: false,
           error: {
-            code: 'MIGRATION.SIGNATURE_MISMATCH',
+            code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             meta: { spaceId: 'app', signatureHash: C2, targetHash: C2, missingMigrations: [] },
           },
         },

@@ -125,6 +125,10 @@ const OLD_VALUE = new RegExp(`(['"\`])(?:${NAMES.values.join('|')})\\1`);
 export const NEVER_RELEASED = NAMES.neverReleased;
 const NEVER_RELEASED_NAME = wholeWord(NEVER_RELEASED);
 
+/** Error codes that existed only between two commits of the rename: banned everywhere outside history, even in backticks. */
+export const NEVER_RELEASED_CODES = NAMES.neverReleasedCodes;
+const NEVER_RELEASED_CODE = wholeWord(NEVER_RELEASED_CODES);
+
 const IMPORTS_PRISMA = /(?:\bfrom\s*|\bimport\s*\(\s*)['"]@(?:prisma\/orm-|internal\/)/;
 const DOC = /\.(md|mdx)$/;
 
@@ -259,8 +263,14 @@ export function violationsIn(relPath, content, allowed = PHRASES_ALLOWED, used =
   const docCode = docCodeLines(relPath, content);
   checkedLines(relPath, content).forEach((text, index) => {
     const line = original[index] ?? '';
-    const oldName = namesOldName(relPath, content, line, text, docCode[index] ?? '');
-    if (NAMES_THE_RENAME.test(line) && !(DOC.test(relPath) && NEVER_RELEASED_NAME.test(line)))
+    const neverReleasedCode = NEVER_RELEASED_CODE.test(line);
+    const oldName =
+      namesOldName(relPath, content, line, text, docCode[index] ?? '') || neverReleasedCode;
+    if (
+      NAMES_THE_RENAME.test(line) &&
+      !(DOC.test(relPath) && NEVER_RELEASED_NAME.test(line)) &&
+      !neverReleasedCode
+    )
       return;
     if (!oldName && !OLD_PHRASES.some((phrase) => phrase.test(text))) return;
     const allowance = allowed.find((entry) => entry.file === relPath && line.includes(entry.text));

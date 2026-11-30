@@ -73,10 +73,10 @@ withTempDir(({ createTempDir }) => {
 
           const recovery = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
           expect(errorOf(drift)).toEqual({
-            code: 'MIGRATION.SIGNATURE_MISMATCH',
+            code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             severity: 'error',
             docsUrl:
-              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_MISMATCH',
+              'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             summary: 'The database is at a contract that is not in the migration graph',
             why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
             nextActions: [{ kind: 'user-choice', label: recovery }],
@@ -92,7 +92,7 @@ withTempDir(({ createTempDir }) => {
           expect(parseJsonOutput(status)).toMatchObject({
             diagnostics: [
               {
-                code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+                code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
                 hints: [
                   "This database's change policy permits only migrations: author migrations that bring it back onto the migration graph, commit them, and deploy again",
                 ],
@@ -146,8 +146,8 @@ withTempDir(({ createTempDir }) => {
             cli: errorOf(throughCli)['code'],
             controlApi: throughControlApi.ok ? undefined : throughControlApi.failure.code,
           }).toEqual({
-            cli: 'MIGRATION.SIGNATURE_MISMATCH',
-            controlApi: 'MIGRATION.SIGNATURE_MISMATCH',
+            cli: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+            controlApi: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           });
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: expect.stringMatching(/ db update --to production --dry-run($| )/) },

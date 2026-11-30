@@ -294,7 +294,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     );
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       why: "The database's policies changed after this run checked them: change moved from migrate, reconcile to migrate; dataProtection.dataLoss moved from data-loss-with-consent to data-loss-forbidden; dataProtection.accessWidening moved from access-widening-with-consent to access-widening-forbidden. Run the command again to check them anew. The failed apply changed nothing.",
       meta: {
         reason: 'databasePolicies',
@@ -382,7 +382,7 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
     });
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: { reason: 'databasePolicies', foundDatabasePolicies: MIGRATE_ONLY },
     });
   });

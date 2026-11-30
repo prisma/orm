@@ -299,7 +299,7 @@ describe('MySQL database policies', { timeout: timeouts.databaseOperation }, () 
           policies: await recordedPolicies(family, driver),
         }).toMatchObject({
           failure: {
-            code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+            code: 'MIGRATION.CONCURRENT_CHANGE',
             meta: {
               reason: 'databasePolicies',
               databaseUnchanged: true,

@@ -397,7 +397,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           await driver.query('ROLLBACK');
           const found = await this.family.readSignature({ driver, space: plan.spaceId });
           return runnerFailure(
-            'MIGRATION.SIGNATURE_CAS_FAILURE',
+            'MIGRATION.CONCURRENT_CHANGE',
             'The contract signature was modified by another process during migration execution.',
             {
               meta: {

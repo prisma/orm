@@ -97,7 +97,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     expect(errorOf(run.json)).toMatchObject({
       ok: false,
       error: {
-        code: 'MIGRATION.SIGNATURE_MISMATCH',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         nextActions: [
           {
             kind: 'user-choice',
@@ -146,7 +146,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     );
 
     expect(errorOf(run.json)).toMatchObject({
-      error: { code: 'MIGRATION.SIGNATURE_MISMATCH', meta: { spaceId: 'app', targetHash: C2 } },
+      error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', meta: { spaceId: 'app', targetHash: C2 } },
     });
   });
 
@@ -202,7 +202,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     expect(mocks.migrate).not.toHaveBeenCalled();
     expect(errorOf(run.json)).toMatchObject({
       error: {
-        code: 'MIGRATION.SIGNATURE_MISMATCH',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         meta: { spaceId: 'app', signatureHash: UNKNOWN, targetHash: C2, missingMigrations: [] },
       },
     });
@@ -220,7 +220,7 @@ describe('a contract space whose signature is outside its migration graph', () =
 
     expect(errorOf(run.json)).toMatchObject({
       error: {
-        code: 'MIGRATION.SIGNATURE_MISMATCH',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         meta: { spaceId: 'app', change: ['migrate'] },
       },
     });
@@ -240,7 +240,7 @@ describe('a contract space whose signature is outside its migration graph', () =
     expect(mocks.migrate).not.toHaveBeenCalled();
     expect(errorOf(run.json)).toMatchObject({
       error: {
-        code: 'MIGRATION.SIGNATURE_MISMATCH',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         nextActions: [
           {
             kind: 'user-choice',

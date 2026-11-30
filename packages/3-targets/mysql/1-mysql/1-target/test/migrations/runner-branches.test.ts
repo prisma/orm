@@ -191,7 +191,7 @@ describe('the MySQL migration runner, refusing an apply', () => {
       'a signature another process advanced',
       { signature: {}, casWins: false },
       { origin: { storageHash: ORIGIN } },
-      'MIGRATION.SIGNATURE_CAS_FAILURE',
+      'MIGRATION.CONCURRENT_CHANGE',
     ],
   ] as const)('refuses %s', async (_name, scenario, plan, code) => {
     const result = await run(scenario, plan).execute();

@@ -373,9 +373,9 @@ function storageHashMovedFailure(
   expectedFrom: string,
   found: ContractSignatureRecord | null,
   destination: ContractSignatureDestination,
-): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
+): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.SIGNATURE_CAS_FAILURE',
+    'MIGRATION.CONCURRENT_CHANGE',
     'The contract signature was modified by another process during migration execution.',
     {
       meta: {
@@ -393,9 +393,9 @@ function signatureChangedFailure(
   space: string,
   expectedFrom: string,
   destination: ContractSignatureDestination,
-): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.SIGNATURE_CAS_FAILURE' } {
+): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
-    'MIGRATION.SIGNATURE_CAS_FAILURE',
+    'MIGRATION.CONCURRENT_CHANGE',
     'The contract signature was modified by another process during migration execution.',
     {
       why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',

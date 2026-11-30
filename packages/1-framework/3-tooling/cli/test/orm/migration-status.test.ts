@@ -94,7 +94,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
     expect(run.presented?.diagnostics.at(0)).toMatchObject({ meta: { space: 'app' } });
     expect(run.presented?.data).toMatchObject({
@@ -118,7 +118,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
     expect(run.presented?.data).toMatchObject({
       summary: `The database's contract signature ${HASH_HEAD.slice(0, 12)} is not in the on-disk migration graph`,
@@ -185,7 +185,7 @@ describe('migration status', () => {
 
     expect(run.exitCode).toBe(0);
     expect(codesAndSeverities(run.presented?.diagnostics ?? [])).toEqual([
-      { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn' },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn' },
     ]);
   });
 
@@ -282,7 +282,7 @@ describe('migration status', () => {
 
     expect(document.diagnostics).toEqual([
       {
-        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         message:
           'Database was updated outside the migration system (contract signature for space "app" does not match any migration)',

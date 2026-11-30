@@ -878,7 +878,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     if (!updated) {
       const found = await this.family.readSignature({ driver, space });
       return runnerFailure(
-        'MIGRATION.SIGNATURE_CAS_FAILURE',
+        'MIGRATION.CONCURRENT_CHANGE',
         'The contract signature was modified by another process during migration execution.',
         {
           meta: {

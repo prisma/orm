@@ -198,7 +198,7 @@ withTempDir(({ createTempDir }) => {
     ) {
       expect(sign.presented?.diagnostics).toEqual([
         expect.objectContaining({
-          code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+          code: 'MIGRATION.CONCURRENT_CHANGE',
           severity: 'error',
           summary: 'Contract signature of space "app" changed while db sign ran',
           meta: {

@@ -94,7 +94,7 @@ const AUTHOR_MIGRATIONS_BACK =
  * change policy `change`; when the policies cannot be read (`undefined`), it recommends no command,
  * since the policy might forbid it.
  */
-export function signatureNotInHistoryFinding(
+export function signatureNotInGraphFinding(
   space: string,
   change: readonly ChangeStrategy[] | undefined,
   invocation: CliInvocation | undefined,
@@ -105,13 +105,13 @@ export function signatureNotInHistoryFinding(
   if (change === undefined) {
     return {
       document: {
-        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         message,
         hints: [POLICIES_FIRST],
       },
       diagnostic: {
-        code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         summary: message,
         why: `${why} ${POLICIES_FIRST}.`,
@@ -130,9 +130,9 @@ export function signatureNotInHistoryFinding(
       ]
     : [AUTHOR_MIGRATIONS_BACK];
   return {
-    document: { code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY', severity: 'warn', message, hints },
+    document: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', message, hints },
     diagnostic: {
-      code: 'MIGRATION.SIGNATURE_NOT_IN_HISTORY',
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'warn',
       summary: message,
       why,

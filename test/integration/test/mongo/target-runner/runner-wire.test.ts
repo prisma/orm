@@ -412,7 +412,7 @@ describe('MongoMigrationRunner', () => {
     }
   });
 
-  it('returns SIGNATURE_CAS_FAILURE when concurrent signature change causes CAS miss', async () => {
+  it('returns CONCURRENT_CHANGE when a concurrent signature change makes the compare-and-swap miss', async () => {
     await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'profile',
@@ -447,7 +447,7 @@ describe('MongoMigrationRunner', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.failure).toMatchObject({
-        code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+        code: 'MIGRATION.CONCURRENT_CHANGE',
         meta: {
           reason: 'storageHash',
           space: 'app',

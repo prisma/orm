@@ -10,7 +10,7 @@ changes:
     script: ./scripts/contract-signature-names/contract-signature-names.ts
   - id: contract-signature-error-codes
     summary: |
-      Nine error codes say SIGNATURE where they said MARKER, such as `CONTRACT.MARKER_MISSING`, now `CONTRACT.SIGNATURE_MISSING`. `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED`, which no command raised, are gone. The script renames the nine wherever they are written; remove code that matches the two removed ones.
+      Nine error codes are renamed. Six say SIGNATURE where they said MARKER, such as `CONTRACT.MARKER_MISSING`, now `CONTRACT.SIGNATURE_MISSING`; `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY`, which reported one condition from two commands, are one code, `MIGRATION.SIGNATURE_NOT_IN_GRAPH`; `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE`. `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED`, which no command raised, are gone. The script renames the nine wherever they are written; remove code that matches the two removed ones.
     detection:
       glob: "**/*"
       matches:
@@ -47,7 +47,7 @@ Each database records, per contract space, which contract it was last signed wit
 If you do nothing:
 
 - A CI step or script that runs `prisma db verify --marker-only` fails, because the command no longer knows that flag.
-- Code that matches an error code such as `CONTRACT.MARKER_MISSING` or `MIGRATION.MARKER_MISMATCH` stops matching, because Prisma raises `CONTRACT.SIGNATURE_MISSING` and `MIGRATION.SIGNATURE_MISMATCH`. A runtime warning filter on those codes stops filtering.
+- Code that matches an error code such as `CONTRACT.MARKER_MISSING` or `MIGRATION.MARKER_MISMATCH` stops matching, because Prisma raises `CONTRACT.SIGNATURE_MISSING` and `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. A runtime warning filter on those codes stops filtering.
 - A `log` that filters or routes the client's warnings by their scope, `marker-verification`, stops matching them: the scope is now `contract-signature-verification`.
 - Code or a `jq` filter that reads `marker` or `markerHash` from a command's `--json` output reads `undefined` or `null`.
 - Code that uses the control API's `readMarker`, `readAllMarkers` or the `skipMarker` option no longer type-checks.
@@ -63,12 +63,14 @@ Nothing in the database changes: no table, column, row or grant is renamed, so n
 | --- | --- |
 | `db verify --marker-only` | `db verify --signature-only` |
 | `CONTRACT.MARKER_MISSING`, `CONTRACT.MARKER_MISMATCH`, `CONTRACT.MARKER_READ_FAILED`, `CONTRACT.MARKER_ROW_CORRUPT` | `CONTRACT.SIGNATURE_MISSING`, `CONTRACT.SIGNATURE_MISMATCH`, `CONTRACT.SIGNATURE_READ_FAILED`, `CONTRACT.SIGNATURE_ROW_CORRUPT` |
-| `MIGRATION.MARKER_CAS_FAILURE`, `MIGRATION.MARKER_LOCK_TIMEOUT`, `MIGRATION.MARKER_MISMATCH`, `MIGRATION.MARKER_NOT_IN_HISTORY`, `MIGRATION.MARKER_ORIGIN_MISMATCH` | the same with `SIGNATURE` in place of `MARKER` |
+| `MIGRATION.MARKER_LOCK_TIMEOUT`, `MIGRATION.MARKER_ORIGIN_MISMATCH` | `MIGRATION.SIGNATURE_LOCK_TIMEOUT`, `MIGRATION.SIGNATURE_ORIGIN_MISMATCH` |
+| `MIGRATION.MARKER_MISMATCH` (`db migrate`) and `MIGRATION.MARKER_NOT_IN_HISTORY` (`migration status`) | one code for the one condition, `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: an error from `db migrate`, a warning from `migration status` |
+| `MIGRATION.MARKER_CAS_FAILURE` | `MIGRATION.CONCURRENT_CHANGE`: another process changed the contract signature or the database's policies during the run |
 | `CONTRACT.MARKER_REQUIRED`, `CONFIG.FAMILY_READ_MARKER_REQUIRED` | gone: no command raised them |
 | `--json` field `marker` (`db verify`, `db init`, `db update`, and each `perSpace` entry of `db init`, `db update` and `db migrate`) | `signature` |
 | `--json` field `markerHash` (`db migrate`) | `signatureHash` |
 | `--json` mode `marker-only` (`db verify`) | `signature-only` |
-| error value `orphanMarker` (a contract space violation's `kind`), `markerChanged` (the `reason` of `MIGRATION.SIGNATURE_CAS_FAILURE`) | `orphanSignature`, `signatureChanged` |
+| error value `orphanMarker` (a contract space violation's `kind`), `markerChanged` (the `reason` of `MIGRATION.CONCURRENT_CHANGE`) | `orphanSignature`, `signatureChanged` |
 | `scope` of the client's warnings about the contract signature, `marker-verification` | `contract-signature-verification` |
 | control API: `readMarker`, `readAllMarkers`, the `db verify` option `skipMarker` | `readSignature`, `readAllSignatures`, `skipSignature` |
 | client option `verifyMarker`, its type `VerifyMarkerOption` | `verifyContractSignature`, `VerifyContractSignatureOption` |
@@ -182,6 +184,7 @@ The script reads your code as text, not as TypeScript, so read its diff, and exp
 
 ### Change by hand what the script cannot
 
+- **Two codes that are now one.** Code that handled `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` apart now has two branches for `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and only the first is reached: merge them, telling `db migrate`'s error from `migration status`'s warning by where it came from or by its severity.
 - **The two removed codes.** Code that matches `CONTRACT.MARKER_REQUIRED` or `CONFIG.FAMILY_READ_MARKER_REQUIRED` handles something no command raises: remove that branch.
 - **`--json` output read away from the command.** The script renames `marker` and `markerHash` only in a file that also runs the command. Output saved to a file and read elsewhere, or passed between CI steps, is not renamed. Find the readers with this search, and change each one that reads Prisma's output:
 

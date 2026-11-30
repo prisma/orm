@@ -37,7 +37,7 @@ describe('checkDatabasePoliciesHeld', () => {
     const result = await checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES);
 
     expect(result.assertNotOk()).toMatchObject({
-      code: 'MIGRATION.SIGNATURE_CAS_FAILURE',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
       meta: {
         reason: 'databasePolicies',
         checkedDatabasePolicies: DEFAULT_DATABASE_POLICIES,

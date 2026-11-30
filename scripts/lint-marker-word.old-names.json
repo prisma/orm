@@ -97,5 +97,10 @@
     "SignatureReader",
     "SignatureReadResult",
     "SignatureSwapFailure"
+  ],
+  "neverReleasedCodes": [
+    "MIGRATION.SIGNATURE_CAS_FAILURE",
+    "MIGRATION.SIGNATURE_MISMATCH",
+    "MIGRATION.SIGNATURE_NOT_IN_HISTORY"
   ]
 }

@@ -58,7 +58,7 @@ Here's the race scenario:
 3. Runner A applies its migration, then calls `findOneAndUpdate({ storageHash: "v1" }, { $set: { storageHash: "v2" } })` — **succeeds** (hash was still "v1")
 4. Runner B applies its migration, then calls `findOneAndUpdate({ storageHash: "v1" }, { $set: { storageHash: "v3" } })` — **fails** (hash is now "v2", filter doesn't match, returns `null`)
 
-Runner B gets a clean `MIGRATION.SIGNATURE_CAS_FAILURE` error. No data corruption, no undefined state, no retry ambiguity.
+Runner B gets a clean `MIGRATION.CONCURRENT_CHANGE` error. No data corruption, no undefined state, no retry ambiguity.
 
 ### The ledger
 

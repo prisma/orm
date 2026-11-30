@@ -5,11 +5,17 @@
     "CONTRACT.MARKER_MISMATCH": "CONTRACT.SIGNATURE_MISMATCH",
     "CONTRACT.MARKER_READ_FAILED": "CONTRACT.SIGNATURE_READ_FAILED",
     "CONTRACT.MARKER_ROW_CORRUPT": "CONTRACT.SIGNATURE_ROW_CORRUPT",
-    "MIGRATION.MARKER_CAS_FAILURE": "MIGRATION.SIGNATURE_CAS_FAILURE",
+    "MIGRATION.MARKER_CAS_FAILURE": "MIGRATION.CONCURRENT_CHANGE",
     "MIGRATION.MARKER_LOCK_TIMEOUT": "MIGRATION.SIGNATURE_LOCK_TIMEOUT",
-    "MIGRATION.MARKER_MISMATCH": "MIGRATION.SIGNATURE_MISMATCH",
-    "MIGRATION.MARKER_NOT_IN_HISTORY": "MIGRATION.SIGNATURE_NOT_IN_HISTORY",
+    "MIGRATION.MARKER_MISMATCH": "MIGRATION.SIGNATURE_NOT_IN_GRAPH",
+    "MIGRATION.MARKER_NOT_IN_HISTORY": "MIGRATION.SIGNATURE_NOT_IN_GRAPH",
     "MIGRATION.MARKER_ORIGIN_MISMATCH": "MIGRATION.SIGNATURE_ORIGIN_MISMATCH"
+  },
+  "$commentCodesRenamedAgain": "Codes the first pass gave that a later decision renamed again, current code to final code (spec, decisions): one code for the signature outside the migration graph, whichever command finds it, and a code for the concurrent change that names what happened, not the mechanism.",
+  "codesRenamedAgain": {
+    "MIGRATION.SIGNATURE_MISMATCH": "MIGRATION.SIGNATURE_NOT_IN_GRAPH",
+    "MIGRATION.SIGNATURE_NOT_IN_HISTORY": "MIGRATION.SIGNATURE_NOT_IN_GRAPH",
+    "MIGRATION.SIGNATURE_CAS_FAILURE": "MIGRATION.CONCURRENT_CHANGE"
   },
   "removedErrorCodes": ["CONTRACT.MARKER_REQUIRED", "CONFIG.FAMILY_READ_MARKER_REQUIRED"],
   "strings": {
@@ -150,8 +156,8 @@
     "markerMissing": "signatureMissing",
     "markerMissingDiagnosticSchema": "signatureMissingDiagnosticSchema",
     "markerMissingFinding": "signatureMissingFinding",
-    "markerNotInHistoryDiagnosticSchema": "signatureNotInHistoryDiagnosticSchema",
-    "markerNotInHistoryFinding": "signatureNotInHistoryFinding",
+    "markerNotInHistoryDiagnosticSchema": "signatureNotInGraphDiagnosticSchema",
+    "markerNotInHistoryFinding": "signatureNotInGraphFinding",
     "markerOf": "signatureOf",
     "markerOnly": "signatureOnly",
     "markerOnlyVerify": "signatureOnlyVerify",
@@ -301,17 +307,19 @@
     "sameSignatureHashes": "sameContractSignatureHashes",
     "SpaceSignatureConflict": "SpaceSignConflict",
     "errorHashMismatch": "errorSignatureMismatch",
-    "VERIFY_CODE_HASH_MISMATCH": "VERIFY_CODE_SIGNATURE_MISMATCH"
+    "VERIFY_CODE_HASH_MISMATCH": "VERIFY_CODE_SIGNATURE_MISMATCH",
+    "signatureNotInHistoryFinding": "signatureNotInGraphFinding",
+    "signatureNotInHistoryDiagnosticSchema": "signatureNotInGraphDiagnosticSchema"
   },
   "fileRenames": {
     "packages/1-framework/1-core/framework-components/src/control/marker-destination.ts": "packages/1-framework/1-core/framework-components/src/control/signature-destination.ts",
     "packages/1-framework/3-tooling/cli/src/control-api/operations/marker-check-failures.ts": "packages/1-framework/3-tooling/cli/src/control-api/operations/signature-check-failures.ts",
-    "packages/1-framework/3-tooling/cli/src/utils/marker-mismatch.ts": "packages/1-framework/3-tooling/cli/src/utils/signature-mismatch.ts",
+    "packages/1-framework/3-tooling/cli/src/utils/marker-mismatch.ts": "packages/1-framework/3-tooling/cli/src/utils/signature-not-in-graph.ts",
     "packages/1-framework/3-tooling/cli/test/control-api/db-verify-marker-advice.test.ts": "packages/1-framework/3-tooling/cli/test/control-api/db-verify-signature-advice.test.ts",
     "packages/1-framework/3-tooling/cli/test/control-api/marker-check-failures.test.ts": "packages/1-framework/3-tooling/cli/test/control-api/signature-check-failures.test.ts",
     "packages/1-framework/3-tooling/cli/test/orm/db-sign.marker-changed.test.ts": "packages/1-framework/3-tooling/cli/test/orm/db-sign.signature-changed.test.ts",
     "packages/1-framework/3-tooling/cli/test/orm/migrate-marker-outside-graph.test.ts": "packages/1-framework/3-tooling/cli/test/orm/migrate-signature-outside-graph.test.ts",
-    "packages/1-framework/3-tooling/cli/test/utils/marker-mismatch.test.ts": "packages/1-framework/3-tooling/cli/test/utils/signature-mismatch.test.ts",
+    "packages/1-framework/3-tooling/cli/test/utils/marker-mismatch.test.ts": "packages/1-framework/3-tooling/cli/test/utils/signature-not-in-graph.test.ts",
     "packages/1-framework/3-tooling/migration/src/aggregate/marker-types.ts": "packages/1-framework/3-tooling/migration/src/aggregate/signature-types.ts",
     "packages/1-framework/3-tooling/migration/test/aggregate/marker-types.test.ts": "packages/1-framework/3-tooling/migration/test/aggregate/signature-types.test.ts",
     "packages/2-mongo-family/9-family/src/core/marker-policies.ts": "packages/2-mongo-family/9-family/src/core/signature-policies.ts",
@@ -348,7 +356,9 @@
     "test/integration/test/marker-read-errors.e2e.test.ts": "test/integration/test/signature-read-errors.e2e.test.ts",
     "test/integration/test/mongo/family-read-marker-per-space.test.ts": "test/integration/test/mongo/family-read-signature-per-space.test.ts",
     "test/e2e/framework/test/sqlite/runtime.verify-marker.missing-table.test.ts": "test/e2e/framework/test/sqlite/runtime.verify-contract-signature.missing-table.test.ts",
-    "test/integration/test/runtime.verify-marker.missing-table.integration.test.ts": "test/integration/test/runtime.verify-contract-signature.missing-table.integration.test.ts"
+    "test/integration/test/runtime.verify-marker.missing-table.integration.test.ts": "test/integration/test/runtime.verify-contract-signature.missing-table.integration.test.ts",
+    "packages/1-framework/3-tooling/cli/src/utils/signature-mismatch.ts": "packages/1-framework/3-tooling/cli/src/utils/signature-not-in-graph.ts",
+    "packages/1-framework/3-tooling/cli/test/utils/signature-mismatch.test.ts": "packages/1-framework/3-tooling/cli/test/utils/signature-not-in-graph.test.ts"
   },
   "untouchedIdentifiers": {
     "errorMarkerRequired, errorFamilyReadMarkerSqlRequired, MARKER_REQUIRED, FAMILY_READ_MARKER_REQUIRED": "Removed by hand with their codes, not renamed.",

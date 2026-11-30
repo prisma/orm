@@ -10,7 +10,7 @@ changes:
     script: ./scripts/contract-signature-names/contract-signature-names.ts
   - id: contract-signature-error-codes
     summary: |
-      Nine error codes say SIGNATURE where they said MARKER, such as `CONTRACT.MARKER_MISSING`, now `CONTRACT.SIGNATURE_MISSING`. `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED`, which no command raised, are gone. The script renames the nine wherever they are written; remove code that matches the two removed ones.
+      Nine error codes are renamed. Six say SIGNATURE where they said MARKER, such as `CONTRACT.MARKER_MISSING`, now `CONTRACT.SIGNATURE_MISSING`; `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY`, which reported one condition from two commands, are one code, `MIGRATION.SIGNATURE_NOT_IN_GRAPH`; `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE`. `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED`, which no command raised, are gone. The script renames the nine wherever they are written; remove code that matches the two removed ones.
     detection:
       glob: "**/*"
       matches:
@@ -48,7 +48,7 @@ If you do nothing:
 
 - An extension or target that imports a renamed name, such as `ContractMarkerRecord` or `MarkerDestination`, no longer type-checks, and an import of `@prisma/orm-target-mysql/target/marker-lock` fails to resolve.
 - A target that implements `SqlControlAdapter` or `MongoControlAdapter` no longer implements them: the methods are now `readSignature`, `readAllSignatures`, `initSignature`, `updateSignature` and the others below, and the property `markerLocation` is `signatureLocation`.
-- Code that matches an error code such as `CONTRACT.MARKER_MISSING` stops matching, and a runner that returns `MIGRATION.MARKER_ORIGIN_MISMATCH` or `MIGRATION.MARKER_CAS_FAILURE` no longer type-checks against `SqlMigrationRunnerErrorCode` or `MongoMigrationRunnerErrorCode`.
+- Code that matches an error code such as `CONTRACT.MARKER_MISSING` stops matching, and a runner that returns `MIGRATION.MARKER_ORIGIN_MISMATCH` or `MIGRATION.MARKER_CAS_FAILURE` (now `MIGRATION.SIGNATURE_ORIGIN_MISMATCH` and `MIGRATION.CONCURRENT_CHANGE`) no longer type-checks against `SqlMigrationRunnerErrorCode` or `MongoMigrationRunnerErrorCode`.
 - A `log` that filters the client's warnings by their scope, `marker-verification`, stops matching them: the scope is now `contract-signature-verification`.
 - In JavaScript, or a project that does not type-check, `verifyMarker: false` on a client is ignored without an error, and the check the client makes on its first use of the database comes back on.
 - A CI step or script that runs `prisma db verify --marker-only` fails.
@@ -59,7 +59,7 @@ Nothing in the database changes: no table, column, row, lock name or grant is re
 
 ### What changed
 
-The flag, the codes, the values and the `--json` fields change as for an application: `db verify --marker-only` is `--signature-only`; the nine codes `CONTRACT.MARKER_*` and `MIGRATION.MARKER_*` say `SIGNATURE`; `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED` and their factories `errorMarkerRequired` and `errorFamilyReadMarkerSqlRequired` are gone; the `--json` fields `marker` and `markerHash` are `signature` and `signatureHash`; the error values `orphanMarker` and `markerChanged` are `orphanSignature` and `signatureChanged`; the scope of the client's warnings, `marker-verification`, is `contract-signature-verification`.
+The flag, the codes, the values and the `--json` fields change as for an application: `db verify --marker-only` is `--signature-only`; the codes `CONTRACT.MARKER_*` and `MIGRATION.MARKER_LOCK_TIMEOUT` and `MIGRATION.MARKER_ORIGIN_MISMATCH` say `SIGNATURE`, `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` are one code, `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE`; `CONTRACT.MARKER_REQUIRED` and `CONFIG.FAMILY_READ_MARKER_REQUIRED` and their factories `errorMarkerRequired` and `errorFamilyReadMarkerSqlRequired` are gone; the `--json` fields `marker` and `markerHash` are `signature` and `signatureHash`; the error values `orphanMarker` and `markerChanged` are `orphanSignature` and `signatureChanged`; the scope of the client's warnings, `marker-verification`, is `contract-signature-verification`.
 
 The published path `@prisma/orm-target-mysql/target/marker-lock` is `@prisma/orm-target-mysql/target/signature-lock`. A type that stands alone in an import says `ContractSignature`, so it is not read as a function or attribute signature; a member of an interface says `signature`. Each published name below is renamed:
 
@@ -161,6 +161,7 @@ The script reads your code as text, not as TypeScript, so read its diff, and exp
 
 ### Change by hand what the script cannot
 
+- **Two codes that are now one.** Code that handled `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` apart now has two branches for `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and only the first is reached: merge them, telling `db migrate`'s error from `migration status`'s warning by where it came from or by its severity.
 - **The two removed codes and factories.** Remove code that calls `errorMarkerRequired` or `errorFamilyReadMarkerSqlRequired`, or matches their codes.
 - **A name in a file with no Prisma import.** A file that implements a Prisma interface without importing from Prisma, for example through a type imported from another of your files, is left as it was; the type check names each such member. In JavaScript, nothing names it, so search. This search lists the old names left; change each one that is Prisma's:
 

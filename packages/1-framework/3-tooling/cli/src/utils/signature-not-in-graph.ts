@@ -193,7 +193,7 @@ function extensionAdvice(found: ContractSignatureOutsideGraph): Advice {
 }
 
 /**
- * `MIGRATION.SIGNATURE_MISMATCH`: the database's signature names a contract no migration of the space
+ * `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract no migration of the space
  * starts or ends at. It explains the cause from the ledger and gives the ways back onto the graph,
  * none of which resets the database.
  */
@@ -214,7 +214,7 @@ export function errorSignatureOutsideGraph(
   const advice =
     owner.kind === 'extension' ? extensionAdvice(found) : applicationAdvice(found, owner, history);
   return new ActionableCliError(
-    'MIGRATION.SIGNATURE_MISMATCH',
+    'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     'The database is at a contract that is not in the migration graph',
     {
       why,

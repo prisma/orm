@@ -97,7 +97,7 @@ export async function expectProjectWorksAgainstDatabase(project: Project): Promi
 
   const status = await runOnEngine(project, ['migration', 'status', '--json']);
   expect(status.exitCode, `migration status: ${status.stderr}`).toBe(0);
-  expect(engineDiagnosticCodes(status)).not.toContain('MIGRATION.SIGNATURE_NOT_IN_HISTORY');
+  expect(engineDiagnosticCodes(status)).not.toContain('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 }
 
 export async function postgresSignatures(connectionString: string): Promise<Signatures> {

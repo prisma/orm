@@ -38,8 +38,8 @@
   {
     "code": "MIGRATION.MARKER_CAS_FAILURE",
     "lastRelease": "8.0.0-rc.25",
-    "replacedBy": "MIGRATION.SIGNATURE_CAS_FAILURE",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
+    "replacedBy": "MIGRATION.CONCURRENT_CHANGE",
+    "reason": "It is raised when another process changed the contract signature or the database's policies during a run, which `reason` in its payload tells apart. \"Signature\" would be wrong for the policies, and \"CAS failure\" named the mechanism, compare-and-swap, not what happened."
   },
   {
     "code": "MIGRATION.MARKER_LOCK_TIMEOUT",
@@ -50,14 +50,14 @@
   {
     "code": "MIGRATION.MARKER_MISMATCH",
     "lastRelease": "8.0.0-rc.25",
-    "replacedBy": "MIGRATION.SIGNATURE_MISMATCH",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
+    "replacedBy": "MIGRATION.SIGNATURE_NOT_IN_GRAPH",
+    "reason": "The contract marker is now called the contract signature, and `db migrate`'s error for a database whose signature names a contract outside the migration graph shares one code with `migration status`'s warning for the same condition, `MIGRATION.MARKER_NOT_IN_HISTORY`: one condition, one code, as `CONTRACT.SIGNATURE_MISSING` already is for its three commands. \"Graph\", not \"history\": the history is the ledger."
   },
   {
     "code": "MIGRATION.MARKER_NOT_IN_HISTORY",
     "lastRelease": "8.0.0-rc.25",
-    "replacedBy": "MIGRATION.SIGNATURE_NOT_IN_HISTORY",
-    "reason": "The contract marker is now called the contract signature, after the command that writes it, `db sign`, so its code says signature."
+    "replacedBy": "MIGRATION.SIGNATURE_NOT_IN_GRAPH",
+    "reason": "The contract marker is now called the contract signature, and `migration status`'s warning for a database whose signature names a contract outside the migration graph shares one code with `db migrate`'s error for the same condition, `MIGRATION.MARKER_MISMATCH`: one condition, one code. \"Graph\", not \"history\": the history is the ledger."
   },
   {
     "code": "MIGRATION.MARKER_ORIGIN_MISMATCH",

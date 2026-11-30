@@ -113,9 +113,15 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function buildRules() {
   const rules = [];
-  for (const [from, to] of Object.entries(table.errorCodes))
+  for (const [from, to] of [
+    ...Object.entries(table.errorCodes),
+    ...Object.entries(table.codesRenamedAgain ?? {}),
+  ])
     rules.push([
-      new RegExp(`(?<![\\w.])(?<!Renamed from \`)${escapeRegExp(from)}(?![\\w])`, 'g'),
+      new RegExp(
+        `(?<![\\w.])(?<!Renamed from \`(?:[A-Z_.]+\` and \`)?)${escapeRegExp(from)}(?![\\w])`,
+        'g',
+      ),
       to,
     ]);
   const ids = Object.keys(renames);

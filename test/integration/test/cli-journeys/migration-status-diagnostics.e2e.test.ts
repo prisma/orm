@@ -295,14 +295,14 @@ withTempDir(({ createTempDir }) => {
      * of through the migration system.
      *
      * The DB signature matches the live contract after db update, but no
-     * migration ends at that hash. Status warns SIGNATURE_NOT_IN_HISTORY and
+     * migration ends at that hash. Status warns SIGNATURE_NOT_IN_GRAPH and
      * says so in the headline, as `db migrate` refuses in the same state.
      */
     describe('DB updated directly — signature ahead of graph', () => {
       const db = useDevDatabase();
 
       it(
-        'emit → plan → apply → swap → emit → db update → signature-not-in-history warning',
+        'emit → plan → apply → swap → emit → db update → signature-not-in-graph warning',
         async () => {
           const ctx: JourneyContext = setupJourney({
             connectionString: db.connectionString,
@@ -328,7 +328,7 @@ withTempDir(({ createTempDir }) => {
           expect(status.exitCode).toBe(0);
           expect(out).toContain('@contract @db (db)');
           expect(out).toContain('is not in the on-disk migration graph');
-          expect(out).toContain('MIGRATION.SIGNATURE_NOT_IN_HISTORY');
+          expect(out).toContain('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
           expect(out).not.toContain('Up to date');
         },
         timeouts.spinUpPpgDev,
