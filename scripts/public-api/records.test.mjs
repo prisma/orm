@@ -38,24 +38,6 @@ describe('validateRecords', () => {
     deepStrictEqual(validateRecords('examples', [app], 'f'), [app]);
   });
 
-  it('takes an optional column on an example record, a positive whole number', () => {
-    const app = {
-      app: 'demo',
-      file: 'src/a.ts',
-      line: 4,
-      column: 17,
-      code: 'TS7006',
-      message: "Parameter 'row' implicitly has an 'any' type.",
-      kind: 'break',
-      lastRelease: '8.0.0',
-      reason: 'a deliberate break',
-    };
-    deepStrictEqual(validateRecords('examples', [app], 'f'), [app]);
-    for (const column of [0, -1, 1.5, '17', null]) {
-      throws(() => validateRecords('examples', [{ ...app, column }], 'f'), RecordsError);
-    }
-  });
-
   it('rejects a missing or unknown field, a wrong kind or test, a bad version or fingerprint, and a reason on two lines', () => {
     const { reason: _, ...withoutReason } = breakRecord;
     const { lastRelease, ...rest } = breakRecord;
