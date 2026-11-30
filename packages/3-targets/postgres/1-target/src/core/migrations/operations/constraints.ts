@@ -4,7 +4,7 @@ import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-actio
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import { checkExpression } from '@internal/sql-relational-core/contract-free';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   constraintDefinitionAst,
   constraintExistsAst,
@@ -64,14 +64,14 @@ REFERENCES ${qualifyTableName(fk.references.schema, fk.references.table)} (${fk.
   if (fk.onDelete !== undefined) {
     const action = REFERENTIAL_ACTION_SQL[fk.onDelete];
     if (!action) {
-      throw new InternalError(`Unknown referential action for onDelete: ${String(fk.onDelete)}`);
+      throw new InvariantError(`Unknown referential action for onDelete: ${String(fk.onDelete)}`);
     }
     sql += `\nON DELETE ${action}`;
   }
   if (fk.onUpdate !== undefined) {
     const action = REFERENTIAL_ACTION_SQL[fk.onUpdate];
     if (!action) {
-      throw new InternalError(`Unknown referential action for onUpdate: ${String(fk.onUpdate)}`);
+      throw new InvariantError(`Unknown referential action for onUpdate: ${String(fk.onUpdate)}`);
     }
     sql += `\nON UPDATE ${action}`;
   }

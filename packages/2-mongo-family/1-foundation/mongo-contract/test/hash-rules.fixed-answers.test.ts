@@ -19,6 +19,12 @@ describe('Mongo contract hashes', () => {
             executionHash: '6fc07402d36e91e7299f2ea7bcd0e111fc8e892f9f57df44db01dced7db4acf9',
           },
           {
+            name: 'mongo, with indexes, validators, collection options, embedded documents and polymorphic models',
+            contract: savedContract('mongo-many-constructs'),
+            storageHash: 'c3396245c81f314814af8b0ec0657a1ccc5719685ac154b4cecb5e59aa81b424',
+            profileHash: 'e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5',
+          },
+          {
             name: 'mongo, with every default the family leaves out written out and its ordered lists out of order',
             contract: savedContract('mongo-every-default-written'),
             storageHash: 'ce07c935c73b193ab11760a001e27b135d527d0b8f27b040d1a68205d3a12964',

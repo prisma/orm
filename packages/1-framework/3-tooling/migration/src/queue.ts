@@ -7,7 +7,7 @@
  * reclaim memory for already-shifted items, so it is not suitable for
  * long-lived queues with many push/shift cycles.
  */
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 export class Queue<T> {
   private readonly items: T[];
@@ -27,7 +27,7 @@ export class Queue<T> {
    */
   shift(): T {
     if (this.head >= this.items.length) {
-      throw new InternalError('Queue.shift called on empty queue');
+      throw new InvariantError('Queue.shift called on empty queue');
     }
     // biome-ignore lint/style/noNonNullAssertion: bounds-checked on the line above
     return this.items[this.head++]!;

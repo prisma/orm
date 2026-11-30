@@ -122,6 +122,10 @@ jobs:
         run: pnpm api:check
       - name: Check every exported set of values is open or declared
         run: pnpm api:sets
+      - name: Check no published path or name says "internal"
+        run: pnpm api:internal-names
+      - name: Check no GA signature names a type below GA
+        run: pnpm api:signature-levels
       - name: Upload the API lists CI generated
         if: failure() && steps.api-check.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

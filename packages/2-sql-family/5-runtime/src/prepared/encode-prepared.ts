@@ -1,7 +1,7 @@
 import { runtimeError } from '@internal/framework-components/runtime';
 import type { ContractCodecRegistry, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
 import { encodeParamsWithMetadata } from '../codecs/encoding';
-import type { PreparedStatementInternals } from './prepared-statement';
+import type { LoweredPreparedStatement } from './prepared-statement';
 
 /**
  * Resolve a PreparedStatement's slot order to the unencoded values it
@@ -15,7 +15,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function resolvePreparedSlotValues(
-  ps: PreparedStatementInternals,
+  ps: LoweredPreparedStatement,
   userParams: unknown,
 ): unknown[] {
   if (!isRecord(userParams)) {
@@ -38,7 +38,7 @@ export function resolvePreparedSlotValues(
 }
 
 export async function encodePreparedParams(
-  ps: PreparedStatementInternals,
+  ps: LoweredPreparedStatement,
   userParams: unknown,
   ctx: SqlCodecCallContext,
   contractCodecs?: ContractCodecRegistry,

@@ -1,6 +1,6 @@
 import { runtimeError } from '@internal/framework-components/runtime';
 import type { SqlCodecCallContext } from '@internal/sql-relational-core/ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { encodeParam } from '../src/codecs/encoding';
@@ -68,8 +68,8 @@ describe('encodeParam — structured-envelope passthrough', () => {
     ).rejects.toBe(original);
   });
 
-  describe('rethrows an InternalError from a codec unchanged', () => {
-    const original = new InternalError('codec invariant broke');
+  describe('rethrows an InvariantError from a codec unchanged', () => {
+    const original = new InvariantError('codec invariant broke');
 
     it('for one value', async () => {
       await expect(

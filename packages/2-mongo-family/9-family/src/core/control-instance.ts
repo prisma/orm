@@ -32,7 +32,7 @@ import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { assertFieldTypeParams } from './contract-type-params';
 import type {
@@ -179,7 +179,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   >(controlStack.adapter);
   const getControlAdapter = (): MongoControlAdapter<'mongo'> => {
     if (!adapter) {
-      throw new InternalError('Mongo family requires an adapter descriptor in ControlStack');
+      throw new InvariantError('Mongo family requires an adapter descriptor in ControlStack');
     }
     return adapter.create(
       blindCast<

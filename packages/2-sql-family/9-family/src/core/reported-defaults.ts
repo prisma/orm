@@ -8,7 +8,7 @@ import { nonEmptyTypeParams } from '@internal/sql-contract/types';
 import type { SqlDefaultValue } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 
 /**
  * A reported literal default with the target's quoting, casts and escapes taken off: one body, or a list's element bodies with `null` for SQL NULL. A body is what the target's driver hands `fromWire` for a row of the column: text, a number where the driver returns one, or bytes.
@@ -32,7 +32,7 @@ export async function readReportedDefault(
   raw: string,
 ): Promise<ReadReportedDefault> {
   const unreadable = (error: unknown, element: string): ReadReportedDefault => {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     const reason = error instanceof Error ? error.message : String(error);
     return {
       defaultUnreadable: `The column codec ${codec.id} cannot read ${element}the default the database reports, ${raw}: ${reason}`,

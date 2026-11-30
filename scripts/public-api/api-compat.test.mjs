@@ -12,6 +12,7 @@ import {
   removedPackageResults,
   reportMarkdown,
   reportText,
+  runWorker,
   selectPackages,
 } from './api-compat.mjs';
 import { REMOVED_PACKAGES_FILE, RecordsError } from './records.mjs';
@@ -419,6 +420,19 @@ describe('removedPackageResults', () => {
       outcome.removable.map(({ package: name }) => name),
       ['@prisma/orm-old'],
     );
+  });
+});
+
+describe('runWorker', () => {
+  it('hands the worker a job larger than a command-line argument may be', async () => {
+    const records = Array.from({ length: 20000 }, (_, n) => ({ reason: `${n} `.padEnd(100, 'x') }));
+    const result = await runWorker({
+      name: '@prisma/missing',
+      dir: join(here, 'missing'),
+      records,
+    });
+    strictEqual(result.name, '@prisma/missing');
+    match(result.problems[0], /^@prisma\/missing: /);
   });
 });
 

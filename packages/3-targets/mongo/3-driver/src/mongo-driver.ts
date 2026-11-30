@@ -25,7 +25,7 @@ import type {
   UpdateOneWireCommand,
 } from '@internal/mongo-wire';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever } from '@internal/utils/internal-error';
+import { assertNever } from '@internal/utils/invariant-error';
 import { BSON, type Db, type Document, MongoClient } from 'mongodb';
 import { DRIVER_INFO } from './core/driver-info';
 

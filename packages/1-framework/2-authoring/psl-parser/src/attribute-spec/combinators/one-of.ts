@@ -1,5 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, or, type Result } from '@internal/utils/result';
 import type { PslDiagnostic } from '../../diagnostic';
 import { labelIsUnion, UNION_LABEL_SEPARATOR } from '../type-label';
@@ -24,7 +24,7 @@ export function oneOf<Alts extends readonly [AnyArgType, ...AnyArgType[]]>(
   type ParseContext = ContextForRequirement<RequiredContext>;
   for (const alt of alts) {
     if (alt.kind === 'dataTypeValue') {
-      throw new InternalError(
+      throw new InvariantError(
         `oneOf was given an arm typed by data type "${alt.dataType}" (${alt.label}). A value of a data type is a parameter of an attribute, a block or a function call, never an arm of oneOf.`,
       );
     }

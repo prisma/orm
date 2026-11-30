@@ -52,7 +52,7 @@ import mysqlTarget, { type MysqlRuntimeTargetDescriptor } from '@internal/target
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { mysqlClientError } from '../errors';
 import { createMysqlContractValidation } from '../static/contract-from-json';
 import { buildMysqlStaticContext, type MysqlStaticContext } from '../static/mysql-static';
@@ -307,7 +307,7 @@ export function createMysqlClient<
 
     const connectDriver = async (resolvedBinding: MysqlBinding): Promise<void> => {
       if (driverConnected) return;
-      if (!runtimeDriver) throw new InternalError(`${target.displayName} runtime driver missing`);
+      if (!runtimeDriver) throw new InvariantError(`${target.displayName} runtime driver missing`);
       if (connectPromise) return connectPromise;
       connectPromise = runtimeDriver
         .connect(resolvedBinding)

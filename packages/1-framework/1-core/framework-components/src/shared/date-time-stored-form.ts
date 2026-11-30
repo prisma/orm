@@ -3,7 +3,7 @@
  * states the forms and the text it reads.
  */
 
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 
 /** What a date or time type holds, which decides the text it reads and writes. */
@@ -289,7 +289,7 @@ function printed(value: Normalized, shape: DateTimeShape): string {
 function boundPosition(text: string, shape: DateTimeShape): Position {
   const written = readWritten(text);
   if (written === undefined) {
-    throw new InternalError(`The range bound "${text}" is not in its stored form.`);
+    throw new InvariantError(`The range bound "${text}" is not in its stored form.`);
   }
   return position(normalized(written, shape));
 }

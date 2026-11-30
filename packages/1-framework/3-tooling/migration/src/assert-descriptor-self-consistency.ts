@@ -1,5 +1,5 @@
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { NormalizeStorage } from '@internal/contract/hashing';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
 import { errorDescriptorHeadHashMismatch } from './errors';
 import { recomputePublishedStorageHash } from './hash';
 
@@ -27,7 +27,7 @@ export interface DescriptorSelfConsistencyInputs {
  * version error for one this release cannot read. Recomputes via
  * {@link computeStorageHash} — the same canonical-JSON pipeline the
  * descriptor's own emit pipeline produced the hash with — over
- * `(target, targetFamily, storage)`. Mismatch indicates the
+ * `storage` alone, in the family's normal form. Mismatch indicates the
  * extension author bumped `contractJson` without rerunning emit, leaving
  * the descriptor's `headRef.hash` stale; the consumer-side helpers
  * (drift detection, on-disk artefact emission, runner marker writes) all

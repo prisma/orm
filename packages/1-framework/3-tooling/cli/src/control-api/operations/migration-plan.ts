@@ -31,7 +31,7 @@ import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
@@ -58,7 +58,12 @@ import { assertFrameworkComponentsCompatible } from '../../utils/framework-compo
 import { migrationPlanKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
-import { type CliInvocation, selfEmitCommand } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  cliInvocation,
+  selfEmitCommand,
+} from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
@@ -159,11 +164,11 @@ function placeholderSummary(
 }
 
 /** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-function invocationOf(options: {
-  readonly cwd: string;
-  readonly configPath?: string;
-}): CliInvocation {
-  return { cwd: options.cwd, configPath: options.configPath, dbGiven: false };
+function invocationOf(options: MigrationPlanOptions): CliInvocation {
+  return cliInvocation(
+    { cwd: options.cwd, configPath: options.configPath, config: options.config },
+    undefined,
+  );
 }
 
 /** The origin of a plan from an empty database: no models, so no statement resolves. */
@@ -278,7 +283,7 @@ async function runPlannerLeg(
     accessChanges: plannerResult.accessChanges.map(({ operationIndex, subject, widens }) => {
       const label = listed[operationIndex]?.label;
       if (label === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Unreachable: the planner lists an access change at operation ${operationIndex}, which it did not plan`,
         );
       }
@@ -408,6 +413,7 @@ async function answerPlannedDataLoss(input: {
     destination: input.destination,
     answer: input.answer,
     keepDataEditAdvice: migrationPlanKeepDataEditAdvice(input.invocation),
+    invocation: input.invocation,
     replan: async (statements) => {
       const replanned = await input.planDelta(statements);
       return replanned.ok ? ok(legs(replanned.value)) : replanned;
@@ -574,7 +580,7 @@ async function executeMigrationPlanCommandInner(
       return notOk(
         errorFileNotFound(contractPathAbsolute, {
           why: `Contract file not found at ${contractPathAbsolute}`,
-          fix: `Run \`{bin} contract emit\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
+          fix: `Run \`${cliCommand(invocationOf(options), 'contract emit')}\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
         }),
       );
     }
@@ -701,6 +707,7 @@ async function executeMigrationPlanCommandInner(
   if (options.to !== undefined) {
     const toResolution = await resolveToForPlan(options.to, {
       space: resolutionSpace,
+      invocation: invocationOf(options),
     });
     if (!toResolution.ok) {
       return notOk(toResolution.failure);

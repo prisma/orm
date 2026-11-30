@@ -37,7 +37,7 @@ import type {
   AuthoredColumnDefault,
   AuthoredColumnDefaultLiteralValue,
 } from '@internal/sql-contract-ts/contract-builder';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { prisma7Diagnostic } from './diagnostics';
 import type { Prisma7LiteralDefaultForm } from './target-binding';
 
@@ -463,7 +463,7 @@ function nowOnAColumnThatIsNotADateOrTime(input: LowerPrisma7DefaultInput): stri
   }
   const nativeType = input.nativeTypeName;
   if (nativeType === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `The Prisma 7 target binding has no "now" generator for codec "${input.codecId}", which the DateTime scalar maps to.`,
     );
   }

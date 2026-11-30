@@ -1,6 +1,6 @@
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   docsUrlFor,
   isStructuredError,
@@ -187,7 +187,7 @@ function convertStoredDocument<TVersions extends FormatVersionList>(
   for (const version of format.versions.slice(format.versions.indexOf(written) + 1)) {
     const convert = conversions[version];
     if (convert === undefined) {
-      throw new InternalError(`No conversion to ${format.kind} format version ${version}`);
+      throw new InvariantError(`No conversion to ${format.kind} format version ${version}`);
     }
     current = convert(current);
   }
@@ -249,7 +249,7 @@ function problemOf(document: unknown, knownVersions: readonly number[]): FormatV
   if ('formatVersion' in document) {
     if (!isPositiveInteger(formatVersion)) return { reason: 'invalid', formatVersion };
     if ('schemaVersion' in document) return { reason: 'bothFields' };
-    throw new InternalError(
+    throw new InvariantError(
       `Format version ${formatVersion} is neither one this release reads nor newer than them`,
     );
   }

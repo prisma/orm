@@ -1,53 +1,77 @@
-import {
-  DATABASE_POLICIES_META_KEY,
-  type DatabasePolicies,
-  storedDatabasePolicies,
-} from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import {
   type AnyQueryAst,
-  ColumnRef,
+  JoinAst,
+  LiteralExpr,
   type LoweredStatement,
-  ParamRef,
+  ProjectionItem,
   RawExpr,
+  type SelectAst,
 } from '@internal/sql-relational-core/ast';
+import { PG_TIMESTAMPTZ_STRING_CODEC_ID } from '@internal/target-postgres/codec-ids';
 import {
-  PG_JSONB_CODEC_ID,
-  PG_TIMESTAMPTZ_STRING_CODEC_ID,
-} from '@internal/target-postgres/codec-ids';
-import {
-  int4,
   int8,
   jsonb,
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_SCHEMA,
+  type PrismaTableName,
   pgTable,
+  type RELEASE_CANDIDATE_MARKER_TABLE,
   text,
   textArray,
   timestamptz,
 } from '@internal/target-postgres/contract-free';
 import { encodeControlQueryParams } from './control-codecs';
 
-export const marker = pgTable(
-  { name: 'marker', schema: 'prisma_contract' },
+/** One row per contract space: the hashes of the contract it was signed with, its invariants, and when it was signed. */
+export const signatures = pgTable(
+  { name: PRISMA_TABLE_NAMES.signatures, schema: PRISMA_TABLES_SCHEMA },
   {
     space: text(),
     core_hash: text(),
     profile_hash: text(),
-    contract_json: jsonb({ nullable: true }),
-    canonical_version: int4({ nullable: true }),
-    updated_at: timestamptz(),
-    app_tag: text({ nullable: true }),
-    meta: jsonb({ nullable: true }),
     invariants: textArray(),
+    signed_at: timestamptz(),
   },
 );
 
+/** The database's one row of settings: the policies, as the framework stores them. */
+export const config = pgTable(
+  { name: PRISMA_TABLE_NAMES.config, schema: PRISMA_TABLES_SCHEMA },
+  { policies: jsonb() },
+);
+
 /**
- * Writeable subset of the `prisma_contract.ledger` table. Omits the
+ * The columns every release of Prisma 8 reads the Prisma space's own row through. A later release may add columns to `prisma.signatures` and change the rest of Prisma's own tables, but never these, so each release recognises the row whatever release brought the database further.
+ */
+export const PRISMA_SPACE_SIGNATURE_COLUMNS = [
+  signatures.space,
+  signatures.core_hash,
+  signatures.profile_hash,
+  signatures.invariants,
+] as const;
+
+/** The alias under which {@link withPolicies} says whether `prisma.config` has a row, which tells a missing row apart from policies stored as JSON `null`. */
+export const CONFIG_ROW_ALIAS = 'config_row';
+
+/** `query`, a read of `prisma.signatures`, with the policies of `prisma.config` beside each row, in the same statement, so a signature and the policies are read from the same state. */
+export function withPolicies(query: SelectAst): SelectAst {
+  return query
+    .withProjection([
+      ...query.projection,
+      config.policies.toProjectionItem(),
+      ProjectionItem.of(CONFIG_ROW_ALIAS, config.policies.isNotNull().ast),
+    ])
+    .withJoins([JoinAst.left(config.source, LiteralExpr.of(true))]);
+}
+
+/**
+ * Writeable subset of the `prisma.ledger` table. Omits the
  * DB-generated `id` (bigserial) and `created_at` (default `now()`) so the
  * insert path doesn't have to pass them.
  */
 export const ledger = pgTable(
-  { name: 'ledger', schema: 'prisma_contract' },
+  { name: PRISMA_TABLE_NAMES.ledger, schema: PRISMA_TABLES_SCHEMA },
   {
     space: text(),
     migration_name: text(),
@@ -66,7 +90,7 @@ export const ledger = pgTable(
  * a rollback cycle is stored exactly once (upsert DO NOTHING).
  */
 export const ledgerContract = pgTable(
-  { name: 'contract', schema: 'prisma_contract' },
+  { name: PRISMA_TABLE_NAMES.contract, schema: PRISMA_TABLES_SCHEMA },
   {
     core_hash: text(),
     contract_json: jsonb(),
@@ -74,18 +98,20 @@ export const ledgerContract = pgTable(
 );
 
 /**
- * Read-side handle covering every column of `prisma_contract.ledger`,
+ * Read-side handle covering every column of `prisma.ledger`,
  * including the DB-generated `id` (for ORDER BY) and `created_at`.
  */
 export const ledgerReadShape = pgTable(
-  { name: 'ledger', schema: 'prisma_contract' },
+  { name: PRISMA_TABLE_NAMES.ledger, schema: PRISMA_TABLES_SCHEMA },
   {
     id: int8(),
     space: text(),
     migration_name: text(),
     migration_hash: text(),
     origin_core_hash: text({ nullable: true }),
+    origin_profile_hash: text({ nullable: true }),
     destination_core_hash: text(),
+    destination_profile_hash: text({ nullable: true }),
     operations: jsonb(),
     created_at: timestamptz(),
   },
@@ -100,23 +126,6 @@ export const NOW = new RawExpr({
   parts: ['now()'],
   returns: { codecId: PG_TIMESTAMPTZ_STRING_CODEC_ID, nullable: false },
 });
-
-/**
- * The marker's `meta` with `policies` set to `policies`, merged in the statement so the other
- * keys are kept as the row holds them when it is written.
- */
-export function metaRecordingPolicies(policies: DatabasePolicies): RawExpr {
-  return new RawExpr({
-    parts: [
-      'jsonb_set(coalesce(',
-      ColumnRef.of('marker', 'meta'),
-      `, '{}'::jsonb), '{${DATABASE_POLICIES_META_KEY}}', `,
-      ParamRef.of(storedDatabasePolicies(policies), { codec: { codecId: PG_JSONB_CODEC_ID } }),
-      ')',
-    ],
-    returns: { codecId: PG_JSONB_CODEC_ID, nullable: false },
-  });
-}
 
 type Lower = (query: AnyQueryAst) => LoweredStatement;
 
@@ -148,3 +157,39 @@ export async function execute(
 export type PostgresMarkerDriver = MarkerDriver;
 export type PostgresMarkerLower = Lower;
 export type PostgresMarkerWriteDriver = SqlControlDriverInstance<'postgres'>;
+
+/** Whether one of Prisma's own tables exists in `schema`. Reads `information_schema.tables`, so a database without the schema answers no instead of raising "relation does not exist". */
+export async function prismaTableExists(
+  lower: Lower,
+  driver: MarkerDriver,
+  table: PrismaTableName | typeof RELEASE_CANDIDATE_MARKER_TABLE,
+  schema: string = PRISMA_TABLES_SCHEMA,
+): Promise<boolean> {
+  const probe = infoSchemaTables
+    .select(infoSchemaTables.table_schema)
+    .where(infoSchemaTables.table_schema.eq(schema).and(infoSchemaTables.table_name.eq(table)))
+    .build();
+  return (await execute(lower, driver, probe)).length > 0;
+}
+
+/** The columns of a table, from the catalogues, which list them whatever privileges the role holds on the table; `information_schema.columns` lists only columns the role may use. */
+const CATALOG_COLUMNS_SQL = `SELECT a.attname AS "column_name"
+FROM pg_catalog.pg_attribute a
+JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped`;
+
+/** Whether one of Prisma's own tables in `schema` has every column in `columns`, by name, whatever privileges the role holds on it. A role that may not read the table then gets PostgreSQL's permission error from the read that follows, never a table that seems to lack the column. */
+export async function prismaTableHasColumns(
+  driver: MarkerDriver,
+  table: PrismaTableName,
+  columns: readonly string[],
+  schema: string = PRISMA_TABLES_SCHEMA,
+): Promise<boolean> {
+  const { rows } = await driver.query<{ readonly column_name: string }>(CATALOG_COLUMNS_SQL, [
+    schema,
+    table,
+  ]);
+  const present = new Set(rows.map((row) => row.column_name));
+  return columns.every((column) => present.has(column));
+}

@@ -17,7 +17,7 @@ import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-r
 import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rejectionShape } from './error-shape';
@@ -108,7 +108,7 @@ describe('integration/sqlite include canonical JSON', () => {
     const adapter = instance.adapter;
     const driver = instance.driver;
     if (adapter === undefined || driver === undefined) {
-      throw new InternalError('SQLite execution stack is missing its adapter or driver');
+      throw new InvariantError('SQLite execution stack is missing its adapter or driver');
     }
     await driver.connect({ kind: 'path', path });
     runtime = new SqliteRuntimeImpl({ context, adapter, driver, closeRefusal: undefined });

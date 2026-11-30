@@ -21,6 +21,7 @@
 (not exported) const MONGO_BUILTIN_KINDS: readonly ["collection"]
 (not exported) const ModelOriginBrand: unique symbol
 (not exported) const __mongoQueryPlanRow: unique symbol
+(not exported) const mongoFamilyPackValue: { readonly kind: "family"; readonly id: "mongo"; readonly familyId: "mongo"; readonly version: "0.0.1"; readonly authoring: { readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: AuthoringAttributeSpecContributions; }; }
 (not exported) const mongoParamRefHandleBrand: unique symbol
 (not exported) function baseModelSpec(): AttributeSpec<{ base: ResolvedEntityReference<ModelSymbol>; value: ParsedWrittenScalar; }, ModelAttributeCtx>
 (not exported) function belongsTo<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>, const Nullable extends boolean>(target: Target, options: BelongsToOptions<Target, From, To, Nullable>): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, Nullable>
@@ -227,6 +228,7 @@
 (not exported) type MongoContractBaseFromDefinition<Definition> = Simplify_2<{ readonly target: DefinitionTargetId<Definition>; readonly targetFamily: DefinitionFamilyId<Definition>; readonly roots: DefinitionRoots<Definition>; readonly domain: { readonly namespaces: { readonly [K in typeof UNBOUND_NAMESPACE_ID]: MongoDomainNamespaceFromDefinition<Definition>; }; }; readonly storage: DefinitionStorage<Definition>; readonly requiredCapabilities: Record<string, never>; readonly extensions: DefinitionExtensions<Definition>; readonly profileHash: ProfileHashBase<string>; readonly meta: Record<string, never>; readonly defaultControlPolicy?: ControlPolicy; readonly execution?: ExecutionSectionFromDefinition<Definition>; }>
 (not exported) type MongoDomainNamespaceFromDefinition<Definition> = Simplify_2<{ readonly models: ContractModelsFromRecord<DefinitionModels<Definition>>; } & MaybeEnumsSection<DefinitionEnums<Definition>, CodecTypesFromDefinition<Definition>>>
 (not exported) type MongoEntries<TContract extends MongoContract> = DefaultNamespaceEntries<TContract['storage']>
+(not exported) type MongoFamilyPackValue = typeof mongoFamilyPackValue
 (not exported) type MongoNamespaceEntries_2 = Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollection>>; }
 (not exported) type MongoStatisticsCommand = DeleteManyCommand | DeleteOneCommand | RawDeleteManyCommand | RawDeleteOneCommand | RawUpdateManyCommand | RawUpdateOneCommand | UpdateManyCommand | UpdateOneCommand
 (not exported) type MongoTypeInstance = { readonly kind: 'scalar'; readonly codecId: string; readonly typeParams?: Record<string, unknown>; readonly generatorCalls?: FieldGeneratorCalls; }
@@ -1053,7 +1055,7 @@
 ./contract: type MongoTimeSeriesGranularity = 'hours' | 'minutes' | 'seconds'
 ./contract: type MongoToOneRelationFields = { readonly ownsForeignKey: boolean; readonly fields: readonly { readonly name: string; readonly nullable: boolean; }[]; }
 ./contract: type MongoTypeMaps<TCodecTypes extends Record<string, { output: unknown; }>, TFieldOutputTypes extends Record<string, Record<string, unknown>>, TFieldInputTypes extends Record<string, Record<string, unknown>>> = { readonly codecTypes: TCodecTypes; readonly fieldOutputTypes: TFieldOutputTypes; readonly fieldInputTypes: TFieldInputTypes; }
-./contract: type MongoTypeMapsPhantomKey = '__@internal/mongo-core/typeMaps@__'
+./contract: type MongoTypeMapsPhantomKey = '__prismaMongoTypeMaps__'
 ./contract: type MongoUnboundFieldInputTypes<T> = ExtractMongoFieldInputTypes<T> extends Record<typeof UNBOUND_NAMESPACE_ID, infer Inner> ? Inner : never
 ./contract: type MongoUnboundFieldOutputTypes<T> = ExtractMongoFieldOutputTypes<T> extends Record<typeof UNBOUND_NAMESPACE_ID, infer Inner> ? Inner : never
 ./contract: type MongoValidatorValidationAction = 'error' | 'warn'
@@ -1139,7 +1141,8 @@
 ./family/migration: class Migration, readonly required property targetId: "mongo"
 ./family/pack: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family/pack: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
-./family/pack: export default = const mongoFamilyPack: { readonly kind: "family"; readonly id: "mongo"; readonly familyId: "mongo"; readonly version: "0.0.1"; readonly authoring: { readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: AuthoringAttributeSpecContributions; }; }
+./family/pack: export default = const mongoFamilyPack: MongoFamilyPack
+./family/pack: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family/runtime: const defaultMongoDomainNamespaceId: "__unbound__"
 ./family/runtime: const defaultMongoStorageNamespaceId: "__unbound__"
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
@@ -1232,6 +1235,7 @@
 ./family: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family: interface MongoControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>
 ./family: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
+./family: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family: interface MongoRunnerDependencies
 ./family: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
@@ -3171,7 +3175,7 @@
 ./runtime: function createMongoExecutionContext<TContract extends MongoContract = MongoContract, TTargetId extends string = 'mongo'>(options: { readonly contract: TContract; readonly stack: MongoExecutionStack<TTargetId>; }): MongoExecutionContext<TContract>
 ./runtime: function createMongoExecutionStack<TTargetId extends string = 'mongo'>(options: MongoExecutionStackOptions<TTargetId> & { readonly driver: MongoExecutionStackWithDriver<TTargetId>['driver']; }): MongoExecutionStackWithDriver<TTargetId>
 ./runtime: function createMongoExecutionStack<TTargetId extends string = 'mongo'>(options: MongoExecutionStackOptions<TTargetId>): MongoExecutionStack<TTargetId>
-./runtime: function createMongoParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(draft: MongoLoweredDraft): MongoParamRefMutatorInternal<TCodecMap>
+./runtime: function createMongoParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>>(draft: MongoLoweredDraft): MongoRuntimeParamRefMutator<TCodecMap>
 ./runtime: function createMongoRuntime(options: MongoRuntimeOptions): MongoRuntime
 ./runtime: function enumMemberCodecFor(codecs: MongoCodecLookup): EnumMemberCodecFor
 ./runtime: function flattenMongoParamRefs(draft: MongoLoweredDraft): Generator<MongoParamRef>
@@ -3209,8 +3213,6 @@
 ./runtime: interface MongoParamRefMutator, required method replaceValue<TCodecId extends keyof TCodecMap & string>(ref: MongoParamRefHandle<TCodecId>, newValue: TCodecMap[TCodecId]): void
 ./runtime: interface MongoParamRefMutator, required method replaceValues(updates: Iterable<{ readonly ref: MongoParamRefHandle<(keyof TCodecMap & string) | undefined>; readonly newValue: unknown; }>): void
 ./runtime: interface MongoParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends ParamRefMutator
-./runtime: interface MongoParamRefMutatorInternal, required method currentDraft(): MongoLoweredDraft
-./runtime: interface MongoParamRefMutatorInternal<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends MongoParamRefMutator<TCodecMap>
 ./runtime: interface MongoPreparedExecution, required method execute(target: MongoQueryExecutor, params: Params, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
 ./runtime: interface MongoPreparedExecution<Params, Row> extends MongoPreparedStatement<Params, Row>
 ./runtime: interface MongoPreparedStatement, readonly optional property _params?: Params
@@ -3235,6 +3237,8 @@
 ./runtime: interface MongoRuntimeOptions, readonly required property adapter: MongoAdapter
 ./runtime: interface MongoRuntimeOptions, readonly required property context: MongoExecutionContext
 ./runtime: interface MongoRuntimeOptions, readonly required property driver: MongoDriver<unknown>
+./runtime: interface MongoRuntimeParamRefMutator, required method currentDraft(): MongoLoweredDraft
+./runtime: interface MongoRuntimeParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends MongoParamRefMutator<TCodecMap>
 ./runtime: interface MongoRuntimeTargetDescriptor<TTargetId extends string = 'mongo', TTargetInstance extends RuntimeTargetInstance<'mongo', TTargetId> = RuntimeTargetInstance<'mongo', TTargetId>> extends RuntimeTargetDescriptor<'mongo', TTargetId, TTargetInstance>, MongoStaticContributions
 ./runtime: interface MongoStaticContributions extends Pick<MutationDefaultGeneratorContributor, 'mutationDefaultGenerators'>
 ./runtime: type MongoDeclaration<CT = MongoCodecTypesBase> = Readonly<Record<string, MongoParamSpec<CT>>>

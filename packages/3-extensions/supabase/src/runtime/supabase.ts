@@ -67,14 +67,14 @@ import {
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { createRemoteJWKSet, decodeProtectedHeader, type JWTVerifyResult, jwtVerify } from 'jose';
 import type { Pool } from 'pg';
 import extensionContractJson from '../contract/contract.json' with { type: 'json' };
 import { isSupabaseRole, SUPABASE_JWT_ROLE_CLAIM, SupabaseRole } from '../contract/roles';
 import { supabaseRuntimeDescriptor } from './descriptor';
-import type { SupabaseExtensionContract } from './ext-contract-type';
+import type { SupabaseSchemasContract } from './ext-contract-type';
 import { supabaseError } from './supabase-errors';
 import type { SupabaseRoleBinding } from './supabase-runtime';
 import { roleScope, SupabaseRuntimeImpl } from './supabase-runtime';
@@ -111,19 +111,20 @@ export type SupabaseTransactionContext<
 > = PostgresTransactionContext<TContract, TCollections>;
 
 /**
- * Query surface for the Supabase-internal contract (`auth`, `storage`). Exposed
- * as a separate secondary root — never merged into the app contract — and only
- * reachable through `service_role`, the one role with grants on those schemas
- * over a direct Postgres connection.
+ * The client for Supabase's own schemas (`auth`, `storage`), typed by their
+ * contract, `SupabaseSchemasContract`. Exposed as a separate secondary root,
+ * never merged into the app contract, and only reachable through
+ * `service_role`, the one role with grants on those schemas over a direct
+ * Postgres connection.
  *
  * Deliberately omits `transaction` (which {@link RoleBoundDb} has): the primary
  * app root and this secondary root are served by separate runtimes that do not
  * share one pinned connection, so a transaction spanning both is out of scope for v1.
  */
-export interface SupabaseInternalDb extends ToSqlMember, FragmentMember<SupabaseExtensionContract> {
-  readonly sql: Db<SupabaseExtensionContract>;
-  readonly orm: OrmClient<SupabaseExtensionContract>;
-  readonly nativeEnums: NamespacedNativeEnums<SupabaseExtensionContract>;
+export interface SupabaseSchemasDb extends ToSqlMember, FragmentMember<SupabaseSchemasContract> {
+  readonly sql: Db<SupabaseSchemasContract>;
+  readonly orm: OrmClient<SupabaseSchemasContract>;
+  readonly nativeEnums: NamespacedNativeEnums<SupabaseSchemasContract>;
   query<Row>(
     plan: (SqlExecutionPlan<Row> | SqlQueryPlan<Row>) & { readonly _row?: Row },
     options?: RuntimeExecuteOptions,
@@ -137,13 +138,13 @@ export interface SupabaseInternalDb extends ToSqlMember, FragmentMember<Supabase
 /**
  * The `service_role` db: the app-contract role-bound surface (its `.sql` / `.orm`
  * are app-only, exactly like `asUser` / `asAnon`), plus a `.supabase` secondary
- * root for the Supabase-internal namespaces.
+ * root for Supabase's own schemas.
  */
 export type ServiceRoleDb<
   TContract extends Contract<SqlStorage>,
   TCollections extends CollectionClasses = NoCollectionClasses,
 > = RoleBoundDb<TContract, TCollections> & {
-  readonly supabase: SupabaseInternalDb;
+  readonly supabase: SupabaseSchemasDb;
 };
 
 export interface SupabaseDb<
@@ -199,7 +200,7 @@ const contractSerializer = new PostgresContractSerializer();
 
 interface SupabaseRuntimes<TContract extends Contract<SqlStorage>> {
   readonly runtime: SupabaseRuntimeImpl<TContract>;
-  readonly extRuntime: SupabaseRuntimeImpl<SupabaseExtensionContract>;
+  readonly extRuntime: SupabaseRuntimeImpl<SupabaseSchemasContract>;
   readonly driver: { close(): Promise<void> };
 }
 
@@ -312,7 +313,7 @@ function resolveSupabaseBinding(options: SupabaseBindingOptions): SupabaseBindin
   }
   const binding = ea_resolveOptionalPostgresBinding(options, supabaseBindingRules);
   if (binding?.kind === 'pgClient') {
-    throw new InternalError('a pg.Client is refused before the database input is resolved');
+    throw new InvariantError('a pg.Client is refused before the database input is resolved');
   }
   return binding;
 }
@@ -333,9 +334,9 @@ function withSupabaseDescriptor(
  * registry. Exposed only via `service_role`'s `.supabase`
  * secondary root — never merged into the app contract.
  */
-function buildExtensionContract(): SupabaseExtensionContract {
+function buildSchemasContract(): SupabaseSchemasContract {
   return blindCast<
-    SupabaseExtensionContract,
+    SupabaseSchemasContract,
     'deserializeContract hydrates JSON namespaces into PostgresSchema instances with qualifyTable'
   >(contractSerializer.deserializeContract(extensionContractJson));
 }
@@ -389,14 +390,14 @@ export default async function supabase<
     fragment,
   } = ea_buildPostgresStaticContext(contract, context, stack);
 
-  // The Supabase-internal contract (auth/storage) as a separate secondary root.
+  // The contract for Supabase's own schemas (auth/storage) as a separate secondary root.
   // It is contract-bound: a plan built against it carries the extension's
   // storageHash, so it must run on a runtime bound to the extension contract —
   // the app runtime would reject it (PLAN.HASH_MISMATCH). Its runtime shares
   // the app runtime's driver (one pool, no second connection) and disables marker
   // verification: the extension contract is external and owns no app-space
   // marker, so its hashes must not be checked against the DB marker.
-  const extContract = buildExtensionContract();
+  const extContract = buildSchemasContract();
   const extContext = createExecutionContext({ contract: extContract, stack });
   const extStatic = ea_buildPostgresStaticContext(extContract, extContext, stack);
 
@@ -543,7 +544,7 @@ export default async function supabase<
 
   const serviceRole = roleScope(extRuntime, serviceRoleBinding);
 
-  const supabaseInternal: SupabaseInternalDb = {
+  const supabaseSchemas: SupabaseSchemasDb = {
     sql: extStatic.sql,
     toSql: extStatic.toSql,
     orm: orm({ runtime: serviceRole, context: extContext }),
@@ -591,7 +592,7 @@ export default async function supabase<
     },
 
     asServiceRole(): ServiceRoleDb<TContract, TCollections> {
-      return { ...buildRoleBoundDb(serviceRoleBinding), supabase: supabaseInternal };
+      return { ...buildRoleBoundDb(serviceRoleBinding), supabase: supabaseSchemas };
     },
 
     close: closeDb,

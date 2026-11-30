@@ -28,4 +28,15 @@ describe('the shell build rewrites internal module names in declarations', () =>
       ),
     ).toThrow(ShellConfigError);
   });
+
+  it('throws for a reference to a module its shell bundles but does not publish', () => {
+    expect(() =>
+      rewriteInternalModuleNames(
+        'type Planner = import("@internal/target-postgres/planner").Planner;',
+        '@prisma/orm-target-postgres',
+      ),
+    ).toThrow(
+      '@prisma/orm-target-postgres refers to @internal/target-postgres/planner, which @prisma/orm-target-postgres bundles but does not publish',
+    );
+  });
 });

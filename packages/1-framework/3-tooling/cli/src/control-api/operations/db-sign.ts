@@ -22,7 +22,7 @@ import {
 } from '@internal/migration-tools/aggregate';
 import type { SnapshotContentVerifier } from '@internal/migration-tools/contract-snapshot-store';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
@@ -206,7 +206,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
   const schemaOf = (space: AggregateContractSpace): VerifyDatabaseSchemaResult => {
     const schema = verified.value.schemaCheck.perSpace.get(space.spaceId);
     if (schema === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `the aggregate verifier returned no schema result for contract space "${space.spaceId}"`,
       );
     }

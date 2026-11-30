@@ -50,12 +50,6 @@
 ./runtime: interface SupabaseDb, required method asUser(jwt: string): Promise<RoleBoundDb<TContract, TCollections>>
 ./runtime: interface SupabaseDb, required method close(): Promise<void>
 ./runtime: interface SupabaseDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses>
-./runtime: interface SupabaseInternalDb extends ToSqlMember, FragmentMember<SupabaseExtensionContract>
-./runtime: interface SupabaseInternalDb, readonly required property nativeEnums: NamespacedNativeEnums<SupabaseExtensionContract>
-./runtime: interface SupabaseInternalDb, readonly required property orm: OrmClient<SupabaseExtensionContract>
-./runtime: interface SupabaseInternalDb, readonly required property sql: Db<SupabaseExtensionContract>
-./runtime: interface SupabaseInternalDb, required method execute(plan: SqlExecutionPlan | SqlQueryPlan, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
-./runtime: interface SupabaseInternalDb, required method query<Row>(plan: (SqlExecutionPlan<Row> | SqlQueryPlan<Row>) & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface SupabaseRoleBinding
 ./runtime: interface SupabaseRoleBinding, readonly optional property claims?: Record<string, unknown>
 ./runtime: interface SupabaseRoleBinding, readonly required property role: SupabaseRole
@@ -63,8 +57,14 @@
 ./runtime: interface SupabaseRoleScope, required method connection(): Promise<RoleSession>
 ./runtime: interface SupabaseRuntime extends PostgresRuntime
 ./runtime: interface SupabaseRuntime, required method forRole(binding: SupabaseRoleBinding): SupabaseRoleScope
-./runtime: type ServiceRoleDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = RoleBoundDb<TContract, TCollections> & { readonly supabase: SupabaseInternalDb; }
-./runtime: type SupabaseExtensionContract = Contract_2
+./runtime: interface SupabaseSchemasDb extends ToSqlMember, FragmentMember<SupabaseSchemasContract>
+./runtime: interface SupabaseSchemasDb, readonly required property nativeEnums: NamespacedNativeEnums<SupabaseSchemasContract>
+./runtime: interface SupabaseSchemasDb, readonly required property orm: OrmClient<SupabaseSchemasContract>
+./runtime: interface SupabaseSchemasDb, readonly required property sql: Db<SupabaseSchemasContract>
+./runtime: interface SupabaseSchemasDb, required method execute(plan: SqlExecutionPlan | SqlQueryPlan, options?: RuntimeExecuteOptions): Promise<SqlStatementStats>
+./runtime: interface SupabaseSchemasDb, required method query<Row>(plan: (SqlExecutionPlan<Row> | SqlQueryPlan<Row>) & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./runtime: type ServiceRoleDb<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = RoleBoundDb<TContract, TCollections> & { readonly supabase: SupabaseSchemasDb; }
 ./runtime: type SupabaseOptions<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = SupabaseBindingOptions & PostgresOptionsBase & (JwksUrlOption | JwtSecretOption) & { readonly contract: TContract; readonly collections?: TCollections; }
+./runtime: type SupabaseSchemasContract = Contract_2
 ./runtime: type SupabaseTargetId = 'postgres'
 ./runtime: type SupabaseTransactionContext<TContract extends Contract<SqlStorage>, TCollections extends CollectionClasses = NoCollectionClasses> = PostgresTransactionContext<TContract, TCollections>

@@ -5,7 +5,7 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import type { SelectedVariant } from '@internal/mongo-contract';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { ONE_AT_A_TIME } from './mongo-plan-text';
 import { type FieldRename, renameRefused } from './mongo-storage-renames';
 import { type UnansweredChange, unansweredChangesAdvice } from './mongo-unanswered-changes';
@@ -170,7 +170,7 @@ function key(collection: string, field: string, path: string | undefined = undef
 function parsedPath(field: string, path: string) {
   const parsed = storedKeyPath(field, path);
   if (!parsed.ok) {
-    throw new InternalError(
+    throw new InvariantError(
       `The planner wrote path "${path}" for field ${field}, which does not parse`,
     );
   }
@@ -275,7 +275,7 @@ function accessOf(rewrite: OrderedRewrite): Access {
     }
     default: {
       const unmodelled: never = rewrite;
-      throw new InternalError(`No reads and writes are known for ${String(unmodelled)}`);
+      throw new InvariantError(`No reads and writes are known for ${String(unmodelled)}`);
     }
   }
 }

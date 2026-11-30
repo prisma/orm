@@ -23,6 +23,7 @@ import type {
 import {
   CONTRACT_SNAPSHOTS_DIRNAME,
   hasOperationPreview,
+  isPrismaSpace,
   isStorageHashHex,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
@@ -44,7 +45,7 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
@@ -63,7 +64,7 @@ import {
   declaredSettingsText,
 } from '../../utils/policy-errors';
 import type { DataProtectionKey } from '../../utils/policy-settings';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import {
   type AnswerPlanQuestions,
   askPlanQuestions,
@@ -269,6 +270,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     appSpace,
     markerRows.get(aggregate.app.spaceId),
     dbUpdatePlanEnd(ref, contract.storage.storageHash),
+    cliCommand(options.invocation, 'db sign'),
   );
 
   // 2c. The database's policies decide whether `db update` may move it, before anything is planned.
@@ -330,6 +332,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       statements: texts,
       origin: appOrigin.origin,
       destination: contract,
+      invocation: options.invocation,
     });
     if (!resolved.ok) {
       throw resolved.failure;
@@ -510,7 +513,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
-      migrationPlan: { ...migrationPlan, invocation: options.invocation },
+      migrationPlan,
+      invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),
     });
     if (!answered.ok) {
@@ -555,7 +559,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   // `destination` is the storage hash users see in CLI output.
   const appResolution = orderedResolutions.find((r) => r.spaceId === aggregate.app.spaceId);
   if (!appResolution) {
-    throw new InternalError(
+    throw new InvariantError(
       'Aggregate planner returned no plan for the app space — the planner is supposed to always emit one.',
     );
   }
@@ -787,7 +791,7 @@ function plannedOperations(
   return entries.map(({ operationIndex, subject, loss }) => {
     const at = placed[operationIndex];
     if (at === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Unreachable: the plan names operation ${operationIndex}, which it does not hold`,
       );
     }
@@ -874,7 +878,12 @@ function detectOrphanMarkers(
   ]);
   const orphans: string[] = [];
   for (const [spaceId, row] of markerRows) {
-    if (row !== null && row !== undefined && !aggregateSpaceIds.has(spaceId)) {
+    if (
+      row !== null &&
+      row !== undefined &&
+      !aggregateSpaceIds.has(spaceId) &&
+      !isPrismaSpace(spaceId)
+    ) {
       orphans.push(spaceId);
     }
   }
@@ -925,13 +934,13 @@ function mapPlannerError(
         });
   }
   if (error.kind === 'policyConflict') {
-    throw new InternalError(
+    throw new InvariantError(
       `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
     );
   }
   const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
   if (space === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `The planner named extension space "${error.spaceId}", which the aggregate does not hold.`,
     );
   }

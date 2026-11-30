@@ -9,7 +9,7 @@
  */
 
 import type { JsonValue } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { CodecDescriptorTemplate } from './codec-descriptor';
 import type { CodecCallContext, CodecTrait } from './codec-types';
 import {
@@ -97,7 +97,7 @@ export abstract class CodecImpl<
   ) {
     const named = namedDataType(descriptor);
     if (named !== undefined && named !== dataType.id) {
-      throw new InternalError(
+      throw new InvariantError(
         `Codec ${descriptor.codecId} is built with the data type ${dataType.id}, but its descriptor names ${String(named)}.`,
       );
     }
