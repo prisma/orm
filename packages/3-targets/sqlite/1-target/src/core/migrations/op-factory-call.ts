@@ -981,13 +981,15 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
   readonly tableName: string;
   readonly indexName: string;
   readonly columns: readonly string[];
+  readonly unique: boolean;
   readonly label: string;
 
-  constructor(tableName: string, indexName: string, columns: readonly string[]) {
+  constructor(tableName: string, indexName: string, columns: readonly string[], unique = false) {
     super();
     this.tableName = tableName;
     this.indexName = indexName;
     this.columns = columns;
+    this.unique = unique;
     this.label = `Create index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -1030,7 +1032,7 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
       execute: [
         step(
           `create index "${this.indexName}"`,
-          buildCreateIndexSql(this.tableName, this.indexName, this.columns),
+          buildCreateIndexSql(this.tableName, this.indexName, this.columns, this.unique),
         ),
       ],
       postcheck: [
@@ -1040,13 +1042,14 @@ export class CreateIndexCall extends SqliteOpFactoryCallNode {
           present.params,
           expectPresent(`index "${this.indexName}"`),
         ),
-        indexDefinitionCheck(this.tableName, this.indexName, this.columns, false),
+        indexDefinitionCheck(this.tableName, this.indexName, this.columns, this.unique),
       ],
     };
   }
 
   renderTypeScript(): string {
-    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)} })`;
+    const unique = this.unique ? ', unique: true' : '';
+    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)}${unique} })`;
   }
 
   override importRequirements(): readonly ImportRequirement[] {

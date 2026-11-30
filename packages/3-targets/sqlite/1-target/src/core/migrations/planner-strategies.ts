@@ -44,7 +44,7 @@ import {
   RecreateTableCall,
   type SqliteOpFactoryCall,
 } from './op-factory-call';
-import type { SqliteIndexSpec } from './operations/shared';
+import { type SqliteIndexSpec, sqliteIndexSpec } from './operations/shared';
 import { buildRecreatePostchecks, buildRecreateSummary } from './operations/tables';
 import { sqliteFillValue } from './planner-fill-values';
 
@@ -347,10 +347,9 @@ export const recreateTableStrategy: CallMigrationStrategy = (issues, ctx) => {
 
     // Indexes (declared + FK-backing) are already merged and deduped by
     // column-set at derivation (`contractToSchemaIR`'s `convertTable`).
-    const indexes: SqliteIndexSpec[] = expectedTable.indexes.map((idx) => ({
-      name: idx.name,
-      columns: idx.columns ?? [],
-    }));
+    const indexes: SqliteIndexSpec[] = expectedTable.indexes.map((idx) =>
+      sqliteIndexSpec(idx.name, idx.columns ?? [], idx.unique),
+    );
 
     calls.push(
       new RecreateTableCall({

@@ -99,6 +99,7 @@ export function pairIndexReplacements(
       replacement.tableName,
       replacement.index.name,
       replacement.index.columns ?? [],
+      replacement.index.unique,
     ),
   }));
   return {

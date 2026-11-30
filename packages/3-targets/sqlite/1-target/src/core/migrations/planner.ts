@@ -60,6 +60,7 @@ import {
   type SqliteOpFactoryCall,
 } from './op-factory-call';
 import { sqliteCallSubjects } from './operation-subjects';
+import { sqliteIndexSpec } from './operations/shared';
 import {
   type SqliteMigrationDestinationInfo,
   TypeScriptRenderableSqliteMigration,
@@ -521,11 +522,9 @@ function retainUnownedExtras(
 /**
  * The call that drops `column` of `table` in the working schema: in place when nothing else of the
  * table names it, otherwise a rebuild of the table without it and without what names it, since
- * SQLite cannot drop such a column in place. The rebuild creates again only the plain indexes it
- * keeps. A unique or partial index is left out: when the contract declares it (the TypeScript
- * builder accepts `constraints.index(..., { unique: true })`), the diff creates it again, and when
- * it does not, the diff would drop it. `CreateIndexCall` ignores `unique` on `main` as here, so a
- * declared unique index is created as a plain one.
+ * SQLite cannot drop such a column in place. The rebuild creates again the indexes it keeps, unique
+ * ones as unique. A partial index is left out, since the rebuild cannot recreate its predicate:
+ * when the contract declares it, the diff creates it again.
  */
 function sqliteDropColumnCall(
   schema: SqlSchemaIR,
@@ -542,8 +541,8 @@ function sqliteDropColumnCall(
     contractTable: tableSpecFromNode(rebuilt),
     schemaColumnNames: Object.keys(table.columns),
     indexes: rebuilt.indexes
-      .filter((index) => !index.unique && !index.partial)
-      .map((index) => ({ name: index.name, columns: index.columns ?? [] })),
+      .filter((index) => !index.partial)
+      .map((index) => sqliteIndexSpec(index.name, index.columns ?? [], index.unique)),
     summary: `Recreates table ${tableName} without column ${column}`,
     label: `Recreate table ${tableName} without column ${column}`,
     postchecks: [],

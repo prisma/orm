@@ -1,7 +1,7 @@
 /**
  * Removing a field whose column a new field reuses rebuilds the table when an index names the
- * column, since SQLite cannot drop such a column in place. The rebuild does not create again an
- * index it cannot create as it was.
+ * column, since SQLite cannot drop such a column in place. The rebuild creates again the indexes it
+ * keeps, unique ones as unique, and leaves out a partial index, whose predicate it cannot recreate.
  */
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
@@ -31,8 +31,21 @@ const FULL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive'],
 };
 
-/** `users (id, n, email)` with an index on `n`; `field` is stored in `n`. */
-function contractOf(seed: string, field: string): Contract<SqlStorage> {
+const emailUniqueIndex = {
+  columns: ['email'],
+  naming: { kind: 'exact' as const, name: 'users_email_key' },
+  where: undefined,
+  unique: true,
+  type: undefined,
+  options: undefined,
+};
+
+/** `users (id, n, email)` with an index on `n`, and `extraIndexes`; `field` is stored in `n`. */
+function contractOf(
+  seed: string,
+  field: string,
+  extraIndexes: readonly (typeof emailUniqueIndex)[] = [],
+): Contract<SqlStorage> {
   const text = { dataType: 'sqlite/text', codecId: 'sqlite/text@1' };
   const scalar = { kind: 'scalar' as const, codecId: 'sqlite/text@1' };
   return {
@@ -63,6 +76,7 @@ function contractOf(seed: string, field: string): Contract<SqlStorage> {
                     type: undefined,
                     options: undefined,
                   },
+                  ...extraIndexes,
                 ],
                 foreignKeys: [],
               }),
@@ -151,44 +165,88 @@ describe('SQLite rebuild of a table without a reused column', {
   const origin = contractOf('reused-rebuild-origin', 'nick');
   const destination = contractOf('reused-rebuild-destination', 'alias');
 
-  it.each([
-    ['a unique index', 'create unique index "users_email_key" on "users" (email)'],
-    [
-      'a partial index',
+  async function planWithUndeclaredIndex(created: string) {
+    await apply(await plan(null, origin), origin);
+    await query(
+      `insert into "users" (id, n, email) values ('1', 'x', 'a@example.com'), ('2', 'y', 'b@example.com')`,
+    );
+    await query(created);
+    const reused = await plan(origin, destination);
+    return { reused, operations: await Promise.all(reused.operations) };
+  }
+
+  async function expectOnlyDeclaredIndexAndRows() {
+    expect(
+      (await query(`select name from pragma_index_list('users') where origin = 'c' order by name`))
+        .rows,
+    ).toEqual([{ name: 'users_n_idx' }]);
+    expect((await query('select id, n, email from "users" order by id')).rows).toEqual([
+      { id: '1', n: null, email: 'a@example.com' },
+      { id: '2', n: null, email: 'b@example.com' },
+    ]);
+  }
+
+  it('creates again, unique, a unique index no contract declares, which the diff then drops', async () => {
+    const { reused, operations } = await planWithUndeclaredIndex(
+      'create unique index "users_email_key" on "users" (email)',
+    );
+    expect(operations.map((op) => op.label)).toEqual([
+      'Recreate table users without column n',
+      'Add column n on users',
+      'Create index users_n_idx on users',
+      'Drop index users_email_key on users',
+    ]);
+    expect(operations[0]?.execute.map(({ sql }) => sql)).toContain(
+      'CREATE UNIQUE INDEX "users_email_key" ON "users" ("email")',
+    );
+    await apply(reused, destination);
+    await expectOnlyDeclaredIndexAndRows();
+  });
+
+  it('does not create again, without its predicate, a partial index no contract declares', async () => {
+    const { reused, operations } = await planWithUndeclaredIndex(
       `create index "users_email_key" on "users" (email) where email = 'a@example.com'`,
-    ],
-  ])(
-    'does not create again, without its flags, %s the database has and no contract declares',
-    async (_, created) => {
-      await apply(await plan(null, origin), origin);
-      await query(
-        `insert into "users" (id, n, email) values ('1', 'x', 'a@example.com'), ('2', 'y', 'b@example.com')`,
-      );
-      await query(created);
+    );
+    expect(operations.map((op) => op.label)).toEqual([
+      'Recreate table users without column n',
+      'Add column n on users',
+      'Create index users_n_idx on users',
+    ]);
+    expect(operations[0]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
+      'users_email_key',
+    );
+    await apply(reused, destination);
+    await expectOnlyDeclaredIndexAndRows();
+  });
 
-      const reused = await plan(origin, destination);
-      const operations = await Promise.all(reused.operations);
-      expect(operations.map((op) => op.label)).toEqual([
-        'Recreate table users without column n',
-        'Add column n on users',
-        'Create index users_n_idx on users',
-      ]);
-      expect(operations[0]?.execute.map(({ sql }) => sql).join('\n')).not.toContain(
-        'users_email_key',
-      );
-      await apply(reused, destination);
+  it('keeps a declared unique index unique through the rebuild', async () => {
+    const declaredOrigin = contractOf('reused-unique-origin', 'nick', [emailUniqueIndex]);
+    const declaredDestination = contractOf('reused-unique-destination', 'alias', [
+      emailUniqueIndex,
+    ]);
+    await apply(await plan(null, declaredOrigin), declaredOrigin);
+    await query(
+      `insert into "users" (id, n, email) values ('1', 'x', 'a@example.com'), ('2', 'y', 'b@example.com')`,
+    );
 
-      expect(
-        (
-          await query(
-            `select name from pragma_index_list('users') where origin = 'c' order by name`,
-          )
-        ).rows,
-      ).toEqual([{ name: 'users_n_idx' }]);
-      expect((await query('select id, n, email from "users" order by id')).rows).toEqual([
-        { id: '1', n: null, email: 'a@example.com' },
-        { id: '2', n: null, email: 'b@example.com' },
-      ]);
-    },
-  );
+    await apply(await plan(declaredOrigin, declaredDestination), declaredDestination);
+
+    expect(
+      (
+        await query(
+          `select name, "unique" from pragma_index_list('users') where origin = 'c' order by name`,
+        )
+      ).rows,
+    ).toEqual([
+      { name: 'users_email_key', unique: 1 },
+      { name: 'users_n_idx', unique: 0 },
+    ]);
+    await expect(
+      query(`insert into "users" (id, email) values ('3', 'a@example.com')`),
+    ).rejects.toThrow(/UNIQUE constraint failed/);
+    expect((await query('select id, n, email from "users" order by id')).rows).toEqual([
+      { id: '1', n: null, email: 'a@example.com' },
+      { id: '2', n: null, email: 'b@example.com' },
+    ]);
+  });
 });

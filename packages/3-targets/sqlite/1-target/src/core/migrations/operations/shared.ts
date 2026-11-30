@@ -163,6 +163,16 @@ export interface SqliteTableSpec {
 export interface SqliteIndexSpec {
   readonly name: string;
   readonly columns: readonly string[];
+  readonly unique?: boolean;
+}
+
+/** The spec of an index with these columns, flagged unique only when it is. */
+export function sqliteIndexSpec(
+  name: string,
+  columns: readonly string[],
+  unique: boolean,
+): SqliteIndexSpec {
+  return unique ? { name, columns, unique } : { name, columns };
 }
 
 /**
