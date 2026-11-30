@@ -603,15 +603,13 @@ export function errorSnapshotMissing(
   const viaRef = options.viaRef !== false;
   const invocation = options.invocation;
   const advance = cliCommand(invocation, 'db update', ['--advance-ref', identifier]);
+  const refSet = cliCommand(invocation, 'migration ref set', [identifier, '<hash>']);
   const fix = viaRef
-    ? `Create the ref with "{bin} migration ref set ${identifier} <hash>" (or advance it via "${advance}"), or pass a hash that is a node in the migration graph.`
+    ? `Create the ref with "${refSet}" (or advance it via "${advance}"), or pass a hash that is a node in the migration graph.`
     : `No contract source exists for hash "${identifier}" on an empty migration graph. Use --from with a ref name (its contract resolves through the snapshot store), or run db update first.`;
   const nextActions = viaRef
     ? [
-        runCommandAction(
-          `Create the ref "${identifier}"`,
-          `{bin} migration ref set ${identifier} <hash>`,
-        ),
+        runCommandAction(`Create the ref "${identifier}"`, refSet),
         runCommandAction('Or advance it from the database', advance),
         chooseAction('Or pass a hash that is a node in the migration graph'),
       ]
@@ -973,7 +971,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
   return [
     `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
-    `2. Run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations; replace any \`<url>\` with the URL of the database. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
     `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
 }

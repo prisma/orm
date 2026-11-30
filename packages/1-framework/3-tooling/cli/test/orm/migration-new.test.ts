@@ -230,6 +230,29 @@ describe('migration new', () => {
     },
   );
 
+  it('repeats --config in the contract emit it advises when the contract has not been emitted', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+
+    const result = await executeMigrationNewCommand({
+      config: {
+        ...offlineConfig({ project }),
+        baseDir: project.dir,
+        contract: {
+          source: { format: 'typescript', inputs: [], load: async () => ({}) },
+          output: join(project.dir, 'output', 'missing.json'),
+          typesModule: '@acme/orm-db/contract-types',
+        },
+      } as unknown as PrismaConfig,
+      cwd: project.dir,
+      configPath: 'app/prisma.config.ts',
+      client: { renderContractDts: renderContractDtsMock },
+    });
+
+    expect(result.ok ? undefined : result.failure.fix).toBe(
+      'Run `{bin} contract emit --config app/prisma.config.ts` first to generate the contract',
+    );
+  });
+
   it('scaffolds from the db ref on a forked graph', async () => {
     const project = await forkedProject();
     await seedDbRef({ appMigrationsDir: project.appMigrationsDir, storageHash: HASH_FROM });

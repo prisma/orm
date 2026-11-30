@@ -141,7 +141,7 @@ function configWords(configPath: string | undefined): readonly string[] {
 
 /**
  * A CLI command as advice prints it: `{bin}`, the command and its arguments, the `--config` the CLI
- * was given, and, for a command that connects to a database, `--db <url>` when the CLI was given
+ * was given, and, for a command that takes `--db`, `--db <url>` when the CLI was given
  * `--db` or the config's `db.connection` has no value, so it runs as printed from the directory the CLI ran
  * in, against the same database. The URL stays a placeholder because it can hold credentials.
  */

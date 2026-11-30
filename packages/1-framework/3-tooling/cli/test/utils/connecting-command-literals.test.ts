@@ -1,11 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { BIN_COMMANDS } from '../../src/orm/cli';
+import { dbFlag } from '../../src/orm/flags';
 
 const SRC = join(import.meta.dirname, '../../src');
 
-const CONNECTING_LITERAL =
-  /\{bin\} (?:db (?:init|migrate|schema|sign|update|verify)|contract infer|migration (?:log|status))\b/g;
+const COMMANDS_TAKING_DB = Object.entries(BIN_COMMANDS)
+  .filter(([, command]) => Object.values(command.args?.flags ?? {}).includes(dbFlag))
+  .map(([name]) => name);
+
+const CONNECTING_LITERAL = new RegExp(`\\{bin\\} (?:${COMMANDS_TAKING_DB.join('|')})\\b`, 'g');
 
 /** Files that may print a connecting command as a fixed string, with the reason. */
 const ALLOWED: Readonly<Record<string, string>> = {
@@ -33,6 +38,10 @@ describe('advice that prints a command which connects to a database', () => {
       );
     });
     expect(literals).toEqual([]);
+  });
+
+  it('looks for every command that takes --db', () => {
+    expect(COMMANDS_TAKING_DB).toEqual(expect.arrayContaining(['db migrate', 'migration status']));
   });
 
   it('finds the literals in the allowed files, so the check can fail', () => {

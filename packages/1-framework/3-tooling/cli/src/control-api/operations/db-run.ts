@@ -512,7 +512,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
-      migrationPlan: { ...migrationPlan, invocation: options.invocation },
+      migrationPlan,
       invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),
     });

@@ -2,13 +2,14 @@ import { asNamespaceId, type ContractWithDomain } from '@internal/contract/types
 import type { MigrationSubject } from '@internal/framework-components/control';
 import { ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
-import type { QuestionMigrationPlan } from '../../../src/control-api/statements/plan-questions';
+import type { MigrationPlanArguments } from '../../../src/control-api/operations/plan-arguments';
 import {
   askPlanQuestions,
   consentDescription,
   type PlannedQuestions,
   type PlanQuestion,
 } from '../../../src/control-api/statements/plan-questions';
+import type { CliInvocation } from '../../../src/utils/printed-command';
 import { NOT_RECORDED, NOT_RECORDED_REASON, reference } from '../../utils/plan-origins';
 import { contractOf } from './statement-fixtures';
 
@@ -33,11 +34,12 @@ async function questionsOf(input: {
   readonly preAnswers?: readonly { readonly verb: 'delete'; readonly text: string }[];
   /** The fields the plan gives a temporary value; none when left out. */
   readonly temporaryValues?: readonly MigrationSubject[];
-  readonly migrationPlan?: QuestionMigrationPlan;
+  readonly migrationPlan?: MigrationPlanArguments;
+  readonly invocation?: CliInvocation;
 }) {
   const asked: PlanQuestion[] = [];
   const result = await askPlanQuestions<PlannedQuestions, never>({
-    invocation: undefined,
+    invocation: input.invocation,
     plan: {
       dataLoss: (input.labels ?? ['Remove key']).map((label, operationIndex) => ({
         operationIndex,
@@ -111,6 +113,22 @@ describe('a question about a value object field', () => {
     ]);
   });
 
+  it('names the database in the db migrate of the plan it advises, when the run was given --db', async () => {
+    const {
+      asked: [question],
+    } = await questionsOf({
+      origin,
+      destination,
+      subject: lat,
+      canConvert: false,
+      temporaryValues: [],
+      migrationPlan: { from: reference('db'), to: { kind: 'default' } },
+      invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
+    });
+
+    expect(question?.question).toContain('and apply it with `{bin} db migrate --db <url>`.');
+  });
+
   it('says what --delete leaves in the new required field as the plan fills it, whatever the command', async () => {
     const asked = await Promise.all(
       [
@@ -121,7 +139,6 @@ describe('a question about a value object field', () => {
           migrationPlan: {
             from: reference('db'),
             to: { kind: 'default' as const },
-            invocation: undefined,
           },
         },
         {
@@ -130,7 +147,6 @@ describe('a question about a value object field', () => {
           migrationPlan: {
             from: NOT_RECORDED,
             to: { kind: 'default' as const },
-            invocation: undefined,
           },
         },
       ].map(async ({ canConvert, temporaryValues, migrationPlan }) => {

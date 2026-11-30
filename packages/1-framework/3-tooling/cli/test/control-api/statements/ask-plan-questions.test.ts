@@ -143,7 +143,7 @@ describe('questions about storage when the origin contract is unknown', () => {
       '`prisma db update --advance-ref db --dry-run`',
     );
     expect(originSnapshotRecovery(undefined)).toContain(
-      'replace any `<url>` with the URL of the database',
+      '2. Replace any `<url>` with the URL of the database, run',
     );
   });
 

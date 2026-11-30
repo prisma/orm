@@ -1153,7 +1153,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
   /** The command's words for the edits that keep a subject's data. */
   readonly keepDataEditAdvice?: KeepDataEditAdvice;
-  readonly migrationPlan?: QuestionMigrationPlan;
+  /** Where a `migration plan` a question names starts and ends. */
+  readonly migrationPlan?: MigrationPlanArguments;
   /** The command line whose `--config` and `--db` the commands the questions print repeat. */
   readonly invocation: CliInvocation | undefined;
 }): Promise<
@@ -1179,7 +1180,12 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       canConvert: input.canConvert,
       statements,
       ...ifDefined('keepDataEditAdvice', input.keepDataEditAdvice),
-      ...ifDefined('migrationPlan', input.migrationPlan),
+      ...ifDefined(
+        'migrationPlan',
+        input.migrationPlan === undefined
+          ? undefined
+          : { ...input.migrationPlan, invocation: input.invocation },
+      ),
       temporaryValues: plan.temporaryValues,
     };
     const pending = <TEntry extends PlannedSubject>(
