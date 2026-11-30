@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0fcd6cda05e694bf",
+    "fingerprint": "16d67bc42781d23e",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -59,7 +59,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d25b10b4df34ac04",
+    "fingerprint": "f9579e848b40d266",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8d42207bbeeadae0",
+    "fingerprint": "dfd7fe0320b16c94",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "edf4ea94f900d682",
+    "fingerprint": "b3dbc0ddbd08a08a",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -95,7 +95,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4084b78373d8959a",
+    "fingerprint": "5bfa65efe9237249",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "530636c361a0013f",
+    "fingerprint": "918ccec774564ee9",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -149,7 +149,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "869cee0db7727bfd",
+    "fingerprint": "e074019ef841b3f9",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -176,7 +176,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a1c04b9d36c974dc",
+    "fingerprint": "d808ad2d735c603d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -185,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "68d29ea39488849d",
+    "fingerprint": "de0dee19926fe4df",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -194,7 +194,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "764f3c088b4efc4a",
+    "fingerprint": "dcd6908030420aa0",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -203,7 +203,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d31d9ed9d049e5c9",
+    "fingerprint": "2cd2f1a0b3e9943b",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -212,7 +212,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "09427b26e3be8faa",
+    "fingerprint": "cd7e1fd61086f1f2",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -221,7 +221,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "ec8593e5753305bc",
+    "fingerprint": "77fc7e9478c82ad1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -230,7 +230,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "da350fb03a172c9e",
+    "fingerprint": "90f8030c9a8e7b3c",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332). This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -1445,7 +1445,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3cb3976faff70979",
+    "fingerprint": "d329011e3ac8aa82",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1472,7 +1472,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "686e553484c50af0",
+    "fingerprint": "4936c6b32fa2ceaa",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1490,7 +1490,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "23e0573e0ade66a2",
+    "fingerprint": "23b75d2910755365",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1517,7 +1517,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9866a6904f29a6b9",
+    "fingerprint": "4c8e89652763447b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1535,7 +1535,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3556047a6cb256c5",
+    "fingerprint": "b39d80ba51151e4b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1544,7 +1544,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43fdbca8882dd8c7",
+    "fingerprint": "0b9913cb72f6c63c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1553,7 +1553,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "87c6b50f295b60b7",
+    "fingerprint": "bdcda7d3fbc8e9dc",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1562,7 +1562,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "456175f0495985b7",
+    "fingerprint": "b1640ac0f3de06f8",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
@@ -1571,52 +1571,16 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7f114db3e3f2ebde",
+    "fingerprint": "21e5bbf5b1ea845f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
   },
   {
-    "path": "./cli/control-api/testing",
-    "export": "FixtureControlClient",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "94567b213302ff95",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign` also takes `force`, which signs even when the database's change policy permits only migrations, and its success result gains `changePolicy`, the change policy the database records. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
-  },
-  {
-    "path": "./cli/control-api/testing",
-    "export": "createFixtureControlClient",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8603e5784813c860",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A type it uses also changes in prisma/orm#31200: an unreadable-contract integrity violation (`contractUnreadable`) carries `hash`, the head whose snapshot could not be read, and the options of `db update` gain the optional `onUnreadableOrigin`. `db sign`'s success result also gains `changePolicy`, the change policy the database records, so the fixture's result must give it. This release also gives `CliInvocation` the optional `configLacksConnection`, and the verify, plan-target and statement inputs an optional `invocation`, so advice can add `--db <url>` (prisma/orm#31268)."
-  },
-  {
-    "path": "./emitter",
-    "export": "EmitOptions",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "686e553484c50af0",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
-    "path": "./emitter",
-    "export": "generateContractDts",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "fa6ceb8d0ea9024a",
-    "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
-  },
-  {
     "path": "./migration-tools",
     "export": "AggregateContractSpace",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a92ca97bd878f505",
+    "fingerprint": "1c68f8e3dc811669",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1643,7 +1607,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c553f35cfe3a840c",
+    "fingerprint": "b53c78012199af76",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1652,7 +1616,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "533bf54986bc9620",
+    "fingerprint": "61a202e64c2b48ed",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1661,7 +1625,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4cc442309a27c494",
+    "fingerprint": "0058a54e76c0ff7c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1670,7 +1634,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a7f0b1aa7bd8e602",
+    "fingerprint": "19f5bbd1a168a423",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1679,7 +1643,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5529487daec343ce",
+    "fingerprint": "b357984be16d8431",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1688,7 +1652,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "267ca5218a676af5",
+    "fingerprint": "16dbf97df9638f05",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1697,7 +1661,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a11b51d48be53e8",
+    "fingerprint": "8726021b059668ce",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1706,7 +1670,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b4ccbf0c71b09ed",
+    "fingerprint": "7fde14fa5059a42e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1715,7 +1679,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6aef5c649a645a10",
+    "fingerprint": "196bd027a6bbda6f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1733,7 +1697,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "da555419e93ef59c",
+    "fingerprint": "3b3d110b801e3d54",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1742,7 +1706,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df4d268875d12059",
+    "fingerprint": "49f2ea90ba39b30a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1751,7 +1715,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "14b9f57edeba2f3b",
+    "fingerprint": "0f62fc1ea37bffb3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1760,7 +1724,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "73cb5920eacf956e",
+    "fingerprint": "5b928348a8bd6ec4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1769,7 +1733,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870a506e345dd146",
+    "fingerprint": "1d10af1cdd786b0b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1778,7 +1742,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a92ca97bd878f505",
+    "fingerprint": "1c68f8e3dc811669",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1805,7 +1769,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c553f35cfe3a840c",
+    "fingerprint": "b53c78012199af76",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1814,7 +1778,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "533bf54986bc9620",
+    "fingerprint": "61a202e64c2b48ed",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1823,7 +1787,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4cc442309a27c494",
+    "fingerprint": "0058a54e76c0ff7c",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1832,7 +1796,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "a7f0b1aa7bd8e602",
+    "fingerprint": "19f5bbd1a168a423",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1841,7 +1805,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5529487daec343ce",
+    "fingerprint": "b357984be16d8431",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1850,7 +1814,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "267ca5218a676af5",
+    "fingerprint": "16dbf97df9638f05",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1859,7 +1823,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8a11b51d48be53e8",
+    "fingerprint": "8726021b059668ce",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1868,7 +1832,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0b4ccbf0c71b09ed",
+    "fingerprint": "7fde14fa5059a42e",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1877,7 +1841,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "6aef5c649a645a10",
+    "fingerprint": "196bd027a6bbda6f",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1895,7 +1859,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "da555419e93ef59c",
+    "fingerprint": "3b3d110b801e3d54",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1904,7 +1868,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "df4d268875d12059",
+    "fingerprint": "49f2ea90ba39b30a",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1913,7 +1877,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "14b9f57edeba2f3b",
+    "fingerprint": "0f62fc1ea37bffb3",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1922,7 +1886,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "73cb5920eacf956e",
+    "fingerprint": "5b928348a8bd6ec4",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1931,7 +1895,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "870a506e345dd146",
+    "fingerprint": "1d10af1cdd786b0b",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   }
 ]
