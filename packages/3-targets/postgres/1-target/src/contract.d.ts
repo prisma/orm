@@ -20,10 +20,10 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'6b72b5b46b9916d76d5e9c433950e3d0fc266c048b3274bf5cd8a7345171b758'>;
+  StorageHashBase<'a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'4614fc610ed6629fef959778d13c0d2a3439b81534b8607a631dfdb0d5cafa13'>;
+  ProfileHashBase<'be6d434989141f6967d3d314213b2f6e10d987ba7118813f1c7b00675f0983da'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -305,44 +305,46 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
-  export type _prisma_Contract = {
-    contractJson: FieldOutputTypes['_prisma']['Contract']['contractJson'];
-    coreHash: FieldOutputTypes['_prisma']['Contract']['coreHash'];
-    createdAt: FieldOutputTypes['_prisma']['Contract']['createdAt'];
+  export type prisma_Config = {
+    id: FieldOutputTypes['prisma']['Config']['id'];
+    policies: FieldOutputTypes['prisma']['Config']['policies'];
     readonly [RelationKeys]?: never;
   };
-  export type _prisma_Ledger = {
-    createdAt: FieldOutputTypes['_prisma']['Ledger']['createdAt'];
-    destinationCoreHash: FieldOutputTypes['_prisma']['Ledger']['destinationCoreHash'];
-    destinationProfileHash: FieldOutputTypes['_prisma']['Ledger']['destinationProfileHash'];
-    id: FieldOutputTypes['_prisma']['Ledger']['id'];
-    migrationHash: FieldOutputTypes['_prisma']['Ledger']['migrationHash'];
-    migrationName: FieldOutputTypes['_prisma']['Ledger']['migrationName'];
-    operations: FieldOutputTypes['_prisma']['Ledger']['operations'];
-    originCoreHash: FieldOutputTypes['_prisma']['Ledger']['originCoreHash'];
-    originProfileHash: FieldOutputTypes['_prisma']['Ledger']['originProfileHash'];
-    space: FieldOutputTypes['_prisma']['Ledger']['space'];
+  export type prisma_Contract = {
+    contractJson: FieldOutputTypes['prisma']['Contract']['contractJson'];
+    coreHash: FieldOutputTypes['prisma']['Contract']['coreHash'];
+    createdAt: FieldOutputTypes['prisma']['Contract']['createdAt'];
     readonly [RelationKeys]?: never;
   };
-  export type _prisma_Marker = {
-    appTag: FieldOutputTypes['_prisma']['Marker']['appTag'];
-    canonicalVersion: FieldOutputTypes['_prisma']['Marker']['canonicalVersion'];
-    contractJson: FieldOutputTypes['_prisma']['Marker']['contractJson'];
-    coreHash: FieldOutputTypes['_prisma']['Marker']['coreHash'];
-    invariants: FieldOutputTypes['_prisma']['Marker']['invariants'];
-    meta: FieldOutputTypes['_prisma']['Marker']['meta'];
-    profileHash: FieldOutputTypes['_prisma']['Marker']['profileHash'];
-    space: FieldOutputTypes['_prisma']['Marker']['space'];
-    updatedAt: FieldOutputTypes['_prisma']['Marker']['updatedAt'];
+  export type prisma_Ledger = {
+    createdAt: FieldOutputTypes['prisma']['Ledger']['createdAt'];
+    destinationCoreHash: FieldOutputTypes['prisma']['Ledger']['destinationCoreHash'];
+    destinationProfileHash: FieldOutputTypes['prisma']['Ledger']['destinationProfileHash'];
+    id: FieldOutputTypes['prisma']['Ledger']['id'];
+    migrationHash: FieldOutputTypes['prisma']['Ledger']['migrationHash'];
+    migrationName: FieldOutputTypes['prisma']['Ledger']['migrationName'];
+    operations: FieldOutputTypes['prisma']['Ledger']['operations'];
+    originCoreHash: FieldOutputTypes['prisma']['Ledger']['originCoreHash'];
+    originProfileHash: FieldOutputTypes['prisma']['Ledger']['originProfileHash'];
+    space: FieldOutputTypes['prisma']['Ledger']['space'];
+    readonly [RelationKeys]?: never;
+  };
+  export type prisma_Signature = {
+    coreHash: FieldOutputTypes['prisma']['Signature']['coreHash'];
+    invariants: FieldOutputTypes['prisma']['Signature']['invariants'];
+    profileHash: FieldOutputTypes['prisma']['Signature']['profileHash'];
+    signedAt: FieldOutputTypes['prisma']['Signature']['signedAt'];
+    space: FieldOutputTypes['prisma']['Signature']['space'];
     readonly [RelationKeys]?: never;
   };
 }
 
 export declare const models: {
-  _prisma: {
-    Contract: Models._prisma_Contract;
-    Ledger: Models._prisma_Ledger;
-    Marker: Models._prisma_Marker;
+  prisma: {
+    Config: Models.prisma_Config;
+    Contract: Models.prisma_Contract;
+    Ledger: Models.prisma_Ledger;
+    Signature: Models.prisma_Signature;
   };
 };
 
@@ -359,11 +361,39 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly _prisma: {
-        readonly id: '_prisma';
+      readonly prisma: {
+        readonly id: 'prisma';
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly config: {
+              columns: {
+                readonly id: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly policies: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/jsonb@1', {}>;
+                  };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
+            };
             readonly contract: {
               columns: {
                 readonly contract_json: {
@@ -464,26 +494,8 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
-            readonly marker: {
+            readonly signatures: {
               columns: {
-                readonly app_tag: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly canonical_version: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly contract_json: {
-                  readonly dataType: 'pg/jsonb';
-                  readonly codecId: 'pg/jsonb@1';
-                  readonly nullable: true;
-                  readonly many: false;
-                };
                 readonly core_hash: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -500,37 +512,23 @@ type ContractBase = Omit<
                   };
                   readonly many: { readonly elementNullable: true };
                 };
-                readonly meta: {
-                  readonly dataType: 'pg/jsonb';
-                  readonly codecId: 'pg/jsonb@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/jsonb@1', {}>;
-                  };
-                  readonly many: false;
-                };
                 readonly profile_hash: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly space: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/text@1', 'app'>;
-                  };
-                  readonly many: false;
-                };
-                readonly updated_at: {
+                readonly signed_at: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-string@1';
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly many: false;
+                };
+                readonly space: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
                   readonly many: false;
                 };
               };
@@ -555,14 +553,39 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly contract: { readonly namespace: '_prisma' & NamespaceId; readonly model: 'Contract' };
-    readonly ledger: { readonly namespace: '_prisma' & NamespaceId; readonly model: 'Ledger' };
-    readonly marker: { readonly namespace: '_prisma' & NamespaceId; readonly model: 'Marker' };
+    readonly config: { readonly namespace: 'prisma' & NamespaceId; readonly model: 'Config' };
+    readonly contract: { readonly namespace: 'prisma' & NamespaceId; readonly model: 'Contract' };
+    readonly ledger: { readonly namespace: 'prisma' & NamespaceId; readonly model: 'Ledger' };
+    readonly signatures: {
+      readonly namespace: 'prisma' & NamespaceId;
+      readonly model: 'Signature';
+    };
   };
   readonly domain: {
     readonly namespaces: {
-      readonly _prisma: {
+      readonly prisma: {
         readonly models: {
+          readonly Config: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly policies: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'config';
+              readonly namespaceId: 'prisma';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly policies: { readonly column: 'policies' };
+              };
+            };
+          };
           readonly Contract: {
             readonly fields: {
               readonly contractJson: {
@@ -584,7 +607,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'contract';
-              readonly namespaceId: '_prisma';
+              readonly namespaceId: 'prisma';
               readonly fields: {
                 readonly contractJson: { readonly column: 'contract_json' };
                 readonly coreHash: { readonly column: 'core_hash' };
@@ -641,7 +664,7 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly table: 'ledger';
-              readonly namespaceId: '_prisma';
+              readonly namespaceId: 'prisma';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly destinationCoreHash: { readonly column: 'destination_core_hash' };
@@ -656,20 +679,8 @@ type ContractBase = Omit<
               };
             };
           };
-          readonly Marker: {
+          readonly Signature: {
             readonly fields: {
-              readonly appTag: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly canonicalVersion: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly contractJson: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
-              };
               readonly coreHash: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -679,40 +690,32 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
                 readonly many: { readonly elementNullable: true };
               };
-              readonly meta: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
-              };
               readonly profileHash: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly space: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
-              readonly updatedAt: {
+              readonly signedAt: {
                 readonly nullable: false;
                 readonly type: {
                   readonly kind: 'scalar';
                   readonly codecId: 'pg/timestamptz-string@1';
                 };
               };
+              readonly space: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
             };
             readonly relations: Record<string, never>;
             readonly storage: {
-              readonly table: 'marker';
-              readonly namespaceId: '_prisma';
+              readonly table: 'signatures';
+              readonly namespaceId: 'prisma';
               readonly fields: {
-                readonly appTag: { readonly column: 'app_tag' };
-                readonly canonicalVersion: { readonly column: 'canonical_version' };
-                readonly contractJson: { readonly column: 'contract_json' };
                 readonly coreHash: { readonly column: 'core_hash' };
                 readonly invariants: { readonly column: 'invariants' };
-                readonly meta: { readonly column: 'meta' };
                 readonly profileHash: { readonly column: 'profile_hash' };
+                readonly signedAt: { readonly column: 'signed_at' };
                 readonly space: { readonly column: 'space' };
-                readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
           };
@@ -720,7 +723,9 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: { readonly sql: { readonly scalarList: true } };
+  readonly capabilities: {
+    readonly sql: { readonly checkConstraint: true; readonly scalarList: true };
+  };
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

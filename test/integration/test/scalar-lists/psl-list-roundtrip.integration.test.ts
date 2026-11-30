@@ -130,7 +130,7 @@ describe('PSL scalar-list end-to-end', { concurrent: false }, () => {
       await withClient(database.connectionString, async (client) => {
         await client.query('DROP SCHEMA IF EXISTS public CASCADE');
         await client.query('CREATE SCHEMA public');
-        await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+        await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
       });
       await migrateContract(database.connectionString, contract);
 
@@ -204,7 +204,7 @@ model Reading {
       await withClient(database.connectionString, async (client) => {
         await client.query('DROP SCHEMA IF EXISTS public CASCADE');
         await client.query('CREATE SCHEMA public');
-        await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+        await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
       });
       await migrateContract(database.connectionString, contract);
 
@@ -301,7 +301,7 @@ model Reading {
       await withClient(database.connectionString, async (client) => {
         await client.query('DROP SCHEMA IF EXISTS public CASCADE');
         await client.query('CREATE SCHEMA public');
-        await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+        await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
       });
       await migrateContract(database.connectionString, contract);
 

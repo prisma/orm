@@ -1,6 +1,6 @@
 # Design: bring Prisma's own database tables up to date in each release
 
-The design for Prisma's own database tables, as agreed on 2026-11-25. It is project 7 of the Prisma 8 compatibility plan and implements that policy's rule for database records (the plan and the policy are in `projects/ga-compatibility/` on the branch `ga-compatibility`). What building it has changed is in [amendments.md](amendments.md), which wins where the two differ.
+The design for Prisma's own database tables, as agreed on 2026-11-25. It is project 7 of the Prisma 8 compatibility plan and implements that policy's rule for database records (the plan and the policy are in `projects/ga-compatibility/` on the branch `ga-compatibility`). What building it has changed is in [amendments.md](amendments.md), which wins where the two differ. In particular, the names in sections 6 and 8 lost their leading underscore (amendments section 13): the schema is `prisma` and the other targets' tables are `prisma_signatures`, `prisma_config` and `prisma_ledger`.
 
 Prisma keeps tables for itself in a user's database: the marker, which records the contract the database matches; the ledger, which lists the migrations applied; and the contract table.
 
@@ -129,9 +129,9 @@ The marker row holds two things with different scopes. Its hashes, contract and 
 
 | Record | PostgreSQL | SQLite, MySQL, MongoDB | One row per | Holds |
 | --- | --- | --- | --- | --- |
-| Contract signatures | `_prisma.signatures` | `_prisma_signatures` | contract space | the hashes of the contract the space was signed with, when, and the invariants. Never the contract itself (section 10). A row stands for one successful signing: `db sign`, or the signing at the end of `db migrate` and `db update` |
-| Configuration | `_prisma.config` | `_prisma_config` | database | the change policy and the data protection policy |
-| Ledger | `_prisma.ledger` | `_prisma_ledger` | applied change | as today: an append-only record of each change applied, never edited |
+| Contract signatures | `prisma.signatures` | `prisma_signatures` | contract space | the hashes of the contract the space was signed with, when, and the invariants. Never the contract itself (section 10). A row stands for one successful signing: `db sign`, or the signing at the end of `db migrate` and `db update` |
+| Configuration | `prisma.config` | `prisma_config` | database | the change policy and the data protection policy |
+| Ledger | `prisma.ledger` | `prisma_ledger` | applied change | as today: an append-only record of each change applied, never edited |
 
 The reasons:
 

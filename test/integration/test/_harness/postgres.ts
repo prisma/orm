@@ -95,7 +95,7 @@ async function clearRows(connectionString: string): Promise<void> {
       from pg_tables
       where schemaname not like 'pg_%'
         and schemaname !~ '^_prisma_dev_'
-        and schemaname not in ('information_schema', '_prisma')
+        and schemaname not in ('information_schema', 'prisma')
     `);
     if (tables.rows.length === 0) {
       return;

@@ -56,7 +56,7 @@ function output(run: { readonly stdout: string; readonly stderr: string }): stri
 function markerHash(connectionString: string): Promise<unknown> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      `SELECT core_hash FROM "_prisma"."marker" WHERE space = 'app'`,
+      `SELECT core_hash FROM "prisma"."signatures" WHERE space = 'app'`,
     );
     return result.rows[0]?.['core_hash'];
   });
@@ -89,7 +89,7 @@ withTempDir(({ createTempDir }) => {
         expect(rc18.storageHash).not.toBe(currentHash);
         await withClient(db.connectionString, (client) =>
           client.query(
-            `UPDATE "_prisma"."marker" SET core_hash = $1, profile_hash = $2 WHERE space = 'app'`,
+            `UPDATE "prisma"."signatures" SET core_hash = $1, profile_hash = $2 WHERE space = 'app'`,
             [rc18.storageHash, rc18.profileHash],
           ),
         );

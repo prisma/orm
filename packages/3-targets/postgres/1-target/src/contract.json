@@ -2,25 +2,60 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "4614fc610ed6629fef959778d13c0d2a3439b81534b8607a631dfdb0d5cafa13",
+  "profileHash": "be6d434989141f6967d3d314213b2f6e10d987ba7118813f1c7b00675f0983da",
   "roots": {
+    "config": {
+      "model": "Config",
+      "namespace": "prisma"
+    },
     "contract": {
       "model": "Contract",
-      "namespace": "_prisma"
+      "namespace": "prisma"
     },
     "ledger": {
       "model": "Ledger",
-      "namespace": "_prisma"
+      "namespace": "prisma"
     },
-    "marker": {
-      "model": "Marker",
-      "namespace": "_prisma"
+    "signatures": {
+      "model": "Signature",
+      "namespace": "prisma"
     }
   },
   "domain": {
     "namespaces": {
-      "_prisma": {
+      "prisma": {
         "models": {
+          "Config": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "policies": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "policies": {
+                  "column": "policies"
+                }
+              },
+              "namespaceId": "prisma",
+              "table": "config"
+            }
+          },
           "Contract": {
             "fields": {
               "contractJson": {
@@ -58,7 +93,7 @@
                   "column": "created_at"
                 }
               },
-              "namespaceId": "_prisma",
+              "namespaceId": "prisma",
               "table": "contract"
             }
           },
@@ -169,33 +204,12 @@
                   "column": "space"
                 }
               },
-              "namespaceId": "_prisma",
+              "namespaceId": "prisma",
               "table": "ledger"
             }
           },
-          "Marker": {
+          "Signature": {
             "fields": {
-              "appTag": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                }
-              },
-              "canonicalVersion": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "contractJson": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/jsonb@1",
-                  "kind": "scalar"
-                }
-              },
               "coreHash": {
                 "nullable": false,
                 "type": {
@@ -213,17 +227,17 @@
                   "kind": "scalar"
                 }
               },
-              "meta": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/jsonb@1",
-                  "kind": "scalar"
-                }
-              },
               "profileHash": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "signedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-string@1",
                   "kind": "scalar"
                 }
               },
@@ -233,48 +247,29 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
-              },
-              "updatedAt": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/timestamptz-string@1",
-                  "kind": "scalar"
-                }
               }
             },
             "relations": {},
             "storage": {
               "fields": {
-                "appTag": {
-                  "column": "app_tag"
-                },
-                "canonicalVersion": {
-                  "column": "canonical_version"
-                },
-                "contractJson": {
-                  "column": "contract_json"
-                },
                 "coreHash": {
                   "column": "core_hash"
                 },
                 "invariants": {
                   "column": "invariants"
                 },
-                "meta": {
-                  "column": "meta"
-                },
                 "profileHash": {
                   "column": "profile_hash"
                 },
+                "signedAt": {
+                  "column": "signed_at"
+                },
                 "space": {
                   "column": "space"
-                },
-                "updatedAt": {
-                  "column": "updated_at"
                 }
               },
-              "namespaceId": "_prisma",
-              "table": "marker"
+              "namespaceId": "prisma",
+              "table": "signatures"
             }
           }
         }
@@ -283,9 +278,45 @@
   },
   "storage": {
     "namespaces": {
-      "_prisma": {
+      "prisma": {
         "entries": {
           "table": {
+            "config": {
+              "checks": [
+                {
+                  "expression": "id",
+                  "name": "config_single_row"
+                }
+              ],
+              "columns": {
+                "id": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "policies": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "default": {
+                    "kind": "literal",
+                    "value": {}
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "contract": {
               "columns": {
                 "contract_json": {
@@ -387,23 +418,8 @@
               },
               "uniques": []
             },
-            "marker": {
+            "signatures": {
               "columns": {
-                "app_tag": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": true
-                },
-                "canonical_version": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
-                  "nullable": true
-                },
-                "contract_json": {
-                  "codecId": "pg/jsonb@1",
-                  "dataType": "pg/jsonb",
-                  "nullable": true
-                },
                 "core_hash": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -421,36 +437,23 @@
                   },
                   "nullable": false
                 },
-                "meta": {
-                  "codecId": "pg/jsonb@1",
-                  "dataType": "pg/jsonb",
-                  "default": {
-                    "kind": "literal",
-                    "value": {}
-                  },
-                  "nullable": false
-                },
                 "profile_hash": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
                 },
-                "space": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "default": {
-                    "kind": "literal",
-                    "value": "app"
-                  },
-                  "nullable": false
-                },
-                "updated_at": {
+                "signed_at": {
                   "codecId": "pg/timestamptz-string@1",
                   "dataType": "pg/timestamptz",
                   "default": {
                     "expression": "now()",
                     "kind": "function"
                   },
+                  "nullable": false
+                },
+                "space": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
                   "nullable": false
                 }
               },
@@ -465,7 +468,7 @@
             }
           }
         },
-        "id": "_prisma",
+        "id": "prisma",
         "kind": "postgres-schema"
       },
       "public": {
@@ -476,10 +479,11 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6b72b5b46b9916d76d5e9c433950e3d0fc266c048b3274bf5cd8a7345171b758"
+    "storageHash": "a09d73074364119375be59dce815cc2d47ce9c1789ea2fd977d20c6f51735307"
   },
   "capabilities": {
     "sql": {
+      "checkConstraint": true,
       "scalarList": true
     }
   },

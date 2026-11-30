@@ -39,7 +39,7 @@ describe('reading Prisma tables an earlier release wrote', { concurrent: false }
 
   beforeEach(async () => {
     await driver.query('drop schema if exists prisma_contract cascade');
-    await driver.query('drop schema if exists _prisma cascade');
+    await driver.query('drop schema if exists prisma cascade');
   }, testTimeout);
 
   async function createReleaseCandidateTables(): Promise<void> {

@@ -98,7 +98,7 @@ async function resetDatabase(connectionString: string): Promise<void> {
   await withClient(connectionString, async (client) => {
     await client.query('DROP SCHEMA IF EXISTS public CASCADE');
     await client.query('CREATE SCHEMA public');
-    await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+    await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
   });
 }
 

@@ -20,9 +20,9 @@ async function dropDatabase() {
     console.log('✔ Dropped and recreated public schema');
 
     // Prisma's own tables, and the schema a release candidate kept them in
-    await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+    await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
     await client.query('DROP SCHEMA IF EXISTS prisma_contract CASCADE');
-    console.log('✔ Dropped the _prisma and prisma_contract schemas');
+    console.log('✔ Dropped the prisma and prisma_contract schemas');
 
     console.log('\nDatabase reset complete');
   } catch (error) {

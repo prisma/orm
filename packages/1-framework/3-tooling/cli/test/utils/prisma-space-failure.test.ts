@@ -58,6 +58,71 @@ describe('prismaSpaceRunnerFailureError', () => {
     );
   });
 
+  it('names each object in the way, with its schema, after the check it failed', () => {
+    const dependentsCheck =
+      'No object outside table "prisma_contract"."marker" may depend on it. Drop each such object, such as a view over the table.';
+    const failure = migrationRunnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      'Table "prisma_contract"."marker" cannot be dropped while view public.marker_view depends on it.',
+      {
+        meta: {
+          failingSpace: '_prisma',
+          databaseUnchanged: true,
+          failedCheck: {
+            operationId: '_prisma.rename-release-candidate-schema',
+            phase: 'precheck',
+            description: dependentsCheck,
+          },
+          blockingObjects: [
+            { kind: 'function', name: 'public.count_markers(prisma_contract.marker[])' },
+            { kind: 'view', name: 'public.marker_view' },
+          ],
+        },
+      },
+    );
+
+    expect(prismaSpaceRunnerFailureError(failure).why).toBe(
+      `${dependentsCheck} In this database, those objects are function public.count_markers(prisma_contract.marker[]) and view public.marker_view.`,
+    );
+  });
+
+  it('leads with the objects a check found, and points to the upgrade instructions', () => {
+    const holdsOnlyCheck =
+      'Schema "prisma" must hold nothing but Prisma\'s own tables. Rename it with ALTER SCHEMA "prisma" RENAME TO <other schema>, then run the command again.';
+    const failure = migrationRunnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      'Schema "prisma" holds table prisma.widgets, which Prisma did not create.',
+      {
+        meta: {
+          failingSpace: '_prisma',
+          databaseUnchanged: true,
+          failedCheck: {
+            operationId: '_prisma.check-schema-holds-only-prisma-tables',
+            phase: 'precheck',
+            description: holdsOnlyCheck,
+          },
+          blockingObjects: [{ kind: 'table', name: 'prisma.widgets' }],
+        },
+      },
+    );
+
+    const error = prismaSpaceRunnerFailureError(failure);
+
+    expect({
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      nextActions: error.nextActions,
+    }).toEqual({
+      message: 'Schema "prisma" holds table prisma.widgets, which Prisma did not create.',
+      why: `${holdsOnlyCheck} In this database, those objects are table prisma.widgets.`,
+      fix: `The database is unchanged. Prisma sets up the records it keeps for itself, or brings them up to date, before anything else, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+      nextActions: [
+        { kind: 'open-url', label: 'Follow the upgrade instructions', url: APP_UPGRADE_GUIDES_URL },
+      ],
+    });
+  });
+
   it('names no check when none failed', () => {
     const failure = migrationRunnerFailure(
       'MIGRATION.EXECUTION_FAILED',

@@ -121,7 +121,7 @@ describe('contract infer over date and time columns', { concurrent: false }, () 
       await withClient(database.connectionString, async (client) => {
         await client.query('DROP SCHEMA IF EXISTS public CASCADE');
         await client.query('CREATE SCHEMA public');
-        await client.query('DROP SCHEMA IF EXISTS _prisma CASCADE');
+        await client.query('DROP SCHEMA IF EXISTS prisma CASCADE');
       });
       const authored = await authorSqlContractFromPsl(`model Stamp {
   id    Int                    @id
