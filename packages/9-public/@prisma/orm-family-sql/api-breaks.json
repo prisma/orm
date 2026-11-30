@@ -10,6 +10,15 @@
   },
   {
     "path": "./builder",
+    "export": "QueryContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "04133d3c5e2bb726",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./builder",
     "export": "TableProxy",
     "test": "type",
     "kind": "break",
@@ -25,6 +34,42 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "15dd8254326360b5",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "RawLaneOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3b827cefc0c19368",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "SqlOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9f3f5377b174e12a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "createRawLane",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a51bef4d6f6cffa8",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./builder/runtime",
+    "export": "sql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "573a18ca6a0c599a",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./builder/types",
@@ -46,12 +91,309 @@
   },
   {
     "path": "./builder/types",
+    "export": "QueryContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "04133d3c5e2bb726",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./builder/types",
     "export": "TableProxy",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "709fba59855a0acd",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
+  },
+  {
+    "path": "./contract",
+    "export": "QueryOperationSelfSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c89d42a14961712c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "QueryOperationTypeEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "82eaa494c2b66da7",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "QueryOperationTypesBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9187bbaed97b4128",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "ResolvedStorageTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e0462f9fb71b5144",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlNamespace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "15817d6e4cf293b8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlNamespaceBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08ee0d9012d0bb16",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlNamespaceBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08ee0d9012d0bb16",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlNamespaceEntries",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9f0addeb412ddb16",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlStorage",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b8316996881f8b24",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlStorage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b8316996881f8b24",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "SqlStorageInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0b61f5c87dbc9e67",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageColumn",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d7c6717bda3a1a7",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d7c6717bda3a1a7",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageColumnInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "de924d81c22107fb",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b90acc6d01801c84",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b90acc6d01801c84",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageTableInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d05cb925778a5f2a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageValueObject",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e90f9215050dea2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageValueObject",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e90f9215050dea2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "StorageValueObjectInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "041d158303fe3508",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "buildSqlSchemaQualifiedView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d22e7512d35c5d09",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "buildSqlSingleNamespaceView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4a8e15d09046a6ac",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "col",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0dd67a645495fb42",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "isMaterializedSqlNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "29cd772c76a7d2b1",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "isSqlAuthoringContributions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f0d78f67d76071d5",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "resolveStorageTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "31c66130861a93f9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "sqlContractCanonicalizationHooks",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Removed with the path patterns the framework used to leave out empty values: each family's `normalizeStorage` now names the defaults it leaves out, and `StorageSort` is renamed `NormalizeStorage` (ADR 010)."
+  },
+  {
+    "path": "./contract",
+    "export": "table",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6b05855358320525",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "tableEntityKind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "07e54b14c879cc61",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract",
+    "export": "valueObjectEntityKind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1c5a5192a1921c5e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-prisma7/provider",
+    "export": "Prisma7ContractOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "da0fef1495961d4b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-prisma7/provider",
+    "export": "Prisma7TargetBinding",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "47010faf1b80a68a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-prisma7/provider",
@@ -117,6 +459,24 @@
     "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./contract-psl/diagnostics",
+    "export": "describeUnresolvedSqlType",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "53789b326bb51c46",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-psl/provider",
+    "export": "PrismaContractOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f786a4b4018356f6",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./contract-psl/provider",
     "export": "prismaContract",
     "test": "value",
@@ -127,6 +487,123 @@
   },
   {
     "path": "./contract-ts",
+    "export": "AuthoredColumnDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "573944f4b6ad0c83",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ColumnNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e7e4ccf841c46ddd",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ConfigTarget",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aae8b9cbed046424",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a6865ebdf096f2ca",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6ebef848aaa98b8e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractModelBuilder",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aa165b324da2561d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aa165b324da2561d",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ContractModelBuilder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aa165b324da2561d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "FieldNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "cb01a04b07ee51fc",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ModelLike",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08a5678cfa9cf2e2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ModelNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f3022bbc3c836ca",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ScalarFieldBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e46723ca6f98fb9f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ScalarFieldBuilder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e46723ca6f98fb9f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
     "export": "SharedTableMerge",
     "test": "type",
     "kind": "break",
@@ -145,6 +622,123 @@
   },
   {
     "path": "./contract-ts",
+    "export": "SqlNamespaceFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98bdcf101a1d494d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "TableNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e79b17d02d3b36c4",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "TableProperties",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9b9b77518201f0be",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "TypeScriptContractFromPathOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4e7a1cf48aedb045",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "TypeScriptContractSpecifierOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "538cfd6d3cb98a32",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "ValueObjectFieldNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ee8702d227164d1d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "applySqlSpecifierControlPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d9fafa7260a0f90d",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "autoincrement",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8b8eb4df83de439d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildContractDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d44ecc1221d6ac8b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildSqlContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9e17fe06c6ed2b19",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "composedExtensionPackRefs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "604129092575e6cb",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "createComposedAuthoringHelpers",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f02e13d0e7424c3b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f8ef72088ad430af",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
     "export": "emptyContract",
     "test": "value",
     "kind": "break",
@@ -154,12 +748,48 @@
   },
   {
     "path": "./contract-ts",
+    "export": "extensionModel",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "54d2fb5732bc98d2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "field",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0fff8011c727d58",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
     "export": "mergeSharedTable",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "348aa199d2df1137",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "model",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d6f4d8632d07b6ae",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "now",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "75a17759d9fd6e9c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -190,6 +820,33 @@
   },
   {
     "path": "./contract-ts/config-types",
+    "export": "ConfigTarget",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aae8b9cbed046424",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "TypeScriptContractFromPathOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4e7a1cf48aedb045",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/config-types",
+    "export": "TypeScriptContractSpecifierOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "538cfd6d3cb98a32",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/config-types",
     "export": "emptyContract",
     "test": "value",
     "kind": "break",
@@ -226,6 +883,114 @@
   },
   {
     "path": "./contract-ts/contract-builder",
+    "export": "AuthoredColumnDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "573944f4b6ad0c83",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ColumnNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e7e4ccf841c46ddd",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractDefinition",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a6865ebdf096f2ca",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6ebef848aaa98b8e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractModelBuilder",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aa165b324da2561d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractModelBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aa165b324da2561d",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ContractModelBuilder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aa165b324da2561d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "FieldNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "cb01a04b07ee51fc",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelLike",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08a5678cfa9cf2e2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ModelNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f3022bbc3c836ca",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ScalarFieldBuilder",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e46723ca6f98fb9f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ScalarFieldBuilder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e46723ca6f98fb9f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
     "export": "SharedTableMerge",
     "test": "type",
     "kind": "break",
@@ -244,12 +1009,417 @@
   },
   {
     "path": "./contract-ts/contract-builder",
+    "export": "SqlNamespaceFactory",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98bdcf101a1d494d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "TableNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e79b17d02d3b36c4",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "TableProperties",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9b9b77518201f0be",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "ValueObjectFieldNode",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ee8702d227164d1d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "applySqlSpecifierControlPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d9fafa7260a0f90d",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "autoincrement",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8b8eb4df83de439d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildContractDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d44ecc1221d6ac8b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildSqlContractFromDefinition",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9e17fe06c6ed2b19",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "composedExtensionPackRefs",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "604129092575e6cb",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "createComposedAuthoringHelpers",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f02e13d0e7424c3b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "defineContract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f8ef72088ad430af",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "extensionModel",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "54d2fb5732bc98d2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "field",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0fff8011c727d58",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
     "export": "mergeSharedTable",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "348aa199d2df1137",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "model",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d6f4d8632d07b6ae",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "now",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "75a17759d9fd6e9c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/canonicalization-hooks",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "Renamed to `contract/normal-form`: the module now holds the family's normal form of storage, which also leaves out the family's defaults, not only hash hooks (ADR 010)."
+  },
+  {
+    "path": "./contract/contract-view",
+    "export": "buildSqlSchemaQualifiedView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d22e7512d35c5d09",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/contract-view",
+    "export": "buildSqlSingleNamespaceView",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4a8e15d09046a6ac",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/entity-kinds",
+    "export": "tableEntityKind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "07e54b14c879cc61",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/entity-kinds",
+    "export": "valueObjectEntityKind",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1c5a5192a1921c5e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/factories",
+    "export": "col",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0dd67a645495fb42",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/factories",
+    "export": "table",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6b05855358320525",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/resolve-storage-table",
+    "export": "ResolvedStorageTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e0462f9fb71b5144",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/resolve-storage-table",
+    "export": "resolveStorageTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "31c66130861a93f9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "QueryOperationSelfSpec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c89d42a14961712c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "QueryOperationTypeEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "82eaa494c2b66da7",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "QueryOperationTypesBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9187bbaed97b4128",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlNamespace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "15817d6e4cf293b8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlNamespaceBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08ee0d9012d0bb16",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlNamespaceBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "08ee0d9012d0bb16",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlNamespaceEntries",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9f0addeb412ddb16",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlStorage",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b8316996881f8b24",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlStorage",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b8316996881f8b24",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "SqlStorageInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0b61f5c87dbc9e67",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageColumn",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d7c6717bda3a1a7",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2d7c6717bda3a1a7",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageColumnInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "de924d81c22107fb",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b90acc6d01801c84",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b90acc6d01801c84",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageTableInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d05cb925778a5f2a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageValueObject",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e90f9215050dea2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageValueObject",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e90f9215050dea2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "StorageValueObjectInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "041d158303fe3508",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "isMaterializedSqlNamespace",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "29cd772c76a7d2b1",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./contract/types",
+    "export": "isSqlAuthoringContributions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f0d78f67d76071d5",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -280,12 +1450,39 @@
   },
   {
     "path": "./family",
+    "export": "ContractToSchemaIROptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3fbf2af857f053fe",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "ControlPolicySubject",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6abc5724b399006d",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "CreateSqlMigrationPlanOptions",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "37567e61306a60b1",
     "reason": "What a migration check expects (CheckExpectation.expects) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "DefaultResolver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f11c3ef87aba58d8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -304,6 +1501,33 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "79f2c746124d9f7a",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "FieldEventContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d1844152cec60b4",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "FillValueCheck",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98d6c696799c5292",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "FillValueTypes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "21c95939a963ce1a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -331,6 +1555,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "2698caae55463130",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "IntrospectedTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b788a3c709f4e870",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -379,12 +1612,57 @@
   },
   {
     "path": "./family",
+    "export": "PlannedStatement",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "655243f185de4de3",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "PlannedStatements",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b94c017cb865535e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "PlannedStoredRewrites",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f9a995baff7390ae",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "PslPrinterOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "874a0ee59d33ba3d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "ReadColumnDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e6fad2e1f06d4ae",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "ReadReportedDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e89c31ccbbd0f2d4",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -406,12 +1684,57 @@
   },
   {
     "path": "./family",
+    "export": "ResolvedStorageTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e0462f9fb71b5144",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "SingleOperationCall",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "40005e0512f7da74",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializerBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlContractSerializerBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
   },
   {
     "path": "./family",
@@ -439,6 +1762,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a0b84c77b5cb713d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "SqlDescribedContractSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "220dc0a593423fa4",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -595,12 +1927,30 @@
   },
   {
     "path": "./family",
+    "export": "SqlPslBuildContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "666ac994f0be8cc8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "SqlSchemaDiffFn",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "057c8f7a507451e1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "SqlSchemaDiffInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "58a4602535714482",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -658,6 +2008,15 @@
   },
   {
     "path": "./family",
+    "export": "StoredKeyFillField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4781d0816e1f544b",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "StoredRewriteCalls",
     "test": "type",
     "kind": "break",
@@ -676,6 +2035,24 @@
   },
   {
     "path": "./family",
+    "export": "StoredValueCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ef809def9641fe53",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "SuppressionRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "15d1a06642684d16",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "UnnamedFieldFill",
     "test": "type",
     "kind": "break",
@@ -691,6 +2068,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "8e1da77cba7ba3da",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family",
+    "export": "appliedStatementsInOrder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "387ef326a4eef3e9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -730,6 +2116,24 @@
   },
   {
     "path": "./family",
+    "export": "contractNamespaceToSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8e38ac60d7c21fed",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "contractToSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c1f95456122b9771",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "createMigrationPlan",
     "test": "value",
     "kind": "break",
@@ -766,6 +2170,15 @@
   },
   {
     "path": "./family",
+    "export": "fieldOfColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6dd502683f891269",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "generatorCallsFor",
     "test": "value",
     "kind": "break",
@@ -775,12 +2188,39 @@
   },
   {
     "path": "./family",
+    "export": "inferColumnTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4015319373d856cc",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "keepRowsEdit",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d3c3037b37b9a6c7",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "partitionCallsByControlPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "84ae53d780717b03",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "partitionIssuesByControlPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b74623c44973428a",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -874,6 +2314,24 @@
   },
   {
     "path": "./family",
+    "export": "readColumnDefault",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ff13d4f9cb19c80d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "readReportedDefault",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "87815e3302da85c9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "removalsOfMigration",
     "test": "value",
     "kind": "break",
@@ -910,6 +2368,15 @@
   },
   {
     "path": "./family",
+    "export": "resolveStorageTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "31c66130861a93f9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "rowsHoldingValueFailure",
     "test": "value",
     "kind": "break",
@@ -937,12 +2404,30 @@
   },
   {
     "path": "./family",
+    "export": "sqlDefaultFunctions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8e0ea956338891ee",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
     "export": "sqlIntegerArgumentGeneratorFunctions",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "40c0a1eeac1ef6a0",
     "reason": "The kind of a PSL syntax node (SyntaxKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "sqlTypeLookupsOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "35c1e4047c310f19",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -961,6 +2446,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1358f9060287cfbc",
     "reason": "The kind of data a migration loses (MigrationDataLossKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family",
+    "export": "unconvertedFieldOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "31167b1b51f947d5",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family",
@@ -1009,12 +2503,39 @@
   },
   {
     "path": "./family/control",
+    "export": "ContractToSchemaIROptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3fbf2af857f053fe",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "ControlPolicySubject",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6abc5724b399006d",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "CreateSqlMigrationPlanOptions",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "37567e61306a60b1",
     "reason": "What a migration check expects (CheckExpectation.expects) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "DefaultResolver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f11c3ef87aba58d8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1033,6 +2554,33 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "79f2c746124d9f7a",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "FieldEventContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5d1844152cec60b4",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "FillValueCheck",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "98d6c696799c5292",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "FillValueTypes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "21c95939a963ce1a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1063,12 +2611,48 @@
   },
   {
     "path": "./family/control",
+    "export": "PlannedStatement",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "655243f185de4de3",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "PlannedStatements",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b94c017cb865535e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "PlannedStoredRewrites",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "f9a995baff7390ae",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "ReadColumnDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e6fad2e1f06d4ae",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "ReadReportedDefault",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e89c31ccbbd0f2d4",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1132,6 +2716,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a0b84c77b5cb713d",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). A SQL target also gives `readOperations`, which reads a migration's `ops.json` and refuses a key the format does not define; the migrations a refusal names are typed as the runner's own migration edges (prisma/orm#31200). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlDescribedContractSpace",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "220dc0a593423fa4",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1270,12 +2863,30 @@
   },
   {
     "path": "./family/control",
+    "export": "SqlPslBuildContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "666ac994f0be8cc8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "SqlSchemaDiffFn",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "057c8f7a507451e1",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "SqlSchemaDiffInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "58a4602535714482",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1297,6 +2908,15 @@
   },
   {
     "path": "./family/control",
+    "export": "StoredKeyFillField",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4781d0816e1f544b",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "StoredRewriteCalls",
     "test": "type",
     "kind": "break",
@@ -1315,12 +2935,39 @@
   },
   {
     "path": "./family/control",
+    "export": "StoredValueCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ef809def9641fe53",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "SuppressionRecord",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "15d1a06642684d16",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "UnnamedFieldFill",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "6e2b7f7639c3bc8b",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "appliedStatementsInOrder",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "387ef326a4eef3e9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1339,6 +2986,24 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "b3573e985243104f",
     "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+  },
+  {
+    "path": "./family/control",
+    "export": "contractNamespaceToSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8e38ac60d7c21fed",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "contractToSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c1f95456122b9771",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1387,12 +3052,39 @@
   },
   {
     "path": "./family/control",
+    "export": "fieldOfColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6dd502683f891269",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "keepRowsEdit",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "d3c3037b37b9a6c7",
     "reason": "A migration operation's class (MigrationOperationClass) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "partitionCallsByControlPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "84ae53d780717b03",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "partitionIssuesByControlPolicy",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b74623c44973428a",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1486,6 +3178,24 @@
   },
   {
     "path": "./family/control",
+    "export": "readColumnDefault",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ff13d4f9cb19c80d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "readReportedDefault",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "87815e3302da85c9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "removalsOfMigration",
     "test": "value",
     "kind": "break",
@@ -1549,6 +3259,24 @@
   },
   {
     "path": "./family/control",
+    "export": "sqlDefaultFunctions",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8e0ea956338891ee",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "sqlTypeLookupsOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "35c1e4047c310f19",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
     "export": "storedValueSubjects",
     "test": "value",
     "kind": "break",
@@ -1564,6 +3292,15 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "1358f9060287cfbc",
     "reason": "The kind of data a migration loses (MigrationDataLossKind) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/control",
+    "export": "unconvertedFieldOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "31167b1b51f947d5",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./family/control",
@@ -1657,6 +3394,42 @@
   },
   {
     "path": "./family/ir",
+    "export": "SqlContractSerializer",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializer",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8f554f25f6bc0827",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializerBase",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
+    "export": "SqlContractSerializerBase",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "81aac9dfdd5fb63f",
+    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+  },
+  {
+    "path": "./family/ir",
     "export": "SqlSchemaVerifierBase",
     "test": "type",
     "kind": "break",
@@ -1738,12 +3511,264 @@
   },
   {
     "path": "./family/psl-build",
+    "export": "IntrospectedTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b788a3c709f4e870",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/psl-build",
     "export": "generatorCallsFor",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "61a995e190ca5cd1",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/psl-build",
+    "export": "inferColumnTypes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4015319373d856cc",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/psl-infer",
+    "export": "PslPrinterOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "874a0ee59d33ba3d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "ResolvedStorageTable",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e0462f9fb71b5144",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "18b8a3eea887a70c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./family/runtime",
+    "export": "resolveStorageTable",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "31c66130861a93f9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./operations",
+    "export": "SqlOperationDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e3009fe1bf88f64c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./operations",
+    "export": "SqlOperationDescriptors",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1f0a30c45357919a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./operations",
+    "export": "SqlOperationEntry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e0ce5699df4c084c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./operations",
+    "export": "SqlOperationRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3465f2439baefb7a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./operations",
+    "export": "createSqlOperationRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b13fb785fa0c517a",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abac91f08e6da5b9",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "Collection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "abac91f08e6da5b9",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "CollectionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "383d60793e92b568",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7e92869f22d11821",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7e92869f22d11821",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "GroupedCollection",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7e92869f22d11821",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "OrmOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "646eefbb98b8b9ad",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "createModelAccessor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d2d6c18effbc97df",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "emptyState",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "11c5d622c5f08c01",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "orderByField",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "159223518f61dc70",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./orm-client",
+    "export": "orm",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "452cc98b12efa3d4",
+    "reason": "A codec trait (CodecTrait) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "AnyCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9679d4d433b459c8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "AnyCodecDescriptorTemplate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1b8d61456bda8395",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "Codec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ad9a6da80dd6534e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "CodecDescriptorRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d00bea6f77f361e8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "ContractCodecRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4f05c00ea5b2550e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "412c4a595c1a0fb0",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./relational-core",
@@ -1755,6 +3780,420 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./relational-core",
+    "export": "RawPlanContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f0c7bc83a0f27756",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlAggregateDescriptorRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aef5b675b0818aec",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlBuilderOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "74c6f63ee068c01e",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlCharCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "599916c62799f17e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlCharCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "599916c62799f17e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlCharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "74f72b5c5757f715",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlCharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "74f72b5c5757f715",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlFloatCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "56929f3ad46e153b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlFloatCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "56929f3ad46e153b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlFloatDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "22ec949bd14ebff9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlFloatDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "22ec949bd14ebff9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlIntCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5852a8de606a4b92",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlIntCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5852a8de606a4b92",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlIntDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eece6e135c8d8727",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eece6e135c8d8727",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlRawCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "23675999f81fe762",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlRawCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "23675999f81fe762",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlRawDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4017e15ccd9e252d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlRawDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4017e15ccd9e252d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlTextCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c4a134cd4a9e07b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlTextCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c4a134cd4a9e07b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlTextDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6dbf46ed5267a8c2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlTextDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6dbf46ed5267a8c2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlVarcharCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "628a445e7266652b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlVarcharCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "628a445e7266652b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlVarcharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b78dfebb901de205",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "SqlVarcharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b78dfebb901de205",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlCharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "296bdacbe624407d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlCharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5a4a8218276daa29",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlFloatColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6a4ab3bdfbd0315b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlFloatDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "00856e5075dc7120",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlIntColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e477288af1f34d3",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "63531ba39ee4a594",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlRawColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "21fc0bd70b35d92c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlRawDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0d7849676a991dd3",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlTextColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eb49bbf0e8f821ec",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlTextDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "df81cce41adf8e97",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlVarcharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b146cd00e71b8bbc",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core",
+    "export": "sqlVarcharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c89d00e3a161403f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/aggregate-descriptor-registry",
+    "export": "SqlAggregateDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "757136e8566feb9d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/aggregate-descriptor-registry",
+    "export": "buildSqlAggregateDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6f3f623742b9d4a6",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/aggregate-descriptor-registry",
+    "export": "isSqlAggregateDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "de3a483bc802e504",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AnyCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "9679d4d433b459c8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "AnyCodecDescriptorTemplate",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1b8d61456bda8395",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "Codec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ad9a6da80dd6534e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "ContractCodecRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4f05c00ea5b2550e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./relational-core/ast",
     "export": "LockConflict",
     "test": "type",
@@ -1762,6 +4201,402 @@
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "a40ca498e618f4c7",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlCharCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "599916c62799f17e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlCharCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "599916c62799f17e",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlCharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "74f72b5c5757f715",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlCharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "74f72b5c5757f715",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlFloatCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "56929f3ad46e153b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlFloatCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "56929f3ad46e153b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlFloatDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "22ec949bd14ebff9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlFloatDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "22ec949bd14ebff9",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlIntCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5852a8de606a4b92",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlIntCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5852a8de606a4b92",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlIntDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eece6e135c8d8727",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eece6e135c8d8727",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlRawCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "23675999f81fe762",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlRawCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "23675999f81fe762",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlRawDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4017e15ccd9e252d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlRawDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4017e15ccd9e252d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlTextCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c4a134cd4a9e07b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlTextCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "3c4a134cd4a9e07b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlTextDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6dbf46ed5267a8c2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlTextDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6dbf46ed5267a8c2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlVarcharCodec",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "628a445e7266652b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlVarcharCodec",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "628a445e7266652b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlVarcharDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b78dfebb901de205",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "SqlVarcharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b78dfebb901de205",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "296bdacbe624407d",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlCharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "5a4a8218276daa29",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "6a4ab3bdfbd0315b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlFloatDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "00856e5075dc7120",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "1e477288af1f34d3",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlIntDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "63531ba39ee4a594",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlRawColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "21fc0bd70b35d92c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlRawDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0d7849676a991dd3",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "eb49bbf0e8f821ec",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlTextDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "df81cce41adf8e97",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharColumn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b146cd00e71b8bbc",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/ast",
+    "export": "sqlVarcharDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "c89d00e3a161403f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/codec-descriptor-registry",
+    "export": "buildCodecDescriptorRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "0e2dcd37da1d37e6",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/collection-methods",
+    "export": "CollectionMethodModel",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "7a9e3cb3263c5e9f",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/expression",
+    "export": "RawPlanContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "f0c7bc83a0f27756",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/functions",
+    "export": "FunctionsContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d892c13c4f1564f5",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "CodecDescriptorRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d00bea6f77f361e8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "412c4a595c1a0fb0",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/query-lane-context",
+    "export": "SqlAggregateDescriptorRegistry",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "aef5b675b0818aec",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./relational-core/types",
+    "export": "SqlBuilderOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "74c6f63ee068c01e",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1792,12 +4627,84 @@
   },
   {
     "path": "./runtime",
+    "export": "ExecutionContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "412c4a595c1a0fb0",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "PreparedExecutionImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b9921dbefec03384",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "PreparedExecutionImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "b9921dbefec03384",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "PreparedStatementImpl",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "cd65ae19e690053c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "PreparedStatementImpl",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "cd65ae19e690053c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "PreparedStatementInternals",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e8235fd2cc61204b",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
     "export": "Runtime",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "da9c7b4f7978d46c",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "RuntimeOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e6e5a65ae09f29c2",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "RuntimeParameterizedCodecDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "43b1f0834147cfa8",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1810,12 +4717,48 @@
   },
   {
     "path": "./runtime",
+    "export": "SqlExecutionOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8228a382131ca8fd",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlExecutionStack",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "d72872fe299d291c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlExecutionStackWithDriver",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "640157ccfd9fe35c",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
     "export": "SqlMiddlewareContext",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "ad6e9fe331ed025d",
     "reason": "The runtime mode middleware receive (ActivityContext.mode) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeAdapterDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "8417d41bee92ab99",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1846,12 +4789,84 @@
   },
   {
     "path": "./runtime",
+    "export": "SqlRuntimeExtensionDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "26bbb357f5853fcb",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlRuntimeTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "39aafc1e1f7ea872",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "SqlStaticContributions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "dc06099776057d54",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
     "export": "TelemetryOutcome",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "c85a8638e9d71881",
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "createAstCodecRegistry",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ca028bc2bf6678ff",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "createExecutionContext",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a1f7134377a002fa",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "createSqlExecutionStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "07e93d590b404476",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "createToSql",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "364061c48fb37112",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./runtime",
+    "export": "lowerSqlPlan",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "35209b2c61bf677f",
+    "reason": "A storage object's control policy (ControlPolicy) now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./runtime",
@@ -1890,6 +4905,114 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
+    "path": "./schema-ir",
+    "export": "SqlColumnDefaultIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4271b89c3c9dd164",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlColumnDefaultIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "4271b89c3c9dd164",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlColumnDefaultIRInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "2427f7497ce13c30",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlColumnIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "940472cf58002492",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlColumnIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "940472cf58002492",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlColumnIRInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "ee2313b0f6781234",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlSchemaIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e52d7940a659e254",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlSchemaIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e52d7940a659e254",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlSchemaIRInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "41b1b9efde2d3baa",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlTableIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0c9d3522b1de5b2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlTableIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0c9d3522b1de5b2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "SqlTableIRInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "87dbe76392d2ebab",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
     "path": "./schema-ir/types",
     "export": "RelationalSchemaNodeKind",
     "test": "type",
@@ -1899,93 +5022,111 @@
     "reason": "The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./contract",
-    "export": "sqlContractCanonicalizationHooks",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Removed with the path patterns the framework used to leave out empty values: each family's `normalizeStorage` now names the defaults it leaves out, and `StorageSort` is renamed `NormalizeStorage` (ADR 010)."
-  },
-  {
-    "path": "./contract/canonicalization-hooks",
-    "export": "*",
-    "test": "path",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "Renamed to `contract/normal-form`: the module now holds the family's normal form of storage, which also leaves out the family's defaults, not only hash hooks (ADR 010)."
-  },
-  {
-    "path": "./family",
-    "export": "SqlContractSerializer",
+    "path": "./schema-ir/types",
+    "export": "SqlColumnDefaultIR",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "4271b89c3c9dd164",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./family",
-    "export": "SqlContractSerializer",
+    "path": "./schema-ir/types",
+    "export": "SqlColumnDefaultIR",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "4271b89c3c9dd164",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./family",
-    "export": "SqlContractSerializerBase",
+    "path": "./schema-ir/types",
+    "export": "SqlColumnDefaultIRInput",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "2427f7497ce13c30",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./family",
-    "export": "SqlContractSerializerBase",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
-  },
-  {
-    "path": "./family/ir",
-    "export": "SqlContractSerializer",
+    "path": "./schema-ir/types",
+    "export": "SqlColumnIR",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "940472cf58002492",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./family/ir",
-    "export": "SqlContractSerializer",
+    "path": "./schema-ir/types",
+    "export": "SqlColumnIR",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "8f554f25f6bc0827",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "940472cf58002492",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./family/ir",
-    "export": "SqlContractSerializerBase",
+    "path": "./schema-ir/types",
+    "export": "SqlColumnIRInput",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "ee2313b0f6781234",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
-    "path": "./family/ir",
-    "export": "SqlContractSerializerBase",
+    "path": "./schema-ir/types",
+    "export": "SqlSchemaIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "e52d7940a659e254",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "SqlSchemaIR",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "81aac9dfdd5fb63f",
-    "reason": "Each family now supplies its normal form of storage as a required `normalizeStorage`, which the framework applies when it writes and when it hashes; the framework's canonicalizer no longer leaves out defaults or empty values by path, so the earlier hooks are gone (ADR 010, ADR 332)."
+    "fingerprint": "e52d7940a659e254",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "SqlSchemaIRInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "41b1b9efde2d3baa",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "SqlTableIR",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0c9d3522b1de5b2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "SqlTableIR",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "a0c9d3522b1de5b2",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+  },
+  {
+    "path": "./schema-ir/types",
+    "export": "SqlTableIRInput",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "87dbe76392d2ebab",
+    "reason": "A set of values in the framework that this export uses now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   }
 ]

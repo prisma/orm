@@ -759,7 +759,7 @@
 (not exported) type SqliteColumnSpecInput = Omit<SqliteColumnSpec, 'default'> & { readonly default?: ColumnDefaultInput; }
 (not exported) type SqliteDatabaseInput = { readonly id: string; readonly entries: SqlNamespaceEntries; }
 (not exported) type SqliteTableSpecInput = Omit<SqliteTableSpec, 'columns'> & { readonly columns: readonly SqliteColumnSpecInput[]; }
-(not exported) type StringLiteralQuote = "'" | '"' | '`'
+(not exported) type StringLiteralQuote = "'" | '"' | '`' | (string & {})
 (not exported) type SyntaxElement = SyntaxNode | SyntaxToken
 (not exported) type SyntaxKind = 'ArrayLiteral' | 'AttributeArg' | 'AttributeArgList' | 'BooleanLiteralExpr' | 'CompositeTypeDeclaration' | 'Document' | 'FieldAttribute' | 'FieldDeclaration' | 'FunctionCall' | 'GenericBlockDeclaration' | 'Identifier' | 'KeyValuePair' | 'MixinDeclaration' | 'MixinInclusion' | 'ModelAttribute' | 'ModelDeclaration' | 'NamedTypeDeclaration' | 'Namespace' | 'NumberLiteralExpr' | 'ObjectField' | 'ObjectLiteralExpr' | 'PathExpr' | 'QualifiedName' | 'StringLiteralExpr' | 'TaggedLiteral' | 'TypeAnnotation' | 'TypesBlock' | (string & {})
 (not exported) type TokenKind = 'At' | 'Colon' | 'Comma' | 'Comment' | 'Dot' | 'DoubleAt' | 'Eof' | 'Equals' | 'Ident' | 'Invalid' | 'LBrace' | 'LBracket' | 'LParen' | 'Newline' | 'NumberLiteral' | 'Plus' | 'Question' | 'RBrace' | 'RBracket' | 'RParen' | 'StringLiteral' | 'Whitespace' | (string & {})

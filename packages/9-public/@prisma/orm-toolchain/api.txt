@@ -487,7 +487,7 @@
 ./cli/control-api: interface DbInitSuccess, readonly optional property marker?: { readonly storageHash: string; readonly profileHash?: string; }
 ./cli/control-api: interface DbInitSuccess, readonly optional property perSpace?: ReadonlyArray<PerSpaceExecutionEntry>
 ./cli/control-api: interface DbInitSuccess, readonly required property destination: { readonly storageHash: string; readonly profileHash?: string; }
-./cli/control-api: interface DbInitSuccess, readonly required property mode: 'apply' | 'plan'
+./cli/control-api: interface DbInitSuccess, readonly required property mode: 'apply' | 'plan' | (string & {})
 ./cli/control-api: interface DbInitSuccess, readonly required property plan: { readonly operations: ReadonlyArray<{ readonly id: string; readonly label: string; readonly operationClass: string; }>; readonly preview?: OperationPreview; }
 ./cli/control-api: interface DbInitSuccess, readonly required property summary: string
 ./cli/control-api: interface DbSignOptions
@@ -529,7 +529,7 @@
 ./cli/control-api: interface DbUpdateSuccess, readonly optional property permitted?: readonly DataProtectionKey[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property appliedStatements: readonly AppliedStatementReport[]
 ./cli/control-api: interface DbUpdateSuccess, readonly required property destination: { readonly storageHash: string; readonly profileHash?: string; }
-./cli/control-api: interface DbUpdateSuccess, readonly required property mode: 'apply' | 'plan'
+./cli/control-api: interface DbUpdateSuccess, readonly required property mode: 'apply' | 'plan' | (string & {})
 ./cli/control-api: interface DbUpdateSuccess, readonly required property plan: { readonly operations: ReadonlyArray<{ readonly id: string; readonly label: string; readonly operationClass: string; }>; readonly preview?: OperationPreview; }
 ./cli/control-api: interface DbUpdateSuccess, readonly required property summary: string
 ./cli/control-api: interface EmitContractConfig
@@ -793,7 +793,7 @@
 ./cli/init-contribution: interface ServerRequirement, readonly required property checkCommand: string
 ./cli/init-contribution: interface ServerRequirement, readonly required property minVersion: string
 ./cli/init-contribution: type ConfigModuleExports = Readonly<Record<string, unknown>>
-./cli/init-contribution: type ContractEntryInput = { readonly kind: 'prisma7-schema'; readonly path: string; } | { readonly kind: 'starter'; readonly mode: ContractSourceFormat; readonly path: string; }
+./cli/init-contribution: type ContractEntryInput = { readonly kind: '%future added value'; readonly path: string; } | { readonly kind: 'prisma7-schema'; readonly path: string; } | { readonly kind: 'starter'; readonly mode: ContractSourceFormat; readonly path: string; }
 ./cli/init-contribution: type InitProbeResult = { readonly kind: 'driver-failed'; readonly driver: string; readonly cause: string; } | { readonly kind: 'driver-missing'; readonly driver: string; readonly cause: string; } | { readonly kind: 'server-version'; readonly serverVersion: string; } | { readonly kind: 'version-unreadable'; readonly detail: string; }
 ./cli/init-output: const InitOutputSchema: ObjectType<{ ok: true; target: string; package: string; authoring: "prisma7" | "psl" | "typescript"; schemaPath: string; filesWritten: string[]; filesDeleted: string[]; filesRenamed: { from: string; to: string; }[]; packagesInstalled: { status: "failed" | "installed" | "skipped"; deps: string[]; devDeps: string[]; requiredPeers: { name: string; version: string; outcome: "already-listed" | "installed" | "left-at-another-version" | "to-install"; }[]; }; contractEmitted: boolean; prisma7: null | { schemaPath: string; configRenamedTo: null | string; scriptsRewritten: string[]; packagesMoved: string[]; }; nextSteps: string[]; warnings: string[]; }, {}>
 ./cli/init-output: type InitOutput = typeof InitOutputSchema.infer
