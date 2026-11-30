@@ -250,6 +250,22 @@ async function resolveFromPolicy(
   });
 }
 
+/** The refusal of `--from @contract` or `--from @db`, which name no contract an origin can start at. */
+export function reservedOriginRefusal(input: string): CliStructuredError | undefined {
+  if (!isReservedContractRef(input) || input === EMPTY_CONTRACT_REF) {
+    return undefined;
+  }
+  return mapRefResolutionError(
+    reservedContractRefRefusal({
+      input,
+      argument: '--from',
+      accepted: `a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF}`,
+      forms: RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
+      fix: `Name a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF} to start from an empty database; \`{bin} migration list\` shows the migrations.`,
+    }),
+  );
+}
+
 export async function resolveFromForPlan(
   input: ResolveFromForPlanInput,
 ): Promise<Result<FromResolution, CliStructuredError>> {
@@ -288,18 +304,9 @@ export async function resolveFromForPlan(
     return resolved;
   }
 
-  if (isReservedContractRef(optionsFrom) && optionsFrom !== EMPTY_CONTRACT_REF) {
-    return notOk(
-      mapRefResolutionError(
-        reservedContractRefRefusal({
-          input: optionsFrom,
-          argument: '--from',
-          accepted: `a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF}`,
-          forms: RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
-          fix: `Name a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF} to plan from an empty database; \`{bin} migration list\` shows the migrations.`,
-        }),
-      ),
-    );
+  const reserved = reservedOriginRefusal(optionsFrom);
+  if (reserved !== undefined) {
+    return notOk(reserved);
   }
 
   const refResult = parseContractRef(optionsFrom, {

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   contractSnapshotDir,
   snapshotsImportPathFrom,
@@ -14,7 +15,9 @@ import {
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
+import { parseContractRef } from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join, relative } from 'pathe';
@@ -22,6 +25,7 @@ import {
   type CliStructuredError,
   errorRuntime,
   errorTargetMigrationNotSupported,
+  mapRefResolutionError,
 } from '../../utils/cli-errors';
 import {
   contractTypesModuleOf,
@@ -40,7 +44,7 @@ import {
   loadContractSpaceAggregateForCli,
   refusePackageCorruptionOnAggregate,
 } from './contract-space-aggregate-loader';
-import { resolveDefaultOriginHash } from './plan-resolution';
+import { reservedOriginRefusal, resolveDefaultOriginHash } from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 export interface MigrationNewOptions {
@@ -158,39 +162,37 @@ export async function executeMigrationNewCommand(
   let fromHash: string | null = null;
 
   if (options.from !== undefined) {
+    const reserved = reservedOriginRefusal(options.from);
+    if (reserved !== undefined) {
+      return notOk(reserved);
+    }
     if (packages.length === 0) {
       return notOk(
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', '--from has no meaning on an empty graph', {
-          why: `--from "${options.from}" was passed, but ${appMigrationsRelative} contains no migrations, so there is no migration target hash it could name.`,
-          fix: 'Omit --from to scaffold the first migration (it records a baseline origin). `migration new --from` accepts the full 64-hex target hash of an existing migration, or a unique prefix of one.',
+          why: `--from "${options.from}" was passed, but ${appMigrationsRelative} contains no migrations, so there is no contract it could name.`,
+          fix: 'Omit --from to scaffold the first migration (it records a baseline origin).',
         }),
       );
     }
-    const matchedHashes = [
-      ...new Set(
-        packages
-          .filter((p) => p.metadata.to.startsWith(options.from ?? ''))
-          .map((p) => p.metadata.to),
-      ),
-    ].sort();
-    if (matchedHashes.length === 0) {
+    const graph = aggregate.app.graph();
+    const parsed = parseContractRef(options.from, {
+      graph,
+      refs: aggregate.app.refs,
+      migrationPaths: { cwd, spaceDir: appMigrationsDir },
+    });
+    if (!parsed.ok) {
+      return notOk(mapRefResolutionError(parsed.failure));
+    }
+    if (!isGraphNode(parsed.value.hash, graph)) {
       return notOk(
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
-          why: `No migration with to hash matching "${options.from}" exists in ${appMigrationsRelative}`,
-          fix: 'Check that the --from hash matches a known migration target hash. `migration new --from` accepts the full 64-hex target hash of an existing migration, or a unique prefix of one.',
+          why: `--from "${options.from}" names contract ${parsed.value.hash}, which no migration in ${appMigrationsRelative} records.`,
+          fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
+          meta: { input: options.from, resolvedHash: parsed.value.hash },
         }),
       );
     }
-    if (matchedHashes.length > 1) {
-      return notOk(
-        errorRuntime('MIGRATION.REF_AMBIGUOUS', `Ambiguous --from prefix: "${options.from}"`, {
-          why: `"${options.from}" is a prefix of ${matchedHashes.length} migration target hashes in ${appMigrationsRelative}: ${matchedHashes.join(', ')}`,
-          fix: 'Provide a longer prefix or the full 64-hex target hash to disambiguate.',
-          meta: { input: options.from, candidates: matchedHashes },
-        }),
-      );
-    }
-    fromHash = matchedHashes[0] ?? null;
+    fromHash = parsed.value.hash === EMPTY_CONTRACT_HASH ? null : parsed.value.hash;
   } else {
     const origin = resolveDefaultOriginHash(aggregate.app, invocation);
     if (!origin.ok) {

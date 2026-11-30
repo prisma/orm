@@ -349,7 +349,7 @@ describe('migration new', () => {
       to: HASH_FROM,
     });
 
-    const run = await harness(project).run(['migration', 'new', '--from', 'beef1', '--json'], {
+    const run = await harness(project).run(['migration', 'new', '--from', 'beef11', '--json'], {
       cwd: project.dir,
     });
 
@@ -376,7 +376,7 @@ describe('migration new', () => {
   });
 
   it('errors when --from is a prefix of several migration targets', async () => {
-    const otherHash = `beef${'2'.repeat(60)}`;
+    const otherHash = `beef11${'2'.repeat(58)}`;
     const project = await createOfflineProject({ storageHash: HASH_TO });
     await seedMigrationPackage({
       appMigrationsDir: project.appMigrationsDir,
@@ -391,7 +391,7 @@ describe('migration new', () => {
       to: otherHash,
     });
 
-    const run = await harness(project).run(['migration', 'new', '--from', 'beef', '--json'], {
+    const run = await harness(project).run(['migration', 'new', '--from', 'beef11', '--json'], {
       cwd: project.dir,
     });
 
@@ -403,7 +403,7 @@ describe('migration new', () => {
       ok: false,
       error: {
         code: 'MIGRATION.REF_AMBIGUOUS',
-        meta: { input: 'beef', candidates: [HASH_FROM, otherHash] },
+        meta: { input: 'beef11', candidates: expect.arrayContaining([HASH_FROM, otherHash]) },
       },
     });
     expect(await scaffoldedDirs(project)).toEqual([
@@ -412,7 +412,7 @@ describe('migration new', () => {
     ]);
   });
 
-  it('treats --from "" as a prefix, not as an absent flag', async () => {
+  it('refuses --from "" as an empty reference, not as an absent flag', async () => {
     const otherHash = `f00d${'4'.repeat(60)}`;
     const project = await createOfflineProject({ storageHash: HASH_TO });
     await seedMigrationPackage({
@@ -435,7 +435,7 @@ describe('migration new', () => {
     expect(run.exitCode).toBe(2);
     expect(run.json.at(-1)).toMatchObject({
       kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.REF_AMBIGUOUS' } },
+      envelope: { ok: false, error: { code: 'MIGRATION.REF_INVALID_FORMAT' } },
     });
   });
 
@@ -454,7 +454,7 @@ describe('migration new', () => {
       to: HASH_FROM,
     });
 
-    const run = await harness(project).run(['migration', 'new', '--from', 'beef', '--json'], {
+    const run = await harness(project).run(['migration', 'new', '--from', 'beef11', '--json'], {
       cwd: project.dir,
     });
 
@@ -462,7 +462,7 @@ describe('migration new', () => {
     expect(run.presented?.data).toMatchObject({ from: HASH_FROM });
   });
 
-  it('errors when --from matches no migration target', async () => {
+  it('errors when --from names no known contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_TO });
     await seedMigrationPackage({
       appMigrationsDir: project.appMigrationsDir,
@@ -478,7 +478,7 @@ describe('migration new', () => {
     expect(run.exitCode).toBe(2);
     expect(run.json.at(-1)).toMatchObject({
       kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.HASH_NOT_IN_GRAPH' } },
+      envelope: { ok: false, error: { code: 'MIGRATION.REF_NOT_FOUND' } },
     });
   });
 
