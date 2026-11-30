@@ -37,6 +37,10 @@ const PLATFORM = [
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../../..');
 
+/** The `exports` keys each platform package published at 8.0.0-rc.25, read from its tagged `package.json`. */
+const LAST_RELEASE_EXPORTS: Readonly<Record<(typeof PLATFORM)[number], readonly string[]>> =
+  JSON.parse(readFileSync(join(here, 'fixtures/last-release-exports.json'), 'utf8'));
+
 /**
  * Each path release 8.0.0-rc.25 published that this change removes or that no longer exports some of
  * its names, with the names it exported at that release. `scripts/generate-platform-paths-tables.mjs` writes it.
@@ -384,17 +388,10 @@ describe.each(AUDIENCES)('the %s script’s list of removed paths', (audience) =
     const listed = Object.entries(PATHS)
       .filter(([, destination]) => destination.removed)
       .map(([path]) => path);
-    const lastRelease = (name: string) => {
-      const result = spawnSync(
-        'git',
-        ['show', `v8.0.0-rc.25:packages/9-public/${name}/package.json`],
-        { cwd: repoRoot, encoding: 'utf8' },
+    const lastRelease = (name: (typeof PLATFORM)[number]) =>
+      LAST_RELEASE_EXPORTS[name].map((subpath) =>
+        subpath === '.' ? name : `${name}/${subpath.slice(2)}`,
       );
-      const manifest: { exports?: Record<string, unknown> } = JSON.parse(result.stdout);
-      return Object.keys(manifest.exports ?? {})
-        .filter((subpath) => subpath !== './package.json')
-        .map((subpath) => (subpath === '.' ? name : `${name}/${subpath.slice(2)}`));
-    };
     const gone = PLATFORM.flatMap((name) =>
       lastRelease(name).filter((path) => !publishedPaths(name).has(path)),
     ).filter((path) => !REMOVED_BY_OTHER_CHANGES.has(path));
