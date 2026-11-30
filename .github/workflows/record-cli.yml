@@ -72,13 +72,21 @@ jobs:
         run: pnpm --filter @internal/cli record --no-cache --all-journeys
 
       - name: Create pull request
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
-        with:
-          commit-message: "chore(cli): regenerate recordings"
-          title: "chore(cli): regenerate CLI recordings"
-          body: |
-            Automated regeneration of CLI terminal recordings (SVG + ASCII).
-
-            Triggered by `workflow_dispatch` on `${{ github.ref_name }}`.
-          branch: chore/regenerate-cli-recordings
-          delete-branch: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+          BRANCH: chore/regenerate-cli-recordings-${{ github.run_id }}
+        run: |
+          if [ -z "$(git status --porcelain -- packages/1-framework/3-tooling/cli/recordings)" ]; then
+            echo "The recordings did not change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add packages/1-framework/3-tooling/cli/recordings
+          git commit -s -m "chore(cli): regenerate recordings"
+          git push origin "$BRANCH"
+          gh pr create --base "$BASE" --head "$BRANCH" \
+            --title "chore(cli): regenerate CLI recordings" \
+            --body "Automated regeneration of CLI terminal recordings (SVG + ASCII). Triggered by workflow_dispatch on \`$BASE\`."
