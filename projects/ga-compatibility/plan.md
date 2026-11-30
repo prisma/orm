@@ -48,11 +48,11 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | 4 | ✅ 2/2 | API check in CI | none | Both checks are required on `main` | Follow-ups after GA, below |
 | 5 | 🔄 2/5 | Additions that break | niamh-86 | prisma/orm#31257 and #31259 wait for Will's review | Sets on types that are not exported |
 | 6 | 🔄 7/8 | Versions, levels, dependencies | keithrichards-58 | Everything before the release merged | create-prisma lists the platform packages (TML-3956) |
-| 7 | 🔄 0/2 | Prisma's own tables | laozi-26 | prisma/orm#31242 approved, CI running; #31234 approved, a draft until then | Extension schema choice (GA plan, stream 6 row 18) |
-| 12 | 🔄 | Published policy | horace-65 | Prisma ORM page live (prisma/web#8959) | prisma/orm pull request pointing `docs/oss/versioning.md` at it; Will decides on the `prisma` tool and Composer |
+| 7 | 🔄 0/2 | Prisma's own tables | laozi-26 | prisma/orm#31242 folded into #31234, which merges both as one | Extension schema choice (GA plan, stream 6 row 18) |
+| 12 | 🔄 | Published policy | horace-65 | Prisma ORM page live (prisma/web#8959); prisma/orm#31267 points `docs/oss/versioning.md` at it | Review #31267; Will decides on the `prisma` tool and Composer |
 | 13 | 🔄 | The `prisma` tool's interface | cli-work | Design being written, nothing open | Design discussion with Will |
 
-Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved with auto-merge on. The next release candidate waits for #31263, #31242 and #31234.
+Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved with auto-merge on. The next release candidate waits for #31263 and #31234.
 
 ## Projects that GA requires
 
