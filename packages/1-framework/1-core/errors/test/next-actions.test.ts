@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorConfigFileNotFound, errorContractValidationFailed } from '../src/control';
-import { errorMarkerMissing, errorMarkerRequired, errorMarkerRowCorrupt } from '../src/execution';
+import { errorSignatureMissing, errorSignatureRowCorrupt } from '../src/execution';
 import { errorMigrationFileMissing } from '../src/migration';
 
 /**
@@ -43,8 +43,46 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerMissing', () => {
-    const error = errorMarkerMissing();
+  it('errorContractValidationFailed on a contract snapshot advises upgrading or restoring it, not emitting it', () => {
+    const error = errorContractValidationFailed('zzz must be removed', { artifact: 'snapshot' });
+
+    expect(error.fix).not.toContain('no command rewrites it');
+    expect(error.nextActions?.map(({ label }) => label)).toEqual([
+      'If the file was edited by hand, restore it from version control',
+      'If an earlier release wrote the snapshot, follow the app upgrade instructions',
+    ]);
+  });
+
+  it('errorContractValidationFailed on a contract snapshot a command writes again advises deleting it and running that command', () => {
+    const error = errorContractValidationFailed('zzz must be removed', {
+      artifact: 'snapshot',
+      rewrittenBy: {
+        snapshotDirectory: 'migrations/snapshots/abc',
+        command: '{bin} db migrate --advance-ref db',
+        effect: 'applies any pending migrations, then writes the snapshot again',
+      },
+    });
+
+    expect(error.fix).toContain(
+      'Or delete migrations/snapshots/abc and run `{bin} db migrate --advance-ref db`, which applies any pending migrations, then writes the snapshot again.',
+    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'If the file was edited by hand, restore it from version control',
+      },
+      expect.objectContaining({ kind: 'open-url' }),
+      {
+        kind: 'run-command',
+        label:
+          'Or delete migrations/snapshots/abc and run this command, which applies any pending migrations, then writes the snapshot again',
+        command: '{bin} db migrate --advance-ref db',
+      },
+    ]);
+  });
+
+  it('errorSignatureMissing', () => {
+    const error = errorSignatureMissing();
 
     expect(error.fix).toBe('Run `{bin} db sign --db <url>` to sign the database');
     expect(error.nextActions).toEqual([
@@ -52,38 +90,14 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
-  it('errorMarkerRowCorrupt', () => {
-    const error = errorMarkerRowCorrupt({
+  it('errorSignatureRowCorrupt offers no next action, so its fix is the advice shown', () => {
+    const error = errorSignatureRowCorrupt({
       why: 'core_hash must be a string',
       space: 'app',
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
 
-    expect(error.nextActions).toEqual([
-      {
-        kind: 'run-command',
-        label: 'Write a fresh marker',
-        command: '{bin} db sign --db <url>',
-        reason:
-          'Delete the invalid prisma_contract.marker row for space "app" first — this command then writes a valid one.',
-      },
-    ]);
-  });
-
-  it('errorMarkerRequired defaults to signing the database', () => {
-    const error = errorMarkerRequired();
-
-    expect(error.fix).toBe('Run `{bin} db init` first to sign the database');
-    expect(error.nextActions).toEqual([
-      { kind: 'run-command', label: 'Sign the database', command: '{bin} db init' },
-    ]);
-  });
-
-  it('errorMarkerRequired lets a caller replace the default actions', () => {
-    const nextActions = [{ kind: 'done', label: 'Nothing to do' }] as const;
-    const error = errorMarkerRequired({ nextActions });
-
-    expect(error.nextActions).toEqual(nextActions);
+    expect(error.nextActions).toBeUndefined();
   });
 
   it('errorMigrationFileMissing', () => {

@@ -50,7 +50,7 @@ export function describeTransactionIsolation(server: LiveServer): void {
         try {
           await using db = server.client({
             url,
-            verifyMarker: false,
+            verifyContractSignature: false,
             poolOptions: { max: 1 },
             transactionOptions: { isolationLevel: 'Serializable', timeout: 1 },
             middleware: [
@@ -132,7 +132,7 @@ export function describeTransactionIsolation(server: LiveServer): void {
         try {
           await using db = server.client({
             url,
-            verifyMarker: false,
+            verifyContractSignature: false,
             poolOptions: { max: 1 },
             transactionOptions: { isolationLevel: 'RepeatableRead', timeout: 100 },
           });
@@ -178,7 +178,11 @@ export function describeTransactionIsolation(server: LiveServer): void {
         const failure = new Error('BEGIN unavailable after SET');
         const observed = observeStarts(server, failure);
         try {
-          await using db = server.client({ url, verifyMarker: false, poolOptions: { max: 1 } });
+          await using db = server.client({
+            url,
+            verifyContractSignature: false,
+            poolOptions: { max: 1 },
+          });
           const identity = db.raw.sql`SELECT CONNECTION_ID() AS id`
             .returnsRow({ id: 'mysql/bigint@1' })
             .build();

@@ -102,7 +102,7 @@ function createTestContract(
         : new SqlStorage({ ...storage, storageHash: storageHashValue }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     ...overrides,
@@ -183,7 +183,7 @@ function contractToSchemaIR(
     },
     roles: [],
     existingSchemas: [],
-    pgVersion: '',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -862,7 +862,7 @@ function createDemoContract(
     storage: new SqlStorage({ ...storage, storageHash: storageHashValue }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: { pgvector: {} },
     meta: {},
     ...overrides,

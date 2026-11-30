@@ -94,7 +94,7 @@ function tree(namespaces: Record<string, PostgresNamespaceSchemaNode>) {
     namespaces,
     roles: [],
     existingSchemas: Object.keys(namespaces),
-    pgVersion: '',
+    serverVersionNumber: undefined,
   });
 }
 
@@ -165,7 +165,7 @@ function describedContractWithNativeEnum(input: {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

@@ -21,11 +21,13 @@ Provide a deterministic, verifiable representation of the application's data con
 
 - **Parse**: Accept `Contract` values from authoring surfaces
 - **Validate**: Core structure validation (family-specific validation is the caller's responsibility)
-- **Canonicalize**: Compute `storageHash` (schema meaning), `executionHash` (execution defaults), and `profileHash` (capabilities/pins) from canonical JSON
+- **Canonicalize**: Compute `storageHash` (schema meaning), `executionHash` (execution defaults), and `profileHash` (the capabilities the contract requires) from canonical JSON
 - **Emit**: Generate `contract.json` and `contract.d.ts` with family-specific type generation
 - **Descriptor-Agnostic**: The emitter is completely agnostic to how descriptors are produced. It receives pre-assembled `OperationRegistry`, `codecTypeImports`, and `extensionIds` from the CLI or family helpers—no pack manifest parsing happens inside the emitter.
 
-**Note**: The emitter does NOT normalize contracts. Normalization must happen in the contract builder when the contract is created. The emitter assumes contracts are already normalized (all required fields present, including `schemaVersion`, `models`, `relations`, `storage`, `extensions`, `capabilities`, `meta`, and `sources`). All fields can be empty objects/arrays, but they must be present.
+**Note**: The emitter writes the `formatVersion` that the family's contract serializer prints first in `contract.json`; a contract in memory carries none.
+
+**Note**: The emitter does NOT normalize contracts. Normalization must happen in the contract builder when the contract is created. The emitter assumes contracts are already normalized (all required fields present, including `models`, `relations`, `storage`, `extensions`, `requiredCapabilities`, `meta`, and `sources`). All fields can be empty objects/arrays, but they must be present.
 
 **Non-goals:**
 - Migration planning or execution
@@ -101,15 +103,8 @@ flowchart TD
 
 **Known limitation**: The SQL emitter provides its own `generateModelsType` that derives field codecs from storage table columns (since SQL `model.fields.codecId` is not populated at authoring time). This means the shared `generateModelsType` utility is only used by Mongo. A future change to populate `model.fields.codecId` at authoring time would eliminate this override.
 
-### Hashing (`hashing.ts`)
-- `computeStorageHash`: SHA-256 of schema structure (models, storage, relations)
-- `computeExecutionHash`: SHA-256 of execution defaults
-- `computeProfileHash`: SHA-256 of capabilities and adapter pins
-
-### Canonicalization (`canonicalization.ts`)
-- `canonicalizeContract`: Normalizes contract into stable JSON string for hashing
-- Excludes `_generated` metadata field from canonicalization to ensure determinism
-- Sorts object keys, omits default values, and orders top-level fields consistently
+### Hashing and canonicalization
+The emitter computes no hash and canonicalizes no contract itself: it calls `@internal/contract/hashing`. The storage hash covers `storage` in the family's normal form, the profile hash the capabilities that are on, and the execution hash `execution` ([ADR 332](../../../../docs/architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)). [ADR 010](../../../../docs/architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md) gives how `contract.json` and the hash input are printed.
 
 **Note**: Extension pack descriptor wiring happens in the CLI/family layer. The emitter only sees the resulting type import arrays.
 
@@ -147,7 +142,6 @@ import { sqlEmission } from '@internal/sql-contract-emitter';
 
 // Emit contract
 const contract: Contract = {
-  schemaVersion: '1',
   targetFamily: 'sql',
   target: 'postgres',
   // ... contract structure

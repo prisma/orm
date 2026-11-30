@@ -20,10 +20,10 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'decea1c09470f585765796e517afce2670032fd65e8eb11867ac354169e76e02'>;
+  StorageHashBase<'561980b276ea5342d444c457e44e846b4e0df9491d7611ae3655ea9223dce696'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
+  ProfileHashBase<'f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -468,21 +468,14 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
+  readonly requiredCapabilities: {
+    readonly conn: { readonly interactiveTransactions: true };
+    readonly db: {
+      readonly checkConstraint: true;
+      readonly defaultInInsert: true;
       readonly distinctOn: true;
       readonly forKeyShare: true;
       readonly forNoKeyUpdate: true;
-      readonly jsonAgg: true;
-      readonly lateral: true;
-      readonly limit: true;
-      readonly orderBy: true;
-      readonly returning: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly enums: true;
       readonly forShare: true;
       readonly forUpdate: true;
       readonly insertOnConflictSkip: true;

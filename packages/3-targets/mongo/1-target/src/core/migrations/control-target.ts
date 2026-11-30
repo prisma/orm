@@ -9,7 +9,6 @@ import type {
   MongoRunnerDependencies,
 } from '@internal/family-mongo/control-adapter';
 import {
-  APP_SPACE_ID,
   type MigrationRunner,
   type MigrationRunnerPerSpaceSuccessValue,
   type MigrationRunnerResult,
@@ -88,12 +87,12 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
         // Mongo cannot wrap DDL ops in a session transaction (createCollection,
         // createIndex, collMod, setValidation all bypass transactions even on
         // replica sets), so the cross-space envelope is *resumable* rather than
-        // transactional. Per-space-internal verify-gated marker atomicity
+        // transactional. Per-space-internal verify-gated signature atomicity
         // already lives in `MongoMigrationRunner.execute`: ops apply, schema is
-        // introspected and verified, and the marker advances only on verify-pass.
+        // introspected and verified, and the signature advances only on verify-pass.
         // This loop composes that guarantee across spaces — earlier-advanced
-        // markers are not rolled back when a later space fails. Re-running reads
-        // each marker, finds spaces 1..N−1 at-head (no-op skip), retries N onward.
+        // signatures are not rolled back when a later space fails. Re-running reads
+        // each signature, finds spaces 1..N−1 at-head (no-op skip), retries N onward.
         //
         // Per-space verify is scoped by `scopeVerifyResultToSpace`: the live DB
         // holds collections owned by sibling contract spaces, so each space
@@ -112,7 +111,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           if (expectedDatabasePolicies !== undefined) {
             cachedDeps ??= family.createRunnerDependencies({ driver });
             const checked = await checkDatabasePolicies(
-              cachedDeps.markerOps,
+              cachedDeps.signatureOps,
               expectedDatabasePolicies,
             );
             if (!checked.ok) return notOk(checked.failure);
@@ -142,9 +141,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
               ...runnerOptions,
               scopeVerifyResult,
               databaseChangedBefore: changedDatabase,
-              ...(space === APP_SPACE_ID
-                ? ifDefined('checkedPolicies', expectedDatabasePolicies)
-                : {}),
+              ...ifDefined('policiesInForce', expectedDatabasePolicies),
             });
             if (!result.ok) {
               return notOk(withFailingSpace(result.failure, space));

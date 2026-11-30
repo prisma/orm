@@ -2,7 +2,7 @@ import {
   VERIFY_CODE_SCHEMA_FAILURE,
   type VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /**
  * The combined per-space contract-satisfaction result plus the standalone
@@ -46,7 +46,7 @@ export function combineVerifyResults(
 ): CombinedVerifyResult {
   const appResult = perSpace.get(appSpaceId) ?? perSpace.values().next().value;
   if (appResult === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       'Aggregate verifier returned no per-space verify results — this is a wiring bug.',
     );
   }

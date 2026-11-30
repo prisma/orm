@@ -1,7 +1,8 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
 import { createMigrationPlan } from '@internal/family-sql/control';
+import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import type { MysqlPlanTargetDetails } from '../../src/core/migrations/planner-target-details';
@@ -42,9 +43,9 @@ function recorder(options: RecorderOptions = {}) {
   } as unknown as SqlControlDriverInstance<'mysql'>;
   const family = {
     bootstrapControlTableQueries: () => [],
-    async readMarker() {
-      events.push('readMarker');
-      const thrown = options.throwOn?.('readMarker');
+    async readSignature() {
+      events.push('readSignature');
+      const thrown = options.throwOn?.('readSignature');
       if (thrown !== undefined) throw thrown;
       return null;
     },
@@ -58,8 +59,8 @@ function recorder(options: RecorderOptions = {}) {
       events.push('verifySchema');
       return { ok: true };
     },
-    async initMarker({ space }: { space: string }) {
-      events.push(`initMarker ${space}`);
+    async initSignature({ space }: { space: string }) {
+      events.push(`initSignature ${space}`);
     },
     async writeLedgerEntry({ space }: { space: string }) {
       events.push(`writeLedgerEntry ${space}`);
@@ -115,14 +116,14 @@ function run(recorded: ReturnType<typeof recorder>, spaces: readonly string[]) {
 }
 
 describe('the MySQL migration runner', () => {
-  it('applies, verifies and marks each space in turn, holding the marker lock throughout', async () => {
+  it('applies, verifies and marks each space in turn, holding the signature lock throughout', async () => {
     const recorded = recorder();
     const result = await run(recorded, ['ext', 'app']);
     expect({ ok: result.ok, events: recorded.events }).toEqual({
       ok: true,
       events: [
         'GET_LOCK',
-        'readMarker',
+        'readSignature',
         'POST ext',
         'PRE ext',
         'EXEC ext',
@@ -130,10 +131,10 @@ describe('the MySQL migration runner', () => {
         'introspect',
         'verifySchema',
         'START TRANSACTION',
-        'initMarker ext',
+        'initSignature ext',
         'writeLedgerEntry ext',
         'COMMIT',
-        'readMarker',
+        'readSignature',
         'POST app',
         'PRE app',
         'EXEC app',
@@ -141,7 +142,7 @@ describe('the MySQL migration runner', () => {
         'introspect',
         'verifySchema',
         'START TRANSACTION',
-        'initMarker app',
+        'initSignature app',
         'writeLedgerEntry app',
         'COMMIT',
         'RELEASE_LOCK',
@@ -155,7 +156,7 @@ describe('the MySQL migration runner', () => {
     expect({
       failure: failureFacts(result),
       last: recorded.events.slice(-2),
-      marked: recorded.events.filter((event) => event.startsWith('initMarker')),
+      marked: recorded.events.filter((event) => event.startsWith('initSignature')),
     }).toEqual({
       failure: {
         code: 'MIGRATION.EXECUTION_FAILED',
@@ -163,7 +164,7 @@ describe('the MySQL migration runner', () => {
         databaseUnchanged: false,
       },
       last: ['EXEC app', 'RELEASE_LOCK'],
-      marked: ['initMarker ext'],
+      marked: ['initSignature ext'],
     });
   });
 
@@ -246,14 +247,14 @@ describe('the MySQL migration runner, when something throws', () => {
   );
 
   it('rethrows a structured error with its own code, fix and docs link, naming the space and whether the database changed', async () => {
-    const corrupt = structuredError('CONTRACT.MARKER_ROW_CORRUPT', 'Marker row is corrupt', {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'Signature row is corrupt', {
       fix: 'Delete the row, then run db sign.',
-      docsUrl: 'https://pris.ly/marker',
+      docsUrl: 'https://pris.ly/signature',
       meta: { space: 'app' },
     });
     let reads = 0;
     const recorded = recorder({
-      throwOn: (event) => (event === 'readMarker' && ++reads === 2 ? corrupt : undefined),
+      throwOn: (event) => (event === 'readSignature' && ++reads === 2 ? corrupt : undefined),
     });
     const thrown = await run(recorded, ['ext', 'app']).catch((error: unknown) => error);
     expect({
@@ -265,17 +266,135 @@ describe('the MySQL migration runner, when something throws', () => {
       released: recorded.events.at(-1),
     }).toEqual({
       same: true,
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
       fix: 'Delete the row, then run db sign.',
-      docsUrl: 'https://pris.ly/marker',
+      docsUrl: 'https://pris.ly/signature',
       meta: { space: 'app', failingSpace: 'app', databaseUnchanged: false },
       released: 'RELEASE_LOCK',
     });
   });
 
   it('rethrows an internal error as it is', async () => {
-    const bug = new InternalError('broken invariant');
+    const bug = new InvariantError('broken invariant');
     const recorded = recorder({ throwOn: (event) => (event === 'introspect' ? bug : undefined) });
     await expect(run(recorded, ['app'])).rejects.toBe(bug);
+  });
+
+  it('counts a run that records only the policies as a change, so a later failing space does not say the database is unchanged', async () => {
+    const recorded = recorder({ failExecute: 'ext' });
+    const family = {
+      ...recorded.family,
+      async readSignature({ space }: { space: string }) {
+        recorded.events.push('readSignature');
+        return space === 'app'
+          ? {
+              storageHash: HASH,
+              profileHash: HASH,
+              contractJson: null,
+              canonicalVersion: null,
+              updatedAt: new Date(0),
+              appTag: null,
+              meta: {},
+              invariants: [],
+            }
+          : null;
+      },
+      async recordDatabasePolicies() {
+        recorded.events.push('recordDatabasePolicies');
+      },
+    } as unknown as SqlControlFamilyInstance;
+    const options = (space: string, plan: ReturnType<typeof planFor>) => ({
+      space,
+      plan,
+      driver: recorded.driver,
+      destinationContract: { storage: { storageHash: HASH } } as never,
+      policy: { allowedOperationClasses: ['additive' as const] },
+      frameworkComponents: [],
+      migrationEdges: [],
+    });
+    const selfEdge = createMigrationPlan<MysqlPlanTargetDetails>({
+      targetId: 'mysql',
+      spaceId: 'app',
+      origin: { storageHash: HASH },
+      destination: { storageHash: HASH },
+      operations: [],
+      providedInvariants: [],
+    });
+
+    const result = await createMysqlMigrationRunner(family).execute({
+      driver: recorded.driver,
+      perSpaceOptions: [
+        { ...options('app', selfEdge), databasePolicies: DEFAULT_DATABASE_POLICIES },
+        options('ext', planFor('ext')),
+      ],
+    });
+
+    expect({
+      recorded: recorded.events.includes('recordDatabasePolicies'),
+      failure: result.ok ? undefined : result.failure.meta,
+    }).toMatchObject({
+      recorded: true,
+      failure: { failingSpace: 'ext', databaseUnchanged: false },
+    });
+  });
+
+  it('does not say the database is unchanged when the commit of a policies-only run fails, since the server may have committed it', async () => {
+    const recorded = recorder({
+      throwOn: (event) =>
+        event === 'COMMIT' ? new Error('connection lost during COMMIT') : undefined,
+    });
+    const family = {
+      ...recorded.family,
+      async readSignature({ space }: { space: string }) {
+        recorded.events.push('readSignature');
+        return space === 'app'
+          ? {
+              storageHash: HASH,
+              profileHash: HASH,
+              contractJson: null,
+              canonicalVersion: null,
+              updatedAt: new Date(0),
+              appTag: null,
+              meta: {},
+              invariants: [],
+            }
+          : null;
+      },
+      async recordDatabasePolicies() {
+        recorded.events.push('recordDatabasePolicies');
+      },
+    } as unknown as SqlControlFamilyInstance;
+    const options = (space: string, plan: ReturnType<typeof planFor>) => ({
+      space,
+      plan,
+      driver: recorded.driver,
+      destinationContract: { storage: { storageHash: HASH } } as never,
+      policy: { allowedOperationClasses: ['additive' as const] },
+      frameworkComponents: [],
+      migrationEdges: [],
+    });
+    const selfEdge = createMigrationPlan<MysqlPlanTargetDetails>({
+      targetId: 'mysql',
+      spaceId: 'app',
+      origin: { storageHash: HASH },
+      destination: { storageHash: HASH },
+      operations: [],
+      providedInvariants: [],
+    });
+
+    const result = await createMysqlMigrationRunner(family).execute({
+      driver: recorded.driver,
+      perSpaceOptions: [
+        { ...options('app', selfEdge), databasePolicies: DEFAULT_DATABASE_POLICIES },
+      ],
+    });
+
+    expect({
+      recorded: recorded.events.includes('recordDatabasePolicies'),
+      failure: result.ok ? undefined : result.failure.meta,
+    }).toMatchObject({
+      recorded: true,
+      failure: { failingSpace: 'app', databaseUnchanged: false },
+    });
   });
 });

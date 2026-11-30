@@ -120,7 +120,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             expect(result).toMatchObject({
               ok: true,
               migrationsApplied: 1,
-              markerHash: storageHash(dir),
+              signatureHash: storageHash(dir),
               advancedRef: { name: 'db', hash: storageHash(dir) },
             });
             expect(dbRefHash(dir)).toBe(storageHash(dir));
@@ -179,8 +179,8 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             ['index.User.User_email_key', 'additive'],
             ['index._PostToTag._PostToTag_B_index', 'additive'],
             ['foreignKey.Post.Post_authorId_fkey', 'additive'],
-            ['foreignKey._PostToTag._PostToTag_A_fkey', 'additive'],
             ['foreignKey._PostToTag._PostToTag_B_fkey', 'additive'],
+            ['foreignKey._PostToTag._PostToTag_A_fkey', 'additive'],
           ]);
           expect(renderedSql(baseline)).toContain('CONSTRAINT "_PostToTag_AB_pkey" PRIMARY KEY');
           const bundleNames = [additivePlan['baselineDir'], additivePlan['dir']].map((bundleDir) =>
@@ -363,7 +363,7 @@ describe('Prisma 8 taking over migrations from the Prisma 7 schema', () => {
             expect(replayed).toMatchObject({
               ok: true,
               migrationsApplied: 6,
-              markerHash: keyHash,
+              signatureHash: keyHash,
             });
             expect(await constraintNames(freshUrl)).toEqual(
               await constraintNames(connectionString),

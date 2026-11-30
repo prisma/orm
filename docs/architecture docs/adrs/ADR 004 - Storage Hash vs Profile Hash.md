@@ -10,45 +10,27 @@
 ## Decision
 
 - Split hashing into two layers
-- **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section plus target headers
-- **profileHash (pinned)**: a deterministic hash of the contract’s declared capability requirements (`capabilities`) plus target headers
-- Store both in artifacts and in the database marker
+- **storageHash** (previously referred to as “coreHash” in early docs): a deterministic hash of the contract’s `storage` section, in its family’s normal form
+- **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
+- Store both in artifacts and in the database's contract signature
 - Use storageHash for applicability of migrations and plan verification
-- Use profileHash to enforce capability parity with the database marker; runtime compares equality to the marker, not a freshly computed runtime profile
+- Use profileHash to enforce capability parity with the database's contract signature; runtime compares equality to the signature, not a freshly computed runtime profile
 
 ## Details
 
-### What contributes to storageHash
+### What each hash covers
 
-`storageHash` is computed from a canonicalized object that includes:
-
-- `schemaVersion`
-- `targetFamily`
-- `target`
-- `storage`
-
-It intentionally excludes `models`, `relations`, `capabilities`, and `meta`, and the *content* of `extensions`. The canonicalized object always carries an `extensions` key (an empty object when no extension contributes), so the key itself is part of the hashed bytes even though extension content never contributes.
-
-### What contributes to profileHash
-
-`profileHash` is computed from a canonicalized object that includes:
-
-- `schemaVersion`
-- `targetFamily`
-- `target`
-- `capabilities`
-
-It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the *content* of `extensions` (the empty `extensions` key is present in the canonical form, as above).
+`storageHash` is the SHA-256 of `{ storage }`, with `storage` in its family's normal form. `profileHash` is the SHA-256 of `{ requiredCapabilities }`, with each flag that is off left out. Neither covers the target, the family, the file's format version, `domain`, `meta` or `extensions`. [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) says why each hash covers only its own section and why the rules do not change within a major version; [ADR 010](ADR%20010%20-%20Canonicalization%20Rules.md) gives the computation.
 
 ### Emission and storage
 
 - Emitter produces `contract.json` and computes both hashes via canonicalization:
-  - `storageHash = sha256(canonicalize({ schemaVersion, targetFamily, target, storage }))`
-  - `profileHash = sha256(canonicalize({ schemaVersion, targetFamily, target, capabilities }))`
-- Database marker stores both hashes (plus optional diagnostic JSON and metadata)
-  - Note: the Postgres marker table column is still named `core_hash`, but it stores the **contract `storageHash`**
+  - `storageHash = sha256(canonicalize({ storage: normalizeStorage(storage) }))`
+  - `profileHash = sha256(canonicalize({ requiredCapabilities: flagsThatAreOn(requiredCapabilities) }))`
+- Contract signature stores both hashes (plus optional diagnostic JSON and metadata)
+  - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
-- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads marker `profile_hash` and enforces equality with the contract's `profileHash`
+- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads signature `profile_hash` and enforces equality with the contract's `profileHash`
 - Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
@@ -58,7 +40,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 - **Runtime**: block or warn per environment policy
 
 #### profileHash mismatch
-- **Runtime**: blocking error by default (contract/target-mismatch). The app must re-verify against the database (or update the contract) so the marker reflects the pinned profile.
+- **Runtime**: blocking error by default (contract/target-mismatch). The app must re-verify against the database (or update the contract) so the contract signature reflects the pinned profile.
 - **Advisors**: suggest reconciliation steps (enable required capabilities, install extensions, or update contract/pins)
 - **PPg**: can surface remediation instructions
 
@@ -66,7 +48,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 
 - Add nullable column (DDL/storage changes) → new storageHash
 - Add an index (DDL/storage changes) → new storageHash
-- Enable a declared capability flag (capabilities change) → new profileHash
+- Add a capability to the contract's `requiredCapabilities` → new profileHash
 - Change a physical storage attribute represented in `storage` → new storageHash
 
 ## Alternatives considered
@@ -85,7 +67,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 
 ### Trade-offs
 
-- Slightly more complexity in artifacts and marker schema
+- Slightly more complexity in artifacts and contract signature schema
 - Requires careful classification of fields into core vs profile
 
 ## Scope and non-goals
@@ -93,7 +75,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 ### In scope for MVP
 
 - Define canonicalization rules and implement both hashes in emitter
-- Persist both hashes in the database marker and artifacts
+- Persist both hashes in the database's contract signature and artifacts
 - Runtime verification against storageHash and errors for profileHash drift
 - Preflight diagnostics for both categories
 
@@ -105,7 +87,7 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 ## Backwards compatibility and migration
 
 - Existing contracts without profileHash are treated as profileHash = null
-- Marker migration adds a nullable profile_hash column and a marker schema version bump
+- Contract signature migration adds a nullable profile_hash column and a signature schema version bump
 - Old environments continue to verify coreHash as before
 
 ## Open questions
@@ -118,4 +100,4 @@ It intentionally excludes `storage`, `models`, `relations`, and `meta`, and the 
 
 - Adopt a two-layer hashing scheme with storageHash for storage identity and profileHash for pinned capability profile
 - Verify storageHash for applicability and safety, surface profileHash drift with advisor guidance
-- Persist both in artifacts and database markers to support deterministic planning, safe execution, and platform insights
+- Persist both in artifacts and contract signatures to support deterministic planning, safe execution, and platform insights

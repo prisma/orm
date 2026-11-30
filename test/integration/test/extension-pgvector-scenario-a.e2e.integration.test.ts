@@ -1,5 +1,5 @@
 /**
- * pgvector's contract space through `db init` against PGlite, which ships the `vector` extension. The pack's contract declares the extension, so the planner creates it from the pack's migration that starts at the empty contract, before the app space's `Doc` table and its `vector(N)` column. Both spaces get markers, neither records an invariant, and a `Doc` row with an embedding round-trips.
+ * pgvector's contract space through `db init` against PGlite, which ships the `vector` extension. The pack's contract declares the extension, so the planner creates it from the pack's migration that starts at the empty contract, before the app space's `Doc` table and its `vector(N)` column. Both spaces get signatures, neither records an invariant, and a `Doc` row with an embedding round-trips.
  *
  * pgvector is consumed only through its published `/control` export.
  */
@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgresAdapterDescriptor from '@internal/adapter-postgres/control';
 import { executeDbInit } from '@internal/cli/control-api';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import { computeStorageHash } from '@internal/contract/hashing';
+import { type Contract, profileHash } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvectorExtensionDescriptor from '@internal/extension-pgvector/control';
 import sqlFamilyDescriptor from '@internal/family-sql/control';
@@ -17,10 +18,12 @@ import { createControlStack } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import postgresTargetDescriptor, { parsePostgresListText } from '@internal/target-postgres/control';
 import { applicationDomainOf, createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaTables } from './postgres-bootstrap';
 
 const TEST_INVOCATION = { cwd: process.cwd(), configPath: undefined, dbGiven: false };
 
@@ -39,17 +42,25 @@ const pgvectorContract = getPgvectorContractSpace().contractJson;
 const pgvectorHeadRef = getPgvectorContractSpace().headRef;
 const PGVECTOR_STORAGE_HASH = pgvectorContract.storage.storageHash;
 
-const APP_CONTRACT_HASH = coreHash('pgvector-e2e-app-v1');
 const APP_PROFILE_HASH = profileHash('pgvector-e2e-app-profile-v1');
 const APP_TABLE = 'Doc';
 const APP_FIELD = 'embedding';
 const VECTOR_LENGTH = 3;
 
 function buildAppContract(): Contract<SqlStorage> {
-  return familyInstance.deserializeContract(buildAppContractPojo()) as Contract<SqlStorage>;
+  return familyInstance.deserializeContract(buildAppContractDocument()) as Contract<SqlStorage>;
 }
 
-function buildAppContractPojo(): Contract<SqlStorage> {
+/** The contract document with the storage hash its storage gives, as `contract emit` writes it. */
+function withItsStorageHash<T extends { readonly storage: Record<string, unknown> }>(
+  document: T,
+): T {
+  const { storageHash: _placeholder, ...storage } = document.storage;
+  const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage });
+  return { ...document, storage: { ...document.storage, storageHash } };
+}
+
+function buildAppContractDocument() {
   const embeddingColumn = {
     codecId: VECTOR_CODEC_ID,
     dataType: 'pgvector/vector',
@@ -58,12 +69,13 @@ function buildAppContractPojo(): Contract<SqlStorage> {
     typeParams: { length: VECTOR_LENGTH },
   };
 
-  return {
+  return withItsStorageHash({
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     profileHash: APP_PROFILE_HASH,
     storage: {
-      storageHash: APP_CONTRACT_HASH,
+      storageHash: '',
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {
           id: UNBOUND_NAMESPACE_ID,
@@ -87,10 +99,10 @@ function buildAppContractPojo(): Contract<SqlStorage> {
     },
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
-  };
+  });
 }
 
 const controlStack = createControlStack({
@@ -153,8 +165,9 @@ describe('pgvector contract space through db init (PGlite)', {
   beforeEach(async () => {
     driver = await postgresDriverDescriptor.create(database.connectionString);
     await driver.query('drop schema if exists public cascade');
-    await driver.query('drop schema if exists prisma_contract cascade');
+    await driver.query('drop schema if exists prisma cascade');
     await driver.query('create schema public');
+    await createPrismaTables(driver);
   }, timeouts.spinUpPpgDev);
 
   afterEach(async () => {
@@ -198,7 +211,7 @@ describe('pgvector contract space through db init (PGlite)', {
     expect(appDocIdx).toBeGreaterThan(extensionIdx);
   });
 
-  it('creates the extension and the app table; markers record no invariant; a Doc row round-trips', async () => {
+  it('creates the extension and the app table; signatures record no invariant; a Doc row round-trips', async () => {
     project = await setupTestProject();
 
     const result = await executeDbInit({
@@ -221,21 +234,23 @@ describe('pgvector contract space through db init (PGlite)', {
       );
     }
 
-    const markers = await driver!.query<{
+    const signatures = await driver!.query<{
       space: string;
       core_hash: string;
       invariants: string;
-    }>('select space, core_hash, invariants from prisma_contract.marker order by space');
-    const markerBySpace = new Map(markers.rows.map((row) => [row.space, row]));
+    }>('select space, core_hash, invariants from prisma.signatures order by space');
+    const signatureBySpace = new Map(signatures.rows.map((row) => [row.space, row]));
 
-    expect(markerBySpace.has('app')).toBe(true);
-    expect(markerBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);
+    expect(signatureBySpace.has('app')).toBe(true);
+    expect(signatureBySpace.has(PGVECTOR_SPACE_ID)).toBe(true);
 
-    const pgvectorMarker = markerBySpace.get(PGVECTOR_SPACE_ID);
-    expect(pgvectorMarker?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
-    expect([...parsePostgresListText(pgvectorMarker?.invariants)]).toEqual([]);
+    const pgvectorSignature = signatureBySpace.get(PGVECTOR_SPACE_ID);
+    expect(pgvectorSignature?.core_hash).toBe(PGVECTOR_STORAGE_HASH);
+    expect([...parsePostgresListText(pgvectorSignature?.invariants)]).toEqual([]);
 
-    expect(markerBySpace.get('app')?.core_hash).toBe(APP_CONTRACT_HASH);
+    expect(signatureBySpace.get('app')?.core_hash).toBe(
+      buildAppContractDocument().storage.storageHash,
+    );
 
     const docTable = await driver!.query<{ exists: boolean }>(
       `select to_regclass('public."${APP_TABLE}"') is not null as exists`,

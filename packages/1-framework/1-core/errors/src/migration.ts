@@ -1,5 +1,5 @@
+import { UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { CliStructuredError } from './control';
-import { UPGRADE_GUIDES_URL } from './upgrade-guides';
 
 // ============================================================================
 // Migration Errors (MIGRATION.*)
@@ -60,7 +60,7 @@ export function placeholder(slot: string): never {
  * was instantiated from a different contract reference than the one passed
  * to `dataTransform(endContract, …)`.
  *
- * Distinct from `errorHashMismatch` (`CONTRACT.MARKER_MISMATCH`) which
+ * Distinct from `errorSignatureMismatch` (`CONTRACT.SIGNATURE_MISMATCH`) which
  * rejects a plan at runtime execution; this is an authoring-time rejection
  * so it lives in the `MIGRATION` namespace.
  */

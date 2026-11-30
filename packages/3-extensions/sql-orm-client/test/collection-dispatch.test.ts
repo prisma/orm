@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { dispatchCollectionRows } from '../src/collection-dispatch';
 import { createCollectionTables } from '../src/collection-tables';
@@ -35,15 +35,15 @@ function stateWithInclude(
 
 function withSingleQueryCapabilities(contract: TestContract) {
   return withCapabilities(contract, {
-    ...contract.capabilities,
+    ...contract.requiredCapabilities,
     [contract.targetFamily]: {
-      ...(contract.capabilities[contract.targetFamily] ?? {}),
+      ...(contract.requiredCapabilities[contract.targetFamily] ?? {}),
       jsonAgg: true,
       outerReferencesInDerivedTables: true,
       jsonAggWithoutTruncation: true,
     },
     [contract.target]: {
-      ...(contract.capabilities[contract.target] ?? {}),
+      ...(contract.requiredCapabilities[contract.target] ?? {}),
       jsonAgg: true,
       lateral: true,
     },
@@ -59,8 +59,11 @@ function withSingleQueryCapabilities(contract: TestContract) {
  */
 function withEmittedSqlCapabilities(contract: TestContract) {
   return withCapabilities(contract, {
-    sql: { jsonAgg: true, returning: true },
-    postgres: { jsonAgg: true, lateral: true, returning: true },
+    db: {
+      jsonAgg: true,
+      returning: true,
+      lateral: true,
+    },
   });
 }
 
@@ -217,13 +220,13 @@ describe('collection-dispatch', () => {
     expect(fromWire.mock.calls.map(([wire]) => wire)).toEqual([1, 2]);
   });
 
-  it('rethrows an InternalError from decoding an included value unchanged', async () => {
+  it('rethrows an InvariantError from decoding an included value unchanged', async () => {
     const contract = withEmittedSqlCapabilities(getTestContract());
     const { collection, runtime } = createCollectionFor('User', contract);
     const scoped = collection.select('name').include('posts', (posts) => posts.select('views'));
     const codec = collection.ctx.context.contractCodecs.forColumn('public', 'posts', 'views');
     if (!codec) throw new Error('Missing views codec');
-    const original = new InternalError('codec invariant broke');
+    const original = new InvariantError('codec invariant broke');
     const fromWire = vi.spyOn(codec, 'fromWire').mockImplementation(async () => {
       throw original;
     });

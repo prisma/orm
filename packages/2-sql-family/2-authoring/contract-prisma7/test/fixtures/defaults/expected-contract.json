@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {
@@ -72,16 +73,14 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bigSequence": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/int8@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "createdAt": {
                 "type": {
@@ -91,8 +90,7 @@
                     "precision": 3
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "createdAtTz": {
                 "type": {
@@ -102,48 +100,42 @@
                     "precision": 6
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "generated": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/uuid@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "stringLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/text@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "intLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bigIntLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/int8@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "floatLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/float8@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "decimalLiteral": {
                 "type": {
@@ -154,16 +146,14 @@
                     "scale": 30
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "booleanLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/bool@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "dateTimeLiteral": {
                 "type": {
@@ -173,24 +163,21 @@
                     "precision": 3
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "jsonLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/jsonb@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "bytesLiteral": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/bytea@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "stringList": {
                 "type": {
@@ -220,8 +207,7 @@
                     "typeName": "user_role"
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "enumList": {
                 "type": {
@@ -250,7 +236,7 @@
     }
   },
   "execution": {
-    "executionHash": "16f44213037f9551e1ff3ab95c43a8ff95c77b0332ce526f45df70bea0c4c416",
+    "executionHash": "39f4efbf511350a0d34570f0b94b0b39a848f511227d091b131424565fa163cc",
     "mutations": {
       "defaults": [
         {
@@ -285,11 +271,11 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": {},
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "3866a5e224af9199d6b8ae227ff30109a72405c2d23a1209458c2d3f63596324",
+    "storageHash": "218878e3d0226bbf2564c062fbc94c8aff4a5f605b62d8e5ab4893e31e50ea37",
     "namespaces": {
       "public": {
         "id": "public",

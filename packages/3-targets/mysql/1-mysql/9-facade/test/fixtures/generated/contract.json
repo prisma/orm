@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "mysql",
-  "profileHash": "5212eb1a1220f2d24de13f4efadd4c703f3a1098a5f57e09da0dc26ebb7201d0",
+  "profileHash": "cb30990c2aaf11fdd6b7c1e1962d3be8e70174f2f3da97c6eb5a4753a6f60e38",
   "roots": {
     "Post": {
       "model": "Post",
@@ -297,10 +297,13 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "429ca5218dc113a8f28a4e8890ff6764e9810dff5c9a4c3924969488fb9dbb33"
+    "storageHash": "ea6044a890bc269bc48128d193095a1e52303c067584cf75752c12aeacf07415"
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
       "defaultInInsert": true,
       "enums": true,
       "foreignKeys": true,

@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -24,6 +24,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const AUDIT_SPACE = 'audit';
@@ -65,7 +66,7 @@ const auditExtension: ControlExtensionDescriptor<'sql', 'postgres'> = {
   targetId: 'postgres',
   version: '1.0.0',
   contractSpace: {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: Object.assign(AUDIT_CONTRACT, { formatVersion: 1 }),
     headRef: { hash: AUDIT_HEAD, invariants: [] },
     migrations: [
       {
@@ -110,7 +111,7 @@ const migrations = {
   ControlFamilyInstance<'sql', unknown>
 >;
 
-function markerWith(policies: DeclaredDatabasePolicies | undefined): ContractMarkerRecord {
+function signatureWith(policies: DeclaredDatabasePolicies | undefined): ContractSignatureRecord {
   return {
     storageHash: ORIGIN_HASH,
     profileHash: '',
@@ -133,11 +134,11 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
   tempDirs.push(dir);
   const migrationsDir = join(dir, 'migrations');
   await writeContractSnapshot(migrationsDir, ORIGIN_HASH, {
-    contractJson: APP_CONTRACT,
+    contractJson: { formatVersion: 1, ...APP_CONTRACT },
     contractDts: '',
   });
   await writeContractSnapshot(migrationsDir, AUDIT_HEAD, {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: { formatVersion: 1, ...AUDIT_CONTRACT },
     contractDts: '',
   });
   await writeMigrationPackage(
@@ -156,8 +157,10 @@ async function update(policies: DeclaredDatabasePolicies | undefined) {
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
     familyInstance: {
       familyId: 'sql',
-      markerLocation: 'prisma_contract.marker',
-      readAllMarkers: async () => new Map([['app', markerWith(policies)]]),
+      signatureLocation: 'prisma.signatures',
+      readAllSignatures: async () => new Map([['app', signatureWith(policies)]]),
+      readDatabaseConfig: async () =>
+        configOfAppSignature(new Map([['app', signatureWith(policies)]])),
       introspect: async () => ({ tables: {} }),
       deserializeContract: (json: unknown) => json as Contract,
       toOperationPreview: () => ({ statements: [] }),
@@ -210,7 +213,7 @@ describe("executeDbUpdate, an extension space's recorded migration", () => {
       const envelope = result.ok ? undefined : result.failure.toEnvelope();
 
       expect({ fix: envelope?.fix, operations: envelope?.meta?.['operations'], asked }).toEqual({
-        fix: `This database's data protection policy forbids ${forbids}, so these operations cannot run on it. Contract space "${AUDIT_SPACE}" belongs to an extension, so do not edit or delete its migrations; ask the extension's author for a version without the operation. To do it anyway, whoever owns the database must first change its data protection policy.`,
+        fix: `This database's data protection policy forbids ${forbids}, so these operations cannot run on it. Contract space "${AUDIT_SPACE}" belongs to an extension, so do not edit or delete its migrations; ask the extension's author for a version without the operation.`,
         operations: [
           {
             setting,

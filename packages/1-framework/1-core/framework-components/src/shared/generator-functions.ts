@@ -1,5 +1,5 @@
 import type { ExecutionMutationDefaultValue } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { MutationDefaultGeneratorDescriptor } from './mutation-default-types';
 import { runtimeError } from './runtime-error';
 
@@ -244,7 +244,7 @@ export function assembleGeneratorFunctions(
       const resolution = owned.binding.resolve({ args, field });
       if (!resolution.ok) return { ok: false, reason: 'refused', message: resolution.message };
       if (!owned.binding.generatorIds.includes(resolution.generator.id)) {
-        throw new InternalError(
+        throw new InvariantError(
           `Generator function "${name}" from "${owned.contributedBy}" resolved to generator "${resolution.generator.id}", which its binding does not declare in generatorIds.`,
         );
       }

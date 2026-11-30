@@ -1,10 +1,13 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { CliStructuredError } from '@internal/errors/control';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import {
   errorBundleNotFoundForGraphNode,
   errorContractDeserializationFailed,
+  errorContractSnapshotContentMismatch,
   errorContractSnapshotHashMismatch,
   errorContractSnapshotMissing,
   errorDescribeInvalidMetadata,
@@ -15,6 +18,7 @@ import {
   errorDuplicateMigrationHash,
   errorDuplicateSpaceId,
   errorHashNotInGraph,
+  errorInstalledSpaceUnreachable,
   errorInvalidDestName,
   errorInvalidInvariantId,
   errorInvalidJson,
@@ -318,7 +322,7 @@ describe('errorContractDeserializationFailed', () => {
 describe('errorInvalidRefFile', () => {
   it('describes the ref file when no policy is at fault', () => {
     expect(errorInvalidRefFile('/m/app/refs/prod.json', 'bad').fix).toBe(
-      'Make the ref file valid JSON of the form { "hash": "<64 hex chars>", "invariants": ["..."] }, with an optional "policies" object.',
+      'Make the ref file valid JSON of the form { "formatVersion": 1, "hash": "<64 hex chars>", "invariants": ["..."] }, with an optional "policies" object.',
     );
   });
 
@@ -361,5 +365,93 @@ describe('errorInvalidRefFile', () => {
         { path: 'extra', problem: 'must be removed' },
       ]).fix,
     ).toBe('Set policies.change[1] to "migrate" or "reconcile". Remove policies.extra.');
+  });
+});
+
+describe('errorDescriptorHeadHashMismatch', () => {
+  it('names an extension built for an earlier release as the likely cause, and tells the application and the author what to do', () => {
+    const error = errorDescriptorHeadHashMismatch({
+      extensionId: 'vectors',
+      recomputedHash: 'a'.repeat(64),
+      headRefHash: 'b'.repeat(64),
+    });
+    expect({ why: error.why, fix: error.fix, nextActions: error.nextActions }).toEqual({
+      why: `The extension "vectors" names its contract by the hash ${'b'.repeat(64)}, but this release of Prisma computes ${'a'.repeat(64)} for it. The extension was most likely built for an earlier release of Prisma 8, whose hash rules differ; otherwise its contract changed without its build running again.`,
+      fix: `In an application, upgrade "vectors" to its version for this release of Prisma, as the app upgrade instructions say (${APP_UPGRADE_GUIDES_URL}); if there is none, ask its author to publish one. Its author follows the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash (${UPGRADE_GUIDES_URL}/extension), or, if it was built for this release, runs its build again, and publishes a new version.`,
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'In an application, upgrade the extension to its version for this release, as the app upgrade instructions say',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        {
+          kind: 'open-url',
+          label:
+            "If you are the extension's author, follow the extension upgrade instructions, which rewrite every contract hash, and publish a new version",
+          url: `${UPGRADE_GUIDES_URL}/extension`,
+        },
+      ],
+    });
+  });
+});
+
+describe('errorContractSnapshotContentMismatch', () => {
+  it('names the hash upgrade as the likely cause, then advises restoring the snapshot, or deleting it and writing it again where a command does', () => {
+    const hash = 'a'.repeat(64);
+    const jsonPath = `/p/migrations/snapshots/${hash}/contract.json`;
+    const error = errorContractSnapshotContentMismatch({
+      storageHash: hash,
+      computedHash: 'b'.repeat(64),
+      jsonPath,
+    });
+    const recipe =
+      'If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.';
+
+    expect({ why: error.why, fix: error.fix, nextActions: error.nextActions }).toEqual({
+      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${hash}, but its content recomputes to ${'b'.repeat(64)}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written.`,
+      fix: `If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash: ${APP_UPGRADE_GUIDES_URL}. Otherwise restore the snapshot from version control. ${recipe}`,
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        { kind: 'user-choice', label: 'Otherwise restore the snapshot from version control' },
+        { kind: 'user-choice', label: recipe },
+      ],
+    });
+  });
+});
+
+describe('errorInstalledSpaceUnreachable', () => {
+  const args = { spaceId: 'pgvector', signatureHash: 'sha256:a', headRefHash: 'sha256:b' };
+  const recorded =
+    'The database records contract space "pgvector" at sha256:a, which the installed Prisma packages never reach: their newest is sha256:b.';
+
+  it('says why for each reason', () => {
+    const advice = (reason: string) => {
+      const error = errorInstalledSpaceUnreachable({ ...args, reason });
+      return { why: error.why, fix: error.fix, reason: error.meta?.['reason'] };
+    };
+    expect([advice('laterMajor'), advice('unknownContract')]).toEqual([
+      {
+        why: `${recorded} The row also records an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
+        fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+        reason: 'laterMajor',
+      },
+      {
+        why: `${recorded} The space's ledger never recorded sha256:b, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
+        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+        reason: 'unknownContract',
+      },
+    ]);
+  });
+
+  it('treats a reason its own release cannot produce as a bug', () => {
+    expect(() => errorInstalledSpaceUnreachable({ ...args, reason: 'movedAway' })).toThrow(
+      InvariantError,
+    );
   });
 });

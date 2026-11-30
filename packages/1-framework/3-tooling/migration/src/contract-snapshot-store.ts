@@ -1,21 +1,21 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { convertContractDocument } from '@internal/contract/format-version';
+import type { NormalizeStorage } from '@internal/contract/hashing';
 import { CONTRACT_SNAPSHOTS_DIRNAME, storageHashHex } from '@internal/framework-components/control';
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join, relative } from 'pathe';
 import {
   errorContractSnapshotContentMismatch,
   errorContractSnapshotHashMismatch,
   errorContractSnapshotMissing,
+  errorContractSnapshotReplaceFailed,
   errorInvalidJson,
   MigrationToolsError,
 } from './errors';
-import type { SnapshotCanonicalizationHooks } from './hash';
 import { recomputePublishedStorageHash } from './hash';
-
-export type { SnapshotCanonicalizationHooks } from './hash';
 
 const CONTRACT_JSON_FILE = 'contract.json';
 const CONTRACT_DTS_FILE = 'contract.d.ts';
@@ -49,17 +49,9 @@ export function hasContractSnapshot(migrationsDir: string, storageHash: string):
 }
 
 /**
- * Recompute-and-compare integrity check for loaded contract snapshots,
- * mirroring `verifyMigrationHash` for migration packages and
- * `assertDescriptorSelfConsistency` for extension descriptors: the store is
- * content-addressed, so the JSON read back for a hash must reproduce that
- * hash. Every assertion recomputes — nothing is cached, so mutated or
- * re-read content is always re-verified; repeated resolutions of the same
- * snapshot are already deduplicated by the aggregate's result memo, so each
- * file read is hashed once in practice. The recompute is coupled to
- * the emit-time canonicalization: a release that changes the family hooks
- * or hash canonicalization rules must regenerate (or migrate) existing
- * snapshot stores, or every pre-existing snapshot reads as tampered.
+ * Recompute-and-compare integrity check for loaded contract snapshots, mirroring `verifyMigrationHash` for migration packages and `assertDescriptorSelfConsistency` for extension descriptors: the store is content-addressed, so the JSON read back for a hash must reproduce that hash. Every assertion recomputes; nothing is cached, so mutated or re-read content is always re-verified, and the aggregate's result memo already makes each file read hashed once in practice.
+ *
+ * A release that changes a family's `normalizeStorage` or the hash rules must migrate existing snapshot stores (as the `contract-hash-inputs` upgrade step does), or every existing snapshot reads as tampered.
  */
 export interface SnapshotContentVerifier {
   /**
@@ -71,19 +63,17 @@ export interface SnapshotContentVerifier {
 }
 
 export function createSnapshotContentVerifier(
-  hooks?: SnapshotCanonicalizationHooks,
+  normalizeStorage: NormalizeStorage,
 ): SnapshotContentVerifier {
   return {
     assertSnapshotContentMatches(contractJson, storageHash, jsonPath) {
       const record = blindCast<
-        { target?: unknown; targetFamily?: unknown; storage?: unknown },
-        'contractJson is unknown JSON; only the identity fields the hash covers are read here'
+        { storage?: unknown },
+        'contractJson is unknown JSON; only the storage the hash covers is read here'
       >(contractJson ?? {});
       const computedHash = recomputePublishedStorageHash({
-        target: record.target,
-        targetFamily: record.targetFamily,
         storage: record.storage,
-        hooks,
+        normalizeStorage,
       });
       if (computedHash !== storageHash) {
         throw errorContractSnapshotContentMismatch({ storageHash, computedHash, jsonPath });
@@ -99,7 +89,7 @@ export interface ContractSnapshotInput {
 
 /**
  * `text` on one line ending in a newline: leading `//` comment lines become one block comment, and every other line
- * break with the indentation that follows it becomes one space. Throws `InternalError` for text it cannot join
+ * break with the indentation that follows it becomes one space. Throws `InvariantError` for text it cannot join
  * without changing its meaning.
  */
 export function singleLineDeclarations(text: string): string {
@@ -111,19 +101,19 @@ export function singleLineDeclarations(text: string): string {
 
   const directive = headerLines.find((line) => line.startsWith('///'));
   if (directive !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Cannot join declarations onto one line: the triple-slash directive "${directive}" would become a comment`,
     );
   }
   const closingHeaderLine = headerLines.find((line) => line.includes('*/'));
   if (closingHeaderLine !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Cannot join declarations onto one line: the header line "${closingHeaderLine}" contains "*/"`,
     );
   }
   const lineComment = lineWithLineComment(codeLines);
   if (lineComment !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Cannot join declarations onto one line: the line comment in "${lineComment}" after the header would hide the code after it`,
     );
   }
@@ -173,19 +163,24 @@ export function contractSnapshotFiles(input: ContractSnapshotInput): {
   };
 }
 
+/**
+ * Writes the snapshot of a contract under its storage hash. The hash identifies only the contract's `storage`, so a snapshot already in the store may hold other sections (target, capabilities, profile hash) that differ from `input`. By default such a snapshot is kept; with `whenPresent: 'replace'` it is replaced when its `contract.json` differs from the one `input` gives, for a snapshot whose current content the caller owns, such as an extension's head contract.
+ */
 export async function writeContractSnapshot(
   migrationsDir: string,
   storageHash: string,
   input: ContractSnapshotInput,
+  options: { readonly whenPresent?: 'keep' | 'replace' } = {},
 ): Promise<{ readonly written: boolean; readonly dir: string }> {
   const dir = contractSnapshotDir(migrationsDir, storageHash);
+  const contractJson = convertContractDocument(input.contractJson);
 
   // contractJson is unknown JSON; only storage.storageHash is read, to check
   // it against the hash the snapshot is being written under.
   const contractStorage = blindCast<
     { storage?: { storageHash?: unknown } },
     'contractJson is unknown JSON; only the storage.storageHash field is read here'
-  >(input.contractJson);
+  >(contractJson);
   const actualStorageHash = contractStorage.storage?.storageHash;
   if (actualStorageHash !== storageHash) {
     throw errorContractSnapshotHashMismatch(
@@ -195,18 +190,17 @@ export async function writeContractSnapshot(
     );
   }
 
+  const files = contractSnapshotFiles({ ...input, contractJson });
   if (await hasContractSnapshot(migrationsDir, storageHash)) {
-    return { written: false, dir };
+    if (options.whenPresent !== 'replace' || (await holdsContract(dir, files.contractJson))) {
+      return { written: false, dir };
+    }
+    await replaceSnapshotDirectory(migrationsDir, storageHash, files);
+    return { written: true, dir };
   }
 
-  const snapshotsDir = join(migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME);
-  const tmpDir = join(
-    snapshotsDir,
-    `.tmp-${storageHashHex(storageHash)}-${Date.now()}-${randomBytes(4).toString('hex')}`,
-  );
+  const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
   await mkdir(tmpDir, { recursive: true });
-
-  const files = contractSnapshotFiles(input);
 
   try {
     await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
@@ -223,7 +217,69 @@ export async function writeContractSnapshot(
   return { written: true, dir };
 }
 
+function temporarySnapshotDir(migrationsDir: string, storageHash: string, kind: string): string {
+  return join(
+    migrationsDir,
+    CONTRACT_SNAPSHOTS_DIRNAME,
+    `.${kind}-${storageHashHex(storageHash)}-${Date.now()}-${randomBytes(4).toString('hex')}`,
+  );
+}
+
+/** Whether the snapshot in `dir` holds `contractJson`. Its `contract.d.ts` is rendered from that JSON, so it is not compared. */
+async function holdsContract(dir: string, contractJson: string): Promise<boolean> {
+  const onDisk = await readFile(join(dir, CONTRACT_JSON_FILE), 'utf-8').catch(() => undefined);
+  return onDisk === contractJson;
+}
+
 /**
+ * Writes the new files beside the old snapshot, then moves the old snapshot aside and the new one into place. A reader never sees a partly written snapshot, but between the two renames there is a short moment when no snapshot is present under the hash, and a reader then reports it missing.
+ *
+ * If another writer puts a snapshot under the hash in that moment, its snapshot is kept, as a first write keeps one that lands first. If the new snapshot cannot be moved into place, the old one is moved back; if that fails too, the error names where the old snapshot is. Removing the old snapshot once the new one is in place is best effort.
+ */
+async function replaceSnapshotDirectory(
+  migrationsDir: string,
+  storageHash: string,
+  files: ReturnType<typeof contractSnapshotFiles>,
+): Promise<void> {
+  const dir = contractSnapshotDir(migrationsDir, storageHash);
+  const tmpDir = temporarySnapshotDir(migrationsDir, storageHash, 'tmp');
+  const oldDir = temporarySnapshotDir(migrationsDir, storageHash, 'old');
+  await mkdir(tmpDir, { recursive: true });
+  try {
+    await writeFile(join(tmpDir, CONTRACT_JSON_FILE), files.contractJson);
+    await writeFile(join(tmpDir, CONTRACT_DTS_FILE), files.contractDts);
+    await rename(dir, oldDir);
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true });
+    throw error;
+  }
+  try {
+    await rename(tmpDir, dir);
+  } catch (error) {
+    await rm(tmpDir, { recursive: true, force: true });
+    if (hasErrnoCode(error, 'EEXIST') || hasErrnoCode(error, 'ENOTEMPTY')) {
+      await rm(oldDir, { recursive: true, force: true }).catch(() => undefined);
+      return;
+    }
+    try {
+      await rename(oldDir, dir);
+    } catch {
+      throw errorContractSnapshotReplaceFailed({
+        storageHash,
+        dir,
+        previousDir: oldDir,
+        cause: error,
+      });
+    }
+    throw error;
+  }
+  await rm(oldDir, { recursive: true, force: true }).catch(() => undefined);
+}
+
+/**
+ * The snapshot's format version is read first: a version this release cannot
+ * read throws a format version error naming the file.
+ *
  * When `verifyContent` is supplied, the parsed snapshot's content is checked
  * against the hash it was addressed by before being returned — the store is
  * content-addressed, and a snapshot edited in place under an unchanged hash
@@ -252,8 +308,9 @@ export async function readContractSnapshotJson(
   } catch (e) {
     throw errorInvalidJson(jsonPath, e instanceof Error ? e.message : String(e));
   }
-  verifyContent?.assertSnapshotContentMatches(parsed, storageHash, jsonPath);
-  return parsed;
+  const contractJson = convertContractDocument(parsed, { path: jsonPath, snapshot: true });
+  verifyContent?.assertSnapshotContentMatches(contractJson, storageHash, jsonPath);
+  return contractJson;
 }
 
 /**
@@ -267,7 +324,8 @@ export async function readContractSnapshotJson(
  * package. When `verifyContent` is supplied, an entry whose content does not
  * recompute to its address also resolves to `undefined` — tampered content
  * must not flow onward, and the strict store reads report the same file
- * loudly as `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`.
+ * loudly as `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`. A format version
+ * this release cannot read is never treated as absent: it throws.
  */
 export async function readContractSnapshotJsonTolerant(
   migrationsDir: string,
@@ -300,8 +358,9 @@ export async function readContractSnapshotJsonTolerant(
   if (parsed === null) {
     return undefined;
   }
+  const contractJson = convertContractDocument(parsed, { path: jsonPath, snapshot: true });
   try {
-    verifyContent?.assertSnapshotContentMatches(parsed, storageHash, jsonPath);
+    verifyContent?.assertSnapshotContentMatches(contractJson, storageHash, jsonPath);
   } catch (error) {
     if (
       MigrationToolsError.is(error) &&
@@ -311,7 +370,7 @@ export async function readContractSnapshotJsonTolerant(
     }
     throw error;
   }
-  return parsed;
+  return contractJson;
 }
 
 export function snapshotsImportPathFrom(packageDir: string, migrationsDir: string): string {

@@ -46,7 +46,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
   }, testTimeout);
 
   describe('when the operation postcheck is already satisfied before execution (idempotency)', () => {
-    it('skips executing the operation and still writes marker and ledger', {
+    it('skips executing the operation and still writes signature and ledger', {
       timeout: testTimeout,
     }, async () => {
       await driver!.query(
@@ -119,14 +119,14 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
         });
       }
 
-      const markerCount = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from prisma_contract.marker where space = $1',
+      const signatureCount = await driver!.query<{ count: string }>(
+        'select count(*)::text as count from prisma.signatures where space = $1',
         ['app'],
       );
-      expect(markerCount.rows[0]?.count).toBe('1');
+      expect(signatureCount.rows[0]?.count).toBe('1');
 
       const ledgerRow = await driver!.query<{ operations: unknown }>(
-        'select operations from prisma_contract.ledger order by id desc limit 1',
+        'select operations from prisma.ledger order by id desc limit 1',
       );
       expect(ledgerRow.rows[0]?.operations).toMatchObject([{ id: 'table.user', execute: [] }]);
     });
@@ -216,7 +216,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Query ledger and verify stored operations JSON did not change
       const ledgerRow = await driver!.query<{ operations: unknown }>(
-        'select operations from prisma_contract.ledger order by id desc limit 1',
+        'select operations from prisma.ledger order by id desc limit 1',
       );
       const storedOperations = ledgerRow.rows[0]?.operations as Array<{
         id: string;
@@ -249,7 +249,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
   });
 
   describe('when origin === destination (self-edge plan)', () => {
-    it('on a true no-op self-edge (no ops executed, no new invariants), skips both marker and ledger writes', {
+    it('on a true no-op self-edge (no ops executed, no new invariants), skips both signature and ledger writes', {
       timeout: testTimeout,
     }, async () => {
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
@@ -285,10 +285,10 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Snapshot ledger count after the init apply.
       const initialLedgerCount = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from prisma_contract.ledger',
+        'select count(*)::text as count from prisma.ledger',
       );
-      const initialUpdatedAt = await driver!.query<{ updated_at: Date }>(
-        `select updated_at from prisma_contract.marker where space = 'app'`,
+      const initialSignedAt = await driver!.query<{ signed_at: Date }>(
+        `select signed_at from prisma.signatures where space = 'app'`,
       );
 
       // Self-edge plan with no operations and no new invariants. This is a
@@ -326,23 +326,23 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Ledger count unchanged: no spurious entry for the no-op self-edge.
       const ledgerCountAfter = await driver!.query<{ count: string }>(
-        'select count(*)::text as count from prisma_contract.ledger',
+        'select count(*)::text as count from prisma.ledger',
       );
       expect(ledgerCountAfter.rows[0]?.count).toBe(initialLedgerCount.rows[0]?.count);
 
-      // Marker updated_at unchanged: no churn from the no-op.
-      const updatedAtAfter = await driver!.query<{ updated_at: Date }>(
-        `select updated_at from prisma_contract.marker where space = 'app'`,
+      // Signature signed_at unchanged: no churn from the no-op.
+      const signedAtAfter = await driver!.query<{ signed_at: Date }>(
+        `select signed_at from prisma.signatures where space = 'app'`,
       );
-      expect(updatedAtAfter.rows[0]?.updated_at?.toISOString()).toBe(
-        initialUpdatedAt.rows[0]?.updated_at?.toISOString(),
+      expect(signedAtAfter.rows[0]?.signed_at?.toISOString()).toBe(
+        initialSignedAt.rows[0]?.signed_at?.toISOString(),
       );
     });
 
-    it('runs operations instead of skipping them — the marker matching destination is not a skip signal for self-edges', {
+    it('runs operations instead of skipping them — the signature matching destination is not a skip signal for self-edges', {
       timeout: testTimeout,
     }, async () => {
-      // Apply the schema first so the marker sits at the contract hash.
+      // Apply the schema first so the signature sits at the contract hash.
       const planner = postgresTargetDescriptor.createPlanner(controlAdapter);
       const runner = postgresTargetDescriptor.createRunner(familyInstance);
       const initialPlan = planner.plan({
@@ -376,7 +376,7 @@ describe('PostgresMigrationRunner - Idempotency', { concurrent: false }, () => {
 
       // Self-edge plan: origin === destination, single op with a side-effect
       // (insert a row). If the runner skipped this op the way it used to
-      // when marker matched destination, the row would be absent.
+      // when signature matched destination, the row would be absent.
       await driver!.query('create table "self_edge_proof" (val int not null primary key)');
 
       const selfEdgePlan = createMigrationPlan<PostgresPlanTargetDetails>({

@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {
@@ -33,32 +34,28 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "email": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "nickname": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": true,
-                "many": false
+                "nullable": true
               },
               "region": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "aliases": {
                 "type": {
@@ -104,16 +101,14 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "authorEmail": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
@@ -150,16 +145,14 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "authorEmail": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {}
@@ -192,32 +185,28 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "literal": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "expr": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "none": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "pg/citext@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "list": {
                 "type": {
@@ -263,11 +252,11 @@
       "version": "0.0.1"
     }
   },
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": {},
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "f36abd00211bcf348d542e77a491165ae38ae5f87419dabd2c066146a2d7485c",
+    "storageHash": "f95025868a43e8add6420b05866185643c363b771d67b3e2b2a06f7a9941353b",
     "namespaces": {
       "public": {
         "id": "public",

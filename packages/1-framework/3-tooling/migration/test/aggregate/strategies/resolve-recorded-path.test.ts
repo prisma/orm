@@ -1,3 +1,4 @@
+import { structuredError } from '@internal/utils/structured-error';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { resolveRecordedPath } from '../../../src/aggregate/strategies/resolve-recorded-path';
@@ -30,7 +31,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => `storage of ${operation.id}`,
       accessChangesOf: () => [],
     });
@@ -63,7 +64,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([first, second], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: (operations) => {
         asked.push(operations.map(({ id }) => id));
@@ -94,14 +95,47 @@ describe('resolveRecordedPath', () => {
     );
   });
 
-  it('walks the shortest path from the live marker to the on-disk head ref', () => {
+  it('names the migration and space of an operation the family refuses to read', () => {
+    const middleHash = 'cipher-middle';
+    const headHash = 'cipher-head';
+    const first = createAttestedPackage('20260101T0000_init', { from: null, to: middleHash });
+    const second = createAttestedPackage('20260102T0000_next', { from: middleHash, to: headHash });
+
+    expect(() =>
+      resolveRecordedPath({
+        aggregateTargetId: 'postgres',
+        space: makeSpace([first, second], headHash),
+        currentSignature: null,
+        storageNameOf: (operation) => operation.id,
+        accessChangesOf: (operations) => {
+          if (operations === second.ops) {
+            throw structuredError('MIGRATION.INVALID_OPERATION_ENTRY', 'malformed', {
+              why: 'Operation 0 is not in a format this release of Prisma reads: zzz must be removed.',
+              fix: 'restore it',
+              meta: { index: 0 },
+            });
+          }
+          return [];
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        why: 'In migration "20260102T0000_next" of space "cipherstash": Operation 0 is not in a format this release of Prisma reads: zzz must be removed.',
+        fix: 'restore it',
+        meta: { index: 0, migration: '20260102T0000_next', space: 'cipherstash' },
+      }),
+    );
+  });
+
+  it('walks the shortest path from the live signature to the on-disk head ref', () => {
     const headHash = 'cipher-head';
     const pkg = createAttestedPackage('20260101T0000_init', { from: null, to: headHash });
 
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -110,7 +144,7 @@ describe('resolveRecordedPath', () => {
     if (outcome.kind !== 'ok') return;
     expect(outcome.result.plan.targetId).toBe('postgres');
     expect(outcome.result.plan.destination.storageHash).toBe(headHash);
-    // origin null because no marker yet — runner skips origin validation.
+    // origin null because no signature yet — runner skips origin validation.
     expect(outcome.result.plan.origin).toBe(null);
     expect(outcome.result.strategy).toBe('resolve-recorded-path');
   });
@@ -130,7 +164,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([baseline, delta], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -151,7 +185,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -161,7 +195,7 @@ describe('resolveRecordedPath', () => {
     expect(outcome.result.migrationEdges[0]?.destinationContractJson).toBeUndefined();
   });
 
-  it('returns unreachable when the live marker is not connected to the head', () => {
+  it('returns unreachable when the live signature is not connected to the head', () => {
     const headHash = 'disconnected';
     // Single migration whose graph has only one node (EMPTY_CONTRACT_HASH → other-target).
     const pkg = createAttestedPackage('20260101T0000_init', {
@@ -172,7 +206,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -189,7 +223,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space,
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -206,7 +240,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       refName: 'prod',
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
@@ -224,7 +258,7 @@ describe('resolveRecordedPath', () => {
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -234,14 +268,14 @@ describe('resolveRecordedPath', () => {
     expect(outcome.result.pathDecision?.refName).toBeUndefined();
   });
 
-  it('returns ok with empty pathOps when the marker is already at the head ref', () => {
+  it('returns ok with empty pathOps when the signature is already at the head ref', () => {
     const headHash = 'cipher-head';
     const pkg = createAttestedPackage('20260101T0000_init', { from: null, to: headHash });
 
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([pkg], headHash),
-      currentMarker: { storageHash: headHash, invariants: [] },
+      currentSignature: { storageHash: headHash, invariants: [] },
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });
@@ -254,12 +288,12 @@ describe('resolveRecordedPath', () => {
 
   it('handles the empty-graph + EMPTY_CONTRACT_HASH head ref + no invariants happy path', () => {
     // Graph is empty, head ref points at the empty-contract sentinel,
-    // and the marker is also absent. findPathWithDecision returns ok
+    // and the signature is also absent. findPathWithDecision returns ok
     // with an empty path because fromHash === toHash.
     const outcome = resolveRecordedPath({
       aggregateTargetId: 'postgres',
       space: makeSpace([], EMPTY_CONTRACT_HASH),
-      currentMarker: null,
+      currentSignature: null,
       storageNameOf: (operation) => operation.id,
       accessChangesOf: () => [],
     });

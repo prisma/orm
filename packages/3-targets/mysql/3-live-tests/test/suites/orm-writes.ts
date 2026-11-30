@@ -21,7 +21,7 @@ export function describeOrmWrites(server: LiveServer): void {
         const statements: string[] = [];
         await using db = server.client({
           url,
-          verifyMarker: false,
+          verifyContractSignature: false,
           middleware: [recorder(statements)],
         });
         expect(await db.orm.User.create({ email: 'a@example.com', role: 'USER' })).toEqual({
@@ -38,7 +38,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('creates a row with an explicit id of 0, as Postgres stores it', async () => {
       await withSeededDatabase(server, exampleTablesDdl, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect(
           await db.orm.User.create({ id: 0, email: 'zero@example.com', role: 'USER' }),
         ).toEqual({
@@ -51,7 +51,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('creates rows with and without generated ids, and refuses to return several generated ids', async () => {
       await withSeededDatabase(server, exampleTablesDdl, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const rows = [
           { email: 'a@example.com', role: 'USER' },
           { email: 'b@example.com', role: 'ADMIN' },
@@ -79,7 +79,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('createAll returns the rows it was given, in any order', async () => {
       await withSeededDatabase(server, exampleTablesDdl, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect(
           (
             await db.orm.User.createAll([
@@ -99,7 +99,7 @@ export function describeOrmWrites(server: LiveServer): void {
         'CREATE TABLE `Tick` (`at` datetime(3) NOT NULL, `label` varchar(191) NOT NULL, PRIMARY KEY (`at`))',
       ];
       await withSeededDatabase(server, seeded, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const later = new Date('2024-01-02T03:04:05.678Z');
         const earlier = new Date('2024-01-02T03:04:05.123Z');
         const created = await db.orm.Tick.createAll([
@@ -115,7 +115,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('an upsert whose conflict value differs from the stored row only in letter case returns that row', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect(
           await db.orm.User.upsert({
             create: { email: 'B@Example.com', role: 'USER' },
@@ -128,7 +128,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('createAll reads back more rows than one statement takes, in any order', async () => {
       await withSeededDatabase(server, exampleTablesDdl, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const users = Array.from({ length: 1200 }, (_, index) => ({
           id: 1200 - index,
           email: `user${1200 - index}@example.com`,
@@ -143,7 +143,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('creates a user with posts, passing the generated id to them', async () => {
       await withSeededDatabase(server, exampleTablesDdl, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect(
           await db.orm.User.include('posts', (post) =>
             post.select('title').orderBy((p) => p.id.asc()),
@@ -172,7 +172,7 @@ export function describeOrmWrites(server: LiveServer): void {
         const statements: string[] = [];
         await using db = server.client({
           url,
-          verifyMarker: false,
+          verifyContractSignature: false,
           middleware: [recorder(statements)],
         });
         const user = await db.orm.User.create({ email: 'a@example.com', role: 'USER' });
@@ -215,7 +215,7 @@ export function describeOrmWrites(server: LiveServer): void {
 
     it('updates and deletes every matching row and returns them', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect({
           updated: await db.orm.Post.where({ authorId: 1 })
             .select('id', 'title')
@@ -255,7 +255,7 @@ export function describeOrmWrites(server: LiveServer): void {
         };
         await using db = server.client({
           url,
-          verifyMarker: false,
+          verifyContractSignature: false,
           middleware: [movesPostOneFirst],
         });
         const returned = await db.orm.Post.where({ authorId: 1 })
@@ -295,7 +295,7 @@ export function describeOrmWrites(server: LiveServer): void {
         };
         await using db = server.client({
           url,
-          verifyMarker: false,
+          verifyContractSignature: false,
           middleware: [otherSessionSetsAdmin],
         });
         expect(await db.orm.User.where({ id: 3 }).update({ role: 'ADMIN' })).toEqual({
@@ -313,7 +313,7 @@ export function describeOrmWrites(server: LiveServer): void {
         'CREATE UNIQUE INDEX `User_role_key` ON `User` (`role`)',
       ];
       await withSeededDatabase(server, seeded, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         await expect(
           db.orm.User.upsert({
             create: { email: 'new@example.com', role: 'USER' },
@@ -342,7 +342,7 @@ export function describeOrmWrites(server: LiveServer): void {
         "INSERT INTO `User` (`id`, `handle`, `email`, `role`) VALUES (1, 'h', 'a@example.com', 'USER'), (2, 'other', 'b@example.com', 'USER')",
       ];
       await withSeededDatabase(server, seeded, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         expect({
           returned: await db.orm.User.upsert({
             create: { email: 'b@example.com', role: 'USER' },
@@ -374,7 +374,7 @@ export function describeOrmWrites(server: LiveServer): void {
       await withSeededDatabase(server, exampleTablesDdl, async (url) => {
         await using db = server.client({
           url,
-          verifyMarker: false,
+          verifyContractSignature: false,
           middleware: [answersPostInserts],
         });
         await expect(

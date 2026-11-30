@@ -9,12 +9,12 @@ import {
 } from '@internal/framework-components/codec';
 import { sqlDataType } from '@internal/sql-contract/data-type';
 import { pgText } from '@internal/target-postgres/data-types';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { type as arktype } from 'arktype';
 import { decodeEWKBHex, encodeEWKBHex } from './ewkb';
 import type { Geometry } from './geojson';
 
-export const postgisGeometryParams = arktype({ 'srid?': 'number.integer >= 1' });
+export const postgisGeometryParams = arktype({ '+': 'reject', 'srid?': 'number.integer >= 1' });
 
 const HEX_TEXT = /^(?:[0-9A-Fa-f]{2})*$/;
 
@@ -23,7 +23,7 @@ function geometryOf(hex: string): Geometry | undefined {
   try {
     return decodeEWKBHex(hex);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }

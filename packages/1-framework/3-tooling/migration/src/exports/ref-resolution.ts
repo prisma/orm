@@ -1,12 +1,16 @@
 export {
   EMPTY_CONTRACT_REF,
-  isLiveMarkerRef,
+  isLiveSignatureRef,
   isReservedContractRef,
-  LIVE_MARKER_REF,
+  LIVE_SIGNATURE_REF,
   parseContractRef,
   RESERVED_CONTRACT_REFS,
   WORKING_CONTRACT_REF,
 } from '../refs/contract-ref';
+export {
+  looksLikePath,
+  type MigrationDirResolution,
+} from '../refs/migration-dir-path';
 export { parseMigrationRef } from '../refs/migration-ref';
 export type {
   ContractRef,

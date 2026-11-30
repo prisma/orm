@@ -31,7 +31,7 @@ import { writeMigrationTs } from '@internal/migration-tools/migration-ts';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type } from 'arktype';
 import { join, relative } from 'pathe';
@@ -48,6 +48,7 @@ import {
 import {
   contractTypesModuleOf,
   getTargetMigrations,
+  migrationDirResolutionFor,
   migrationModuleOf,
   resolveContractPath,
   resolveMigrationPaths,
@@ -58,7 +59,12 @@ import { assertFrameworkComponentsCompatible } from '../../utils/framework-compo
 import { migrationPlanKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
-import { type CliInvocation, selfEmitCommand } from '../../utils/printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  cliInvocation,
+  selfEmitCommand,
+} from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
@@ -77,7 +83,7 @@ import { resolveStatements } from '../statements/resolve-statements';
 import { isPlannedStatement, type StatementText } from '../statements/statement-text';
 import { reportTemporaryValues, type TemporaryValueReport } from '../statements/temporary-values';
 import type { ControlClient } from '../types';
-import { errorFromCaught } from './caught-errors';
+import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import {
   type ChangedStorageEntity,
   changedStorageEntities,
@@ -93,7 +99,12 @@ import {
 } from './contract-space-seed-phase';
 import { forbiddingSettingsOfRef, refuseForbiddenChanges } from './database-policies';
 import { migrationPlanFromRun, migrationPlanTo } from './plan-arguments';
-import { resolveFromForPlan, resolveToForPlan } from './plan-resolution';
+import {
+  type DefaultOriginForks,
+  type FromResolution,
+  resolveFromForPlan,
+  resolveToForPlan,
+} from './plan-resolution';
 import { renderSnapshotDeclarations } from './snapshot-declarations';
 
 function isEnoent(error: unknown): boolean {
@@ -159,11 +170,11 @@ function placeholderSummary(
 }
 
 /** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-function invocationOf(options: {
-  readonly cwd: string;
-  readonly configPath?: string;
-}): CliInvocation {
-  return { cwd: options.cwd, configPath: options.configPath, dbGiven: false };
+function invocationOf(options: MigrationPlanOptions): CliInvocation {
+  return cliInvocation(
+    { cwd: options.cwd, configPath: options.configPath, config: options.config },
+    undefined,
+  );
 }
 
 /** The origin of a plan from an empty database: no models, so no statement resolves. */
@@ -182,6 +193,39 @@ type PlanLegOrigin =
   | { readonly kind: 'empty' }
   | { readonly kind: 'baseline' }
   | { readonly kind: 'contract'; readonly contract: Contract };
+
+/** Where a plan starts, as the resolution of its origin gives it. */
+export function planOrigin(resolution: FromResolution): {
+  readonly fromHash: string | null;
+  readonly fromContract: Contract | null;
+  readonly fromContractInStore: boolean;
+  readonly isAutoBaseline: boolean;
+  readonly fromDefaulted: boolean;
+  readonly forks: DefaultOriginForks | undefined;
+} {
+  const start = {
+    fromHash: resolution.fromHash,
+    fromContract: resolution.fromContract,
+    fromContractInStore: false,
+    isAutoBaseline: false,
+    fromDefaulted: false,
+    forks: undefined,
+  };
+  switch (resolution.kind) {
+    case 'greenfield':
+      return { ...start, fromDefaulted: resolution.defaulted };
+    case 'graph-node':
+      return { ...start, forks: resolution.defaultOriginForks };
+    case 'ref':
+      return { ...start, fromContractInStore: true, forks: resolution.defaultOriginForks };
+    case 'auto-baseline':
+      return { ...start, fromContractInStore: true, isAutoBaseline: true };
+    default: {
+      const later: '%future added value' = resolution.kind;
+      throw new InvariantError(`The plan's origin resolved to a resolution of kind "${later}".`);
+    }
+  }
+}
 
 async function runPlannerLeg(
   planner: ReturnType<TargetMigrationsApi['createPlanner']>,
@@ -278,7 +322,7 @@ async function runPlannerLeg(
     accessChanges: plannerResult.accessChanges.map(({ operationIndex, subject, widens }) => {
       const label = listed[operationIndex]?.label;
       if (label === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Unreachable: the planner lists an access change at operation ${operationIndex}, which it did not plan`,
         );
       }
@@ -408,6 +452,7 @@ async function answerPlannedDataLoss(input: {
     destination: input.destination,
     answer: input.answer,
     keepDataEditAdvice: migrationPlanKeepDataEditAdvice(input.invocation),
+    invocation: input.invocation,
     replan: async (statements) => {
       const replanned = await input.planDelta(statements);
       return replanned.ok ? ok(legs(replanned.value)) : replanned;
@@ -574,7 +619,7 @@ async function executeMigrationPlanCommandInner(
       return notOk(
         errorFileNotFound(contractPathAbsolute, {
           why: `Contract file not found at ${contractPathAbsolute}`,
-          fix: `Run \`{bin} contract emit\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
+          fix: `Run \`${cliCommand(invocationOf(options), 'contract emit')}\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
         }),
       );
     }
@@ -594,6 +639,8 @@ async function executeMigrationPlanCommandInner(
     emittedContractJson = castAs<unknown>(JSON.parse(contractJsonContent));
     toContract = familyInstance.deserializeContract(emittedContractJson);
   } catch (error) {
+    const asItself = readFailureReportedAsItself(error, contractPathAbsolute);
+    if (asItself !== undefined) return notOk(asItself);
     return notOk(
       errorContractValidationFailed(
         `Contract at ${contractPathAbsolute} failed to deserialize: ${error instanceof Error ? error.message : String(error)}`,
@@ -616,12 +663,6 @@ async function executeMigrationPlanCommandInner(
   // entry already exists; only the emitted contract needs a snapshot written.
   let destinationInStore = false;
 
-  let fromContract: Contract | null = null;
-  let fromHash: string | null = null;
-  let fromContractInStore = false;
-  let isAutoBaseline = false;
-  let fromDefaulted = false;
-
   const verifySnapshotContent = snapshotVerifierFor(config);
   const tolerantAggregateResult = await loadContractSpaceAggregateForCli({
     targetId: config.target.targetId,
@@ -636,9 +677,11 @@ async function executeMigrationPlanCommandInner(
   }
   const resolutionSpace = tolerantAggregateResult.value.app;
 
+  const migrationDirResolution = migrationDirResolutionFor(config, cwd);
   const resolutionResult = await resolveFromForPlan({
     optionsFrom: options.from,
     space: resolutionSpace,
+    migrationDirResolution,
     invocation: invocationOf(options),
   });
 
@@ -659,35 +702,12 @@ async function executeMigrationPlanCommandInner(
     );
   };
 
-  switch (resolutionResult.value.kind) {
-    case 'greenfield':
-      fromDefaulted = resolutionResult.value.defaulted;
-      break;
-    case 'graph-node':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      if (resolutionResult.value.defaultOriginForks !== undefined) {
-        warnForks(resolutionResult.value.defaultOriginForks);
-      }
-      break;
-    case 'ref':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      fromContractInStore = true;
-      if (resolutionResult.value.defaultOriginForks !== undefined) {
-        warnForks(resolutionResult.value.defaultOriginForks);
-      }
-      break;
-    case 'auto-baseline':
-      fromHash = resolutionResult.value.fromHash;
-      fromContract = resolutionResult.value.fromContract;
-      fromContractInStore = true;
-      isAutoBaseline = true;
-      break;
-  }
+  const { fromHash, fromContract, fromContractInStore, isAutoBaseline, fromDefaulted, forks } =
+    planOrigin(fromResolution);
+  if (forks !== undefined) warnForks(forks);
   const resolvedFrom = resolutionResult.value;
   const fromOrigin: PlanLegOrigin =
-    resolvedFrom.kind === 'greenfield'
+    resolvedFrom.fromContract === null
       ? { kind: 'empty' }
       : { kind: 'contract', contract: resolvedFrom.fromContract };
 
@@ -699,6 +719,8 @@ async function executeMigrationPlanCommandInner(
   if (options.to !== undefined) {
     const toResolution = await resolveToForPlan(options.to, {
       space: resolutionSpace,
+      migrationDirResolution,
+      invocation: invocationOf(options),
     });
     if (!toResolution.ok) {
       return notOk(toResolution.failure);
@@ -774,7 +796,7 @@ async function executeMigrationPlanCommandInner(
 
   // Check for no-op (same hash means no changes). Auto-baseline is exempt:
   // an empty graph with db ref at the current contract still needs a
-  // null → fromHash baseline bundle so migrate can anchor the marker.
+  // null → fromHash baseline bundle so migrate can anchor the signature.
   if (fromHash === toStorageHash && !isAutoBaseline && statements.length === 0) {
     const result: MigrationPlanResult = {
       ok: true,

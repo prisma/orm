@@ -6,7 +6,7 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction, StructuredError } from '@internal/utils/structured-error';
 import { docsUrlFor } from '@internal/utils/structured-error';
-import { APP_UPGRADE_GUIDES_URL } from './upgrade-guides';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 
 /**
  * CLI error envelope for output formatting.
@@ -198,7 +198,7 @@ export function errorConfigVersionMarkerMissing(configPath?: string): CliStructu
     'Config is not a definePrismaConfig result',
     {
       why: 'The config module evaluated, but its default export was not created by a current definePrismaConfig',
-      fix: "Create the config with definePrismaConfig from '@prisma/cli-engine', nest your settings under its `orm` section, and export its return value directly",
+      fix: "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
       docsUrl: docsUrlFor('CONFIG.VERSION_MARKER_MISSING'),
       ...(configPath ? { where: { path: configPath } } : {}),
     },
@@ -228,8 +228,55 @@ export function errorContractValidationFailed(
     readonly cause?: unknown;
     /** What the refusal is about, such as the columns whose defaults were refused. */
     readonly meta?: Record<string, unknown> | undefined;
+    /** Which file was refused: the emitted contract (the default), or a contract snapshot in the migrations directory. */
+    readonly artifact?: 'contract' | 'snapshot';
+    /** For a snapshot a command writes again once it is deleted: the snapshot's folder, that command, and everything it does, ending with writing the snapshot. */
+    readonly rewrittenBy?: {
+      readonly snapshotDirectory: string;
+      readonly command: string;
+      readonly effect: string;
+    };
   },
 ): CliStructuredError {
+  if (options?.artifact === 'snapshot') {
+    const rewrite = options.rewrittenBy;
+    return new CliStructuredError('CONTRACT.VALIDATION_FAILED', 'Contract validation failed', {
+      why: reason,
+      fix: [
+        'If the file was edited by hand, restore it from version control.',
+        `If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots: ${APP_UPGRADE_GUIDES_URL}.`,
+        ...(rewrite === undefined
+          ? []
+          : [
+              `Or delete ${rewrite.snapshotDirectory} and run \`${rewrite.command}\`, which ${rewrite.effect}.`,
+            ]),
+      ].join(' '),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'If the file was edited by hand, restore it from version control',
+        },
+        {
+          kind: 'open-url',
+          label: 'If an earlier release wrote the snapshot, follow the app upgrade instructions',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        ...(rewrite === undefined
+          ? []
+          : [
+              {
+                kind: 'run-command' as const,
+                label: `Or delete ${rewrite.snapshotDirectory} and run this command, which ${rewrite.effect}`,
+                command: rewrite.command,
+              },
+            ]),
+      ],
+      docsUrl: docsUrlFor('CONTRACT.VALIDATION_FAILED'),
+      ...(options.where ? { where: options.where } : {}),
+      ...ifDefined('cause', options.cause),
+      ...ifDefined('meta', options.meta),
+    });
+  }
   return new CliStructuredError('CONTRACT.VALIDATION_FAILED', 'Contract validation failed', {
     why: reason,
     fix: `If an earlier release emitted this contract, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots: ${APP_UPGRADE_GUIDES_URL}. If this release emitted it, re-run \`{bin} contract emit\`, or fix the contract file if you edited it, and try again`,
@@ -318,23 +365,6 @@ export function errorQueryRunnerFactoryRequired(options?: {
       why: options?.why ?? 'Config.db.queryRunnerFactory is required for db verify',
       fix: 'Add db.queryRunnerFactory to prisma.config.ts',
       docsUrl: docsUrlFor('CONFIG.QUERY_RUNNER_FACTORY_REQUIRED'),
-    },
-  );
-}
-
-/**
- * Family verify.readMarker is required but not provided.
- */
-export function errorFamilyReadMarkerSqlRequired(options?: {
-  readonly why?: string;
-}): CliStructuredError {
-  return new CliStructuredError(
-    'CONFIG.FAMILY_READ_MARKER_REQUIRED',
-    'Family readMarker() is required',
-    {
-      why: options?.why ?? 'Family verify.readMarker is required for db verify',
-      fix: 'Ensure family.verify.readMarker() is exported by your family package',
-      docsUrl: docsUrlFor('CONFIG.FAMILY_READ_MARKER_REQUIRED'),
     },
   );
 }
@@ -629,4 +659,35 @@ export function errorUnexpected(
     ...ifDefined('meta', options?.meta),
     ...ifDefined('cause', options?.cause),
   });
+}
+
+/**
+ * The Prisma space in the database is behind the installed release, which every command that changes the database brings up to date first. One code whatever the cause, since the user runs the same command; `why` says what was found and `meta.situation` names it: `releaseCandidateSchema` when the records are where a release candidate kept them, `missingRow` when the space has no row, `olderContract` when its row records an earlier contract of the space.
+ */
+export function errorPrismaSpaceBehind(options: {
+  readonly why: string;
+  readonly meta: {
+    readonly spaceId: string;
+    readonly situation: 'releaseCandidateSchema' | 'missingRow' | 'olderContract';
+  };
+}): CliStructuredError {
+  const action = (project: string, command: string): NextAction => ({
+    kind: 'run-command',
+    label: `Bring the records up to date, in a project that ${project}`,
+    command,
+  });
+  return new CliStructuredError(
+    'CONTRACT.PRISMA_SPACE_BEHIND',
+    'The records Prisma keeps for itself in this database are not up to date with the installed release of Prisma',
+    {
+      why: options.why,
+      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
+      nextActions: [
+        action('applies migrations', '{bin} db migrate'),
+        action('changes its database with db update', '{bin} db update'),
+        action('only signs its database', '{bin} db sign'),
+      ],
+      meta: options.meta,
+    },
+  );
 }

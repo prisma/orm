@@ -11,10 +11,10 @@ const autoincrement = { kind: 'function', expression: 'autoincrement()' } as con
 describe('the example contract on MySQL', () => {
   it('loads as a contract for target mysql', () => {
     const contract = loadExampleContract();
-    expect({ target: contract.target, capabilities: contract.capabilities }).toEqual({
+    expect({ target: contract.target, capabilities: contract.requiredCapabilities }).toEqual({
       target: 'mysql',
       capabilities: {
-        sql: {
+        db: {
           defaultInInsert: true,
           enums: true,
           foreignKeys: true,
@@ -23,6 +23,9 @@ describe('the example contract on MySQL', () => {
           limit: true,
           orderBy: true,
           outerReferencesInDerivedTables: true,
+        },
+        conn: {
+          interactiveTransactions: true,
         },
       },
     });

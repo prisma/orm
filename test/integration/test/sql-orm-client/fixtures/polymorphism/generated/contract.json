@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "accounts": {
       "model": "Account",
@@ -1200,25 +1200,6 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "task_labels_task_id_idx_5d5ac774"
-                  },
-                  "source": {
-                    "columns": [
-                      "task_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "task_labels"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "tasks"
-                  }
-                },
-                {
-                  "index": {
                     "name": "task_labels_label_id_idx_c7720d3e"
                   },
                   "source": {
@@ -1234,6 +1215,25 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "labels"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "task_labels_task_id_idx_5d5ac774"
+                  },
+                  "source": {
+                    "columns": [
+                      "task_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "task_labels"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tasks"
                   }
                 }
               ],
@@ -1326,6 +1326,25 @@
               "foreignKeys": [
                 {
                   "index": {
+                    "name": "tasks_bug_assignee_person_id_idx_ce44cebc"
+                  },
+                  "source": {
+                    "columns": [
+                      "bug_assignee_person_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "tasks"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "people"
+                  }
+                },
+                {
+                  "index": {
                     "name": "tasks_project_id_idx_6ad92603"
                   },
                   "source": {
@@ -1371,25 +1390,6 @@
                   "source": {
                     "columns": [
                       "pinned_by_id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "tasks"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "people"
-                  }
-                },
-                {
-                  "index": {
-                    "name": "tasks_bug_assignee_person_id_idx_ce44cebc"
-                  },
-                  "source": {
-                    "columns": [
-                      "bug_assignee_person_id"
                     ],
                     "namespaceId": "public",
                     "tableName": "tasks"
@@ -1618,23 +1618,18 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5e1e59007251086853ee4ed0aafbb7c0a1153034d8c68e9d58c19e7c693cdbf9"
+    "storageHash": "fdd8fb80fe2b0241688b261428bd1dd86dbce5d7bf208805d96c5985f4f6909a"
   },
-  "capabilities": {
-    "postgres": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
+      "checkConstraint": true,
+      "defaultInInsert": true,
       "distinctOn": true,
       "forKeyShare": true,
       "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,

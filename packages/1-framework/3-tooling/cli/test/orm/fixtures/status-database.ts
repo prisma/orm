@@ -1,7 +1,9 @@
+import type { DatabaseConfigRecord } from '@internal/framework-components/control';
 import { writeRef } from '@internal/migration-tools/refs';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../../src/orm/cli';
+import { configOfAppSignature } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import {
   contractJson,
@@ -15,33 +17,49 @@ import {
 export const HASH_HEAD = `c0ffee${'0'.repeat(58)}`;
 export const HASH_BASE = `beef${'1'.repeat(60)}`;
 export const HASH_UNKNOWN = `dead${'2'.repeat(60)}`;
-const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
+export const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 interface FakeDatabaseScript {
-  readonly markers?: ReadonlyMap<
+  readonly signatures?: ReadonlyMap<
     string,
-    { readonly storageHash: string; readonly invariants: readonly string[] }
+    {
+      readonly storageHash: string;
+      readonly invariants: readonly string[];
+      readonly meta?: Record<string, unknown>;
+    }
   >;
   readonly ledger?: ReadonlyArray<{ readonly migrationHash: string }>;
-  readonly readMarkersError?: Error;
+  readonly readSignaturesError?: Error;
+  /** The database's config, when it is not what the application signature records. */
+  readonly config?: DatabaseConfigRecord;
+  /** Thrown by the read of the database's config, as a role that may not read it gets. */
+  readonly readConfigError?: Error;
   readonly closeError?: Error;
 }
 
 /**
  * The database the real control client talks to: the family instance answers
- * marker and ledger reads from the script, and the driver descriptor counts
+ * signature and ledger reads from the script, and the driver descriptor counts
  * connections so tests can assert none was opened. No module mocks — the
  * command builds the real client over these descriptors.
  */
 export function fakeDatabase(script: FakeDatabaseScript = {}) {
-  const counters = { connections: 0, closes: 0 };
+  const counters = { connections: 0, closes: 0, configReads: 0 };
   const familyInstance = {
+    databaseConfigLocation: 'the table prisma.config',
     deserializeContract: (json: unknown) => json,
-    readAllMarkers: async () => {
-      if (script.readMarkersError !== undefined) {
-        throw script.readMarkersError;
+    readAllSignatures: async () => {
+      if (script.readSignaturesError !== undefined) {
+        throw script.readSignaturesError;
       }
-      return script.markers ?? new Map();
+      return script.signatures ?? new Map();
+    },
+    readDatabaseConfig: async () => {
+      counters.configReads += 1;
+      if (script.readConfigError !== undefined) {
+        throw script.readConfigError;
+      }
+      return script.config ?? configOfAppSignature(script.signatures);
     },
     readLedger: async () => script.ledger ?? [],
   };
@@ -122,7 +140,7 @@ export async function projectWithTwoMigrations(): Promise<
   return { ...project, baseMigrationHash: base.migrationHash };
 }
 
-export function markersAt(storageHash: string) {
+export function signaturesAt(storageHash: string) {
   return new Map([['app', { storageHash, meta: {}, invariants: [] as readonly string[] }]]);
 }
 
@@ -161,7 +179,7 @@ export function withAllExternalExtension(config: Record<string, unknown>): Recor
   return { ...config, extensions: [allExternalExtension()] };
 }
 
-export function markersWithExternalAtHead(appHash: string) {
+export function signaturesWithExternalAtHead(appHash: string) {
   return new Map([
     ['app', { storageHash: appHash, meta: {}, invariants: [] as readonly string[] }],
     [EXTERNAL_SPACE, { storageHash: HASH_EXTERNAL_HEAD, invariants: [] as readonly string[] }],

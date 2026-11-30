@@ -50,7 +50,7 @@ describe('the control adapter of a target that extends MySQL', () => {
   });
 });
 
-describe('the marker upsert', () => {
+describe('the signature upsert', () => {
   const columns =
     'core_hash = ?, profile_hash = ?, contract_json = NULL, canonical_version = NULL, updated_at = CURRENT_TIMESTAMP(3), app_tag = NULL, invariants = ?';
   const insert =
@@ -67,7 +67,7 @@ describe('the marker upsert', () => {
 
   it('binds its values a second time for the update, naming no row alias, and keeps the stored meta, so MySQL and MariaDB both run it', async () => {
     const { calls, driver } = recordUpsert();
-    await createAdapter().initMarker(driver, 'app', {
+    await createAdapter().initSignature(driver, 'app', {
       storageHash: 'sha256:a',
       profileHash: 'sha256:p',
       invariants: ['inv'],
@@ -82,7 +82,7 @@ describe('the marker upsert', () => {
 
   it('sets only the policies in the stored meta when the destination records them', async () => {
     const { calls, driver } = recordUpsert();
-    await createAdapter().initMarker(driver, 'app', {
+    await createAdapter().initSignature(driver, 'app', {
       storageHash: 'sha256:a',
       profileHash: 'sha256:p',
       databasePolicies: {

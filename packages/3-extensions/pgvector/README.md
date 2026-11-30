@@ -30,18 +30,18 @@ The pack's contract declares the `vector` extension. When the pack is composed i
 CREATE EXTENSION IF NOT EXISTS "vector";
 ```
 
-The pack declares the extension in the unbound namespace, so it is found through the connection's search path: `prisma db sign` and `prisma db verify` accept `vector` in any schema on that path, such as the `extensions` schema of a Supabase project, and fail naming the schema and the search path when it is elsewhere. A database that already has the extension needs no migration: `prisma db sign` checks that the extension is installed and records the pack's marker. A database whose pgvector marker records the old `pgvector:install-vector-v1` invariant moves to the current head with `prisma db migrate`.
+The pack declares the extension in the unbound namespace, so it is found through the connection's search path: `prisma db sign` and `prisma db verify` accept `vector` in any schema on that path, such as the `extensions` schema of a Supabase project, and fail naming the schema and the search path when it is elsewhere. A database that already has the extension needs no migration: `prisma db sign` checks that the extension is installed and records the pack's contract signature. A database whose pgvector signature records the old `pgvector:install-vector-v1` invariant moves to the current head with `prisma db migrate`.
 
 ## Configuration
 
 Add the extension to your `prisma.config.ts`:
 
 ```typescript
-import { defineConfig } from '@internal/postgres/config';
+import { defineConfig, postgres18, postgresDriver } from '@internal/postgres/config';
 import pgvector from '@internal/extension-pgvector/control';
 
 export default defineConfig({
-  contract: './prisma/schema.prisma',
+  contract: { path: './prisma/schema.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
   extensions: [pgvector],
 });
 ```
@@ -187,9 +187,7 @@ const similarity = tables.post.columns.embedding.cosineSimilarity(param('queryVe
 
 ## Capabilities
 
-The extension declares the following capabilities:
-
-- `pgvector.cosine`: Indicates support for cosine distance and similarity operations
+The extension declares no capabilities. Its operations are available wherever the contract lists the extension. See [`docs/reference/capabilities.md`](../../../docs/reference/capabilities.md).
 
 ## Authoring (maintainers)
 

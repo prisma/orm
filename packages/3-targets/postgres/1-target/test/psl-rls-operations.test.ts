@@ -124,7 +124,7 @@ function interpretWithSymbolDiagnostics(source: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
+      capabilities: { db: { scalarList: true } },
     },
   });
   const result = withSeedDiagnostics(

@@ -20,7 +20,6 @@ import { supabase } from '@prisma/orm-extension-supabase/runtime';
 import { createPostgresControlClient } from '@prisma/orm-postgres/control';
 import type { SqlMiddleware } from '@prisma/orm-postgres/family-runtime';
 import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
-import { isStructuredError } from '@prisma/orm-postgres/utils/structured-error';
 import { timeouts, withClient } from '@repo/test-utils';
 import { SignJWT } from 'jose';
 import { join } from 'pathe';
@@ -289,9 +288,9 @@ describe.skipIf(!process.env['DATABASE_URL'] || !process.env['SUPABASE_JWT_SECRE
             jwtSecret,
             '-1s',
           );
-          await expect(db.asUser(expiredJwt)).rejects.toSatisfy(
-            (e: unknown) => isStructuredError(e) && e.code === 'SUPABASE.JWT_INVALID',
-          );
+          await expect(db.asUser(expiredJwt)).rejects.toMatchObject({
+            code: 'SUPABASE.JWT_INVALID',
+          });
         } finally {
           await db.close();
         }

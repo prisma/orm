@@ -13,6 +13,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { initConfigFile } from '../../src/commands/init/contract-entry';
 import type { InitContribution } from '../../src/commands/init/init-contribution';
 import { resolveTargetName } from '../../src/commands/init/input-values';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
@@ -79,6 +80,15 @@ function installFakePrisma7(version = '7.4.1'): void {
 }
 
 /**
+ * What installing `prisma@latest` does to the stub: it replaces the Prisma 7 package, so the
+ * project resolves `prisma` to the workspace stand-in for the Prisma 8 package, whose
+ * `prisma/config` the config init wrote imports.
+ */
+function installPrisma8(): void {
+  rmSync(join(projectDir, 'node_modules/prisma'), { recursive: true, force: true });
+}
+
+/**
  * The fixture keeps its manifest as `package.json.fixture`: a `package.json`
  * declaring Prisma 7 inside the workspace would become a workspace package
  * and put Prisma 7 in the lockfile.
@@ -127,6 +137,12 @@ function prisma7Inputs(overrides: Partial<ResolvedInitInputs> = {}): ResolvedIni
     sideBySide: null,
     warnings: [],
     install: false,
+    requiredPeers: {
+      facade: target.packageName,
+      packages: [],
+      unread: [],
+      warnings: [],
+    },
     preinstalled: [],
     writeEnv: false,
     probeDb: false,
@@ -164,11 +180,16 @@ describe('the Prisma 7 scaffold', () => {
 
       const outcome = scaffold();
 
-      expect(readProjectFile('prisma.config.ts')).toContain(
-        "import { defineConfig as ormConfig, prisma7Schema } from '@internal/postgres/config';",
+      expect(readProjectFile('prisma.config.ts')).toBe(
+        initConfigFile({
+          contribution,
+          input: { kind: 'prisma7-schema', path: 'prisma/schema.prisma' },
+          owner: { packageName: target.packageName, unlisted: false },
+          output: 'src/prisma',
+        }),
       );
       expect(readProjectFile('prisma.config.ts')).toContain(
-        'contract: prisma7Schema("prisma/schema.prisma"),\n    output: "src/prisma",',
+        "import { defineConfig as ormConfig, postgres18, postgresDriver, prisma7Schema } from '@internal/postgres/config';",
       );
       expect(readProjectFile('src/prisma/db.ts')).toContain(
         "import type { Contract } from './contract.d.js';",
@@ -400,6 +421,10 @@ describe('the Prisma 7 scaffold', () => {
         expect(hashTree(join(projectDir, 'prisma'))).toBe(before);
         expect(readProjectFile('prisma7.config.ts')).toContain("from '@prisma/prisma7/config'");
         expect(readProjectFile('prisma.config.ts')).toContain('prisma7Schema(');
+        expect(readProjectFile('prisma.config.ts')).toContain(
+          "import { definePrismaConfig } from 'prisma/config';",
+        );
+        expect(readProjectFile('prisma.config.ts')).not.toContain('@prisma/prisma7/config');
         expect(existsSync(join(projectDir, 'src/prisma/db.ts'))).toBe(true);
         expect(readManifestScripts()['migrate']).toBe('prisma7 migrate dev');
         expect(run.presented?.presentation.next).toContainEqual(
@@ -458,6 +483,7 @@ describe('the Prisma 7 scaffold', () => {
         });
         const prismaBefore = hashTree(join(projectDir, 'prisma'));
         const prisma7Config = readProjectFile('prisma7.config.ts');
+        installPrisma8();
 
         const run = await harness().run(
           ['orm', 'init', ...FROM_PRISMA7, '--confirm', token, '--confirm', token, ...SKIP_INSTALL],

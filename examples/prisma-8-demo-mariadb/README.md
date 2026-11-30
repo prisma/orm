@@ -1,10 +1,10 @@
 # Prisma 8 Demo (MariaDB)
 
-A minimal demo showing how to use `@prisma/orm-mariadb`, the one package a MariaDB application installs. It has the same PSL contract as the MySQL example, with four models, a relation, an enum, the convenience date and time types and the scalar convenience types, and two committed migrations written by `prisma migration plan` against MariaDB 10.11.
+A minimal demo showing how to use `@prisma/orm-mariadb`, the package a MariaDB application installs for its database, beside the platform packages it names as peer dependencies. It has the same PSL contract as the MySQL example, with four models, a relation, an enum, the convenience date and time types and the scalar convenience types, and two committed migrations written by `prisma migration plan` against MariaDB 10.11.
 
-MariaDB support is early, and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MariaDB database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. The reads and writes are the MySQL example's, run with `mariadb()`.
+`@prisma/orm-mariadb` is Early Access from release 8.0 (see [maturity levels](https://www.prisma.io/docs/versioning-and-support#maturity-levels)), and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MariaDB database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. The reads and writes are the MySQL example's, run with `mariadb()`.
 
-MariaDB has its own target, `mariadb`, built on MySQL's. The target id is part of `contract.json`, its hashes and every migration, so the MariaDB example keeps its own contract and migrations instead of sharing the MySQL example's.
+MariaDB has its own target, `mariadb`, built on MySQL's. The target id is part of `contract.json` and every migration, so the MariaDB example keeps its own contract and migrations instead of sharing the MySQL example's.
 
 ## Reading and writing
 
@@ -67,7 +67,7 @@ pnpm db:sign                                # records the contract the database 
 | `emit:check` | `emit`, then `git diff` | Fails when the committed contract is out of date |
 | `migration:plan` | `prisma migration plan` | Writes a new migration under `migrations/app/` when the contract has changed; name it with `pnpm migration:plan --name <name>` |
 | `db:migrate` | `prisma db migrate` | Applies the migrations the database does not have yet |
-| `db:verify` | `prisma db verify` | Checks the database's marker and schema against the contract |
+| `db:verify` | `prisma db verify` | Checks the database's contract signature and schema against the contract |
 | `db:sign` | `prisma db sign` | Signs a database whose schema satisfies the contract |
 | `test` | `vitest run` | The whole flow against a fresh database at `MARIADB_URL` |
 

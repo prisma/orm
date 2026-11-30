@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "Post": {
       "model": "Post",
@@ -580,27 +580,6 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "primaryKey": true
-                  },
-                  "onDelete": "cascade",
-                  "onUpdate": "cascade",
-                  "source": {
-                    "columns": [
-                      "A"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "_PostToTag"
-                  },
-                  "target": {
-                    "columns": [
-                      "id"
-                    ],
-                    "namespaceId": "public",
-                    "tableName": "Post"
-                  }
-                },
-                {
-                  "index": {
                     "name": "_PostToTag_B_index"
                   },
                   "onDelete": "cascade",
@@ -618,6 +597,27 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "Tag"
+                  }
+                },
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "A"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "_PostToTag"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Post"
                   }
                 }
               ],
@@ -654,10 +654,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "504f70472e4d50e1f0c634058f6e4ef9966d34c019e7778b58c0f35d2091b1cb"
+    "storageHash": "6742e609caa7235d8f471771bef7e031e8711c5bd48cb4ff3b0e7069fb88f848"
   },
   "execution": {
-    "executionHash": "9a5883a46a0f8f232598bc988951650620bebba27bb6d25c01513cb5e3fd94b9",
+    "executionHash": "ca1db206ab948980eb4c846b0b2f2d095ac266f988fc0a5039aa7a1b40945695",
     "mutations": {
       "defaults": [
         {
@@ -698,21 +698,16 @@
       ]
     }
   },
-  "capabilities": {
-    "postgres": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
+      "checkConstraint": true,
+      "defaultInInsert": true,
       "distinctOn": true,
       "forKeyShare": true,
       "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,

@@ -206,12 +206,12 @@ withTempDir(({ createTempDir }) => {
             const applyJson = parseJsonOutput<{
               ok: boolean;
               migrationsApplied: number;
-              markerHash: string;
+              signatureHash: string;
               advancedRef: { name: string; hash: string } | null;
             }>(apply);
             expect(applyJson.ok).toBe(true);
             expect(applyJson.migrationsApplied).toBeGreaterThanOrEqual(1);
-            expect(applyJson.markerHash).toBe(planJson.to);
+            expect(applyJson.signatureHash).toBe(planJson.to);
             expect(applyJson.advancedRef).toEqual({
               name: 'db',
               hash: planJson.to,
@@ -243,7 +243,7 @@ withTempDir(({ createTempDir }) => {
             ).toBe(0);
             const applied = await runMigrate(ctx, ['--json']);
             expect(applied.exitCode).toBe(0);
-            const appliedHash = parseJsonOutput<{ markerHash: string }>(applied).markerHash;
+            const appliedHash = parseJsonOutput<{ signatureHash: string }>(applied).signatureHash;
 
             swapContract(ctx, 'contract-phone-bio');
             expect((await runContractEmit(ctx)).exitCode).toBe(0);
@@ -463,12 +463,12 @@ withTempDir(({ createTempDir }) => {
             const applyJson = parseJsonOutput<{
               ok: boolean;
               migrationsApplied: number;
-              markerHash: string;
+              signatureHash: string;
               advancedRef: { name: string; hash: string } | null;
             }>(apply);
             expect(applyJson.ok).toBe(true);
             expect(applyJson.migrationsApplied).toBe(0);
-            expect(applyJson.markerHash).toBe(dbRefHash);
+            expect(applyJson.signatureHash).toBe(dbRefHash);
             expect(applyJson.advancedRef).toEqual({ name: 'db', hash: dbRefHash });
             expect(readDbRefHash(ctx)).toBe(dbRefHash);
             expect(dbRefSnapshotExists(ctx)).toBe(true);

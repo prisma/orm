@@ -38,7 +38,7 @@ describe('createMigrationPlan', () => {
       origin: { storageHash: 'originCore', profileHash: 'originProfile' },
       destination: { storageHash: 'core', profileHash: 'profile' },
       operations: sourceOperations as readonly SqlMigrationPlanOperation<TestTargetDetails>[],
-      meta: { marker: 'none' },
+      meta: { signature: 'none' },
       providedInvariants: [],
     });
 
@@ -53,7 +53,7 @@ describe('createMigrationPlan', () => {
           target: { id: 'postgres', details: { schema: 'public' } },
         },
       ],
-      meta: { marker: 'none' },
+      meta: { signature: 'none' },
     });
 
     expect(Object.isFrozen(plan.operations)).toBe(true);

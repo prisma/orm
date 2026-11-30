@@ -57,7 +57,8 @@ export type ArgTypeKind =
   | 'referencedFieldRef'
   | 'rejecting'
   | 'str'
-  | 'taggedLiteral';
+  | 'taggedLiteral'
+  | (string & {});
 
 export type ArgTypeContext = 'attribute' | 'field' | 'model';
 
@@ -331,7 +332,8 @@ type ArgTypeVariant<Ctx extends AttributeCtx> =
   | RejectingArgType<never, Ctx>
   | FixedStrArgType<string, Ctx>
   | UnrestrictedStrArgType<Ctx>
-  | TaggedLiteralArgType<Ctx>;
+  | TaggedLiteralArgType<Ctx>
+  | { readonly kind: '%future added value' };
 
 export type OptionalArgType<
   T,

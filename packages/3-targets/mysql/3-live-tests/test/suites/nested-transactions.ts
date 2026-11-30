@@ -32,7 +32,11 @@ export function describeNestedTransactions(server: LiveServer): void {
   }, () => {
     it('passes the facade context to the nested callback and commits the work around the nested transaction that threw', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false, poolOptions: { max: 1 } });
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          poolOptions: { max: 1 },
+        });
         let inside: string[] = [];
         await db.transaction(async (tx) => {
           await create(tx, 10, 'a@nested.example');
@@ -55,7 +59,11 @@ export function describeNestedTransactions(server: LiveServer): void {
 
     it('rolls back the innermost of three nested transactions and commits the middle and outer ones', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false, poolOptions: { max: 1 } });
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          poolOptions: { max: 1 },
+        });
         let inside: string[] = [];
         await db.transaction(async (tx) => {
           await create(tx, 10, 'a@nested.example');
@@ -80,7 +88,11 @@ export function describeNestedTransactions(server: LiveServer): void {
 
     it('runs an ORM write of several statements in a savepoint, so a failed write leaves none of its rows and the transaction commits', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false, poolOptions: { max: 1 } });
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          poolOptions: { max: 1 },
+        });
         await db.transaction(async (tx) => {
           await createWithAuthor(tx, 10, 'a', 10);
           await expect(createWithAuthor(tx, 10, 'b', 11)).rejects.toThrow(/Duplicate entry/);

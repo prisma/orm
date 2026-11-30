@@ -20,7 +20,7 @@ migration graph                migration list                 migration status
 ○   ∅                           ○   ∅                          ○   ∅
 ```
 
-The skeleton is identical. What differs is what each command *writes onto* it: `graph` labels the ref/marker nodes, `list` annotates each edge with its package facts (operation counts, invariants), and `status` annotates each edge with whether it has run against the live database.
+The skeleton is identical. What differs is what each command *writes onto* it: `graph` labels the ref and label nodes, `list` annotates each edge with its package facts (operation counts, invariants), and `status` annotates each edge with whether it has run against the live database.
 
 ## Decision
 
@@ -46,9 +46,9 @@ A command builds a `ReadonlyMap<string, MigrationEdgeAnnotation>` keyed by `migr
 
 Each command owns a disjoint slice of `MigrationEdgeAnnotation`:
 
-- **`migration graph`** adds no edge annotations. It annotates *nodes* — refs and the `@contract`/`@db` markers.
+- **`migration graph`** adds no edge annotations. It annotates *nodes* — refs and the `@contract`/`@db` labels.
 - **`migration list`** sets `operationCount` and `invariants` (the facts about each migration package on disk), plus ref node overlays.
-- **`migration status`** sets `status: 'applied' | 'pending'` on each edge, plus the `@db` node marker.
+- **`migration status`** sets `status: 'applied' | 'pending'` on each edge, plus the `@db` node label.
 - **`migrate --show`** sets `pathHighlight: 'on-path' | 'off-path'`, which the renderer draws as a focus mode — the chosen path bright, everything else dimmed.
 
 Because every command writes only its own keys, their annotations compose without conflict: `migration status` overlays its applied/pending information on top of the list's package facts by merging the two maps before rendering.
@@ -80,9 +80,9 @@ export interface RenderMigrationGraphSpaceTreeInput {
 
 Anchoring on the live contract makes the picture mean "where the app's code thinks the schema is" — the reference frame an author actually works in. All three commands pass the same `liveContractHash`, so a given space looks the same whichever command drew it. The rule is not configurable.
 
-### Node markers
+### Node labels
 
-Two reserved markers sit on contract nodes:
+Two reserved labels sit on contract nodes:
 
 - **`@contract`** — the live working contract. It only appears in the application space; extension spaces have no working contract of their own, so passing `isAppSpace: false` suppresses it.
 - **`@db`** — the database's current position. It is per-space and appears wherever a database is connected.

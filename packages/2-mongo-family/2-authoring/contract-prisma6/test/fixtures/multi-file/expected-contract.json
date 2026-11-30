@@ -1,6 +1,7 @@
 {
-  "targetFamily": "mongo",
+  "formatVersion": 1,
   "target": "mongo",
+  "targetFamily": "mongo",
   "roots": {
     "Post": {
       "namespace": "__unbound__",
@@ -22,16 +23,14 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "authorId": {
                 "type": {
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
@@ -67,8 +66,7 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {
@@ -97,12 +95,12 @@
       }
     }
   },
+  "requiredCapabilities": {},
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "7076eab78d157f3b2b12c2ec268903b3dbc5126580f5d83726da8bb42bfcc50d",
+    "storageHash": "349097f939e8a9c0ff20ca16b898dea7cd3ea61ec0474cae2c7f15f5b1be1599",
     "namespaces": {
       "__unbound__": {
         "id": "__unbound__",

@@ -1,4 +1,5 @@
-import type { MarkerReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
+import { SqlConnectionError } from '@internal/sql-errors';
+import type { ContractSignatureReadResult, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
 import { withTransaction } from '../src/sql-runtime';
 import {
@@ -8,21 +9,21 @@ import {
   delay,
   rowsPlan,
   setup,
-  setupWithMarkerReader,
+  setupWithSignatureReader,
 } from './closed-runtime-stub';
 
-function absentMarkerReader() {
-  return vi.fn<(queryable: SqlQueryable) => Promise<MarkerReadResult>>(async () => ({
+function absentSignatureReader() {
+  return vi.fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>(async () => ({
     kind: 'absent',
   }));
 }
 
 describe('a connection held when close() is called', () => {
-  it('keeps working, after the marker was read through the driver, and holds the close until it is released', async () => {
-    const readMarker = absentMarkerReader();
-    const { runtime, driver, connection } = setupWithMarkerReader(readMarker);
+  it('keeps working, after the signature was read through the driver, and holds the close until it is released', async () => {
+    const readSignature = absentSignatureReader();
+    const { runtime, driver, connection } = setupWithSignatureReader(readSignature);
     const held = await runtime.connection();
-    expect(readMarker.mock.calls).toEqual([[driver]]);
+    expect(readSignature.mock.calls).toEqual([[driver]]);
     let closed = false;
     const closing = runtime.close().then(() => {
       closed = true;
@@ -34,7 +35,7 @@ describe('a connection held when close() is called', () => {
       { id: 3 },
     ]);
     await expect(held.execute(affectedCountPlan())).resolves.toEqual({ affectedRows: 1 });
-    expect(readMarker).toHaveBeenCalledTimes(1);
+    expect(readSignature).toHaveBeenCalledTimes(1);
     expect(connection.query).toHaveBeenCalled();
     expect(closed).toBe(false);
 
@@ -46,8 +47,8 @@ describe('a connection held when close() is called', () => {
 
 describe('withTransaction when close() is called inside the callback', () => {
   it('runs the callback, commits, releases, resolves with the value, and the driver closes afterwards', async () => {
-    const readMarker = absentMarkerReader();
-    const { runtime, calls, driver } = setupWithMarkerReader(readMarker);
+    const readSignature = absentSignatureReader();
+    const { runtime, calls, driver } = setupWithSignatureReader(readSignature);
     let closing: Promise<void> | undefined;
 
     const result = await withTransaction(runtime, async (tx) => {
@@ -58,7 +59,7 @@ describe('withTransaction when close() is called inside the callback', () => {
     await closing;
 
     expect(result).toBe('committed');
-    expect(readMarker.mock.calls).toEqual([[driver]]);
+    expect(readSignature.mock.calls).toEqual([[driver]]);
     expect(calls).toEqual([
       'acquire',
       'transaction.execute',
@@ -120,20 +121,32 @@ describe('a runtime-scope query inside a transaction callback after the runtime 
   });
 });
 
-describe('a marker read that fails', () => {
-  it('is retried by the next query instead of failing every later query', async () => {
-    const readMarker = vi
-      .fn<(queryable: SqlQueryable) => Promise<MarkerReadResult>>()
-      .mockRejectedValueOnce(new Error('simulated transient failure'))
+describe('a signature read that fails', () => {
+  it('rejects the call when the database cannot be reached, and is retried by the next query instead of failing every later query', async () => {
+    const unreachable = new SqlConnectionError('connect ECONNREFUSED 127.0.0.1:5432');
+    const readSignature = vi
+      .fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>()
+      .mockRejectedValueOnce(unreachable)
       .mockResolvedValue({ kind: 'absent' });
-    const { runtime, driver } = setupWithMarkerReader(readMarker);
+    const { runtime, driver } = setupWithSignatureReader(readSignature);
 
-    await expect(runtime.execute(affectedCountPlan())).rejects.toThrow(
-      'simulated transient failure',
-    );
+    await expect(runtime.execute(affectedCountPlan())).rejects.toBe(unreachable);
     await expect(runtime.execute(affectedCountPlan())).resolves.toEqual({ affectedRows: 1 });
 
-    expect(readMarker).toHaveBeenCalledTimes(2);
+    expect(readSignature).toHaveBeenCalledTimes(2);
     expect(driver.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the query when the read fails for another reason, and is not tried again', async () => {
+    const readSignature = vi
+      .fn<(queryable: SqlQueryable) => Promise<ContractSignatureReadResult>>()
+      .mockRejectedValue(new Error('relation "prisma_contract.marker" does not exist'));
+    const { runtime, driver } = setupWithSignatureReader(readSignature);
+
+    await expect(runtime.execute(affectedCountPlan())).resolves.toEqual({ affectedRows: 1 });
+    await expect(runtime.execute(affectedCountPlan())).resolves.toEqual({ affectedRows: 1 });
+
+    expect(readSignature).toHaveBeenCalledTimes(1);
+    expect(driver.execute).toHaveBeenCalledTimes(2);
   });
 });

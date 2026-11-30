@@ -4,7 +4,8 @@ import {
   type MigrationPlannerConflict,
   migrationSubjectJson,
 } from '@internal/framework-components/control';
-import { readMigrationsDir } from '@internal/migration-tools/io';
+import { MigrationToolsError } from '@internal/migration-tools/errors';
+import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
 import { readRefs } from '@internal/migration-tools/refs';
 import { spaceMigrationDirectory, spaceRefsDirectory } from '@internal/migration-tools/spaces';
@@ -17,7 +18,7 @@ import {
   notOk,
   ok,
 } from '@prisma/cli-engine/protocol';
-import { createControlClient } from '../../control-api/client';
+import { dirname, join, relative } from 'pathe';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import {
   type ResolveContractRefToSnapshotSuccess,
@@ -57,30 +58,34 @@ import {
   errorContractValidationFailed,
   errorStatementNeedsMigrationFile,
 } from '../../utils/cli-errors';
-import { closeQuietly } from '../../utils/command-helpers';
+import { closeQuietly, migrationDirResolutionFor } from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import type {
   MigrationCommandResult,
   RemovedNamespaceJson,
 } from '../../utils/formatters/migrations';
+import { snapshotRewriteAt } from '../../utils/next-actions';
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import {
   type CliInvocation,
+  cliCommand,
   cliInvocation,
   dbUpdateRerun,
   rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag, permitPolicyChangeFlag } from '../flags';
-import { migrationsDirFor } from '../migration/paths';
+import { displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
+import { reportPrismaSpaceApplied } from '../prisma-space-report';
 import { controlProgressReporter } from '../progress';
 import { dbUpdateStatementVerbs } from '../statement-verbs';
 import { migrationResultBlocks, migrationResultNextActions } from './migration-blocks';
 import { plannerWarningsCollector } from './planner-warnings';
 import { prepareMigrationRun } from './prepare';
+import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;
@@ -205,6 +210,7 @@ function accessEntriesJson(
 }
 
 function updateDocument(inputs: {
+  readonly mode: 'plan' | 'apply';
   readonly value: DbUpdateSuccess;
   readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -217,7 +223,7 @@ function updateDocument(inputs: {
   const { value } = inputs;
   return {
     ok: true,
-    mode: value.mode,
+    mode: inputs.mode,
     plan: {
       targetId: inputs.targetId,
       destination: {
@@ -239,12 +245,12 @@ function updateDocument(inputs: {
             operationsExecuted: value.execution.operationsExecuted,
           },
         }),
-    ...(value.marker === undefined
+    ...(value.signature === undefined
       ? {}
       : {
-          marker: {
-            storageHash: value.marker.storageHash,
-            ...ifDefined('profileHash', value.marker.profileHash),
+          signature: {
+            storageHash: value.signature.storageHash,
+            ...ifDefined('profileHash', value.signature.profileHash),
           },
         }),
     ...ifDefined('perSpace', value.perSpace),
@@ -253,7 +259,7 @@ function updateDocument(inputs: {
     ...ifDefined('permitted', value.permitted),
     appliedStatements: value.appliedStatements,
     temporaryValues: value.temporaryValues,
-    ...(value.mode === 'plan'
+    ...(inputs.mode === 'plan'
       ? {
           dataLoss: dataLossEntriesJson(
             value.dataLoss,
@@ -341,6 +347,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         const resolved = await resolveContractRefToSnapshot({
           config: ctx.config,
           migrationsDir: migrationsDirFor(ctx.config),
+          migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           refInput: args.flags.to,
           argument: '--to',
           fallbackToEmitted: false,
@@ -360,6 +367,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             createClient,
           },
           destination,
+          cliInvocation(ctx, args.flags.db),
         );
         return notOk(
           normalizeError(
@@ -419,6 +427,18 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
       const { client, contractPath, dbConnection, migrationsDir, refsDir } = prepared.value;
       const contractJson = destination?.contractJson ?? prepared.value.contractJson;
       const snapshotContractPath = destination?.contractJsonPath ?? contractPath;
+      const destinationRewrite =
+        destination?.source === 'snapshot' &&
+        destination.hash === storageHashOf(prepared.value.contractJson)
+          ? snapshotRewriteAt(
+              {
+                spaceId: APP_SPACE_ID,
+                reachedByMigration: true,
+              },
+              relative(process.cwd(), dirname(destination.contractJsonPath)),
+              cliInvocation(ctx, args.flags.db),
+            )
+          : undefined;
 
       const refName = computeRefAdvancementName({
         ...ifDefined('advanceRef', args.flags.advanceRef),
@@ -432,6 +452,9 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           contractJsonPath: snapshotContractPath,
           config: ctx.config,
           client,
+          ...(destination?.source === 'snapshot'
+            ? { snapshot: { rewrittenBy: destinationRewrite } }
+            : {}),
         });
         if (!preflight.ok) {
           return notOk(normalizeError(preflight.failure));
@@ -452,6 +475,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           ...unansweredConsents(ctx.statements),
         ].map(statementFlag);
         const result = await client.dbUpdate({
+          onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db update', ctx.cwd),
           contract: contractJson,
           mode,
           migrationsDir,
@@ -466,6 +490,13 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           },
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
+          onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
+          onUnreadableOrigin: ({ path, reason }) =>
+            ctx.report({
+              kind: 'message',
+              severity: 'warn',
+              text: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at: ${reason}. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
+            }),
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -474,8 +505,8 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         }
 
         const advancementHash =
-          result.value.mode === 'apply'
-            ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
+          mode === 'apply'
+            ? (result.value.signature?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         const advanced =
           advancement === null
@@ -485,7 +516,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
                 refsDir,
                 migrationsDir,
                 contractIR: advancement.contractIR,
-                mode: result.value.mode,
+                mode,
                 hash: advancementHash,
               });
         if (!advanced.ok) {
@@ -494,6 +525,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
 
         migrationPlan = result.value.migrationPlan;
         document = updateDocument({
+          mode,
           value: result.value,
           targetId: ctx.config.target.targetId,
           advancedRef: advanced.value.advancedRef,
@@ -516,10 +548,19 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         ) {
           return notOk(
             normalizeError(
-              errorContractValidationFailed(`Contract validation failed: ${error.message}`, {
-                where: { path: contractPath },
-                meta: contractValidationMeta(error),
-              }),
+              errorContractValidationFailed(
+                `Contract at ${snapshotContractPath} failed to deserialize: ${error.message}`,
+                {
+                  where: { path: snapshotContractPath },
+                  meta: contractValidationMeta(error),
+                  ...(destination?.source === 'snapshot'
+                    ? {
+                        artifact: 'snapshot' as const,
+                        ...ifDefined('rewrittenBy', destinationRewrite),
+                      }
+                    : {}),
+                },
+              ),
             ),
           );
         }
@@ -562,8 +603,6 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
   });
 }
 
-export const dbUpdateCommand = createDbUpdateCommand(createControlClient);
-
 /**
  * The `migration plan` that takes the database where `db update` goes: to `destination`, the
  * contract `--to` named, or else the emitted contract. The migrations and refs are read offline;
@@ -572,6 +611,7 @@ export const dbUpdateCommand = createDbUpdateCommand(createControlClient);
 async function migrationPlanIfReachable(
   inputs: Parameters<typeof prepareMigrationRun>[0],
   destination: ResolveContractRefToSnapshotSuccess | undefined,
+  invocation: CliInvocation,
 ): Promise<MigrationPlanArguments> {
   const end: PlanEnd =
     destination === undefined
@@ -591,37 +631,38 @@ async function migrationPlanIfReachable(
   }
   const { client, dbConnection, migrationsDir } = prepared.value;
   const emittedHash = storageHashOf(prepared.value.contractJson);
-  const space = await readPlanSpace(migrationsDir, emittedHash).catch(() => undefined);
-  const readMarker = async () => {
+  const space = await readPlanSpace(migrationsDir, emittedHash).catch(
+    (error: unknown) =>
+      `The CLI could not read the migrations: ${MigrationToolsError.is(error) ? error.why : causeText(error)}`,
+  );
+  const readSignature = async () => {
     await client.connect(dbConnection, {
       existingDatabaseOnly: true,
-      connectTimeoutMs: MARKER_READ_TIMEOUT_MS,
+      connectTimeoutMs: SIGNATURE_READ_TIMEOUT_MS,
     });
-    return { kind: 'read', marker: await client.readMarker() } as const;
+    return { kind: 'read', signature: await client.readSignature() } as const;
   };
-  const settled = readMarker()
+  const settled = readSignature()
     .catch((error: unknown) => ({ kind: 'failed', cause: causeText(error) }) as const)
     .finally(() => closeQuietly(client));
-  const read = await settledWithin(settled, MARKER_READ_TIMEOUT_MS);
+  const read = await settledWithin(settled, SIGNATURE_READ_TIMEOUT_MS);
   const position: DatabasePosition =
     read === undefined
       ? {
           kind: 'unknown',
-          reason: `The CLI could not read the database within ${MARKER_READ_TIMEOUT_MS / 1000} seconds to find the contract it is at`,
+          reason: `The CLI could not read the database within ${SIGNATURE_READ_TIMEOUT_MS / 1000} seconds to find the contract it is at`,
         }
       : read.kind === 'failed'
         ? { kind: 'unknown', reason: `The CLI could not read the database: ${read.cause}` }
-        : databasePositionOf(read.marker?.storageHash);
-  if (space !== undefined) {
+        : databasePositionOf(read.signature?.storageHash);
+  const sign = cliCommand(invocation, 'db sign');
+  if (typeof space !== 'string') {
     return read?.kind === 'read'
-      ? migrationPlanForDatabase(space, read.marker, end)
-      : migrationPlanArguments(space, position, end);
+      ? migrationPlanForDatabase(space, read.signature, end, sign)
+      : migrationPlanArguments(space, position, end, sign);
   }
   return {
-    from: migrationPlanChoice(
-      undefined,
-      position.kind === 'unknown' ? position.reason : 'The CLI could not read the migrations',
-    ),
+    from: migrationPlanChoice(undefined, space),
     to: migrationPlanTo({ ...NO_MIGRATIONS, ...ifDefined('emittedHash', emittedHash) }, end),
   };
 }
@@ -645,7 +686,11 @@ async function readPlanSpace(
   emittedHash: string | undefined,
 ): Promise<PlanSpace> {
   const appDir = spaceMigrationDirectory(migrationsDir, APP_SPACE_ID);
-  const { packages } = await readMigrationsDir(appDir, { migrationsDir });
+  const { packages, problems } = await readMigrationsDir(appDir, { migrationsDir });
+  const [problem] = problems;
+  if (problem !== undefined) {
+    await readMigrationPackage(join(appDir, problem.dirName), { migrationsDir });
+  }
   return {
     graph: reconstructGraph(packages),
     refs: await readRefs(spaceRefsDirectory(appDir)),
@@ -654,7 +699,7 @@ async function readPlanSpace(
 }
 
 /** How long the refusal waits for the database before it leaves the plan's origin to the user. */
-const MARKER_READ_TIMEOUT_MS = 3000;
+const SIGNATURE_READ_TIMEOUT_MS = 3000;
 
 function settledWithin<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return new Promise((resolve) => {

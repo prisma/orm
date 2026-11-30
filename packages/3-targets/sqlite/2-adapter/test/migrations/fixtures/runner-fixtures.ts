@@ -63,7 +63,7 @@ export const contract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
 };
@@ -172,7 +172,7 @@ export function toPlanContractInfo(c: Contract<SqlStorage>) {
 export function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -236,16 +236,16 @@ export function formatRunnerFailure(failure: MigrationRunnerFailure): string {
   return parts.join('\n');
 }
 
-export async function expectNoMarkerOrLedgerWrites(driver: SqliteControlDriver): Promise<void> {
-  const markerExists = await driver.query<{ cnt: number }>(
+export async function expectNoSignatureOrLedgerWrites(driver: SqliteControlDriver): Promise<void> {
+  const signatureExists = await driver.query<{ cnt: number }>(
     "SELECT COUNT(*) as cnt FROM sqlite_master WHERE type = 'table' AND name = '_prisma_marker'",
   );
-  if (markerExists.rows[0]!.cnt > 0) {
-    const markerCount = await driver.query<{ cnt: number }>(
+  if (signatureExists.rows[0]!.cnt > 0) {
+    const signatureCount = await driver.query<{ cnt: number }>(
       'SELECT COUNT(*) as cnt FROM _prisma_marker',
     );
-    if (markerCount.rows[0]!.cnt !== 0) {
-      throw new Error(`Expected no marker writes but found ${markerCount.rows[0]!.cnt} rows`);
+    if (signatureCount.rows[0]!.cnt !== 0) {
+      throw new Error(`Expected no signature writes but found ${signatureCount.rows[0]!.cnt} rows`);
     }
   }
 

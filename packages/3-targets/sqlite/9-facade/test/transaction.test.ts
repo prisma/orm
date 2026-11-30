@@ -25,7 +25,7 @@ const contract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: {},
   meta: {},
 };
 

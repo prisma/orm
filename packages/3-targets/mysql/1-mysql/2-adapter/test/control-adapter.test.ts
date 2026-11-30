@@ -1,4 +1,8 @@
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
+import {
+  DEFAULT_DATABASE_POLICIES,
+  storedDatabasePolicies,
+} from '@internal/framework-components/control';
 import { DdlColumn, DdlNode } from '@internal/sql-relational-core/ast';
 import { createTable } from '@internal/target-mysql/contract-free';
 import type { MysqlDdlVisitor } from '@internal/target-mysql/ddl';
@@ -19,7 +23,7 @@ class CreateTableFromAnotherCopy extends DdlNode {
   }
 }
 
-const markerRow = {
+const signatureRow = {
   space: 'app',
   core_hash: 'sha256:core',
   profile_hash: 'sha256:profile',
@@ -53,7 +57,7 @@ function catalogDriver(tables: readonly string[], rows: readonly Record<string, 
 describe('MysqlControlAdapter', () => {
   it('reports the capabilities of MySQL 8.4', () => {
     expect(mysqlAdapterCapabilities).toEqual({
-      sql: {
+      db: {
         orderBy: true,
         limit: true,
         foreignKeys: true,
@@ -63,24 +67,27 @@ describe('MysqlControlAdapter', () => {
         outerReferencesInDerivedTables: true,
         jsonAggWithoutTruncation: true,
       },
+      conn: {
+        interactiveTransactions: true,
+      },
     });
   });
 
-  it('names its marker table', () => {
-    expect(createAdapter().markerLocation).toBe('_prisma_marker');
+  it('names its signature table', () => {
+    expect(createAdapter().signatureLocation).toBe('_prisma_marker');
   });
 
-  it('reads no marker from a database without the marker table', async () => {
+  it('reads no signature from a database without the signature table', async () => {
     const adapter = createAdapter();
     const driver = catalogDriver([], []);
-    expect(await adapter.readMarker(driver, 'app')).toBeNull();
-    expect(await adapter.readAllMarkers(driver)).toEqual(new Map());
+    expect(await adapter.readSignature(driver, 'app')).toBeNull();
+    expect(await adapter.readAllSignatures(driver)).toEqual(new Map());
     expect(await adapter.readLedger(driver)).toEqual([]);
   });
 
-  it('reads a marker row as MySQL sends it', async () => {
+  it('reads a signature row as MySQL sends it', async () => {
     const adapter = createAdapter();
-    const driver = catalogDriver(['_prisma_marker'], [markerRow]);
+    const driver = catalogDriver(['_prisma_marker'], [signatureRow]);
     const expected = {
       storageHash: 'sha256:core',
       profileHash: 'sha256:profile',
@@ -91,16 +98,63 @@ describe('MysqlControlAdapter', () => {
       meta: {},
       invariants: ['b', 'a'],
     };
-    expect(await adapter.readMarker(driver, 'app')).toEqual(expected);
-    expect(await adapter.readAllMarkers(driver)).toEqual(new Map([['app', expected]]));
+    expect(await adapter.readSignature(driver, 'app')).toEqual(expected);
+    expect(await adapter.readAllSignatures(driver)).toEqual(new Map([['app', expected]]));
     expect(driver.statements.at(-1)).toBe(
       'SELECT space, core_hash, profile_hash, contract_json, canonical_version, updated_at, app_tag, meta, invariants FROM `_prisma_marker`',
     );
   });
 
-  it('refuses a marker row whose invariants are not JSON', async () => {
-    const driver = catalogDriver(['_prisma_marker'], [{ ...markerRow, invariants: '[' }]);
-    await expect(createAdapter().readMarker(driver, 'app')).rejects.toThrow(/corrupt/);
+  it("names the application space's signature as where the policies are recorded", () => {
+    expect(createAdapter().databaseConfigLocation).toBe(
+      "the application space's contract signature in _prisma_marker",
+    );
+  });
+
+  it("reads the policies from the application space's signature", async () => {
+    const driver = catalogDriver(
+      ['_prisma_marker'],
+      [{ ...signatureRow, meta: '{"policies":{"change":["migrate"]}}' }],
+    );
+    expect(await createAdapter().readDatabaseConfig(driver)).toEqual({
+      policies: { change: ['migrate'] },
+    });
+  });
+
+  it('records no policies when there is no application signature', async () => {
+    expect(await createAdapter().readDatabaseConfig(catalogDriver([], []))).toEqual({
+      policies: undefined,
+    });
+  });
+
+  it("records the policies in the application space's signature, keeping its other meta", async () => {
+    const params: (readonly unknown[])[] = [];
+    const driver = recordingDriver((sql, sent) => {
+      params.push(sent);
+      return sql.startsWith('SELECT meta') ? [{ meta: '{"note":"kept"}' }] : [];
+    });
+
+    await createAdapter().recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES);
+
+    expect(driver.statements.at(-1)).toBe('UPDATE `_prisma_marker` SET meta = ? WHERE space = ?');
+    expect(params.at(-1)).toEqual([
+      JSON.stringify({ note: 'kept', policies: storedDatabasePolicies(DEFAULT_DATABASE_POLICIES) }),
+      'app',
+    ]);
+  });
+
+  it('refuses to record the policies, writing nothing, when there is no application signature', async () => {
+    const driver = recordingDriver(() => []);
+
+    await expect(
+      createAdapter().recordDatabasePolicies(driver, DEFAULT_DATABASE_POLICIES),
+    ).rejects.toThrow('this database has none to record them in');
+    expect(driver.statements.some((sql) => sql.startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('refuses a signature row whose invariants are not JSON', async () => {
+    const driver = catalogDriver(['_prisma_marker'], [{ ...signatureRow, invariants: '[' }]);
+    await expect(createAdapter().readSignature(driver, 'app')).rejects.toThrow(/corrupt/);
   });
 
   it('reads the ledger in the order it was written', async () => {
@@ -136,24 +190,24 @@ describe('MysqlControlAdapter', () => {
     ]);
   });
 
-  it('takes no lock inside a transaction, because holdMarkerLock takes it around the transaction', async () => {
+  it('takes no lock inside a transaction, because holdSignatureLock takes it around the transaction', async () => {
     const adapter = createAdapter();
     const driver = recordingDriver();
-    await adapter.withTransaction(driver, () => adapter.lockMarker(driver));
+    await adapter.withTransaction(driver, () => adapter.lockSignature(driver));
     expect(driver.statements).toEqual(['START TRANSACTION', 'COMMIT']);
   });
 
-  it('holds the marker lock outside a transaction while the work it guards runs, and releases it when that work ends', async () => {
+  it('holds the signature lock outside a transaction while the work it guards runs, and releases it when that work ends', async () => {
     const adapter = createAdapter();
     const driver = recordingDriver((sql) =>
       sql.startsWith('SELECT GET_LOCK') ? [{ acquired: '1' }] : [],
     );
-    const held = await adapter.holdMarkerLock(driver, async () => {
-      await driver.query('CREATE TABLE IF NOT EXISTS marker');
+    const held = await adapter.holdSignatureLock(driver, async () => {
+      await driver.query('CREATE TABLE IF NOT EXISTS signature');
       return adapter.withTransaction(driver, async () => 'signed');
     });
     await expect(
-      adapter.holdMarkerLock(driver, async () => {
+      adapter.holdSignatureLock(driver, async () => {
         throw new Error('boom');
       }),
     ).rejects.toThrow('boom');
@@ -162,7 +216,7 @@ describe('MysqlControlAdapter', () => {
       held: 'signed',
       statements: [
         'SELECT GET_LOCK',
-        'CREATE TABLE IF NOT EXISTS marker',
+        'CREATE TABLE IF NOT EXISTS signature',
         'START TRANSACTION',
         'COMMIT',
         'SELECT RELEASE_LOCK',
@@ -172,7 +226,7 @@ describe('MysqlControlAdapter', () => {
     });
   });
 
-  it('keeps the failure of the work it guards when releasing the marker lock fails too', async () => {
+  it('keeps the failure of the work it guards when releasing the signature lock fails too', async () => {
     const adapter = createAdapter();
     const driver = recordingDriver((sql) => {
       if (sql.startsWith('SELECT RELEASE_LOCK')) throw new Error('Connection lost');
@@ -181,30 +235,30 @@ describe('MysqlControlAdapter', () => {
     const fails = async () => {
       throw new Error('boom');
     };
-    await expect(adapter.holdMarkerLock(driver, fails)).rejects.toThrow('boom');
-    await expect(adapter.holdMarkerLock(driver, async () => 'done')).rejects.toThrow(
+    await expect(adapter.holdSignatureLock(driver, fails)).rejects.toThrow('boom');
+    await expect(adapter.holdSignatureLock(driver, async () => 'done')).rejects.toThrow(
       'Connection lost',
     );
   });
 
-  it('refuses to go on when another process holds the marker lock', async () => {
+  it('refuses to go on when another process holds the signature lock', async () => {
     const adapter = createAdapter();
     const driver = recordingDriver((sql) =>
       sql.startsWith('SELECT GET_LOCK') ? [{ acquired: '0' }] : [],
     );
-    await expect(adapter.holdMarkerLock(driver, async () => 'never')).rejects.toMatchObject({
-      code: 'MIGRATION.MARKER_LOCK_TIMEOUT',
+    await expect(adapter.holdSignatureLock(driver, async () => 'never')).rejects.toMatchObject({
+      code: 'MIGRATION.SIGNATURE_LOCK_TIMEOUT',
     });
   });
 
-  it('advances the marker only when the locked row still holds the expected hash', async () => {
+  it('advances the signature only when the locked row still holds the expected hash', async () => {
     const adapter = createAdapter();
     const stored = { core_hash: 'sha256:old', invariants: '["b"]' };
     const driver = recordingDriver((sql) => (sql.includes('FOR UPDATE') ? [stored] : []));
     const destination = { storageHash: 'sha256:new', profileHash: 'p', invariants: ['a'] };
 
-    expect(await adapter.updateMarker(driver, 'app', 'sha256:other', destination)).toBe(false);
-    expect(await adapter.updateMarker(driver, 'app', 'sha256:old', destination)).toBe(true);
+    expect(await adapter.updateSignature(driver, 'app', 'sha256:other', destination)).toBe(false);
+    expect(await adapter.updateSignature(driver, 'app', 'sha256:old', destination)).toBe(true);
     expect(driver.statements).toEqual([
       'SELECT core_hash, meta, invariants FROM `_prisma_marker` WHERE space = ? FOR UPDATE',
       'SELECT core_hash, meta, invariants FROM `_prisma_marker` WHERE space = ? FOR UPDATE',
@@ -256,8 +310,8 @@ describe('MysqlControlAdapter', () => {
     );
   });
 
-  it('bootstraps the marker table for db sign', () => {
-    expect(createAdapter().bootstrapSignMarkerQueries()).toHaveLength(1);
+  it('bootstraps the signature table for db sign', () => {
+    expect(createAdapter().bootstrapSignQueries()).toHaveLength(1);
     expect(createAdapter().bootstrapControlTableQueries()).toHaveLength(2);
   });
 });

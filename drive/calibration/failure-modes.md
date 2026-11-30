@@ -79,7 +79,7 @@ Patterns to **catch** the F-family modes live in [`grep-library.md`](./grep-libr
 
 **Mitigation.**
 
-- Dispatch DoR refuses dispatches that fail dispatch-INVEST (in particular *Estimable* + *Small* — see [`docs/drive/principles/sizing.md`](https://github.com/prisma/ignite/blob/main/docs/drive/principles/sizing.md)).
+- Dispatch DoR refuses dispatches that fail dispatch-INVEST (in particular *Estimable* + *Small* — see [dispatch-INVEST](https://github.com/prisma/ignite/blob/main/skills/.pilot/drive-plan-slice/SKILL.md#step-4--check-each-dispatch-against-dispatch-invest)).
 - All admitted dispatches are subject to WIP-inspection cadence (≤ 5 min), including diff reads.
 - Brief pre-names the dispatch's single outcome so the orchestrator can verify each commit serves it.
 
@@ -456,7 +456,7 @@ Patterns to **catch** the F-family modes live in [`grep-library.md`](./grep-libr
 
 - Doc-authoring briefs at close-out must say: **verify every API reference (type, function, field, diagnostic code, file path) against shipped source; treat the spec as *intent only*, never as the API surface.** Don't seed the brief with *predicted* names from the spec either — those carry the same drift.
 - Require the dispatch to return a "verified-against-source" list (symbol → file where confirmed) and an explicit flag of any place shipped code diverged from the brief's expectation.
-- Orchestrator review pass spot-checks every cited symbol / path with grep and resolves every relative link before merge. The `adr-examples-must-match-code` rule covers code *examples*; this failure mode extends the discipline to *all* API references in the prose.
+- Orchestrator review pass spot-checks every cited symbol / path with grep and resolves every relative link before merge. The `doc-review` skill, which the `doc-changes-get-two-independent-reviews` rule points to, has a fact checker check the changed text of a doc against the source: each name, example, command, number, link and statement of behaviour. Some changes get no fact checker: a typo, a mechanical edit across many files, and working files under `projects/`. For a small change the fact checker checks the changed part, and reports the rest of the file only where it contradicts that part. So the spot-check above still applies.
 - Generalises to any Drive project that writes close-out docs from a spec; landed project-context here on first occurrence. If it recurs, promote to canonical (`drive-close-project` / `drive-pr-description` brief discipline) per the team's "after one or two repetitions" rule.
 
 **Reference incident.** 2026-06-04, control-policy close-out ADR (ADR 224, TML-2831). First draft (drawn from `spec.md`) used `effectiveControl` (shipped `effectiveControlPolicy`), `defaultControl` (shipped `defaultControlPolicy`, renamed under TML-2800), and a predicted diagnostic `control_managed_in_external_space` (shipped `controlPolicySuppressedCall`); it also shipped a structurally-wrong `defineContract` TS example and a relative link off by one `../`. All caught in the orchestrator's source-verification review before merge. The implementer's brief *had* asked it to verify against source — which surfaced the divergences in its return — but the brief's own predicted names were themselves from the stale spec, so the verification was doing double duty.
@@ -1014,3 +1014,25 @@ Per-repo stop conditions beyond the canonical ones:
 **Mitigation.** Every implementer and reviewer brief for a dispatch that adds or changes a user-facing message says: read each message as a user who has never seen our source; it must say what the user has, what is wrong with it, and what to change. Naming an API inside an instruction ("Import defineContract from X") is fine. If no user action reaches a message, it is an internal error and needs no rewording.
 
 **Reference incident.** MySQL proof of concept, 2026-11: after the operator rejected one message on prisma/orm#31091, a scan found the same fault in fourteen more, five from that pull request and nine from the project's earlier ones.
+
+### F60. Test fixtures carry made-up hashes, so a check that a file's recorded hash matches its content is never written
+
+**Symptom.** Integration tests write `contract.json` files with hashes such as `'sha256:test'` or a repeated character. Generating types from such a file works. A user who edits a contract by hand, or whose file was half rewritten, gets types and a database marker for a hash that no content has.
+
+**Root cause.** A check that refused a mismatched hash would have failed dozens of tests, so nobody added it, and every test passed because none compared the recorded hash with the content.
+
+**Detection signal.** A literal hash in a test fixture that no hash function produced, or a test helper that fills hash fields with a constant.
+
+**Mitigation.** Fixtures compute their hashes with the real hash functions. When a review finds made-up hashes, replace them all in the same change and add the check the fixtures were hiding.
+
+**Reference incident.** Stored files project, 2026-11: a review of the hash rules change found integration tests with made-up hashes, and with them that `renderContractDts` accepted a contract whose recorded storage hash did not match. Both were fixed in prisma/orm#31203.
+
+### F61. An input to a hash is kept because nobody traced which comparison reads it
+
+**Symptom.** A hash covers fields beyond the data it names, for example the target and the family alongside `storage`. Asked why, the agent offers reasons that the code does not support.
+
+**Root cause.** The extra input looks like protection, and removing it changes every hash, so it is defended instead of traced. A hash protects only the comparisons made with it. If every comparison is within one project, which has one target, the target in the input protects nothing and only makes hashes unreachable when the project changes target.
+
+**Mitigation.** Before keeping or adding a hash input, list every place the hash is compared and say what goes wrong in each one without that input. Where no comparison needs it, take it out, and put the protection it seemed to give into an explicit check (here, a target check on every command that loads a contract).
+
+**Reference incident.** Stored files project, 2026-11: the contract hashes covered the target and the family. Two explanations for keeping them were wrong; tracing the comparisons showed none needed them, and prisma/orm#31203 removed them and added a target check to the CLI.

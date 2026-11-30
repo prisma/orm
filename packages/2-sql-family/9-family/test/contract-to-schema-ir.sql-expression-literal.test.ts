@@ -57,7 +57,7 @@ function contractWithDefault(expression: string): Contract<SqlStorage> {
     }),
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

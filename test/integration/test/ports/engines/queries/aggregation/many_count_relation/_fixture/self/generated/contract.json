@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "user": {
       "model": "User",
@@ -216,11 +216,11 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "userFollow_followerId_idx_2aa6c62d"
+                    "name": "userFollow_followeeId_idx_698b9f79"
                   },
                   "source": {
                     "columns": [
-                      "followerId"
+                      "followeeId"
                     ],
                     "namespaceId": "public",
                     "tableName": "userFollow"
@@ -235,11 +235,11 @@
                 },
                 {
                   "index": {
-                    "name": "userFollow_followeeId_idx_698b9f79"
+                    "name": "userFollow_followerId_idx_2aa6c62d"
                   },
                   "source": {
                     "columns": [
-                      "followeeId"
+                      "followerId"
                     ],
                     "namespaceId": "public",
                     "tableName": "userFollow"
@@ -285,23 +285,18 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "44eb208d9eafa0fd38325bc6aa292e11ee59b22d5c3565a4b6507819259d8a2b"
+    "storageHash": "78d39b8f6473b10ba484a6a5a111ac188700575684ca7a8a6a233842e8255a6e"
   },
-  "capabilities": {
-    "postgres": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
+      "checkConstraint": true,
+      "defaultInInsert": true,
       "distinctOn": true,
       "forKeyShare": true,
       "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,

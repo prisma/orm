@@ -67,7 +67,7 @@ function contractOf(name: string, namespaces: Record<string, Record<string, Stor
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -457,10 +457,10 @@ describe('a primary key that moves', { concurrent: false }, () => {
       anyClass,
       await introspect(blog(true, 'external')),
     );
-    const marker = await driver!.query<{ core_hash: string }>(
-      'SELECT core_hash FROM prisma_contract.marker',
+    const signature = await driver!.query<{ core_hash: string }>(
+      "SELECT core_hash FROM prisma.signatures WHERE space <> '_prisma'",
     );
-    expect(marker.rows).toEqual([{ core_hash: blog(true, 'external').storage.storageHash }]);
+    expect(signature.rows).toEqual([{ core_hash: blog(true, 'external').storage.storageHash }]);
     await expectSettled(blog(true, 'external'));
   });
 

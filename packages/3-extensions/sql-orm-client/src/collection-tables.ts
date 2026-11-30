@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveModelTableName, resolvePolymorphismInfo } from './collection-contract';
 import {
   type AliasedTable,
@@ -88,7 +88,7 @@ export function withScopeCopy(tables: CollectionTables): CollectionTables {
 export function requireVariantTable(tables: CollectionTables, variantValue: string): AliasedTable {
   const variantTable = tables.variants.get(variantValue);
   if (variantTable === undefined) {
-    throw new InternalError(`Collection state has no aliased table for variant "${variantValue}"`);
+    throw new InvariantError(`Collection state has no aliased table for variant "${variantValue}"`);
   }
   return variantTable;
 }

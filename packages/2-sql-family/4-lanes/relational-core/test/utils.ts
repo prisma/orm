@@ -13,7 +13,7 @@ export function createStubAdapter(): Adapter<SelectAst, Contract<SqlStorage>, Lo
       id: 'stub-profile',
       target: 'postgres',
       capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: SelectAst, ctx: { contract: Contract<SqlStorage>; params?: readonly unknown[] }) {
       const sqlText = JSON.stringify(ast);

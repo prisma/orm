@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import {
   BROKEN_CODEC_ID,
@@ -286,7 +286,7 @@ describe('mongoFamilyEnumEntityDescriptor: a codec internal error', () => {
         enumBlock({ name: 'Level', values, typeCodecId: BROKEN_CODEC_ID }),
         makeContext(diagnostics),
       ),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
     expect(diagnostics).toEqual([]);
   });
 });

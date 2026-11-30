@@ -12,7 +12,7 @@ alwaysApply: false
 
 Manual ContractIR creation:
 - Duplicates contract structure definitions
-- Is error-prone (easy to miss required fields like `capabilities`, `meta`, `sources`)
+- Is error-prone (easy to miss required fields like `requiredCapabilities`, `meta`, `sources`)
 - Makes refactoring harder (changes to ContractIR structure require updates in many places)
 - Doesn't ensure all required fields are present with proper defaults
 
@@ -22,14 +22,13 @@ Manual ContractIR creation:
 
 ```typescript
 const ir: ContractIR = {
-  schemaVersion: '1',
   targetFamily: 'sql',
   target: 'postgres',
   models: {},
   relations: {},
   storage: { tables: {} },
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: {},
   meta: {},
   sources: {},
 };
@@ -72,20 +71,19 @@ Use factory functions when:
 ## Required Fields
 
 All `ContractIR` fields are required (non-optional). The factory function ensures all fields are present:
-- `schemaVersion`: string
 - `targetFamily`: string
 - `target`: string
 - `models`: Record<string, unknown> (can be empty `{}`)
 - `relations`: Record<string, unknown> (can be empty `{}`)
 - `storage`: Record<string, unknown> (must have `tables` for SQL contracts)
 - `extensions`: Record<string, unknown> (can be empty `{}`)
-- `capabilities`: Record<string, Record<string, boolean>> (can be empty `{}`)
+- `requiredCapabilities`: Record<string, Record<string, boolean>> (can be empty `{}`)
 - `meta`: Record<string, unknown> (can be empty `{}`)
 - `sources`: Record<string, unknown> (can be empty `{}`)
 
 ## Type Notes
 
-- `capabilities` is typed as `Record<string, Record<string, boolean>>`, not `Record<string, unknown>`
+- `requiredCapabilities` is typed as `Record<string, Record<string, boolean>>`, not `Record<string, unknown>`
 - `ExtensionPack` requires both `manifest` and `path` properties
 
 ## Benefits

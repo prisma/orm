@@ -1,5 +1,9 @@
 import { rmSync } from 'node:fs';
-import { asNamespaceId, type Contract, type ContractMarkerRecord } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  type ContractSignatureRecord,
+} from '@internal/contract/types';
 import {
   type ControlAdapterInstance,
   type ControlDriverInstance,
@@ -21,6 +25,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { contractOf } from './statements/statement-fixtures';
 
@@ -57,7 +62,7 @@ function contractAt(storageHash: string, geoPoint: readonly string[], status: re
   });
   return {
     ...base,
-    schemaVersion: '1',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     storage: { ...base.storage, storageHash },
@@ -67,7 +72,7 @@ function contractAt(storageHash: string, geoPoint: readonly string[], status: re
 const origin = contractAt(ORIGIN_HASH, ['lat', 'lng'], ['OLD', 'NEW']);
 const destination = contractAt(DESTINATION_HASH, ['latitude', 'lng'], ['NEW']);
 
-const marker: ContractMarkerRecord = {
+const signature: ContractSignatureRecord = {
   storageHash: ORIGIN_HASH,
   profileHash: '',
   contractJson: null,
@@ -78,11 +83,12 @@ const marker: ContractMarkerRecord = {
   invariants: [],
 };
 
-function familyAt(markerRecord: ContractMarkerRecord) {
+function familyAt(signatureRecord: ContractSignatureRecord) {
   return {
     familyId: 'sql',
-    markerLocation: 'prisma_contract.marker',
-    readAllMarkers: async () => new Map([['app', markerRecord]]),
+    signatureLocation: 'prisma.signatures',
+    readAllSignatures: async () => new Map([['app', signatureRecord]]),
+    readDatabaseConfig: async () => configOfAppSignature(new Map([['app', signatureRecord]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => json as Contract,
     toOperationPreview: () => ({ statements: [] }),
@@ -182,7 +188,7 @@ async function runToProduction(options: {
   readonly statements?: readonly { readonly verb: 'backfill'; readonly text: string }[];
   readonly forbidDataLoss?: boolean;
   readonly invariants?: readonly string[];
-  readonly marker?: ContractMarkerRecord;
+  readonly signature?: ContractSignatureRecord;
   readonly emittedContractHash?: string;
   readonly migrateOnly?: boolean;
 }) {
@@ -216,7 +222,7 @@ async function runToProduction(options: {
       : { emittedContractHash: options.emittedContractHash }),
     driver: { close: vi.fn() } as unknown as ControlDriverInstance<'sql', 'postgres'>,
     adapter: {} as unknown as ControlAdapterInstance<'sql', 'postgres'>,
-    familyInstance: familyAt(options.marker ?? marker),
+    familyInstance: familyAt(options.signature ?? signature),
     contract: destination,
     mode: options.mode,
     migrations,
@@ -433,13 +439,13 @@ describe('db update --to <ref> when the migrations on disk that lead there lack 
 });
 
 describe('db update --to <ref> refused on a database at the ref contract that lacks an invariant no migration provides', () => {
-  const atDestination: ContractMarkerRecord = { ...marker, storageHash: DESTINATION_HASH };
+  const atDestination: ContractSignatureRecord = { ...signature, storageHash: DESTINATION_HASH };
   const refused = (emittedContractHash: string | undefined) =>
     runToProduction({
       mode: 'plan',
       migrationToRef: true,
       invariants: ['seeded'],
-      marker: atDestination,
+      signature: atDestination,
       migrateOnly: true,
       ...(emittedContractHash === undefined ? {} : { emittedContractHash }),
     }).then(({ result }) => adviceOf(result));

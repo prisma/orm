@@ -10,6 +10,7 @@ import type { SqlMiddleware, SqlRuntimeExtensionDescriptor } from '@internal/sql
 import postgresTargetControl from '@internal/target-postgres/control';
 import { createDevDatabase, type DevDatabase, timeouts, withDevDatabase } from '@repo/test-utils';
 import { afterAll, expect } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import { withReturningCapability } from './collection-fixtures';
 import {
   contextFor,
@@ -81,14 +82,17 @@ export function createReturningUsersCollectionWithout(
 ) {
   const base = withReturningCapability(getTestContract());
   const capabilities: Record<string, Record<string, unknown>> = {};
-  for (const [group, entries] of Object.entries(base.capabilities)) {
+  for (const [group, entries] of Object.entries(base.requiredCapabilities)) {
     capabilities[group] = Object.fromEntries(
       Object.entries(entries as Record<string, unknown>).filter(
         ([key]) => !capabilityKeys.includes(key),
       ),
     );
   }
-  const context = contextFor({ ...base, capabilities } as TestContract, strategy);
+  const context = contextFor(
+    { ...base, requiredCapabilities: capabilities } as TestContract,
+    strategy,
+  );
   return new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
 }
 
@@ -152,6 +156,7 @@ export async function withPushedContractRuntime(
       }
 
       const plan = planResult.plan;
+      await createPrismaTables(driver);
       const runner = postgresTargetControl.createRunner(controlFamily);
       const executeResult = await runner.execute({
         driver,
@@ -161,7 +166,7 @@ export async function withPushedContractRuntime(
             plan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: plan.origin?.storageHash,
+                currentSignatureStorageHash: plan.origin?.storageHash,
                 destinationStorageHash: plan.destination.storageHash,
                 operationCount: plan.operations.length,
               }),

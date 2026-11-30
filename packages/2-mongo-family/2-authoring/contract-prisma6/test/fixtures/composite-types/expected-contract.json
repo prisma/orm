@@ -1,4 +1,5 @@
 {
+  "formatVersion": 1,
   "target": "mongo",
   "targetFamily": "mongo",
   "roots": {
@@ -18,8 +19,7 @@
                   "kind": "scalar",
                   "codecId": "mongo/objectId@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "address": {
                 "type": {
@@ -29,8 +29,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "history": {
                 "type": {
@@ -53,8 +52,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Address"
                 },
-                "nullable": true,
-                "many": false
+                "nullable": true
               }
             },
             "relations": {},
@@ -80,12 +78,12 @@
       }
     }
   },
-  "capabilities": {},
+  "requiredCapabilities": {},
   "extensions": {},
-  "profileHash": "251b3ce23f6c9f561892e7c1af9d2cc941a13d64ba1aa7226b90036b09568cc3",
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "ae4ed29eb19b7d02a12b90b87853eb23103557cd076483c0110cd1b4d95e11da",
+    "storageHash": "61d9e0ae521ce5ca3944e741630bcc040e85fe3125047904eeef8ee82279a25a",
     "namespaces": {
       "__unbound__": {
         "id": "__unbound__",

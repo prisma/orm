@@ -94,6 +94,7 @@ function describeUnsupportedTestAttribute(
 ): DescribeUnsupportedAttribute {
   return ({ attribute, level, owner, field }) => {
     if (level === 'model') {
+      if (owner.kind === '%future added value') return undefined;
       return {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
         message: `Model "${owner.name}" uses unsupported attribute "@@${attribute.name}"`,
@@ -201,7 +202,10 @@ describe('ProjectArtifacts binder', () => {
     expect(third).not.toBe(second);
     expect(third.declaredSymbol(user.node.syntax)).toBeUndefined();
     const changed = project.symbolTable().defaultNamespace.models['Changed']!;
-    expect(third.scopeAt(changed.node.syntax).lookup('Changed')?.symbol).toBe(changed);
+    expect(third.scopeAt(changed.node.syntax).lookup('Changed')).toMatchObject({
+      kind: 'model',
+      symbol: changed,
+    });
     expect(third.scopeAt(changed.node.syntax).lookup('User')).toBeUndefined();
     project.documentClosed(schemaUri);
     expect(project.binder()).not.toBe(third);

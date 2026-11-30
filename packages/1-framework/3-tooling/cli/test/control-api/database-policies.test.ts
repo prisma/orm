@@ -24,8 +24,9 @@ function check(args: {
   readonly declared?: { readonly change: readonly ('migrate' | 'reconcile')[] };
   readonly ref?: NamedRef;
   readonly permitPolicyChange: boolean;
+  readonly overrideChangePolicy?: boolean;
   readonly graph?: MigrationGraph;
-  readonly markerHash?: string;
+  readonly signatureHash?: string;
 }) {
   const ref =
     args.ref ??
@@ -40,10 +41,11 @@ function check(args: {
       refs: ref === undefined ? {} : { [ref.name]: ref },
       emittedHash: TARGET,
     },
-    markers: new Map([['app', { storageHash: args.markerHash ?? ORIGIN, invariants: [] }]]),
+    signatures: new Map([['app', { storageHash: args.signatureHash ?? ORIGIN, invariants: [] }]]),
     inForce: args.inForce,
     ref,
     permitPolicyChange: args.permitPolicyChange,
+    overrideChangePolicy: args.overrideChangePolicy ?? false,
     targetHash: TARGET,
     invocation: undefined,
   });
@@ -82,7 +84,7 @@ describe('checkRunPolicies', () => {
             inForce: MIGRATE_ONLY,
             permitPolicyChange: false,
             graph: LEADS_TO_TARGET,
-            markerHash: TARGET,
+            signatureHash: TARGET,
           }),
         ),
       ).toBe(
@@ -114,7 +116,7 @@ describe('checkRunPolicies', () => {
         inForce: MIGRATE_ONLY,
         permitPolicyChange: true,
         graph: LEADS_TO_TARGET,
-        markerHash: TARGET,
+        signatureHash: TARGET,
         ref: { name: 'production', hash: TARGET, invariants: ['seeded', 'indexed'] },
       }),
     );
@@ -132,7 +134,7 @@ describe('checkRunPolicies', () => {
         inForce: MIGRATE_ONLY,
         permitPolicyChange: false,
         graph: LEADS_TO_TARGET,
-        markerHash: ORIGIN,
+        signatureHash: ORIGIN,
         ref: { name: 'staging', hash: ORIGIN, invariants: ['seeded'] },
       }),
     );
@@ -149,7 +151,7 @@ describe('checkRunPolicies', () => {
         inForce: MIGRATE_ONLY,
         permitPolicyChange: false,
         graph: buildGraph([]),
-        markerHash: ORIGIN,
+        signatureHash: ORIGIN,
         ref: { name: 'staging', hash: ORIGIN, invariants: ['seeded'] },
       }),
     );
@@ -169,7 +171,7 @@ describe('checkRunPolicies', () => {
           inForce: MIGRATE_ONLY,
           permitPolicyChange: false,
           graph: buildGraph([...LEADS_TO_TARGET.migrationByHash.values(), seeds]),
-          markerHash: TARGET,
+          signatureHash: TARGET,
           ref: { name: 'production', hash: TARGET, invariants: ['seeded'] },
         }),
       ),
@@ -178,7 +180,7 @@ describe('checkRunPolicies', () => {
     );
   });
 
-  it('refuses db update when the database changes only through migrations, naming the marker', () => {
+  it('refuses db update when the database changes only through migrations, naming the signature', () => {
     const result = check({
       command: 'db update',
       inForce: MIGRATE_ONLY,
@@ -186,7 +188,7 @@ describe('checkRunPolicies', () => {
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      why: 'The marker records change: migrate, so db update may not move it.',
+      why: 'The database records change: migrate, so db update may not move it.',
       meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
     });
   });
@@ -206,6 +208,34 @@ describe('checkRunPolicies', () => {
     });
   });
 
+  it('permits a run the change policy forbids when told to override it, and writes nothing', () => {
+    const result = check({
+      command: 'db sign',
+      inForce: MIGRATE_ONLY,
+      permitPolicyChange: false,
+      overrideChangePolicy: true,
+    });
+
+    expect(result.ok ? result.value : result.failure).toEqual({
+      inForce: MIGRATE_ONLY,
+      toWrite: undefined,
+    });
+  });
+
+  it('still refuses a ref whose policies differ from those in force when told to override the change policy', () => {
+    const result = check({
+      command: 'db migrate',
+      inForce: MIGRATE_ONLY,
+      declared: { change: ['reconcile', 'migrate'] },
+      permitPolicyChange: false,
+      overrideChangePolicy: true,
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope().code).toBe(
+      'MIGRATION.POLICY_MISMATCH',
+    );
+  });
+
   it('writes nothing when the ref declares only settings already in force', () => {
     const result = check({
       command: 'db migrate',
@@ -220,7 +250,7 @@ describe('checkRunPolicies', () => {
     });
   });
 
-  it("advises db update to the ref the user named when the marker's policy refuses db migrate", () => {
+  it("advises db update to the ref the user named when the signature's policy refuses db migrate", () => {
     const result = check({
       command: 'db migrate',
       inForce: { ...DEFAULT_DATABASE_POLICIES, change: ['reconcile'] },
@@ -237,7 +267,7 @@ describe('checkRunPolicies', () => {
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
       summary: "This database's change policy permits only db update",
-      why: 'The marker records change: reconcile, so db migrate may not move it.',
+      why: 'The database records change: reconcile, so db migrate may not move it.',
       nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
     });
   });

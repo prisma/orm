@@ -25,7 +25,6 @@ describeTemporalFallbackEntries({
     '@prisma/orm-target-postgres ./target/control',
     '@prisma/orm-postgres ./config',
     '@prisma/orm-postgres ./control',
-    '@prisma/orm-postgres ./target/control',
   ],
   decode: {
     exportName: 'createPostgresBuiltinCodecLookup',

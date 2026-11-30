@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "comment": {
       "model": "Comment",
@@ -1098,10 +1098,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2c6ca48d2b9fa1ca4e493d7033088ccdb3509d1f2f440914f8e30d8a82dd71db"
+    "storageHash": "9982ec7a637f10318c2bfbe3c3f09bdaf2f622e360c93636e52966baad97572b"
   },
   "execution": {
-    "executionHash": "ea437be9a5579f915d397cc5e3df495136323e0a43ec0df5da760b862c22489b",
+    "executionHash": "65406892868e5ed7c9123b5e1709494fb143a651a81916b0d198453ca98a213f",
     "mutations": {
       "defaults": [
         {
@@ -1118,22 +1118,16 @@
       ]
     }
   },
-  "capabilities": {
-    "postgres": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
+      "checkConstraint": true,
+      "defaultInInsert": true,
       "distinctOn": true,
       "forKeyShare": true,
       "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "pgvector.cosine": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,
@@ -1159,11 +1153,6 @@
       "version": "0.0.1"
     },
     "pgvector": {
-      "capabilities": {
-        "postgres": {
-          "pgvector.cosine": true
-        }
-      },
       "familyId": "sql",
       "id": "pgvector",
       "kind": "extension",

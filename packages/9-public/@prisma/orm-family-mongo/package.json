@@ -14,8 +14,6 @@
     "clean": "rm -rf dist src-gen"
   },
   "dependencies": {
-    "@prisma/orm-framework": "workspace:8.0.0-rc.25",
-    "@prisma/orm-toolchain": "workspace:8.0.0-rc.25",
     "arktype": "catalog:",
     "mongodb": "catalog:",
     "pathe": "^2.0.3",
@@ -37,12 +35,16 @@
     "@internal/mongo-schema-ir": "workspace:8.0.0-rc.25",
     "@internal/mongo-value": "workspace:8.0.0-rc.25",
     "@internal/mongo-wire": "workspace:8.0.0-rc.25",
+    "@prisma/orm-framework": "workspace:8.0.0-rc.25",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.25",
     "@repo/tsconfig": "workspace:8.0.0-rc.25",
     "@repo/tsdown": "workspace:8.0.0-rc.25",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
+    "@prisma/orm-framework": "workspace:8.0.0-rc.25",
+    "@prisma/orm-toolchain": "workspace:8.0.0-rc.25",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
@@ -53,9 +55,9 @@
   "exports": {
     "./codec": "./dist/codec.mjs",
     "./contract": "./dist/contract.mjs",
-    "./contract/canonicalization-hooks": "./dist/contract__canonicalization-hooks.mjs",
     "./contract/data-type": "./dist/contract__data-type.mjs",
     "./contract/entity-kinds": "./dist/contract__entity-kinds.mjs",
+    "./contract/normal-form": "./dist/contract__normal-form.mjs",
     "./contract-prisma6/provider": "./dist/contract-prisma6__provider.mjs",
     "./contract-psl": "./dist/contract-psl.mjs",
     "./contract-psl/provider": "./dist/contract-psl__provider.mjs",

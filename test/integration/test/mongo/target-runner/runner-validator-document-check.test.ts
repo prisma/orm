@@ -43,7 +43,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -69,7 +69,7 @@ const usersWithPlan = {
   target: 'mongo',
   targetFamily: 'mongo',
   profileHash: 'p1',
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   roots: {},
@@ -144,7 +144,7 @@ async function run(
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
+        currentSignatureStorageHash: 'origin',
         destinationStorageHash: 'dest',
         operationCount: operations.length,
       }),
@@ -410,7 +410,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       const first = await run([addPlanValidator(true)]);
       expect(first.ok).toBe(true);
       await db.collection('users').insertOne({ name: 'Bo' }, { bypassDocumentValidation: true });
-      await controlAdapter.updateMarker(new MongoControlDriver(db, client), 'app', 'dest', {
+      await controlAdapter.updateSignature(new MongoControlDriver(db, client), 'app', 'dest', {
         storageHash: 'origin',
         profileHash: 'p1',
       });

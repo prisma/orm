@@ -65,7 +65,10 @@ export interface IncludeScalarBranch {
   readonly selector: IncludeScalar<unknown>;
 }
 
-export type IncludeCombineBranch = IncludeRowsBranch | IncludeScalarBranch;
+export type IncludeCombineBranch =
+  | IncludeRowsBranch
+  | IncludeScalarBranch
+  | { readonly kind: '%future added value' };
 
 export interface IncludeCombine<ResultShape extends Record<string, unknown>>
   extends HasRow<ResultShape> {

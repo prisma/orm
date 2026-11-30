@@ -1,5 +1,7 @@
 # ADR 117 — Extension capability keys
 
+**Profile hash inputs superseded by** [ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md): the profile hash covers only the contract's `requiredCapabilities` section, with no adapter pins or pack choices, and the rules do not change within a major.
+
 ## Context
 
 Targets like Postgres can be extended with packs such as pgvector and PostGIS. These introduce new types, operators, indexes, and DDL features that must be surfaced to:
@@ -109,7 +111,7 @@ Define a canonical capability key schema and a negotiation contract at connect t
 
 - `profileHash = sha256(canonicalize(capabilities ∪ pack choices))`
 - Stored in memory and available to tools
-- Optional to persist alongside `coreHash` in the DB marker per ADR 021 to detect drift due to infra changes
+- Optional to persist alongside `coreHash` in the database's contract signature per ADR 021 to detect drift due to infra changes
 
 ## Adapter obligations
 
@@ -174,6 +176,6 @@ All map to `RuntimeError` per ADR 027 and adapter-to-runtime mapping per ADR 068
 
 ## Open questions
 
-- Do we persist `profileHash` in the DB marker by default or only in PPg
+- Do we persist `profileHash` in the database's contract signature by default or only in PPg
 - Should we allow capability overrides for testing to simulate future upgrades
 - How do we model capabilities for non-SQL targets in a way that keeps key reuse sensible across families

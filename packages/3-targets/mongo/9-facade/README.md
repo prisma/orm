@@ -1,6 +1,6 @@
 # @internal/mongo
 
-One-package MongoDB setup for Prisma 8. Install this single package to get config, runtime, contract authoring, control-plane access, and BSON value constructors — no reach-ins to internal packages required.
+MongoDB setup for Prisma 8, published as `@prisma/orm-mongo`. An application installs it beside the platform packages it names as peer dependencies (`@prisma/orm-framework`, `@prisma/orm-family-mongo`, `@prisma/orm-target-mongo` and `@prisma/orm-toolchain`, at the same version), and gets config, runtime, contract authoring, control-plane access, and BSON value constructors from it — no reach-ins to internal packages required.
 
 > **Breaking change:** the top-level `@internal/mongo` barrel (`import { ObjectId } from '@internal/mongo'`) has been removed. Move BSON constructor imports to `@internal/mongo/bson`:
 >
@@ -74,7 +74,7 @@ export default definePrismaConfig({
 });
 ```
 
-`prisma/config` is the published `prisma` package re-exporting `definePrismaConfig` from `@prisma/cli-engine`. Contributors working inside this repository import it from `@prisma/cli-engine` directly and the facade from `@internal/mongo/config`; the forms are the same functions. The Prisma 8 CLI does not load `.env` by itself, hence the `dotenv/config` import.
+`prisma/config` is the published `prisma` package re-exporting `definePrismaConfig` from `@prisma/cli-engine`. Inside this repository, the workspace stand-in for the published package, `@repo/prisma-bin`, exports the same `prisma/config`. Most example apps have not been moved to list the stand-in as `prisma` yet, so they still import `definePrismaConfig` from `@prisma/cli-engine`; an example that lists the stand-in as `prisma` imports `prisma/config`. Contributors import the facade from `@internal/mongo/config`; the forms are the same functions. The Prisma 8 CLI does not load `.env` by itself, hence the `dotenv/config` import.
 
 What the project needs around that file:
 
@@ -86,10 +86,11 @@ The contract carries no `$jsonSchema` validators, because a Prisma 6 database ha
 
 ##### Running the Prisma 6 and Prisma 8 CLIs in one project
 
-Both CLIs are published as `prisma`, so one package name cannot resolve to both. Keep Prisma 8 as `prisma` (`prisma.config.ts` imports its `prisma/config`) and install the Prisma 6 CLI under an npm alias, `prisma6`, at the version of your `@prisma/client` (6.19.3 here):
+Both CLIs are published as `prisma`, so one package name cannot resolve to both. Keep Prisma 8 as `prisma` (`prisma.config.ts` imports its `prisma/config`) and install the Prisma 6 CLI under an npm alias, `prisma6`, at the version of your `@prisma/client` (6.19.3 here). Give every `@prisma/orm-*` package the same version, `<version>`: the release the `prisma` CLI you install runs, which is the version of `@prisma/orm-toolchain` that `prisma` depends on. With `prisma@latest`, as below, that is the latest release (`pnpm view prisma@latest dependencies` names it). For an older release, install the `prisma` version that depends on it instead of `prisma@latest`:
 
 ```sh
-pnpm add @prisma/orm-mongo@latest dotenv mongodb
+pnpm add @prisma/orm-mongo@<version> @prisma/orm-framework@<version> @prisma/orm-family-mongo@<version> @prisma/orm-target-mongo@<version> @prisma/orm-toolchain@<version>
+pnpm add dotenv mongodb
 pnpm add -D prisma@latest prisma6@npm:prisma@6.19.3
 ```
 
@@ -202,6 +203,11 @@ Options besides the binding:
 - `extensions`: the runtime descriptors of the extension packs the contract was built with, as `postgres()` takes them. Their codecs encode and decode the fields that use them. A contract that requires a pack missing from `extensions` fails the factory call with `RUNTIME.MISSING_EXTENSION_PACK`. `mongoStatic()` takes the same option.
 - `middleware`: a middleware chain applied to every MongoDB execution.
 - `mode`: the runtime mode.
+- `log`: an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `MongoOptions<Contract>['log']` from `@prisma/orm-mongo/runtime`. It receives:
+  - the errors a middleware hook throws that the runtime logs and swallows instead of failing the call: an `activityEnded` error after the activity has already failed, and any `activityFinalized` error (an `activityEnded` error on an activity that succeeded fails the call instead);
+  - debug events, such as a middleware intercepting a statement, if `log` has a `debug` method.
+
+  Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass `log: { info() {}, warn() {}, error() {} }`.
 
 `db.prepare(declaration, callback)` builds a prepared statement: the callback runs once with one placeholder per declared parameter and returns a query-builder plan or an ORM read (`db.orm.users.where({ email: p.email }).prepared.first()`), whose plan is lowered once. It opens no connection, so a client with no binding can prepare; a closed client rejects with `DRIVER.NOT_CONNECTED`. Run the handle against the runtime: `await ps.query(await db.runtime(), params).toArray()`, or `ps.execute(...)` for an update or delete. A prepared ORM read's `query` returns what the ad-hoc read returns: a row stream for `.prepared.all()`, a promise for `.prepared.first()` and `.prepared.firstOrThrow()`. Declarations are checked against the contract's codec ids. See [ADR 318](../../../../docs/architecture%20docs/adrs/ADR%20318%20-%20MongoDB%20prepared%20statements.md).
 

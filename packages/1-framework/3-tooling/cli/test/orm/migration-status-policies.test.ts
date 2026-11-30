@@ -1,9 +1,11 @@
+import { errorDatabasePoliciesReadFailed } from '@internal/errors/execution';
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
+  CONNECTION,
   driverConfig,
   fakeDatabase,
   HASH_HEAD,
@@ -14,7 +16,7 @@ import {
 
 afterEach(removeOfflineProjects);
 
-function markerWithPolicies(policies: unknown, storageHash: string = HASH_HEAD) {
+function signatureWithPolicies(policies: unknown, storageHash: string = HASH_HEAD) {
   return new Map([
     [
       'app',
@@ -32,7 +34,12 @@ function markerWithPolicies(policies: unknown, storageHash: string = HASH_HEAD) 
   ]);
 }
 
-async function statusAgainst(args: { readonly policies: unknown; readonly json: boolean }) {
+async function statusAgainst(args: {
+  readonly policies: unknown;
+  readonly json: boolean;
+  readonly readConfigError?: Error;
+  readonly to?: boolean;
+}) {
   const project = await projectWithOneMigration();
   await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
     hash: HASH_HEAD,
@@ -40,13 +47,20 @@ async function statusAgainst(args: { readonly policies: unknown; readonly json: 
     policies: { change: ['migrate'], dataProtection: { dataLoss: 'data-loss-forbidden' } },
   });
   const db = fakeDatabase({
-    markers: markerWithPolicies(args.policies),
+    signatures: signatureWithPolicies(args.policies),
     ledger: [{ migrationHash: project.migrationHash }],
+    ...(args.readConfigError === undefined ? {} : { readConfigError: args.readConfigError }),
   });
-  return harness(driverConfig(project, db)).run(
-    ['migration', 'status', '--to', 'production', ...(args.json ? ['--json'] : [])],
+  const run = await harness(driverConfig(project, db)).run(
+    [
+      'migration',
+      'status',
+      ...(args.to === false ? [] : ['--to', 'production']),
+      ...(args.json ? ['--json'] : []),
+    ],
     { cwd: project.dir, isTty: { stdout: true } },
   );
+  return Object.assign(run, { configReads: db.counters.configReads });
 }
 
 describe('migration status --to <ref>, the ref declares policies', () => {
@@ -84,10 +98,84 @@ describe('migration status --to <ref>, the ref declares policies', () => {
 
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toMatchObject([
-      { code: 'CONTRACT.MARKER_ROW_CORRUPT', severity: 'warn' },
+      { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT', severity: 'warn' },
     ]);
     expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
     expect(run.presented?.data).not.toHaveProperty('policyDifferences');
+  });
+
+  it('reports policies the role may not read as a finding naming where they are recorded, and still gives its report', async () => {
+    const run = await statusAgainst({
+      policies: undefined,
+      json: true,
+      readConfigError: errorDatabasePoliciesReadFailed({
+        why: 'The role that runs this command may not read the table prisma.config.',
+        databaseConfigLocation: 'the table prisma.config',
+      }),
+    });
+
+    expect({ exitCode: run.exitCode, configReads: run.configReads }).toEqual({
+      exitCode: 0,
+      configReads: 1,
+    });
+    expect(run.presented?.diagnostics).toMatchObject([
+      {
+        code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+        severity: 'warn',
+        meta: { databaseConfigLocation: 'the table prisma.config' },
+      },
+    ]);
+    expect(run.presented?.data).toMatchObject({ summary: 'Up to date' });
+    expect(run.presented?.data).not.toHaveProperty('policyDifferences');
+  });
+
+  describe('a config read whose driver error quotes the connection string', () => {
+    const readFailed = () =>
+      errorDatabasePoliciesReadFailed({
+        why: `permission denied for table config on ${CONNECTION}`,
+        databaseConfigLocation: 'the table prisma.config',
+      });
+    const driverFailure = () => new Error(`connection to ${CONNECTION} was reset`);
+
+    it.each([
+      { error: 'the policies read failure', readConfigError: readFailed, json: false },
+      { error: 'the policies read failure', readConfigError: readFailed, json: true },
+      { error: 'any other driver error', readConfigError: driverFailure, json: false },
+      { error: 'any other driver error', readConfigError: driverFailure, json: true },
+    ])('leaves it out of $error (json: $json)', async ({ readConfigError, json }) => {
+      const run = await statusAgainst({
+        policies: undefined,
+        json,
+        readConfigError: readConfigError(),
+      });
+
+      const output = run.stdout + run.stderr + JSON.stringify(run.presented ?? null);
+      expect({
+        configReads: run.configReads,
+        quotesConnection: output.includes(CONNECTION),
+      }).toEqual({
+        configReads: 1,
+        quotesConnection: false,
+      });
+    });
+  });
+
+  it('does not read the database config when nothing needs the policies, so a role that may not read it runs plain status', async () => {
+    const run = await statusAgainst({
+      policies: undefined,
+      json: true,
+      to: false,
+      readConfigError: errorDatabasePoliciesReadFailed({
+        why: 'The role that runs this command may not read the table prisma.config.',
+        databaseConfigLocation: 'the table prisma.config',
+      }),
+    });
+
+    expect({
+      exitCode: run.exitCode,
+      configReads: run.configReads,
+      diagnostics: run.presented?.diagnostics,
+    }).toEqual({ exitCode: 0, configReads: 0, diagnostics: [] });
   });
 
   it('reports no differences when the database records what the ref declares', async () => {
@@ -100,10 +188,10 @@ describe('migration status --to <ref>, the ref declares policies', () => {
   });
 });
 
-describe('migration status on a marker outside the migration graph', () => {
+describe('migration status on a signature outside the migration graph', () => {
   async function offGraphStatus(policies: unknown) {
     const project = await projectWithOneMigration();
-    const db = fakeDatabase({ markers: markerWithPolicies(policies, HASH_UNKNOWN) });
+    const db = fakeDatabase({ signatures: signatureWithPolicies(policies, HASH_UNKNOWN) });
     return harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
       cwd: project.dir,
     });
@@ -116,14 +204,30 @@ describe('migration status on a marker outside the migration graph', () => {
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
-        meta: { space: 'app', change: ['migrate'] },
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+        meta: { spaceId: 'app', change: ['migrate'] },
         nextActions: [{ kind: 'user-choice', label: advice }],
       },
     ]);
     expect(run.presented?.data).toMatchObject({
-      diagnostics: [{ code: 'MIGRATION.MARKER_NOT_IN_HISTORY', hints: [advice] }],
+      diagnostics: [{ code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', hints: [advice] }],
     });
+  });
+
+  it("follows the change policy the database's config records, whatever the signatures record", async () => {
+    const project = await projectWithOneMigration();
+    const db = fakeDatabase({
+      signatures: signatureWithPolicies(undefined, HASH_UNKNOWN),
+      config: { policies: { change: ['migrate'] } },
+    });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status', '--json'], {
+      cwd: project.dir,
+    });
+
+    expect(run.presented?.diagnostics).toMatchObject([
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', meta: { spaceId: 'app', change: ['migrate'] } },
+    ]);
   });
 
   it('advises db sign and db update when the change policy permits reconciling', async () => {
@@ -131,7 +235,7 @@ describe('migration status on a marker outside the migration graph', () => {
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         nextActions: [{ command: 'prisma-test db sign' }, { command: 'prisma-test db update' }],
       },
     ]);
@@ -143,26 +247,26 @@ describe('migration status on a marker outside the migration graph', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toMatchObject([
       {
-        code: 'CONTRACT.MARKER_ROW_CORRUPT',
+        code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
         severity: 'warn',
         nextActions: [
           {
             kind: 'user-choice',
             label:
-              'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+              'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
           },
         ],
       },
-      { code: 'MIGRATION.MARKER_NOT_IN_HISTORY', severity: 'warn', nextActions: [] },
+      { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH', severity: 'warn', nextActions: [] },
     ]);
     expect(run.presented?.data).toMatchObject({
-      summary: `Database marker ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
+      summary: `The database's contract signature ${HASH_UNKNOWN.slice(0, 12)} is not in the on-disk migration graph`,
       diagnostics: [
-        { code: 'CONTRACT.MARKER_ROW_CORRUPT' },
+        { code: 'CONTRACT.DATABASE_POLICIES_CORRUPT' },
         {
-          code: 'MIGRATION.MARKER_NOT_IN_HISTORY',
+          code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           hints: [
-            "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have meta.policies corrected first",
+            "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first",
           ],
         },
       ],

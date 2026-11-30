@@ -100,15 +100,13 @@ describe('Mongo TS generated fields', () => {
     };
     expect(contract.execution).toEqual({
       executionHash: computeExecutionHash({
-        target: 'mongo',
-        targetFamily: 'mongo',
         execution: { mutations },
       }),
       mutations,
     });
   });
 
-  it('hashes the execution section for the target the contract binds', () => {
+  it('hashes the execution section alone, whatever target the contract binds', () => {
     const otherTarget = {
       ...mongoTargetPack,
       id: 'mongo-other',
@@ -131,8 +129,6 @@ describe('Mongo TS generated fields', () => {
     expect(bound.target).toBe('mongo-other');
     expect(bound.execution?.executionHash).toBe(
       computeExecutionHash({
-        target: 'mongo-other',
-        targetFamily: 'mongo',
         execution: { mutations: { defaults: bound.execution?.mutations.defaults ?? [] } },
       }),
     );

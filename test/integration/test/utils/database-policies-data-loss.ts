@@ -9,12 +9,13 @@ import type { DataLossLevel } from '@internal/framework-components/control';
 import { expect, it } from 'vitest';
 import type { WithPolicyProject } from './database-policies-enforcement';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   ledgerLength,
   type PolicyProject,
   planTo,
   readPolicyRef,
+  recordedPolicies,
   schemaOf,
   writeContract,
   writePolicyRef,
@@ -38,7 +39,7 @@ function recordedWith(dataLoss: DataLossLevel) {
   };
 }
 
-/** Records `dataLoss` in the marker of a database at `hash`, through a ref and `--permit-policy-change`. */
+/** Records `dataLoss` in the signature of a database at `hash`, through a ref and `--permit-policy-change`. */
 async function recordDataLoss(
   project: PolicyProject,
   hash: string,
@@ -47,7 +48,7 @@ async function recordDataLoss(
   await writePolicyRef(project, 'production', hash, { dataProtection: { dataLoss } });
   const recorded = await runMigrate(project.ctx, ['--to', 'production', '--permit-policy-change']);
   expect(recorded.exitCode, `record ${dataLoss}: ${recorded.stdout}\n${recorded.stderr}`).toBe(0);
-  expect((await appMarker(project))?.meta).toEqual({ policies: recordedWith(dataLoss) });
+  expect(await recordedPolicies(project)).toEqual(recordedWith(dataLoss));
 }
 
 /** A database migrated to the next contract, whose `name` field a later change drops, recording `dataLoss` when given. */
@@ -72,10 +73,9 @@ async function emitRenamed(project: PolicyProject): Promise<void> {
 
 /** What the database holds, which a refused run must leave as it was. */
 async function stateOf(project: PolicyProject) {
-  const marker = await appMarker(project);
   return {
-    storageHash: marker?.storageHash,
-    meta: marker?.meta,
+    storageHash: (await appSignature(project))?.storageHash,
+    policies: await recordedPolicies(project),
     ledger: await ledgerLength(project),
     schema: await schemaOf(project),
   };
@@ -203,7 +203,7 @@ export function definePolicyDataLossJourneys(
         for (const refused of [withoutRef, withRef]) {
           expect(errorOf(refused)).toMatchObject({
             ...REFUSED_LOSS,
-            why: expect.stringMatching(/^The marker records dataLoss: data-loss-forbidden\. /),
+            why: expect.stringMatching(/^The database records dataLoss: data-loss-forbidden\. /),
             meta: {
               command: 'db migrate',
               operations: [
@@ -244,11 +244,10 @@ export function definePolicyDataLossJourneys(
         ]);
 
         expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
-        const marker = await appMarker(project);
-        expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-          storageHash: renamed,
-          meta: { policies: recordedWith('data-loss-with-consent') },
-        });
+        expect({
+          storageHash: (await appSignature(project))?.storageHash,
+          policies: await recordedPolicies(project),
+        }).toEqual({ storageHash: renamed, policies: recordedWith('data-loss-with-consent') });
       });
     },
     timeout,

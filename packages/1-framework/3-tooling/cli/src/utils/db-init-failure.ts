@@ -19,12 +19,16 @@ import {
   printedPlan,
   quotedPlan,
 } from './printed-command';
-import { dbInitRowsWithoutValueAdvice } from './runner-failure-advice';
+import {
+  dbInitRowsWithoutValueAdvice,
+  refusedForDatabaseCapabilities,
+} from './runner-failure-advice';
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-const DB_INIT_ADDITIVE_ONLY_FIX =
-  '`db init` applies only additive changes. Run `{bin} db update`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.';
+function dbInitAdditiveOnlyFix(dbUpdate: string): string {
+  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+}
 
 const DB_INIT_NEEDS_MIGRATION =
   '`db init` applies only additive changes, and `db update` does not apply data operations.';
@@ -64,13 +68,14 @@ function adviceForRefusedClasses(
       ),
     };
   }
+  const dbUpdate = cliCommand(context.invocation, 'db update');
   return {
-    fix: DB_INIT_ADDITIVE_ONLY_FIX,
+    fix: dbInitAdditiveOnlyFix(dbUpdate),
     nextAction: runCommandAction(
       refused.has('destructive')
         ? 'Apply the change with db update, which asks what each operation that would lose data means'
         : 'Apply the change with db update',
-      '{bin} db update',
+      dbUpdate,
     ),
   };
 }
@@ -109,8 +114,9 @@ export function dbInitRunnerFailureError(
   invocation: CliInvocation,
 ): CliStructuredError {
   const init = cliCommand(invocation, 'db init');
-  const advice =
-    facts.rowsWithoutValue !== undefined
+  const advice = refusedForDatabaseCapabilities(failure)
+    ? []
+    : facts.rowsWithoutValue !== undefined
       ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
       : schemaCheckIssues(failure) !== undefined
         ? [

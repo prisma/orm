@@ -45,7 +45,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: {},
   meta: {},
 };
 
@@ -114,7 +114,7 @@ function createStubAdapter(extraCodecs: readonly Codec<string>[] = []) {
       id: 'test-profile',
       target: 'postgres',
       capabilities: {},
-      readMarker: async () => ({ kind: 'absent' as const }),
+      readSignature: async () => ({ kind: 'absent' as const }),
     },
     lower(ast: unknown) {
       return Object.freeze({ sql: JSON.stringify(ast), params: [] });
@@ -222,7 +222,7 @@ describe('SqlRuntime operations with signals — abort semantics', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const rows = await runtime.query(rawExecutionPlan()).toArray();
     expect(rows).toEqual([{ id: 1 }]);
@@ -234,7 +234,7 @@ describe('SqlRuntime operations with signals — abort semantics', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const controller = new AbortController();
@@ -254,7 +254,12 @@ describe('SqlRuntime operations with signals — abort semantics', () => {
 
   it('rejects an already-aborted statistics execution before driver delegation', async () => {
     const { stackInstance, context, driver } = createTestSetup();
-    const runtime = createRuntime({ stackInstance, context, driver, verifyMarker: false });
+    const runtime = createRuntime({
+      stackInstance,
+      context,
+      driver,
+      verifyContractSignature: false,
+    });
     const controller = new AbortController();
     const reason = new Error('caller aborted before statistics execution');
     controller.abort(reason);
@@ -290,7 +295,7 @@ describe('SqlRuntime operations with signals — abort semantics', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const controller = new AbortController();
@@ -351,7 +356,7 @@ describe('SqlRuntime operations with signals — abort semantics', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const plan = projectingExecutionPlan('name', 'users', 'name', 'test/observe-signal@1');
@@ -392,7 +397,7 @@ describe('SqlRuntime operations with signals — abort semantics', () => {
       stackInstance,
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     const plan = projectingExecutionPlan('name', 'users', 'name', 'test/ignore-signal@1');

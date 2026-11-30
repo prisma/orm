@@ -19,7 +19,7 @@ export type {
   TransactionActivity,
   TransactionEnded,
 } from '@internal/framework-components/runtime';
-export type { MarkerReadResult } from '@internal/sql-relational-core/ast';
+export type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 export {
   type ActivityExecuteOptions,
   type ActivityHandle,
@@ -50,9 +50,17 @@ export type { LintsOptions } from '../middleware/lints';
 export { lints } from '../middleware/lints';
 export type { SqlMiddleware, SqlMiddlewareContext } from '../middleware/sql-middleware';
 export {
+  type PreparedStatementExecuteTarget as Ea_PreparedStatementExecuteTarget,
+  preparedStatementExecute as ea_preparedStatementExecute,
+} from '../prepared/prepared-execute';
+export {
+  type PreparedStatementQueryTarget as Ea_PreparedStatementQueryTarget,
+  preparedStatementQuery as ea_preparedStatementQuery,
+} from '../prepared/prepared-query';
+export {
+  type LoweredPreparedStatement,
   PreparedExecutionImpl,
   PreparedStatementImpl,
-  type PreparedStatementInternals,
 } from '../prepared/prepared-statement';
 export type {
   BindSiteParams,
@@ -67,11 +75,11 @@ export type {
   PreparedStatement,
 } from '../prepared/types';
 export type {
-  MarkerReader,
+  ContractSignatureReader,
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
   TelemetryOutcome,
-  VerifyMarkerOption,
+  VerifyContractSignatureOption,
 } from '../runtime-spi';
 export type {
   ExecutionContext,
@@ -108,4 +116,16 @@ export {
   withTransaction,
   withTransactionMembers,
 } from '../sql-runtime';
+export {
+  assertInteractiveTransactionsListed,
+  type InteractiveTransactionsCapability,
+  type InteractiveTransactionsListed,
+  interactiveTransactionsAvailable,
+  type StackProvides,
+} from '../stack-capabilities';
 export { createToSql, type RenderedSql, type ToSqlMember } from '../to-sql';
+export {
+  createTransactionStart as ea_createTransactionStart,
+  type TransactionStartTarget as Ea_TransactionStartTarget,
+  transactionStart as ea_transactionStart,
+} from '../transaction-state';

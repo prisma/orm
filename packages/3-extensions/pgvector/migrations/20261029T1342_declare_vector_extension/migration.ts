@@ -1,11 +1,11 @@
 #!/usr/bin/env -S node
 import { Migration, MigrationCLI } from '@internal/target-postgres/migration';
-import type { Contract as Start } from '../snapshots/4a96b488a4ce92b434e5f7d6607b6435c0955f0d36b0018077045787764240e6/contract';
-import startContract from '../snapshots/4a96b488a4ce92b434e5f7d6607b6435c0955f0d36b0018077045787764240e6/contract.json' with {
+import type { Contract as Start } from '../snapshots/9b6222c72679e44d63da5530c9f7bf673a409bc08bfa8033374c6d0ae3c55086/contract';
+import startContract from '../snapshots/9b6222c72679e44d63da5530c9f7bf673a409bc08bfa8033374c6d0ae3c55086/contract.json' with {
   type: 'json',
 };
-import type { Contract as End } from '../snapshots/698fc52f21eb891517203ef4b229823d17c49c3f802e2374be292a9b6a560c97/contract';
-import endContract from '../snapshots/698fc52f21eb891517203ef4b229823d17c49c3f802e2374be292a9b6a560c97/contract.json' with {
+import type { Contract as End } from '../snapshots/06be3fca5f7ad79098916786c57933769d0171b83b6bad2643341ef35f02ffea/contract';
+import endContract from '../snapshots/06be3fca5f7ad79098916786c57933769d0171b83b6bad2643341ef35f02ffea/contract.json' with {
   type: 'json',
 };
 

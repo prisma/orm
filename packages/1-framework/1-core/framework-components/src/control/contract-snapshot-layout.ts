@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 export const CONTRACT_SNAPSHOTS_DIRNAME = 'snapshots';
 
@@ -12,7 +12,7 @@ export function isStorageHashHex(storageHash: string): boolean {
 /** Validate a storage hash for use as a directory name. */
 export function storageHashHex(storageHash: string): string {
   if (!isStorageHashHex(storageHash)) {
-    throw new InternalError(
+    throw new InvariantError(
       `Invalid storage hash "${storageHash}": expected 64 lowercase hex characters`,
     );
   }

@@ -35,7 +35,7 @@ export function usersContract(properties: Record<string, Record<string, unknown>
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
     roots: {},
@@ -99,7 +99,7 @@ export function usersValidatorChange(properties: Record<string, Record<string, u
 }
 
 /**
- * Starts a MongoDB replica set for the file, empties the database and sets the marker before each
+ * Starts a MongoDB replica set for the file, empties the database and sets the signature before each
  * test, and returns the database and a function that runs operations against it.
  */
 export function useUsersDatabase(dbName: string) {
@@ -133,7 +133,7 @@ export function useUsersDatabase(dbName: string) {
     for (const collection of await live().listCollections().toArray()) {
       await live().dropCollection(collection.name);
     }
-    await controlAdapter.initMarker(new MongoControlDriver(live(), connected()), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -151,7 +151,7 @@ export function useUsersDatabase(dbName: string) {
       plan,
       migrationEdges: [
         buildFabricatedMigrationEdge({
-          currentMarkerStorageHash: 'origin',
+          currentSignatureStorageHash: 'origin',
           destinationStorageHash: 'dest',
           operationCount: operations.length,
         }),

@@ -1,13 +1,18 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import { createControlClient, enrichContract } from '@internal/cli/control-api';
-import postgresDriver from '@internal/driver-postgres/control';
+import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import pgvector from '@internal/extension-pgvector/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { materialiseMigrationPackage } from '@internal/migration-tools/io';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import {
+  postgres18,
+  postgresDriver,
+  postgresRequiredCapabilities,
+} from '@internal/postgres/config';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -59,7 +64,7 @@ describe(
       family: sql,
       target: postgres,
       adapter: postgresAdapter,
-      driver: postgresDriver,
+      driver: postgresDriverDescriptor,
       extensions: [pgvector],
     });
 
@@ -92,6 +97,7 @@ model Document {
         process.chdir(testDir);
 
         const pslResult = await prismaContract('./schema.prisma', {
+          requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
           target: postgresPackRef,
           createNamespace: postgresCreateNamespace,
         }).source.load({
@@ -114,7 +120,7 @@ model Document {
           enrichContract(pslResult.value, frameworkComponents),
           stack,
           sqlEmission,
-          sqlContractCanonicalizationHooks,
+          { normalizeStorage: normalizeSqlStorage },
         );
         const emittedContract = JSON.parse(emitted.contractJson) as Record<string, unknown>;
         const columns = (
@@ -144,7 +150,7 @@ model Document {
             family: sql,
             target: postgres,
             adapter: postgresAdapter,
-            driver: postgresDriver,
+            driver: postgresDriverDescriptor,
             extensions: [pgvector],
           });
           try {

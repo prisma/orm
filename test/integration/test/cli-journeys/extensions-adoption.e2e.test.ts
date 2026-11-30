@@ -1,5 +1,5 @@
 /**
- * Adopting a database that has two Postgres extensions: `pg_trgm`, which the app contract declares, and `vector`, which the composed pgvector pack declares. `contract emit` writes the pack's pinned files, `db sign` writes both markers without running a migration, and `db verify --strict` is clean. A later app change migrates with `db migrate`, and a fresh database built from `migrations/` alone ends up with both extensions.
+ * Adopting a database that has two Postgres extensions: `pg_trgm`, which the app contract declares, and `vector`, which the composed pgvector pack declares. `contract emit` writes the pack's pinned files, `db sign` writes both signatures without running a migration, and `db verify --strict` is clean. A later app change migrates with `db migrate`, and a fresh database built from `migrations/` alone ends up with both extensions.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,12 +64,12 @@ function pinnedPgvector(testDir: string): {
   return { head, freshInstall };
 }
 
-async function markers(
+async function signatures(
   connectionString: string,
 ): Promise<Record<string, { readonly hash: string; readonly invariants: readonly string[] }>> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT space, core_hash, invariants FROM prisma_contract.marker ORDER BY space',
+      "SELECT space, core_hash, invariants FROM prisma.signatures WHERE space <> '_prisma' ORDER BY space",
     );
     return Object.fromEntries(
       result.rows.map((row) => [row.space, { hash: row.core_hash, invariants: row.invariants }]),
@@ -80,7 +80,7 @@ async function markers(
 async function appliedMigrations(connectionString: string, spaceId: string): Promise<string[]> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      'SELECT migration_name FROM prisma_contract.ledger WHERE space = $1 ORDER BY id',
+      'SELECT migration_name FROM prisma.ledger WHERE space = $1 ORDER BY id',
       [spaceId],
     );
     return result.rows.map((row) => row.migration_name);
@@ -113,7 +113,7 @@ withTempDir(({ createTempDir }) => {
 
         const sign = await runDbSign(ctx);
         expect(sign.exitCode, `db sign\n${output(sign)}`).toBe(0);
-        expect(await markers(db.connectionString)).toEqual({
+        expect(await signatures(db.connectionString)).toEqual({
           app: { hash: expect.any(String), invariants: [] },
           pgvector: { hash: pinned.head, invariants: [] },
         });
@@ -138,7 +138,7 @@ withTempDir(({ createTempDir }) => {
           expect(await appliedMigrations(connectionString, 'pgvector')).toEqual([
             pinned.freshInstall,
           ]);
-          expect(await markers(connectionString)).toEqual({
+          expect(await signatures(connectionString)).toEqual({
             app: { hash: expect.any(String), invariants: [] },
             pgvector: { hash: pinned.head, invariants: [] },
           });

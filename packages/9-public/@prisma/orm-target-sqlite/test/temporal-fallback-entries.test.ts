@@ -25,7 +25,6 @@ describeTemporalFallbackEntries({
     '@prisma/orm-target-sqlite ./target/control',
     '@prisma/orm-sqlite ./config',
     '@prisma/orm-sqlite ./control',
-    '@prisma/orm-sqlite ./target/control',
   ],
   decode: {
     exportName: 'createSqliteBuiltinCodecLookup',

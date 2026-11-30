@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "1",
+  "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622",
   "roots": {
     "Child": {
       "model": "Child",
@@ -459,10 +459,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "396d2099dca390247fa1865626b709d8483980e54880612df8f8d65afb59799c"
+    "storageHash": "1747834f748bd07b5bd574413b564c5e8a56b78596f96520019224d024534470"
   },
   "execution": {
-    "executionHash": "39b21f30379f14fdf8e87e1eed26a63922a468a0216a0dd7c8c621edf450923b",
+    "executionHash": "f5093fdc46d11644c4e0a63d96a019310bf993ef12561bf47a5b3133f0d8ef48",
     "mutations": {
       "defaults": [
         {
@@ -490,21 +490,16 @@
       ]
     }
   },
-  "capabilities": {
-    "postgres": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
+      "checkConstraint": true,
+      "defaultInInsert": true,
       "distinctOn": true,
       "forKeyShare": true,
       "forNoKeyUpdate": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "enums": true,
       "forShare": true,
       "forUpdate": true,
       "insertOnConflictSkip": true,

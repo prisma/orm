@@ -68,7 +68,7 @@ function buildContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -126,7 +126,7 @@ describe('money parameters against a live database', { concurrent: false }, () =
       stackInstance: instantiateExecutionStack(stack),
       context,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
   }, timeouts.spinUpPpgDev);
 

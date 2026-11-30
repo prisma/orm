@@ -10,10 +10,10 @@
       "type": "string",
       "description": "Reference to this JSON schema for IDE validation"
     },
-    "schemaVersion": {
-      "type": "string",
-      "enum": ["1"],
-      "description": "Contract schema version"
+    "formatVersion": {
+      "type": "integer",
+      "enum": [1],
+      "description": "The version of the contract file's format"
     },
     "target": {
       "type": "string",
@@ -34,9 +34,9 @@
       "pattern": "^[a-f0-9]{64}$",
       "description": "SHA-256 hash of the pinned capability profile (capability keys/variants and adapter pins)"
     },
-    "capabilities": {
+    "requiredCapabilities": {
       "type": "object",
-      "description": "Capability flags declared by the contract",
+      "description": "The capabilities the contract requires, as flags grouped by namespace",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": {
@@ -85,7 +85,7 @@
       "required": ["document"]
     }
   },
-  "required": ["schemaVersion", "target", "targetFamily", "storageHash", "storage"],
+  "required": ["formatVersion", "target", "targetFamily", "storageHash", "storage"],
   "$defs": {
     "DocCollection": {
       "type": "object",

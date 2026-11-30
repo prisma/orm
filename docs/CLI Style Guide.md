@@ -76,7 +76,7 @@ The engine's own convention is in the `@prisma/cli-engine` README.
 - Up to 3 tied suggestions are shown.
 
 ## Errors
-- Codes: dotted `NAMESPACE.SUBCODE` (e.g., `CONFIG.CONTRACT_MISSING`, `MIGRATION.UNFILLED_PLACEHOLDER`, `CONTRACT.MARKER_ROW_CORRUPT`, `CLI.UNKNOWN_FLAG`). The namespace *is* the category — there is no separate `domain`. Namespaces come from the closed list in [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), which also carries the crosswalk from the retired numeric `PN-DOMAIN-NNNN` codes.
+- Codes: dotted `NAMESPACE.SUBCODE` (e.g., `CONFIG.CONTRACT_MISSING`, `MIGRATION.UNFILLED_PLACEHOLDER`, `CONTRACT.SIGNATURE_ROW_CORRUPT`, `CLI.UNKNOWN_FLAG`). The namespace *is* the category — there is no separate `domain`. Namespaces come from the closed list in [ADR 239](architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), which also carries the crosswalk from the retired numeric `PN-DOMAIN-NNNN` codes.
 - Human layout (TTY):
   - First line: `✖` concise summary + code
   - Why: one line cause
@@ -109,7 +109,7 @@ The engine's own convention is in the `@prisma/cli-engine` README.
 
 ### Destructive operation confirmation
 
-Operations that lose data (dropping a table or a column, a type change that can change values), operations that change who can read or write data, overwriting generated files, and overwriting an existing signature marker require **explicit consent**. Dropping an object that holds no data, such as an index or a constraint, is `widening` and asks nothing. Consent takes one of two forms:
+Operations that lose data (dropping a table or a column, a type change that can change values), operations that change who can read or write data, overwriting generated files, and overwriting an existing signature contract signature require **explicit consent**. Dropping an object that holds no data, such as an index or a constraint, is `widening` and asks nothing. Consent takes one of two forms:
 
 - **Statements**, for a plan that would lose data or change access. The command asks one question per model, field or storage name at stake, and each is answered with a statement naming it: `--delete <subject>`, `--rename <subject>:<new name>` or `--allow <subject>`. `migration plan` and `db update` use this form.
 - **A consent token**, for a command with one thing at stake. The user types the name of the thing being changed, or passes that name as `--confirm <token>`. `init` uses this form.
@@ -121,7 +121,7 @@ This is a deliberate divergence from clig.dev §Arguments §Confirmation. AI age
 #### Rules
 
 - A command whose plan can lose data or change access MUST ask about each subject with `ctx.prompt.statements(questions)`, one question per subject, before it writes or applies anything. A statement that answers no question fails the run with the engine's `CLI.CONSENT_UNUSED`; non-interactively, unanswered questions fail it with `CLI.CONSENT_REQUIRED`, listing each question and the flags that answer it. `--confirm` answers none of these questions.
-- A command with one thing at stake MUST ask for it with `ctx.prompt.consent(question, { token })`. The token is the natural noun of what is at stake: the working directory's basename for an `init` re-scaffold. Interactively the user types the token; non-interactively `--confirm <token>` grants it. There is no `--force`.
+- A command with one thing at stake MUST ask for it with `ctx.prompt.consent(question, { token })`. The token is the natural noun of what is at stake: the working directory's basename for an `init` re-scaffold. Interactively the user types the token; non-interactively `--confirm <token>` grants it. No consent is given by a `--force`; the one `--force` the CLI has, on `db sign`, consents to nothing destructive (see the exceptions below).
 - The question MUST list the destructive operations (or describe them concretely, e.g. "this will overwrite all generated files") so the user can decline knowing what's at stake. A command that cannot fill the list, or cannot derive a token, MUST fail with a structured error rather than ask a question that says nothing or accepts anything.
 - The token MUST identify the thing being changed as precisely as the invocation allows. Falling back to something a whole class of runs shares — a target id, a product name — makes one `--confirm` value grant data loss in every project that shares it.
 - Non-interactively (closed stdin, CI, `--no-interactive`) without `--confirm`: no prompt is shown; the command fails with the engine's `CLI.CONSENT_REQUIRED` (exit `2`), whose `meta.consentToken` and `nextActions` name the token to pass. A cancelled prompt is `CLI.PROMPT_CANCELLED` (exit `3`); a mistyped token is `CLI.PROMPT_INVALID` (exit `2`).
@@ -133,7 +133,7 @@ This is a deliberate divergence from clig.dev §Arguments §Confirmation. AI age
 
 - `db update`: asks one question per model, field or storage name an operation would lose data from, answered by `--delete` or `--rename`, and one per operation that would change who can read or write a model's data, answered by `--allow`; `--no-interactive --delete Legacy --allow User` applies without a prompt.
 - `init`: re-running `init` in a directory with a generated `prisma.config.ts` asks the user to type the directory's basename; `-y` alone is not sufficient to authorise overwriting generated files. (The commander-era `--force` retired with the commander shell in the S5 cutover; the engine-hosted `init` uses the consent form above.)
-- `db sign`: overwriting a marker that holds a different hash happens without consent (the previous hash is reported). This is an intentional exception to the rule above: `db sign` verifies the live schema against the contract before writing, so the overwrite only ever records a contract the database already satisfies. If that ever grows a switch, it takes the consent form above — not a `--force`.
+- `db sign`: overwriting a contract signature that holds a different hash happens without consent (the previous hash is reported). This is an intentional exception to the rule above: `db sign` verifies the live schema against the contract before writing, so the overwrite only ever records a contract the database already satisfies. If that ever grows a switch, it takes the consent form above. `db sign --force` is not that switch: it overrides only the change policy's refusal of `db sign`, which consents to nothing destructive, since signing still verifies the schema and changes none of it.
 
 ## Config & Environment
 - Config file names: `prisma.config.ts|.mjs|.js` (ESM); optional CJS fallback.
@@ -232,27 +232,27 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
 ## Database Commands
 - `db verify` (canonical):
   - Loads config + contract, connects via `--db` or `config.db.connection`.
-  - Default mode checks marker presence, `storageHash`/`profileHash` equality, target match, then runs schema verification.
-  - `--marker-only` performs marker-only verification.
-  - `--schema-only` skips marker checks and verifies only that the live schema satisfies the contract.
+  - Default mode checks contract signature presence, `storageHash`/`profileHash` equality, target match, then runs schema verification.
+  - `--signature-only` performs signature-only verification.
+  - `--schema-only` skips signature checks and verifies only that the live schema satisfies the contract.
   - `--strict` makes schema verification fail when the database includes elements not present in the contract.
-  - `--marker-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
+  - `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
   - Non‑interactive; single JSON with `--json`.
 - `db sign` (canonical):
-  - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the marker checks, since the database being signed usually has no marker yet. A space that fails is not signed and is reported with its findings; the other spaces are still signed, and the command exits 4.
-  - Writes or updates the marker of every space that verified, in one transaction on PostgreSQL and SQLite: missing marker → insert; same hash → no‑op; different hash → overwrite, reporting the previous hash.
+  - For every contract space (the application's and each extension's), runs the schema verification that `db verify --schema-only` runs (non-strict) and skips the signature checks, since the database being signed usually has no signature yet. A space that fails is not signed and is reported with its findings; the other spaces are still signed, and the command exits 4.
+  - Writes or updates the signature of every space that verified, in one transaction on PostgreSQL and SQLite: missing signature → insert; same hash → no‑op; different hash → overwrite, reporting the previous hash.
   - Then writes each signed space's contract into its snapshot store and advances its `db` ref to the signed hash (`--advance-ref <name>` picks another ref). Unlike `db init` / `db update`, `--db` does not suppress this — signing never mutates the schema, and adoption normally runs against the real database via `--db`. `--no-advance-ref` signs without writing any ref or snapshot; combining it with `--advance-ref` is `CLI.ADVANCE_REF_ARG_CONFLICT` (exit code 2). Human output names the advanced ref and, when it existed, the previous hash; JSON is `{ ok, summary, spaces, advancedRefs }`: one outcome per space (`signed`, `unchanged` or `failed`) and one `{ space, name, hash }` per advanced ref.
   - No migration package is written.
-  - Options: `[contract]` positional or `--contract <ref>` (hash, prefix, ref name, migration dir name, or `<dir>^`; both accept the same forms; defaults to the emitted `contract.json`; both together is `CLI.CONTRACT_ARG_CONFLICT`), `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`.
+  - Options: `[contract]` positional or `--contract <ref>` (hash, prefix, ref name, migration directory name or path, or `<dir>^`; both accept the same forms; defaults to the emitted `contract.json`; both together is `CLI.CONTRACT_ARG_CONFLICT`), `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`, `--force` (signs a database whose change policy permits only migrations; it overrides only that refusal, still verifies every space, keeps the recorded policies, and no error or advice suggests it).
   - Exit codes: 0 signed; 2 the command could not run (unresolvable contract reference, no emitted contract, unreachable database, conflicting flags); 4 verification failed for at least one space.
 
 ## Init Flow
 - `prisma orm init` is the greenfield-app entry point (distinct from `prisma db init`, which adopts an existing database).
-- The target: `--target` takes a short name from the list of target packages Prisma vouches for (`postgres`, `mongodb`, with their aliases) or the name of a package that lists the `prisma-orm-extension` keyword. Without `--target`, the picker lists the known packages and an entry for typing another package name. Everything about the target comes from the package's init contribution ([ADR 325](architecture%20docs/adrs/ADR%20325%20-%20init%20gets%20everything%20about%20a%20target%20from%20the%20target%20package.md)).
+- The target: `--target` takes a short name from the list of target packages Prisma vouches for (`postgres`, `mongodb`, with their aliases) or the name of a package that lists the `prisma-orm-extension` keyword. Without `--target`, the picker lists the known packages and an entry for typing another package name. Everything about the target comes from the package's init contribution ([ADR 325](architecture%20docs/adrs/ADR%20325%20-%20init%20gets%20everything%20about%20a%20database%20from%20its%20facade.md)).
 - Order: init installs the target package first, then asks the remaining questions: the authoring mode (only the modes the package offers; none when it offers one), the schema location (default `src/prisma/contract.prisma`), and, on a re-init, the consent token. Nothing is asked between naming the target and installing it.
-- Detects the package manager from lockfiles (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`/`bun.lockb`) and `package.json#packageManager`, falling back to npm. It installs the target package with `dotenv` (and, for a listed package, its drivers), later the drivers the contribution names, and `prisma` plus `@prisma/cli-engine` and `@types/node` as development dependencies. Then it runs `prisma contract emit` programmatically to produce `contract.json` and `contract.d.ts`.
+- Detects the package manager from lockfiles (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`/`bun.lockb`) and `package.json#packageManager`, falling back to npm. It installs the target package with `dotenv` (and, for a listed package, its drivers), later the drivers the contribution names, and `prisma` plus `@types/node` as development dependencies. The project does not list `@prisma/cli-engine`; `prisma` brings it. Then it runs `prisma contract emit` programmatically to produce `contract.json` and `contract.d.ts`.
 - Scaffolds:
-  - `prisma.config.ts` at the project root: `definePrismaConfig` from `@prisma/cli-engine` wrapping the target package's `defineConfig` under an `orm` key.
+  - `prisma.config.ts` at the project root: `definePrismaConfig` from `prisma/config` wrapping the target package's `defineConfig` under an `orm` key.
   - The starter contract (PSL or TypeScript) and `db.ts` beside it, under `src/prisma/` by default.
   - `contract.json` and `contract.d.ts`, from the emit step.
   - `prisma-8.md`, a short quick reference, and `.env.example` with `DATABASE_URL`.
@@ -271,7 +271,7 @@ Concrete examples (from the migration CLI verb refactor, TML-2546). Each entry b
 - Per‑command examples:
   - `contract emit`: `--contract <path>`, `--out <dir>`, `--show-sql`, `--show-diff`.
   - `migration plan`: `--out <dir>`, `--show-sql`, `--show-diff`, `--max-sql-lines <n>`, `--yes`.
-  - `db sign`: `[contract]` / `--contract <ref>`, `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`.
+  - `db sign`: `[contract]` / `--contract <ref>`, `--db <url>`, `--advance-ref <name>`, `--no-advance-ref`, `--force`.
   - `db migrate`: `--db <url>`, `--to <contract>`, `--advance-ref <name>`, `--no-advance-ref`.
 
 ## Rationale

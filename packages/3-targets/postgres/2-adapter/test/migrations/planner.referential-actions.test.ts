@@ -72,7 +72,7 @@ function createRefActionContract(
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -86,7 +86,7 @@ const emptySchema = new PostgresDatabaseSchemaNode({
       tables: {},
     }),
   },
-  pgVersion: '',
+  serverVersionNumber: undefined,
   roles: [],
   existingSchemas: [],
 });

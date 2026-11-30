@@ -15,7 +15,7 @@ import {
 } from '@internal/framework-components/codec';
 import type { AnyExpression, AnyParamRef, ProjectionExpr } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
@@ -133,7 +133,7 @@ class MysqlCodecDescriptorAdapter<
       'the data type the codec represents declares the parameters the codec takes'
     >(options.dataType.params);
     if (descriptor.renderValueLiteral !== undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `${descriptor.codecId} is a family codec template with its own renderValueLiteral; pass renderValueLiteral in the options instead.`,
       );
     }

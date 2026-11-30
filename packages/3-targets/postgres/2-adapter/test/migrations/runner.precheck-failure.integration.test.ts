@@ -1,5 +1,5 @@
 /**
- * Replaying migrations on a database with no marker that is already ahead of them: migration A adds `x int4`, migration B changes it to `int8`, and the database already has `x int8`. A's postcheck asks for `int4`, so the runner runs A, whose precheck finds the column already there. The failure names the operation and the check, and gives no explanation of its own, so the CLI can explain it and point to `db sign`.
+ * Replaying migrations on a database with no signature that is already ahead of them: migration A adds `x int4`, migration B changes it to `int8`, and the database already has `x int8`. A's postcheck asks for `int4`, so the runner runs A, whose precheck finds the column already there. The failure names the operation and the check, and gives no explanation of its own, so the CLI can explain it and point to `db sign`.
  */
 import { type Contract, coreHash, profileHash } from '@internal/contract/types';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
@@ -54,7 +54,7 @@ const itemWithBigintX: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
 };

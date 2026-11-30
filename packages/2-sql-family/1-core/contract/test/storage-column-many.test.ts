@@ -71,7 +71,7 @@ describe('StorageColumn many', () => {
       });
     });
 
-    it('scalar column (no many key) stays byte-identical — no optional markers emitted', () => {
+    it('scalar column (no many key) stays byte-identical — no optional keys emitted', () => {
       const postTable = table({
         title: col('pg/text', 'pg/text@1'),
       });
@@ -127,7 +127,7 @@ describe('StorageColumn many', () => {
       );
     });
 
-    it('omits optional markers from scalar column', () => {
+    it('omits optional keys from scalar column', () => {
       const column = col('pg/text', 'pg/text@1');
       expect(column.many).toBe(false);
       expect(column).not.toHaveProperty('elementNullable');
@@ -188,7 +188,7 @@ describe('StorageColumn many', () => {
       );
     });
 
-    it('leaves optional markers undefined for scalar columns', () => {
+    it('leaves optional keys undefined for scalar columns', () => {
       const column = new StorageColumn({
         dataType: 'pg/text',
         codecId: 'pg/text@1',

@@ -71,8 +71,8 @@ function expectRecordsIgnoredObjects(plan: Record<string, unknown>, hashes: Hash
     'column.public.User.name',
     'index.Tag.Tag_name_key',
     'index._PostToTag._PostToTag_B_index',
-    'foreignKey._PostToTag._PostToTag_A_fkey',
     'foreignKey._PostToTag._PostToTag_B_fkey',
+    'foreignKey._PostToTag._PostToTag_A_fkey',
   ]);
 }
 
@@ -160,7 +160,7 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
         );
         expect(await v8('db', 'migrate', '--advance-ref', 'db')).toMatchObject({
           ok: true,
-          markerHash: hashes.upgraded,
+          signatureHash: hashes.upgraded,
           advancedRef: { name: 'db', hash: hashes.upgraded },
         });
       }),
@@ -177,7 +177,7 @@ describe('upgrading a project whose Prisma 7 schema uses @ignore, after the hand
         );
         expect(await v8('db', 'migrate', '--no-advance-ref')).toMatchObject({
           ok: true,
-          markerHash: hashes.upgraded,
+          signatureHash: hashes.upgraded,
         });
         expect(dbRef()).toBe(hashes.earlier);
         await v8('db', 'sign');

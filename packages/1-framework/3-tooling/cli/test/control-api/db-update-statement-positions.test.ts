@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -22,6 +22,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import { renameStatements } from '../../src/control-api/statements/statement-text';
+import { configOfAppSignature } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -32,7 +33,7 @@ const AUDIT_SPACE = 'audit';
 
 function contractWithModels(storageHash: string, models: readonly string[]): Contract {
   return {
-    schemaVersion: '1',
+    formatVersion: 1,
     target: 'postgres',
     targetFamily: 'sql',
     storage: { storageHash, tables: {}, namespaces: {} },
@@ -79,7 +80,7 @@ const RENAME_OP: MigrationPlanOperation = {
 
 const LOST = { kind: 'storage', name: 'audit_log' } as const;
 
-function markerAt(storageHash: string): ContractMarkerRecord {
+function signatureAt(storageHash: string): ContractSignatureRecord {
   return {
     storageHash,
     profileHash: '',
@@ -99,7 +100,9 @@ const driver = {
 
 const family = {
   familyId: 'sql',
-  readAllMarkers: async () => new Map([['app', markerAt(ORIGIN_HASH)]]),
+  readAllSignatures: async () => new Map([['app', signatureAt(ORIGIN_HASH)]]),
+  readDatabaseConfig: async () =>
+    configOfAppSignature(new Map([['app', signatureAt(ORIGIN_HASH)]])),
   introspect: async () => ({ tables: {} }),
   deserializeContract: (json: unknown) => json as Contract,
   toOperationPreview: () => ({ statements: [] }),
@@ -144,7 +147,7 @@ const auditExtension: ControlExtensionDescriptor<'sql', 'postgres'> = {
   targetId: 'postgres',
   version: '1.0.0',
   contractSpace: {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: Object.assign(AUDIT_CONTRACT, { formatVersion: 1 }),
     headRef: { hash: AUDIT_HEAD, invariants: [] },
     migrations: [
       {
@@ -171,11 +174,11 @@ async function migrationsDirWithPendingExtension(): Promise<string> {
   tempDirs.push(dir);
   const migrationsDir = join(dir, 'migrations');
   await writeContractSnapshot(migrationsDir, ORIGIN_HASH, {
-    contractJson: origin,
+    contractJson: { formatVersion: 1, ...origin },
     contractDts: '',
   });
   await writeContractSnapshot(migrationsDir, AUDIT_HEAD, {
-    contractJson: AUDIT_CONTRACT,
+    contractJson: { formatVersion: 1, ...AUDIT_CONTRACT },
     contractDts: '',
   });
   await writeMigrationPackage(

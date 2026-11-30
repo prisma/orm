@@ -1,4 +1,4 @@
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlDriverInstance,
@@ -8,15 +8,16 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { migrationRunnerFailure, schemaCheckWhy } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import {
-  ORIGIN_SNAPSHOT_RECOVERY,
+  originSnapshotRecovery,
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { configOfAppSignature } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -25,10 +26,10 @@ const FAKE_MIGRATIONS_DIR = '/tmp/__test-db-update-migrations';
 const noQuestions = async (questions: readonly PlanQuestion[]) =>
   questions.map((question) => ({ verb: 'delete' as const, text: question.subject }));
 
-function markerRecord(fields: {
+function signatureRecord(fields: {
   readonly storageHash: string;
   readonly profileHash?: string;
-}): ContractMarkerRecord {
+}): ContractSignatureRecord {
   return {
     storageHash: fields.storageHash,
     profileHash: fields.profileHash ?? '',
@@ -51,12 +52,14 @@ function createMockDriver() {
 const STUB_ADAPTER = {} as unknown as ControlAdapterInstance<'sql', 'postgres'>;
 
 function createMockFamilyInstance(overrides?: {
-  readAllMarkers?: () => Promise<ReadonlyMap<string, ContractMarkerRecord>>;
+  readAllSignatures?: () => Promise<ReadonlyMap<string, ContractSignatureRecord>>;
   introspect?: () => Promise<unknown>;
 }) {
   return {
     familyId: 'sql',
-    readAllMarkers: overrides?.readAllMarkers ?? (async () => new Map()),
+    readAllSignatures: overrides?.readAllSignatures ?? (async () => new Map()),
+    readDatabaseConfig: async () =>
+      configOfAppSignature((overrides?.readAllSignatures ?? (async () => new Map()))()),
     introspect: overrides?.introspect ?? (async () => ({ tables: {} })),
     deserializeContract: (ir: unknown) => ir as Contract,
     // Stub `OperationPreviewCapable` so the plan path produces an empty
@@ -126,13 +129,13 @@ function createMockMigrations(overrides?: {
 }
 
 const dummyContract = {
-  schemaVersion: '1',
+  formatVersion: 1,
   target: 'postgres',
   storage: { storageHash: 'dummy', tables: {}, namespaces: {} },
 } as unknown as Contract;
 
 describe('executeDbUpdate', () => {
-  it('succeeds on a fresh database without marker', async () => {
+  it('succeeds on a fresh database without signature', async () => {
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
@@ -160,7 +163,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'plan',
@@ -222,11 +226,11 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'origin',
                 profileHash: 'origin-profile',
               }),
@@ -249,23 +253,24 @@ describe('executeDbUpdate', () => {
       expect(result.value.plan.preview).toEqual({ statements: [] });
       expect(result.value.destination.storageHash).toBe('dest');
       expect(result.value.execution).toBeUndefined();
-      expect(result.value.marker).toBeUndefined();
+      expect(result.value.signature).toBeUndefined();
     }
     expect(execute).not.toHaveBeenCalled();
   });
 
   it('reports a runner failure with its own code, message, why and meta, and the advice', async () => {
     const runnerFailure = migrationRunnerFailure(
-      'MIGRATION.MARKER_ORIGIN_MISMATCH',
+      'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
       'Origin mismatch',
-      { why: 'Marker drifted', meta: { drift: true, failingSpace: 'app' } },
+      { why: 'Signature drifted', meta: { drift: true, failingSpace: 'app' } },
     );
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -288,9 +293,9 @@ describe('executeDbUpdate', () => {
         fix: result.failure.fix,
         meta: result.failure.meta,
       }).toEqual({
-        code: 'MIGRATION.MARKER_ORIGIN_MISMATCH',
+        code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         message: 'Origin mismatch',
-        why: 'Marker drifted',
+        why: 'Signature drifted',
         fix: 'Resolve the cause the failure names, then re-run `{bin} db update`.',
         meta: { drift: true, failingSpace: 'app' },
       });
@@ -309,7 +314,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -354,7 +360,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -400,7 +407,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'apply',
@@ -431,17 +439,17 @@ describe('executeDbUpdate', () => {
     });
   });
 
-  it('returns success with execution stats and marker in apply mode', async () => {
+  it('returns success with execution stats and signature in apply mode', async () => {
     const result = await executeDbUpdate({
       invocation: TEST_INVOCATION,
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'origin',
                 profileHash: 'origin-profile',
               }),
@@ -471,8 +479,8 @@ describe('executeDbUpdate', () => {
         operationsPlanned: 2,
         operationsExecuted: 2,
       });
-      expect(result.value.marker).toBeDefined();
-      expect(result.value.marker?.storageHash).toBe('new-hash');
+      expect(result.value.signature).toBeDefined();
+      expect(result.value.signature?.storageHash).toBe('new-hash');
       expect(result.value.summary).toContain('Applied');
     }
   });
@@ -483,11 +491,11 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'current',
                 profileHash: 'current-profile',
               }),
@@ -563,11 +571,11 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () =>
+        readAllSignatures: async () =>
           new Map([
             [
               'app',
-              markerRecord({
+              signatureRecord({
                 storageHash: 'same',
                 profileHash: 'same-profile',
               }),
@@ -628,7 +636,8 @@ describe('executeDbUpdate', () => {
       driver: createMockDriver(),
       adapter: STUB_ADAPTER,
       familyInstance: createMockFamilyInstance({
-        readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+        readAllSignatures: async () =>
+          new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
       }),
       contract: dummyContract,
       mode: 'plan',
@@ -701,7 +710,8 @@ describe('executeDbUpdate', () => {
         driver: createMockDriver(),
         adapter: STUB_ADAPTER,
         familyInstance: createMockFamilyInstance({
-          readAllMarkers: async () => new Map([['app', markerRecord({ storageHash: 'origin' })]]),
+          readAllSignatures: async () =>
+            new Map([['app', signatureRecord({ storageHash: 'origin' })]]),
         }),
         contract: dummyContract,
         mode: 'apply' as const,
@@ -714,6 +724,24 @@ describe('executeDbUpdate', () => {
         ...overrides,
       };
     }
+
+    it('names the database in the recovery steps on its first storage question when given --db', async () => {
+      const asked: string[] = [];
+      await executeDbUpdate(
+        applyInputs({
+          invocation: { ...TEST_INVOCATION, dbGiven: true },
+          answerQuestions: async (questions) => {
+            asked.push(...questions.map(({ question }) => question));
+            return questions.map((question) => ({
+              verb: question.verbs.includes('allow') ? 'allow' : 'delete',
+              text: question.subject,
+            }));
+          },
+        }),
+      );
+
+      expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    });
 
     it('asks about each loss and each access change in one batch before applying', async () => {
       const asked: { question: string; subject: string; verbs: readonly string[] }[] = [];
@@ -742,7 +770,7 @@ describe('executeDbUpdate', () => {
 
       expect(asked).toEqual([
         {
-          question: `Drop column nickname from user would lose the data in "user.nickname", named by its storage name because the origin contract is unknown; --delete loses that data.\n${ORIGIN_SNAPSHOT_RECOVERY}`,
+          question: `Drop column nickname from user would lose the data in "user.nickname", named by its storage name because the origin contract is unknown; --delete loses that data.\n${originSnapshotRecovery(undefined)}`,
           subject: 'user.nickname',
           verbs: ['delete'],
         },
@@ -857,11 +885,12 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
           'answerQuestions gave 1 answer for 2 questions; answer each question in order, or throw to refuse.',
-        cause: { questions: ['user.nickname', 'user'], answers },
+        meta: { questions: ['user.nickname', 'user'], answers },
       });
       expect(execute).not.toHaveBeenCalled();
     });
@@ -878,14 +907,76 @@ describe('executeDbUpdate', () => {
         }),
       ).catch((caught: unknown) => caught);
 
-      expect(error).toBeInstanceOf(InternalError);
+      expect(error).not.toBeInstanceOf(InvariantError);
       expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
         message:
           'answerQuestions answered "Disable row-level security on user would widen who can read and write its data." with delete, which it does not accept; it accepts allow.',
-        cause: { question: 'user', verbs: ['allow'], answer: { verb: 'delete', text: 'user' } },
+        meta: { question: 'user', verbs: ['allow'], answer: { verb: 'delete', text: 'user' } },
       });
       expect(execute).not.toHaveBeenCalled();
     });
+
+    it('rejects an answer callback that leaves a question open with nothing that plans again, before applying', async () => {
+      const execute = vi.fn();
+      const answers = [undefined, { verb: 'allow', text: 'user' }] as const;
+      const error = await executeDbUpdate(
+        applyInputs({
+          migrations: createDestructiveMigrations(execute),
+          answerQuestions: async () => answers,
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).not.toBeInstanceOf(InvariantError);
+      expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
+        meta: { questions: ['user.nickname', 'user'], answers },
+      });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('rejects an answer whose text its question does not accept, before applying', async () => {
+      const execute = vi.fn();
+      const error = await executeDbUpdate(
+        applyInputs({
+          migrations: createDestructiveMigrations(execute),
+          answerQuestions: async () => [
+            { verb: 'delete', text: 'user.email' },
+            { verb: 'allow', text: 'user' },
+          ],
+        }),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).not.toBeInstanceOf(InvariantError);
+      expect(error).toMatchObject({
+        code: 'MIGRATION.PLAN_ANSWER_INVALID',
+        meta: { question: 'user.nickname', answer: { verb: 'delete', text: 'user.email' } },
+      });
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it.each(['backfill', 'toString'])(
+      "rejects an answer whose verb %s no question asks with as the caller's error, before applying",
+      async (verb) => {
+        const execute = vi.fn();
+        const error = await executeDbUpdate(
+          applyInputs({
+            migrations: createDestructiveMigrations(execute),
+            answerQuestions: async () => [
+              { verb, text: 'user.nickname' },
+              { verb: 'allow', text: 'user' },
+            ],
+          }),
+        ).catch((caught: unknown) => caught);
+
+        expect(error).not.toBeInstanceOf(InvariantError);
+        expect(error).toMatchObject({
+          code: 'MIGRATION.PLAN_ANSWER_INVALID',
+          meta: { question: 'user.nickname', answer: { verb, text: 'user.nickname' } },
+        });
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
 
     it('refuses, without asking, delete and allow statements that answer no question in plan mode', async () => {
       const answerQuestions = vi.fn(noQuestions);

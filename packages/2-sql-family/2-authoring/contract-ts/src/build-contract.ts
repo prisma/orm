@@ -28,7 +28,6 @@ import type {
 } from '@internal/framework-components/codec';
 import { mergeCapabilityMatrices } from '@internal/framework-components/components';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
 import {
   type CheckExpressionRenderer,
   discriminatorValueSet,
@@ -36,6 +35,7 @@ import {
 import { sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
 import { validateIndexTypes } from '@internal/sql-contract/index-type-validation';
 import { type IndexTypeRegistry, indexTypeRegistryOf } from '@internal/sql-contract/index-types';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   CheckConstraint,
   type SqlNamespaceInput,
@@ -49,6 +49,7 @@ import {
 import { validateStorageSemantics } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { enabledCapabilities } from './capabilities';
 import type { ContractDefinition } from './contract-definition';
 import { contractError } from './contract-errors';
 import { describeModel, type ModelDescription } from './describe-model';
@@ -150,24 +151,6 @@ function declaredTableKeys(definition: ContractDefinition): ReadonlySet<string> 
 /**
  * Builds the contract in two stages. First each model is converted on its own into the table it describes and its domain model, and each table node into the table it describes. Then the tables are merged, each is lowered, and the contract is assembled.
  */
-// A contract records enabled capabilities only, as its canonical form does: a disabled one is the same as an absent one.
-function enabledCapabilities(
-  matrix: Record<string, Record<string, boolean>>,
-): Record<string, Record<string, true>> {
-  const enabled: Record<string, Record<string, true>> = {};
-  for (const [namespace, flags] of Object.entries(matrix)) {
-    const enabledFlags = Object.fromEntries(
-      Object.entries(flags)
-        .filter(([, flag]) => flag)
-        .map(([name]) => [name, true] as const),
-    );
-    if (Object.keys(enabledFlags).length > 0) {
-      enabled[namespace] = enabledFlags;
-    }
-  }
-  return enabled;
-}
-
 /** The value objects of a definition as storage entities, all in the default namespace; `undefined` when it has none. */
 function valueObjectsFromDefinition(
   definition: ContractDefinition,
@@ -526,13 +509,11 @@ export function buildSqlContractFromDefinition(
   const storageHash: StorageHashBase<string> = definition.storageHash
     ? coreHash(definition.storageHash)
     : computeStorageHash({
-        target,
-        targetFamily,
         storage: blindCast<
           Record<string, unknown>,
           'the storage envelope is a plain object of namespaces; hashing reads it as a record'
         >(storageWithoutHash),
-        ...sqlContractCanonicalizationHooks,
+        normalizeStorage: normalizeSqlStorage,
       });
   const storage = new SqlStorage({ ...storageWithoutHash, storageHash });
 
@@ -552,26 +533,17 @@ export function buildSqlContractFromDefinition(
     }
   }
 
-  const capabilities = enabledCapabilities(
+  const requiredCapabilities = enabledCapabilities(
     mergeCapabilityMatrices({}, [
       definition.target,
-      ...(definition.capabilities ? [{ capabilities: definition.capabilities }] : []),
-      ...Object.values(definition.extensions ?? {}),
+      { capabilities: definition.requiredCapabilities },
     ]),
   );
-  // Internal `profileHash` computation is unchanged from `origin/main`: it
-  // continues to fingerprint the author-declared capability subset. With
-  // `capabilities` removed from the `defineContract` input that subset is
-  // now always empty, so the hash naturally stabilises at `hash({})`.
   const profileHash = computeProfileHash({
-    target,
-    targetFamily,
-    capabilities: {},
+    requiredCapabilities,
   });
 
   const executionWithHash = buildExecutionSection({
-    target,
-    targetFamily,
     defaults: executionDefaults,
   });
 
@@ -606,7 +578,7 @@ export function buildSqlContractFromDefinition(
     storage,
     ...(executionWithHash ? { execution: executionWithHash } : {}),
     extensions,
-    capabilities,
+    requiredCapabilities,
     profileHash,
     meta: {},
   };

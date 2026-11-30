@@ -17,13 +17,14 @@ import {
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorConsentUnused,
+  errorPlanAnswerInvalid,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
-  STORE_ORIGIN_SNAPSHOT_STEPS,
+  storeOriginSnapshotSteps,
   type UnusedConsent,
 } from '../../utils/cli-errors';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
@@ -50,7 +51,31 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 }
 
 /** A verb a plan question accepts. */
-export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb;
+export type PlanQuestionVerb = 'rename' | 'convert' | 'delete' | 'allow' | (string & {});
+
+/** What an answer's verb does: plan again with a statement, or consent to the plan. */
+export type AnswerVerb =
+  | { readonly plans: 'rename' | 'convert' }
+  | { readonly consents: ConsentVerb };
+
+const ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, AnswerVerb> = new Map<
+  PlanQuestionVerb,
+  AnswerVerb
+>([
+  ['rename', { plans: 'rename' }],
+  ['convert', { plans: 'convert' }],
+  ['delete', { consents: 'delete' }],
+  ['allow', { consents: 'allow' }],
+]);
+
+/** What an answer's verb does. Answers are checked against their questions first, so a verb no question of this release asks with is a bug. */
+export function answerVerbOf(verb: PlanQuestionVerb): AnswerVerb {
+  const known = ANSWER_VERBS.get(verb);
+  if (known === undefined) {
+    throw new InvariantError(`answerQuestions answered with the verb "${verb}".`);
+  }
+  return known;
+}
 
 /**
  * What a command asks about one operation of a plan: the question, its subject written as the
@@ -74,7 +99,7 @@ export interface PlanQuestion {
 }
 
 /** How an answer answers a removed namespace as a whole. */
-export type NamespaceAnswer = 'delete' | 'rename';
+export type NamespaceAnswer = 'delete' | 'rename' | (string & {});
 
 export interface PlanAnswer {
   readonly verb: PlanQuestionVerb;
@@ -98,7 +123,7 @@ export type AnswerPlanQuestions = (
  * the user gave for it anyway is used, not unused.
  */
 export interface AnsweredWithoutAsking {
-  readonly verb: ConsentVerb;
+  readonly verb: 'delete' | 'allow' | (string & {});
   readonly subject: string;
   readonly removedNamespace?: string;
 }
@@ -306,7 +331,13 @@ export function subjectText(subject: MigrationSubject, contracts: StatementContr
     }
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
+}
+
+function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
 }
 
 /**
@@ -320,6 +351,7 @@ export function consentDescription(
   text: string,
   loss: MigrationDataLossKind | undefined,
 ): string {
+  if (subject.kind === '%future added value') throw laterSubject(subject);
   const kind = ENTITY_WORDS[subject.kind];
   return verb === 'delete' && loss === 'typeChange'
     ? `accept lossy type change of ${kind} "${text}"`
@@ -388,6 +420,8 @@ function lossText(
         ? `would lose the data in "${text}", ${named}`
         : `would lose the data in "${text}", ${named}; --delete loses that data`;
     }
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -395,15 +429,24 @@ function lossText(
  * How to keep the data of a storage subject that was renamed, when the origin contract is unknown:
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
- * engine does not put the CLI's name in a question's text, so the steps name `prisma`.
+ * engine does not put the CLI's name in a question's text, so the steps name `prisma`. The commands
+ * repeat the `--config` and `--db` of `invocation`.
  */
-export const ORIGIN_SNAPSHOT_RECOVERY = [
-  'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again and answer with --rename.',
-  ...STORE_ORIGIN_SNAPSHOT_STEPS.map((step) => step.replaceAll('{bin}', 'prisma')),
-].join('\n');
+export function originSnapshotRecovery(invocation: CliInvocation | undefined): string {
+  return [
+    'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run this command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+  ].join('\n');
+}
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
-  if (statement.kind !== 'rename' || statement.entity === 'namespace' || subject.kind === 'storage')
+  if (
+    statement.kind !== 'rename' ||
+    statement.entity === 'namespace' ||
+    statement.entity === '%future added value' ||
+    subject.kind === 'storage' ||
+    subject.kind === '%future added value'
+  )
     return false;
   if (statement.entity === 'valueObjectField' || subject.kind === 'valueObjectField') {
     return (
@@ -547,6 +590,7 @@ function renameForm(
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): string {
   if (subject.kind === 'storage') return `${text}:<new name>`;
+  if (subject.kind === '%future added value') throw laterSubject(subject);
   if (subject.kind === 'model') {
     const renamedTo = resolvedRenames(contracts).flatMap((statement) =>
       statement.kind === 'rename' && statement.entity === 'model' ? [statement.to] : [],
@@ -575,7 +619,7 @@ export function labelsText(labels: readonly string[]): string {
 
 /** Whether a rename statement of the plan already gives the subject a new name. */
 function renamedByPlan(subject: MigrationSubject, contracts: StatementContracts): boolean {
-  if (subject.kind === 'storage') return false;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
   return resolvedRenames(contracts).some((statement) => sameCoordinate(statement, subject));
 }
 
@@ -584,7 +628,7 @@ function inDestination(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): boolean {
-  if (subject.kind === 'storage') return false;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
   if (subject.kind === 'enumValue') {
     const value = renamedEnumValue(subject, contracts) ?? subject;
     const destinationEnum = domainEnum(contracts.destination, value.namespaceId, value.enum);
@@ -631,7 +675,7 @@ type DataLossContracts = StatementContracts & {
 };
 
 /** Where a `migration plan` a question names starts and ends, and how the CLI was run. */
-export interface QuestionMigrationPlan extends MigrationPlanArguments {
+interface QuestionMigrationPlan extends MigrationPlanArguments {
   readonly invocation: CliInvocation | undefined;
 }
 
@@ -649,80 +693,16 @@ export interface KeptSubject {
 }
 
 /**
- * How a command says to keep the data of the subject `subject`: with its edits, when the target gives any, or by changing a member that keeps its name. `kept` are the subjects of the round's questions whose data the command may say how to keep, `subject` among them, in question order; a plan keeps their data together.
+ * How a command says to keep the data of the subject `subject`: with the edits the target gives. `kept` are the subjects of the round's questions whose data the command may say how to keep, `subject` among them, in question order; a plan keeps their data together.
  */
 export type KeepDataEditAdvice = (
   subject: KeptSubject,
   kept: readonly KeptSubject[],
 ) => KeepDataAdvice;
 
-function enumMembers(
-  contract: ContractWithDomain,
-  value: EnumValueCoordinate,
-): readonly { readonly name: string; readonly value: unknown }[] {
-  return domainEnum(contract, value.namespaceId, value.enum)?.members ?? [];
-}
-
-function booleanEnum(contract: ContractWithDomain, value: EnumValueCoordinate): boolean {
-  return enumMembers(contract, value).some((member) => typeof member.value === 'boolean');
-}
-
-/**
- * Whether a command may say how to keep the subject's data: the target gives edits that keep it, or
- * it is an enum value whose member keeps its name with a new stored value, in an enum whose values
- * are not booleans, since a boolean enum has no unused value to pass through.
- */
-function keepsDataByCommand(
-  subject: MigrationSubject,
-  edits: readonly KeepDataEdit[],
-  contracts: StatementContracts & { readonly destination: ContractWithDomain },
-): boolean {
-  return (
-    edits.length > 0 ||
-    (subject.kind === 'enumValue' &&
-      inDestination(subject, contracts) &&
-      !booleanEnum(contracts.origin, subject))
-  );
-}
-
-function sameStoredValue(left: unknown, right: unknown): boolean {
-  return left !== undefined && JSON.stringify(left) === JSON.stringify(right);
-}
-
-/**
- * Whether an enum member takes the stored value of another member the destination still has, under
- * its name or the name a rename gives it, or gives its own stored value to one: the overlap for which
- * a target advises two migrations, since one rewrite writes a value another reads. A command's own
- * route for the members changes them all together.
- */
-function sharesValueWithKeptMember(
-  subject: MigrationSubject,
-  contracts: StatementContracts & { readonly destination: ContractWithDomain },
-): boolean {
-  if (subject.kind !== 'enumValue') return false;
-  const destinationEnum = renamedEnumValue(subject, contracts) ?? subject;
-  const renamedTo = new Map(
-    resolvedRenames(contracts).flatMap((statement) =>
-      statement.kind === 'rename' &&
-      statement.entity === 'enumValue' &&
-      statement.from.namespaceId === subject.namespaceId &&
-      statement.from.enum === subject.enum
-        ? [[statement.from.member, statement.to.member] as const]
-        : [],
-    ),
-  );
-  const destinationMembers = enumMembers(contracts.destination, destinationEnum);
-  const newValue = (member: string) =>
-    destinationMembers.find(({ name }) => name === (renamedTo.get(member) ?? member))?.value;
-  const originMembers = enumMembers(contracts.origin, subject);
-  const oldValue = originMembers.find(({ name }) => name === subject.member)?.value;
-  return originMembers.some(
-    (other) =>
-      other.name !== subject.member &&
-      newValue(other.name) !== undefined &&
-      (sameStoredValue(newValue(subject.member), other.value) ||
-        sameStoredValue(oldValue, newValue(other.name))),
-  );
+/** Whether a command may say how to keep the subject's data: the target gives edits that keep it. */
+function keepsDataByCommand(edits: readonly KeepDataEdit[]): boolean {
+  return edits.length > 0;
 }
 
 /**
@@ -836,7 +816,7 @@ function newFieldText(field: MigrationSubject, destination: ContractWithDomain):
     case 'valueObjectField':
       return valueObjectFieldStatementText(destination, field);
     default:
-      throw new InternalError(
+      throw new InvariantError(
         `A new required field is a field or a value object field, not a ${field.kind}`,
       );
   }
@@ -901,8 +881,7 @@ function quotedList(items: readonly string[]): string {
  * other renames, and its old name must be the subject. Anything else, and data no model stores,
  * can only be deleted. A field whose model the destination names differently can be renamed only
  * after a statement renames the model, so the question says to pass one. The question ends with
- * the planner's advice on keeping the data, when it gives any, except for enum members that share
- * stored values when the command gives its own route for them.
+ * the planner's advice on keeping the data, when it gives any.
  */
 export function dataLossQuestion(
   loss: PlannedDataLoss,
@@ -914,26 +893,19 @@ export function dataLossQuestion(
   const deleteNames = namesSubject('delete', subject);
   const missingModel = missingFieldModel(loss.subject, contracts);
   const keepData =
-    contracts.keepDataEditAdvice === undefined ||
-    !keepsDataByCommand(loss.subject, edits, contracts)
+    contracts.keepDataEditAdvice === undefined || !keepsDataByCommand(edits)
       ? undefined
       : contracts.keepDataEditAdvice(
           { subject: loss.subject, text: subject, edits },
           contracts.keptSubjects ?? [{ subject: loss.subject, text: subject, edits }],
         );
-  const commandRoutesSharedValues =
-    keepData !== undefined &&
-    keepData.ways.length > 0 &&
-    sharesValueWithKeptMember(loss.subject, contracts);
   const lost = lossText(loss.subject, subject, contracts.originKnown, loss.loss);
   const operations = [...new Set(labels)];
   const advice = [
     ...typeChangeNote(loss, contracts.canConvert),
     ...changedVariantNote(loss.subject, contracts),
     ...(missingModel === undefined ? [] : [modelRenameAdvice(missingModel, contracts)]),
-    ...(loss.keepDataAdvice === undefined || commandRoutesSharedValues
-      ? []
-      : [loss.keepDataAdvice]),
+    ...(loss.keepDataAdvice === undefined ? [] : [loss.keepDataAdvice]),
     ...(keepData?.lead === undefined ? [] : [keepData.lead]),
     ...(keepData?.ways ?? []),
     ...newRequiredFieldNote(loss.subject, contracts),
@@ -1059,7 +1031,7 @@ export function removedNamespaceOf(
   subject: MigrationSubject,
   namespaces: MigrationPlanNamespaces | undefined,
 ): string | undefined {
-  if (subject.kind === 'storage') return undefined;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return undefined;
   return namespaces?.removed.includes(subject.namespaceId) === true
     ? subject.namespaceId
     : undefined;
@@ -1088,33 +1060,33 @@ function checkAnswers(
   );
   const open = answers.findIndex((answer) => answer === undefined);
   if (open !== -1 && !plansAgain) {
-    throw new InternalError(
+    throw errorPlanAnswerInvalid(
       `answerQuestions left "${questions[open]?.question}" open, which it may do only beside a rename or convert answer that plans again.`,
-      { cause: { questions: questions.map(({ subject }) => subject), answers } },
+      { questions: questions.map(({ subject }) => subject), answers },
     );
   }
   if (answers.length !== questions.length) {
     const noun = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-    throw new InternalError(
+    throw errorPlanAnswerInvalid(
       `answerQuestions gave ${noun(answers.length, 'answer')} for ${noun(questions.length, 'question')}; answer each question in order, or throw to refuse.`,
-      { cause: { questions: questions.map(({ subject }) => subject), answers } },
+      { questions: questions.map(({ subject }) => subject), answers },
     );
   }
   questions.forEach((question, index) => {
     const answer = answers[index];
     if (answer === undefined) return;
-    const cause = { cause: { question: question.subject, verbs: question.verbs, answer } };
+    const meta = { question: question.subject, verbs: question.verbs, answer };
     if (!question.verbs.includes(answer.verb)) {
-      throw new InternalError(
+      throw errorPlanAnswerInvalid(
         `answerQuestions answered "${question.question}" with ${answer.verb}, which it does not accept; it accepts ${question.verbs.join(' or ')}.`,
-        cause,
+        meta,
       );
     }
     const rejected = question.validate(answer.verb, answer.text);
     if (rejected !== undefined) {
-      throw new InternalError(
+      throw errorPlanAnswerInvalid(
         `answerQuestions answered "${question.question}" wrongly: ${rejected}`,
-        cause,
+        meta,
       );
     }
   });
@@ -1165,7 +1137,7 @@ function acceptingNamespaceAnswers(
   const namespaceAnswer = (verb: PlanQuestionVerb, text: string): NamespaceAnswer | undefined => {
     if (verb === 'delete') return text === removedNamespace ? 'delete' : undefined;
     if (verb !== 'rename') return undefined;
-    const resolved = resolvesWith({ verb, text }, contracts);
+    const resolved = resolvesWith({ verb: 'rename', text }, contracts);
     return resolved.ok &&
       resolved.value?.kind === 'rename' &&
       resolved.value.entity === 'namespace' &&
@@ -1185,13 +1157,14 @@ function acceptingNamespaceAnswers(
 function withRecoveryOnFirstStorageQuestion(
   asked: readonly { readonly loss: PlannedDataLoss; readonly question: PlanQuestion }[],
   recoveryApplies: boolean,
+  invocation: CliInvocation | undefined,
 ): readonly PlanQuestion[] {
   const first = recoveryApplies
     ? asked.findIndex(({ loss }) => loss.subject.kind === 'storage')
     : -1;
   return asked.map(({ question }, index) =>
     index === first
-      ? { ...question, question: `${question.question}\n${ORIGIN_SNAPSHOT_RECOVERY}` }
+      ? { ...question, question: `${question.question}\n${originSnapshotRecovery(invocation)}` }
       : question,
   );
 }
@@ -1221,7 +1194,10 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
   /** The command's words for the edits that keep a subject's data. */
   readonly keepDataEditAdvice?: KeepDataEditAdvice;
-  readonly migrationPlan?: QuestionMigrationPlan;
+  /** Where a `migration plan` a question names starts and ends. */
+  readonly migrationPlan?: MigrationPlanArguments;
+  /** The command line whose `--config` and `--db` the commands the questions print repeat. */
+  readonly invocation: CliInvocation | undefined;
 }): Promise<
   Result<
     {
@@ -1245,7 +1221,12 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       canConvert: input.canConvert,
       statements,
       ...ifDefined('keepDataEditAdvice', input.keepDataEditAdvice),
-      ...ifDefined('migrationPlan', input.migrationPlan),
+      ...ifDefined(
+        'migrationPlan',
+        input.migrationPlan === undefined
+          ? undefined
+          : { ...input.migrationPlan, invocation: input.invocation },
+      ),
       temporaryValues: plan.temporaryValues,
     };
     const pending = <TEntry extends PlannedSubject>(
@@ -1309,7 +1290,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
     const roundContracts = {
       ...contracts,
       keptSubjects: losses
-        .filter((loss) => keepsDataByCommand(loss.subject, editsOf(loss), contracts))
+        .filter((loss) => keepsDataByCommand(editsOf(loss)))
         .map((loss) => ({
           subject: loss.subject,
           text: subjectText(loss.subject, contracts),
@@ -1335,6 +1316,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
             ),
           })),
           !input.originKnown,
+          input.invocation,
         ),
         plan.namespaces?.added ?? [],
       ),
@@ -1351,13 +1333,14 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       const entry = [...losses, ...accessChanges][index];
       const question = questions[index];
       if (answer === undefined || entry === undefined || question === undefined) return;
-      if (answer.verb === 'rename' || answer.verb === 'convert') {
+      const verb = answerVerbOf(answer.verb);
+      if ('plans' in verb) {
         typed.push({
-          statement: { verb: answer.verb, text: answer.text },
+          statement: { verb: verb.plans, text: answer.text },
           loss: entry,
           ofNamespace: question.namespaceAnswer?.(answer.verb, answer.text) === 'rename',
         });
-      } else consent(answer.verb, entry, question.subject);
+      } else consent(verb.consents, entry, question.subject);
     });
     if (typed.length === 0) {
       if (losses.length + accessChanges.length === 0) break;

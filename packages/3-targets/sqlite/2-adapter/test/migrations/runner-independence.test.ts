@@ -84,7 +84,7 @@ function buildAppContract(version: 1 | 2): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };
@@ -160,11 +160,11 @@ describe('migration apply runner independence from the contract snapshot store -
     // would, then materialise the packages (migration.json + ops.json
     // only — the runner never reads the store).
     await writeContractSnapshot(migrationsDir, STORAGE_HASH_C1, {
-      contractJson: contractC1,
+      contractJson: { formatVersion: 1, ...contractC1 },
       contractDts: '// placeholder\nexport {};\n',
     });
     await writeContractSnapshot(migrationsDir, STORAGE_HASH_C2, {
-      contractJson: contractC2,
+      contractJson: { formatVersion: 1, ...contractC2 },
       contractDts: '// placeholder\nexport {};\n',
     });
 
@@ -285,11 +285,11 @@ describe('migration apply runner independence from the contract snapshot store -
     if (!result2.ok) throw new Error(formatRunnerFailure(result2.failure));
     expect(result2.value.perSpaceResults[0]?.value).toMatchObject({ operationsExecuted: 1 });
 
-    const markerRow = await driver.query<{ core_hash: string }>(
+    const signatureRow = await driver.query<{ core_hash: string }>(
       'SELECT core_hash FROM _prisma_marker WHERE space = ?',
       ['app'],
     );
-    expect(markerRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
+    expect(signatureRow.rows[0]?.core_hash).toBe(STORAGE_HASH_C2);
 
     const cols = await driver.query<{ name: string }>('PRAGMA table_info("user")');
     expect(cols.rows.map((r) => r.name).sort()).toEqual(['email', 'id', 'name']);

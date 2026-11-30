@@ -59,8 +59,8 @@ const contextWithoutReturning = {
   ...context,
   contract: {
     ...polyContract,
-    capabilities: Object.fromEntries(
-      Object.entries(polyContract.capabilities).map(([target, flags]) => [
+    requiredCapabilities: Object.fromEntries(
+      Object.entries(polyContract.requiredCapabilities).map(([target, flags]) => [
         target,
         Object.fromEntries(Object.entries(flags).filter(([flag]) => flag !== 'returning')),
       ]),
@@ -399,7 +399,8 @@ describe('a nested create of a variant stored in its own table', () => {
       ),
     ).toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
-      message: 'create() requires contract capability "returning"',
+      message:
+        "`create()` is unavailable: your contract declares no dependency on `db.returning`. To enable it, add `db.returning` to your contract's required capabilities.",
       meta: { capability: 'returning', action: 'create()' },
     });
   });

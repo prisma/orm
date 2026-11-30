@@ -12,10 +12,11 @@ import {
   isAuthoringEntityTypeDescriptor,
 } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
-import type { ExtensionPackRef } from '@internal/framework-components/components';
 import {
   assembleGeneratorFunctions,
+  type ExtensionPackRef,
   type GeneratorFunctionRegistry,
+  mergeCapabilityMatrices,
 } from '@internal/framework-components/components';
 import { sqlColumnLength } from '@internal/sql-contract/data-type';
 import {
@@ -33,7 +34,7 @@ import {
 import type { AuthoredStorageTypeInstance } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type {
   AttachedEntities,
@@ -76,6 +77,7 @@ import {
   readNamedEntry,
   writeNamedEntry,
 } from './named-entries';
+import { inNamespace, perNamespace } from './namespace-id';
 import { refuseTypesKey } from './refuse-types-key';
 import { toOneNullabilityContradictionMessage } from './to-one-nullability-message';
 
@@ -646,7 +648,51 @@ function resolveRelationNode(
     return lowerHasOwnershipRelation(relationName, relation, currentSpec, allSpecs);
   }
 
-  return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  if (relation.kind === 'manyToMany') {
+    return lowerManyToManyRelation(relationName, relation, currentSpec, allSpecs);
+  }
+
+  const later: '%future added value' = relation.kind;
+  throw new InvariantError(
+    `Relation "${currentSpec.modelName}.${relationName}" is of kind "${later}".`,
+  );
+}
+
+const RELATION_KINDS: Readonly<
+  Record<Exclude<RelationState['kind'], '%future added value'>, true>
+> = { belongsTo: true, hasMany: true, hasOne: true, manyToMany: true };
+const RELATION_MODEL_FORMS: Readonly<
+  Record<Exclude<RelationState['toModel']['kind'], '%future added value'>, true>
+> = { relationModelName: true, lazyRelationModelName: true };
+
+/**
+ * Refuses a relation whose state this version cannot read: a relation the DSL builds always passes,
+ * so only a state written by hand reaches the refusal.
+ */
+function assertRelationsReadable(collection: RuntimeCollection): void {
+  for (const spec of collection.modelSpecs.values()) {
+    for (const [relationName, relationBuilder] of Object.entries(spec.relations)) {
+      const relation = relationBuilder.build();
+      const models = [
+        relation.toModel,
+        ...(relation.kind === 'manyToMany' ? [relation.through] : []),
+      ];
+      const unread = !Object.hasOwn(RELATION_KINDS, relation.kind)
+        ? `is of kind "${relation.kind}"`
+        : models
+            .filter((model) => !Object.hasOwn(RELATION_MODEL_FORMS, model.kind))
+            .map((model) => `names its model in a form of kind "${model.kind}"`)[0];
+      if (unread !== undefined) {
+        throw contractError(
+          'CONTRACT.RELATION_INVALID',
+          `Relation "${spec.modelName}.${relationName}" ${unread}, which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().`,
+          {
+            meta: { modelName: spec.modelName, relationName, reason: 'relation-state-unreadable' },
+          },
+        );
+      }
+    }
+  }
 }
 
 function lowerLocalForeignKeyNode(
@@ -819,7 +865,7 @@ function resolveDeferredColumns(
     const name = columnNames[position];
     const codecId = readNamedEntry(fieldCodecIds, fieldName);
     if (name === undefined || codecId === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `Deferred index expression on "${spec.modelName}" resolved no column for field "${fieldName}"`,
       );
     }
@@ -968,7 +1014,9 @@ function resolveModelNode(
     const descriptor = resolveFieldDescriptor(spec.modelName, fieldName, fieldState);
     const columnName = readNamedEntry(spec.fieldToColumn, fieldName);
     if (!columnName) {
-      throw new InternalError(`Column name resolution failed for "${spec.modelName}.${fieldName}"`);
+      throw new InvariantError(
+        `Column name resolution failed for "${spec.modelName}.${fieldName}"`,
+      );
     }
     writeNamedEntry(fieldCodecIds, fieldName, descriptor.codecId, {
       kind: 'field',
@@ -1196,6 +1244,7 @@ function lowerModels(
   columnLength: ColumnLength,
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
 ): readonly ModelNode[] {
+  assertRelationsReadable(collection);
   emitTypedCrossModelFallbackWarnings(collection);
 
   return Array.from(collection.modelSpecs.values()).map((spec) =>
@@ -1344,7 +1393,7 @@ function lowerPackEntityHandles(
       if (existing !== undefined && existing !== row.entity) {
         throw contractError(
           'CONTRACT.NAME_DUPLICATE',
-          `defineContract: two different "${row.entityKind}" entities named "${row.key}" in namespace "${row.namespaceId}" — pack-entity names must be unique per namespace.`,
+          `defineContract: two different "${row.entityKind}" entities named "${row.key}"${inNamespace(row.namespaceId)} — pack-entity names must be unique${perNamespace(row.namespaceId)}.`,
           { meta: { kind: row.entityKind, name: row.key, namespaceId: row.namespaceId } },
         );
       }
@@ -1356,6 +1405,15 @@ function lowerPackEntityHandles(
     }
   }
   return pack;
+}
+
+function requiredCapabilitiesOf(
+  definition: LoweringInput,
+): ContractDefinition['requiredCapabilities'] {
+  const { adapter, requiredCapabilities } = definition;
+  if (adapter?.capabilities === undefined) return requiredCapabilities;
+  if (requiredCapabilities === undefined) return adapter.capabilities;
+  return mergeCapabilityMatrices({}, [adapter, { capabilities: requiredCapabilities }]);
 }
 
 export function buildContractDefinition(definition: LoweringInput): ContractDefinition {
@@ -1380,7 +1438,7 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     target: definition.target,
     ...ifDefined('defaultControlPolicy', definition.defaultControlPolicy),
     ...(definition.extensions ? { extensions: definition.extensions } : {}),
-    ...ifDefined('capabilities', definition.adapter?.capabilities),
+    ...ifDefined('requiredCapabilities', requiredCapabilitiesOf(definition)),
     ...(definition.storageHash ? { storageHash: definition.storageHash } : {}),
     ...(definition.foreignKeyDefaults ? { foreignKeyDefaults: definition.foreignKeyDefaults } : {}),
     ...(Object.keys(collection.databaseTypes).length > 0

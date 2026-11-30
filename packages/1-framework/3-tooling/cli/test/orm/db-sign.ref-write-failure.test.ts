@@ -12,6 +12,7 @@ import {
   HASH_EXT,
   harness,
   mocks,
+  NOT_PROVIDED,
   ormConfig,
   PROFILE_HASH,
   projectDir,
@@ -44,10 +45,13 @@ function settledError(run: { readonly json: readonly { readonly kind: string }[]
   return Reflect.get(Object(envelope), 'error');
 }
 
-describe('db sign when a ref cannot be written after the markers are written', () => {
+describe('db sign when a ref cannot be written after the signatures are written', () => {
   beforeEach(() => {
     mocks.dbSign.mockResolvedValue(
-      ok({ spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)] }),
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [signedSpace('app', HASH_A), signedSpace('pgvector', HASH_EXT)],
+      }),
     );
   });
 
@@ -66,7 +70,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(settledError(run)).toMatchObject({
       summary: 'Database signed, but 1 ref was not written',
       why: expect.stringMatching(
-        /^The database was signed: the markers of spaces "app", "pgvector" hold their contracts\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signatures of spaces "app", "pgvector" hold their contracts\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       nextActions: [
         {
@@ -123,6 +127,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
   it('also names the spaces it did not sign', async () => {
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [
           signedSpace('app', HASH_A),
           failedSpace('pgvector', HASH_EXT),
@@ -139,7 +144,7 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(run.exitCode).toBe(2);
     expect(settledError(run)).toMatchObject({
       why: expect.stringMatching(
-        /^The database was signed: the marker of space "app" holds its contract\. Space "pgvector" was not signed, because its schema does not satisfy its contract\. Space "audit" was not signed, because its marker changed while db sign ran\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because its schema does not satisfy its contract\. Space "audit" was not signed, because its signature changed while db sign ran\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       meta: {
         signedSpaces: ['app'],
@@ -151,14 +156,13 @@ describe('db sign when a ref cannot be written after the markers are written', (
     });
   });
 
-  it('keeps a refused space, its missing invariants and its finding', async () => {
-    const refused: DbSignSpaceOutcome = {
-      space: 'pgvector',
-      status: 'missing-invariants',
-      contract: { storageHash: HASH_EXT, profileHash: PROFILE_HASH },
-      missingInvariants: ['pgvector:install-vector-v1'],
-    };
-    mocks.dbSign.mockResolvedValue(ok({ spaces: [signedSpace('app', HASH_A), refused] }));
+  it('says a space it did not sign because the database lacks capabilities was refused for that', async () => {
+    mocks.dbSign.mockResolvedValue(
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [signedSpace('app', HASH_A), failedSpace('pgvector', HASH_EXT, NOT_PROVIDED)],
+      }),
+    );
     const dir = await projectDir();
 
     const run = await withReadOnlyAppRefs(dir, () =>
@@ -168,7 +172,37 @@ describe('db sign when a ref cannot be written after the markers are written', (
     expect(run.exitCode).toBe(2);
     expect(settledError(run)).toMatchObject({
       why: expect.stringMatching(
-        /^The database was signed: the marker of space "app" holds its contract\. Space "pgvector" was not signed, because its marker does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+      ),
+      meta: {
+        signedSpaces: ['app'],
+        failedSpaces: [],
+        lackingSpaces: ['pgvector'],
+        conflictSpaces: [],
+      },
+    });
+  });
+
+  it('keeps a refused space, its missing invariants and its finding', async () => {
+    const refused: DbSignSpaceOutcome = {
+      space: 'pgvector',
+      status: 'missing-invariants',
+      contract: { storageHash: HASH_EXT, profileHash: PROFILE_HASH },
+      missingInvariants: ['pgvector:install-vector-v1'],
+    };
+    mocks.dbSign.mockResolvedValue(
+      ok({ changePolicy: ['migrate', 'reconcile'], spaces: [signedSpace('app', HASH_A), refused] }),
+    );
+    const dir = await projectDir();
+
+    const run = await withReadOnlyAppRefs(dir, () =>
+      harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir }),
+    );
+
+    expect(run.exitCode).toBe(2);
+    expect(settledError(run)).toMatchObject({
+      why: expect.stringMatching(
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because its signature does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
       ),
       nextActions: [
         {
@@ -196,9 +230,53 @@ describe('db sign when a ref cannot be written after the markers are written', (
     ).toEqual(['MIGRATION.SIGN_INVARIANTS_MISSING']);
   });
 
+  it('offers no db migrate for missing invariants while the database does not provide what a contract requires', async () => {
+    const refusedAndLacking: DbSignSpaceOutcome = {
+      space: 'pgvector',
+      status: 'missing-invariants',
+      contract: { storageHash: HASH_EXT, profileHash: PROFILE_HASH },
+      missingInvariants: ['pgvector:install-vector-v1'],
+      schema: NOT_PROVIDED,
+    };
+    mocks.dbSign.mockResolvedValue(
+      ok({
+        changePolicy: ['migrate', 'reconcile'],
+        spaces: [signedSpace('app', HASH_A), refusedAndLacking],
+      }),
+    );
+    const dir = await projectDir();
+
+    const run = await withReadOnlyAppRefs(dir, () =>
+      harness(ormConfig()).run(['db', 'sign', '--json'], { cwd: dir }),
+    );
+
+    expect(run.exitCode).toBe(2);
+    const error = settledError(run);
+    expect(error).toMatchObject({
+      why: expect.stringMatching(
+        /^The database was signed: the contract signature of space "app" holds its contract\. Space "pgvector" was not signed, because the database does not provide what its contract requires\. Space "pgvector" was not signed, because its signature does not record invariants its head ref requires\. These refs were not written: ref "db" of space "app" \(.*EACCES.*\)\.$/,
+      ),
+      meta: {
+        signedSpaces: ['app'],
+        failedSpaces: [],
+        lackingSpaces: ['pgvector'],
+        conflictSpaces: [],
+        refusedSpaces: [{ space: 'pgvector', missingInvariants: ['pgvector:install-vector-v1'] }],
+      },
+    });
+    expect(Reflect.get(Object(error), 'nextActions')).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Sign again to write the refs that were not written',
+        command: 'prisma-test db sign',
+      },
+    ]);
+  });
+
   it('keeps the finding of each space it did not sign', async () => {
     mocks.dbSign.mockResolvedValue(
       ok({
+        changePolicy: ['migrate', 'reconcile'],
         spaces: [
           signedSpace('app', HASH_A),
           failedSpace('pgvector', HASH_EXT),
@@ -216,6 +294,6 @@ describe('db sign when a ref cannot be written after the markers are written', (
       Reflect.get(Object(envelopeOf(run)), 'diagnostics').map(
         (diagnostic: { readonly code: string }) => diagnostic.code,
       ),
-    ).toEqual(['CONTRACT.SCHEMA_VERIFICATION_FAILED', 'MIGRATION.MARKER_CAS_FAILURE']);
+    ).toEqual(['CONTRACT.SCHEMA_VERIFICATION_FAILED', 'MIGRATION.CONCURRENT_CHANGE']);
   });
 });

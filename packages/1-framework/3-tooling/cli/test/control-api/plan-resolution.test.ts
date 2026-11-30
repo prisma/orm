@@ -27,6 +27,13 @@ const HASH_A = `${'a'.repeat(64)}`;
 const HASH_B = `${'b'.repeat(64)}`;
 const HASH_ORPHAN = `${'d'.repeat(64)}`;
 
+const NO_CONNECTION = {
+  cwd: '/work',
+  configPath: undefined,
+  dbGiven: false,
+  configLacksConnection: true,
+};
+
 let migrationCounter = 0;
 
 function makePkg(from: string, to: string, dirName: string): OnDiskMigrationPackage {
@@ -48,7 +55,7 @@ function makePkg(from: string, to: string, dirName: string): OnDiskMigrationPack
 function sampleContractIR(storageHash: string): ContractIR {
   return {
     contract: {
-      schemaVersion: '1',
+      formatVersion: 1,
       targetFamily: 'sql',
       target: 'postgres',
       profileHash: `${'p'.repeat(64)}`,
@@ -107,11 +114,14 @@ function makeSpace(
   return space;
 }
 
+const MIGRATION_DIR_RESOLUTION = { cwd: '/project', spaceMigrationsDir: '/project/migrations/app' };
+
 function baseInput(
   overrides: Partial<ResolveFromForPlanInput> & Pick<ResolveFromForPlanInput, 'space'>,
 ): ResolveFromForPlanInput {
   return {
     optionsFrom: undefined,
+    migrationDirResolution: MIGRATION_DIR_RESOLUTION,
     ...overrides,
   };
 }
@@ -417,6 +427,41 @@ describe('resolveFromForPlan', () => {
     }
   });
 
+  it.each([
+    {
+      side: '--from',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveFromForPlan(baseInput({ space, invocation: NO_CONNECTION })),
+    },
+    {
+      side: '--to',
+      run: (space: ResolveToForPlanInput['space']) =>
+        resolveToForPlan('db', baseToInput({ space, invocation: NO_CONNECTION })),
+    },
+  ])(
+    'names the database in the db update that advances an unresolvable db ref on $side, when db.connection in the config has no value',
+    async ({ run }) => {
+      const space = makeSpace(
+        [makePkg(E, HASH_A, 'm1')],
+        { db: { hash: HASH_ORPHAN, invariants: [] } },
+        vi.fn().mockRejectedValue(
+          new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
+            why: 'Ref "db" has no pointer file.',
+            fix: 'Create the ref.',
+            meta: { refName: 'db' },
+          }),
+        ),
+      );
+      const result = await run(space);
+
+      expect(result.ok ? undefined : result.failure.nextActions?.[1]).toEqual({
+        kind: 'run-command',
+        label: 'Or advance it from the database',
+        command: '{bin} db update --advance-ref db --db <url>',
+      });
+    },
+  );
+
   it('falls back to graph-node bundle source when the db ref pointer is absent but the hash is a graph node', async () => {
     const bundles = [makePkg(E, HASH_A, 'm1')];
     const space = makeSpace(
@@ -501,6 +546,59 @@ describe('resolveFromForPlan', () => {
     }
   });
 
+  it('advises upgrading or restoring a predecessor snapshot that is not valid JSON, never emitting the contract', async () => {
+    const snapshotPath = `/project/migrations/snapshots/${HASH_A}/contract.json`;
+    const space = makeSpace(
+      [makePkg(E, HASH_A, '001_init'), makePkg(HASH_A, HASH_B, '002_next')],
+      {},
+      vi.fn().mockRejectedValue(
+        new MigrationToolsError('MIGRATION.INVALID_JSON', 'Invalid JSON', {
+          why: `Failed to parse ${snapshotPath}`,
+          fix: 'Fix the JSON.',
+          meta: { filePath: snapshotPath, parseError: 'Unexpected token' },
+        }),
+      ),
+    );
+    const result = await resolveFromForPlan(baseInput({ space, optionsFrom: HASH_A }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.failure.why).toBe(
+        `Predecessor contract at ${snapshotPath} failed to deserialize: Unexpected token`,
+      );
+      expect(result.failure.fix).toContain('follow the app upgrade instructions');
+      expect(result.failure.fix).not.toContain('contract emit');
+      expect(result.failure.fix).not.toContain('db migrate');
+    }
+  });
+
+  it('advises deleting a predecessor snapshot at the emitted contract and writing it again with db migrate', async () => {
+    const snapshotPath = `/project/migrations/snapshots/${HASH_A}/contract.json`;
+    const space = makeSpace(
+      [makePkg(E, HASH_A, '001_init')],
+      { db: { hash: HASH_A, invariants: [] } },
+      vi.fn().mockRejectedValue(
+        new MigrationToolsError(
+          'MIGRATION.CONTRACT_DESERIALIZATION_FAILED',
+          'Contract failed to deserialize',
+          {
+            why: 'zzz must be removed',
+            fix: 'Re-emit.',
+            meta: { filePath: snapshotPath, message: 'zzz must be removed' },
+          },
+        ),
+      ),
+    );
+    const result = await resolveFromForPlan(baseInput({ space }));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.failure.fix).toContain(
+        `/snapshots/${HASH_A} and run \`{bin} db migrate --advance-ref db\`, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it.`,
+      );
+    }
+  });
+
   it('surfaces INVALID_REF_FILE when the ref pointer file is malformed', async () => {
     const space = makeSpace(
       [],
@@ -540,7 +638,7 @@ describe('resolveFromForPlan', () => {
 function baseToInput(
   overrides: Partial<ResolveToForPlanInput> & Pick<ResolveToForPlanInput, 'space'>,
 ): ResolveToForPlanInput {
-  return { ...overrides };
+  return { migrationDirResolution: MIGRATION_DIR_RESOLUTION, ...overrides };
 }
 
 describe('resolveToForPlan', () => {
@@ -738,15 +836,18 @@ describe('origin refusals under --config', () => {
     const orphanDb = { db: { hash: HASH_ORPHAN, invariants: [] }, ...staging };
     const failures = [
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
         invocation,
       }),
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace([makePkg(E, HASH_A, 'm1')], staging),
         optionsFrom: HASH_ORPHAN,
         invocation,
       }),
       await resolveFromForPlan({
+        migrationDirResolution: MIGRATION_DIR_RESOLUTION,
         space: makeSpace(
           [makePkg(E, HASH_A, 'm1')],
           orphanDb,

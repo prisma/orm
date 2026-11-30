@@ -1,38 +1,13 @@
-import { readFileSync } from 'node:fs';
 import type { PackageOperations } from '@prisma/cli-engine';
 import type { CliStructuredError } from '@prisma/cli-engine/protocol';
-import { join } from 'pathe';
 
 /**
- * The engine dependency spec a fresh scaffold installs. The scaffolded
- * `prisma.config.ts` imports `definePrismaConfig` from `@prisma/cli-engine`, and the
- * installed `prisma` names the exact engine version it runs against — so
- * the spec is read from the manifest the install just placed, never guessed
- * from a dist-tag (whose `latest` has lagged that version before and broken
- * the very next command). A CLI without a readable engine entry falls back to
- * the `next` tag, the release train the CLI itself publishes under.
+ * Packages init never lists in the project, though `@prisma/orm-toolchain` names them as peers. The
+ * engine reaches the project through `prisma`, which depends on it at the exact version it runs on,
+ * so the config is created by the engine copy that reads it. A line the project already has is left
+ * as it is, with a warning that it can go.
  */
-export function engineDevDependencySpec(cwd: string): string {
-  try {
-    const manifest: unknown = JSON.parse(
-      readFileSync(join(cwd, 'node_modules', 'prisma', 'package.json'), 'utf-8'),
-    );
-    if (typeof manifest === 'object' && manifest !== null) {
-      for (const field of ['dependencies', 'peerDependencies'] as const) {
-        const block = Reflect.get(manifest, field);
-        if (typeof block === 'object' && block !== null) {
-          const engine = Reflect.get(block, '@prisma/cli-engine');
-          if (typeof engine === 'string' && engine.length > 0) {
-            return `@prisma/cli-engine@${engine}`;
-          }
-        }
-      }
-    }
-  } catch {
-    // The fallback below covers an unreadable or unparseable manifest.
-  }
-  return '@prisma/cli-engine@latest';
-}
+export const PROVIDED_BY_CLI: ReadonlySet<string> = new Set(['@prisma/cli-engine']);
 
 /**
  * Adds the runtime and development dependencies through the engine's package manager. Returns the

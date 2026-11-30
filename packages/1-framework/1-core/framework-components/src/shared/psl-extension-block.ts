@@ -104,7 +104,8 @@ export type PslDiagnosticCode =
    * are first-wins and anchored on later name spans.
    */
   | 'PSL_DUPLICATE_DECLARATION'
-  | 'PSL_UNRESOLVED_REFERENCE';
+  | 'PSL_UNRESOLVED_REFERENCE'
+  | (`PSL_${string}` & {});
 
 /**
  * A PSL diagnostic code contributed by a family or target package (e.g. an
