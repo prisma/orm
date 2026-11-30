@@ -110,8 +110,7 @@ describe('sql-target-family-hook', () => {
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).not.toContain('SqlMappings');
     expect(types).toContain('export type TypeMaps');
-    expect(types).not.toContain('"__@internal/sql-contract/codecTypes@__"');
-    expect(types).not.toContain('"__@internal/sql-contract/operationTypes@__"');
+    expect(types).not.toContain('__prismaSqlTypeMaps__');
   });
 
   it('generates contract types with explicitly empty models and codecTypes', () => {

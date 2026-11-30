@@ -16,8 +16,9 @@
  *   and so is a subclass's call of a `SqlRuntimeBase` member that took the `ea_` prefix.
  *   The published upgrade script does the same for the `@prisma/orm-*` names.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const PATHS = {
   '@internal/utils/internal-error': '@internal/utils/invariant-error',
@@ -70,7 +71,10 @@ function* files(dir) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (
+  process.argv[1] !== undefined &&
+  fileURLToPath(import.meta.url) === realpathSync(process.argv[1])
+) {
   for (const dir of process.argv.slice(2)) {
     for (const file of files(dir)) {
       const source = readFileSync(file, 'utf8');
