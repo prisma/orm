@@ -372,6 +372,21 @@ describe('migration status', () => {
     ]);
   });
 
+  it('says nothing of adopting a database when only an extension space has migrations left', async () => {
+    const project = await projectWithOneMigration();
+    await addAllExternalSpace(project);
+
+    const run = await harness(withAllExternalExtension(driverConfig(project, fakeDatabase()))).run(
+      ['migration', 'status', '--to', '@db', '--json'],
+      { cwd: project.dir },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(
+      (run.presented?.diagnostics ?? []).filter(({ code }) => code === 'CONTRACT.MARKER_MISSING'),
+    ).toEqual([]);
+  });
+
   it('says nothing of adopting a database whose marker a migration records', async () => {
     const project = await projectWithTwoMigrations();
     const db = fakeDatabase({ markers: markersAt(HASH_BASE) });
