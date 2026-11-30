@@ -22,10 +22,10 @@ Counts the projects marked Must in each stream. A project counts as done only wh
 | Upgrade path from Prisma 7 | 7 of 7 (100%) | `██████████` | 0 | 0 |
 | Editor and tools | 3 of 6 (50%) | `█████░░░░░` | 1 | 2 |
 | Query features | 10 of 11 (91%) | `█████████░` | 1 | 0 |
-| Docs and the new user's first hour | 4 of 6 (67%) | `██████░░░░` | 1 | 1 |
+| Docs and the new user's first hour | 4 of 7 (57%) | `██████░░░░` | 2 | 1 |
 | Work found along the way | 5 of 10 (50%) | `█████░░░░░` | 1 | 4 |
 | Compatibility policy | 1 of 8 (13%) | `█░░░░░░░░░` | 7 | 0 |
-| **All streams** | **38 of 56 (68%)** | `██████░░░░` | **11** | **7** |
+| **All streams** | **38 of 57 (67%)** | `███████░░░` | **12** | **7** |
 
 ## Stream 1: Foundations and breaking changes
 
@@ -102,7 +102,7 @@ Everything here is additive, so nothing here can block a breaking change.
 
 ## Stream 5: Docs and the new user's first hour
 
-**GA readiness:** 4 of 6 Must projects done (67%). 1 in progress, 1 not started.
+**GA readiness:** 4 of 7 Must projects done (57%). 2 in progress, 1 not started.
 
 Test: the getting-started eval passes, in few steps and with no workarounds.
 
@@ -118,7 +118,7 @@ Test: the getting-started eval passes, in few steps and with no workarounds.
 | 8 | ⏳ | The Supabase page of the Prisma ORM 8 docs | Later | Will | Placed Later by Will on 2026-11-26, moved out of row 5. Waits on Ankur's draft prisma/web#8131, last updated 2026-10-26; we have not started it. Supabase is Early Access at 8.0 | |
 | 9 | ⏳ | Example repositories in prisma/prisma-examples, one folder per starting state, with their versions bumped in each docs sync | Later | Will | Placed Later by Will on 2026-11-26, moved out of row 5. The shape was decided on 2026-09-28. No pull request | |
 | 10 | ❓ | Fix the Prisma tool defects that the docs work around | Not decided | Will | Added 2026-11-26. The docs never work around a defect in a Prisma tool; the tool gets fixed (Will, 2026-11-22). Two fixes are in rc.25 (row 5). The rest of the inventory is not started, including 67 entries whose fix is outside prisma/orm: in prisma-cli, create-prisma, Composer, Compute, Prisma Postgres, Studio and Accelerate. The Studio command is stream 3, row 1b | Will places it |
-| 11 | ⏳ | The docs say what an application installs now that it lists the platform packages. Since prisma/orm#31204 an application's `package.json` lists the package for its database and each platform package that one is built from, so that it has one copy of each; `prisma orm init` writes those lines. Every page with an install step or a `package.json` sample is affected: the install step, the quick start and the upgrade guide from Prisma 7 | Must | Will | Added 2026-11-27. Not started. Handed over from stream 7's project 6, which no longer writes public docs. What the pages must say, with the merged source for each statement, is part A of `projects/ga-compatibility/handovers/public-docs-from-project-6.md` on branch `ga-compatibility` | Give it to the session working the docs |
+| 11 | 🔄 | The docs say what an application installs now that it lists the platform packages. Since prisma/orm#31204 an application's `package.json` lists the package for its database and each platform package that one is built from, so that it has one copy of each; `prisma orm init` writes those lines. Every page with an install step or a `package.json` sample is affected: the install step, the quick start and the upgrade guide from Prisma 7 | Must | Will | Added 2026-11-27. Draft prisma/web#8961, opened 2026-11-30: 27 pages list the platform packages in every install step and `package.json` sample, `orm init` output and config imports (`prisma/config`, prisma/orm#31253) updated, and `orm/supported-databases.mdx` explains why. Written for `8.0.1`, because no release contains prisma/orm#31204 yet (`rc.25` still has them as ordinary dependencies), so it merges the day `8.0.1` is published, after the release-day checks in `docs/orm-docs-audit/release-day-platform-packages.md` on prisma/web branch `docs/orm8-docs-audit-design`. Checked against source and the `8.0.1-dev.5` builds; the `orm init` output is from source, because no published `prisma` carries the 8.0.1 toolchain. Two tool problems found, not worked around: an Early Access app held on 8.0 by tildes breaks once `prisma@latest` carries 8.1, because `orm init` installs `prisma` with a caret and nothing says how to keep the tool on the app's release (needs a fix in prisma/orm or prisma-cli before 8.1); and since prisma/orm#31093 `orm init` probably no longer adds `"type": "module"` to an empty project | Merge prisma/web#8961 on the day `8.0.1` is published, after the release-day checks |
 | 12 | ⏳ | The docs name each database's maturity level with the four level names. Today `apps/docs/content/docs/orm/supported-databases.mdx` and `supported-versions.mdx` in prisma/web call MySQL and MariaDB "early preview" and SQLite "experimental". At release 8.0 all three are Early Access, and "preview" clashes with the Preview level | Must | Will | Added 2026-11-28, found by the published-policy session (stream 7 project 12, horace-65), which links to these pages | prisma/web#8959 merged 2026-11-30; `supported-databases` and `supported-versions` no longer use the old words for a database ("experimental" there now describes Deno only). Run the rollout item 18 search over the other ORM pages |
 | 13 | ⏳ | Three ORM pages leave databases out of their lists, contradicting `supported-databases`: `orm/fundamentals/advanced-queries.mdx` and `orm/reference/index.mdx` leave MariaDB out of the SQL query builder's list, `orm/reference/index.mdx` leaves it out of the ORM client's, and `orm/migrations/applying-a-migration.mdx` leaves MySQL and MariaDB out of the databases `db migrate` runs on | Aim | Will | Added 2026-11-28, found by CodeRabbit on prisma/web#8959 and passed on by horace-65 | Add the missing databases to the three pages |
 
