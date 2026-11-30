@@ -12,8 +12,8 @@ import { type CliInvocation, cliCommand } from '../../utils/printed-command';
  * array, whose shape is the published contract, and as an engine diagnostic on
  * the completed envelope.
  *
- * All three are `warn` — the run answered the question the user asked and
- * flags something to look at. That is also what keeps exit 0 legal: the engine
+ * None is an `error`: the run answered the question the user asked and flags
+ * something to look at. That is also what keeps exit 0 legal: the engine
  * refuses a severity-`error` diagnostic on a run that exits 0.
  */
 export interface StatusFinding {
@@ -58,6 +58,30 @@ export function contractUnreadableFinding(
       summary: message,
       why: 'The status tree falls back to the on-disk migration graph when the emitted contract cannot be read.',
       nextActions: [runCommandAction('Regenerate the contract', emit)],
+    },
+  };
+}
+
+/**
+ * The database has no marker and migrations are left to apply: `adoptFirst` says why `db migrate`
+ * fits it only when it is empty, and how to adopt it when it is not. An `info`, since a new empty
+ * database is in this state too.
+ */
+export function markerMissingFinding(adoptFirst: string): StatusFinding {
+  const message = 'Database not signed';
+  return {
+    document: {
+      code: 'CONTRACT.MARKER_MISSING',
+      severity: 'info',
+      message,
+      hints: [adoptFirst],
+    },
+    diagnostic: {
+      code: 'CONTRACT.MARKER_MISSING',
+      severity: 'info',
+      summary: message,
+      why: 'No marker is found in the database, and the application has migrations left to apply.',
+      nextActions: [chooseAction(adoptFirst)],
     },
   };
 }

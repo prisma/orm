@@ -367,6 +367,7 @@
 ./cli/control-api: interface CheckSpace, readonly required property unreadableRefs: readonly Extract<IntegrityViolation, { readonly kind: 'refUnreadable'; }>[]
 ./cli/control-api: interface CliInvocation
 ./cli/control-api: interface CliInvocation, readonly optional property configLacksConnection?: boolean
+./cli/control-api: interface CliInvocation, readonly optional property refToAdvance?: string
 ./cli/control-api: interface CliInvocation, readonly optional property rerunArgs?: readonly string[]
 ./cli/control-api: interface CliInvocation, readonly optional property statementArgs?: readonly string[]
 ./cli/control-api: interface CliInvocation, readonly optional property targetRef?: string

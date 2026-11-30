@@ -54,7 +54,7 @@ export interface MigrationPlanArguments {
   readonly from: MigrationPlanArgument;
   readonly to: MigrationPlanTargetArgument;
   /**
-   * Where the database is, when its marker was read.
+   * Where the plan takes the database to be: by its marker when that was read.
    *
    * @internal
    */
@@ -163,7 +163,7 @@ function noMarkerReason(sign: string): string {
  * `migration list` advice prints.
  */
 export function noMarkerReplayText(sign: string, list: string): string {
-  return `${NO_MARKER}, so \`db migrate\` applies every migration on disk from the first, which fits only an empty database. ${ADOPT_FIRST}: record the contract it is at with \`${sign}\`, naming the migration whose result it matches (\`${list}\` shows them), and \`db migrate\` then applies only the migrations after it`;
+  return `${NO_MARKER}, so \`db migrate\` applies the migrations on disk from the first one, which fits only an empty database. ${ADOPT_FIRST}: record the contract it is at with \`${sign}\`, naming the migration whose result it matches (\`${list}\` shows them), and \`db migrate\` then applies only the migrations after it`;
 }
 
 /** A `--from`, and whether it lies past migrations the database has not applied. */
@@ -296,6 +296,7 @@ export function migrationPlanArguments(
   return {
     from: start.from,
     to,
+    position,
     ...ifDefined('startsAfterUnapplied', start.afterUnapplied ? true : undefined),
   };
 }
@@ -349,7 +350,6 @@ export function migrationPlanForDatabase(
   const target = planEndContract(space, end);
   return {
     ...plan,
-    position,
     ...ifDefined(
       'migrationsToTarget',
       target === undefined ? undefined : migrationsToTarget(space, marker, target),
