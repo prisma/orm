@@ -244,7 +244,7 @@ Then emit and sign, as in steps 3 and 4 above.
 
 A `contract.json` that a release candidate emitted, and each migration snapshot under `migrations/`, stores what the contract requires as `capabilities`, with keys such as `sql.returning` and `postgres.distinctOn`. This release stores it as `requiredCapabilities`, with `db.` and `conn.` keys, and refuses to read a `contract.json` that still has `capabilities`, with `CONTRACT.VALIDATION_FAILED`:
 
-> This contract was written by an earlier release of Prisma.
+> This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED
 
 A command that reads a migration snapshot the release candidate wrote refuses it before that check, with `MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH`, because its storage hash was computed by the old hash rules. The client, `prisma db sign`, `prisma db verify` and the migration commands all read these files, so each refuses until they are rewritten.
 

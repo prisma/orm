@@ -92,7 +92,9 @@ describe.each(Object.entries(projects))('a project %s', (_name, project) => {
   it('has a contract this release refuses as written by an earlier release', () => {
     const contract = readContract(project());
     expect(refusalOf(() => new PostgresContractSerializer().deserializeContract(contract))).toEqual(
-      expect.stringContaining('This contract was written by an earlier release of Prisma.'),
+      expect.stringContaining(
+        'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED',
+      ),
     );
   });
 });

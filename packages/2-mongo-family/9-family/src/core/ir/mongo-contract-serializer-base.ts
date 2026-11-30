@@ -28,7 +28,7 @@ import { composeMongoEntityKinds } from '@internal/mongo-contract/entity-kinds';
 import { normalizeMongoDomain, normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { blindCast } from '@internal/utils/casts';
 import type { JsonObject, JsonValue } from '@internal/utils/json';
-import { structuredError } from '@internal/utils/structured-error';
+import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 import { type as arktypeType, type Type } from 'arktype';
 
 /** One version of the `contract.json` format: its parser and its printer. The in-memory contract is the same for every version. */
@@ -59,7 +59,7 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
   return { ...contract, domain };
 }
 
-const WRITTEN_BY_EARLIER_RELEASE = 'This contract was written by an earlier release of Prisma.';
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
 
 const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
 

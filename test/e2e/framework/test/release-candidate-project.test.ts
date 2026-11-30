@@ -184,7 +184,7 @@ describe('a project as the last release candidate left it', {
         expect.objectContaining({
           code: 'CONTRACT.VALIDATION_FAILED',
           message: expect.stringContaining(
-            'This contract was written by an earlier release of Prisma.',
+            'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED',
           ),
         }) as unknown as Error,
       );

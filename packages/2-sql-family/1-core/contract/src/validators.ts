@@ -29,6 +29,7 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
 import { capabilityKeysText } from './capability-messages';
 import { CONNECTION, DATABASE, isCapabilityProvider } from './capability-providers';
@@ -638,7 +639,7 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
-const WRITTEN_BY_EARLIER_RELEASE = 'This contract was written by an earlier release of Prisma.';
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
 
 function namespacesNamingNoProvider(value: object): readonly string[] {
   return entriesOf(fieldOf(value, 'requiredCapabilities'))

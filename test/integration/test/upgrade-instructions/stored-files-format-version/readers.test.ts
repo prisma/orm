@@ -95,7 +95,9 @@ describe.each(Object.entries(projects))('the %s project after the script', (name
         deserialize(JSON.parse(readFileSync(join(root, project.contract), 'utf8'))),
       ),
     }).toEqual({
-      before: expect.stringContaining('This contract was written by an earlier release of Prisma.'),
+      before: expect.stringContaining(
+        'This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: https://docs.prisma.io/docs/orm/v8/reference/error-reference#CONTRACT.VALIDATION_FAILED',
+      ),
       status: 0,
       after: undefined,
     });
