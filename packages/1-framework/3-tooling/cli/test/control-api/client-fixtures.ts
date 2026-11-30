@@ -71,7 +71,7 @@ export function createMockComponents() {
       ok: true,
       summary: 'Verification passed',
       contract: { storageHash: 'test-hash' },
-      marker: { storageHash: 'test-hash' },
+      signature: { storageHash: 'test-hash' },
       target: { expected: 'postgres' },
       timings: { total: 10 },
     }),

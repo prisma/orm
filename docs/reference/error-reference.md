@@ -52,10 +52,6 @@ A DB-connected command was run but `prisma.config.ts` has no control-plane `driv
 
 The config module could not be evaluated at all: a syntax error in `prisma.config.ts`, or the module threw during import. Raised by the config loader for any command that needs config; loading fails outright (no per-section diagnostics are possible for a module that does not evaluate) and every command exits `2` with this error. The underlying evaluation error's message is carried in `why` and the original error in `cause` (in-process only). The path, when known, is carried in `where.path`. Payload: none.
 
-### CONFIG.FAMILY_READ_MARKER_REQUIRED
-
-Reserved: `db verify` needs the family package to export `verify.readSignature()` and it is absent. Declared in the shared error factories but not raised by any command today.
-
 ### CONFIG.FILE_NOT_FOUND
 
 No `prisma.config.ts` (or the explicitly passed config path) could be found when loading configuration, raised by the config loader for any command that needs config. The fix is to run `prisma orm init` to create one. The path, when known, is carried in `where.path`. Payload: none.
@@ -608,10 +604,6 @@ No contract marker (database signature) is found in the database at all. `db ver
 ### CONTRACT.SIGNATURE_READ_FAILED
 
 A driver-level failure occurred while reading the contract marker table: connectivity, permissions, or locking problems rather than bad marker content. Raised whenever a CLI/control operation reads the marker. Where the database keeps its policies in storage of their own, which on PostgreSQL is the table `prisma.config`, a failed read of them is `CONTRACT.DATABASE_POLICIES_READ_FAILED`, and reading the markers needs no access to that table. On SQLite, MySQL, MariaDB and MongoDB the policies are in the application space's marker, so a failed read of them is this code. An error whose code is in the `DRIVER` namespace, such as `DRIVER.NOT_CONNECTED`, is raised there as itself, not wrapped in this code. Payload: `space`. The SQL runtime never raises it. When its read of the marker before its first use of the database (with the default `verifyMarker`) fails for any reason other than a corrupt row or a connection failure, including a driver error about the read statement, it logs this code as a warning and the call proceeds. The warning's payload holds `expected`, `actual: null` and `error` (the underlying error's `message`, and its `code` and `why` where it has them). The runtime does not read the marker again. When the read cannot reach the database (a `SqlConnectionError`, or `DRIVER.NOT_CONNECTED` or `DRIVER.CONNECTION_FAILED`), the runtime logs nothing: the call fails with that driver error, unchanged, and the next call reads the marker again.
-
-### CONTRACT.MARKER_REQUIRED
-
-A command that requires a pre-signed database (marker present) as a precondition found none. It is a precondition failure at exit `2`. Fix path: run `prisma db init` or `prisma db sign` first. Payload: none notable.
 
 ### CONTRACT.SIGNATURE_ROW_CORRUPT
 

@@ -108,7 +108,7 @@ function verified(overrides: Partial<VerifyDatabaseResult> = {}): VerifyDatabase
     ok: true,
     summary: 'Database marker matches contract',
     contract: { storageHash: HASH_A },
-    marker: { storageHash: HASH_A },
+    signature: { storageHash: HASH_A },
     target: { expected: 'postgres', actual: 'postgres' },
     timings: { total: 1 },
     ...overrides,
@@ -267,7 +267,7 @@ describe('db verify', () => {
           ok: false,
           code: 'CONTRACT.SIGNATURE_MISMATCH',
           summary: 'Marker does not match',
-          marker: { storageHash: HASH_B },
+          signature: { storageHash: HASH_B },
         }),
       );
 
@@ -287,7 +287,7 @@ describe('db verify', () => {
           code: 'CONTRACT.SIGNATURE_MISMATCH',
           summary: 'Marker does not match',
           contract: { storageHash: HASH_A, profileHash: HASH_A },
-          marker: { storageHash: HASH_A, profileHash: HASH_B },
+          signature: { storageHash: HASH_A, profileHash: HASH_B },
         }),
       );
 
@@ -321,7 +321,7 @@ describe('db verify', () => {
           code: 'CONTRACT.SIGNATURE_MISMATCH',
           summary: 'Marker does not match',
           contract: { storageHash: HASH_A, profileHash: HASH_A },
-          marker: { storageHash: HASH_A, profileHash: HASH_B },
+          signature: { storageHash: HASH_A, profileHash: HASH_B },
         }),
       );
 
@@ -354,7 +354,7 @@ describe('db verify', () => {
           ok: false,
           code: 'CONTRACT.SIGNATURE_MISMATCH',
           summary: 'Marker does not match',
-          marker: { storageHash: HASH_B },
+          signature: { storageHash: HASH_B },
         }),
       );
 

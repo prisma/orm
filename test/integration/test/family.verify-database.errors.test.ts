@@ -187,7 +187,7 @@ describe('family instance verify - errors', () => {
             summary: 'Marker missing',
             contract: expectedContract,
           });
-          expect(result.marker).toBeUndefined();
+          expect(result.signature).toBeUndefined();
         } finally {
           if (existsSync(testDirWithDb)) {
             rmSync(testDirWithDb, { recursive: true, force: true });
@@ -240,7 +240,7 @@ describe('family instance verify - errors', () => {
             code: 'CONTRACT.SIGNATURE_MISMATCH',
             summary: 'Hash mismatch',
             contract: expectedContract,
-            marker: { storageHash: 'different-hash' },
+            signature: { storageHash: 'different-hash' },
           });
         } finally {
           if (existsSync(testDirWithDb)) {
@@ -294,7 +294,7 @@ describe('family instance verify - errors', () => {
             code: 'CONTRACT.SIGNATURE_MISMATCH',
             summary: 'Hash mismatch',
             contract: expectedContract,
-            marker: { profileHash: 'different-profile-hash' },
+            signature: { profileHash: 'different-profile-hash' },
           });
         } finally {
           if (existsSync(testDirWithDb)) {

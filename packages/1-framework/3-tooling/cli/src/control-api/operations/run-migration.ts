@@ -368,7 +368,7 @@ export function buildPerSpaceBreakdown(
     if (!options.includeSignatures) return base;
     return {
       ...base,
-      marker: { storageHash: r.entry.plan.destination.storageHash },
+      signature: { storageHash: r.entry.plan.destination.storageHash },
     };
   });
 }

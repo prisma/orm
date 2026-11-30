@@ -14,7 +14,6 @@ import {
   errorContractValidationFailed,
   errorDatabaseConnectionRequired,
   errorDriverRequired,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
   errorMigrationCliInvalidConfigArg,
@@ -59,7 +58,6 @@ import {
 
 export {
   errorHashMismatch,
-  errorMarkerRequired,
   errorRuntime,
   errorSignatureMissing,
   errorTargetMismatch,
@@ -83,7 +81,6 @@ export {
   errorContractValidationFailed,
   errorDatabaseConnectionRequired,
   errorDriverRequired,
-  errorFamilyReadMarkerSqlRequired,
   errorFileNotFound,
   errorInvalidOutputFormat,
   errorMigrationCliInvalidConfigArg,

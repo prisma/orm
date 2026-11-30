@@ -130,7 +130,7 @@ function buildVerifyResult(opts: {
       ...ifDefined('profileHash', opts.contractProfileHash),
     },
     ...ifDefined(
-      'marker',
+      'signature',
       opts.marker
         ? { storageHash: opts.marker.storageHash, profileHash: opts.marker.profileHash }
         : undefined,

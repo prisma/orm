@@ -2,7 +2,6 @@ export {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
   errorHashMismatch,
-  errorMarkerRequired,
   errorRuntime,
   errorSignatureMissing,
   errorSignatureReadFailed,

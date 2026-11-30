@@ -83,7 +83,7 @@ withTempDir(({ createTempDir }) => {
         expect(emit2.exitCode, '3: emit C3').toBe(0);
         const update = await runDbUpdate(ctx, ['--json']);
         expect(update.exitCode, '3: db update to C3').toBe(0);
-        const c3Hash = parseJsonOutput<{ marker?: { storageHash: string } }>(update).marker
+        const c3Hash = parseJsonOutput<{ signature?: { storageHash: string } }>(update).signature
           ?.storageHash;
         expect(c3Hash, '3: marker set by db update').toBeTruthy();
 

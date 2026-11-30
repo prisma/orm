@@ -45,7 +45,7 @@ describe('verify against a database whose marker holds the contract’s hashes',
       ok: false,
       code: 'CONTRACT.TARGET_MISMATCH',
       contract: { storageHash: FIXTURE_HASH },
-      marker: { storageHash: FIXTURE_HASH },
+      signature: { storageHash: FIXTURE_HASH },
       target: { expected: 'mysql', actual: 'postgres' },
     });
   });

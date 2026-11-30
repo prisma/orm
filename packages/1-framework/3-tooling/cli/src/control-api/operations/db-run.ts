@@ -975,7 +975,7 @@ function wrapApplyResult(args: {
       operationsPlanned: args.operationsPlanned,
       operationsExecuted: args.operationsExecuted,
     },
-    marker: args.destination.profileHash
+    signature: args.destination.profileHash
       ? { storageHash: args.destination.storageHash, profileHash: args.destination.profileHash }
       : { storageHash: args.destination.storageHash },
     perSpace: args.perSpace,

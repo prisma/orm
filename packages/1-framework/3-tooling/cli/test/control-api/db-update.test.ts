@@ -253,7 +253,7 @@ describe('executeDbUpdate', () => {
       expect(result.value.plan.preview).toEqual({ statements: [] });
       expect(result.value.destination.storageHash).toBe('dest');
       expect(result.value.execution).toBeUndefined();
-      expect(result.value.marker).toBeUndefined();
+      expect(result.value.signature).toBeUndefined();
     }
     expect(execute).not.toHaveBeenCalled();
   });
@@ -479,8 +479,8 @@ describe('executeDbUpdate', () => {
         operationsPlanned: 2,
         operationsExecuted: 2,
       });
-      expect(result.value.marker).toBeDefined();
-      expect(result.value.marker?.storageHash).toBe('new-hash');
+      expect(result.value.signature).toBeDefined();
+      expect(result.value.signature?.storageHash).toBe('new-hash');
       expect(result.value.summary).toContain('Applied');
     }
   });

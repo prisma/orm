@@ -293,7 +293,7 @@ describe('control-api', () => {
                 value: {
                   mode: 'apply',
                   execution: expect.anything(),
-                  marker: expect.objectContaining({ storageHash: expect.any(String) }),
+                  signature: expect.objectContaining({ storageHash: expect.any(String) }),
                   summary: expect.stringContaining('Applied'),
                 },
               });

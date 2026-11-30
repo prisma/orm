@@ -86,7 +86,7 @@ withTempDir(({ createTempDir }) => {
                 operationsPlanned: expect.any(Number),
                 operationsExecuted: expect.any(Number),
               },
-              marker: {
+              signature: {
                 storageHash: expect.any(String),
               },
               summary: expect.any(String),
@@ -185,7 +185,7 @@ withTempDir(({ createTempDir }) => {
 
             // Verify no execution in plan mode
             expect(jsonOutput).not.toHaveProperty('execution');
-            expect(jsonOutput).not.toHaveProperty('marker');
+            expect(jsonOutput).not.toHaveProperty('signature');
           });
         },
         timeouts.spinUpPpgDev,
@@ -289,7 +289,7 @@ withTempDir(({ createTempDir }) => {
                 operationsPlanned: 0,
                 operationsExecuted: 0,
               },
-              marker: {
+              signature: {
                 storageHash: expect.any(String),
               },
               summary: expect.stringContaining('Applied 0 operation'),

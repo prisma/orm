@@ -98,7 +98,7 @@ withTempDir(({ createTempDir }) => {
         expect(engineDocument(verifyJson), 'A.09: json ok').toMatchObject({
           ok: true,
           contract: { storageHash: expect.any(String) },
-          marker: { storageHash: expect.any(String) },
+          signature: { storageHash: expect.any(String) },
         });
 
         // A.10: db verify --schema-only --json

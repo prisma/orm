@@ -125,7 +125,7 @@ function applySuccess(): Record<string, unknown> {
       ],
     },
     execution: { operationsPlanned: 2, operationsExecuted: 2 },
-    marker: { storageHash: SIGNATURE_HASH },
+    signature: { storageHash: SIGNATURE_HASH },
     perSpace: [
       {
         spaceId: 'app',
@@ -134,7 +134,7 @@ function applySuccess(): Record<string, unknown> {
           { id: 'op-1', label: 'create relation user', operationClass: 'additive' },
           { id: 'op-2', label: 'drop relation legacy', operationClass: 'destructive' },
         ],
-        marker: { storageHash: SIGNATURE_HASH },
+        signature: { storageHash: SIGNATURE_HASH },
       },
     ],
     summary: 'Database initialized',
@@ -185,7 +185,7 @@ describe('db init', () => {
       mode: 'apply',
       plan: { targetId: 'postgres', destination: { storageHash: DEST_HASH } },
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
-      marker: { storageHash: SIGNATURE_HASH },
+      signature: { storageHash: SIGNATURE_HASH },
       advancedRef: { name: 'db', hash: SIGNATURE_HASH },
       plannedAdvanceRef: null,
       summary: 'Database initialized',

@@ -95,7 +95,7 @@ export interface MigrationCommandResult {
     readonly operationsPlanned: number;
     readonly operationsExecuted: number;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
     readonly profileHash?: string;
   };

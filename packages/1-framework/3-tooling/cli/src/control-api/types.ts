@@ -459,7 +459,7 @@ export interface PerSpaceExecutionEntry {
    * was applied (i.e. `mode: 'apply'` and the runner returned ok).
    * Equals the per-space plan's `destination.storageHash`.
    */
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
   };
 }
@@ -492,7 +492,7 @@ export interface DbInitSuccess {
     readonly operationsPlanned: number;
     readonly operationsExecuted: number;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
     readonly profileHash?: string;
   };
@@ -554,7 +554,7 @@ export interface DbUpdateSuccess
     readonly operationsPlanned: number;
     readonly operationsExecuted: number;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash: string;
     readonly profileHash?: string;
   };

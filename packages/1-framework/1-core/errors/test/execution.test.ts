@@ -5,7 +5,6 @@ import {
   errorDatabasePoliciesCorrupt,
   errorDatabasePoliciesReadFailed,
   errorHashMismatch,
-  errorMarkerRequired,
   errorRuntime,
   errorSignatureMissing,
   errorSignatureReadFailed,
@@ -70,18 +69,6 @@ describe('Runtime Errors', () => {
   it('errorTargetMismatch with custom why', () => {
     const error = errorTargetMismatch('postgres', 'mysql', { why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
-  });
-
-  it('errorMarkerRequired creates correct error', () => {
-    const error = errorMarkerRequired();
-    expect(error.code).toBe('CONTRACT.MARKER_REQUIRED');
-    expect(error.message).toBe('Database must be signed first');
-  });
-
-  it('errorMarkerRequired with custom why and fix', () => {
-    const error = errorMarkerRequired({ why: 'Custom reason', fix: 'Custom fix' });
-    expect(error.why).toBe('Custom reason');
-    expect(error.fix).toBe('Custom fix');
   });
 
   it('errorRuntime carries the caller-provided code', () => {

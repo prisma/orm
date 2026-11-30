@@ -8,7 +8,7 @@ export interface DbVerifyReport {
   readonly mode: 'full' | 'signature-only';
   readonly summary: string;
   readonly contract: VerifyDatabaseResult['contract'];
-  readonly marker?: VerifyDatabaseResult['marker'];
+  readonly signature?: VerifyDatabaseResult['signature'];
   readonly target: VerifyDatabaseResult['target'];
   readonly missingCodecs?: VerifyDatabaseResult['missingCodecs'];
   readonly codecCoverageSkipped?: VerifyDatabaseResult['codecCoverageSkipped'];

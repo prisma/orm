@@ -2,7 +2,6 @@ import { ifDefined } from '@internal/utils/defined';
 import {
   type Diagnostic,
   isStructuredError,
-  type NextAction,
   type StructuredError,
 } from '@internal/utils/structured-error';
 import { CliStructuredError } from './control';
@@ -204,24 +203,6 @@ export function parseSignatureRowSafely<T>(
   } catch (err) {
     rethrowSignatureReadError(err, context);
   }
-}
-
-/**
- * Database marker is required but not found.
- * Used by commands that require a pre-existing marker as a precondition.
- */
-export function errorMarkerRequired(options?: {
-  readonly why?: string;
-  readonly fix?: string;
-  readonly nextActions?: readonly NextAction[];
-}): CliStructuredError {
-  return new CliStructuredError('CONTRACT.MARKER_REQUIRED', 'Database must be signed first', {
-    why: options?.why ?? 'No database signature (marker) found',
-    fix: options?.fix ?? 'Run `{bin} db init` first to sign the database',
-    nextActions: options?.nextActions ?? [
-      { kind: 'run-command', label: 'Sign the database', command: '{bin} db init' },
-    ],
-  });
 }
 
 /**

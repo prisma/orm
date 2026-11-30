@@ -53,12 +53,12 @@ function spaceNodes(
       ...(space.operations.length === 0
         ? [{ label: [{ text: '(no operations)', tone: 'muted' as const }] }]
         : space.operations.map(operationNode)),
-      ...(mode === 'apply' && space.marker !== undefined
+      ...(mode === 'apply' && space.signature !== undefined
         ? [
             {
               label: [
                 { text: 'marker ', tone: 'muted' as const },
-                { text: space.marker.storageHash, tone: 'identifier' as const },
+                { text: space.signature.storageHash, tone: 'identifier' as const },
               ],
             },
           ]
@@ -324,7 +324,7 @@ function planBlocks(
  * label names what the marker covers rather than calling it "the" signature.
  */
 function fallbackSignatureBlocks(result: MigrationCommandResult): readonly Block[] {
-  const marker = result.marker;
+  const marker = result.signature;
   if (marker === undefined || (result.perSpace !== undefined && result.perSpace.length > 0)) {
     return [];
   }

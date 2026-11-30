@@ -205,7 +205,7 @@ function createVerifyResult(options: {
     ...ifDefined('code', options.code),
     ...(options.marker
       ? {
-          marker: {
+          signature: {
             storageHash: options.marker.storageHash,
             profileHash: options.marker.profileHash,
           },

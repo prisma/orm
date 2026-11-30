@@ -147,21 +147,21 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
     return errorSignatureMissing();
   }
   if (result.code === VERIFY_CODE_HASH_MISMATCH) {
-    const storageMatch = result.marker?.storageHash === result.contract.storageHash;
+    const storageMatch = result.signature?.storageHash === result.contract.storageHash;
     if (!storageMatch) {
       return errorHashMismatch({
         why: 'Contract storageHash does not match database marker',
         expected: result.contract.storageHash,
-        ...ifDefined('actual', result.marker?.storageHash),
+        ...ifDefined('actual', result.signature?.storageHash),
       });
     }
     const profileMatch =
-      !result.contract.profileHash || result.marker?.profileHash === result.contract.profileHash;
+      !result.contract.profileHash || result.signature?.profileHash === result.contract.profileHash;
     if (!profileMatch) {
       return errorProfileHashMismatch(
         {
           ...ifDefined('expected', result.contract.profileHash),
-          ...ifDefined('actual', result.marker?.profileHash),
+          ...ifDefined('actual', result.signature?.profileHash),
         },
         invocation,
       );
@@ -169,7 +169,7 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
     return errorHashMismatch({
       why: 'Contract hash does not match database marker',
       ...ifDefined('expected', result.contract.profileHash),
-      ...ifDefined('actual', result.marker?.profileHash),
+      ...ifDefined('actual', result.signature?.profileHash),
     });
   }
   if (result.code === VERIFY_CODE_TARGET_MISMATCH) {
@@ -219,7 +219,7 @@ function verifyDocument(inputs: {
     summary: inputs.summary,
     mode: inputs.mode,
     contract: inputs.verified.contract,
-    ...ifDefined('marker', inputs.verified.marker),
+    ...ifDefined('signature', inputs.verified.signature),
     target: inputs.verified.target,
     ...ifDefined('missingCodecs', inputs.verified.missingCodecs),
     ...ifDefined('codecCoverageSkipped', inputs.verified.codecCoverageSkipped),

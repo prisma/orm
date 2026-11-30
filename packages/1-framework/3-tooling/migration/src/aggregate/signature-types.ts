@@ -19,7 +19,7 @@ export interface ContractSignatureRecordLike {
 
 /** The contract hash a database is at: its marker's storage hash, or the empty contract when it has no marker. */
 export function contractHashAtSignature(
-  marker: Pick<ContractSignatureRecordLike, 'storageHash'> | null | undefined,
+  signature: Pick<ContractSignatureRecordLike, 'storageHash'> | null | undefined,
 ): string {
-  return marker?.storageHash ?? EMPTY_CONTRACT_HASH;
+  return signature?.storageHash ?? EMPTY_CONTRACT_HASH;
 }

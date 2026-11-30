@@ -174,7 +174,7 @@ function applySuccess(mode: 'plan' | 'apply'): Record<string, unknown> {
       operations: [{ id: 'op-2', label: 'Drop table "Legacy"', operationClass: 'destructive' }],
     },
     ...(mode === 'apply' ? { execution: { operationsPlanned: 1, operationsExecuted: 1 } } : {}),
-    marker: { storageHash: SIGNATURE_HASH },
+    signature: { storageHash: SIGNATURE_HASH },
     appliedStatements: [],
     dataLoss: [],
     accessChanges: [],

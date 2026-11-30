@@ -21,7 +21,7 @@ export interface VerifyDatabaseResult {
     readonly storageHash: string;
     readonly profileHash?: string;
   };
-  readonly marker?: {
+  readonly signature?: {
     readonly storageHash?: string;
     readonly profileHash?: string;
   };

@@ -195,7 +195,7 @@ withTempDir(({ createTempDir }) => {
               contract: {
                 storageHash: contract.storage.storageHash,
               },
-              marker: {
+              signature: {
                 storageHash: contract.storage.storageHash,
               },
               target: {
@@ -570,7 +570,7 @@ withTempDir(({ createTempDir }) => {
             contract: {
               storageHash: expect.any(String),
             },
-            marker: {
+            signature: {
               storageHash: expect.any(String),
             },
             target: {

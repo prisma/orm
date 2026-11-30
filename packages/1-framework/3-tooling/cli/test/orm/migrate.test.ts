@@ -196,7 +196,7 @@ function appliedSuccess(): Record<string, unknown> {
         operations: [
           { id: 'relation.users', label: 'Create relation users', operationClass: 'additive' },
         ],
-        marker: { storageHash: C2 },
+        signature: { storageHash: C2 },
       },
     ],
   };
