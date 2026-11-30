@@ -150,6 +150,11 @@ describe('updateAll with a callback, edge cases', () => {
         expectTypeOf(t.priority.returnType.codecId).toEqualTypeOf<'pg/int4@1'>();
         return { title: t.title, projectId: t.priority };
       });
+    tasks
+      .where({ id: 1 })
+      .variant('feature')
+      // @ts-expect-error priority is a field of the variant, not of the base model
+      .updateAll(() => ({ priority: 1 }));
   });
 
   test('refuses one explicit type argument', () => {
