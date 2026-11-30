@@ -23,6 +23,7 @@ import {
 } from '@internal/sql-schema-ir/naming';
 import type { SqlColumnIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 import { postgresRenderCheckExpressions } from '../check-expressions';
 import {
   buildCheckAttribute,
@@ -373,6 +374,9 @@ function inferDefaultAttribute(
   if (read === undefined) return undefined;
   if (read.kind === 'function') {
     return mappedAttribute(read, defaultMapping, noteTextThatDoesNotReadBack);
+  }
+  if (read.kind !== 'literal') {
+    throw new InternalError(`A column default has the kind "${read.kind}".`);
   }
   if (column.many === true && !Array.isArray(read.value)) return undefined;
   return literalOrRawAttribute(

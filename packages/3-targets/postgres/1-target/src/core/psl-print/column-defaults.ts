@@ -83,7 +83,9 @@ export function buildColumnDefault(input: {
       written:
         columnDefault.kind === 'literal'
           ? JSON.stringify(columnDefault.value)
-          : columnDefault.expression,
+          : columnDefault.kind === 'function'
+            ? columnDefault.expression
+            : columnDefault.kind,
       pslTypeName: input.pslTypeName,
     });
   }

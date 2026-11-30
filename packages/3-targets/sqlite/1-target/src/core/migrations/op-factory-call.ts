@@ -53,6 +53,7 @@ import {
   tsQuotedTextSource,
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 import {
   columnExistsAst,
   indexExistsAst,
@@ -1829,6 +1830,9 @@ function renderTableSpec(table: SqliteTableSpec, sql: SqlTextSources): string {
 
 function renderSpecDefault(columnDefault: ColumnDefault, sql: SqlTextSources): string {
   if (columnDefault.kind === 'literal') return jsonToTsSource(columnDefault);
+  if (columnDefault.kind !== 'function') {
+    throw new InternalError(`A column default has the kind "${columnDefault.kind}".`);
+  }
   const sources: RenderedSources<typeof columnDefault> = {
     kind: jsonToTsSource(columnDefault.kind),
     expression: sql.source(columnDefault.expression),

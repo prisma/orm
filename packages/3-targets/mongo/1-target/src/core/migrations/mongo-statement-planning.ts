@@ -354,6 +354,9 @@ export function planStatements(input: {
   }
 
   for (const statement of input.statements) {
+    if (statement.entity === '%future added value') {
+      throw new InternalError(`A rename statement has the entity "${statement.entity}".`);
+    }
     const label = `Cannot ${describeMigrationStatement(statement, planning.fromContract, input.contract)}`;
     const outcome: StatementOutcome =
       statement.entity === 'namespace'

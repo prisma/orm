@@ -7,6 +7,7 @@ import {
 import type { CodecDescriptor } from '@internal/framework-components/codec';
 import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
 import { ifDefined } from '@internal/utils/defined';
+import { InternalError } from '@internal/utils/internal-error';
 
 const DEFAULT_FUNCTION_ATTRIBUTES: Readonly<Record<string, string>> = {
   'autoincrement()': '@default(autoincrement())',
@@ -57,6 +58,10 @@ export function mapDefault(
         DEFAULT_FUNCTION_ATTRIBUTES[columnDefault.expression] ??
         `@default(${printTaggedLiteral(SQL_EXPRESSION_TAG, columnDefault.expression)})`;
       return { attribute };
+    }
+    default: {
+      const later: '%future added value' = columnDefault.kind;
+      throw new InternalError(`A column default has the kind "${later}".`);
     }
   }
 }

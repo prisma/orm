@@ -12,6 +12,7 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
+import { InternalError } from '@internal/utils/internal-error';
 import { statementFlag } from './mongo-statement-flags';
 import { modelAt } from './mongo-statement-planning';
 import type { FieldRename } from './mongo-storage-renames';
@@ -51,6 +52,8 @@ function subjectText(subject: MigrationSubject, contracts: Contracts): string {
       return valueObjectFieldStatementText(contracts.fromContract, subject);
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -66,6 +69,8 @@ function newFieldText(subject: MigrationSubject, contract: ContractWithDomain): 
       return enumValueStatementText(contract, subject);
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -81,6 +86,8 @@ function removalText(subject: MigrationSubject, text: string): string {
       return `value object field "${text}", which the plan removes`;
     case 'storage':
       return `"${text}", which the plan removes`;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -245,6 +252,8 @@ function answerOf(subject: MigrationSubject, text: string, contracts: Contracts)
       return { canKeep: false, keeping: renaming(only(newValueObjectFields(subject, contracts))) };
     case 'storage':
       return { canKeep: false, keeping: statementFlag('rename', `${text}:<new name>`) };
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -254,7 +263,12 @@ const ORDER: Readonly<Record<MigrationSubject['kind'], number>> = {
   enumValue: 2,
   storage: 3,
   model: 4,
+  '%future added value': 5,
 };
+
+function laterSubject(subject: { readonly kind: '%future added value' }): InternalError {
+  return new InternalError(`The planner gave a subject of the kind "${subject.kind}".`);
+}
 
 /**
  * What a plan-wide refusal leads with when the plan holds changes no statement carries: those

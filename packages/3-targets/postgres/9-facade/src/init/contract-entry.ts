@@ -1,4 +1,5 @@
 import type { ContractEntryInput, ContractEntryNode } from '@internal/cli/init-contribution';
+import { InternalError } from '@internal/utils/internal-error';
 import {
   Prisma7SchemaContractEntry,
   PrismaSchemaContractEntry,
@@ -9,6 +10,9 @@ import {
 export function contractEntry(input: ContractEntryInput): ContractEntryNode {
   if (input.kind === 'prisma7-schema') {
     return new Prisma7SchemaContractEntry(input.path);
+  }
+  if (input.kind !== 'starter') {
+    throw new InternalError(`init asked for a contract entry of the kind "${input.kind}".`);
   }
   return input.mode === 'typescript'
     ? new TypeScriptContractEntry(input.path)

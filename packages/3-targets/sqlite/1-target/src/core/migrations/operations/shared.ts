@@ -15,9 +15,8 @@ import {
   LiteralColumnDefault,
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
-import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever } from '@internal/utils/internal-error';
+import { InternalError } from '@internal/utils/internal-error';
 import { quoteIdentifier } from '../../sql-utils';
 import type { SqlitePlanTargetDetails } from '../planner-target-details';
 
@@ -79,11 +78,8 @@ export function sqliteDefaultToDdlColumnDefault(
       if (columnDefault.expression === 'autoincrement()') return undefined;
       return new FunctionColumnDefault(opaqueSql(columnDefault.expression));
     default: {
-      const exhaustive: never = columnDefault;
-      return assertNever(
-        exhaustive,
-        `sqliteDefaultToDdlColumnDefault: unhandled kind "${blindCast<{ kind: string }, 'exhaustiveness: surface the unhandled default kind'>(exhaustive).kind}"`,
-      );
+      const later: '%future added value' = columnDefault.kind;
+      throw new InternalError(`A column default has the kind "${later}".`);
     }
   }
 }
