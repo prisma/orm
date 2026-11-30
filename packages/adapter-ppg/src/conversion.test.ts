@@ -13,6 +13,11 @@ function getParser(oid: number) {
 
 describe('conversion', () => {
   describe('null handling in type parsers', () => {
+    test('normalize_date returns null for null input', () => {
+      const parse = getParser(ScalarColumnType.DATE)
+      expect(parse(null as unknown as string)).toBeNull()
+    })
+
     test('normalize_timestamp returns null for null input', () => {
       const parse = getParser(ScalarColumnType.TIMESTAMP)
       expect(parse(null as unknown as string)).toBeNull()
@@ -45,6 +50,11 @@ describe('conversion', () => {
   })
 
   describe('null handling in array type parsers', () => {
+    test('date array parser returns null for null input', () => {
+      const parse = getParser(ArrayColumnType.DATE_ARRAY)
+      expect(parse(null as unknown as string)).toBeNull()
+    })
+
     test('timestamp array parser returns null for null input', () => {
       const parse = getParser(ArrayColumnType.TIMESTAMP_ARRAY)
       expect(parse(null as unknown as string)).toBeNull()
@@ -269,6 +279,49 @@ describe('conversion', () => {
 
     test('returns null for a null list', () => {
       expect(getParser(ArrayColumnType.TEXT_ARRAY)(null as unknown as string)).toBeNull()
+    })
+  })
+
+  describe('dates and timestamps with years above 9999', () => {
+    const instant = (value: unknown) => new Date(String(value)).toISOString()
+
+    test('leaves 4-digit years unchanged', () => {
+      expect(getParser(ScalarColumnType.DATE)('2026-09-02')).toBe('2026-09-02')
+      expect(getParser(ScalarColumnType.TIMESTAMP)('2026-09-02 05:00:00')).toBe('2026-09-02T05:00:00+00:00')
+      expect(getParser(ScalarColumnType.TIMESTAMPTZ)('2026-09-02 05:00:00+00')).toBe('2026-09-02T05:00:00+00:00')
+    })
+
+    test.each([
+      ['10000-01-01 00:00:00', '+010000-01-01T00:00:00.000Z'],
+      ['99999-12-31 23:59:59', '+099999-12-31T23:59:59.000Z'],
+      ['202609-02-05 05:00:00', '+202609-02-05T05:00:00.000Z'],
+      ['10000-06-15 12:34:56.123456', '+010000-06-15T12:34:56.123Z'],
+    ])('reads timestamp %s as %s', (input, expected) => {
+      expect(instant(getParser(ScalarColumnType.TIMESTAMP)(input))).toBe(expected)
+    })
+
+    test.each([
+      ['10000-01-01 00:00:00+00', '+010000-01-01T00:00:00.000Z'],
+      ['99999-12-31 23:59:59+00', '+099999-12-31T23:59:59.000Z'],
+      ['202609-02-05 05:00:00+00', '+202609-02-05T05:00:00.000Z'],
+      ['10000-06-15 12:34:56.123456+00', '+010000-06-15T12:34:56.123Z'],
+    ])('reads timestamptz %s as %s', (input, expected) => {
+      expect(instant(getParser(ScalarColumnType.TIMESTAMPTZ)(input))).toBe(expected)
+    })
+
+    test('reads a date', () => {
+      expect(instant(getParser(ScalarColumnType.DATE)('10000-01-01'))).toBe('+010000-01-01T00:00:00.000Z')
+    })
+
+    test('reads arrays', () => {
+      expect(getParser(ArrayColumnType.DATE_ARRAY)('{10000-01-01,2026-09-02}')).toEqual(['+010000-01-01', '2026-09-02'])
+      expect(getParser(ArrayColumnType.TIMESTAMP_ARRAY)('{"10000-01-01 00:00:00","2026-09-02 05:00:00"}')).toEqual([
+        '+010000-01-01T00:00:00+00:00',
+        '2026-09-02T05:00:00+00:00',
+      ])
+      expect(
+        getParser(ArrayColumnType.TIMESTAMPTZ_ARRAY)('{"10000-01-01 00:00:00+00","2026-09-02 05:00:00+00"}'),
+      ).toEqual(['+010000-01-01T00:00:00+00:00', '2026-09-02T05:00:00+00:00'])
     })
   })
 
