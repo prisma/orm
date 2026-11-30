@@ -56,7 +56,7 @@ Preflight is mandatory in CI:
 - `hints` planner hints and strategies used during planning
 - `ops[]` ordered schema operations with pre and post checks
 - `tasks[]` optional data operations with verifications and retry guidance
-- metadata author, createdAt, planner version, target capabilities used
+- metadata: createdAt and the invariants the migration provides
 
 ### Contract storage rationale
 

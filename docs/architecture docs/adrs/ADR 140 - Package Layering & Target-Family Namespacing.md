@@ -32,7 +32,7 @@ packages/
   core/
     contract/            (contract types + plan metadata)
     plan/                (plan helpers, diagnostics, shared errors)
-    operations/          (target-neutral op registry + capability helpers)
+    operations/          (target-neutral op registry)
   authoring/
     contract-authoring/  (shared authoring descriptors/types)
     contract-ts/         (family-specific TS authoring surface, if split further)

@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-27
-**Related:** [ADR 004 — Storage Hash vs Profile Hash](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md), [ADR 332 — A hash covers what a contract means](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 031 — Adapter capability discovery](ADR%20031%20-%20Adapter%20capability%20discovery%20&%20negotiation.md), [ADR 065 — Adapter capability schema & discovery](ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md), [ADR 222 — Version support policy](ADR%20222%20-%20Version%20support%20policy.md)
+**Related:** [ADR 004 — Storage Hash vs Profile Hash](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md), [ADR 332 — A hash covers what a contract means](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md), [ADR 222 — Version support policy](ADR%20222%20-%20Version%20support%20policy.md)
 
 ## At a glance
 
@@ -79,7 +79,7 @@ A key in neither namespace is refused where the list is written, and a stored co
 
 ### How the list is written and where
 
-A capability in the list is its key, such as `db.returning`. The author removes one by leaving it out, for example by filtering a version's list. `contract.json` stores the keys the list names in the field `requiredCapabilities`, grouped by provider, and never a database version:
+A capability in the list is its key, such as `db.returning`. The author removes one by leaving it out, for example by filtering a version's list. Leaving a capability out is also how an author turns off a strategy that needs it: without `db.jsonAgg`, the ORM client loads includes with one query per relation instead of one query. `contract.json` stores the keys the list names in the field `requiredCapabilities`, grouped by provider, and never a database version:
 
 ```json
 "requiredCapabilities": {

@@ -13,13 +13,13 @@ See [ADR 154 — Component-owned database dependencies](ADR%20154%20-%20Componen
 ## Problem
 
 - Extensions introduce nonstandard DDL and catalog requirements that generic ops cannot capture safely
-- Incorrect ordering or missing capabilities can brick environments or degrade performance
-- We need deterministic, idempotent, verifiable ops that integrate with pre/post checks and adapter capability negotiation
+- Incorrect ordering or a missing extension can brick environments or degrade performance
+- We need deterministic, idempotent, verifiable ops that integrate with pre/post checks
 - The same migration package must run in local CI and PPg preflight without network access or repository cloning
 
 ## Decision
 
-Introduce an extension-aware operation taxonomy and execution contract. Extension ops are declared in migrations as JSON with pre/post checks, deterministic naming, and capability gates. Execution is provided by adapter profiles and extension packs. No network access is required at runtime and ops must be idempotent or declare compensation paths.
+Introduce an extension-aware operation taxonomy and execution contract. Extension ops are declared in migrations as JSON with pre/post checks and deterministic naming. Execution is provided by adapter profiles and extension packs. No network access is required at runtime and ops must be idempotent or declare compensation paths.
 
 ## Scope
 
@@ -66,11 +66,9 @@ Every extension op serialized in a migration edge must follow this shape:
 - `pre` and `post` use the per-family check vocabulary ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) for SQL, [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) for Mongo)
 - `idempotency` and `requiresTx` follow ADR 038 and ADR 037
 
-### Capability gating
+### Database version
 
-- At connect and at apply, the adapter negotiates capabilities with the extension pack per ADR 065
-- An op cannot run unless the capability gate passes for target version and features
-- Violations yield a stable `E_EXT_CAPABILITY_MISSING` mapped via ADR 068
+- Before applying, the runner checks that the database's version provides the contract's `db.` capabilities (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 
 ### Deterministic naming
 
@@ -106,7 +104,7 @@ Every extension op serialized in a migration edge must follow this shape:
 - **setSRID** with data rewrite guarded by node task
 - **registerTopology** if used by schema
 
-Each op lives in its pack and comes with JSON schemas for args, pre/post recipes, and capability metadata.
+Each op lives in its pack and comes with JSON schemas for args and pre/post recipes.
 
 ## Planner responsibilities
 
@@ -143,7 +141,7 @@ Each op lives in its pack and comes with JSON schemas for args, pre/post recipes
 
 ## Testing
 
-- Golden migration fixtures per pack exercising create, idempotent replay, and capability failure
+- Golden migration fixtures per pack exercising create and idempotent replay
 - Shadow DB preflight tests verifying post checks and EXPLAIN policies
 - Deterministic naming snapshot tests
 - Negative tests for misconfigured dimensions, SRIDs, and metrics
@@ -151,7 +149,7 @@ Each op lives in its pack and comes with JSON schemas for args, pre/post recipes
 ## Alternatives considered
 
 - **Represent extension DDL as raw SQL ops only**
-  - Rejected due to loss of pre/post invariants, capability gating, and idempotency semantics
+  - Rejected due to loss of pre/post invariants and idempotency semantics
 - **Auto-creating indexes implicitly when extension columns are added**
   - Rejected to keep planner explicit and auditable
 
@@ -160,7 +158,7 @@ Each op lives in its pack and comes with JSON schemas for args, pre/post recipes
 ### Positive
 
 - Safer, deterministic evolution for extension workloads
-- Clear separation of planning and execution with capability-gated safety
+- Clear separation of planning and execution
 - Parity between local and hosted preflight without source checkout
 
 ### Negative

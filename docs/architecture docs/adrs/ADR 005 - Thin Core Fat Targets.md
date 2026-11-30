@@ -14,7 +14,7 @@ Adopt a thin core, fat targets architecture:
 
 - **Core** provides stable types, lifecycle, and verification primitives, but no database-specific behavior
 - **Targets** implement dialect or engine specifics behind well-defined adapter interfaces
-- **Capabilities** are declared by adapters and drive conditional behavior rather than hardcoded branches in core
+- **Capabilities** are declared by the component that knows the fact (the target for the database, by version; the driver for the connection), a contract lists those it requires, and query code reads that list instead of branching on the target
 - **Extensions** are namespaced to the target to avoid polluting the core schema
 
 ## Details
@@ -33,7 +33,7 @@ Adopt a thin core, fat targets architecture:
 
 - Scalar codecs and type mappings (e.g., int4 → number, jsonb → unknown)
 - Storage constructs and constraints (tables, indexes, FK for SQL; collections, indexes for Mongo)
-- Capability flags and feature gates (e.g., lateral, jsonAgg, concurrentIndex, vector)
+- Capability flags (e.g., `db.lateral`, `db.jsonAgg`, `conn.interactiveTransactions`)
 - Lowerers from lane ASTs to executable statements or opsets
 - Migration operation executors and phased strategies per engine
 - Preflight analyzers and advisors tailored to the target
@@ -53,9 +53,9 @@ Adopt a thin core, fat targets architecture:
 ### Contract extension shape
 
 - Core contract defines models, mappings, and a neutral storage description
-- Targets extend under a namespaced `capabilities` and `storage.extensions.<target>` section
+- A contract lists the capabilities it requires in `requiredCapabilities`, keyed by provider (`db.`, `conn.`); targets extend storage under `storage.extensions.<target>`
 - Adapters register validators for their extension fields
-- coreHash excludes target extensions that do not change meaning, while profileHash includes them
+- The storage hash covers the `storage` section; the profile hash covers only `requiredCapabilities` ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md))
 
 ### Runtime integration
 
@@ -68,7 +68,7 @@ Adopt a thin core, fat targets architecture:
 - Contract conformance suite per target
 - Golden tests for AST → SQL lowering and plan hashing
 - Migration executor suite for transactional, phased, and failure scenarios
-- Capability matrix published and versioned per adapter
+- Capability lists published per database version (PostgreSQL) or per adapter (MySQL, MariaDB, SQLite), unchanged within a major version
 
 ## Alternatives considered
 
@@ -113,7 +113,7 @@ Adopt a thin core, fat targets architecture:
 ## Open questions
 
 - Error code namespace split between core and adapters
-- Versioning policy for capability flags and extension fields
+- Versioning policy for extension fields
 - Ordering of plugin execution relative to adapter analyzers
 - How to expose adapter-specific diagnostics in a consistent developer experience
 

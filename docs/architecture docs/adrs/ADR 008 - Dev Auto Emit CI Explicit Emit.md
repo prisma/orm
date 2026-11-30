@@ -49,7 +49,7 @@
 - Re-emit triggers when any of the following change:
   - PSL file or TS builder entry
   - `prisma.config.ts` fields that affect naming, target, or capabilities
-  - Adapter version that changes capability flags
+  - The contract's `requiredCapabilities`, in its source or the config's contract entry
 - Derived artifacts are replaced atomically to avoid partial reads
 
 ### Provenance and guardrails

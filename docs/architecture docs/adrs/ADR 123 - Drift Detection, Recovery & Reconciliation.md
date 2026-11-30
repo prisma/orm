@@ -126,31 +126,25 @@ These affect the migration graph and reachability.
 
 ### Capability Drifts
 
-These affect feature availability.
+These affect whether the database provides what the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
-**capability/missing**
-- **Description:** Required capability unavailable (extension not installed)
-- **Detection:** At startup or on query execution
-- **Cause:** Extension not installed; database doesn't support capability
-- **Recoverability:** Requires admin action
-- **Implications:** Queries using capability will fail; application may not function
-- **Recovery:** Install extension or upgrade database version
-
-**capability/downgrade**
-- **Description:** Adapter no longer supports required capability
-- **Detection:** At startup during adapter negotiation
-- **Cause:** Adapter downgrade; old Prisma code against new database
-- **Recoverability:** Requires upgrade
-- **Implications:** Cannot execute queries; application fails
-- **Recovery:** Upgrade adapter or downgrade database
+**Database version lacks a required capability**
+- **Description:** The database's version does not provide a `db.` capability the contract requires
+- **Detection:** `prisma db verify`, `db sign`, `db update`, `db init` and `db migrate`, which refuse with `CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED` or `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`
+- **Cause:** The database runs an older version than the contract requires, or the contract requires a capability no known version provides
+- **Recoverability:** Requires admin action or a contract change
+- **Implications:** The database cannot be signed or migrated for this contract
+- **Recovery:** Upgrade the database, or remove the capability from the contract's required capabilities
 
 **profile/mismatch**
-- **Description:** Database profileHash differs from expected (capabilities mismatch)
-- **Detection:** At startup; compare marker profileHash to contract profileHash
-- **Cause:** Database extensions differ; adapter capabilities changed
-- **Recoverability:** Depends on differences
-- **Implications:** Queries might fail if relying on unavailable capabilities
-- **Recovery:** Align extensions or contract capabilities
+- **Description:** The marker's `profile_hash` differs from the contract's `profileHash`: the database was signed for another list of required capabilities
+- **Detection:** At startup the runtime compares the marker's profile hash with the contract's and warns (`CONTRACT.MARKER_MISMATCH`); `prisma db verify` reports it
+- **Cause:** The contract's required capabilities changed since the database was signed
+- **Recoverability:** Recoverable
+- **Implications:** The database has not been checked against the contract's current list
+- **Recovery:** `prisma db sign`, which checks the database's version and writes the new profile hash
+
+A connection that lacks a `conn.` capability the contract requires is not database drift. It is a type error when the client is created, and a `CONTRACT.CAPABILITIES_NOT_PROVIDED` warning when its runtime is created. A missing PostgreSQL extension is a storage difference that schema verification reports, not a capability drift.
 
 ### Transactional Drifts
 
@@ -400,28 +394,21 @@ Developers can manually run introspection:
    - Apply via runner
    - Marker updated to target
 
-### capability/missing Recovery
+### Database version lacks a required capability: Recovery
 
-**Status:** Requires admin action
+**Status:** Requires admin action or a contract change
 
 **Workflow:**
 
-1. **Identify Missing Capability**
-   - Error message specifies missing extension/feature
-   - Check adapter documentation
+1. **Read the refusal**
+   - It names each capability the database lacks and the first version that provides it, or says that no known version provides it
 
-2. **Install Extension** (Postgres example)
-   ```sql
-   CREATE EXTENSION IF NOT EXISTS pg_trgm;
-   ```
+2. **Upgrade the database, or change the contract**
+   - Upgrade the database to a version that provides the capabilities, or
+   - Remove them from the contract's required capabilities and emit the contract again
 
-3. **Update Contract** (optional)
-   - If contract already specifies capability: no change needed
-   - If capability newly available: can update contract to use it
-
-4. **Verify**
-   - Re-run startup verification
-   - Capability detected and available
+3. **Sign**
+   - Run `prisma db sign`, which checks the database's version and writes the marker
 
 ## Idempotency and Drift Recovery
 

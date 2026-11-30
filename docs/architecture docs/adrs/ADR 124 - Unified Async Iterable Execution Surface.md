@@ -23,7 +23,7 @@ Provide a single execution API that always returns `AsyncIterable<Row>`:
 - **Transparent to users**: No API bifurcation, no `stream()` vs `execute()` choice. Developers never pick between features and execution modes
 - **Safe defaults**: Configuration lets operators tune thresholds; guardrails protect resource usage
 
-**See ADR 125 for execution mode selection algorithm, config, adapter capabilities, and budgets.**
+**See ADR 125 for execution mode selection algorithm, config, adapter support, and budgets.**
 
 ## Result Types
 
@@ -191,4 +191,4 @@ On budget violation during streaming, the stream is terminated and the consumer 
 
 ## Decision Record
 
-Adopt a unified `AsyncIterable<Row>` execution surface with intelligent runtime-managed buffering. The runtime decides whether to buffer (for small queries) or stream (for large queries) based on EXPLAIN estimates or a probe fetch, before the first row is emitted. This preserves API simplicity and composability while maintaining resource efficiency and safety. See ADR 125 for implementation details on mode selection, adapter capabilities, budgets, and observability.
+Adopt a unified `AsyncIterable<Row>` execution surface with intelligent runtime-managed buffering. The runtime decides whether to buffer (for small queries) or stream (for large queries) based on EXPLAIN estimates or a probe fetch, before the first row is emitted. This preserves API simplicity and composability while maintaining resource efficiency and safety. See ADR 125 for implementation details on mode selection, adapter support, budgets, and observability.

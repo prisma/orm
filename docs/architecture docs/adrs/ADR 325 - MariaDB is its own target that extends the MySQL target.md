@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-11-18
 **Domain:** Adapters / Targets
-**Related:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [ADR 242 — Public npm surface: single @prisma scope with consolidated publish packages](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md), [ADR 065 — Adapter capability schema & negotiation v1](ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+**Related:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [ADR 242 — Public npm surface: single @prisma scope with consolidated publish packages](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md), [ADR 335 — A contract lists the capabilities it requires](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 
 ---
 

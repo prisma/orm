@@ -107,12 +107,12 @@ FETCH 256 FROM cursor_xyz;  -- get first 256 rows, estimate total
 -- If streaming: START YIELDING FROM cursor_xyz
 ```
 
-## Adapter Capabilities
+## Adapter streaming support
 
-Adapters declare what they support via capability flags:
+Adapters declare what they support for streaming. These are properties of the adapter, not capabilities a contract requires:
 
 ```typescript
-interface AdapterCapabilities {
+interface AdapterStreamingSupport {
   canExplain: boolean              // EXPLAIN with cost estimates available
   canServerCursor: boolean         // Server-side cursor support
   cursorHoldable?: boolean         // Cursors survive transaction boundaries
@@ -120,7 +120,7 @@ interface AdapterCapabilities {
 }
 ```
 
-At runtime creation, the runtime negotiates:
+At runtime creation, the runtime reads the adapter's streaming support:
 - If `canExplain: false`, use probe fetch
 - If `canServerCursor: false`, always buffer (cursors not available)
 - If `cursorHoldable: true`, prefer holdable cursors to avoid pinning transactions
@@ -165,7 +165,7 @@ Before streaming or buffering begins:
 - EXPLAIN row estimate vs. `maxRows` → fail if exceeded
 - EXPLAIN byte estimate vs. `maxBytes` → fail if exceeded
 - SQL length check → fail if query is suspiciously long
-- Policy checks (capability validation, PII sensitivity) → fail if violated
+- Policy checks (policy validation, PII sensitivity) → fail if violated
 
 On pre-execution violation: `RuntimeError(BUDGET_EXCEEDED, phase: 'beforeExecute')`
 
@@ -348,7 +348,7 @@ try {
 - Probe fetch tests (partial rows → decision logic)
 - Budget enforcement (pre-execution and in-stream, both modes)
 - Resource tests (connections returned, cursors closed, timeouts enforced)
-- Adapter conformance tests (cursor semantics, capabilities declared correctly)
+- Adapter conformance tests (cursor semantics, streaming support declared correctly)
 - Integration tests with various result sizes and framework patterns
 - Chaos tests (stream abort, timeout, network failures)
 
@@ -360,4 +360,4 @@ try {
 
 ## Decision Record
 
-The runtime selects buffer vs. stream mode before the first row is emitted, based on EXPLAIN estimates or a small probe fetch. This decision is locked for the lifetime of the iterator, ensuring predictable semantics. Adapters declare capabilities (EXPLAIN, cursors, holdable) and implement cursor semantics for streaming. Budgets apply in both modes: pre-execution (fail-fast) and in-stream (terminate-early). Observability via iterator `.info`, `.summary`, hooks, and telemetry gives frameworks full visibility into the selection and execution.
+The runtime selects buffer vs. stream mode before the first row is emitted, based on EXPLAIN estimates or a small probe fetch. This decision is locked for the lifetime of the iterator, ensuring predictable semantics. Adapters declare their streaming support (EXPLAIN, cursors, holdable) and implement cursor semantics for streaming. Budgets apply in both modes: pre-execution (fail-fast) and in-stream (terminate-early). Observability via iterator `.info`, `.summary`, hooks, and telemetry gives frameworks full visibility into the selection and execution.

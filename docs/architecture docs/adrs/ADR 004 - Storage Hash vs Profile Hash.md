@@ -14,7 +14,7 @@
 - **profileHash (pinned)**: a deterministic hash of the capabilities the contract requires (`requiredCapabilities`), counting only the flags that are on
 - Store both in artifacts and in the database marker
 - Use storageHash for applicability of migrations and plan verification
-- Use profileHash to enforce capability parity with the database marker; runtime compares equality to the marker, not a freshly computed runtime profile
+- The runtime compares the marker's `profile_hash` with the contract's `profileHash` and warns when they differ; `prisma db verify` reports the difference. The runtime never computes a profile of its own
 
 ## Details
 
@@ -30,7 +30,7 @@
 - Database marker stores both hashes (plus optional diagnostic JSON and metadata)
   - Note: the Postgres marker table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
-- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads marker `profile_hash` and enforces equality with the contract's `profileHash`
+- Runtime embeds `storageHash` into each Plan's meta and verifies on execute; it reads marker `profile_hash`, compares it with the contract's `profileHash` and warns when they differ
 - Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
@@ -40,8 +40,8 @@
 - **Runtime**: block or warn per environment policy
 
 #### profileHash mismatch
-- **Runtime**: blocking error by default (contract/target-mismatch). The app must re-verify against the database (or update the contract) so the marker reflects the pinned profile.
-- **Advisors**: suggest reconciliation steps (enable required capabilities, install extensions, or update contract/pins)
+- **Runtime**: a warning, `CONTRACT.MARKER_MISMATCH`. Run `prisma db sign`, which checks that the database provides the contract's `db.` capabilities and writes the new profile hash.
+- **Advisors**: suggest upgrading the database, or removing the capability from the contract's required capabilities
 - **PPg**: can surface remediation instructions
 
 ### Example changes and their effects
@@ -93,7 +93,6 @@
 ## Open questions
 
 - Exact boundary for collations and encodings between core and profile
-- Future: a "floating mode" could compute a runtime profile from discovered capabilities and check only that it satisfies contract requirements rather than equality. This would be an additive mode; the default remains pinned and contract-derived.
 - How to report combined core/profile diffs in a single, readable diagnostic for CI and PPg
 
 ## Decision record

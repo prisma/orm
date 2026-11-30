@@ -9,7 +9,7 @@ The runtime and the migration runner must know which data contract a database cu
 ## Decision
 
 Store the current contract identity in a small, reserved table called prisma_contract.marker in each target schema or database:
-- The marker records the core hash of the data contract and the profile hash pinned by the contract (declared capability profile)
+- The marker records the core hash of the data contract and the profile hash of the capabilities the contract requires
 - The runtime implements three verification modes: startup, onFirstUse, and always
 - Cross-environment drift is reported with structured errors and remediation guidance, never auto-patched
 
@@ -47,7 +47,7 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 ### Notes
 - One row per loaded contract space, primary-keyed by `space`. The application has one row (`space = 'app'`); each loaded extension has one row.
 - core_hash is the canonical hash of contract.json after canonicalization
-- profile_hash mirrors the contract-pinned capability profile and is used to enforce equality at verification time
+- profile_hash records the contract's required capabilities the database was signed for; `prisma db verify` reports a mismatch and the runtime warns
 - contract_json is optional complete contract JSON for drift analysis and PPg features
 - canonical_version tracks the canonicalization version used for the contract_json
 - invariants is the set-semantic, monotonic record of `invariantId`s that have been applied to this database at least once in its history. Populated by server-side union on every successful `migrate`; never shrinks. The reading is "applied-at-least-once," not "currently true of the data" — the data transform's `check` is the authority for the latter. See [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the full semantics.
@@ -61,10 +61,10 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 - Adapters must provide DDL for creating and reading the marker consistently
 
 ## Ownership and lifecycle
-- The migration runner is the only component that updates the marker
+- The migration runner and `prisma db sign` are the only components that update the marker
 - It writes `core_hash`, `profile_hash`, and the `invariants` union at the end of a successful edge apply, in the same transaction when transactional DDL is available
 - It also writes an entry to the migration ledger for audit
-- For profile-only updates (no DDL), the runner updates `profile_hash` after a successful verification that the database satisfies the contract-declared capabilities (core_hash remains unchanged)
+- For a change to the profile only, `prisma db sign` writes `profile_hash` after verification confirms the database provides the contract's `db.` capabilities (core_hash remains unchanged)
 - The `invariants` field is merged server-side, atomically. Postgres uses a self-referential expression `invariants = array(select distinct unnest(invariants || $N::text[]) order by 1)`; Mongo uses an aggregation pipeline (`$setUnion + $sortArray`); SQLite merges the set inside `BEGIN EXCLUSIVE` together with marker read/write paths. The server-side path means a single statement (or document operation, or exclusive transaction) reads the existing set, unions in the incoming ids, dedupes, and writes — eliminating the read-then-write race that two concurrent runners would otherwise expose if they each unioned client-side and wrote back. `invariants: []` is a no-op merge (preserves existing set), not a clobber. See [ADR 208 §"Server-side merge for invariants"](ADR%20208%20-%20Invariant-aware%20migration%20routing.md) for the rationale.
 - The runtime reads but never mutates the marker
 - Reads are cheap, cached per process, and invalidated by configurable TTLs or explicit cache busting
@@ -109,7 +109,7 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 ### Error taxonomy
 - contract/marker-missing when the marker table or row is absent
 - contract/hash-mismatch when DB core_hash and Plan coreHash differ
-- contract/target-mismatch when DB profile_hash and contract profileHash differ (run a profile-only verify if the contract intentionally changed capability profile)
+- contract/target-mismatch when DB profile_hash and contract profileHash differ (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
 - In strict mode these are blocking errors

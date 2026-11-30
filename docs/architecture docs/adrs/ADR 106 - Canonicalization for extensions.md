@@ -9,7 +9,7 @@ Extensions let targets and community packs attach structured metadata to the dat
 - JSON object key order is unstable across emitters
 - Decorations may reference the same core node in different orders
 - Some arrays are sets where order must not affect the hash, others are sequences where order is meaningful
-- Capability flags and construct lists can churn hash values if defaults or falsy entries are serialized inconsistently
+- Construct lists can churn hash values if defaults or falsy entries are serialized inconsistently
 - Unicode and numeric representations can differ between toolchains
 
 ## Decision
@@ -21,25 +21,17 @@ Adopt a strict canonicalization procedure for extensions that is applied by the 
 ### 1) Namespaces
 
 - Under `extensions`, namespace keys are sorted lexicographically
-- Each namespace object must appear with keys in this order: `version`, `capabilities`, `constructs`, `decorations`
+- Each namespace object must appear with keys in this order: `version`, `constructs`, `decorations`
 - Unknown keys under a namespace are rejected at emit time
 
-### 2) Capabilities
-
-- `capabilities` is a JSON object with lexicographically sorted keys
-- Only asserted or required features are serialized
-- Omit `false` feature toggles to avoid hash churn
-- Include parameterized capabilities as objects, with their own keys sorted
-- Empty capabilities objects are omitted
-
-### 3) Constructs
+### 2) Constructs
 
 - `constructs` contains one or more arrays owned by the namespace schema
 - Each construct kind array is sorted by name lexicographically unless the schema marks it as sequence
 - Each construct object's keys are sorted lexicographically
 - Duplicate name entries within the same construct kind are rejected
 
-### 4) Decorations
+### 3) Decorations
 
 - `decorations` groups arrays by target core node kind, e.g. `columns`, `indexes`, `unique`, `fk`, `tables`
 - Entries are sorted by a stable reference comparator defined below
@@ -78,26 +70,26 @@ Decorations are sorted by the following comparator:
    - `fk` by fk
    - `unique` by joined columns with `,` as separator
 
-### 5) Numbers, strings, booleans
+### 4) Numbers, strings, booleans
 
 - Numbers must be finite JSON numbers in canonical form without leading `+`, no trailing zeros after decimal unless necessary, no scientific notation unless required
 - Strings are normalized to Unicode NFC. No control characters other than standard JSON escapes
 - Booleans are serialized as `true` or `false`
 - `null` is allowed only where the extension schema explicitly permits it
 
-### 6) Arrays
+### 5) Arrays
 
 - Arrays marked by the extension schema as `set` are sorted lexicographically by their canonical JSON string representation
 - Arrays marked as `sequence` preserve author order and participate in the hash in that order
 - The default for arrays without an explicit schema annotation is `set`
 
-### 7) Omission of defaults
+### 6) Omission of defaults
 
 - Omit fields equal to schema defaults to reduce churn
 - Omit empty objects and empty arrays unless their presence changes semantics per schema
 - Do not serialize derived or redundant values
 
-### 8) Whitespace and formatting
+### 7) Whitespace and formatting
 
 - Canonicalization produces a stable byte representation for hashing using the ADR 010 serializer
 - Pretty printing is for humans only and must not be used to compute `coreHash`
@@ -117,8 +109,7 @@ Decorations are sorted by the following comparator:
           { "payload": { "distance": "cosine", "length": 1536 }, "ref": { "table": "document", "kind": "column", "column": "embedding" } }
         ]
       },
-      "version": "1.2.0",
-      "capabilities": { "ivfflat": true, "hnsw": false }
+      "version": "1.2.0"
     }
   }
 }
@@ -131,7 +122,6 @@ Decorations are sorted by the following comparator:
   "extensions": {
     "pgvector": {
       "version": "1.2.0",
-      "capabilities": { "ivfflat": true },
       "constructs": {},
       "decorations": {
         "columns": [
@@ -215,11 +205,9 @@ Errors map to the common envelope per ADR 027 and to adapter-specific contexts p
 ## Open questions
 
 - Do we need a shared library for canonical serialization across tooling and runtimes to avoid subtle drift?
-- Should we allow opt-in preservation of false capability flags for auditability, guarded by an emitter option that does not affect hashing?
 
 ## References
 
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 104 — PSL extension namespacing & syntax
 - ADR 105 — Contract extension encoding
-- ADR 065 — Adapter capability schema & negotiation v1

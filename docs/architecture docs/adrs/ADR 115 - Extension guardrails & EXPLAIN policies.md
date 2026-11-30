@@ -4,7 +4,7 @@
 
 Target extensions like pgvector and PostGIS unlock powerful queries but can be easy to misuse, leading to slow sequential scans, incorrect distance computations, or unstable plans. Because agents and humans will both author queries, we need guardrails that are:
 
-- Extension-aware and capability-gated
+- Extension-aware
 - Deterministic and lane-agnostic across the query builder, raw SQL lane, and TypedSQL
 - Enforceable in development and CI preflight, with safe fallbacks in production
 
@@ -21,7 +21,7 @@ ADR 022 and ADR 023 defined generic lint and EXPLAIN budgeting. This ADR special
 
 Introduce an extension-aware guardrail layer and EXPLAIN policy that is driven by:
 
-1. **Contract + capabilities**: extensions declared in the contract and negotiated via adapter capabilities
+1. **Contract**: extensions declared in the contract
 2. **Plan annotations**: operators/functions referenced, referenced columns, and extension metadata contributed by packs per ADR 113
 3. **Target Extension Packs**: each pack ships a small ruleset and EXPLAIN policy hints for its types and operators
 4. **Mode-aware enforcement**: stricter in preflight, non-intrusive in production
@@ -46,13 +46,9 @@ Introduce an extension-aware guardrail layer and EXPLAIN policy that is driven b
 
 ## Model
 
-### Capability and contract gating
+### Contract gating
 
-- At connect time, the adapter and packs negotiate a capability profile per ADR 065
-- A Plan that references an extension operator or type must pass both gates:
-  - Extension declared in contract
-  - Adapter advertises the capability, optionally version-pinned
-- Violations yield `E_EXT_CAPABILITY_MISSING` with actionable remediation
+- A Plan that references an extension operator or type requires that extension in the contract
 
 ### Plan annotations
 
@@ -148,7 +144,6 @@ createRuntime({
 
 New stable codes extend ADR 027 and ADR 068:
 
-- **E_EXT_CAPABILITY_MISSING**: extension type/operator requires capability not present
 - **E_EXT_INDEX_REQUIRED**: operator used without a usable supporting index
 - **E_EXT_PARAM_MISMATCH**: parameter does not satisfy extension constraints
 - **E_EXT_EXPLAIN_REQUIRED**: policy requires EXPLAIN but environment disallows
@@ -167,7 +162,7 @@ Violations include `ruleId`, severity, advice, and refs to tables/columns and op
 
 - Conformance suite includes fixtures for each rule with positive and negative cases
 - Golden EXPLAIN snapshots for representative queries in shadow mode
-- Adapter-profile matrix runs to validate capability gating and error mapping
+- Adapter-profile matrix runs to validate error mapping
 
 ## Alternatives considered
 

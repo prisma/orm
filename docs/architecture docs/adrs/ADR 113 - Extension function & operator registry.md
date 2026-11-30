@@ -6,7 +6,7 @@ Target extensions like PostGIS and pgvector introduce functions (e.g., `ST_DWith
 
 - Type-check these calls and infer result types
 - Render them deterministically for the active adapter profile
-- Gate them on adapter capabilities and extension presence
+- Gate them on extension presence
 - Keep core lane DSLs and adapters free of hardcoded feature knowledge
 
 ## Problem
@@ -23,7 +23,6 @@ Introduce an Extension Function & Operator Registry that packs can populate. The
 - Static signatures for functions and operators under a namespaced identity
 - Type inference and nullability rules reusable by lane DSLs
 - Deterministic rendering hooks scoped to adapter profiles
-- Capability gating so invalid usage fails early with stable errors
 - Plan references so policies and adapters can reason about usage without parsing SQL
 
 ### Goals
@@ -44,7 +43,6 @@ Introduce an Extension Function & Operator Registry that packs can populate. The
 - Functions and infix/prefix/postfix operators
 - Type inference, nullability, volatility metadata
 - Rendering to SQL for supported adapter profiles
-- Capability negotiation and early failure
 - Raw SQL lane remains an escape hatch without registry enforcement
 
 ## Model
@@ -93,7 +91,6 @@ interface FnSignature {
   volatility: Volatility
   deterministic: boolean
   costHint?: 'cheap' | 'normal' | 'expensive'
-  requiresCaps?: string[]
 }
 ```
 
@@ -127,9 +124,7 @@ interface Renderer {
 
 ### Runtime
 
-- On connect, adapter advertises capabilities per ADR 065
-- Runtime loads installed packs and filters signatures and renderers to those supported by the active profile
-- If a Plan references a symbol requiring unsupported capabilities, execution fails with a stable error
+- If a Plan references a symbol no loaded pack provides, building it fails
 
 ## Lane DSL integration
 
@@ -151,17 +146,15 @@ db.item
   registry — see ADR 210 for the `runtime.prepare(declaration, callback)`
   form that replaces the older `param.vector('v')` helper.
 
-## Verification and capabilities
+## Verification
 
 - During build, the DSL validates that the requested symbol exists and arguments type-check
-- During connect, runtime verifies adapter capabilities and pack presence
 - On execute, the adapter uses the renderer to produce SQL or raises `E_FN_RENDER_UNSUPPORTED`
 
 ## Stable error codes extend ADR 027
 
 - **E_FN_UNKNOWN_SYMBOL**: no such symbol in loaded packs
 - **E_FN_NO_MATCHING_OVERLOAD**: arguments do not match any signature
-- **E_FN_CAPABILITY_MISSING**: adapter lacks required capability
 - **E_FN_RENDER_UNSUPPORTED**: renderer not provided for current profile
 
 ## Plan hashing and refs
@@ -196,7 +189,6 @@ Conformance Kit additions:
 - Signature schemas validate and canonicalize deterministically
 - Golden SQL cases per profile
 - Type inference fixtures per overload and coercion path
-- Capability gating fixtures that must fail early with stable codes
 
 ## Versioning
 
@@ -237,7 +229,6 @@ Conformance Kit additions:
 ## References
 
 - ADR 112 Target Extension Packs
-- ADR 065 Adapter capability schema & negotiation v1
 - ADR 016 Adapter SPI for lowering relational AST
 - ADR 020 Result typing and projection inference rules
 - ADR 010 Canonicalization rules for contract.json

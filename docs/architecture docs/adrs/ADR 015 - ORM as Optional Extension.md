@@ -36,14 +36,14 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 - Caching, identity map, or change tracking
 
 ## Adapter responsibilities
-- Declare capabilities needed to lower relationship traversal nodes such as `lateral`, `jsonAgg`, `arrayAgg`, `jsonBuildObject`, and optional `jsonAggCoalescesEmpty`
+- Lower relationship traversal by the capabilities the contract requires, such as `db.lateral` and `db.jsonAgg`
 - Provide lowering routines for the core `QueryAST` nodes (`nestArray`, `joinFlat`, including M:N via junction)
 - Guarantee deterministic SQL emission from the same inputs and capabilities
 - Emit helpful diagnostics if a requested traversal is unsupported or lacks required capabilities
 
 ## Behavior when capabilities are missing
-- If the adapter cannot lower a traversal node while preserving one call → one statement, compilation fails with a clear, structured error and remediation guidance
-- Where safe and unambiguous, adapters may fall back to alternative single-statement strategies (e.g., `array_agg(row_to_json(...))`) when equivalent semantics are preserved and covered by golden tests
+- When the contract does not require the capabilities the one-query include needs (`db.jsonAgg`, `db.outerReferencesInDerivedTables`, `db.jsonAggWithoutTruncation`), includes load with one query per relation ([ADR 164](ADR%20164%20-%20Repository%20Layer.md))
+- A feature with no other way to run, such as a prepared read with includes that would load per relation, is refused with `ORM.CAPABILITY_MISSING`
 
 ## Error semantics and safety
 - ORM-generated Plans participate in the same verification pipeline as DSL and raw Plans
@@ -80,7 +80,7 @@ Ship the ORM as an optional package layered on top of the SQL DSL and the data c
 ## Testing
 - Golden SQL snapshots for representative ORM patterns per adapter profile
 - Equivalence tests showing ORM-produced Plans match hand-written DSL Plans for the same shape
-- Capability matrix tests that assert proper errors when required features are unavailable
+- Tests that each include strategy is chosen from the contract's required capabilities
 - Performance smoke tests to confirm one statement per call and budget adherence
 
 ## Migration and compatibility
