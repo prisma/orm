@@ -260,7 +260,7 @@ describe('the MySQL migration runner, applying', () => {
     const applied = run({ marker: {} }, { origin: { storageHash: ORIGIN } });
     expect((await applied.execute()).ok).toBe(true);
     expect(
-      applied.events.filter((event) => /Marker|Ledger|TRANSACTION|COMMIT/.test(event)),
+      applied.events.filter((event) => /Signature|Ledger|TRANSACTION|COMMIT/.test(event)),
     ).toEqual(['START TRANSACTION', 'updateSignature', 'writeLedgerEntry', 'COMMIT']);
   });
 
