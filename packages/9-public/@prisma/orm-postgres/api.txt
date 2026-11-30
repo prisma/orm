@@ -224,10 +224,10 @@
 ./contract-builder: type RequiredCapabilities = readonly CapabilityKey[]
 ./contract-builder: type RlsEntityHandle = RlsEnablementHandle | RlsPolicyHandle | RlsRoleHandle
 ./contract-builder: type RlsUsingWithCheckPolicyDescriptor = (RlsPolicyDescriptorBase & { readonly using: SqlExpression; readonly withCheck?: SqlExpression; }) | (RlsPolicyDescriptorBase & { readonly using?: SqlExpression; readonly withCheck: SqlExpression; })
-./contract-types: everything from @prisma/orm-family-sql/contract/types
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-postgres/target/codec-types
-./contract-types: everything from @prisma/orm-target-postgres/target/operation-types
+./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-postgres/target/codec-types, as types
+./contract-types: everything from @prisma/orm-target-postgres/target/operation-types, as types
 ./contract/apply-specifier-default-control-policy: everything from @prisma/orm-framework/contract/apply-specifier-default-control-policy
 ./contract/contract-validation-error: everything from @prisma/orm-framework/contract/contract-validation-error
 ./contract/default-namespace: everything from @prisma/orm-framework/contract/default-namespace

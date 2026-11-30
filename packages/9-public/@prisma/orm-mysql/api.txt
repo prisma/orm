@@ -98,9 +98,9 @@
 ./contract-builder: export type ScalarFieldBuilder from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type SqlExpression from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type UniqueConstraintNode from @prisma/orm-family-sql/contract-ts/contract-builder
-./contract-types: everything from @prisma/orm-family-sql/contract/types
-./contract-types: everything from @prisma/orm-framework/contract/types
-./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types
+./contract-types: everything from @prisma/orm-family-sql/contract/types, as types
+./contract-types: everything from @prisma/orm-framework/contract/types, as types
+./contract-types: everything from @prisma/orm-target-mysql/adapter/codec-types, as types
 ./contract/apply-specifier-default-control-policy: everything from @prisma/orm-framework/contract/apply-specifier-default-control-policy
 ./contract/contract-validation-error: everything from @prisma/orm-framework/contract/contract-validation-error
 ./contract/default-namespace: everything from @prisma/orm-framework/contract/default-namespace
