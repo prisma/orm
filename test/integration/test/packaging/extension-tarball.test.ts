@@ -116,9 +116,9 @@ describe('an extension pack installed next to the facade it extends', () => {
       const fromFacade = createRequire(import.meta.resolve('${facade}/package.json'));
       const target = '${targetShell}/package.json';
       assert.equal(fromExtension.resolve(target), fromFacade.resolve(target));
-      const viaExtension = await import(fromExtension.resolve('${targetShell}/adapter/runtime'));
-      const viaFacade = await import('${facade}/adapter/runtime');
-      assert.equal(viaExtension.default, viaFacade.default);
+      const viaExtension = await import(fromExtension.resolve('${targetShell}/adapter/column-types'));
+      const viaFacade = await import('${facade}/adapter/column-types');
+      assert.equal(viaExtension.textColumn, viaFacade.textColumn);
       console.log('peer ok');
     `;
     expect(runInScratch(scratch, script)).toContain('peer ok');
