@@ -699,3 +699,306 @@ Sentences that are wrong, clumsy, or may mislead:
 - `db migrate` as the role with no privilege on `prisma.signatures`, to see whether it would try to replay the migrations. I stopped at the misleading `db verify` and `migration status`.
 - The example application itself; I used a ten-line script with the build's `postgres()` client.
 - The extension-author upgrade fragment (`upgrade-instructions/pending/contract-signature-names/extension/`), which the script does not ask for.
+
+# Re-run after 72f38e4720
+
+Scenarios 1, 3, 4, 6 and 7 (the changed pages). No build was run; the coordinator said the worktree's build is current for this commit, and every changed message below appears in the output. Same cluster, started again with `pg_ctl -D wip/qa/pgdata -l wip/qa/s4/pg.log -o "-p 55433 -c unix_socket_directories=''" start`, and stopped at the end (`pg_ctl … stop` → "server stopped"; `status` → "no server running"). Fresh databases `qa7_*`; fresh project copies under `wip/qa/s4/r/`, with `node_modules` linked by absolute path. Transcripts: `wip/qa/s4/r/s1.log`, `s3.log`, `s4.log`, `s6.log`.
+
+Result: scenarios 1, 4 and 7 pass; 3 passes for what was changed, but a role with no privilege at all on `prisma.signatures` is still told the database is not signed (now documented); 6 passes, with one type error the guide's search finds.
+
+| Scenario | Result |
+| --- | --- |
+| 1 | Pass. Trees say "signed with contract <hash>"; help texts read cleanly; `hints` say `prisma` |
+| 3 | Pass for the changed messages. Following the read-failure advice works. Remaining: no privilege at all still gives `CONTRACT.SIGNATURE_MISSING` |
+| 4 | Pass. Scope is `contract-signature-verification`; the mismatch message is clearer |
+| 6 | Pass. Own names untouched; every listed shape handled except a `Pick<…, 'readMarker'>` key, which the guide's second search lists |
+| 7 | Pass. Earlier findings fixed; one clumsy sentence |
+
+## Scenario 1 again — Pass
+
+Project `r/s1` (v2), database `qa7_s1`.
+
+```
+$ prisma db init
+…
+App space
+├─ Create table "User"
+├─ Add unique constraint on "User" (email)
+└─ signed with contract 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509
+…
+exit 0
+
+$ prisma db migrate
+…
+App space
+├─ (no operations)
+└─ signed with contract 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509
+…
+exit 0
+
+$ prisma db verify
+…
+✔ The database's contract signature and schema match the contract
+…
+exit 0
+
+$ prisma db verify --signature-only
+…
+│  mode:      signature only
+✔ The database's contract signature matches the contract
+…
+⚠ Schema verification skipped because --signature-only was provided
+exit 0
+
+$ prisma db sign
+…
+✔ app: unchanged, already signed with 20f81b5c…
+✔ Database signed
+…
+exit 0
+
+$ prisma db verify --help
+…
+│  Verifies the database's contract signature first, then checks that the
+│  database schema matches your contract. Use `--signature-only` to check
+│  only the contract signature, `--schema-only` to skip it and inspect only
+│  the live schema, and `--strict` to fail if the database includes elements
+│  not present in the contract.
+…
+│      --signature-only  Skip schema verification and only check the database's contract signature
+…
+
+$ prisma db sign --help
+…
+│  Verifies that your database schema satisfies the emitted contract and the
+│  contract of every extension that ships one, and writes or updates the
+│  contract signature of each that does. A contract signature records that
+│  this database instance is aligned with a specific contract version.
+…
+│  signed the database but could not write every ref,
+│  4 = schema verification failed for a space,
+│  or its signature changed while db sign ran; its signature was not written.
+│  Also 4 when a space requires invariants its contract signature does not
+│  record; its signature is not written, and db migrate provides them.
+…
+```
+
+`--json` of `db init`, `db migrate`, `db verify`, `db verify --signature-only`, `db sign`, `migration status`, `migration log`: same field names as the first run (`signature`, `signatureHash`, `perSpace[].signature`, mode `signature-only`), with the new summaries ("The database's contract signature and schema match the contract"). After `db update` to v4 (tree ends `└─ signed with contract 9c54bcdd…`), `migration status --json` has:
+
+```
+"hints":["Run 'prisma db sign' to overwrite the contract signature if the database already matches the contract","Run 'prisma db update' to push the current contract to the database"]
+```
+
+No `{bin}`. `grep -ci marker` over `r/s1.log`: 0.
+
+Wording left: the `db sign --help` exit-code paragraph still breaks oddly ("…could not write every ref, / 4 = schema verification failed for a space, / or its signature changed…"). Not from this slice: the `control policy suppressed … 'external' but declared 'external'` warning.
+
+## Scenario 3 again — Pass for the changed messages
+
+`qa7_s3` brought up with `db migrate`, copied to `qa7_s3b` and `qa7_s3d`.
+
+### `CONTRACT.SIGNATURE_MISMATCH`
+
+Project `r/s3b` with v4 emitted, against `qa7_s3b` (signed at v2):
+
+```
+$ prisma db verify
+…
+✘ The database is signed with a different contract
+
+✘ [CONTRACT.SIGNATURE_MISMATCH] The database is signed with a different contract
+  why: The database's contract signature records contract 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509, and this contract is 9c54bcdd14515294b73fbc91410f7582d2ca49a0e0b0cbc00218b6af0897e999: the database has not been migrated to this contract, or this contract is older than the database.
+→ Apply the migrations that lead to this contract: prisma db migrate
+→ Or, where the database's change policy permits reconcile, update it to this contract: prisma db update
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SIGNATURE_MISMATCH
+exit 4
+```
+
+`--json` has two `run-command` next actions and `meta.expected`/`meta.actual`. Much clearer than "Hash mismatch". Following the first advice literally, where no migration leads to the contract:
+
+```
+$ prisma db migrate
+✘ [MIGRATION.PATH_UNREACHABLE] Current contract has no planned migration path
+  why: No migration edge connects "20f81b5c…" to the target "9c54bcdd…" in contract space "app". The on-disk migration graph does not join the two, and migrate replays existing edges — it never invents one.
+→ Plan the missing edge: prisma migration plan --from 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509
+→ Apply it: prisma db migrate
+…
+exit 2
+```
+
+So the chain leads somewhere true. Wording: "Apply the migrations that lead to this contract" assumes they exist; the next error then says to plan one. "or this contract is older than the database" is a case where neither `db migrate` nor `db update` is obviously the right step.
+
+### `CONTRACT.SIGNATURE_READ_FAILED`
+
+Role `qa7_ro` on `qa7_s3d`: `USAGE` on `prisma` and `public`, `SELECT` on `public."User"` and `prisma.config`, `INSERT` (not `SELECT`) on `prisma.signatures`.
+
+```
+$ prisma db verify
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Verifying contract signature...
+✘ Verifying contract signature...
+✘ [CONTRACT.SIGNATURE_READ_FAILED] Could not read the contract signature
+  why: The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for table signatures
+→ Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SIGNATURE_READ_FAILED
+exit 2
+```
+
+`migration status` and `db sign` print the same (`db sign` no longer names `"_prisma"`). Following it literally: `grant select on prisma.signatures to qa7_ro` → `GRANT`; then `db verify` exit 0 and `migration status` exit 0.
+
+**Still wrong for a role with no privilege at all** (`revoke all on prisma.signatures from qa7_ro`):
+
+```
+$ prisma db verify
+…
+✘ [CONTRACT.SIGNATURE_MISSING] Database not signed
+  why: The database has no contract signature
+→ Sign the database: prisma db sign --db <url>
+exit 4
+
+$ prisma migration status
+…
+⚠ 2 pending — run `prisma db migrate --to 20f81b5c3244`
+ℹ [CONTRACT.SIGNATURE_MISSING] Database not signed
+…
+exit 0
+```
+
+The error reference now says so ("a role with no privilege at all on the table cannot see it, and reads as a database with no signature"), but the CLI message still says the database has no signature and advises signing and replaying migrations. A user reading the output, not the reference, is misled.
+
+## Scenario 4 again — Pass
+
+Same ten-line script, `r/s4`, databases `qa7_s4a` (signed), `qa7_s4b` (row deleted), `qa7_s4c` (moved to v4).
+
+```
+qa7_s4a: rows: []                         (no warning)
+
+qa7_s4b:
+{
+  code: 'CONTRACT.SIGNATURE_MISSING',
+  scope: 'contract-signature-verification',
+  expected: { storageHash: '20f81b5c…', profileHash: 'f4faf93e…' },
+  actual: null,
+  message: 'Contract signature not found in database'
+}
+rows: []
+
+qa7_s4c:
+{
+  code: 'CONTRACT.SIGNATURE_MISMATCH',
+  scope: 'contract-signature-verification',
+  expected: { storageHash: '20f81b5c…', … },
+  actual: { storageHash: '9c54bcdd…', … },
+  message: 'The database is signed with a different contract than the one this client was built with'
+}
+rows: []
+
+with verifyContractSignature: false, qa7_s4b and qa7_s4c: rows: [] (no warning)
+```
+
+Wording left: the warning is still a bare object with no next step or docs link.
+
+## Scenario 6 again — Pass, with one finding
+
+New project `r/s6/proj`, its own git repository, type-checked with `tsc -p .` (its own `tsconfig.json`, strict, `skipLibCheck`, only `src/` and `scripts/`) against the built packages through `examples/prisma-8-demo/node_modules`. Files:
+
+- `package.json` scripts and `.github/workflows/ci.yml` as before (`--marker-only`, `jq -r .marker.storageHash`, and `jq -r .markerHash migrate.json` on a line without `--json`);
+- `src/errors.ts`: `'CONTRACT.MARKER_MISSING'`, `'MIGRATION.MARKER_MISMATCH'`;
+- `src/db.ts`: `postgres({ …, verifyMarker: false })`;
+- `src/map.ts`: imports `db` from `./db.ts` (which imports `@prisma/orm-postgres`) and runs an ORM query; has its own `let currentMarker` local, `const marker: Pin`, and an exported `markerHash(pin)`;
+- `src/list.ts`: imports `markerHash` from `./map.ts` and calls it;
+- `scripts/deploy.ts`: runs `db migrate --json`; `const { marker, markerHash } = JSON.parse(stdout).envelope.result`; `const typed: PrismaSignature = result.perSpace[0].marker`; `const chosen = ok ? marker : other`; `execFileSync('prisma', [ 'db', 'verify', '--marker-only', '--json' ])` one element per line;
+- `src/logging.ts`: `entry.scope === 'marker-verification'`;
+- `src/adapter.ts`: imports `SqlControlAdapter` from `@prisma/orm-family-sql/family/control-adapter`; `type Readable = Pick<SqlControlAdapter<'postgres'>, 'readMarker'>`; `class LoggingAdapter implements Readable` with `async readMarker(driver, space)` calling `this.inner.readMarker(driver, space)`;
+- `README.md` with the flag and "shown on the map as a marker".
+
+Before the script, `tsc -p .`:
+
+```
+src/adapter.ts(4,53): error TS2344: Type '"readMarker"' does not satisfy the constraint 'keyof SqlControlAdapter<"postgres">'.
+src/adapter.ts(11,23): error TS2339: Property 'readMarker' does not exist on type 'SqlControlAdapter<"postgres">'.
+src/db.ts(9,3): error TS2353: Object literal may only specify known properties, and 'verifyMarker' does not exist in type …
+exit 2
+```
+
+The script (copied into `.agents/skills/prisma-8/upgrading/app/upgrades/contract-signature-names/`):
+
+```
+$ node .agents/skills/prisma-8/upgrading/app/upgrades/contract-signature-names/scripts/contract-signature-names/contract-signature-names.ts .
+.github/workflows/ci.yml
+README.md
+package.json
+scripts/deploy.ts
+src/adapter.ts
+src/db.ts
+src/errors.ts
+src/logging.ts
+exit 0
+```
+
+What it changed:
+
+```
+ci.yml:        verify --marker-only → --signature-only           (jq -r .markerHash on the next line unchanged)
+README.md:     --marker-only → --signature-only                  ("as a marker" unchanged)
+package.json:  --marker-only → --signature-only; jq .marker.storageHash → .signature.storageHash
+deploy.ts:     const { marker, markerHash } = … → const { signature: marker, signatureHash: markerHash } = …
+               result.perSpace[0].marker → result.perSpace[0].signature
+               '--marker-only', (multi-line array) → '--signature-only',
+               `ok ? marker : other` unchanged (correct: `marker` is now the local alias)
+adapter.ts:    async readMarker(…) → async readSignature(…); this.inner.readMarker → this.inner.readSignature
+               Pick<SqlControlAdapter<'postgres'>, 'readMarker'> unchanged
+db.ts:         verifyMarker: false → verifyContractSignature: false
+errors.ts:     both codes renamed
+logging.ts:    'marker-verification' → 'contract-signature-verification'
+map.ts, list.ts: unchanged (own currentMarker, marker, markerHash kept)
+```
+
+A second run printed nothing. After the script, `tsc -p .`:
+
+```
+src/adapter.ts(4,53): error TS2344: Type '"readMarker"' does not satisfy the constraint 'keyof SqlControlAdapter<"postgres">'.
+src/adapter.ts(6,14): error TS2420: Class 'LoggingAdapter' incorrectly implements interface 'Readable'.
+  Property 'readMarker' is missing in type 'LoggingAdapter' but required in type 'Readable'.
+exit 2
+```
+
+**Finding:** the script renames the method but not the same name written as a string key in `Pick<SqlControlAdapter<'postgres'>, 'readMarker'>`, so the class no longer satisfies the type. The guide's second search lists `src/adapter.ts:4`, so a user following the guide finds it.
+
+The guide's two searches, as written:
+
+```
+search 1:
+scripts/deploy.ts:8:const { signature: marker, signatureHash: markerHash } = JSON.parse(stdout).envelope.result;
+.github/workflows/ci.yml:11:          jq -r .markerHash migrate.json
+
+search 2:
+scripts/deploy.ts:8:const { signature: marker, signatureHash: markerHash } = …
+scripts/deploy.ts:14:console.log(markerHash, typed.storageHash, chosen);
+.github/workflows/ci.yml:11:          jq -r .markerHash migrate.json
+src/adapter.ts:4:type Readable = Pick<SqlControlAdapter<'postgres'>, 'readMarker'>;
+src/list.ts:1:import { markerHash, type Pin } from './map.ts';
+src/list.ts:4:  return pins.map((pin) => markerHash(pin));
+src/map.ts:11:  let currentMarker: Pin | undefined;
+src/map.ts:13:  currentMarker = marker;
+src/map.ts:14:  return currentMarker;
+src/map.ts:17:export function markerHash(pin: Pin): string {
+```
+
+Both find what is left (`ci.yml` and `adapter.ts`); the `upgrading` exclusion keeps the guide's own text out. They also list the script's own aliases and the project's own names, which the user has to judge ("change each one that is Prisma's"). No `--marker-only` is left anywhere. After changing the two lines by hand (`'readMarker'` → `'readSignature'` in the `Pick`, `.markerHash` → `.signatureHash` in `ci.yml`), `tsc -p .` exits 0.
+
+## Scenario 7 again — Pass
+
+- `quickstart.md` line 112 now reads "initialised (`db init`) or signed (`db sign`), so its contract signature exists". Fixed.
+- `migrations.md` line 155 now says `MIGRATION.SIGNATURE_NOT_IN_HISTORY` is "a warning `migration status` gives". Fixed.
+- `migrations.md` line 14 now reads "call out target-specific imports, factories, transaction behavior and where each target keeps its contract signatures, where they diverge." The function-signature reading is gone, but "where each target keeps … , where they diverge" is clumsy.
+- Error reference `CONTRACT.SIGNATURE_MISMATCH`: matches the new advice (`db migrate`, or `db update` under `reconcile`; `db sign` when only profile hashes differ, which I did not produce).
+- Error reference `CONTRACT.SIGNATURE_READ_FAILED`: describes the grant advice, and says a role with no privilege at all "reads as a database with no signature". True to the behaviour seen.
+- Error reference `MIGRATION.SIGNATURE_MISMATCH`: now describes the "already at the target" case, matching what scenario 3 saw in the first run.
+
+## Not covered in the re-run
+
+- Scenarios 2 and 5 (not asked).
+- `CONTRACT.SIGNATURE_MISMATCH` with only the profile hash differing.
+- MySQL, MariaDB and MongoDB.
