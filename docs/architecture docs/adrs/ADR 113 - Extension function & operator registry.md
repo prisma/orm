@@ -1,5 +1,7 @@
 # ADR 113 — Extension function & operator registry
 
+> **Note (2026-12-01).** [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) decides that query operations are to be keyed by their name and the codec they apply to, so two packages may each bind one name on different codecs. Call sites keep bare names. A clash between two packages on one codec stays refused, built-in names included.
+
 ## Context
 
 Target extensions like PostGIS and pgvector introduce functions (e.g., `ST_DWithin`) and operators (e.g., `<->`, `@@`) that developers need to call from the relational DSL. We must provide a way to:
