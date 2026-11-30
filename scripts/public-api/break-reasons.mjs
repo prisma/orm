@@ -4,9 +4,15 @@
  *
  * - every `@prisma/orm-*` path it names, other than the record's own, belongs to a package under
  *   `packages/9-public/@prisma` and is published;
- * - a reason that says its destination "publishes the same module" or "exports the same
- *   declarations" names a destination that exports every name the path exported, and names the new
- *   name of each one renamed.
+ * - a reason that says its destination "publishes the same module" names each name that module
+ *   no longer exports since the last release, and the new name of each one renamed;
+ * - a reason that says its destination "exports the same declarations" names a destination that
+ *   exports every name the removed path exported, and the new name of each one renamed;
+ * - a reason that says a path "is still published but no longer exports N of its names" has N
+ *   right.
+ *
+ * A name a path no longer exports since the last release is one this change took from it, or one
+ * its package's own break records name at that path that the path's `api.txt` no longer lists.
  *
  * The names a removed path exported come from the upgrade test's `removed-paths.json`, and the
  * renames from the platform upgrade script's `RENAMED`.
@@ -21,6 +27,7 @@ import { exportOfLine } from './api-lines.mjs';
 const MENTION = /`(@prisma\/orm-[a-z0-9-]+(?:\/[a-z0-9](?:[a-z0-9/_-]*[a-z0-9])?)?)`/g;
 const SAME_DECLARATIONS = /import `([^`]+)`, which exports the same declarations/;
 const SAME_MODULE = /import `([^`]+)`, which publishes the same module/;
+const NARROWED = /`([^`]+)`, is still published but no longer exports (\d+) of its names/;
 const REMOVED_PATHS =
   'test/integration/test/upgrade-instructions/platform-paths-an-extension-uses/fixtures/removed-paths.json';
 const PLATFORM_SCRIPT =
@@ -46,6 +53,26 @@ const platformSubpath = (subpath) => subpath.replace(/^\.\/family-contract(?=\/|
  */
 export function reasonProblems(packages, { removedNames = {}, renamed = {} } = {}) {
   const byName = new Map(packages.map((entry) => [entry.name, entry]));
+  const newNames = new Set(Object.values(renamed));
+  /**
+   * The names `specifier` exported at the last release and no longer exports under any name: those
+   * this change took from it (`removedNames`) and those its package's own break records name there.
+   */
+  const lostSinceRelease = (specifier) => {
+    const { packageName, subpath } = splitPath(specifier);
+    const entry = byName.get(packageName);
+    if (entry === undefined) return [];
+    const exported = entry.names.get(subpath) ?? new Set();
+    const candidates = new Set([
+      ...(removedNames[specifier] ?? []),
+      ...entry.records
+        .filter((other) => other.path === subpath && other.export !== '*')
+        .map((other) => other.export),
+    ]);
+    return [...candidates].filter(
+      (old) => !exported.has(old) && !exported.has(renamed[old] ?? old),
+    );
+  };
   const problems = [];
   for (const { name, records } of packages) {
     for (const record of records) {
@@ -60,6 +87,15 @@ export function reasonProblems(packages, { removedNames = {}, renamed = {} } = {
         else if (!Object.hasOwn(target.exports, subpath))
           problems.push(`${where}: names ${mention}, which is not published`);
       }
+      const mentioned = (word) => record.reason.includes(`\`${word}\``);
+      const narrowed = NARROWED.exec(record.reason);
+      if (narrowed !== null) {
+        const lost = lostSinceRelease(narrowed[1]);
+        if (lost.length !== Number(narrowed[2]))
+          problems.push(
+            `${where}: says ${narrowed[1]} lost ${narrowed[2]} names; it lost ${lost.length}`,
+          );
+      }
       const sameModule = SAME_MODULE.exec(record.reason);
       const sameDeclarations = SAME_DECLARATIONS.exec(record.reason);
       const claimed = sameModule?.[1] ?? sameDeclarations?.[1];
@@ -67,39 +103,34 @@ export function reasonProblems(packages, { removedNames = {}, renamed = {} } = {
       const destination = splitPath(claimed);
       const exported =
         byName.get(destination.packageName)?.names.get(destination.subpath) ?? new Set();
-      const newNames = new Set(Object.values(renamed));
-      // The same module: the destination is the module the path published, so its renamed names were renamed there,
-      // and a name it lost is listed under it as a narrowed path.
-      const sources =
-        sameModule !== null
-          ? Object.hasOwn(removedNames, claimed)
-            ? [claimed]
-            : []
-          : Object.keys(removedNames).filter(
-              (path) =>
-                path !== claimed && splitPath(path).subpath === platformSubpath(record.path),
+      if (sameModule !== null) {
+        // The destination is the module the path published: what it lost since the release and what
+        // it renamed are what the path's users lose and see renamed.
+        for (const lost of lostSinceRelease(claimed))
+          if (!mentioned(lost))
+            problems.push(
+              `${where}: ${claimed} no longer exports ${lost}, which the reason does not name`,
             );
-      if (sameDeclarations !== null && sources.length !== 1) {
+        for (const now of exported)
+          if (newNames.has(now) && !mentioned(now))
+            problems.push(`${where}: does not say ${claimed} renamed a name to ${now}`);
+        continue;
+      }
+      const sources = Object.keys(removedNames).filter(
+        (path) => path !== claimed && splitPath(path).subpath === platformSubpath(record.path),
+      );
+      if (sources.length !== 1) {
         problems.push(
           `${where}: claims the same declarations, but no single removed path matches it`,
         );
         continue;
       }
-      const mentioned = (name) => record.reason.includes(`\`${name}\``);
-      for (const old of sources.flatMap((path) => removedNames[path])) {
+      for (const old of removedNames[sources[0]]) {
         const now = renamed[old] ?? old;
         if (!exported.has(now)) problems.push(`${where}: ${claimed} does not export ${now}`);
+        else if (now !== old && !mentioned(now))
+          problems.push(`${where}: does not say ${old} is now ${now}`);
       }
-      if (sameModule !== null)
-        for (const now of exported)
-          if (newNames.has(now) && !mentioned(now))
-            problems.push(`${where}: does not say ${claimed} renamed a name to ${now}`);
-      if (sameDeclarations !== null)
-        for (const old of removedNames[sources[0]]) {
-          const now = renamed[old] ?? old;
-          if (now !== old && exported.has(now) && !mentioned(now))
-            problems.push(`${where}: does not say ${old} is now ${now}`);
-        }
     }
   }
   return problems;

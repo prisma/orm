@@ -79,9 +79,43 @@ describe('reasonProblems', () => {
         { removedNames, renamed: { Two: 'TwoNew' } },
       ),
       [
-        '@prisma/orm-facade: ./x *: @prisma/orm-kept/a does not export lost',
+        '@prisma/orm-facade: ./x *: @prisma/orm-kept/a no longer exports lost, which the reason does not name',
         '@prisma/orm-facade: ./x *: does not say @prisma/orm-kept/a renamed a name to TwoNew',
-        '@prisma/orm-facade: ./y *: @prisma/orm-kept/a does not export lost',
+        '@prisma/orm-facade: ./y *: @prisma/orm-kept/a no longer exports lost, which the reason does not name',
+      ],
+    );
+  });
+
+  it('counts as lost a name the destination package records at that path and no longer lists', () => {
+    const platform = {
+      name: '@prisma/orm-platform',
+      exports: { './c': './dist/c.mjs' },
+      names: new Map([['./c', new Set(['kept'])]]),
+      records: [
+        { path: './c', export: 'gone', test: 'value', reason: 'Removed.' },
+        { path: './c', export: 'kept', test: 'type', reason: 'Changed.' },
+      ],
+    };
+    const claim = 'import `@prisma/orm-platform/c`, which publishes the same module';
+    deepStrictEqual(
+      reasonProblems([
+        platform,
+        facade(
+          record('./a', `${claim}.`),
+          record('./b', `${claim}, except \`gone\`, which is no longer published.`),
+          record(
+            './d',
+            'Its module, `@prisma/orm-platform/c`, is still published but no longer exports 2 of its names.',
+          ),
+          record(
+            './e',
+            'Its module, `@prisma/orm-platform/c`, is still published but no longer exports 1 of its names.',
+          ),
+        ),
+      ]),
+      [
+        '@prisma/orm-facade: ./a *: @prisma/orm-platform/c no longer exports gone, which the reason does not name',
+        '@prisma/orm-facade: ./d *: says @prisma/orm-platform/c lost 2 names; it lost 1',
       ],
     );
   });
