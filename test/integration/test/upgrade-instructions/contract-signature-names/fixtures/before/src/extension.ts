@@ -29,3 +29,7 @@ export type ReadOne = SqlControlAdapter<'postgres'>['readMarker'];
 export function mismatch(code: string): Error | undefined {
   return code === VERIFY_CODE_HASH_MISMATCH ? errorHashMismatch() : undefined;
 }
+
+export class TypedAdapter extends Map<string, { readonly hash: string }> {
+  markerLocation = 'typed_signatures';
+}

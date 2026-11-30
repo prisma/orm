@@ -3,7 +3,8 @@
  * Renames the contract marker to the contract signature in names, by the table in
  * rename-marker-to-signature.json. Run from the repository root; safe to run again after a merge
  * of main: a second run finds nothing to change, and it refuses to run when a name it would write
- * is also one it renames, or when a rename would put a name beside the same old name in a file.
+ * is also one it renames, or when a file declares both an old name and its new name. It checks
+ * everything before it moves or writes a file.
  *
  * Usage: node projects/prismas-own-tables/tools/rename-marker-to-signature.mjs [--dry-run]
  *
@@ -50,7 +51,7 @@ const onPurpose = [
   [/^packages\/9-public\/removed-error-codes\.json$/, 'records each renamed code by its old name'],
   [/^projects\//, 'the rename table, its tools and project records'],
   [
-    /^scripts\/lint-marker-word(\.test)?\.mjs$/,
+    /^scripts\/lint-marker-word(\.test\.mjs|\.mjs|\.old-names\.json)$/,
     'the check that keeps the word out, and its allow-list',
   ],
   [/^upgrade-instructions\//, 'upgrade fragments and scripts map the old names'],
@@ -155,21 +156,26 @@ function stop(message) {
 
 const count = (text, needle) => text.split(needle).length - 1;
 
-function moveFiles() {
-  const moved = [];
+/** The file moves to make, checked before anything is moved or written. */
+function plannedMoves() {
+  const moves = [];
   for (const [from, to] of Object.entries(table.fileRenames)) {
     if (!existsSync(from)) continue;
     const reason = denial(from);
     if (reason !== undefined) stop(`refusing to move ${from}: ${reason}`);
-    if (!dryRun) execFileSync('git', ['mv', from, to]);
-    moved.push(`${from} -> ${to}`);
+    moves.push([from, to]);
   }
-  return moved;
+  return moves;
 }
+
+const declares = (source, name) =>
+  new RegExp(
+    `\\b(?:class|interface|type|function|const|let|var|enum|namespace)\\s+${escapeRegExp(name)}(?![\\w$])`,
+  ).test(source);
 
 function main() {
   const rules = buildRules();
-  const moved = moveFiles();
+  const moves = plannedMoves();
   const changed = [];
   const skipped = new Map();
   const collisions = [];
@@ -209,8 +215,8 @@ function main() {
     for (const name of tokens)
       if (newNames.has(name) && !oldNames.has(name)) {
         const old = Object.keys(renames).find((k) => renames[k] === name);
-        if (old !== undefined && tokens.has(old))
-          collisions.push(`${file}: ${old} -> ${name} already present`);
+        if (old !== undefined && declares(source, old) && declares(source, name))
+          collisions.push(`${file}: declares both ${old} and ${name}`);
       }
     changed.push([file, result]);
   }
@@ -220,12 +226,16 @@ function main() {
       stop(`${file} names old names on purpose, and the rename would change it; nothing written`);
   if (collisions.length > 0)
     stop(
-      `nothing written: a new name already sits beside the old name in the same file, so the rename would merge two names (${collisions.length}):\n${collisions.map((c) => `  ${c}`).join('\n')}`,
+      `nothing moved or written: a file declares both an old name and its new name, so the rename would declare one name twice (${collisions.length}):\n${collisions.map((c) => `  ${c}`).join('\n')}`,
     );
-  if (!dryRun) for (const [file, text] of changed) writeFileSync(file, text);
+  if (!dryRun) {
+    for (const [from, to] of moves) execFileSync('git', ['mv', from, to]);
+    const movedTo = new Map(moves);
+    for (const [file, text] of changed) writeFileSync(movedTo.get(file) ?? file, text);
+  }
 
-  console.log(`moved ${moved.length} files${dryRun ? ' (dry run)' : ''}`);
-  for (const m of moved) console.log(`  ${m}`);
+  console.log(`moved ${moves.length} files${dryRun ? ' (dry run)' : ''}`);
+  for (const [from, to] of moves) console.log(`  ${from} -> ${to}`);
   console.log(`rewrote ${changed.length} files${dryRun ? ' (dry run)' : ''}`);
   for (const [file] of changed) console.log(`  ${file}`);
   console.log(`skipped ${skipped.size} files that hold old names, by the deny-list`);

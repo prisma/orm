@@ -93,17 +93,13 @@ export function publishedFindings(found, allowed = PUBLISHED_ALLOWED) {
 }
 
 /**
- * Every name the rename replaced: the old compound names, error codes and string values, and the
- * names a later review renamed again. Generated from the rename table, so a name that comes back
- * fails the check whatever it is: a published name, a `--json` key, a `meta` field or a value.
+ * Names of the old meaning that a user or a tool meets, in groups that say where each is banned.
+ * Local names the rename touched are not here: a project's own `currentMarker` or `markerCount` is
+ * another meaning, and review is enough for Prisma's own locals.
  */
 const NAMES = JSON.parse(
   readFileSync(new URL('./lint-marker-word.old-names.json', import.meta.url), 'utf-8'),
 );
-export const OLD_NAMES = NAMES.oldNames;
-
-/** Names that existed only between two commits of the rename and were never released: no guide, not even an upgrade guide, may name them. */
-export const NEVER_RELEASED = NAMES.neverReleased;
 
 const wholeWord = (names) =>
   new RegExp(
@@ -112,14 +108,39 @@ const wholeWord = (names) =>
       .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|')})(?![\\w$])`,
   );
-const OLD_NAME = wholeWord(OLD_NAMES);
+
+/** Standalone names the last release published: banned wherever they are written. */
+const OLD_EXPORT = wholeWord(NAMES.exports);
+
+/** Members of published interfaces and options, and `--json` and `meta` keys: banned as a member (`.readMarker`, `markerHash:`, `readMarker(…)`) in code that imports a Prisma package, and in docs. */
+const OLD_MEMBER = wholeWord(NAMES.members);
+const OLD_MEMBER_USE = new RegExp(
+  `(?:\\?\\.\\s*(?:${OLD_MEMBER.source})|(?:${OLD_MEMBER.source})\\s*\\??\\s*[:(])`,
+);
+
+/** String values only Prisma's errors and logs carried: banned as strings. */
+const OLD_VALUE = new RegExp(`(['"\`])(?:${NAMES.values.join('|')})\\1`);
+
+/** Type names that existed only between two commits of the rename: banned in docs and upgrade fragments, even in backticks, and in an import from a Prisma package. */
+export const NEVER_RELEASED = NAMES.neverReleased;
 const NEVER_RELEASED_NAME = wholeWord(NEVER_RELEASED);
+
+const IMPORTS_PRISMA = /(?:\bfrom\s*|\bimport\s*\(\s*)['"]@(?:prisma\/orm-|internal\/)/;
+const DOC = /\.(md|mdx)$/;
+
+/** Whether `line`, read as `text`, names an old name where a user or a tool meets it. */
+function namesOldName(relPath, content, line, text) {
+  if (OLD_EXPORT.test(text) || OLD_VALUE.test(text)) return true;
+  if (DOC.test(relPath)) return OLD_MEMBER.test(text) || NEVER_RELEASED_NAME.test(line);
+  if (!IMPORTS_PRISMA.test(content)) return false;
+  return OLD_MEMBER_USE.test(text) || (IMPORTS_PRISMA.test(line) && NEVER_RELEASED_NAME.test(line));
+}
 
 /** Phrases only the old meaning used: the words the rename replaced, and the two readings of the new word it must not take ("migration signature", "contract-space signature"). */
 export const OLD_PHRASES = [
   /\bcontract[- ]markers?\b/i,
   /\bdatabase(?:'s)? markers?\b/i,
-  /\blive (?:database )?markers?\b/i,
+  /\blive database markers?\b/i,
   /\b(?:app|application|extension|per)[- ]space markers?\b/i,
   /\bspace's markers?\b/i,
   /\borphan markers?\b/i,
@@ -130,8 +151,7 @@ export const OLD_PHRASES = [
   /\bthe markers?'s?\b(?= (?:hash|row|storage|profile|invariants))/i,
   /--marker-only\b|\bmarker-only\b/,
   /\bmigration signatures?\b|\bcontract-space signatures?\b/i,
-  /\b(?:CONTRACT|MIGRATION)\.MARKER_[A-Z_]+/,
-  OLD_NAME,
+  /\b(?:CONTRACT|MIGRATION|CONFIG)\.(?:FAMILY_READ_)?MARKER_[A-Z_]+/,
 ];
 
 /** A line that names the rename itself, as the glossary, the error reference and its upgrade guide do once. */
@@ -170,13 +190,7 @@ function checkedLines(relPath, content) {
  * the line, with why. An entry that no longer matches a line fails the check, so the list shrinks
  * when its reason goes away.
  */
-export const PHRASES_ALLOWED = [
-  {
-    file: 'packages/3-targets/postgres/2-adapter/test/migrations/prisma-tables-space.integration.test.ts',
-    text: 'insertMarker',
-    why: "statements for the release candidates' table prisma_contract.marker, which keeps its name",
-  },
-];
+export const PHRASES_ALLOWED = [];
 
 /** Each line of one file that uses a phrase or a name of the old meaning, apart from the allowed lines; `used` collects the allowances that matched. */
 export function violationsIn(relPath, content, allowed = PHRASES_ALLOWED, used = new Set()) {
@@ -186,8 +200,10 @@ export function violationsIn(relPath, content, allowed = PHRASES_ALLOWED, used =
   const original = content.split('\n');
   checkedLines(relPath, content).forEach((text, index) => {
     const line = original[index] ?? '';
-    if (NAMES_THE_RENAME.test(line) && !NEVER_RELEASED_NAME.test(line)) return;
-    if (!OLD_PHRASES.some((phrase) => phrase.test(text)) && !NEVER_RELEASED_NAME.test(line)) return;
+    const oldName = namesOldName(relPath, content, line, text);
+    if (NAMES_THE_RENAME.test(line) && !(DOC.test(relPath) && NEVER_RELEASED_NAME.test(line)))
+      return;
+    if (!oldName && !OLD_PHRASES.some((phrase) => phrase.test(text))) return;
     const allowance = allowed.find((entry) => entry.file === relPath && line.includes(entry.text));
     if (allowance !== undefined) {
       used.add(allowance);
@@ -252,7 +268,7 @@ export function main(scanDir = process.cwd()) {
     console.error(`  ${violation.file}:${violation.line}: ${violation.text.slice(0, 140)}`);
   if (violations.length > 60) console.error(`  … and ${violations.length - 60} more`);
   console.error(
-    '\nThe record of which contract a space was signed with is the contract signature: write "contract signature" on first use and "signature" after, and name code after it. A published name may contain "marker" only in another sense, listed with its reason in PUBLISHED_ALLOWED. If a line uses one of these phrases or names in another sense, for example a map\'s "live markers", reword it, or add `{ file, text, why }` for that line to PHRASES_ALLOWED in scripts/lint-marker-word.mjs: `text` is part of the line, and `why` says what the word means there.',
+    '\nThe record of which contract a space was signed with is the contract signature: write "contract signature" on first use and "signature" after, and name code after it. A published name may contain "marker" only in another sense, listed with its reason in PUBLISHED_ALLOWED. If a line uses one of these phrases or names in another sense, for example a map\'s "marker rows", reword it, or add `{ file, text, why }` for that line to PHRASES_ALLOWED in scripts/lint-marker-word.mjs: `text` is part of the line, and `why` says what the word means there.',
   );
   return 1;
 }

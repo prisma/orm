@@ -38,7 +38,7 @@ export function errorSignatureMismatch(options?: {
       why:
         options?.why ??
         "The database's contract signature records a different contract than this one: the database has not been brought to this contract, or this contract is older than the database's.",
-      fix: "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`. If the policy permits reconcile, `{bin} db update` changes the database to this contract. If this contract is older than the database's, deploy the newer contract instead.",
+      fix: "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`; `{bin} migration status` shows whether they do. If this contract is the one the database should be at, no migration leads to it, and the policy permits reconcile, `{bin} db update` changes the database to it. If this contract is older than the database's, deploy the newer contract instead.",
       ...(options?.expected !== undefined || options?.actual !== undefined
         ? {
             meta: {

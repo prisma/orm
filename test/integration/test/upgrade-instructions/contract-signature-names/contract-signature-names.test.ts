@@ -181,48 +181,37 @@ it('ships the same script to applications and extension authors', () => {
 });
 
 describe('the renamed names', () => {
-  it('are every name the last release published that is renamed, from every section of the rename table', async () => {
-    const table: {
-      identifiers: Record<string, string>;
-      renamedAgain: Record<string, string>;
-    } = JSON.parse(
-      readFileSync(
-        join(repoRoot, 'projects/prismas-own-tables/tools/rename-marker-to-signature.json'),
-        'utf8',
-      ),
-    );
+  it('are every rename of the contract signature the break records name, and no other', async () => {
     const publicDir = join(repoRoot, 'packages/9-public/@prisma');
-    const published = new Set(
-      readdirSync(publicDir).flatMap(
+    const records = readdirSync(publicDir)
+      .filter((name) => existsSync(join(publicDir, name, 'api-breaks.json')))
+      .flatMap(
         (name) =>
-          readFileSync(join(publicDir, name, 'api.txt'), 'utf8').match(/[A-Za-z_$][\w$]*/g) ?? [],
-      ),
-    );
-    const recordedExports = new Set(
-      readdirSync(publicDir)
-        .filter((name) => existsSync(join(publicDir, name, 'api-breaks.json')))
-        .flatMap((name) =>
-          (
-            JSON.parse(readFileSync(join(publicDir, name, 'api-breaks.json'), 'utf8')) as {
-              export: string;
-            }[]
-          ).map((record) => record.export),
-        ),
-    );
-    const final = (name: string) => table.renamedAgain[name] ?? name;
+          JSON.parse(readFileSync(join(publicDir, name, 'api-breaks.json'), 'utf8')) as {
+            export: string;
+            reason: string;
+          }[],
+      )
+      .filter(({ reason }) =>
+        /contract signature|signing a space|CONTRACT\.SIGNATURE_MISMATCH/.test(reason),
+      );
+    const NAME = '[A-Za-z_$][\\w$]*';
+    const expected: Record<string, string> = {};
+    for (const record of records) {
+      for (const [, old = '', now = ''] of record.reason.matchAll(
+        new RegExp(`\`(${NAME})\` is (?:renamed )?\`(${NAME})\``, 'g'),
+      ))
+        expected[old] = now;
+      const itself = new RegExp(`It is now renamed \`(${NAME})\``).exec(record.reason);
+      if (itself?.[1] !== undefined) expected[record.export] = itself[1];
+    }
     const { EXPORTS, MEMBERS, VALUES } = await import(join(repoRoot, SCRIPT_PATHS.app));
-    const expected = Object.fromEntries([
-      ...Object.entries(table.identifiers)
-        .map(([old, now]) => [old, final(now)] as const)
-        .filter(([old, now]) => published.has(now) && !Object.hasOwn(VALUES, old)),
-      ...Object.entries(table.renamedAgain).filter(([old]) => recordedExports.has(old)),
-      ['SpaceSignature', 'SpaceSignOutcome'],
-    ]);
+    for (const value of [...Object.keys(VALUES), 'marker']) delete expected[value];
     const sorted = (record: Record<string, string>) =>
       Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
     expect(Object.keys(expected)).toEqual(
-      expect.arrayContaining(['errorHashMismatch', 'VERIFY_CODE_HASH_MISMATCH']),
+      expect.arrayContaining(['errorHashMismatch', 'VERIFY_CODE_HASH_MISMATCH', 'SpaceSignature']),
     );
     expect(sorted({ ...EXPORTS, ...MEMBERS })).toEqual(sorted(expected));
     expect(Object.keys(EXPORTS).filter((name) => Object.hasOwn(MEMBERS, name))).toEqual([]);
@@ -257,7 +246,7 @@ describe('the renamed names', () => {
 });
 
 describe('the guides’ searches', () => {
-  it.each(AUDIENCES)('in the %s guide are built from the script’s names', (audience) => {
+  it.each(AUDIENCES)('in the %s guide are built from the script’s names', async (audience) => {
     const guide = readFileSync(join(repoRoot, GUIDE_PATHS[audience]), 'utf8');
     const matches = guideChange(GUIDE_PATHS[audience], 'contract-signature-published-names')
       .detection?.matches;
@@ -269,6 +258,9 @@ describe('the guides’ searches', () => {
     ]);
     expect(guide).toContain(leftoverNamesSearch());
     expect(guide).toContain(jsonReadersSearch());
+    const { EXPORTS, MEMBERS } = await import(join(repoRoot, SCRIPT_PATHS.app));
+    for (const [old, now] of Object.entries({ ...EXPORTS, ...MEMBERS }))
+      expect(guide, old).toContain(`| \`${old}\` | \`${now}\` |`);
   });
 });
 

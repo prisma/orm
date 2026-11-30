@@ -6,7 +6,6 @@ import { describe, it } from 'node:test';
 
 import {
   NEVER_RELEASED,
-  OLD_NAMES,
   publishedFindings,
   publishedNames,
   unusedAllowances,
@@ -62,8 +61,11 @@ describe('the check on words of the old meaning', () => {
   });
 
   it('fails on the old name of the client option', () => {
-    const line = `  verify${Word}: false,\n`;
-    assert.equal(violationsIn('examples/demo/src/db.ts', line).length, 1);
+    const source = `import { postgres } from '@prisma/orm-postgres/runtime';\nexport const db = postgres({\n  verify${Word}: false,\n});\n`;
+    assert.deepEqual(
+      violationsIn('examples/demo/src/db.ts', source).map((v) => v.line),
+      [3],
+    );
   });
 
   it('fails on phrases of the old meaning in comments and messages', () => {
@@ -179,6 +181,7 @@ describe('the published names it reads', () => {
 describe('the old names', () => {
   it('fail as a meta field, a value and a log scope anywhere in source', () => {
     const source = [
+      "import { verify } from '@internal/migration-tools/aggregate';",
       `meta: { ${WORD}StorageHash: found.storageHash },`,
       `if (failure.reason === '${WORD}Changed') return;`,
       `log.warn({ scope: '${WORD}-verification' });`,
@@ -186,7 +189,7 @@ describe('the old names', () => {
     ].join('\n');
     assert.deepEqual(
       violationsIn('packages/2-sql-family/5-runtime/src/a.ts', source).map((v) => v.line),
-      [1, 2, 3],
+      [2, 3, 4],
     );
   });
 
@@ -196,7 +199,7 @@ describe('the old names', () => {
     assert.equal(violationsIn('packages/3-targets/x/src/a.ts', line).length, 1);
   });
 
-  it('are every name in the rename table while the table exists', {
+  it('are names of the rename table while the table exists', {
     skip:
       !existsSync(
         new URL(
@@ -214,16 +217,42 @@ describe('the old names', () => {
         'utf-8',
       ),
     );
-    const expected = [
+    const names = JSON.parse(
+      readFileSync(new URL('./lint-marker-word.old-names.json', import.meta.url), 'utf-8'),
+    );
+    const known = new Set([
       ...Object.keys(table.identifiers),
       ...Object.keys(table.renamedAgain),
       ...Object.keys(table.errorCodes),
       ...table.removedErrorCodes,
       ...Object.keys(table.strings),
+      'SpaceSignature',
+      'markerChanged',
+      'orphanMarker',
+    ]);
+    const listed = [
+      ...names.exports,
+      ...names.members,
+      ...names.values,
+      ...names.codes,
+      ...names.neverReleased,
     ];
-    assert.deepEqual([...new Set(OLD_NAMES)].sort(), [...new Set(expected)].sort());
+    assert.deepEqual(
+      listed.filter((name) => !known.has(name)),
+      [],
+    );
     assert.deepEqual(
       NEVER_RELEASED.filter((name) => !Object.hasOwn(table.renamedAgain, name)),
+      [],
+    );
+  });
+
+  it('let another meaning of a renamed local or of a never-released name through', () => {
+    const map = `import { useRef } from 'react';\nlet current${Word} = map.center;\nconst ${WORD}Count = pins.length;\n`;
+    assert.deepEqual(violationsIn('examples/postgis-demo/src/map.ts', map), []);
+    const help = 'export interface SignatureReader { readonly label: string }\n';
+    assert.deepEqual(
+      violationsIn('packages/1-framework/3-tooling/language-server/src/a.ts', help),
       [],
     );
   });
@@ -239,22 +268,19 @@ describe('the old names', () => {
 });
 
 describe('allowances for another meaning', () => {
-  const allowed = [{ file: 'docs/maps.md', text: 'live markers', why: 'pins on a map' }];
+  const allowed = [{ file: 'docs/maps.md', text: 'marker rows', why: 'rows of pins on a map' }];
 
   it('let one line of one file use a banned phrase in another sense', () => {
     const used = new Set();
     assert.deepEqual(
-      violationsIn('docs/maps.md', `The map shows live ${WORD}s.\n`, allowed, used),
+      violationsIn('docs/maps.md', `The map draws ${WORD} rows.\n`, allowed, used),
       [],
     );
     assert.deepEqual(unusedAllowances(allowed, used), []);
   });
 
   it('do not reach another file', () => {
-    assert.equal(
-      violationsIn('docs/other.md', `The map shows live ${WORD}s.\n`, allowed).length,
-      1,
-    );
+    assert.equal(violationsIn('docs/other.md', `The map draws ${WORD} rows.\n`, allowed).length, 1);
   });
 
   it('fail when they match no line', () => {

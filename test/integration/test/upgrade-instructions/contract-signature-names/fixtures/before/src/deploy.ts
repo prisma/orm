@@ -47,3 +47,19 @@ export async function typed(): Promise<string> {
   const { marker }: { marker: { storageHash: string } } = JSON.parse(stdout);
   return marker.storageHash;
 }
+
+interface Out {
+  marker?: { storageHash: string };
+  markerHash?: string;
+}
+
+export async function report(): Promise<string[]> {
+  const { stdout } = await execa('prisma', ['db', 'migrate', '--json']);
+  const { perSpace }: { perSpace: Array<{ spaceId: string; marker: { storageHash: string } }> } =
+    JSON.parse(stdout);
+  return perSpace.map(({ marker }) => marker.storageHash);
+}
+
+export function summary({ marker, markerHash }: Out): string {
+  return `${marker?.storageHash ?? markerHash}`;
+}

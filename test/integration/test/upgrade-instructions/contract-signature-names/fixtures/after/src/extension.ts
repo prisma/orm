@@ -29,3 +29,7 @@ export type ReadOne = SqlControlAdapter<'postgres'>['readSignature'];
 export function mismatch(code: string): Error | undefined {
   return code === VERIFY_CODE_SIGNATURE_MISMATCH ? errorSignatureMismatch() : undefined;
 }
+
+export class TypedAdapter extends Map<string, { readonly hash: string }> {
+  signatureLocation = 'typed_signatures';
+}

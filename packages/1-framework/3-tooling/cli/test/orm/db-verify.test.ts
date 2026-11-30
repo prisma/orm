@@ -366,12 +366,12 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`.",
+              "If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`; `prisma-test migration status` shows whether they do.",
           },
           {
             kind: 'user-choice',
             label:
-              "If the database's change policy permits reconcile, change the database to this contract with `prisma-test db update`.",
+              "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
           },
           {
             kind: 'user-choice',

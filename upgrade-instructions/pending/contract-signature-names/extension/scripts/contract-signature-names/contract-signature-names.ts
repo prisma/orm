@@ -226,9 +226,18 @@ function isObjectKey(code: string, at: number): boolean {
   return /[{,]$/.test(before(code, at)) && enclosing(code, at)?.bracket === '{';
 }
 
-/** Whether the brace at `open` opens the body of a class. */
+/** Whether the brace at `open` opens the body of a class: the heading before it may hold brackets of its own, as in `class A extends Base<{ x: 1 }> {`. */
 function opensClassBody(code: string, open: number): boolean {
-  return /\bclass\b[^{};=]*$/.test(code.slice(0, open));
+  const heading = /\bclass\b(?![\s\S]*\bclass\b)([\s\S]*)$/.exec(code.slice(0, open));
+  if (heading === null) return false;
+  let depth = 0;
+  for (const char of heading[1] ?? '') {
+    if (char === '(' || char === '[' || char === '{') depth++;
+    else if (char === ')' || char === ']' || char === '}') depth--;
+    else if (depth === 0 && char === ';') return false;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
 }
 
 /** Whether the name at `at` declares a member of a class, an interface or an object: a field, a property or a method. In a class body, `name = …` is a field; elsewhere it is an assignment, and only a modifier makes it a declaration. */
@@ -336,6 +345,13 @@ function renamedMembers(source: string, code: string): Edit[] {
   return edits;
 }
 
+/** Whether the name at `at`, followed by `rest`, is a key: of an object, a type literal or an interface (`{ marker: …`, `; markerHash?: string`, or a member on a line of its own). */
+function isKey(code: string, at: number, rest: string): boolean {
+  if (enclosing(code, at)?.bracket !== '{') return false;
+  if (/[{,;]$/.test(before(code, at))) return /^\s*\??\s*:/.test(rest);
+  return /\n[ \t]*$/.test(code.slice(0, at)) && /^[ \t]*\??[ \t]*:/.test(rest);
+}
+
 /** Whether `text` is a type annotation, `: T`, followed by `=`: the type may hold brackets of its own. */
 function assignedAfterType(text: string): boolean {
   const colon = /^\s*:/.exec(text);
@@ -358,15 +374,14 @@ function assignedAfterType(text: string): boolean {
   return false;
 }
 
-/** Whether the braces at `open` destructure: `{ … } = …`, `{ … }: T = …`, or an arrow function's parameter, `({ … }) =>`. */
+/** Whether the braces at `open` destructure: `{ … } = …`, `{ … }: T = …`, or a parameter of an arrow function, a function or a method, `({ … }) =>` or `({ … }: T) {`. */
 function isDestructuring(code: string, open: number): boolean {
   const after = code.slice(closing(code, open));
   if (/^\s*=(?![=>])/.test(after) || assignedAfterType(after)) return true;
   const parameters = enclosing(code, open);
-  return (
-    parameters?.bracket === '(' &&
-    /^\s*(?::[^=;{}]*)?=>/.test(code.slice(closing(code, parameters.at)))
-  );
+  if (parameters?.bracket !== '(') return false;
+  const afterParameters = code.slice(closing(code, parameters.at));
+  return /^\s*(?::[^=;{}]*)?=>/.test(afterParameters) || /^\s*(?::[^;{]*)?\{/.test(afterParameters);
 }
 
 function renamedJsonFields(source: string, code: string): Edit[] {
@@ -380,7 +395,7 @@ function renamedJsonFields(source: string, code: string): Edit[] {
     const rest = code.slice(at + name.length);
     if (/(?:\?\.|\.)\s*$/.test(prefix) && !/\.\.\.\s*$/.test(prefix)) {
       edits.push({ at, length: name.length, text: now });
-    } else if (isObjectKey(code, at) && /^\s*\??\s*:/.test(rest)) {
+    } else if (isKey(code, at, rest)) {
       edits.push({ at, length: name.length, text: now });
     } else if (isObjectKey(code, at) && /^\s*(?:[,}]|=(?![=>]))/.test(rest)) {
       if (isDestructuring(code, enclosing(code, at)?.at ?? 0))

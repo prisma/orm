@@ -75,6 +75,72 @@ Nothing in the database changes: no table, column, row or grant is renamed, so n
 
 The client option turns on or off the check the client makes, on its first use of the database, of the database's contract signature against the contract the application carries; `false` turns it off, as `verifyMarker: false` did. It is not named `verifySignature`, because beside options such as `jwtSecret` on `supabase()` that would read as checking a cryptographic signature.
 
+Each renamed name the script renames, in a file that imports it or uses it as a member:
+
+| Before | Now |
+| --- | --- |
+| `acquireMarkerLock` | `acquireSignatureLock` |
+| `bootstrapSignMarkerQueries` | `bootstrapSignQueries` |
+| `buildSignMarkerBootstrapQueries` | `buildSignBootstrapQueries` |
+| `contractHashAtMarker` | `contractHashAtSignature` |
+| `ContractMarkerRecord` | `ContractSignatureRecord` |
+| `ContractMarkerRecordLike` | `ContractSignatureRecordLike` |
+| `ContractMarkerRow` | `ContractSignatureRow` |
+| `currentMarker` | `currentSignature` |
+| `currentMarkerHash` | `currentSignatureHash` |
+| `currentMarkerInvariants` | `currentSignatureInvariants` |
+| `currentMarkerStorageHash` | `currentSignatureStorageHash` |
+| `databaseMarkerHashBySpace` | `databaseSignatureHashBySpace` |
+| `errorHashMismatch` | `errorSignatureMismatch` |
+| `errorMarkerMissing` | `errorSignatureMissing` |
+| `errorMarkerReadFailed` | `errorSignatureReadFailed` |
+| `errorMarkerRowCorrupt` | `errorSignatureRowCorrupt` |
+| `holdMarkerLock` | `holdSignatureLock` |
+| `initMarker` | `initSignature` |
+| `insertMarker` | `insertSignature` |
+| `lockMarker` | `lockSignature` |
+| `MARKER_LOCK_TIMEOUT_SECONDS` | `SIGNATURE_LOCK_TIMEOUT_SECONDS` |
+| `markerCheck` | `signatureCheck` |
+| `MarkerCheckResult` | `ContractSignatureCheckResult` |
+| `MarkerCheckSection` | `ContractSignatureCheckSection` |
+| `MarkerDestination` | `ContractSignatureDestination` |
+| `markerDrift` | `signatureDrift` |
+| `markerHash` | `signatureHash` |
+| `MarkerHashes` | `ContractSignatureHashes` |
+| `MarkerInsert` | `ContractSignatureInsert` |
+| `markerInvariants` | `signatureInvariants` |
+| `markerLocation` | `signatureLocation` |
+| `MarkerOperations` | `ContractSignatureOperations` |
+| `markerOps` | `signatureOps` |
+| `MarkerReader` | `ContractSignatureReader` |
+| `markerReader` | `signatureReader` |
+| `MarkerReadResult` | `ContractSignatureReadResult` |
+| `markerRowsBySpace` | `signatureRowsBySpace` |
+| `markersBySpaceId` | `signaturesBySpaceId` |
+| `MarkerSwapFailure` | `ContractSignatureSwapFailure` |
+| `markerSwapFailure` | `signatureSwapFailure` |
+| `orphanMarkers` | `orphanSignatures` |
+| `parseContractMarkerRow` | `parseContractSignatureRow` |
+| `parseMarkerRowSafely` | `parseSignatureRowSafely` |
+| `readAllMarkers` | `readAllSignatures` |
+| `readMarker` | `readSignature` |
+| `readMarkerDiscriminated` | `readSignatureDiscriminated` |
+| `releaseMarkerLock` | `releaseSignatureLock` |
+| `rethrowMarkerReadError` | `rethrowSignatureReadError` |
+| `sameMarkerHashes` | `sameContractSignatureHashes` |
+| `skipMarker` | `skipSignature` |
+| `SpaceMarkerConflict` | `SpaceSignConflict` |
+| `SpaceMarkerHashConflict` | `SpaceSignatureHashConflict` |
+| `SpaceMarkerRecord` | `SpaceSignatureRecord` |
+| `SpaceSignature` | `SpaceSignOutcome` |
+| `updateMarker` | `updateSignature` |
+| `VERIFY_CODE_HASH_MISMATCH` | `VERIFY_CODE_SIGNATURE_MISMATCH` |
+| `VERIFY_CODE_MARKER_MISSING` | `VERIFY_CODE_SIGNATURE_MISSING` |
+| `verifyMarker` | `verifyContractSignature` |
+| `VerifyMarkerOption` | `VerifyContractSignatureOption` |
+| `withMarkerLock` | `withSignatureLock` |
+| `withMarkerReadErrorHandling` | `withSignatureReadErrorHandling` |
+
 ### Run the script
 
 Commit your work first, so the script's changes can be reviewed and undone with git. Then run the script that sits beside this guide in the `prisma-8` skill, from the folder that holds the skills copy, usually the project root, and give it the folder to work on; `.` is the working directory, which is also the default. With the copy in `.agents/`:
@@ -110,7 +176,8 @@ return marker?.storageHash;
 
 The script reads your code as text, not as TypeScript, so read its diff, and expect to fix a few lines by hand:
 
-- **Names of your own that match Prisma's.** In a file that imports from an `@prisma/orm-*` package, a member, key or property read whose name is in the guide's table is renamed whoever owns it: your own `{ markerHash: … }`, `pin.currentMarker` or `updateMarker() {}` becomes `signatureHash`, `currentSignature` or `updateSignature`. In a file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, every `.marker`, `marker:` key, `'marker'` string and destructured `marker` is renamed, yours included. A variable, parameter, function or export you declare keeps its name, and a destructured field keeps your local name (`const { signature: marker } = …`). Where one of your objects crosses into a file the script did not change, revert the rename, or rename the other file to match.
+- **Names of your own that match Prisma's.** In a file that imports from an `@prisma/orm-*` package, a name of your own that is in the table of renamed names below is renamed whoever owns it, where it is a member, a key, a property read, or a quoted name after `[` or in `Pick<…>` and `Omit<…>`: your own `{ markerHash: … }`, `pin.currentMarker`, `updateMarker() {}`, `pin['currentMarker']`, `['markerHash', 'lat']` or `Pick<Mine, 'readMarker'>` becomes `signatureHash`, `currentSignature`, `updateSignature`, `pin['currentSignature']`, `['signatureHash', 'lat']` or `Pick<Mine, 'readSignature'>`. In a file that runs `db verify`, `db init`, `db update` or `db migrate` with `--json`, every `.marker`, `marker:` key (in an object, a type literal or an interface, `markerHash?:` included), `'marker'` string and destructured `marker` is renamed, yours included. A variable, parameter, function or export you declare keeps its name, and a destructured field keeps your local name (`const { signature: marker } = …`). Where one of your objects crosses into a file the script did not change, revert the rename, or rename the other file to match.
+- **Shapes it misses.** A member destructured under its own name, `const { readMarker, markerLocation } = adapter`, keeps the old names: the script cannot tell your object from Prisma's there, and renaming it would make your own destructuring read `undefined`. TypeScript reports each one; in a JavaScript project nothing does, and the old name reads `undefined` at run time, so read the results of the searches below.
 - **Files it can misread.** In `.tsx` and `.jsx`, an apostrophe in JSX text (`<p>Don't …</p>`) and a quote inside a regular expression (`/['"]/`) can make it misjudge where a string ends, and miss or wrongly make a rename after it. Code inside `${…}` in a template literal is not renamed. Read its changes to such files closely, and search them for what is left.
 
 ### Change by hand what the script cannot
