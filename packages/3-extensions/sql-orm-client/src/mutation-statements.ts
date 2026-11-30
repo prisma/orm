@@ -25,6 +25,7 @@ import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
 import { storageTableForContract } from './storage-resolution';
 import type { AliasedTable } from './table-scope';
+import { UpdateExpression } from './update-expression';
 import { paramRefForStorageColumn } from './where-binding';
 import { combineWhereExprs } from './where-utils';
 
@@ -339,7 +340,13 @@ export function updateAst(
   const { root } = tables;
   const { namespaceId, tableName } = root.storage;
   const { assignments } = toParamAssignments(contract, namespaceId, tableName, setValues);
-  return UpdateAst.table(root.tableSource(contract)).withSet(assignments).withWhere(where);
+  const set = Object.fromEntries(
+    Object.entries(assignments).map(([column, param]): [string, AnyExpression] => {
+      const value = setValues[column];
+      return [column, value instanceof UpdateExpression ? value.ast() : param];
+    }),
+  );
+  return UpdateAst.table(root.tableSource(contract)).withSet(set).withWhere(where);
 }
 
 export function deleteAst(
