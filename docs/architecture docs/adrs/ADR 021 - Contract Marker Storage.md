@@ -89,7 +89,7 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 ### startup
 - Verify once when the runtime starts
 - Read the marker, compare contract coreHash/profileHash to marker values, cache the result
-- On a mismatch of either hash, warn with `CONTRACT.MARKER_MISMATCH` and go on
+- On a mismatch of the storage hash, or of the profile hash when the contract has one, warn with `CONTRACT.MARKER_MISMATCH` and go on
 - Intended for stable production processes and long-lived workers
 
 ### onFirstUse
@@ -107,10 +107,10 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 
 ### Error taxonomy
 - `CONTRACT.MARKER_MISSING` when the marker table or row is absent
-- `CONTRACT.MARKER_MISMATCH` when DB core_hash and the contract's storage hash differ, or DB profile_hash and contract profileHash differ (run `prisma db sign` if the contract's required capabilities changed on purpose)
+- `CONTRACT.MARKER_MISMATCH` when DB core_hash and the contract's storage hash differ, or the contract has a profileHash and DB profile_hash differs from it (run `prisma db sign` if the contract's required capabilities changed on purpose)
 
 ### Behavior
-- The runtime's check only warns, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); `prisma db verify` fails on a missing marker or a mismatch
+- A missing or mismatched marker only makes the runtime warn, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); a marker read that fails because the database cannot be reached throws that connection error, and the next execution reads the marker again; `prisma db verify` fails on a missing marker or a mismatch
 - `prisma db verify`'s failures say what to run: `prisma db sign`, or a migration when the database differs from the contract
 
 ### Minor drift tolerances
