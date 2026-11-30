@@ -8,7 +8,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
 | 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
-| 1c. Sets on types that are not exported | Built, in review. The check reads types that are not exported, a set on the members of one `kind`, and refuses a numbered name on a set without a catch-all member; every set it finds is decided in [unexported-sets.md](unexported-sets.md) | |
+| 1c. Sets on types that are not exported | Merged. The check reads types that are not exported, a set on the members of one `kind`, and refuses a numbered name on a set without a catch-all member; every set it finds is decided in [unexported-sets.md](unexported-sets.md) | prisma/orm#31293 |
 | 1d. Unions told apart by a property other than `kind` | Not started; must be done before 8.0. | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
