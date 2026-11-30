@@ -69,6 +69,7 @@ Each slice is one pull request.
 ## Other work nearby
 
 - 46 migration snapshot files stored in the examples (44 under `examples/prisma-8-demo/fixtures/`, one under `examples/prisma-8-demo/migrations/snapshots/`, one in `examples/prisma-8-postgis-demo`) import `@prisma/orm-postgres/adapter/operation-types`, which no release since rc.12 publishes, and nothing fails. Stored files must keep compiling, so either those snapshots are regenerated or a test type-checks every stored snapshot against the build. Found by slice 2's reviews; it predates this project.
+- The documentation site (prisma/web) still imports three facade paths slice 2 removed: `@prisma/orm-postgres/relational-core/ast`, `relational-core/expression` and `utils/structured-error`, on `orm/middleware/authoring-custom-middleware.mdx`, `orm/middleware/how-middleware-works.mdx`, `orm/reference/sql-query-builder.mdx`, `orm/reference/error-reference.mdx` and `orm/reference/raw-queries.mdx`. Those pages change in the docs pull request of the first release that carries slice 2, or readers copy imports that fail. Found by slice 3's census.
 
 - The capabilities session is renaming `capabilities` to `requiredCapabilities` in `contract.json`, and the own-tables session is renaming the marker to signatures across exported names. Each slice checks with them before it changes an export they change.
 - Slices 2 and 3 both edit `shells.ts`, so they go one after the other.
