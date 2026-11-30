@@ -770,6 +770,7 @@ export function createDbSignCommand(
               issues: schema.schema.issues,
               recovery,
               databaseRefused,
+              invocation: cliInvocation(ctx, args.flags.db),
             }),
           });
         const diagnostics: Diagnostic[] = spaces.flatMap((outcome) => {
