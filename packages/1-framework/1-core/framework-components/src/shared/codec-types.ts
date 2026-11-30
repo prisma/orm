@@ -6,7 +6,7 @@ import type { DataTypeLookup } from './data-type';
 /** Every semantic trait a codec may advertise. The runtime tuple backs validation of trait-keyed contributions arriving from JavaScript. */
 export const CODEC_TRAITS = ['equality', 'order', 'boolean', 'numeric', 'textual'] as const;
 
-export type CodecTrait = (typeof CODEC_TRAITS)[number] | (string & {});
+export type CodecTrait = (typeof CODEC_TRAITS)[number];
 
 /** Whether `value` names one of the {@link CODEC_TRAITS}. */
 export function isCodecTrait(value: unknown): value is CodecTrait {

@@ -5,7 +5,6 @@ import {
 } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
 
 /**
  * The target object a control policy governs for a single planner call,
@@ -83,8 +82,6 @@ function callAllowedUnderControlPolicy(
     case 'external':
     case 'observed':
       return false;
-    default:
-      throw new InternalError(`A storage object has the control policy "${policy}".`);
   }
 }
 

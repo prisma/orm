@@ -17,7 +17,6 @@ import type {
 } from '@internal/mongo-schema-ir';
 import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
 import { type CollectionControl, collectionControlOf } from './mongo-control-policy';
 import type { OpFactoryCall } from './op-factory-call';
@@ -307,8 +306,6 @@ function plansChangesTo(policy: ControlPolicy, collectionExists: boolean): boole
     case 'external':
     case 'observed':
       return false;
-    default:
-      throw new InternalError(`A collection has the control policy "${policy}".`);
   }
 }
 
