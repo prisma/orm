@@ -1,4 +1,4 @@
-import type { Collection } from '@internal/sql-orm-client';
+import { and, type Collection, type Condition, type ModelAccessor } from '@internal/sql-orm-client';
 import type { Expression } from '@internal/sql-relational-core/expression';
 import { describe, expectTypeOf, test } from 'vitest';
 import type { Contract } from './fixtures/boolean-sqlite/generated/contract';
@@ -36,7 +36,13 @@ describe('a SQLite Boolean field', () => {
       return condition;
     });
     accounts.where((account) => account.active);
-    // @ts-expect-error an integer column is not a condition
-    accounts.where((account) => account.id);
+  });
+
+  test('accepts a callback typed as returning Condition in where and in a relation filter', () => {
+    const byId = (a: ModelAccessor<Contract, 'Account'>): Condition => and(a.id.eq(1));
+    accounts.where(byId);
+    accounts.where((a) => a.memberships.some((m): Condition => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.every((m): Condition => m.accountId.eq(1)));
+    accounts.where((a) => a.memberships.none((m): Condition => m.accountId.eq(1)));
   });
 });

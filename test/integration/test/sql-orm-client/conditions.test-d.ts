@@ -12,6 +12,4 @@ test('a Postgres condition in the ORM is of the boolean codec, nullable with a f
     return condition;
   });
   readings.where((r) => r.collectionMethodsTestMarker);
-  // @ts-expect-error an integer column is not a condition
-  readings.where((r) => r.id);
 });

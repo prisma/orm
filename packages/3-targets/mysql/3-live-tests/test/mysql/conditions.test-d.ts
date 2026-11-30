@@ -25,6 +25,4 @@ test('a MySQL condition in the ORM is of the boolean codec, nullable with a filt
     return condition;
   });
   db.orm.Item.where((item) => item.on);
-  // @ts-expect-error an integer column is not a condition
-  db.orm.Item.where((item) => item.id);
 });

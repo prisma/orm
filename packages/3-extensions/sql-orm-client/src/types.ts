@@ -588,7 +588,7 @@ export type RelationPredicate<
 > = (
   model: ModelAccessor<TContract, ModelName, NsId>,
   tools: ModelCallbackTools<TContract, ModelName, NsId>,
-) => AnyExpression | FunctionCondition<ExtractCodecTypes<TContract>>;
+) => Condition;
 
 export type RelationPredicateInput<
   TContract extends Contract<SqlStorage>,
@@ -768,7 +768,8 @@ export type Condition =
 /** What a `where` callback may return: a filter, or a condition from `fns`. */
 export type WhereCallbackResult<CT extends Record<string, { readonly input: unknown }>> =
   | WhereArg
-  | FunctionCondition<CT>;
+  | FunctionCondition<CT>
+  | Condition;
 
 type IsBooleanCodec<
   CodecId,
