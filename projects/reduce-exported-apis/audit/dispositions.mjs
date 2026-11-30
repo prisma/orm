@@ -134,6 +134,11 @@ export const facadeOverrides = {
 export const overrides = {
   '@prisma/orm-family-sql': [
     [
+      /^contract-psl$/,
+      'remove',
+      'only our own packages call the PSL interpreter; outside code emits through the control client, with `prismaContract` from `contract-psl/provider` as its contract source',
+    ],
+    [
       /^runtime\/internal\/prepared-query$/,
       'rename',
       'named "internal"; the Supabase extension needs it, so its exports move to `runtime` with the Early Access prefix',
@@ -149,6 +154,18 @@ export const overrides = {
       /^utils\/internal-error$/,
       'rename',
       'named "internal"; it is now `utils/invariant-error`, and its `InternalError` class `InvariantError`',
+    ],
+  ],
+  '@prisma/orm-toolchain': [
+    [
+      /^emitter$/,
+      'remove',
+      'only our own commands use it, inside the toolchain; the control client in `cli/control-api` is the published way to emit',
+    ],
+    [
+      /^cli-telemetry$/,
+      'remove',
+      'only our own commands use it, inside the toolchain; outside code cannot start its sender, which has no published path',
     ],
   ],
   '@prisma/orm-target-postgres': [

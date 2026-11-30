@@ -1,4 +1,4 @@
-// Lists who imports each published import path. Run from the repository root after a build: node projects/reduce-exported-apis/audit/census.mjs. Reads the outside products from shallow clones under wip/repos/ and writes wip/ga3/census.json.
+// Lists who imports each published import path. Run from the repository root after a build: node projects/reduce-exported-apis/audit/census.mjs. Reads the outside products and the documentation site (prisma/web) from shallow clones under wip/repos/ and writes wip/ga3/census.json.
 // A path is listed when the last release published it or the build does, so a path this project removed keeps its row; `published` says whether the build still has it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { publicShells } from '../../../packages/0-shared/publish-surface/src/she
 
 const root = process.cwd();
 const publicDir = 'packages/9-public/@prisma';
-const outsideRepos = ['composer', 'prisma-cli', 'pdp-control-plane', 'create-prisma'];
+const outsideRepos = ['composer', 'prisma-cli', 'pdp-control-plane', 'create-prisma', 'web'];
 const lastRelease = 'v8.0.0-rc.25';
 
 function gitShow(path) {
@@ -106,6 +106,8 @@ const isDoc = (file) => /\.(md|mdx|mdc)$/.test(file);
 
 function categoryOf(file, specifier) {
   const outside = /^wip\/repos\/([^/]+)\//.exec(file);
+  // The documentation site: what it names is user documentation, whatever the file type.
+  if (outside?.[1] === 'web') return 'docs';
   if (outside) {
     if (isGenerated(file)) return `outside:${outside[1]}:generated`;
     return `outside:${outside[1]}`;
