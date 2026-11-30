@@ -330,6 +330,63 @@ describe('runnerFailureFacts, rows that hold a removed stored value', () => {
     });
   });
 
+  it('names the rename that keeps a reused column whose drop objects in the database block', () => {
+    const userWith = (field: string) => ({
+      domain: {
+        namespaces: {
+          app: {
+            models: {
+              User: {
+                fields: {
+                  [field]: { nullable: true, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
+                },
+                relations: {},
+                storage: { table: 'users', fields: { [field]: { column: 'n' } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const perSpacePlans = new Map([
+      [
+        'app',
+        {
+          ...makePerSpacePlan(),
+          displayOps: [{ id: 'policy.drop' }, { id: 'column.users.n.drop' }],
+          dataLoss: [
+            {
+              operationIndex: 1,
+              subject: {
+                kind: 'field',
+                namespaceId: asNamespaceId('app'),
+                model: 'User',
+                field: 'nick',
+              },
+              loss: 'drop',
+            },
+          ],
+          destinationContract: userWith('alias'),
+        } as unknown as PerSpacePlan,
+      ],
+    ]);
+    const failure = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'blocked', {
+      meta: {
+        failingSpace: 'app',
+        operationId: 'column.users.n.drop',
+        blockingObjects: [{ kind: 'view', name: 'reporting.user_names' }],
+      },
+    });
+
+    expect(
+      runnerFailureFacts(
+        failure,
+        collectOrdered(['app'], perSpacePlans),
+        userWith('nick') as unknown as ContractWithDomain,
+      ).keepColumnRename,
+    ).toEqual({ deleted: 'User.nick', rename: 'User.nick:User.alias' });
+  });
+
   function storedByOf(
     origin: Readonly<Record<string, string>>,
     destination: Readonly<Record<string, string>>,

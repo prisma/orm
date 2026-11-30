@@ -124,6 +124,7 @@ import {
   quoteIdentifier,
 } from '@internal/target-postgres/sql-utils';
 import {
+  type PostgresColumnDependent,
   PostgresDatabaseSchemaNode,
   PostgresExtensionSchemaNode,
   PostgresNamespaceSchemaNode,
@@ -785,12 +786,14 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       // control connection, so a parallel walk only serialises behind the wire
       // protocol and trips pg's "already executing a query" deprecation.
       const namespaces: Record<string, PostgresNamespaceSchemaNode> = {};
+      const readSchemas = [...declaredTablesBySchema.keys()];
       for (const [resolved, declaredHere] of declaredTablesBySchema) {
         const namespace = await this.introspectSchema(
           driver,
           resolved,
           declaredHere.tables,
           (table, column) => contractColumnsOf.columnOf(declaredHere.namespaceIds, table, column),
+          readSchemas,
         );
         defineOwn(namespaces, resolved, namespace);
       }
@@ -941,11 +944,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     schema: string,
     declaredTables: ReadonlySet<string>,
     contractColumnOf: (table: string, column: string) => ContractColumn | undefined,
+    readSchemas: readonly string[],
   ): Promise<PostgresNamespaceSchemaNode> {
     // Issue the schema-wide queries one at a time. A single control connection
     // serialises queries anyway, so Promise.all buys no parallelism here and
     // makes pg emit a "client is already executing a query" deprecation. One
-    // schema-wide query per relation kind keeps this to 7 round-trips, not 6T+1.
+    // schema-wide query per relation kind keeps the round-trips fixed, not one per table.
     // Query all tables
     const tablesResult = await driver.query<{ table_name: string }>(
       `SELECT table_name
@@ -1589,6 +1593,29 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       rlsEnabledResult.rows.map((row) => [row.tablename, row.rls_enabled]),
     );
 
+    const dependentsResult = await driver.query<{
+      table: string;
+      column: string;
+      kind: string;
+      name: string;
+      policy_schema: string | null;
+      policy_table: string | null;
+    }>(COLUMN_DEPENDENTS_SQL, [schema, readSchemas]);
+    const dependentsByTable = new Map<string, PostgresColumnDependent[]>();
+    for (const row of dependentsResult.rows) {
+      const list = dependentsByTable.get(row.table) ?? [];
+      list.push({
+        column: row.column,
+        kind: row.kind,
+        name: row.name,
+        policyOn:
+          row.policy_schema === null || row.policy_table === null
+            ? undefined
+            : { schemaName: row.policy_schema, table: row.policy_table },
+      });
+      dependentsByTable.set(row.table, list);
+    }
+
     const tables: Record<string, PostgresTableSchemaNode> = {};
     for (const [tableName, input] of Object.entries(tableInputs)) {
       if (OTHER_TOOL_MIGRATION_TABLES.has(tableName) && !declaredTables.has(tableName)) continue;
@@ -1598,6 +1625,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         new PostgresTableSchemaNode({
           ...input,
           policies: policiesByTable.get(tableName) ?? [],
+          columnDependents: dependentsByTable.get(tableName) ?? [],
           rlsEnabled: rlsEnabledByTable.get(tableName) ?? false,
         }),
       );
@@ -1610,6 +1638,38 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
     });
   }
 }
+
+/**
+ * The objects that depend normally on a column of a table in schema `$1`, and not automatically as the table's own constraints do, which `DROP COLUMN` without `CASCADE` cannot drop, apart from the policies of tables in the schemas `$2` that introspection reads as policies. A view is named, not its rewrite rule; a policy comes with its own name and table, any other object with the kind and schema-qualified identity `pg_identify_object` gives it.
+ */
+const COLUMN_DEPENDENTS_SQL = `SELECT t.relname AS "table", a.attname AS "column", o.type AS "kind",
+  COALESCE(p.polname, o.identity) AS "name", pn.nspname AS "policy_schema", pc.relname AS "policy_table"
+FROM pg_catalog.pg_depend d
+JOIN pg_catalog.pg_class t ON t.oid = d.refobjid
+JOIN pg_catalog.pg_namespace tn ON tn.oid = t.relnamespace
+JOIN pg_catalog.pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+LEFT JOIN pg_catalog.pg_rewrite r ON d.classid = 'pg_catalog.pg_rewrite'::regclass AND r.oid = d.objid
+LEFT JOIN pg_catalog.pg_policy p ON d.classid = 'pg_catalog.pg_policy'::regclass AND p.oid = d.objid
+LEFT JOIN pg_catalog.pg_class pc ON pc.oid = p.polrelid
+LEFT JOIN pg_catalog.pg_namespace pn ON pn.oid = pc.relnamespace
+CROSS JOIN LATERAL pg_catalog.pg_identify_object(
+  CASE WHEN r.oid IS NULL THEN d.classid ELSE 'pg_catalog.pg_class'::regclass END,
+  COALESCE(r.ev_class, d.objid),
+  CASE WHEN r.oid IS NULL THEN d.objsubid ELSE 0 END
+) o
+WHERE d.refclassid = 'pg_catalog.pg_class'::regclass
+  AND d.refobjsubid > 0
+  AND d.deptype = 'n'
+  AND tn.nspname = $1
+  AND (r.oid IS NULL OR r.ev_class <> t.oid)
+  AND NOT (p.oid IS NOT NULL AND pn.nspname = ANY($2::text[]))
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_depend own
+    WHERE own.classid = d.classid AND own.objid = d.objid
+      AND own.refclassid = d.refclassid AND own.refobjid = d.refobjid
+      AND own.refobjsubid = d.refobjsubid AND own.deptype IN ('a', 'i')
+  )
+ORDER BY 1, 2, 3, 4`;
 
 /**
  * Normalises a `name[]` column value from Postgres catalog views such as

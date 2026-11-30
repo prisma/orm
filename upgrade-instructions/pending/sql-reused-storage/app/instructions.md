@@ -35,7 +35,7 @@ prisma db update --rename User.nick:User.alias
 prisma db update --rename Status.CANCELLED:Status.VOIDED
 ```
 
-To start the new one empty, pass `--delete Account`, `--delete User.nick` or `--delete Status.CANCELLED`. A script that ran such a change with no flag now fails with `CLI.CONSENT_REQUIRED`; add the flag it prints.
+To start the new one empty, pass `--delete Account`, `--delete User.nick` or `--delete Status.CANCELLED`. A script that ran such a change with no flag now fails with `CLI.CONSENT_REQUIRED`; add the flag it prints. On PostgreSQL, `--delete User.nick` is refused, with the rename offered, when a row-level security policy of a table the contract does not manage or a view uses the column, and under `migration plan` when the project has another contract space; `db update --delete User.nick` against a database works there.
 
 `db init` and `db update` now write `migrations/snapshots/<hash>/` on every apply, even with `--db` and no ref, so a later `db update` against that database plans from it. Commit the folder to version control.
 

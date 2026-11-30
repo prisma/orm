@@ -964,19 +964,31 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
             column,
           });
           const ofOwnTable = (object: string) => ({ object, table: { namespaceId, table } });
+          const policy = (
+            name: string,
+            on: { readonly schemaName: string; readonly table: string },
+          ) => ({
+            object: `row-level security policy "${name}"`,
+            table: {
+              namespaceId: namespaceIdOfDdlSchema(options.contract, on.schemaName),
+              table: on.table,
+            },
+          });
+          const unshown = first.unshown.map((dependent) =>
+            dependent.policyOn === undefined
+              ? { object: `${dependent.kind} "${dependent.name}"`, table: undefined }
+              : policy(dependent.name, dependent.policyOn),
+          );
           return {
             objects: [
-              ...first.policies.map((policy) => ({
-                object: `policy "${policy.name}"`,
-                table: {
-                  namespaceId: namespaceIdOfDdlSchema(options.contract, policy.schemaName),
-                  table: policy.table,
-                },
-              })),
+              ...first.policies.map((found) =>
+                policy(found.name, { schemaName: found.schemaName, table: found.table }),
+              ),
               ...first.checks.map((name) => ofOwnTable(`check "${name}"`)),
               ...first.indexes.map((name) => ofOwnTable(`index "${name}"`)),
+              ...unshown,
             ],
-            // A plan with no origin reads the database, which holds every contract space's objects.
+            // A plan with no origin reads the database, whose dependency records name every object that uses the column.
             complete: options.origin === null,
           };
         },

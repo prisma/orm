@@ -33,7 +33,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
-import { subjectText } from '../statements/plan-questions';
+import { reusedColumnRename, subjectText } from '../statements/plan-questions';
 import { isDiscriminatorField } from '../statements/variants';
 import type {
   FailedPrecheckReport,
@@ -140,6 +140,7 @@ function failureReports(
   | 'rowsWithoutValue'
   | 'rowsHoldingValue'
   | 'rowsFailingCheck'
+  | 'keepColumnRename'
   | 'failedMigration'
 > {
   const resolution = resolutions.find(({ spaceId }) => spaceId === failure.meta.failingSpace);
@@ -183,11 +184,31 @@ function failureReports(
       ),
     ),
     ...ifDefined('rowsFailingCheck', rowsFailingCheckReport(rowsFailingCheck)),
+    ...ifDefined('keepColumnRename', keepColumnRenameOf(failure, resolution, origin)),
     ...ifDefined(
       'failedMigration',
       edge === undefined ? undefined : { spaceId: resolution.spaceId, edge },
     ),
   };
+}
+
+/** The rename that keeps a reused column, when objects in the database blocked the drop of its column. */
+function keepColumnRenameOf(
+  failure: MigrationRunnerFailure,
+  resolution: OrderedResolution,
+  origin: ContractWithDomain | undefined,
+): RunnerFailureFacts['keepColumnRename'] {
+  if (failure.meta.blockingObjects === undefined || origin === undefined) return undefined;
+  const { entry } = resolution;
+  const operationIndex = entry.displayOps.findIndex(({ id }) => id === failure.meta['operationId']);
+  const lost = entry.dataLoss.find((loss) => loss.operationIndex === operationIndex);
+  return lost === undefined
+    ? undefined
+    : reusedColumnRename(lost.subject, {
+        origin,
+        destination: entry.destinationContract,
+        statements: [],
+      });
 }
 
 function failedPrecheckOf(

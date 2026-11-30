@@ -43,7 +43,7 @@ describe('dataLossQuestion for data no model names', () => {
     });
   });
 
-  it('says no model of a known origin contract stores it', () => {
+  it('says no model stored it before the change, and gives no note on an answer shared across databases, since none is recorded', () => {
     const question = dataLossQuestion(drop, {
       origin,
       destination,
@@ -51,11 +51,12 @@ describe('dataLossQuestion for data no model names', () => {
       canConvert: true,
       originKnown: true,
       temporaryValues: [],
+      sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
 
     expect({ question: question.question, verbs: question.verbs }).toEqual({
       question:
-        'Drop column age from user would lose the data in "public.user.age", which no model of the origin contract stores.',
+        'Drop column age from user would lose the data in "public.user.age", which no model stored before this change.',
       verbs: ['delete'],
     });
   });

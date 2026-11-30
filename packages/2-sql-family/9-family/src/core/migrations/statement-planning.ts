@@ -151,19 +151,26 @@ export interface NamespaceRename {
   readonly to: string;
 }
 
-/** An object that dropping a column removes with it, and the table the object belongs to. */
+/** An object that uses a column, which dropping the column removes or cannot remove. */
 export interface ColumnDependent {
-  /** The object as the target names it, such as `policy "posts_read"`. */
+  /** The object as the target names it to a user, such as `row-level security policy "posts_read"`. */
   readonly object: string;
-  readonly table: ModelTable;
+  /**
+   * The table a contract declares the object on, or `undefined` for an object no contract can
+   * declare, such as a view.
+   */
+  readonly table: ModelTable | undefined;
 }
 
-/** What dropping a column removes with it, as the working schema shows it. */
+/** The objects that use a column, as the working schema shows them. */
 export interface ColumnDependents {
   readonly objects: readonly ColumnDependent[];
   /**
-   * False when objects other contract spaces declare can use the column and the working schema
-   * does not show them, as when it is built from the origin contract alone.
+   * Whether `objects` lists every object that uses the column. A target knows this from where the
+   * working schema came from: the plan options' `origin` is `null` exactly when the schema was read
+   * from a database, which holds every object; a schema built from the origin contract shows none
+   * that other contract spaces declare. A target whose drop removes only objects of the column's
+   * own table may always return `true`.
    */
   readonly complete: boolean;
 }
@@ -220,9 +227,9 @@ export interface StatementPlanningTarget<TCall extends StatementPlanningCall> {
    */
   dropColumnCalls(column: SchemaColumn): readonly TCall[];
   /**
-   * The objects `dropColumnCalls` removes with the column, such as policies of other tables: the
-   * plan refuses the drop when one is on a table it does not manage, since the diff would not
-   * create it again.
+   * The objects that use the column, such as policies of other tables or views: the plan refuses
+   * the drop when one is on a table it does not manage, or on no table, since the diff would not
+   * create it again. See {@link ColumnDependents.complete} for when the list may be partial.
    */
   columnDependents(column: SchemaColumn): ColumnDependents;
   /** Applies a call to the working schema. */
@@ -311,6 +318,11 @@ function tableKey(table: ModelTable): string {
 export interface StatementOwnership {
   readonly oracle: SchemaOwnership | undefined;
   readonly spaceId: string;
+}
+
+/** A table as a message names it: with its namespace when that is not `namespaceId`. */
+function tableText(table: ModelTable, namespaceId: string): string {
+  return table.namespaceId === namespaceId ? table.table : `${table.namespaceId}.${table.table}`;
 }
 
 /** A contract space other than the one planned that declares the namespace, if any. */
@@ -510,7 +522,13 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     const keyed = keyedColumnRefused(this.#fromContract, this.#contract, reused, location, rename);
     if (keyed !== undefined) return notOk(keyed);
     const change = `${fieldsText(reused.fields)} ${reused.fields.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`;
-    const dependentsRefused = this.#dependentsRefusal(location, change, rename);
+    const removed = reused.fields.map((field) => fieldStatementText(this.#fromContract, field));
+    const dependentsRefused = this.#dependentsRefusal(
+      location,
+      `${removed.length === 1 ? 'Field' : 'Fields'} ${joinedList(removed.map((field) => `"${field}"`))} ${removed.length === 1 ? 'is' : 'are'} removed while a new field is stored in column "${reused.column}"`,
+      rename,
+      removed.map((field) => `--delete ${field}`).join(' '),
+    );
     if (dependentsRefused !== undefined) return notOk(dependentsRefused);
     return this.#emit(
       { statement: undefined, change },
@@ -643,26 +661,36 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
   }
 
   /**
-   * Refuses to drop a reused column when the drop would remove an object the diff does not create
-   * again, or when the working schema cannot show the objects another contract space declares.
+   * Refuses to drop a reused column when an object the diff does not create again uses it, or when
+   * the working schema cannot show the objects another contract space declares.
    */
   #dependentsRefusal(
     location: SchemaColumn,
     change: string,
     rename: string,
+    deletes: string,
   ): SqlPlannerConflict | undefined {
     const label = `Cannot drop column "${location.table}"."${location.column}"`;
     const routes = `To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.`;
     const dependents = this.#target.columnDependents(location);
-    const notCreatedAgain = dependents.objects.flatMap((dependent) => {
-      const why = this.#notManagedReason(dependent.table);
-      return why === undefined ? [] : [{ ...dependent, why }];
+    const notCreatedAgain = dependents.objects.flatMap(({ object, table }) => {
+      if (table === undefined)
+        return [{ object, uses: `${object} uses it, which no contract can declare` }];
+      const why = this.#notManagedReason(table, location.namespaceId);
+      return why === undefined
+        ? []
+        : [
+            {
+              object,
+              uses: `${object} of table "${tableText(table, location.namespaceId)}" uses it, and ${why}`,
+            },
+          ];
     });
     if (notCreatedAgain.length > 0) {
       return renameRefused(
         undefined,
-        `${label}: ${notCreatedAgain.map(({ object, table, why }) => `${object} of table "${table.table}" uses it, and ${why}`).join('; ')}`,
-        `${capitalized(change)}, so answering with --delete would drop the column, and with it ${joinedList(notCreatedAgain.map(({ object }) => object))}, which the plan creates again only on tables this contract manages. ${routes}`,
+        `${label}: ${notCreatedAgain.map(({ uses }) => uses).join('; ')}`,
+        `${change}, so answering with --delete would drop the column, and with it ${joinedList(notCreatedAgain.map(({ object }) => object))}, which this plan would not create again. ${routes}`,
         location,
       );
     }
@@ -671,13 +699,14 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
     return renameRefused(
       undefined,
       `${label}: contract space "${otherSpace}" may declare objects that use it`,
-      `${capitalized(change)}, so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "${otherSpace}" declares; if one of them uses the column, dropping the column fails in each database. ${routes}`,
+      `${change}, so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "${otherSpace}" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update ${deletes} against each database instead, which reads the objects that use the column from the database.`,
       location,
     );
   }
 
   /** Why the diff does not create again an object of `table`, or `undefined` when it does. */
-  #notManagedReason(table: ModelTable): string | undefined {
+  #notManagedReason(table: ModelTable, columnNamespaceId: string): string | undefined {
+    const named = `table "${tableText(table, columnNamespaceId)}"`;
     if (
       this.#contract.storage.namespaces[table.namespaceId]?.entries.table?.[table.table] ===
       undefined
@@ -689,13 +718,13 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
           entityName: table.table,
         }) === true;
       return otherSpace
-        ? `another contract space declares table "${table.table}"`
-        : `the contract does not declare table "${table.table}"`;
+        ? `another contract space declares ${named}`
+        : `the contract does not declare ${named}`;
     }
     const controlPolicy = tableControlPolicy(this.#contract, table);
     return controlPolicy === 'managed'
       ? undefined
-      : `table "${table.table}" has control policy "${controlPolicy}"`;
+      : `${named} is set to @@control(${controlPolicy})`;
   }
 
   /** A contract space other than the one planned that the ownership oracle knows, if any. */

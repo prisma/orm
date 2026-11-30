@@ -767,3 +767,19 @@ Why deferred: the slice limits reused columns to the same model so that a field 
 `migration plan` builds its schema from the app's origin contract alone (`planOffline` in `packages/1-framework/3-tooling/cli/src/control-api/operations/offline-plan.ts`), and the ownership oracle it passes answers only which spaces declare a table or a namespace, not their policies. So a policy another space declares that uses the app's column is invisible, and a `--delete` would write a bare `DROP COLUMN` that fails at apply with 2BP01. The plan therefore refuses a reused-column drop when another space is in the composition, and offers the rename. No space in this repository declares a policy today, so the refusal is broader than the risk.
 
 The fix that removes the refusal: give the offline plan the schema of every space's contract, or an oracle that reports the objects another space declares on each table, so the family can judge each object as `db update` does. Both change `packages/1-framework`.
+
+## The control-policy warning names an internal namespace, calls a table a namespace, and says "but" between equal values
+
+**Found:** manual QA round 3 of the storage takeovers pull request (prisma/orm#31295), 2026-12-01; older than the pull request.
+
+Every run of a project with row-level security roles prints `⚠ control policy suppressed: namespace "__unbound__" — namespace '__unbound__' has effective control 'external' but declared 'external'`, and a table with `@@control(observed)` prints `table "public.audit" — namespace 'public' has effective control 'observed' but declared 'observed'`. The text comes from `postgresSuppressionSummary` in `packages/3-targets/postgres/1-target/src/core/migrations/control-policy.ts`, the same on `origin/main`: it names `subject.namespaceId` as "namespace" whatever the subject is, prints the internal id `__unbound__`, and adds `but declared '<policy>'` whenever a policy is declared, even when it equals the effective one.
+
+Why deferred: not this pull request's change, and the wording belongs to the control-policy code, which has its own tests and its MongoDB twin (`mongo-suppressed-calls.ts`).
+
+## A hand-made policy on a tolerated table fails schema verification
+
+**Found:** manual QA round 3 of the storage takeovers pull request (prisma/orm#31295), 2026-12-01; older than the pull request.
+
+The case: `audit @@control(tolerated)` with a row-level security policy made by hand in the database. Any apply then fails `MIGRATION.SCHEMA_VERIFY_FAILED` ("extra: …/audit_read"), at the origin contract too, before any change. `schema-verify.ts` in `packages/2-sql-family/9-family/src/core/diff/` grades an extra policy `extraAuxiliary`, and `dispositionForCategory` in `packages/1-framework/1-core/framework-components/src/control/verifier-disposition.ts` suppresses only `extraNestedElement` under `tolerated`, so the extra policy fails. Both are the same on `origin/main`. So on such a table the rename route a reused-column refusal offers cannot finish.
+
+Why deferred: whether `tolerated` should accept objects the database adds to a table is a decision about what the control policy promises, and the grading lives in `packages/1-framework`.

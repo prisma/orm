@@ -5,7 +5,11 @@ import type {
   OpFactoryCall,
 } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
-import { planStatements } from '../src/core/migrations/statement-planning';
+import {
+  type ColumnDependents,
+  planStatements,
+  type StatementOwnership,
+} from '../src/core/migrations/statement-planning';
 import type { ReusedTable } from '../src/core/migrations/storage-renames';
 import { planStoredRewrites } from '../src/core/migrations/stored-rewrites';
 import { testCodecLookup } from './enum-entity-fixtures';
@@ -13,6 +17,7 @@ import {
   ALL_CLASSES,
   contractOf,
   fakeTarget,
+  type ModelSpec,
   planned,
   rejection,
   renameField,
@@ -248,6 +253,140 @@ describe('planStatements, a new field stored in a key column of a field the chan
         ),
       ).calls,
     ).toEqual([]);
+  });
+});
+
+describe('planStatements, a new field stored in a column that objects of the database use', () => {
+  const users = { table: 'users', fields: { id: 'id', nick: 'n' } };
+  const origin = (audit: ModelSpec | undefined) =>
+    contractOf({ User: users, ...(audit === undefined ? {} : { Audit: audit }) });
+  const destination = (audit: ModelSpec | undefined) =>
+    contractOf({
+      User: { table: 'users', fields: { id: 'id', alias: 'n' } },
+      ...(audit === undefined ? {} : { Audit: audit }),
+    });
+  const auditPolicy = {
+    object: 'row-level security policy "audit_read"',
+    table: { namespaceId: 'app', table: 'audit' },
+  };
+  const otherSpace = (declaresAudit: boolean): StatementOwnership => ({
+    spaceId: 'main',
+    oracle: {
+      declaresEntity: ({ entityName }) => declaresAudit && entityName === 'audit',
+      namespaceDeclaringSpaces: () => ['main', 'ext'],
+    },
+  });
+  const planWith = (
+    audit: ModelSpec | undefined,
+    dependents: ColumnDependents,
+    ownership: StatementOwnership | undefined,
+    statements: Parameters<typeof planStatements>[0]['statements'] = [],
+  ) =>
+    planStatements({
+      policy: ALL_CLASSES,
+      statements,
+      fromContract: origin(audit),
+      contract: destination(audit),
+      target: {
+        ...fakeTarget(['app.users', 'app.audit'], { 'app.users': ['id', 'n'] }),
+        columnDependents: () => dependents,
+      },
+      ...(ownership === undefined ? {} : { ownership }),
+    });
+  const routes =
+    'To keep the values of the column under the new field, pass --rename User.nick:User.alias. To give the new field values of its own instead, pass that rename, then change the values of the column yourself in each database.';
+
+  it.each([
+    [
+      'on a table the contract observes',
+      { table: 'audit', control: 'observed' as const, fields: { id: 'id' } },
+      [auditPolicy],
+      true,
+      undefined,
+      'row-level security policy "audit_read" of table "audit" uses it, and table "audit" is set to @@control(observed)',
+      'row-level security policy "audit_read"',
+    ],
+    [
+      'on a table no contract declares',
+      undefined,
+      [auditPolicy],
+      true,
+      undefined,
+      'row-level security policy "audit_read" of table "audit" uses it, and the contract does not declare table "audit"',
+      'row-level security policy "audit_read"',
+    ],
+    [
+      'on a table another contract space declares',
+      undefined,
+      [auditPolicy],
+      true,
+      otherSpace(true),
+      'row-level security policy "audit_read" of table "audit" uses it, and another contract space declares table "audit"',
+      'row-level security policy "audit_read"',
+    ],
+    [
+      'in another namespace',
+      undefined,
+      [{ ...auditPolicy, table: { namespaceId: 'ext', table: 'audit' } }],
+      true,
+      undefined,
+      'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
+      'row-level security policy "audit_read"',
+    ],
+    [
+      'that belongs to no table',
+      undefined,
+      [{ object: 'view "app.user_names"', table: undefined }],
+      true,
+      undefined,
+      'view "app.user_names" uses it, which no contract can declare',
+      'view "app.user_names"',
+    ],
+  ])(
+    'refuses the drop when an object %s uses the column, and plans the rename it offers',
+    (_, audit, objects, complete, ownership, reason, named) => {
+      expect(rejection(planWith(audit, { objects, complete }, ownership))).toMatchObject({
+        summary: `Cannot drop column "users"."n": ${reason}`,
+        why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column, and with it ${named}, which this plan would not create again. ${routes}`,
+      });
+      expect(
+        planned(
+          planWith(audit, { objects, complete }, ownership, [renameField('User', 'nick', 'alias')]),
+        ).calls,
+      ).toEqual([]);
+    },
+  );
+
+  it('drops the column with an object of a managed table, which the diff creates again', () => {
+    expect(
+      planned(
+        planWith(
+          { table: 'audit', fields: { id: 'id' } },
+          { objects: [auditPolicy], complete: true },
+          undefined,
+        ),
+      ).calls,
+    ).toEqual(['drop app.users.n']);
+  });
+
+  it("refuses the drop when the schema may not show another contract space's objects, and plans the rename it offers", () => {
+    const dependents = { objects: [], complete: false };
+    expect(rejection(planWith(undefined, dependents, otherSpace(false)))).toMatchObject({
+      summary:
+        'Cannot drop column "users"."n": contract space "ext" may declare objects that use it',
+      why: `Field "User.nick" is removed while a new field is stored in column "n", so answering with --delete would drop the column. This plan is made from the contracts, which do not show the objects contract space "ext" declares; if one of them uses the column, dropping the column fails in each database. ${routes} To let the values go, run db update --delete User.nick against each database instead, which reads the objects that use the column from the database.`,
+    });
+    expect(
+      planned(
+        planWith(undefined, dependents, otherSpace(false), [renameField('User', 'nick', 'alias')]),
+      ).calls,
+    ).toEqual([]);
+  });
+
+  it('drops the column when the schema may not show every object but no other contract space exists', () => {
+    expect(planned(planWith(undefined, { objects: [], complete: false }, undefined)).calls).toEqual(
+      ['drop app.users.n'],
+    );
   });
 });
 

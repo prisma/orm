@@ -44,6 +44,7 @@ export {
   type PostgresRoleSchemaNodeInput,
 } from '../core/schema-ir/postgres-role-schema-node';
 export {
+  type PostgresColumnDependent,
   PostgresTableSchemaNode,
   type PostgresTableSchemaNodeInput,
 } from '../core/schema-ir/postgres-table-schema-node';

@@ -17,7 +17,10 @@ import {
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import { PostgresNamespaceSchemaNode } from '../schema-ir/postgres-namespace-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
-import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
+import {
+  type PostgresColumnDependent,
+  PostgresTableSchemaNode,
+} from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind } from '../schema-ir/schema-node-kinds';
 import { sqlMentionsColumn } from './column-mentions';
 import {
@@ -299,6 +302,10 @@ function rebuildTable(
     ),
     ...ifDefined('annotations', table.annotations),
     policies: table.policies.map((policy) => withPolicy(policy, edit.policy(policy), rewrite)),
+    columnDependents: table.columnDependents.map((dependent) => ({
+      ...dependent,
+      column: columnName(dependent.column),
+    })),
     rlsEnabled: table.rlsEnabled,
   });
 }
@@ -643,6 +650,8 @@ export function droppedBeforeColumn(
   readonly checks: readonly string[];
   readonly indexes: readonly string[];
   readonly policies: readonly PolicyLocation[];
+  /** The objects that use the column which the schema does not show, as the database recorded them. */
+  readonly unshown: readonly PostgresColumnDependent[];
 } {
   const reach = columnDropReach(dropped);
   const table = Object.values(schema.namespaces).find(
@@ -665,6 +674,9 @@ export function droppedBeforeColumn(
           .filter((policy) => usesColumn(policy, ownTable))
           .map(({ name }) => ({ schemaName: namespace.schemaName, table: other.name, name }));
       }),
+    ),
+    unshown: (table?.columnDependents ?? []).filter(
+      (dependent) => dependent.column === dropped.column,
     ),
   };
 }
@@ -691,6 +703,7 @@ export function dropColumnInPostgresSchema(
     foreignKeys: table.foreignKeys.filter((fk) => !involves(fk)),
     indexes: table.indexes.filter((index) => !indexInvolves(index)),
     checks: table.checks?.filter((check) => !reach.check(check)),
+    columnDependents: table.columnDependents.filter((dependent) => dependent.column !== column),
   }));
 }
 
@@ -723,6 +736,7 @@ interface TableParts {
   readonly indexes: PostgresTableSchemaNode['indexes'];
   readonly checks: PostgresTableSchemaNode['checks'] | undefined;
   readonly policies: PostgresTableSchemaNode['policies'];
+  readonly columnDependents: PostgresTableSchemaNode['columnDependents'];
 }
 
 /** The schema with one table rebuilt from its parts, the parts `edit` returns replaced. */
@@ -744,6 +758,7 @@ function withTableEdited(
       ...ifDefined('checks', parts.checks),
       ...ifDefined('annotations', table.annotations),
       policies: parts.policies,
+      columnDependents: parts.columnDependents,
       rlsEnabled: table.rlsEnabled,
     });
   };
@@ -781,6 +796,7 @@ function partsOf(table: PostgresTableSchemaNode): TableParts {
     indexes: table.indexes,
     checks: table.checks,
     policies: table.policies,
+    columnDependents: table.columnDependents,
   };
 }
 

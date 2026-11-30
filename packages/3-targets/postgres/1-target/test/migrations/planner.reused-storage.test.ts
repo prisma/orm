@@ -24,6 +24,10 @@ import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
 import { postgresCreateNamespace } from '../../src/core/postgres-schema';
 import { PostgresDatabaseSchemaNode } from '../../src/core/schema-ir/postgres-database-schema-node';
 import { PostgresNamespaceSchemaNode } from '../../src/core/schema-ir/postgres-namespace-schema-node';
+import {
+  type PostgresColumnDependent,
+  PostgresTableSchemaNode,
+} from '../../src/core/schema-ir/postgres-table-schema-node';
 import { postgresTypeComponents } from '../postgres-type-lookups';
 import { stubLowerer } from './rename-table-fixtures';
 
@@ -283,30 +287,30 @@ function plan(
   return result;
 }
 
-/** The schema of `contract` with its default schema's tables in DDL schema `schemaName` instead. */
-function inSchema(contract: Contract<SqlStorage>, schemaName: string): PostgresDatabaseSchemaNode {
-  const schema = postgresContractToSchema(contract, postgresTypeComponents);
+/** The schema with `dependents` recorded on table `table`, as introspection reads them from the database. */
+function withColumnDependents(
+  schema: PostgresDatabaseSchemaNode,
+  table: string,
+  dependents: readonly PostgresColumnDependent[],
+): PostgresDatabaseSchemaNode {
   return new PostgresDatabaseSchemaNode({
     ...schema,
     namespaces: Object.fromEntries(
-      Object.values(schema.namespaces).map((namespace) => [
-        schemaName,
-        new PostgresNamespaceSchemaNode({ ...namespace, schemaName }),
+      Object.entries(schema.namespaces).map(([key, namespace]) => [
+        key,
+        new PostgresNamespaceSchemaNode({
+          ...namespace,
+          tables: Object.fromEntries(
+            Object.entries(namespace.tables).map(([name, node]) => [
+              name,
+              name === table
+                ? new PostgresTableSchemaNode({ ...node, columnDependents: dependents })
+                : node,
+            ]),
+          ),
+        }),
       ]),
     ),
-    existingSchemas: [...schema.existingSchemas, schemaName],
-  });
-}
-
-/** The schema of `first` with the DDL schemas of `second` added. */
-function merged(
-  first: PostgresDatabaseSchemaNode,
-  second: PostgresDatabaseSchemaNode,
-): PostgresDatabaseSchemaNode {
-  return new PostgresDatabaseSchemaNode({
-    ...first,
-    namespaces: { ...first.namespaces, ...second.namespaces },
-    existingSchemas: [...new Set([...first.existingSchemas, ...second.existingSchemas])],
   });
 }
 
@@ -636,26 +640,35 @@ describe('Postgres planner, a new field stored in the column of a field the chan
         const to = contractOf('to', { ...toUsers, ...postsWith(control) });
         expectRefused(
           planResult(from, to),
-          `Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and table "posts" has control policy "${control}"`,
+          `Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and table "posts" is set to @@control(${control})`,
         );
         expect(await labelsOf(plan(from, to, [nickToAlias]))).toEqual([]);
       },
     );
 
-    it('a table no contract declares, in a schema the plan does not touch', async () => {
+    it.each([
+      [
+        'a table in a schema no contract declares, read from the database',
+        { kind: 'policy', name: 'audit_read', policyOn: { schemaName: 'ext', table: 'audit' } },
+        'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
+      ],
+      [
+        'no table, such as a view, read from the database',
+        { kind: 'view', name: 'reporting.user_names', policyOn: undefined },
+        'view "reporting.user_names" uses it, which no contract can declare',
+      ],
+    ])('%s', async (_, dependent, reason) => {
       const from = contractOf('from', fromUsers);
       const to = contractOf('to', toUsers);
       const start = {
-        database: merged(
+        database: withColumnDependents(
           postgresContractToSchema(from, postgresTypeComponents),
-          inSchema(contractOf('audit', postsWith()), 'audit'),
+          'users',
+          [{ column: 'n', ...dependent }],
         ),
         origin: null,
       };
-      expectRefused(
-        planResult(from, to, [], start),
-        'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and the contract does not declare table "posts"',
-      );
+      expectRefused(planResult(from, to, [], start), `Cannot drop column "users"."n": ${reason}`);
       expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
     });
 
@@ -669,7 +682,7 @@ describe('Postgres planner, a new field stored in the column of a field the chan
       };
       expectRefused(
         planResult(from, to, [], start),
-        'Cannot drop column "users"."n": policy "posts_read" of table "posts" uses it, and another contract space declares table "posts"',
+        'Cannot drop column "users"."n": row-level security policy "posts_read" of table "posts" uses it, and another contract space declares table "posts"',
       );
       expect(await labelsOf(plan(from, to, [nickToAlias], start))).toEqual([]);
     });

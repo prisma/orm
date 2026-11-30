@@ -1,8 +1,9 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
   planOriginOf,
+  type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
@@ -381,4 +382,69 @@ describe('a reused column drop planned from the contract and from the database',
     );
     expect(policies.rows).toEqual([{ policyname: 'posts_read' }]);
   });
+  it.each([
+    [
+      'a policy of a table in a schema the plan does not read',
+      [
+        'CREATE SCHEMA ext',
+        'CREATE TABLE ext.audit (id int4 PRIMARY KEY)',
+        'ALTER TABLE ext.audit ENABLE ROW LEVEL SECURITY',
+        'CREATE POLICY audit_read ON ext.audit FOR SELECT USING (EXISTS (SELECT 1 FROM public.users WHERE users.n > 0))',
+      ],
+      'row-level security policy "audit_read" of table "ext.audit" uses it, and the contract does not declare table "ext.audit"',
+    ],
+    [
+      'a view in any schema',
+      ['CREATE SCHEMA reporting', 'CREATE VIEW reporting.user_names AS SELECT n FROM public.users'],
+      'view "reporting.user_names" uses it, which no contract can declare',
+    ],
+  ])(
+    'refuses to drop the column when %s uses it, as the database records, and plans the rename that keeps it',
+    {
+      timeout: testTimeout,
+    },
+    async (_, statements, reason) => {
+      const origin = contractOf('reused-column-unread-origin', 'nick');
+      const destination = contractOf('reused-column-unread-destination', 'alias');
+      await driver!.query(
+        `CREATE TABLE public.users (
+         id int4 PRIMARY KEY,
+         n int4,
+         CONSTRAINT users_n_check CHECK (n > 0),
+         CONSTRAINT users_id_check CHECK (id > 0)
+       )`,
+      );
+      await driver!.query('CREATE INDEX users_n_expr_idx ON public.users ((n + 1))');
+      await driver!.query('CREATE INDEX users_id_expr_idx ON public.users ((id + 1))');
+      for (const statement of statements) await driver!.query(statement);
+      const schema = (await familyInstance.introspect({ driver: driver! })) as SqlSchemaIRNode;
+      const planFromDatabase = (statementsGiven: readonly ResolvedMigrationStatement[]) =>
+        createPostgresMigrationPlanner(controlAdapter).plan({
+          contract: destination,
+          schema,
+          policy: ALL_CLASSES,
+          fromContract: origin,
+          origin: null,
+          statements: statementsGiven,
+          frameworkComponents,
+          spaceId: APP_SPACE_ID,
+          snapshotsImportPath: '../../snapshots',
+        });
+
+      expect(planFromDatabase([])).toMatchObject({
+        kind: 'failure',
+        conflicts: [{ summary: `Cannot drop column "users"."n": ${reason}` }],
+      });
+      const renamed = planFromDatabase([
+        {
+          kind: 'rename',
+          entity: 'field',
+          from: { namespaceId: asNamespaceId('public'), model: 'User', field: 'nick' },
+          to: { namespaceId: asNamespaceId('public'), model: 'User', field: 'alias' },
+        },
+      ]);
+      if (renamed.kind !== 'success') throw new Error(JSON.stringify(renamed.conflicts));
+      expect(await Promise.all(renamed.plan.operations)).toEqual([]);
+    },
+  );
 });

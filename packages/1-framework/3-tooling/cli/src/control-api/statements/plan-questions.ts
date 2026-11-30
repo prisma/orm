@@ -417,7 +417,7 @@ function lossText(
       return `would lose the values of value object field "${text}"`;
     case 'storage': {
       const named = originKnown
-        ? 'which no model of the origin contract stores'
+        ? 'which no model stored before this change'
         : 'named by its storage name because the origin contract is unknown';
       if (loss === 'typeChange') {
         return `would change the type of "${text}", ${named}, and can change or lose its values`;
@@ -644,6 +644,25 @@ function newModelFieldsStoredAs(
   return newModelFields(subject, contracts).filter(
     (field) => fieldStoredWhere(contracts.destination, { ...model, field }) === where,
   );
+}
+
+/**
+ * For a removed field whose column one new field of its model takes, the field as a statement names
+ * it and the rename that keeps the column's values under the new field.
+ */
+export function reusedColumnRename(
+  subject: MigrationSubject,
+  contracts: StatementContracts & { readonly destination: ContractWithDomain },
+): { readonly deleted: string; readonly rename: string } | undefined {
+  if (subject.kind !== 'field') return undefined;
+  const [only, ...rest] = newModelFieldsStoredAs(subject, contracts);
+  if (only === undefined || rest.length > 0) return undefined;
+  const deleted = subjectText(subject, contracts);
+  const model = renamedModel(subject, contracts) ?? subject;
+  return {
+    deleted,
+    rename: `${deleted}:${modelStatementText(contracts.destination, model)}.${only}`,
+  };
 }
 
 /** The new member of the destination enum that stores the value of a removed member. */
@@ -1099,7 +1118,9 @@ export function dataLossQuestion(
     ...(keepData?.lead === undefined ? [] : [keepData.lead]),
     ...(keepData?.ways ?? []),
     ...newRequiredFieldNote(loss.subject, contracts),
-    ...(contracts.sharedSnapshotAnswer === undefined ? [] : [contracts.sharedSnapshotAnswer]),
+    ...(contracts.sharedSnapshotAnswer === undefined || loss.subject.kind === 'storage'
+      ? []
+      : [contracts.sharedSnapshotAnswer]),
   ];
   const question =
     operations.length > 1

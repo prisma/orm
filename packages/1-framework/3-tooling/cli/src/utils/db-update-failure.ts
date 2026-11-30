@@ -1,9 +1,11 @@
 import type { MigrationRunnerFailure } from '@internal/framework-components/control';
 import type { MigrationPlanArguments } from '../control-api/operations/plan-arguments';
+import { statementFlag } from '../control-api/statements/statement-flag';
 import type { RunnerFailureFacts } from '../control-api/types';
 import type { CliStructuredError } from './cli-errors';
 import { chooseAction, editFileAction } from './next-actions';
 import { type CliInvocation, cliCommand, dbUpdateRerun } from './printed-command';
+import type { RunnerAdvice } from './runner-advice';
 import {
   blockingObjectsAdvice,
   dbUpdateFailedTypeChangeAdvice,
@@ -33,7 +35,10 @@ export function dbUpdateRunnerFailureError(
   const advice = refusedForDatabaseCapabilities(failure)
     ? []
     : blockingObjects !== undefined
-      ? blockingObjectsAdvice(blockingObjects, update)
+      ? [
+          ...keepColumnAdvice(facts.keepColumnRename, invocation),
+          ...blockingObjectsAdvice(blockingObjects, update),
+        ]
       : facts.failedTypeChange !== undefined
         ? dbUpdateFailedTypeChangeAdvice(facts.failedTypeChange, migrationPlan, invocation)
         : facts.rowsWithoutValue !== undefined
@@ -50,4 +55,26 @@ export function dbUpdateRunnerFailureError(
                   ]
                 : [chooseAction(`Resolve the cause the failure names, then re-run \`${update}\``)];
   return runnerFailureError(failure, advice);
+}
+
+/** The re-run that keeps a reused column under the new field, with the rename in place of the delete. */
+function keepColumnAdvice(
+  keep: RunnerFailureFacts['keepColumnRename'],
+  invocation: CliInvocation,
+): RunnerAdvice {
+  if (keep === undefined) return [];
+  const deleted = statementFlag({ verb: 'delete', text: keep.deleted });
+  const renamed = statementFlag({ verb: 'rename', text: keep.rename });
+  const statements = invocation.statementArgs ?? [];
+  const rerun = dbUpdateRerun(
+    invocation,
+    statements.includes(deleted)
+      ? statements.map((flag) => (flag === deleted ? renamed : flag))
+      : [renamed, ...statements],
+  );
+  return [
+    chooseAction(
+      `To keep the values of the column under the new field instead, re-run \`${rerun}\``,
+    ),
+  ];
 }

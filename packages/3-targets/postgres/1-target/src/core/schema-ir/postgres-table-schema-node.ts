@@ -16,8 +16,24 @@ import { blindCast } from '@internal/utils/casts';
 import type { PostgresPolicySchemaNode } from './postgres-policy-schema-node';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
 
+/**
+ * An object the database records as using a column of a table, which the schema tree does not
+ * show: a policy of a table in a schema that was not read, a view, a trigger or another object.
+ */
+export interface PostgresColumnDependent {
+  readonly column: string;
+  /** The object's kind, as PostgreSQL's `pg_identify_object` names it, such as `view`. */
+  readonly kind: string;
+  /** The policy's name, or the object's schema-qualified identity as `pg_identify_object` gives it. */
+  readonly name: string;
+  /** The DDL schema and table a policy is on; `undefined` for any other object. */
+  readonly policyOn: { readonly schemaName: string; readonly table: string } | undefined;
+}
+
 export interface PostgresTableSchemaNodeInput extends SqlTableIRInput {
   readonly policies?: readonly PostgresPolicySchemaNode[];
+  /** Read from the database's dependency records; a tree derived from a contract has none. */
+  readonly columnDependents?: readonly PostgresColumnDependent[];
   /**
    * Whether row-level security is enabled on this table. Expected side:
    * stamped from the contract's `entries.rls` marker (never from the
@@ -58,6 +74,7 @@ export class PostgresTableSchemaNode extends SqlSchemaIRNode implements Diffable
   declare readonly annotations?: SqlAnnotations;
   declare readonly checks?: ReadonlyArray<SqlCheckConstraintIR>;
   readonly policies: readonly PostgresPolicySchemaNode[];
+  readonly columnDependents: readonly PostgresColumnDependent[];
   readonly rlsEnabled: boolean;
 
   constructor(input: PostgresTableSchemaNodeInput) {
@@ -96,6 +113,7 @@ export class PostgresTableSchemaNode extends SqlSchemaIRNode implements Diffable
       );
     }
     this.policies = Object.freeze([...(input.policies ?? [])]);
+    this.columnDependents = Object.freeze([...(input.columnDependents ?? [])]);
     freezeNode(this);
   }
 

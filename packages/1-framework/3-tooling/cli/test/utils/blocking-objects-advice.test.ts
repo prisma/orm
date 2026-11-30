@@ -50,4 +50,22 @@ describe('the advice for an operation that objects in the database block', () =>
       'Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db migrate --to c1a2b3`.',
     );
   });
+  it('on db update, offers first the rename that keeps a reused column whose drop the objects block', () => {
+    expect(
+      dbUpdateRunnerFailureError(
+        blocked,
+        { keepColumnRename: { deleted: 'User.nick', rename: 'User.nick:User.alias' } },
+        {
+          migrationPlan: toEmitted(originOf(undefined)),
+          invocation: {
+            ...PROJECT,
+            rerunArgs: ['--no-interactive'],
+            statementArgs: ['--delete User.nick', '--rename Post:Article'],
+          },
+        },
+      ).fix,
+    ).toBe(
+      'To keep the values of the column under the new field instead, re-run `{bin} db update --no-interactive --rename User.nick:User.alias --rename Post:Article`. Or: Drop or change view billing.v_paid in the database yourself, then re-run `{bin} db update --no-interactive --delete User.nick --rename Post:Article`.',
+    );
+  });
 });
