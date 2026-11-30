@@ -129,16 +129,31 @@ describe('validating a contract once', () => {
   });
 });
 
-describe('the saved version 1 contract behind the SQL hash tests', () => {
-  // The two every-default files there are only hashed: they hold storage alone, with an entity kind no pack registers and a value-object union SQL refuses, to reach every branch of the normal form.
-  it('reads postgres.json', () => {
-    const saved = readFileSync(
-      new URL(
-        '../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/postgres.json',
-        import.meta.url,
-      ),
-      'utf8',
-    );
-    expect(() => contractFromJson(JSON.parse(saved))).not.toThrow();
-  });
+function withoutWrittenDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutWrittenDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => key !== '_generated' && !(key === 'many' && entry === false))
+      .map(([key, entry]) => [key, withoutWrittenDefaults(entry)]),
+  );
+}
+
+describe('the saved version 1 contracts behind the SQL hash tests', () => {
+  it.each(['postgres', 'postgres-many-constructs'])(
+    'reads %s.json, and prints it back with the same content',
+    (name) => {
+      const saved: unknown = JSON.parse(
+        readFileSync(
+          new URL(
+            `../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/${name}.json`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      );
+      const printed = new PostgresContractSerializer().serializeContract(contractFromJson(saved));
+      expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
+    },
+  );
 });

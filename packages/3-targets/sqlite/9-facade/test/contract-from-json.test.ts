@@ -111,15 +111,28 @@ describe('validating a contract once', () => {
   });
 });
 
+function withoutWrittenDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutWrittenDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => key !== '_generated' && !(key === 'many' && entry === false))
+      .map(([key, entry]) => [key, withoutWrittenDefaults(entry)]),
+  );
+}
+
 describe('the saved version 1 contract behind the SQL hash tests', () => {
-  it('reads sqlite.json', () => {
-    const saved = readFileSync(
-      new URL(
-        '../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/sqlite.json',
-        import.meta.url,
+  it.each(['sqlite'])('reads %s.json, and prints it back with the same content', (name) => {
+    const saved: unknown = JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/${name}.json`,
+          import.meta.url,
+        ),
+        'utf8',
       ),
-      'utf8',
     );
-    expect(() => contractFromJson(JSON.parse(saved))).not.toThrow();
+    const printed = new SqliteContractSerializer().serializeContract(contractFromJson(saved));
+    expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
   });
 });

@@ -190,16 +190,31 @@ describe('validating a contract once', () => {
   });
 });
 
-describe('the saved version 1 contract behind the MongoDB hash tests', () => {
-  // The two every-default files there are only hashed: they hold storage alone, with an entity kind no pack registers, to reach every branch of the normal form.
-  it('reads mongo.json', () => {
-    const saved = readFileSync(
-      new URL(
-        '../../../../2-mongo-family/1-foundation/mongo-contract/test/fixtures/hash-rules/mongo.json',
-        import.meta.url,
-      ),
-      'utf8',
-    );
-    expect(() => contractFromJson(JSON.parse(saved))).not.toThrow();
-  });
+function withoutWrittenDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutWrittenDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => key !== '_generated' && !(key === 'many' && entry === false))
+      .map(([key, entry]) => [key, withoutWrittenDefaults(entry)]),
+  );
+}
+
+describe('the saved version 1 contracts behind the MongoDB hash tests', () => {
+  it.each(['mongo', 'mongo-many-constructs'])(
+    'reads %s.json, and prints it back with the same content',
+    (name) => {
+      const saved: unknown = JSON.parse(
+        readFileSync(
+          new URL(
+            `../../../../2-mongo-family/1-foundation/mongo-contract/test/fixtures/hash-rules/${name}.json`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      );
+      const printed = new MongoContractSerializer().serializeContract(contractFromJson(saved));
+      expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
+    },
+  );
 });
