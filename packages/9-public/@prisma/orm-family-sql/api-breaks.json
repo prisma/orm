@@ -132,7 +132,7 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published. It uses ColumnDefault, which now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
+    "reason": "This path re-exported it from a module that nothing outside its own package imported. A package-level path now re-exports only the paths its package publishes, so the name is no longer published."
   },
   {
     "path": "./contract",

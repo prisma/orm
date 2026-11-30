@@ -104,6 +104,10 @@ describe('a break recorded twice', () => {
     );
   });
 
+  it('is accepted for another test of the same export, which is a different break', () => {
+    validateRecords('breaks', [breakRecord, { ...breakRecord, test: 'value' }], 'f');
+  });
+
   it('is accepted for an earlier release, which a later record of the same export does not repeat', () => {
     validateRecords('breaks', [breakRecord, { ...breakRecord, lastRelease: '8.0.0-rc.1' }], 'f');
   });

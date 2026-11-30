@@ -8,7 +8,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 | --- | --- | --- |
 | 1. Open and closed sets, outside the framework domain | Merged | prisma/orm#31246 |
 | 1b. Open and closed sets in the framework domain | Merged | prisma/orm#31257; sets on types that are not exported moved to 1c |
-| 1c. Sets on types that are not exported | Not started; must be done before 8.0. 65 sets in 8 packages, listed in [unexported-sets.md](unexported-sets.md); about 10 are received by users and may grow, such as the database targets' error codes | |
+| 1c. Sets on types that are not exported | Not started; must be done before 8.0. 59 sets in 8 packages, listed in [unexported-sets.md](unexported-sets.md); about 10 are received by users and may grow, such as the database targets' error codes | |
 | 2. Error codes do not disappear | Merged | prisma/orm#31245 |
 | 3. The name rule | Agreed 2026-11-29: `fragment` moves to `db`, and an extension's aggregate operation is not refused for a collection method added after 8.0; being built | |
 | 4. Interfaces users implement | Done: the API check reported a required member planted on the cache middleware's store interface, so no list is needed (ADR 336) | prisma/orm#31246 |
@@ -23,7 +23,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - List closed sets, with reasons, in a file the check reads. A set stays closed only on one of the grounds ADR 341 lists; one whose growth is up to us, a stored format's included, is open. Expected closed sets: maturity levels, the SQL aggregate alphabet `AggregateFn` (ADR 020).
 - Add a check, run in CI beside the API check, that fails on an exported set that is neither open nor listed closed. Its test plants an unmarked set and sees it fail.
 - Record the type changes in each package's `api-breaks.json`.
-- Slice 1c merges before the cut of 8.0. This is item 22 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
+- Slice 1c merges before the cut of 8.0. This is item 23 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
 
 ### 1b. Sets in the framework domain
 
@@ -33,12 +33,13 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 ### 1c. Sets on types that are not exported
 
 - `pnpm api:sets` reads only exported types. A set on a type that is not exported still reaches users when an exported type refers to it, such as a target's error codes or `ConsentVerb`.
-- Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the 65 sets listed in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
+- Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the sets listed (59 after later merges removed or opened seven) in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
 - Read unions of objects told apart by a property other than `kind`, too, such as `ContractSourceProvider`, told apart by `format`. Its formats are `'psl'` and `'typescript'` while `ContractSourceFormat` is open, so a switch over `config.contract.source.format` still checks every format.
 - `ArgTypeKind` is already open (slice 1b). This slice opens the `kind` of `ArgTypeVariant`, the value users actually switch over, and derives one type from the other so they cannot drift.
 - Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
-- Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default with a test.
+- Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default, checked as ADR 341 asks: by the compiler for a union of objects, by a test for a union of strings or numbers.
 - Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
+- Open question, to settle before 8.0: whether `ControlPolicy` stays closed. ADR 341 lists it as closed because ADR 224 fixes its four values so the verifier and planner dispatch over each one. Two reviews of slice 1b pointed out that only our own verifier and planner switch over it, and ADR 341 says a set is not closed only because adding a value would be our own change. ADR 224 itself says a fifth value is "a deliberate framework-level change", not that it waits for a major version. Slice 1b left it closed and did not change ADR 224.
 
 ### 2. Error codes do not disappear
 
