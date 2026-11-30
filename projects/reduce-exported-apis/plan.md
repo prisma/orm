@@ -40,7 +40,7 @@ Each slice is one pull request.
 - Slice 2's upgrade scripts send some imports to platform paths this slice removes or renames, 31 of them, such as `@prisma/orm-toolchain/migration-tools/contract-snapshot-store` and 22 paths of `@prisma/orm-target-postgres`. This slice's upgrade script covers every path those scripts write, and its test takes their output as input. The two scripts run in order, slice 2's first.
 - The package `@internal/extension-author-tools` is deleted. Its one tool checks exact versions of `@internal/*` names that no extension lists any more; from release 8.0 version ranges replace exact versions, and the package manager reports a mismatch at install.
 - Contract: [slices/3-platform-paths.md](slices/3-platform-paths.md), with what was decided while building.
-- Status: built; in review.
+- Status: Merged in prisma/orm#31276.
 
 ### 4. Tickets and pull requests outside this repository
 
