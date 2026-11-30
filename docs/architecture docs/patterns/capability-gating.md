@@ -19,7 +19,7 @@ The pattern: declare optional or target-varying features as **capabilities**, ea
 
 - **Universally supported features.** A capability that every target the framework currently models supports adds noise without signal — gating it is performative. Surface as debt and remove the gate.
 - **Features whose absence is a build error, not a runtime degradation.** If "no capability X" means the contract is broken rather than "X is unavailable", model it in the contract type instead of as a runtime capability.
-- **Implementation toggles disguised as capabilities.** A capability key that gates an internal implementation choice (cursor vs full-fetch, JSON_AGG vs LATERAL) belongs on the adapter as a configuration option, not as a contract capability.
+- **Implementation toggles disguised as capabilities.** A key that gates an internal implementation choice with no fact about the database or connection behind it (cursor vs full-fetch) belongs on the adapter as a configuration option. A choice that follows from such a fact is a capability: the one-query include needs `db.jsonAgg`, and leaving it out is how an author turns that strategy off.
 
 ## Structure
 
@@ -48,7 +48,7 @@ if (contract.requiredCapabilities.db?.returning === true) {
 return insertThenSelect(rows);
 ```
 
-The capability is **a key, not a code path** — gates are explicit, prefixed by who provides them (`db.distinctOn`, not `distinctOn`), and live next to the consumption site, not buried in a target check. Family-instance views project the cross-cutting capability profile onto family-shaped surfaces so consumers see only the capabilities relevant to them — see [ADR 207](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md).
+The capability is **a key, not a code path** — gates are explicit, prefixed by who provides them (`db.distinctOn`, not `distinctOn`), and live next to the consumption site, not buried in a target check.
 
 ## Reference implementations
 
@@ -65,7 +65,6 @@ The capability is **a key, not a code path** — gates are explicit, prefixed by
 
 - [ADR 335 — A contract lists the capabilities it requires](../adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) — who declares which capability, how a PostgreSQL contract gets its list, and where each check happens.
 - [ADR 005 — Thin Core Fat Targets](../adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md) — the framing principle; capabilities are how a thin core composes with fat targets.
-- [ADR 207 — Family-instance capability views for the framework CLI](../adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md) — the family-instance projection over the cross-cutting profile.
 - [ADR 210 — Prepared Statements: Author Surface and Driver SPI](../adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) — a concrete example of a capability-gated runtime feature.
 
 ## Related patterns

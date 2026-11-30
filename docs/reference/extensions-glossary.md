@@ -66,7 +66,7 @@ The deterministic process of assembling active codecs with strict precedence: ap
 Policy enforcement for extension usage including budget constraints, and security sandboxing. Guardrails prevent unsafe operations and ensure deterministic behavior across environments.
 
 ### Bundle Validation
-Security checks for preflight bundles including integrity verification, policy compliance (no network, no WASM), and capability requirements. Bundles must pass validation before execution in hosted environments.
+Security checks for preflight bundles including integrity verification, policy compliance (no network, no WASM), and the contract, whose `db.` capabilities PPg checks against its database's version. Bundles must pass validation before execution in hosted environments.
 
 ## Authoring and Development
 
