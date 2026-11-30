@@ -32,17 +32,15 @@ What matters, from the session:
 ### The new repository (`prisma/orm-extension-paradedb`)
 
 - Local clone: `wip/orm-extension-paradedb` inside the worktree (gitignored); remote `bot`. Since 2026-11-30 the bot token can open pull requests and change settings there, and `main` takes changes only through a pull request with one approval and a green `CI` check.
-- prisma/orm-extension-paradedb#5 moves it from the ORM development build `8.0.0-rc.25-dev.25` to `8.0.1-dev.15` (new contract hashes, Standard Schema validators, a removed entrypoint), which makes its nightly run against the ORM's `dev` packages pass again. Its application check expects declaration emit to fail for the `bm25` contract until a `dev` build carries the ORM fix above; then it fails on purpose and is changed to require a pass.
+- It names the ORM development build `8.0.1-dev.18`. prisma/orm-extension-paradedb#5 (merged 2026-11-30) moved it from `8.0.0-rc.25-dev.25` to `8.0.1-dev.15` (new contract hashes, Standard Schema validators, a removed entrypoint). prisma/orm-extension-paradedb#6 (merged 2026-11-30) moved it to `8.0.1-dev.18`, which carries the ORM fix above and the export reduction (prisma/orm#31276): its application check and its unit test now require that a contract with a `bm25` index builds type declarations, `InternalError` is `InvariantError`, and its migration-route test asks `resolveRecordedPath` from `@prisma/orm-toolchain/migration-tools/aggregate`, because the graph functions it used are no longer published. Its run against the ORM's `dev` packages passes on that build, and the issue the failing runs opened (issue 4) is closed. Its other open issue (issue 3, the package beside the newest release) stays open until a release candidate contains what the source needs.
 - Contents: the package `packages/orm-extension-paradedb` at version `8.0.1-ea.0` (not yet published), peers pinned to an ORM release-candidate build with `prisma>` overrides until ORM 8.0; `examples/paradedb-demo`; CI (`ci.yml` with an aggregate `CI` job), `publish.yml` (npm trusted publishing with provenance, a publish job in a GitHub environment `npm-publish`), `compat-dev.yml` (runs against the ORM's `dev` packages); `DEVELOPING.md`, `CONTRIBUTING.md` (release steps, including the first release and retiring the old release candidates the ORM published under this name), `AGENTS.md`.
 - Its first version, `8.0.1-ea.0`, is the new repository's own choice. The only constraint from history: it must sort above the `8.0.0-rc.*` versions the ORM already published under the name, or those must be deprecated.
 
 ### Waiting on Will (his access only)
 
-- Give `@prisma/ORM-TS-Maintain`, which `CODEOWNERS` names, access to the repository, and install the DCO app on it; the ruleset then gains the DCO check and code-owner review.
 - Start the first dry run of `publish.yml` (an agent's attempt to dispatch it was refused).
-- On npm: trusted publisher for `@prisma/orm-extension-paradedb` = `prisma/orm-extension-paradedb`, workflow `publish.yml`, environment `npm-publish`; remove the `prisma/orm` publisher; two-factor publishing with tokens disallowed.
 
-Done on 2026-11-30: the `npm-publish` environment (deployable only from `main`), a ruleset on `main` (pull request, one approval, the `CI` check, no force push or deletion), squash merges only, auto-merge, branches deleted on merge.
+Done on 2026-11-30: the `npm-publish` environment (deployable only from `main`), squash merges only, auto-merge, branches deleted on merge, and a ruleset on `main`: a pull request with one approval from a code owner, the `CI` and `DCO` checks, no force push or deletion. Will gave `@prisma/ORM-TS-Maintain`, which `CODEOWNERS` names, access to the repository, installed the DCO app, and set up npm: the trusted publisher of `@prisma/orm-extension-paradedb` is `prisma/orm-extension-paradedb`'s `publish.yml` in the environment `npm-publish`.
 
 ### Waiting on a design decision from Will
 
@@ -50,11 +48,11 @@ Done on 2026-11-30: the `npm-publish` environment (deployable only from `main`),
 
 ## What is left, in order
 
-1. Follow prisma/orm-extension-paradedb#5 to merge, then close that repository's issue 4 once the nightly run passes.
-2. Write up, against the `prisma-8` skill, where its extension-upgrade flow failed on a development build: a `dev` build ships no upgrade instructions for its own changes, `prisma skills sync` cannot help there, and the pending instructions give no order.
+1. When the new repository's nightly run against the ORM's `dev` packages fails, it opens an issue there: move the repository to the newest build by its `CONTRIBUTING.md` steps, taking the pending upgrade instructions and their scripts from this repository's `upgrade-instructions/pending/`, because a `dev` build's `prisma-8` skill does not contain them.
+2. Fix, in the `prisma-8` skill, where its extension-upgrade flow fails on a development build. The findings are in TML-4016: a `dev` build ships no upgrade instructions for its own changes, `prisma skills sync` cannot help there, the pending instructions give no order, and the instruction for the removed platform paths names no replacement for the migration graph functions.
 3. After ORM release 8.0 is published, and a `prisma` CLI release carries the 8.0 toolchain: in the new repository, the release-day change (peers `^8.0.1`, overrides removed, changelog section), then the first publish by hand dispatch, then retire the old release candidates, as its `CONTRIBUTING.md` says.
 4. If Will approves the framework change, build it as its own pull request, with tests first and the `it.fails` test turned into a normal one.
-5. Other deferred items are listed in `deferred.md` (the CLI writing an older file format with no warning, deep entrypoints, schemas composed into our own arktype schemas, arktype as a peer of arktype-json, the layout rule's PSL example, the ORM's publish job runnable from any branch). Filed: TML-4014 (the ORM's publish job), TML-4015 (arktype as a peer of arktype-json); TML-3980 has the CLI file-format evidence. The deep-entrypoint list still goes to TML-3979 once #5 merges.
+5. Other deferred items are listed in `deferred.md` (the CLI writing an older file format with no warning, deep entrypoints, schemas composed into our own arktype schemas, arktype as a peer of arktype-json, the layout rule's PSL example, the ORM's publish job runnable from any branch). Filed: TML-4014 (the ORM's publish job), TML-4015 (arktype as a peer of arktype-json); TML-3980 has the CLI file-format evidence. The list of import paths the extension uses is posted to TML-3979.
 
 ## Things learnt the hard way
 
