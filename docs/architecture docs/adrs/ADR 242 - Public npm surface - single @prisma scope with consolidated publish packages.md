@@ -38,7 +38,7 @@ Every published package lives under the single `@prisma` scope. Every other work
 | Published package | Role |
 |---|---|
 | `@prisma/orm-postgres`, `orm-sqlite`, `orm-mysql`, `orm-mariadb`, `orm-mongo` | database facades — an application imports from one |
-| `@prisma/orm-extension-postgis`, `-pgvector`, `-supabase`, `-arktype-json`, `-middleware-cache`, `@prisma/orm-postgres-contrib` | optional capability packs, additive installs |
+| `@prisma/orm-extension-postgis`, `-pgvector`, `-supabase`, `-arktype-json`, `-middleware-cache`, `@prisma/orm-postgres-contrib` | optional extension packs, additive installs |
 | `@prisma/orm-better-auth` | library integration, an additive install, named `@prisma/orm-<library>` |
 | `@prisma/orm-framework` | target-agnostic runtime: contract, components, authoring surface |
 | `@prisma/orm-toolchain` | dev/build tooling: CLI (carries the bin), emitter, config-loader, language server, telemetry, vite plugin |

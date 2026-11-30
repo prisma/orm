@@ -112,16 +112,14 @@ Prisma 8 does not convert a marker of the singleton shape: the project keeps no 
 
 ### Behavior
 - The runtime's check only warns, in every mode ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); `prisma db verify` fails on a missing marker or a mismatch
-- Warnings and failures include a remediation hint:
-  - run migration planner to build an edge from DB marker to app contract
-  - or re-emit types and Plans against the DB's current contract if the app is outdated
+- `prisma db verify`'s failures say what to run: `prisma db sign`, or a migration when the database differs from the contract
 
 ### Minor drift tolerances
 - Only comment and description changes are considered minor and may be ignored if the profile declares them non-material
 - Column default differences, index method changes, and nullability are material and must be reconciled by a migration
 
 ### Cross-environment examples
-- Dev DB on Hdev, app built against Hhead → runtime refuses and instructs to plan and apply path Hdev → Hhead
+- Dev DB on Hdev, app built against Hhead → the runtime warns, and `prisma db verify` fails and says to migrate the database from Hdev to Hhead
 - Prod DB on Hprod, CI planning Hprod → Hnew → preflight succeeds if path exists; release gates promotion on this status
 
 ## Concurrency and locks
