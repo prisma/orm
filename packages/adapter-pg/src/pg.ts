@@ -28,6 +28,22 @@ const debug = Debug('prisma:driver-adapter:pg')
 type StdClient = pg.Pool
 type TransactionClient = pg.PoolClient
 
+function isPgPoolLike(poolOrConfig: unknown): poolOrConfig is pg.Pool {
+  if (typeof poolOrConfig !== 'object' || poolOrConfig === null) {
+    return false
+  }
+  const candidate = poolOrConfig as Record<string, unknown>
+  return (
+    typeof candidate.query === 'function' &&
+    typeof candidate.connect === 'function' &&
+    typeof candidate.end === 'function' &&
+    typeof candidate.on === 'function' &&
+    typeof candidate.removeListener === 'function' &&
+    typeof candidate.options === 'object' &&
+    candidate.options !== null
+  )
+}
+
 class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQueryable {
   readonly provider = 'postgres'
   readonly adapterName = packageName
@@ -331,7 +347,7 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
     poolOrConfig: pg.Pool | pg.PoolConfig | string,
     private readonly options?: PrismaPgOptions,
   ) {
-    if (poolOrConfig instanceof pg.Pool) {
+    if (isPgPoolLike(poolOrConfig)) {
       this.externalPool = poolOrConfig
       this.config = poolOrConfig.options
     } else if (typeof poolOrConfig === 'string') {
