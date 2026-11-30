@@ -52,7 +52,8 @@ export type Geometry =
   | GeometryPolygon
   | GeometryMultiPoint
   | GeometryMultiLineString
-  | GeometryMultiPolygon;
+  | GeometryMultiPolygon
+  | { readonly type: '%future added value'; readonly srid?: number };
 
 /**
  * Construct a Point. Convenience for the common "lng/lat" case.

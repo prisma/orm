@@ -2050,5 +2050,15 @@
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
     "reason": "The last release's committed `contract.d.ts` types the capabilities a contract requires as `capabilities`, which this release no longer reads, so methods that need a capability are unavailable until the project runs the `contract-hash-inputs` upgrade script and emits its contract again."
+  },
+  {
+    "app": "prisma-8-postgis-demo",
+    "file": "test/queries.e2e.test.ts",
+    "line": 78,
+    "code": "TS2339",
+    "message": "Property 'coordinates' does not exist on type 'NonNullable<Geometry>'. Property 'coordinates' does not exist on type '{ readonly type: \"%future added value\"; readonly srid?: number; }'.",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "reason": "A PostGIS geometry's type is now open, so a geometry of a type a later 8.x release adds, which has no coordinates, may arrive: code reads coordinates after checking the type; see the upgrade instructions."
   }
 ]
