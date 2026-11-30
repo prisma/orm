@@ -514,7 +514,6 @@ function retainUnownedExtras(
   });
 }
 
-/** The tables of `contract` with a foreign key to `table`. */
 /**
  * The call that drops `column` of `table` in the working schema: in place when nothing else of the
  * table names it, otherwise a rebuild of the table without it and without what names it, since
@@ -536,11 +535,13 @@ function sqliteDropColumnCall(
     schemaColumnNames: Object.keys(table.columns),
     indexes: rebuilt.indexes.map((index) => ({ name: index.name, columns: index.columns ?? [] })),
     summary: `Recreates table ${tableName} without column ${column}`,
+    label: `Recreate table ${tableName} without column ${column}`,
     postchecks: [],
     operationClass: 'destructive',
   });
 }
 
+/** The tables of `contract` with a foreign key to `table`. */
 function tablesReferencing(
   contract: SqlMigrationPlannerPlanOptions['contract'],
   table: string,

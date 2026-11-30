@@ -165,6 +165,8 @@ export interface RecreateTableArgs {
   readonly indexes: readonly SqliteIndexSpec[];
   /** Human-readable summary of the change, built by the planner from issues. */
   readonly summary: string;
+  /** The operation's label, when `Recreate table <name>` does not tell it apart from another rebuild of the table in the plan. */
+  readonly label?: string;
   /**
    * Per-issue postcheck steps appended after the structural postchecks. The
    * planner pre-builds these via `buildRecreatePostchecks` so the call IR
@@ -268,7 +270,7 @@ export async function recreateTable(
 
   return {
     id: `recreateTable.${tableName}`,
-    label: `Recreate table ${tableName}`,
+    label: args.label ?? `Recreate table ${tableName}`,
     summary,
     operationClass,
     target: { id: 'sqlite', details: buildTargetDetails('table', tableName) },

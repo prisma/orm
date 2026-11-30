@@ -187,7 +187,7 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `Delete every row of "accounts" would lose the data of model "Account". Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, change or delete them first.`,
+    `Delete every row of "accounts" would lose the data of model "Account". Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
@@ -390,6 +390,86 @@ export async function requiredReusedStoredValueJourney(
     { id: 1, status: 'open' },
     { id: 2, status: 'cancelled' },
   ]);
+}
+
+const variantContract = (removed: string) => `// use prisma-8
+
+model Task {
+  id   Int    @id
+  type String
+  @@discriminator(type)
+  @@map("task")
+}
+
+model Epic {
+  scope String?
+  @@base(Task, "epic")
+}
+
+${removed}`;
+
+const BUG = `model Bug {
+  severity String?
+  @@base(Task, "bug")
+  @@map("bug")
+}
+`;
+
+const DEFECT = `model Defect {
+  id       Int     @id
+  severity String?
+  @@map("bug")
+}
+`;
+
+/**
+ * Variant `Bug`, stored in table `bug` of its own, removed and root model `Defect` added in `bug`.
+ * `--rename Bug:Defect` is refused, since the rows of `Bug` in `task` would keep a discriminator
+ * value no variant has; `--delete Bug` deletes its rows in both tables.
+ */
+export async function removedVariantTableJourney(
+  journey: StoredNameJourney,
+  answer: 'rename' | 'delete',
+): Promise<void> {
+  await start(
+    journey,
+    variantContract(BUG),
+    `INSERT INTO "task" (id, type) VALUES (1, 'bug'), (2, 'epic'); INSERT INTO "bug" (id, severity) VALUES (1, 'high')`,
+    'V1.01',
+  );
+  await emit(journey, variantContract(DEFECT), 'V1.02');
+  expect(await refusedFlags(journey, 'V1.03'), 'V1.03: asked about Bug').toContain(
+    'Run the command again with --delete Bug',
+  );
+  const stored = async () => [
+    await rows(journey, 'SELECT id, type FROM "task" ORDER BY id'),
+    await rows(journey, 'SELECT id, severity FROM "bug" ORDER BY id'),
+  ];
+
+  if (answer === 'rename') {
+    const error = await refusal(journey, ['--rename', 'Bug:Defect'], 'V1.04');
+    expect([error.code, error.why], 'V1.04: the rename is refused').toEqual([
+      'MIGRATION.PLANNING_FAILED',
+      'Cannot rename variant "Bug" to "Defect": "Defect" is not a variant, and the rows of "Bug" in its base table "task" would keep value "bug" in column "type", which no variant then has',
+    ]);
+    expect(flagsOf(error), 'V1.04: the routes').toEqual([
+      'A rename keeps the rows where they are, and a model that is not a variant has no rows in "task". To let the data of "Bug" go, pass --delete Bug instead. To keep it, first add "Defect" in a table of its own and copy the data of "Bug" into it, then remove "Bug" with --delete Bug.',
+    ]);
+    expect(await stored(), 'V1.05: the rows are unchanged').toEqual([
+      [
+        { id: 1, type: 'bug' },
+        { id: 2, type: 'epic' },
+      ],
+      [{ id: 1, severity: 'high' }],
+    ]);
+    return;
+  }
+  await planAndApply(journey, ['--delete', 'Bug'], 'V1.04');
+  expect(await stored(), 'V1.05: the rows of Bug are deleted in both tables').toEqual([
+    [{ id: 2, type: 'epic' }],
+    [],
+  ]);
+  await expectSettled(journey, 'V1.06');
 }
 
 const swapContract = (userTable: string, accountTable: string) => `// use prisma-8

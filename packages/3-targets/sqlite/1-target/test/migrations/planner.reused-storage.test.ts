@@ -156,12 +156,12 @@ function contractOf(
   };
 }
 
-function plan(
+function planResult(
   from: Contract<SqlStorage>,
   to: Contract<SqlStorage>,
   statements: readonly ResolvedMigrationStatement[] = [],
 ) {
-  const result = createSqliteMigrationPlanner(stubLowerer).plan({
+  return createSqliteMigrationPlanner(stubLowerer).plan({
     contract: to,
     schema: sqliteContractToSchema(from, sqliteTestTypes),
     policy: ALL_CLASSES,
@@ -172,6 +172,14 @@ function plan(
     spaceId: APP_SPACE_ID,
     snapshotsImportPath: '../../snapshots',
   });
+}
+
+function plan(
+  from: Contract<SqlStorage>,
+  to: Contract<SqlStorage>,
+  statements: readonly ResolvedMigrationStatement[] = [],
+) {
+  const result = planResult(from, to, statements);
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));
   return result;
 }
@@ -260,6 +268,41 @@ describe('SQLite planner, a new model stored in the table of a model the change 
       { operationIndex: 2, subject: bug, loss: 'drop', label: deleteVariantRows },
     ]);
   });
+
+  it('refuses a rename of the removed variant to the new model, which is not a variant', () => {
+    const rename: ResolvedMigrationStatement = {
+      kind: 'rename',
+      entity: 'model',
+      from: { namespaceId: NS, model: 'Bug' },
+      to: { namespaceId: NS, model: 'Defect' },
+    };
+    const result = planResult(
+      contractOf('from', {
+        Task: { table: 'tasks', fields: { type: 'type' } },
+        Feature: { table: 'features', base: 'Task', fields: {} },
+        Bug: {
+          table: 'bugs',
+          base: 'Task',
+          fields: { severity: 'severity' },
+          references: { id: { table: 'tasks', onDelete: 'cascade' } },
+        },
+      }),
+      contractOf('to', {
+        Task: { table: 'tasks', fields: { type: 'type' } },
+        Feature: { table: 'features', base: 'Task', fields: {} },
+        Defect: { table: 'bugs', fields: { severity: 'severity' } },
+      }),
+      [rename],
+    );
+    expect(result.kind === 'failure' ? result.conflicts : []).toMatchObject([
+      {
+        kind: 'statementRefused',
+        summary:
+          'Cannot rename variant "Bug" to "Defect": "Defect" is not a variant, and the rows of "Bug" in its base table "tasks" would keep value "bug" in column "type", which no variant then has',
+        refusedStatement: rename,
+      },
+    ]);
+  });
 });
 
 describe('SQLite planner, a new field stored in the column of a field the change removes', () => {
@@ -304,10 +347,10 @@ describe('SQLite planner, a new field stored in the column of a field the change
       }),
     );
     const labels = await labelsOf(result);
-    expect(labels[0]).toBe('Recreate table users');
+    expect(labels[0]).toBe('Recreate table users without column n');
     expect(labels).toContain('Create index users_n_idx on users');
     expect(questions(result)).toEqual([
-      { operationIndex: 0, subject: nick, label: 'Recreate table users' },
+      { operationIndex: 0, subject: nick, label: 'Recreate table users without column n' },
     ]);
   });
 
@@ -316,9 +359,35 @@ describe('SQLite planner, a new field stored in the column of a field the change
       contractOf('from', { User: { table: 'users', fields: { nick: 'n' }, uniques: [['n']] } }),
       contractOf('to', { User: { table: 'users', fields: { alias: 'n?' }, uniques: [['n']] } }),
     );
-    expect((await labelsOf(result))[0]).toBe('Recreate table users');
+    expect((await labelsOf(result))[0]).toBe('Recreate table users without column n');
     expect(questions(result)).toEqual([
-      { operationIndex: 0, subject: nick, label: 'Recreate table users' },
+      { operationIndex: 0, subject: nick, label: 'Recreate table users without column n' },
     ]);
+  });
+
+  it('labels the rebuild that drops the column apart from a rebuild that adds columns, and asks at the first', async () => {
+    const result = plan(
+      contractOf('a'.repeat(64), {
+        User: { table: 'users', fields: { nick: 'n' }, indexes: { users_n_idx: ['n'] } },
+      }),
+      contractOf('b'.repeat(64), {
+        User: {
+          table: 'users',
+          fields: { alias: 'n', age: 'age' },
+          indexes: { users_n_idx: ['n'] },
+        },
+      }),
+    );
+    const labels = await labelsOf(result);
+    expect(labels.slice(0, 2)).toEqual([
+      'Recreate table users without column n',
+      'Recreate table users',
+    ]);
+    expect(questions(result)).toEqual([
+      { operationIndex: 0, subject: nick, label: 'Recreate table users without column n' },
+    ]);
+    expect(result.plan.renderTypeScript(workspaceMigrationModule.sqlite)).toContain(
+      'label: "Recreate table users without column n"',
+    );
   });
 });

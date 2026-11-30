@@ -712,6 +712,8 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
   readonly summary: string;
   readonly postchecks: readonly RecreatePostcheck[];
   readonly label: string;
+  /** The label the call was given in place of `Recreate table <name>`, which the migration it writes keeps. */
+  readonly givenLabel: string | undefined;
   /** The conversion each named column of the new table is copied through, in place of the live column. */
   readonly copyExpressions: Readonly<Record<string, SqlSlot>>;
   /** The value each named new column takes in the existing rows. */
@@ -725,6 +727,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     schemaColumnNames: readonly string[];
     indexes: readonly SqliteIndexSpec[];
     summary: string;
+    label?: string;
     postchecks: readonly RecreatePostcheck[];
     operationClass: MigrationOperationClass;
     copyExpressions?: Readonly<Record<string, SqlSlot>>;
@@ -755,7 +758,8 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
     this.summary = args.summary;
     this.postchecks = args.postchecks;
     this.operationClass = args.operationClass;
-    this.label = `Recreate table ${args.tableName}`;
+    this.givenLabel = args.label;
+    this.label = args.label ?? `Recreate table ${args.tableName}`;
     this.freeze();
   }
 
@@ -778,6 +782,7 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
         schemaColumnNames: this.schemaColumnNames,
         indexes: this.indexes,
         summary: this.summary,
+        ...ifDefined('label', this.givenLabel),
         postchecks: this.postchecks,
         operationClass: this.operationClass,
         retypedColumns: this.retypedColumns,
@@ -818,6 +823,9 @@ export class RecreateTableCall extends SqliteOpFactoryCallNode {
       ['schemaColumnNames', jsonToTsSource(this.schemaColumnNames)],
       ['indexes', jsonToTsSource(this.indexes)],
       ['summary', jsonToTsSource(this.summary)],
+      ...(this.givenLabel === undefined
+        ? []
+        : [['label', jsonToTsSource(this.givenLabel)] as const]),
       ['postchecks', tsArraySource(this.postchecks.map(renderPostcheck))],
       ['operationClass', jsonToTsSource(this.operationClass)],
       ...(Object.keys(this.copyExpressions).length === 0

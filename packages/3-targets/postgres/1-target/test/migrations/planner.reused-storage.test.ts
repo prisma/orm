@@ -160,12 +160,12 @@ function contractOf(
   };
 }
 
-function plan(
+function planResult(
   from: Contract<SqlStorage>,
   to: Contract<SqlStorage>,
   statements: readonly ResolvedMigrationStatement[] = [],
 ) {
-  const result = createPostgresMigrationPlanner(stubLowerer).plan({
+  return createPostgresMigrationPlanner(stubLowerer).plan({
     contract: to,
     schema: postgresContractToSchema(from, postgresTypeComponents),
     policy: ALL_CLASSES,
@@ -176,6 +176,14 @@ function plan(
     spaceId: APP_SPACE_ID,
     snapshotsImportPath: '../../snapshots',
   });
+}
+
+function plan(
+  from: Contract<SqlStorage>,
+  to: Contract<SqlStorage>,
+  statements: readonly ResolvedMigrationStatement[] = [],
+) {
+  const result = planResult(from, to, statements);
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts));
   return result;
 }
@@ -245,7 +253,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
         loss: 'drop',
         label: 'Delete every row of "accounts"',
         keepDataAdvice:
-          'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, change or delete them first.',
+          'Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
       },
     ]);
   });
@@ -281,6 +289,41 @@ describe('Postgres planner, a new model stored in the table of a model the chang
     ]);
   });
 
+  it('refuses a rename of the removed variant to the new model, which is not a variant', () => {
+    const rename: ResolvedMigrationStatement = {
+      kind: 'rename',
+      entity: 'model',
+      from: { namespaceId: NS, model: 'Bug' },
+      to: { namespaceId: NS, model: 'Defect' },
+    };
+    const result = planResult(
+      contractOf('from', {
+        Task: { table: 'tasks', fields: { type: 'type' } },
+        Feature: { table: 'features', base: 'Task', fields: {} },
+        Bug: {
+          table: 'bugs',
+          base: 'Task',
+          fields: { severity: 'severity' },
+          references: { id: { table: 'tasks', onDelete: 'cascade' } },
+        },
+      }),
+      contractOf('to', {
+        Task: { table: 'tasks', fields: { type: 'type' } },
+        Feature: { table: 'features', base: 'Task', fields: {} },
+        Defect: { table: 'bugs', fields: { severity: 'severity' } },
+      }),
+      [rename],
+    );
+    expect(result.kind === 'failure' ? result.conflicts : []).toMatchObject([
+      {
+        kind: 'statementRefused',
+        summary:
+          'Cannot rename variant "Bug" to "Defect": "Defect" is not a variant, and the rows of "Bug" in its base table "tasks" would keep value "bug" in column "type", which no variant then has',
+        refusedStatement: rename,
+      },
+    ]);
+  });
+
   it("names the tables that the deletion of a removed variant's rows acts on through their foreign keys", async () => {
     const task = { Task: { table: 'tasks', fields: { type: 'type' } } };
     const others = {
@@ -301,7 +344,7 @@ describe('Postgres planner, a new model stored in the table of a model the chang
       contractOf('to', { ...task, ...others }),
     );
     expect(result.dataLoss.map(({ keepDataAdvice }) => keepDataAdvice)).toEqual([
-      'Deleting these rows also deletes the rows of "comments" that reference them and sets the reference to NULL in the rows of "links" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, change or delete them first.',
+      'Deleting these rows also deletes the rows of "comments" that reference them and sets the reference to NULL in the rows of "links" that reference them, as the foreign keys\' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows.',
     ]);
   });
 });

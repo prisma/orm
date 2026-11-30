@@ -9,6 +9,7 @@ import { withTempDir } from '../utils/cli-test-helpers';
 import { timeouts } from '../utils/journey-test-helpers';
 import {
   identicalSwapJourney,
+  removedVariantTableJourney,
   requiredReusedStoredValueJourney,
   reusedColumnJourney,
   reusedStoredValueJourney,
@@ -57,6 +58,14 @@ withTempDir(({ createTempDir }) => {
       'asks about a removed enum member whose stored value a new member takes, answered with --%s',
       async (answer) => {
         await reusedStoredValueJourney(sqliteJourney(createTempDir, command), answer, TEXT_TYPE);
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it.each(ANSWERS)(
+      'asks about a removed variant whose own table a new root model takes, answered with --%s',
+      async (answer) => {
+        await removedVariantTableJourney(sqliteJourney(createTempDir, command), answer);
       },
       timeouts.spinUpPpgDev,
     );

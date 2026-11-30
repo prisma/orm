@@ -9,6 +9,7 @@ import { withTempDir } from '../utils/cli-test-helpers';
 import { timeouts, useDevDatabase } from '../utils/journey-test-helpers';
 import {
   identicalSwapJourney,
+  removedVariantTableJourney,
   requiredReusedStoredValueJourney,
   reusedColumnJourney,
   reusedReferencedTableJourney,
@@ -51,6 +52,10 @@ const CASES: readonly Case[] = (['rename', 'delete'] as const).flatMap((answer) 
   {
     name: `asks about a removed enum member whose stored value a new member takes, answered with --${answer}`,
     follow: (journey: StoredNameJourney) => reusedStoredValueJourney(journey, answer, TEXT_TYPE),
+  },
+  {
+    name: `asks about a removed variant whose own table a new root model takes, answered with --${answer}`,
+    follow: (journey: StoredNameJourney) => removedVariantTableJourney(journey, answer),
   },
 ]);
 

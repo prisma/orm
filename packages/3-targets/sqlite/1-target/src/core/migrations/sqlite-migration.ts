@@ -461,6 +461,8 @@ export abstract class SqliteMigration<
     readonly schemaColumnNames: readonly string[];
     readonly indexes: readonly SqliteIndexSpec[];
     readonly summary: string;
+    /** The operation's label, in place of `Recreate table <name>`. */
+    readonly label?: string;
     readonly postchecks: readonly RecreatePostcheck[];
     readonly operationClass: MigrationOperationClass;
     /** SQL each named column is copied from, such as `CAST("age" AS INTEGER)`. */

@@ -250,6 +250,45 @@ describe('planVariantRowRewrites', () => {
     );
   });
 
+  it('refuses a rename of a variant to a model that is not a variant, with the routes that work', () => {
+    const destination = tasks({ epic: 'Epic' });
+    const defect: ContractModelBase = {
+      fields: { id: { nullable: false, type: text } },
+      relations: {},
+      storage: { table: 'bugs', namespaceId: 'app', fields: { id: { column: 'id' } } },
+    };
+    const contract = {
+      ...destination,
+      domain: {
+        namespaces: {
+          app: {
+            ...destination.domain.namespaces['app'],
+            models: { ...destination.domain.namespaces['app']?.models, Defect: defect },
+          },
+        },
+      },
+    };
+    const rename: ResolvedModelRenameStatement = {
+      kind: 'rename',
+      entity: 'model',
+      from: bug,
+      to: { namespaceId: app, model: 'Defect' },
+    };
+    const result = planVariantRowRewrites({
+      statements: [rename],
+      fromContract: tasks({ bug: 'Bug', epic: 'Epic' }, { onDelete: 'cascade' }),
+      contract,
+      tables: allTables,
+    });
+    expect(result.ok ? undefined : result.failure).toEqual({
+      kind: 'statementRefused',
+      summary:
+        'Cannot rename variant "Bug" to "Defect": "Defect" is not a variant, and the rows of "Bug" in its base table "tasks" would keep value "bug" in column "type", which no variant then has',
+      why: 'A rename keeps the rows where they are, and a model that is not a variant has no rows in "tasks". To let the data of "Bug" go, pass --delete Bug instead. To keep it, first add "Defect" in a table of its own and copy the data of "Bug" into it, then remove "Bug" with --delete Bug.',
+      refusedStatement: rename,
+    });
+  });
+
   it('plans nothing without an origin contract', () => {
     const result = planVariantRowRewrites({
       statements: [],
