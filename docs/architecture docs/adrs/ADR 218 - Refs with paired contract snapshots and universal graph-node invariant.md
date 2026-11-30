@@ -118,7 +118,7 @@ By the time downstream checks run, the baseline bundle has materialised the `fro
 
 `ref set` enforces the same invariant: the hash being set must be a graph node; the command synthesises the paired snapshot from the matching bundle's `end-contract` files.
 
-**Sibling invariant for `migrate --to`:** Target reachability is separate from the universal `from`-membership rule above. `migrate --to <ref-or-hash>` requires a path from the live signature to the target in the on-disk graph; path resolution refuses with `MIGRATION.PATH_UNREACHABLE` when none exists. At apply time, the database's contract signature is the implicit `from` of the apply — it must be a graph node, checked before the runner executes DDL (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`). During the runner's graph walk, `MIGRATION.SIGNATURE_NOT_IN_GRAPH` fires when the signature is not on the path being traversed — a complementary check at a different layer, not a restatement of the plan-time `from` invariant.
+**Sibling invariant for `migrate --to`:** Target reachability is separate from the universal `from`-membership rule above. `migrate --to <ref-or-hash>` requires a path from the live signature to the target in the on-disk graph; path resolution refuses with `MIGRATION.PATH_UNREACHABLE` when none exists. At apply time, the database's contract signature is the implicit `from` of the apply — it must be a graph node, checked before the runner executes DDL (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`). `migration status` reports the same code as a warning when the database's contract signature names no contract in the migration graph — a report at a different layer, not a restatement of the plan-time `from` invariant.
 
 ### (3) Asymmetric ref-advancement
 

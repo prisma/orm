@@ -184,7 +184,7 @@ The script reads your code as text, not as TypeScript, so read its diff, and exp
 
 ### Change by hand what the script cannot
 
-- **Two codes that are now one.** Code that handled `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` apart now has two branches for `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and only the first is reached: merge them, telling `db migrate`'s error from `migration status`'s warning by where it came from or by its severity.
+- **Two codes that are now one.** Code that handled `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` apart now has two branches for `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and only the first is reached: merge them, telling `db migrate`'s error from `migration status`'s warning by the command that raised it.
 - **The two removed codes.** Code that matches `CONTRACT.MARKER_REQUIRED` or `CONFIG.FAMILY_READ_MARKER_REQUIRED` handles something no command raises: remove that branch.
 - **`--json` output read away from the command.** The script renames `marker` and `markerHash` only in a file that also runs the command. Output saved to a file and read elsewhere, or passed between CI steps, is not renamed. Find the readers with this search, and change each one that reads Prisma's output:
 
