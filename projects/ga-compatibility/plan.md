@@ -45,7 +45,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 
 | # | Progress | Project | Session | Status | Next | Waits for next ORM release |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2 | 🔄 3/4 | Stored files and records | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Frozen example files for each format version, after the capabilities rename | No |
+| 2 | 🔄 3/4 | Stored files and records | alexvanhalen-55 | The one-time hash change merged (prisma/orm#31203) | Fixed inputs added to the existing parser tests, in the close-out pull request, after prisma/orm#31263 merges | No |
 | 3 | 🔄 2/3 | Reduce exports | gilderoy-93 | Database packages' paths merged (prisma/orm#31256) | Platform packages' exports | No |
 | 4 | ✅ 2/2 | API check in CI | none | Both checks are required on `main` | Follow-ups after GA, below | No |
 | 5 | 🔄 2/5 | Additions that break | niamh-86 | prisma/orm#31257 and #31259 back to drafts for a code review of their last commits | Sets on types that are not exported | No |
