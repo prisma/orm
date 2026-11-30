@@ -39,7 +39,7 @@
     "temporal-spec": "1.0.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.16",
+    "@electric-sql/pglite": "0.5.17",
     "@internal/psl-printer": "workspace:8.0.0-rc.25",
     "@internal/publish-surface": "workspace:8.0.0-rc.25",
     "@repo/test-utils": "workspace:8.0.0-rc.25",
