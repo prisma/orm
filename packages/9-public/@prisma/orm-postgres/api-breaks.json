@@ -32,7 +32,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "13be28717ac94a57",
+    "fingerprint": "c3c699010b7c0969",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "06530e5eaac5d343",
+    "fingerprint": "2c92e597b39bba3f",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "96d86bdaf508a04e",
+    "fingerprint": "ce193cbf522e29cb",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "7583d6d11c89fb06",
+    "fingerprint": "8ecb5af38b29e2a2",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -68,7 +68,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "72fe8c315cc8b113",
+    "fingerprint": "e0375096c5c94df5",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -77,7 +77,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "4ad1a8ff61bb4db8",
+    "fingerprint": "8af8bb2ea4d8d209",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150), and `transaction()` is a type error for a contract that does not require `conn.interactiveTransactions` (prisma/orm#31218). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -86,7 +86,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "3afab01cf706deb8",
+    "fingerprint": "acec41b977eec52d",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150)."
   },
   {
@@ -167,7 +167,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9bcf0070c7e74b8a",
+    "fingerprint": "55a42653fb3cb005",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -176,7 +176,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "9e8d7465f17831c0",
+    "fingerprint": "4c21d7d5c6fbe565",
     "reason": "A column name that several joined tables share must now name its table (prisma/orm#31150). A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1346,7 +1346,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c8417eb0ca5f792",
+    "fingerprint": "1f60ecb3b2268d63",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1364,7 +1364,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "55d0e317785dcbe1",
+    "fingerprint": "1f50fff46ef19125",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   },
   {
@@ -1382,7 +1382,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "403171fc827fc5f1",
+    "fingerprint": "021d8f45dc5521b6",
     "reason": "A contract stores the capabilities it requires as `requiredCapabilities`, each key prefixed by who provides it: `db.` for the database, `conn.` for the connection."
   }
 ]

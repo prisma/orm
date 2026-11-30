@@ -1,3 +1,15 @@
+// Besides the authoring API, this entry re-exports the types a contract's inferred type names, so an application's declaration output can name them through it: under pnpm the platform packages that declare them are not reachable from the application.
+export type {
+  ColumnDefault,
+  Contract,
+  ContractExecutionSection,
+  ExecutionMutationDefault,
+  ExecutionMutationDefaultValue,
+  JsonValue,
+  NamespaceId,
+  StorageHashBase,
+} from '@internal/contract/types';
+export type { ForeignKeyIndex, ReferentialAction } from '@internal/sql-contract/types';
 export type {
   ComposedAuthoringHelpers,
   ContractDefinition,
@@ -23,6 +35,7 @@ export {
   rel,
   sql,
 } from '@internal/sql-contract-ts/contract-builder';
+export type { Temporal } from 'temporal-spec';
 export { defineContract } from '../contract/define-contract';
 export { enumType } from '../contract/enum-type';
 export { gen } from '../contract/gen';

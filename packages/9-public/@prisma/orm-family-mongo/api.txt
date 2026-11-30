@@ -21,6 +21,7 @@
 (not exported) const MONGO_BUILTIN_KINDS: readonly ["collection"]
 (not exported) const ModelOriginBrand: unique symbol
 (not exported) const __mongoQueryPlanRow: unique symbol
+(not exported) const mongoFamilyPackValue: { readonly kind: "family"; readonly id: "mongo"; readonly familyId: "mongo"; readonly version: "0.0.1"; readonly authoring: { readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: AuthoringAttributeSpecContributions; }; }
 (not exported) const mongoParamRefHandleBrand: unique symbol
 (not exported) function baseModelSpec(): AttributeSpec<{ base: ResolvedEntityReference<ModelSymbol>; value: ParsedWrittenScalar; }, ModelAttributeCtx>
 (not exported) function belongsTo<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>, const Nullable extends boolean>(target: Target, options: BelongsToOptions<Target, From, To, Nullable>): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, Nullable>
@@ -227,6 +228,7 @@
 (not exported) type MongoContractBaseFromDefinition<Definition> = Simplify_2<{ readonly target: DefinitionTargetId<Definition>; readonly targetFamily: DefinitionFamilyId<Definition>; readonly roots: DefinitionRoots<Definition>; readonly domain: { readonly namespaces: { readonly [K in typeof UNBOUND_NAMESPACE_ID]: MongoDomainNamespaceFromDefinition<Definition>; }; }; readonly storage: DefinitionStorage<Definition>; readonly requiredCapabilities: Record<string, never>; readonly extensions: DefinitionExtensions<Definition>; readonly profileHash: ProfileHashBase<string>; readonly meta: Record<string, never>; readonly defaultControlPolicy?: ControlPolicy; readonly execution?: ExecutionSectionFromDefinition<Definition>; }>
 (not exported) type MongoDomainNamespaceFromDefinition<Definition> = Simplify_2<{ readonly models: ContractModelsFromRecord<DefinitionModels<Definition>>; } & MaybeEnumsSection<DefinitionEnums<Definition>, CodecTypesFromDefinition<Definition>>>
 (not exported) type MongoEntries<TContract extends MongoContract> = DefaultNamespaceEntries<TContract['storage']>
+(not exported) type MongoFamilyPackValue = typeof mongoFamilyPackValue
 (not exported) type MongoNamespaceEntries_2 = Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollection>>; }
 (not exported) type MongoStatisticsCommand = DeleteManyCommand | DeleteOneCommand | RawDeleteManyCommand | RawDeleteOneCommand | RawUpdateManyCommand | RawUpdateOneCommand | UpdateManyCommand | UpdateOneCommand
 (not exported) type MongoTypeInstance = { readonly kind: 'scalar'; readonly codecId: string; readonly typeParams?: Record<string, unknown>; readonly generatorCalls?: FieldGeneratorCalls; }
@@ -1139,7 +1141,8 @@
 ./family/migration: class Migration, readonly required property targetId: "mongo"
 ./family/pack: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family/pack: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
-./family/pack: export default = const mongoFamilyPack: { readonly kind: "family"; readonly id: "mongo"; readonly familyId: "mongo"; readonly version: "0.0.1"; readonly authoring: { readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: AuthoringAttributeSpecContributions; }; }
+./family/pack: export default = const mongoFamilyPack: MongoFamilyPack
+./family/pack: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family/runtime: const defaultMongoDomainNamespaceId: "__unbound__"
 ./family/runtime: const defaultMongoStorageNamespaceId: "__unbound__"
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
@@ -1232,6 +1235,7 @@
 ./family: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family: interface MongoControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>
 ./family: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
+./family: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family: interface MongoRunnerDependencies
 ./family: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable
