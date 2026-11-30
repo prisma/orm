@@ -98,7 +98,7 @@ function patchBackfillMigrationTs(
   if (opts.addInvariantId) {
     const id = opts.invariantId ?? INVARIANT_ID;
     filled = filled.replace(
-      /(this\.dataTransform\(endContract,\s*['"][\w-]+['"]\s*,\s*\{\n)/,
+      /(this\.dataTransform\(this\.endContract,\s*['"][\w-]+['"]\s*,\s*\{\n)/,
       `$1  invariantId: '${id}',\n`,
     );
   }

@@ -8,9 +8,11 @@
  * import endContract from '../../snapshots/93f07d1b…c9e1e5a2/contract.json' with { type: 'json' };
  *
  * class M extends Migration {
+ *   override readonly endContractJson = endContract;
+ *
  *   override get operations() {
  *     return [
- *       this.dataTransform(endContract, 'backfill emails', {
+ *       this.dataTransform(this.endContract, 'backfill emails', {
  *         check: () => db.users.select('id').where(({ email }) => email.isNull()).limit(1),
  *         run:   () => db.users.update({ email: '' }).where(({ email }) => email.isNull()),
  *       }),
