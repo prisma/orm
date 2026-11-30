@@ -2166,7 +2166,9 @@ A contract or migration reference is syntactically invalid: it is not a hash, re
 
 ### MIGRATION.REF_NOT_ADVANCED_IN_CI
 
-An `info` diagnostic: the `db` ref was not advanced only because the CLI detected that it runs in CI. It is reported on a run that:
+An `info` diagnostic of one line: the `db` ref was not advanced only because the CLI detected that it runs in CI. A pipeline prints it on every run, so it carries no explanation and no next actions; this entry is where they are. The line reads `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.`, and on a dry run `Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.`
+
+When it is reported: on a run that
 
 - is a successful `db init`, `db update` or `db migrate`, or a `--dry-run` of `db init` or `db update`;
 - took its connection from `prisma.config.ts`;
@@ -2175,15 +2177,18 @@ An `info` diagnostic: the `db` ref was not advanced only because the CLI detecte
 
 How CI is detected: unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. The diagnostic cannot name which one, because the CLI engine does not report it.
 
-- In a pipeline the notice is expected, and `--no-advance-ref` silences it.
-- On a developer's machine, a variable in their shell, or in a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`, which `prisma orm init` writes), can set one of these, and this notice is how that shows.
-- When the snapshot store can be read and does not hold the contract the run ends at, the notice of `db init` and `db update` also says the run stored no snapshot of it, which a later `db update` with statements such as `--rename` needs (see `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`).
+In a pipeline the notice is expected. Pass `--no-advance-ref` to silence it; that also writes no ref.
 
-Its next actions are for that developer:
+On a development machine, a variable in the shell, or in a `.env` file that `prisma.config.ts` loads (for example with `import 'dotenv/config'`, which `prisma orm init` writes), can make the CLI detect CI. Some tools and coding agents set `CI` to suppress prompts. Then:
 
-- unset the variable, or set `CI=false`;
-- or advance the ref now with the command the notice prints: the run's command with `--advance-ref db` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since. On a dry run the summary says the ref would not be advanced, and this action, in place of a command, says to pass `--advance-ref db` to the apply;
-- in a pipeline, pass `--no-advance-ref`.
+- unset the variable, or set `CI=false`, so later runs advance the `db` ref;
+- to move the ref now, run the command again with `--advance-ref db`. It applies nothing if the contract has not changed since:
+  - `db init --advance-ref db`;
+  - `db update --advance-ref db`, without the statements the run was given (`--rename`, `--delete`, `--allow`), which fail once they are applied, and with its `--to` and `--permit-policy-change` if it had them;
+  - `db migrate --advance-ref db`, with its `--to` if it had one;
+  - each with the run's `--config` if it had one.
+
+A `db init` or `db update` that advanced no ref also stored no snapshot of the contract it applied, unless the store already held it. A later `db update` with statements such as `--rename` needs that snapshot, and without it fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`; to avoid that, give the earlier run `--advance-ref <name>`.
 
 Payload: none.
 

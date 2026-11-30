@@ -297,7 +297,7 @@ describe('migrate', () => {
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
     });
 
-    it('is not advanced when the CI variable is set, and says why', async () => {
+    it('is not advanced when the CI variable is set, and says so in one line', async () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], {
@@ -314,47 +314,13 @@ describe('migrate', () => {
           {
             code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
             severity: 'info',
-            summary: 'Ref "db" was not advanced: the CLI detected CI',
-            why: expect.stringContaining('--no-advance-ref silences this notice'),
-            nextActions: [
-              {
-                kind: 'user-choice',
-                label:
-                  'If this is your development machine and not CI: unset the variable that made the CLI detect CI, or set CI=false, so later runs advance the db ref',
-              },
-              {
-                kind: 'run-command',
-                label: 'If this is your development machine and not CI: advance ref "db" now',
-                command: 'prisma-test db migrate --advance-ref db',
-              },
-              {
-                kind: 'user-choice',
-                label: 'In a pipeline: pass --no-advance-ref to silence this notice',
-              },
-            ],
+            summary:
+              'Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+            nextActions: [],
           },
         ],
       });
-    });
-
-    it('gives its CI notice without a word about the snapshot when the store lacks the destination', async () => {
-      const cwd = await buildProject();
-
-      const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], {
-        cwd,
-        env: { CI: 'true' },
-      });
-
-      expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({
-        ok: true,
-        diagnostics: [
-          {
-            code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
-            why: 'db migrate advances the db ref only outside CI. Unless the CI variable is false, which turns detection off whatever else is set, the CLI detects CI when CI is set or when a variable that CI services set is present, such as BUILD_NUMBER, BUILD_ID or GITHUB_ACTIONS. In a pipeline this is expected, and --no-advance-ref silences this notice. If this is your development machine, a variable in your shell or in a .env file that prisma.config.ts loads turned advancement off.',
-          },
-        ],
-      });
+      expect(JSON.stringify(envelopeOf(run.json))).not.toContain('"why"');
     });
 
     it('is not advanced when a CI service variable is set without CI', async () => {
@@ -371,7 +337,7 @@ describe('migrate', () => {
       });
     });
 
-    it('prints why it was not advanced in CI', async () => {
+    it('prints the CI notice as one line', async () => {
       const cwd = await buildProject();
 
       const run = await harness(ormConfig(cwd)).run(['db', 'migrate'], {
@@ -379,9 +345,12 @@ describe('migrate', () => {
         env: { CI: 'true' },
       });
 
-      const stderr = stripAnsi(run.stderr);
-      expect(stderr).toContain('Ref "db" was not advanced: the CLI detected CI');
-      expect(stderr).toContain('prisma-test db migrate --advance-ref db');
+      const lines = stripAnsi(run.stderr).split('\n');
+      const start = lines.findIndex((line) => line.includes('[MIGRATION.REF_NOT_ADVANCED_IN_CI]'));
+      const end = lines.findIndex((line, index) => index > start && !line.startsWith('  '));
+      expect(lines.slice(start, end)).toEqual([
+        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+      ]);
     });
 
     it('says nothing about CI when another flag decides', async () => {

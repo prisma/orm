@@ -1,12 +1,13 @@
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { chmod, mkdir, readFile } from 'node:fs/promises';
+import { ormConfigSection } from '@internal/config-loader';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { writeContractSnapshot } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { formatMigrationDirName, writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { ok } from '@internal/utils/result';
-import type { StreamEvent } from '@prisma/cli-engine';
+import { defineCommandFamily, type StreamEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,6 +175,15 @@ async function writeMigrationTo(to: string): Promise<void> {
   );
 }
 
+/** The lines the terminal shows for the CI notice: its line and any indented lines under it. */
+function noticeLines(stderr: string): readonly string[] {
+  const lines = stripAnsi(stderr).split('\n');
+  const start = lines.findIndex((line) => line.includes('[MIGRATION.REF_NOT_ADVANCED_IN_CI]'));
+  if (start < 0) return [];
+  const end = lines.findIndex((line, index) => index > start && !line.startsWith('  '));
+  return lines.slice(start, end < 0 ? undefined : end);
+}
+
 /** Runs the first command the settled result's first diagnostic suggests, as printed. */
 function runSuggestedCommand(json: readonly StreamEvent[]) {
   const envelope = envelopeOf(json) as {
@@ -211,7 +221,7 @@ describe.each([
     expect(settled.presented?.data).toMatchObject({ advancedRef: { name: 'db' } });
   });
 
-  it('writes no ref in CI, and says so', async () => {
+  it('writes no ref in CI, and says so in one line', async () => {
     const settled = await run(db, { CI: 'true' });
 
     expect(settled.exitCode).toBe(0);
@@ -223,67 +233,13 @@ describe.each([
         {
           code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
           severity: 'info',
-          summary: 'Ref "db" was not advanced: the CLI detected CI',
-          why: expect.stringContaining(`db ${command} advances the db ref only outside CI`),
-          nextActions: [
-            { kind: 'user-choice' },
-            {
-              kind: 'run-command',
-              label: 'If this is your development machine and not CI: advance ref "db" now',
-              command: `prisma-test db ${command} --advance-ref db`,
-            },
-            {
-              kind: 'user-choice',
-              label: 'In a pipeline: pass --no-advance-ref to silence this notice',
-            },
-          ],
+          summary:
+            'Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+          nextActions: [],
         },
       ],
     });
-  });
-
-  it('says in CI that it stored no snapshot, when the store lacks the contract', async () => {
-    const settled = await run(db, { CI: 'true' });
-
-    expect(envelopeOf(settled.json)).toMatchObject({
-      diagnostics: [
-        {
-          code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
-          why: expect.stringContaining(
-            `It also stored no snapshot of contract ${MARKER_HASH}, which a later db update with statements such as --rename needs.`,
-          ),
-        },
-      ],
-    });
-  });
-
-  it('says nothing about a snapshot in CI when the store already holds the contract', async () => {
-    await storeSnapshot(MARKER_HASH);
-
-    const settled = await run(db, { CI: 'true' });
-
-    expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('stored no snapshot');
-  });
-
-  it('still succeeds in CI when the snapshot store cannot be read, and leaves the snapshot out of the notice', async () => {
-    const snapshotsDir = join(projectDir, 'migrations', 'snapshots');
-    await mkdir(snapshotsDir, { recursive: true });
-    await chmod(snapshotsDir, 0o000);
-
-    const applied = await run(db, { CI: 'true' }).finally(() => chmod(snapshotsDir, 0o755));
-    await chmod(snapshotsDir, 0o000);
-    const previewed = await run([...db, '--dry-run'], { CI: 'true' }).finally(() =>
-      chmod(snapshotsDir, 0o755),
-    );
-
-    for (const settled of [applied, previewed]) {
-      expect(settled.exitCode).toBe(0);
-      expect(envelopeOf(settled.json)).toMatchObject({
-        ok: true,
-        diagnostics: [{ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }],
-      });
-      expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('no snapshot');
-    }
+    expect(JSON.stringify(envelopeOf(settled.json))).not.toContain('"why"');
   });
 
   it('plans a dry run, and warns after an apply, when the snapshot store cannot be read', async () => {
@@ -321,14 +277,36 @@ describe.each([
     });
   });
 
-  it('prints why it wrote no ref in CI', async () => {
+  it('prints the notice as one line and its docs link in CI, as the published CLI does', async () => {
+    const settled = await createOrmTestCli({
+      commands,
+      groups: BIN_GROUPS,
+      commandFamilies: [
+        defineCommandFamily({
+          configSection: ormConfigSection,
+          commands,
+          docsBaseUrl: 'https://docs.example/errors/',
+        }),
+      ],
+      orm: ormConfig(),
+    }).run([...db], { cwd: projectDir, env: { CI: 'true' } });
+
+    expect(noticeLines(settled.stderr)).toEqual([
+      'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+      '  docs: https://docs.example/errors/MIGRATION.REF_NOT_ADVANCED_IN_CI',
+    ]);
+  });
+
+  it('prints the notice as one line in CI', async () => {
     const settled = await createOrmTestCli({
       commands,
       groups: BIN_GROUPS,
       orm: ormConfig(),
     }).run([...db], { cwd: projectDir, env: { CI: 'true' } });
 
-    expect(stripAnsi(settled.stderr)).toContain('Ref "db" was not advanced: the CLI detected CI');
+    expect(noticeLines(settled.stderr)).toEqual([
+      'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.',
+    ]);
   });
 
   it('writes no ref with --db, and says nothing about CI', async () => {
@@ -490,7 +468,7 @@ describe.each([
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
     });
 
-    it('reports no ref in CI, and says an apply would not advance one', async () => {
+    it('reports no ref in CI, and says in one line that an apply would not advance one', async () => {
       const settled = await run([...db, '--dry-run'], { CI: 'true' });
 
       expect(settled.presented?.data).toMatchObject({ plannedAdvanceRef: null });
@@ -500,23 +478,25 @@ describe.each([
           {
             code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
             severity: 'info',
-            summary: 'Ref "db" would not be advanced: the CLI detected CI',
-            why: expect.stringContaining(
-              `An apply here would also store no snapshot of contract ${DEST_HASH}`,
-            ),
-            nextActions: [
-              { kind: 'user-choice' },
-              {
-                kind: 'user-choice',
-                label:
-                  'If this is your development machine and not CI: pass --advance-ref db to the apply to advance ref "db"',
-              },
-              { kind: 'user-choice' },
-            ],
+            summary:
+              'Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.',
+            nextActions: [],
           },
         ],
       });
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
+    });
+
+    it('prints the preview notice as one line in CI', async () => {
+      const settled = await createOrmTestCli({
+        commands,
+        groups: BIN_GROUPS,
+        orm: ormConfig(),
+      }).run([...db, '--dry-run'], { cwd: projectDir, env: { CI: 'true' } });
+
+      expect(noticeLines(settled.stderr)).toEqual([
+        'ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.',
+      ]);
     });
 
     it('says nothing about CI on a dry run with --no-advance-ref', async () => {

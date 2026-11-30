@@ -960,10 +960,10 @@ prisma db init --json
 | `--no-advance-ref` | None, and no notice |
 
 - Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`.
-- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. A pipeline silences it with `--no-advance-ref`.
+- `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
 - A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
 - Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
-- `--dry-run` reports the ref an apply would advance as `plannedAdvanceRef` and writes nothing. When CI is the only reason no ref would move, it reports the same notice, worded for a preview.
+- `--dry-run` reports the ref an apply would advance as `plannedAdvanceRef` and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
 
 **Config File Requirements:**
 

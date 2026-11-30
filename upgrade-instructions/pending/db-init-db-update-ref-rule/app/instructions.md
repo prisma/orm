@@ -11,7 +11,7 @@ changes:
 
 # `db init` and `db update` advance the `db` ref by the same rule as `db migrate`
 
-`prisma db init` and `prisma db update` move the `db` ref to the contract the database is at only when the connection comes from `db.connection` in `prisma.config.ts` and the CLI does not detect CI, as `prisma db migrate` does. Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. When CI detection is what stops the advance, the command says so with `MIGRATION.REF_NOT_ADVANCED_IN_CI`.
+`prisma db init` and `prisma db update` move the `db` ref to the contract the database is at only when the connection comes from `db.connection` in `prisma.config.ts` and the CLI does not detect CI, as `prisma db migrate` does. Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`. When CI detection is what stops the advance, the command says so with `MIGRATION.REF_NOT_ADVANCED_IN_CI`, in one line: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.` `prisma db migrate` prints the same line; its notice used to be several lines long with next actions, so a script or test that matched that text matches the code `MIGRATION.REF_NOT_ADVANCED_IN_CI` instead.
 
 | Situation | Before | Now |
 | --- | --- | --- |

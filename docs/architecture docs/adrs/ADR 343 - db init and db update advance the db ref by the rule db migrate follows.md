@@ -6,20 +6,21 @@
 
 ## At a glance
 
-A pipeline sets up a preview database from the project's config:
+`db update` is run in development, where it advances `db` as it always has. Some projects also run it from a pipeline or a container, for example to set up a preview database from the project's config:
 
 ```bash
 # in a GitHub Actions job, where GITHUB_ACTIONS=true
 prisma db update
 ```
 
-The database is updated. No ref is written, and the run says why:
+The database is updated. No ref is written, and the run says why, in one line:
 
 ```text
-ℹ Ref "db" was not advanced: the CLI detected CI
+ℹ [MIGRATION.REF_NOT_ADVANCED_IN_CI] Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.REF_NOT_ADVANCED_IN_CI
 ```
 
-The checkout's `migrations/app/refs/db.json` stays as committed. A job that does need the ref passes `--advance-ref db`; one that wants no notice passes `--no-advance-ref`. On a development machine, outside CI, the same `prisma db update` advances `db` as it always has.
+The checkout's `migrations/app/refs/db.json` stays as committed. A job that does need the ref passes `--advance-ref db`; one that wants no notice passes `--no-advance-ref`.
 
 ## Decision
 
@@ -35,7 +36,7 @@ The checkout's `migrations/app/refs/db.json` stays as committed. A job that does
 | `--advance-ref` and `--no-advance-ref` together | Refused before anything runs (`CLI.ADVANCE_REF_ARG_CONFLICT`) |
 | A ref that cannot be written after the database changed | The warning `MIGRATION.REF_NOT_WRITTEN`; the command exits 0 |
 
-A `--dry-run` of `db init` or `db update` reports the ref an apply would write as `plannedAdvanceRef`, by the same rule, and writes nothing. So a dry run with `--advance-ref <name>` plans `<name>`, in CI and with `--db` too. When CI is the only reason no ref would move, it reports none and gives the same notice, worded for a preview. The rows of ADR 327 about a run that ends at the empty contract apply only to `db migrate`: `db init` ends at the emitted contract, and `db update` at the emitted contract or at a migration's destination.
+A `--dry-run` of `db init` or `db update` reports the ref an apply would write as `plannedAdvanceRef`, by the same rule, and writes nothing. So a dry run with `--advance-ref <name>` plans `<name>`, in CI and with `--db` too. When CI is the only reason no ref would move, it reports none and gives the same one-line notice, worded for a preview. The rows of ADR 327 about a run that ends at the empty contract apply only to `db migrate`: `db init` ends at the emitted contract, and `db update` at the emitted contract or at a migration's destination.
 
 The warning's next action is a command that writes the ref later:
 
@@ -44,24 +45,23 @@ The warning's next action is a command that writes the ref later:
 
 The choice depends on that fact, not on which command ran: `migration ref set` names only a migration's destination, which a `db migrate` target always is and a `db init` or `db update` target often is not.
 
+**The CI notice is one line**, for all three commands: `Ref db not advanced because CI was detected. Silence this warning with --no-advance-ref.`, and on a dry run `Ref db would not be advanced because CI was detected. Silence this warning with --no-advance-ref.` It has no explanation and no next actions. A pipeline prints it on every run, and a longer notice would make every run pay for the rare case it helps: a development environment that sets a CI variable by accident. That case is served by the error reference entry for `MIGRATION.REF_NOT_ADVANCED_IN_CI`, which the notice's code links to: it says how CI is detected, how to turn detection off (unset the variable or set `CI=false`), the command that moves the ref now for each of the three commands, and, for `db init` and `db update`, that no snapshot was stored either.
+
 ## Why
 
 ADR 327 gave `db migrate` this rule for three reasons, and each holds for `db init` and `db update`:
 
-- **A pipeline must not rewrite a tracked file.** `db init` and `db update` run in pipelines from the config just as `db migrate` does: preview and staging databases are set up and reconciled that way. On a persistent checkout, a rewritten `db.json` makes the next `git pull` that touches it refuse, and a job that commits its results commits a ref for a database that is not the development database.
+- **A pipeline must not rewrite a tracked file.** `db init` and `db update` are development commands, but some projects also run them from pipelines or containers with the config, for example to set up a preview or staging database. On a persistent checkout, a rewritten `db.json` makes the next `git pull` that touches it refuse, and a job that commits its results commits a ref for a database that is not the development database.
 - **The `db` ref records the development database.** A run that CI detection marks as a pipeline is, by the CLI's own judgement, not that database. The CLI engine already uses the same answer to decide whether to prompt, so a `db update` there is already treated as unattended.
 - **A failed ref write must not report a schema change as failed.** See the next section.
 
-`db update` is the everyday development command, so the cost lands where ADR 327's notice was aimed. These make `db update` keep `db` where it was:
+`db update` is the everyday development command, so the cost of the rule falls on a development environment that sets a CI variable by accident. These make `db update` keep `db` where it was:
 
 - a development shell or a dev container that sets `CI`;
 - a coding agent's shell, or another tool, that sets `CI` to suppress prompts;
 - a `.env` file that `prisma.config.ts` loads.
 
-The run says so on every apply and dry run where CI is the only reason, and the notice says what to do:
-
-- unset the variable, or set `CI=false`;
-- or run the command the notice prints, to move the ref now. It is the run's command with `--advance-ref db` and without its statements, since a `db update` with statements fails when run again as typed, and it applies nothing if the contract has not changed since.
+The run reports the one-line notice on every apply and dry run where CI is the only reason. Its error reference entry says what to do: unset the variable or set `CI=false`, or run the command again with `--advance-ref db` (for `db update`, without its statements, which fail when run again), which applies nothing if the contract has not changed since.
 
 A setup script that runs `db init` from the config outside CI still advances `db`, as before.
 
@@ -80,7 +80,7 @@ A setup script that runs `db init` from the config outside CI still advances `db
   - to name the subjects of its questions;
   - to pair stored-name changes. Without it, on PostgreSQL and SQLite a model or field whose `@@map` or `@map` changed is planned as a drop and a create, with their data-loss questions, instead of a rename ([ADR 324](ADR%20324%20-%20The%20same%20coordinate%20is%20the%20same%20object.md)).
 
-  So after a `db update` in CI, a later `db update --rename` against the same database fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, unless the store already holds that contract. A pipeline that runs statements later passes `--advance-ref <name>` on the earlier run. The CI notice says so when the store lacks the snapshot. `db migrate` is unaffected: `migration plan` stores every migration's destination.
+  So after a `db update` in CI, a later `db update --rename` against the same database fails with `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`, unless the store already holds that contract. A pipeline that runs statements later passes `--advance-ref <name>` on the earlier run. The error reference entry for the CI notice says so. `db migrate` is unaffected: `migration plan` stores every migration's destination.
 - A `db init` or `db update` whose ref cannot be written exits 0. A script that checked the exit code for that reads the warning from the `--json` result's diagnostics.
 - `computeRefAdvancementName` in the control API module no longer states the CLI's rule; the CLI commands decide with `refAdvancementDecision` in the CLI's `orm/db/ref-advancement.ts`. The control API's own `dbInit`, `dbUpdate` and `migrate` still write no ref. Removing `computeRefAdvancementName`, `buildRefAdvancementFields`, `NO_REF_ADVANCEMENT` and `RefAdvancementFields` from `@prisma/orm-toolchain/cli/control-api` is left for an API cleanup.
 
@@ -88,4 +88,5 @@ A setup script that runs `db init` from the config outside CI still advances `db
 
 - **Keep `db init` and `db update` advancing `db` in CI.** ADR 218 says advancing a local ref is part of what these commands mean. It is, for the development database, and a run the CLI judges to be a pipeline is not that database. Keeping it would leave pipelines rewriting the tracked ref, the harm ADR 327 removed for `db migrate`, and would give the three commands two rules for one question.
 - **Fail on a failed write, as `db sign` does.** That reports a schema change that happened as a failure, and for `db update` with statements invites a retry that cannot succeed. The section above gives the difference from `db sign`.
+- **A notice that explains itself**, with a `why` of several sentences and next actions for a development machine. It would be printed on every CI run to help the rare development machine that looks like CI. The error reference entry holds that explanation instead.
 - **Store the snapshot whatever the ref decision.** The store is write-if-absent and keyed by hash (ADR 240), so a snapshot written in a pipeline would not break a checkout the way a modified ref does, and it would keep `db update` statements working after a CI run. It is left out because it is a separate decision about the snapshot store: a new store entry is neither a rewrite of a tracked file nor a statement about where the development database is, so neither reason for this rule decides it, but it would make every pipeline run write into the repository, which this record does not weigh. Its cost is recorded above, and it is tracked as follow-up work.

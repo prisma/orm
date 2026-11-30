@@ -200,41 +200,10 @@ export async function advanceRefAfterChange(args: {
   if (args.decision.kind === 'none' && args.decision.reason === 'ci') {
     return {
       advancedRef: null,
-      diagnostics: [
-        refNotAdvancedInCIDiagnostic({
-          command: args.command,
-          unstoredSnapshot: await unstoredSnapshotOf(args.command, args.migrationsDir, args.hash),
-          rerun: cliCommand(args.invocation, args.command, rerunAdvancing(DEFAULT_ADVANCE_REF)),
-        }),
-      ],
+      diagnostics: [refNotAdvancedInCIDiagnostic('apply')],
     };
   }
   return { advancedRef: null, diagnostics: [] };
-}
-
-/**
- * The hash whose snapshot a `db init` or `db update` that advanced no ref left out of the store, for
- * the CI notice to name; a later `db update` with statements reads that snapshot. `db migrate` ends
- * at a migration's destination, which `migration plan` stores, so its notice says nothing of it. The
- * notice only words a choice already made, so a store that cannot be read leaves the sentence out
- * instead of failing a run whose database has changed.
- */
-async function unstoredSnapshotOf(
-  command: ConfigRefRuleCommand,
-  migrationsDir: string,
-  hash: string,
-): Promise<string | undefined> {
-  if (command === 'db migrate') {
-    return undefined;
-  }
-  try {
-    return (await hasContractSnapshot(migrationsDir, hash)) ? undefined : hash;
-  } catch (error) {
-    if (isInvariantError(error)) {
-      throw error;
-    }
-    return undefined;
-  }
 }
 
 /**
@@ -281,19 +250,7 @@ export async function planOrApplyRefFields(
         change.advancement === null
           ? null
           : { name: change.advancement.name, hash: run.destinationHash },
-      diagnostics: inCI
-        ? [
-            refNotAdvancedInCIDiagnostic({
-              command: change.command,
-              unstoredSnapshot: await unstoredSnapshotOf(
-                change.command,
-                change.migrationsDir,
-                run.destinationHash,
-              ),
-              rerun: undefined,
-            }),
-          ]
-        : [],
+      diagnostics: inCI ? [refNotAdvancedInCIDiagnostic('preview')] : [],
     };
   }
   const written = await advanceRefAfterChange({
@@ -349,42 +306,16 @@ function refNotWrittenDiagnostic(inputs: {
 }
 
 /**
- * The notice that CI detection alone kept `db` where it was. A preview (`rerun` undefined) says what
- * an apply would do and offers no command. When the store lacks the contract's snapshot, it says
- * the run stored none, since a later `db update` with statements reads it.
+ * The notice that CI detection alone kept `db` where it was: one line, since a pipeline prints it on
+ * every run. What a development machine that looks like CI does about it is in the error
+ * reference, which the code links to.
  */
-function refNotAdvancedInCIDiagnostic(inputs: {
-  readonly command: ConfigRefRuleCommand;
-  /** The hash whose snapshot the run did not store, when the notice should say so. */
-  readonly unstoredSnapshot: string | undefined;
-  readonly rerun: string | undefined;
-}): Diagnostic {
-  const { command, rerun } = inputs;
-  const preview = rerun === undefined;
-  const snapshotClause =
-    inputs.unstoredSnapshot === undefined
-      ? ''
-      : ` ${preview ? 'An apply here would also store' : 'It also stored'} no snapshot of contract ${inputs.unstoredSnapshot}, which a later db update with statements such as --rename needs.`;
+function refNotAdvancedInCIDiagnostic(run: 'apply' | 'preview'): Diagnostic {
+  const verb = run === 'apply' ? 'not advanced' : 'would not be advanced';
   return {
     code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI',
     severity: 'info',
-    summary: preview
-      ? `Ref "${DEFAULT_ADVANCE_REF}" would not be advanced: the CLI detected CI`
-      : `Ref "${DEFAULT_ADVANCE_REF}" was not advanced: the CLI detected CI`,
-    why: `${command} advances the db ref only outside CI.${snapshotClause} Unless the CI variable is false, which turns detection off whatever else is set, the CLI detects CI when CI is set or when a variable that CI services set is present, such as BUILD_NUMBER, BUILD_ID or GITHUB_ACTIONS. In a pipeline this is expected, and --no-advance-ref silences this notice. If this is your development machine, a variable in your shell or in a .env file that prisma.config.ts loads turned advancement off.`,
-    nextActions: [
-      chooseAction(
-        'If this is your development machine and not CI: unset the variable that made the CLI detect CI, or set CI=false, so later runs advance the db ref',
-      ),
-      preview
-        ? chooseAction(
-            `If this is your development machine and not CI: pass --advance-ref ${DEFAULT_ADVANCE_REF} to the apply to advance ref "${DEFAULT_ADVANCE_REF}"`,
-          )
-        : runCommandAction(
-            `If this is your development machine and not CI: advance ref "${DEFAULT_ADVANCE_REF}" now`,
-            rerun,
-          ),
-      chooseAction('In a pipeline: pass --no-advance-ref to silence this notice'),
-    ],
+    summary: `Ref ${DEFAULT_ADVANCE_REF} ${verb} because CI was detected. Silence this warning with --no-advance-ref.`,
+    nextActions: [],
   };
 }
