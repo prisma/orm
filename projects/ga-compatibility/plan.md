@@ -55,7 +55,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | 9 | ⏳ | Each pull request classifies its behaviour changes for the release notes | Aim | none | Not started; wanted at GA, may ship just after | Design how a pull request names its class and how release notes group by it | No |
 | 10 | ⏳ | A deterministic upgrade tool, not a guide | Later | none | Not started; notes from prisma/orm#31263 on the error advice it should replace | Design the tool, starting from the two existing upgrade scripts | No |
 | 11 | ⏳ | Supported Node.js, TypeScript and database versions follow each maker's lifetime, tested in CI | Later | none | Not started; no notes yet | List each maker's support lifetime for Node.js, TypeScript and each database | No |
-| 12 | 🔄 | Published policy | Must | dylan-26 (from horace-65) | Shared policy live at /docs/versioning-and-support; `docs/oss/versioning.md` links to it (prisma/orm#31267, merged) | Extension badges in prisma/web, merged the day 8.0 is published (rollout item 21) | No |
+| 12 | 🔄 | Published policy | Must | dylan-26 (from horace-65) | Shared policy live at /docs/versioning-and-support; `docs/oss/versioning.md` links to it (prisma/orm#31267, merged) | A docs pull request in prisma/orm: READMEs link the published policy, and the decision record on version support matches it. Then the extension badges in prisma/web, merged the day 8.0 is published (rollout item 21) | No |
 | 13 | 🔄 | The `prisma` tool's interface | Must | anastasia-63 (from ivanhoe-91), in prisma/prisma-cli | New design agreed: `prisma` stops when it and the project hold separate copies of our packages; nothing built | Build that check in prisma/prisma-cli; then every command's flags, exit codes and output | No |
 
 Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, merged 2026-11-30; its documentation clean-up, prisma/orm#31269, waits for Will's review. Nothing in this stream holds back the next release candidate since #31234 merged.
@@ -295,7 +295,7 @@ Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcli
 
 **How, where we know.**
 
-- State the event for Node.js, Bun, Deno, TypeScript, PostgreSQL, MongoDB, the other databases and each driver, and publish it on the supported-versions page (task 6), and revise the decision record on version support, which says "We raise floors freely".
+- State the event for Node.js, Bun, Deno, TypeScript, PostgreSQL, MongoDB, the other databases and each driver, and publish it on the supported-versions page (task 6), and revise the decision record on version support, which says "We raise floors freely". That revision is being done ahead of this project, in project 12's docs pull request (dylan-26, 2026-11-30).
 - CI runs against each supported version of Node.js, each database and each driver, and against the newest and the next TypeScript release. Each package declares its Node.js minimum, and a check fails when a declared minimum rises (task 20). prisma/orm#30669, open since October, declares one Node.js range on every package.
 
 ## Moved out of this stream
