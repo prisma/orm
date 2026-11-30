@@ -4,6 +4,7 @@ import {
   type MigrationPlannerConflict,
   migrationSubjectJson,
 } from '@internal/framework-components/control';
+import { canonicalizeJson } from '@internal/framework-components/utils';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { readMigrationPackage, readMigrationsDir } from '@internal/migration-tools/io';
 import { reconstructGraph } from '@internal/migration-tools/migration-graph';
@@ -60,6 +61,7 @@ import type {
   AskedSubject,
   CreateControlClient,
   DbUpdateSuccess,
+  DeletedEnumValue,
 } from '../../control-api/types';
 import {
   CliStructuredError,
@@ -84,7 +86,7 @@ import {
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag, permitPolicyChangeFlag } from '../flags';
-import { displayPath, migrationsDirFor } from '../migration/paths';
+import { migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 import { promptPlanQuestions } from '../plan-question-prompt';
 import { reportPrismaSpaceApplied } from '../prisma-space-report';
@@ -96,27 +98,43 @@ import { prepareMigrationRun } from './prepare';
 import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 /**
- * Said after `db update --delete` at a storage the run did not change: the answer is recorded for
- * every database there, so each other one that still holds the earlier data is changed by hand,
- * as the kind of subject needs.
+ * Said after `db update --delete` at a storage the run did not change, when the run recorded its
+ * answer: the answer is recorded for every database there, so each other one that still holds the
+ * earlier data is changed by hand, as the kind of subject needs.
  */
-function unchangedStorageDeleteWarning(applied: readonly AppliedStatementReport[]): string {
+function unchangedStorageDeleteWarning(
+  applied: readonly AppliedStatementReport[],
+  deletedEnumValues: readonly DeletedEnumValue[],
+): string {
   const edits = applied.flatMap(({ verb, statement, description }) => {
     if (verb !== 'delete' || !('subject' in statement)) return [];
     const named = description.startsWith('delete ')
       ? description.slice('delete '.length)
       : ENTITY_WORDS[statement.subject.kind];
-    return [byHandEdit(statement.subject.kind, named)];
+    const stored = deletedEnumValues.find(
+      ({ subject }) => canonicalizeJson(subject) === canonicalizeJson(statement.subject),
+    );
+    return [byHandEdit(statement.subject.kind, named, stored)];
   });
   return `The storage did not change, so this answer is recorded for every database at this storage, and db update does not ask another of them again. In each other database that still holds the earlier data, do by hand what this run did: ${edits.join('; ')}. A database you already changed needs nothing more.`;
 }
 
-function byHandEdit(kind: keyof typeof ENTITY_WORDS, named: string): string {
+function byHandEdit(
+  kind: keyof typeof ENTITY_WORDS,
+  named: string,
+  stored: DeletedEnumValue | undefined,
+): string {
   switch (kind) {
     case 'model':
       return `delete the rows of ${named}`;
-    case 'enumValue':
-      return `change each value of ${named} to the value of another member, or to no value where the field is optional`;
+    case 'enumValue': {
+      const value = stored?.value ?? `value of ${named}`;
+      const notTheNewMember =
+        stored?.alsoStoredBy === undefined
+          ? ''
+          : `, but not to the value of enum value "${stored.alsoStoredBy}", which stores ${value} too`;
+      return `change each stored ${value} to the value of another member of the enum, or to no value where the field is optional${notTheNewMember}`;
+    }
     case 'field':
     case 'valueObjectField':
       return `change the values of ${named} to what the new field should hold`;
@@ -506,7 +524,6 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         await client.connect(dbConnection);
 
         const plannerWarnings = plannerWarningsCollector(ctx.report);
-        let plannedWithoutOrigin = false;
         const statementArgs = [
           ...planned,
           ...previewConsents,
@@ -529,14 +546,6 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           ...ifDefined('emittedContractHash', storageHashOf(prepared.value.contractJson)),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
           onPrismaSpaceApplied: () => reportPrismaSpaceApplied(ctx.report),
-          onUnreadableOrigin: ({ path, reason }) => {
-            plannedWithoutOrigin = true;
-            ctx.report({
-              kind: 'message',
-              severity: 'warn',
-              text: `Could not read the contract snapshot ${displayPath(path, ctx.cwd)}, which holds the contract the database is at: ${reason}. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-            });
-          },
           onProgress: controlProgressReporter(ctx.report),
         });
         if (!result.ok) {
@@ -549,15 +558,17 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         const storageUnchanged = result.value.originStorageHash === advancementHash;
+        let answerRecorded = false;
         if (result.value.mode === 'apply') {
           const recorded = await recordStorageContract({
             config: ctx.config,
             migrationsDir,
             hash: advancementHash,
             contractIR: snapshotIR,
-            answered: storageUnchanged && !plannedWithoutOrigin,
+            answered: storageUnchanged,
           });
           if (!recorded.ok) return notOk(normalizeError(recorded.failure));
+          answerRecorded = storageUnchanged && recorded.value.kind === 'written';
           if (recorded.value.warning !== undefined) {
             ctx.report({ kind: 'message', severity: 'warn', text: recorded.value.warning });
           }
@@ -577,14 +588,16 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
           return notOk(normalizeError(advanced.failure));
         }
         if (
-          result.value.mode === 'apply' &&
-          storageUnchanged &&
+          answerRecorded &&
           result.value.appliedStatements.some(({ verb }) => verb === 'delete')
         ) {
           ctx.report({
             kind: 'message',
             severity: 'warn',
-            text: unchangedStorageDeleteWarning(result.value.appliedStatements),
+            text: unchangedStorageDeleteWarning(
+              result.value.appliedStatements,
+              result.value.deletedEnumValues ?? [],
+            ),
           });
         }
 

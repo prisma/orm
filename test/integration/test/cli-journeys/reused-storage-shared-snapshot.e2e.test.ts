@@ -47,8 +47,8 @@ const ACCOUNT_ROWS = [
   { id: 2, name: 'bob' },
 ];
 const KEPT = 'Kept the contract snapshot of this storage';
-const ANSWER_ON_EARLIER_DATA =
-  'give the answer on a database that holds the earlier data; --rename keeps the rows in either.';
+const SHARED_SNAPSHOT_NOTE =
+  'The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.';
 
 function at(journey: StoredNameJourney, connectionString: string): StoredNameJourney {
   return { ...journey, database: { kind: 'postgres', connectionString } };
@@ -70,10 +70,10 @@ async function expectAsksAboutAccount(journey: StoredNameJourney, url: string, l
     'CLI.CONSENT_REQUIRED',
   ]);
   expect(error?.why, label).toContain('New model "Person" is stored where model "Account" was');
-  expect(error?.why, `${label}: the answer is recorded for every database`).toContain(
-    'Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others.',
-  );
-  expect(error?.why, `${label}: which database to answer on`).toContain(ANSWER_ON_EARLIER_DATA);
+  expect(
+    error?.why,
+    `${label}: the answer is recorded for every database, and which one to give it on`,
+  ).toContain(SHARED_SNAPSHOT_NOTE);
 }
 
 function expectRoute(why: string | undefined, label: string, parts: readonly string[]): void {
@@ -150,7 +150,7 @@ withTempDir(({ createTempDir }) => {
         expect(initialised.exitCode, `P1.03: ${initialised.stderr}`).toBe(0);
         const events = JSON.stringify(initialised.events);
         expect(events, 'P1.03: says it kept the snapshot').toContain(KEPT);
-        expect(events, 'P1.03: says which database to answer on').toContain(ANSWER_ON_EARLIER_DATA);
+        expect(events, 'P1.03: says which database to answer on').toContain(SHARED_SNAPSHOT_NOTE);
 
         await expectAsksAboutAccount(journey, first.connectionString, 'P1.04');
         await expectAsksAboutAccount(journey, second.connectionString, 'P1.05');
@@ -239,7 +239,7 @@ withTempDir(({ createTempDir }) => {
         const deleted = await dbUpdate(journey, ['--delete', 'Status.CANCELLED']);
         expect(deleted.exitCode, `P3.04: ${JSON.stringify(engineError(deleted))}`).toBe(0);
         expect(JSON.stringify(deleted.events), 'P3.04: what another database needs').toContain(
-          'In each other database that still holds the earlier data, do by hand what this run did: change each value of enum value \\"Status.CANCELLED\\" to the value of another member, or to no value where the field is optional. A database you already changed needs nothing more.',
+          'In each other database that still holds the earlier data, do by hand what this run did: change each stored \\"cancelled\\" to the value of another member of the enum, or to no value where the field is optional, but not to the value of enum value \\"Status.VOIDED\\", which stores \\"cancelled\\" too. A database you already changed needs nothing more.',
         );
         expect(
           await rows(journey, 'SELECT id, status FROM "task" ORDER BY id'),
@@ -272,6 +272,10 @@ withTempDir(({ createTempDir }) => {
           'To give the new field values of its own instead, first change the values of field "User.nick" to what the new field should hold, by hand in each database at this storage. Then answer this question with `--rename User.nick:User.alias`, which needs no database, or run `',
           'db update --rename User.nick:User.alias` against any one database at this storage whose change policy lets db update change it: it changes nothing there. Either records the answer for every database at this storage, so db update asks none of them again.',
         ]);
+        expect(
+          await plannedQuestion(journey, 'P4.03'),
+          'P4.03: no --delete is offered',
+        ).not.toContain('--delete would');
 
         await execute(journey, `UPDATE "users" SET n = 'alias-' || id`);
         const renamed = await dbUpdate(journey, ['--rename', 'User.nick:User.alias']);

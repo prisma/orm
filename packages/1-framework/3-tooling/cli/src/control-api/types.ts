@@ -26,6 +26,7 @@ import type {
   MigrationPlannerConflict,
   MigrationPlanOperation,
   MigrationPlanSubjects,
+  MigrationSubjectJson,
   OperationPreview,
   RowsFailingCheck,
   VerifyDatabaseResult,
@@ -245,10 +246,14 @@ export interface DbInitOptions
   readonly onProgress?: OnControlProgress;
 }
 
-/** A stored file a run could not read and went on without, and why. */
-export interface UnreadableStoredFile {
-  readonly path: string;
-  readonly reason: string;
+/**
+ * An enum value a `db update --delete` removed: its subject as the applied statement names it, the
+ * value it stored, as JSON, and the new member that stores that value too, if any.
+ */
+export interface DeletedEnumValue {
+  readonly subject: MigrationSubjectJson;
+  readonly value: string;
+  readonly alsoStoredBy: string | undefined;
 }
 
 /**
@@ -258,8 +263,6 @@ export interface DbUpdateOptions
   extends PlannerWarningsListener,
     PrismaSpaceListener,
     UnrecordedSnapshotListener {
-  /** Called when the contract snapshot the database's marker names cannot be read: the run plans on without the contract the database is at. */
-  readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
   /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
   /** Contract or unvalidated JSON - validated at runtime via familyInstance.deserializeContract() */
@@ -564,6 +567,8 @@ export interface DbUpdateSuccess
   readonly databaseStorageHash?: string;
   /** The storage hash the database's marker held before the run; absent when it had no marker. */
   readonly originStorageHash?: string;
+  /** The enum values the run's `--delete` answers removed, with the values they stored; absent when there are none. */
+  readonly deletedEnumValues?: readonly DeletedEnumValue[];
   /**
    * The `--from` and `--to` of a `migration plan` that takes this database, as it was before the
    * run, where the run went. Each is a contract reference, the default, or why no `migration plan`

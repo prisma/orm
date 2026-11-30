@@ -13,7 +13,6 @@ const missingOrigin: StatementOrigin = {
   kind: 'missing',
   hash: 'sha256:abc',
   snapshotDirectory: 'migrations/snapshots',
-  unreadable: undefined,
 };
 
 function remove(text: string): StatementText {

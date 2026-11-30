@@ -193,7 +193,7 @@ export async function reusedReferencedTableJourney(journey: StoredNameJourney): 
   expect([error.code, flagsOf(error), error.why], 'M3.03: asked about Account').toEqual([
     'CLI.CONSENT_REQUIRED',
     MODEL_FLAGS,
-    `Delete every row of "accounts" would lose the data of model "Account". New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model's. Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows. Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either.`,
+    `Delete every row of "accounts" would lose the data of model "Account". New model "Person" is stored where model "Account" was, so without an answer its data would read as the new model's. Deleting these rows also deletes the rows of "orders" that reference them, as the foreign keys' ON DELETE says. To keep those rows, first change their references so that they no longer point at these rows. The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.`,
   ]);
   expect(await planAndApply(journey, ['--delete', 'Account'], 'M3.04')).toEqual([
     { label: 'Delete every row of "accounts"', operationClass: 'destructive' },
@@ -571,7 +571,7 @@ export async function reusedKeyColumnJourney(journey: StoredNameJourney): Promis
     'MIGRATION.PLANNING_FAILED',
     'Cannot drop column "users"."id": it is the primary key of table "users", and the foreign key of table "posts" references it',
     [
-      'Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist, and which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, pass that rename, then, in each database, change the values of the column, and of the columns of table "posts" that refer to them yourself.',
+      'Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist, and which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. To give the new field values of its own instead, pass that rename, then, in each database, change the values yourself: those of the column, and those of the columns of table "posts" that refer to them.',
     ],
   ]);
   expect(await applySameStorage(journey, ['--rename', 'User.id:User.userId'], 'K1.04')).toEqual([]);

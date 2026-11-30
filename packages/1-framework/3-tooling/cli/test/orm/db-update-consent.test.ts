@@ -383,23 +383,6 @@ describe('db update questions', () => {
     );
   });
 
-  it('warns that it plans without the origin snapshot it could not read, in words for every family', async () => {
-    const snapshotPath = join(projectDir, 'migrations', 'snapshots', MARKER_HASH, 'contract.json');
-    mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {
-      options.onUnreadableOrigin?.({ path: snapshotPath, reason: 'zzz must be removed' });
-      return ok(applySuccess(options.mode));
-    });
-
-    const run = await harness().run(['db', 'update', '--dry-run', '--json'], { cwd: projectDir });
-
-    expect(run.exitCode).toBe(0);
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: `Could not read the contract snapshot migrations/snapshots/${MARKER_HASH}/contract.json, which holds the contract the database is at: zzz must be removed. db update plans without it, so the questions about data it would lose name what they remove by its storage name, and a rename statement cannot be resolved.`,
-    });
-  });
-
   it('warns about a migration the run applies whose snapshot it cannot read, since the database records no contract for it', async () => {
     const snapshotPath = join(projectDir, 'migrations', 'snapshots', MARKER_HASH, 'contract.json');
     mocks.dbUpdate.mockImplementation(async (options: DbUpdateOptions) => {

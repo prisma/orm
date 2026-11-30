@@ -1336,9 +1336,8 @@ async function executeMigrationPlanCommandInner(
  * hand in each database at the storage first. With the data gone, the rename the question offers
  * records the same contract as the delete would, so answering it records the answer for every
  * database at the storage with no database at all, which a project whose databases refuse
- * `db update` needs; `db update --delete` against any one of them does the same. A field's
- * `--delete` removes its stored values and adds it again, which would lose the values set by hand,
- * so a field records them with the rename alone.
+ * `db update` needs; `db update --delete` against any one of them does the same. A field records
+ * the values set by hand with the rename alone, since its `--delete` would drop them.
  */
 function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
   const dbUpdate = (verb: 'rename' | 'delete', text: string) =>
@@ -1355,7 +1354,7 @@ function sameStorageDelete(invocation: CliInvocation): DeleteUnavailable {
     switch (kind) {
       case 'field':
       case 'valueObjectField':
-        return `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then answer this question with \`--rename ${rename}\`, which needs no database, or run ${dbUpdate('rename', rename)} ${anyDatabase}: it changes nothing there. Either ${records}. --delete would remove the stored values and add the field again empty, losing the values you set.`;
+        return `${unavailable} To give the new field values of its own instead, first change the values of ${described} to what the new field should hold, by hand in each database at this storage. Then answer this question with \`--rename ${rename}\`, which needs no database, or run ${dbUpdate('rename', rename)} ${anyDatabase}: it changes nothing there. Either ${records}.`;
       case 'enumValue': {
         const value = stored?.value ?? `the value of ${described}`;
         const notTheNewMember =

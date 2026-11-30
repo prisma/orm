@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   recordStorageContract,
@@ -44,6 +44,26 @@ async function record(sections: Record<string, unknown>, answered = false) {
 async function writeStoredFile(text: string) {
   await mkdir(contractSnapshotDir(migrationsDir, HASH), { recursive: true });
   await writeFile(join(contractSnapshotDir(migrationsDir, HASH), 'contract.json'), text);
+}
+
+/** The sections with a target serializer, so every read checks a snapshot's content against its hash. */
+function withContentCheck(sections: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...sections,
+    target: {
+      ...Object(sections['target']),
+      contractSerializer: { normalizeStorage: (storage: unknown) => storage },
+    },
+  };
+}
+
+async function filesIn(directory: string): Promise<Record<string, string>> {
+  const names = await readdir(directory);
+  return Object.fromEntries(
+    await Promise.all(
+      names.map(async (name) => [name, await readFile(join(directory, name), 'utf-8')] as const),
+    ),
+  );
 }
 
 const storedJson = () =>
@@ -121,7 +141,8 @@ describe('recordStorageContract when it cannot tell whether a plan from the stor
   });
 });
 
-describe('recordStorageContract when no command can read the stored contract', () => {
+describe('recordStorageContract when the stored contract exists but cannot be read', () => {
+  const directory = () => contractSnapshotDir(migrationsDir, HASH);
   it.each([
     {
       failure: 'its contract.json does not parse',
@@ -130,7 +151,19 @@ describe('recordStorageContract when no command can read the stored contract', (
       reason: 'Failed to parse',
     },
     {
-      failure: 'it does not deserialize',
+      failure: 'its contract.json is empty',
+      seed: () => writeStoredFile(''),
+      sections: offlinePlannerSections(true),
+      reason: 'Failed to parse',
+    },
+    {
+      failure: 'it has no format version',
+      seed: () => writeStoredFile(JSON.stringify({ storage: { storageHash: HASH } })),
+      sections: offlinePlannerSections(true),
+      reason: 'format version',
+    },
+    {
+      failure: 'it is not a contract',
       seed: () => seedEarlierSnapshot(migrationsDir, HASH),
       sections: offlinePlannerSections(true, {
         deserializeContract: (json) => {
@@ -142,18 +175,38 @@ describe('recordStorageContract when no command can read the stored contract', (
       }),
       reason: 'unknown model kind',
     },
-  ])('replaces it and says so in one line: $failure', async ({ seed, sections, reason }) => {
-    await seed();
+    {
+      failure: 'its content does not match its hash',
+      seed: () => seedEarlierSnapshot(migrationsDir, HASH),
+      sections: withContentCheck(offlinePlannerSections(true)),
+      reason: 'its content recomputes to',
+    },
+    {
+      failure: 'its folder has no contract.json',
+      seed: async () => {
+        await mkdir(directory(), { recursive: true });
+        await writeFile(join(directory(), 'contract.d.ts'), '// earlier\n');
+      },
+      sections: offlinePlannerSections(true),
+      reason: 'has no contract.json',
+    },
+  ])(
+    'keeps it and warns, naming the file and how to restore it: $failure',
+    async ({ seed, sections, reason }) => {
+      await seed();
+      const before = await filesIn(directory());
 
-    const recorded = await record(sections);
+      const recorded = await record(sections, true);
 
-    expect(recorded.ok && recorded.value.kind).toBe('replaced-unreadable');
-    const warning = recorded.ok ? (recorded.value.warning ?? '') : '';
-    expect(warning).toContain(reason);
-    expect(warning).not.toContain('\n');
-    expect(await storedJson()).not.toContain('"Account"');
-    expect(await storedJson()).toContain(HASH);
-  });
+      expect(recorded.ok && recorded.value.kind).toBe('kept');
+      const warning = recorded.ok ? (recorded.value.warning ?? '') : '';
+      expect(warning).toContain(reason);
+      expect(warning).toContain(relative(process.cwd(), join(directory(), 'contract.json')));
+      expect(warning).toContain('Restore it from version control');
+      expect(warning).not.toMatch(/\w\.\.(\s|$)/);
+      expect(await filesIn(directory())).toEqual(before);
+    },
+  );
 });
 
 describe('recordStorageContract when the stored contract asks', () => {
@@ -163,7 +216,7 @@ describe('recordStorageContract when the stored contract asks', () => {
     const recorded = await record(offlinePlannerSections(true));
 
     expect(SHARED_SNAPSHOT_ANSWER).toBe(
-      'Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either.',
+      'The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.',
     );
     expect(recorded.ok && recorded.value.kind === 'kept' ? recorded.value.warning : '').toBe(
       `Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. ${SHARED_SNAPSHOT_ANSWER}`,

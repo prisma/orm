@@ -1,8 +1,10 @@
+import { readdir } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { convertContractDocument } from '@internal/contract/format-version';
 import type { Contract } from '@internal/contract/types';
 import { createControlStack } from '@internal/framework-components/control';
 import {
+  contractSnapshotDir,
   contractSnapshotFiles,
   readContractSnapshotJson,
   type SnapshotContentVerifier,
@@ -12,9 +14,15 @@ import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
-import type { CliStructuredError } from '../../utils/cli-errors';
+import { join, relative } from 'pathe';
+import {
+  type CliStructuredError,
+  type UnreadableSnapshot,
+  unreadableSnapshotAdvice,
+} from '../../utils/cli-errors';
 import { contractTypesModuleOf, getTargetMigrations } from '../../utils/command-helpers';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
+import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import type { ControlClient } from '../types';
 import { buildContractSpaceAggregate } from './contract-space-aggregate-loader';
 import { planOffline } from './offline-plan';
@@ -64,21 +72,31 @@ export async function prepareAppliedSnapshot(
 /**
  * What recording a contract did to the snapshot under its storage hash: wrote it, found it there
  * already, wrote nothing because the database is at another storage than the contract describes,
- * or kept another contract there, with the warning the command shows.
+ * or kept another contract there, or one it cannot read, with the warning the command shows.
  */
 export type RecordedStorageContract =
   | { readonly kind: 'written' | 'unchanged' | 'other-storage'; readonly warning?: undefined }
-  | { readonly kind: 'replaced-unreadable' | 'kept'; readonly warning: string };
+  | { readonly kind: 'kept'; readonly warning: string };
 
 /**
- * The contract snapshot under a storage hash: absent, present but unreadable by any command (its
- * `contract.json` does not parse, or the family cannot deserialize it), or read. Any other failure,
- * such as a format version of a newer release, throws.
+ * The contract snapshot under a storage hash: absent, present but unreadable by any command, or
+ * read. Unreadable is every way an entry can exist without holding a contract: its folder has no
+ * `contract.json`, the file does not parse, has no format version, does not match its hash when a
+ * content check is given, or the family cannot deserialize it. A format version of a newer release
+ * throws, since a newer CLI can read it.
  */
 export type StoredContract =
   | { readonly kind: 'absent' }
-  | { readonly kind: 'unreadable'; readonly reason: string }
+  | ({ readonly kind: 'unreadable' } & UnreadableSnapshot)
   | { readonly kind: 'read'; readonly json: unknown; readonly contract: Contract };
+
+const CONTRACT_JSON_FILE = 'contract.json';
+
+const UNREADABLE_READ_CODES: ReadonlySet<string> = new Set([
+  'MIGRATION.INVALID_JSON',
+  'MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH',
+  'CONTRACT.FORMAT_VERSION_MISSING',
+]);
 
 export async function readStoredContract(input: {
   readonly migrationsDir: string;
@@ -86,6 +104,13 @@ export async function readStoredContract(input: {
   readonly deserializeContract: (json: unknown) => Contract;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
 }): Promise<StoredContract> {
+  const directory = contractSnapshotDir(input.migrationsDir, input.hash);
+  const unreadable = (reason: string): StoredContract => ({
+    kind: 'unreadable',
+    path: relative(process.cwd(), join(directory, CONTRACT_JSON_FILE)),
+    directory: relative(process.cwd(), directory),
+    reason: reason.replace(/\.+$/, ''),
+  });
   let json: unknown;
   try {
     json = await readContractSnapshotJson(
@@ -94,18 +119,30 @@ export async function readStoredContract(input: {
       input.verifySnapshotContent,
     );
   } catch (error) {
-    if (!MigrationToolsError.is(error)) throw error;
-    if (error.code === 'MIGRATION.CONTRACT_SNAPSHOT_MISSING') return { kind: 'absent' };
-    if (error.code === 'MIGRATION.INVALID_JSON') {
-      return { kind: 'unreadable', reason: error.why ?? error.message };
+    if (MigrationToolsError.is(error) && error.code === 'MIGRATION.CONTRACT_SNAPSHOT_MISSING') {
+      return (await holdsFiles(directory))
+        ? unreadable(`its folder has no ${CONTRACT_JSON_FILE}`)
+        : { kind: 'absent' };
+    }
+    if (isStructuredError(error) && UNREADABLE_READ_CODES.has(error.code)) {
+      return unreadable(reasonOf(error));
     }
     throw error;
   }
   try {
     return { kind: 'read', json, contract: input.deserializeContract(json) };
   } catch (error) {
-    return { kind: 'unreadable', reason: reasonOf(error) };
+    return unreadable(reasonOf(error));
   }
+}
+
+/** Whether a snapshot folder with no `contract.json` still holds something; an empty one records nothing. */
+async function holdsFiles(directory: string): Promise<boolean> {
+  const entries = await readdir(directory).catch((error: unknown) => {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
+    throw error;
+  });
+  return entries.length > 0;
 }
 
 /**
@@ -114,7 +151,7 @@ export async function readStoredContract(input: {
  * the warning when this step keeps a snapshot whose plan asks.
  */
 export const SHARED_SNAPSHOT_ANSWER =
-  'Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either.';
+  'The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data.';
 
 export const KEPT_SNAPSHOT_WARNING = `Kept the contract snapshot of this storage: it holds an earlier contract, and a plan from it to this contract asks questions this run did not answer. ${SHARED_SNAPSHOT_ANSWER}`;
 
@@ -123,12 +160,13 @@ function cannotTellWarning(reason: string): string {
 }
 
 type Judgement =
-  | { readonly kind: 'replace'; readonly unreadable?: string }
+  | { readonly kind: 'replace' }
   | { readonly kind: 'unchanged' }
   | { readonly kind: 'kept'; readonly warning: string };
 
-function replacedUnreadableWarning(reason: string): string {
-  return `Replaced the contract snapshot of this storage with this contract: no command can read the one it held (${reason}), so no command could plan from it.`;
+/** Said when a command keeps a snapshot it cannot read, with the advice `db update` refuses with. */
+export function unreadableSnapshotWarning(snapshot: UnreadableSnapshot): string {
+  return `Kept the contract snapshot ${snapshot.path}, which this run cannot read: ${snapshot.reason}. ${unreadableSnapshotAdvice(snapshot)}`;
 }
 
 /**
@@ -137,7 +175,7 @@ function replacedUnreadableWarning(reason: string): string {
  * database at the storage can lose a question by it: when the store has none, when this run planned
  * from it and answered every question that plan asked, or when the offline plan from it to the
  * contract asks none and changes nothing. It runs after the database changed, so when it cannot
- * tell, it keeps the snapshot and warns rather than failing the command.
+ * tell, or cannot read the snapshot, it keeps the snapshot and warns rather than failing the command.
  */
 export async function recordStorageContract(args: {
   readonly config: PrismaConfig;
@@ -160,11 +198,7 @@ export async function recordStorageContract(args: {
       { contractJson, contractDts: args.contractIR.contractDts },
       { whenPresent: 'replace' },
     );
-    return ok(
-      judged.unreadable === undefined
-        ? { kind: 'written' }
-        : { kind: 'replaced-unreadable', warning: replacedUnreadableWarning(judged.unreadable) },
-    );
+    return ok({ kind: 'written' });
   } catch (error) {
     if (MigrationToolsError.is(error)) return notOk(error);
     throw error;
@@ -186,9 +220,12 @@ async function judgeStoredContract(
       hash: args.hash,
       deserializeContract: (json) =>
         args.config.family.create(createControlStack(args.config)).deserializeContract(json),
+      ...ifDefined('verifySnapshotContent', snapshotVerifierFor(args.config)),
     });
     if (stored.kind === 'absent') return { kind: 'replace' };
-    if (stored.kind === 'unreadable') return { kind: 'replace', unreadable: stored.reason };
+    if (stored.kind === 'unreadable') {
+      return { kind: 'kept', warning: unreadableSnapshotWarning(stored) };
+    }
     if (canonicalJson(stored.json) === canonicalJson(contractJson)) return { kind: 'unchanged' };
     if (args.answered) return { kind: 'replace' };
     const asks = await offlinePlanAsks(

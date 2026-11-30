@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import {
   migrationRunnerFailure,
@@ -224,7 +224,14 @@ describe('db update --rename', () => {
       subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
       flag: 'Status.CANCELLED',
       described: 'enum value "Status.CANCELLED"',
-      edit: 'change each value of enum value "Status.CANCELLED" to the value of another member, or to no value where the field is optional',
+      deletedEnumValues: [
+        {
+          subject: { kind: 'enumValue', enum: 'Status', member: 'CANCELLED' },
+          value: '"cancelled"',
+          alsoStoredBy: 'Status.VOIDED',
+        },
+      ],
+      edit: 'change each stored "cancelled" to the value of another member of the enum, or to no value where the field is optional, but not to the value of enum value "Status.VOIDED", which stores "cancelled" too',
     },
     {
       subject: { kind: 'field', model: 'User', field: 'nick' },
@@ -234,7 +241,7 @@ describe('db update --rename', () => {
     },
   ])(
     'says another database at an unchanged storage is not asked again, and what to change in it: $subject.kind',
-    async ({ subject, flag, described, edit }) => {
+    async ({ subject, flag, described, edit, ...enumValues }) => {
       const deleted = {
         verb: 'delete',
         statement: { kind: 'delete', subject },
@@ -242,7 +249,12 @@ describe('db update --rename', () => {
         description: `delete ${described}`,
       };
       mocks.dbUpdate.mockResolvedValue(
-        ok({ ...applySuccess(), originStorageHash: MARKER_HASH, appliedStatements: [deleted] }),
+        ok({
+          ...applySuccess(),
+          originStorageHash: MARKER_HASH,
+          appliedStatements: [deleted],
+          ...enumValues,
+        }),
       );
       const run = await harness().run(['db', 'update', '--delete', flag], { cwd: projectDir });
       expect(run.events).toContainEqual({
@@ -1438,36 +1450,41 @@ describe('db update', () => {
       },
     );
 
-    it('keeps a snapshot of another contract of the storage whose plan asks when it planned without reading it', async () => {
+    it('keeps a snapshot it cannot read, and does not say an answer was recorded for every database at the storage', async () => {
       const migrationsDir = join(projectDir, 'migrations');
-      await seedEarlierSnapshot(migrationsDir, MARKER_HASH);
+      mkdirSync(contractSnapshotDir(migrationsDir, MARKER_HASH), { recursive: true });
       writeFileSync(
-        join(projectDir, 'contract.json'),
-        JSON.stringify(targetedContractJson(MARKER_HASH)),
-      );
-      mocks.dbUpdate.mockImplementation(
-        async (options: {
-          onUnreadableOrigin?: (file: { path: string; reason: string }) => void;
-        }) => {
-          options.onUnreadableOrigin?.({ path: 'contract.json', reason: 'the file is locked' });
-          return ok({ ...applySuccess(), originStorageHash: MARKER_HASH });
-        },
-      );
-
-      const run = await harness(ormConfig(offlinePlannerSections(true))).run(
-        ['db', 'update', '--json'],
-        { cwd: projectDir },
-      );
-
-      expect(run.exitCode, JSON.stringify(run.json.at(-1))).toBe(0);
-      const stored = await readFile(
         join(contractSnapshotDir(migrationsDir, MARKER_HASH), 'contract.json'),
-        'utf-8',
+        '{ not json',
       );
+      mocks.dbUpdate.mockResolvedValue(
+        ok({
+          ...applySuccess(),
+          originStorageHash: MARKER_HASH,
+          appliedStatements: [
+            {
+              verb: 'delete',
+              statement: { kind: 'delete', subject: { kind: 'model', model: 'Account' } },
+              operationIndexes: [0],
+              description: 'delete model "Account"',
+            },
+          ],
+        }),
+      );
+
+      const run = await harness().run(['db', 'update', '--delete', 'Account'], { cwd: projectDir });
+
+      expect(
+        await readFile(
+          join(contractSnapshotDir(migrationsDir, MARKER_HASH), 'contract.json'),
+          'utf-8',
+        ),
+      ).toBe('{ not json');
+      const texts = JSON.stringify(run.events);
       expect([
-        stored.includes('"Account"'),
-        JSON.stringify(run.events).includes('Kept the contract snapshot of this storage'),
-      ]).toEqual([true, true]);
+        texts.includes('Kept the contract snapshot'),
+        texts.includes('this answer is recorded for every database at this storage'),
+      ]).toEqual([true, false]);
     });
 
     it('replaces the snapshot when --db leaves the ref alone, since the next run against that database plans from it', async () => {

@@ -19,7 +19,7 @@ function adviceOf(error: ReturnType<typeof errorStatementOriginUnknown>): readon
 describe('errorStatementOriginUnknown', () => {
   it('names the database in the db update commands that store the snapshot, when the run was given --db', () => {
     const error = errorStatementOriginUnknown(
-      { hash: HASH, snapshotDirectory: DIR, unreadable: undefined },
+      { hash: HASH, snapshotDirectory: DIR },
       { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: true },
     );
     expect({
@@ -41,15 +41,6 @@ describe('errorStatementOriginUnknown', () => {
       {
         hash: null,
         snapshotDirectory: DIR,
-        unreadable: undefined,
-      },
-      undefined,
-    ),
-    'unreadable snapshot': errorStatementOriginUnknown(
-      {
-        hash: HASH,
-        snapshotDirectory: DIR,
-        unreadable: 'Failed to parse',
       },
       undefined,
     ),
@@ -57,7 +48,6 @@ describe('errorStatementOriginUnknown', () => {
       {
         hash: HASH,
         snapshotDirectory: DIR,
-        unreadable: undefined,
       },
       undefined,
     ),

@@ -976,6 +976,45 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   ];
 }
 
+/** A contract snapshot that exists but that no command can read: its `contract.json` and its folder, as the user sees them, and why. */
+export interface UnreadableSnapshot {
+  readonly path: string;
+  readonly directory: string;
+  readonly reason: string;
+}
+
+/**
+ * How an unreadable contract snapshot is put right, said by every command that finds one. Deleting
+ * the folder is a real route, but the snapshot is the only record of what the earlier contract
+ * stored there, so its cost is said with it.
+ */
+export function unreadableSnapshotAdvice(snapshot: UnreadableSnapshot): string {
+  return `Restore it from version control, then run the command again. If no good copy exists, delete the folder ${snapshot.directory}: a later command writes it again from its own contract, but db update then plans with no earlier contract at this storage, so it cannot tell when a new model, field or enum value is stored where an earlier one was, and the earlier data reads as the new one without a question.`;
+}
+
+/**
+ * `db update` found the snapshot of the contract the database is at, and cannot read it. It
+ * refuses rather than plan without it: without the earlier contract it cannot see that a new model,
+ * field or enum value takes the storage of an earlier one, so it would not ask.
+ */
+export function errorContractSnapshotUnreadable(snapshot: UnreadableSnapshot): ActionableCliError {
+  return new ActionableCliError(
+    'MIGRATION.CONTRACT_SNAPSHOT_UNREADABLE',
+    'Cannot plan: the contract snapshot of the contract the database is at cannot be read',
+    {
+      why: `The contract snapshot ${snapshot.path} holds the contract the database is at, and it cannot be read: ${snapshot.reason}. Without it db update cannot tell when this contract stores a model, field or enum value where the earlier contract stored another, so it would not ask before that data reads as the new one.`,
+      fix: unreadableSnapshotAdvice(snapshot),
+      nextActions: [
+        chooseAction(`Restore ${snapshot.path} from version control`),
+        chooseAction(
+          `Or, if no good copy exists, delete the folder ${snapshot.directory}, knowing that db update then cannot tell when new data takes the storage of earlier data`,
+        ),
+      ],
+      meta: { path: snapshot.path, reason: snapshot.reason },
+    },
+  );
+}
+
 /**
  * Statements were given, but there is no origin contract to resolve their old
  * names against.
@@ -984,7 +1023,6 @@ export function errorStatementOriginUnknown(
   origin: {
     readonly hash: string | null;
     readonly snapshotDirectory: string;
-    readonly unreadable: string | undefined;
   },
   invocation: CliInvocation | undefined,
 ): ActionableCliError {
@@ -1004,29 +1042,7 @@ export function errorStatementOriginUnknown(
       },
     );
   }
-  const meta = {
-    hash: origin.hash,
-    snapshotDirectory: origin.snapshotDirectory,
-    ...ifDefined('unreadable', origin.unreadable),
-  };
-  if (origin.unreadable !== undefined) {
-    return new ActionableCliError(
-      'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
-      'Cannot resolve statements: the origin contract snapshot cannot be read',
-      {
-        why: `The contract snapshot for hash "${origin.hash}" in ${origin.snapshotDirectory} could not be read: ${origin.unreadable}`,
-        fix: [
-          'Restore migrations/snapshots/ from version control. If no good copy exists, store the snapshot again:',
-          ...storeOriginSnapshotSteps(invocation),
-        ].join('\n'),
-        nextActions: [
-          chooseAction('Restore migrations/snapshots/ from version control'),
-          chooseAction('Or store the snapshot again from the contract the database is at'),
-        ],
-        meta,
-      },
-    );
-  }
+  const meta = { hash: origin.hash, snapshotDirectory: origin.snapshotDirectory };
   return new ActionableCliError(
     'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
     'Cannot resolve statements: the origin contract is unknown',

@@ -465,7 +465,6 @@ class ControlClientImpl implements ControlClient {
       invocation: options.invocation,
       ...ifDefined('onPlannerWarnings', options.onPlannerWarnings),
       ...ifDefined('onUnrecordedSnapshot', options.onUnrecordedSnapshot),
-      ...ifDefined('onUnreadableOrigin', options.onUnreadableOrigin),
       adapter,
       familyInstance,
       contract,

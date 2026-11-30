@@ -256,8 +256,29 @@ describe('dataLossQuestion for storage a new object takes', () => {
       sharedSnapshotAnswer: SHARED_SNAPSHOT_ANSWER,
     });
     expect(question.question).toMatch(
-      /its data would read as the new model's\. Every database at this storage plans from one contract snapshot, so db update records the first answer given for all of them and does not ask the others\. A database created at the new contract holds data written for it, not data of the earlier contract, so give the answer on a database that holds the earlier data; --rename keeps the rows in either\.$/,
+      /its data would read as the new model's\. The first answer given at this storage is recorded for every database there, and db update does not ask the others, so give it on a database that still holds the earlier data\.$/,
     );
+  });
+
+  it('leaves out what deleting the rows does when the command does not offer --delete', () => {
+    const question = dataLossQuestion(
+      {
+        ...loss({ kind: 'model', namespaceId: app, model: 'Account' }),
+        keepDataAdvice:
+          'Deleting these rows also fails the apply if a row of "orders" references them, as the foreign keys\' ON DELETE says.',
+      },
+      {
+        ...contractsOf(
+          contractOf({ app: { models: { Account: { storage: { table: 'accounts' } } } } }),
+          contractOf({ app: { models: { Person: { storage: { table: 'accounts' } } } } }),
+        ),
+        deleteUnavailable: ({ rename }) => `Route with --rename ${rename}.`,
+      },
+    );
+    expect({ question: question.question, verbs: question.verbs }).toEqual({
+      question: expect.not.stringContaining('Deleting these rows'),
+      verbs: ['rename'],
+    });
   });
 
   it('offers the field stored in the reused column, though the model has another new field', () => {

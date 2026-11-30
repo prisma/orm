@@ -148,8 +148,8 @@ describe('planStatements, a new field stored in the column of a field the change
 });
 
 describe('planStatements, a new field stored in a key column of a field the change removes', () => {
-  const route = (values: string) =>
-    `To give the new field values of its own instead, pass that rename, then, in each database, change ${values} yourself.`;
+  const route = (change: string) =>
+    `To give the new field values of its own instead, pass that rename, then, in each database, ${change}.`;
 
   it('refuses the drop of a primary key column, and names the rename that keeps its values', () => {
     expect(
@@ -162,7 +162,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": it is the primary key of table "users"',
-      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('the values of the column')}`,
+      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which a primary key cannot have for rows that already exist. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values of the column yourself')}`,
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'users', column: 'id' },
     });
   });
@@ -195,7 +195,7 @@ describe('planStatements, a new field stored in a key column of a field the chan
       ),
     ).toMatchObject({
       summary: 'Cannot drop column "users"."id": the foreign key of table "posts" references it',
-      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('the values of the column, and of the columns of table "posts" that refer to them')}`,
+      why: `Field "User.id" is removed while new field "User.userId" is stored in its column "id", so answering with --delete would drop the column and add it again for the new field, which the rows of table "posts" would no longer find. To keep the values of the column under the new field, pass --rename User.id:User.userId. ${route('change the values yourself: those of the column, and those of the columns of table "posts" that refer to them')}`,
     });
   });
 

@@ -25,6 +25,7 @@ import {
   hasOperationPreview,
   isPrismaSpace,
   isStorageHashHex,
+  migrationSubjectJson,
   migrationSubjectKey,
 } from '@internal/framework-components/control';
 import {
@@ -41,14 +42,18 @@ import {
   contractSnapshotDir,
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
-import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { join } from 'pathe';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
-import { CliStructuredError, errorStatementNeedsMigrationFile } from '../../utils/cli-errors';
+import {
+  CliStructuredError,
+  errorContractSnapshotUnreadable,
+  errorStatementNeedsMigrationFile,
+  type UnreadableSnapshot,
+} from '../../utils/cli-errors';
 import { dbInitPlanningFailedError, dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
 import {
@@ -73,6 +78,7 @@ import {
   refuseUnusedConsents,
   removedNamespaceOf,
   type StatementContracts,
+  storedEnumValue,
   subjectText,
 } from '../statements/plan-questions';
 import {
@@ -94,10 +100,10 @@ import type {
   DbInitSuccess,
   DbUpdateResult,
   DbUpdateSuccess,
+  DeletedEnumValue,
   OnControlProgress,
   PerSpaceExecutionEntry,
   PlannerWarningsListener,
-  UnreadableStoredFile,
   UnrecordedSnapshotListener,
 } from '../types';
 import {
@@ -132,11 +138,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
-import {
-  readStoredContract,
-  SHARED_SNAPSHOT_ANSWER,
-  type StoredContract,
-} from './storage-contract';
+import { readStoredContract, SHARED_SNAPSHOT_ANSWER } from './storage-contract';
 import { reportUnrecordedSnapshots } from './unrecorded-snapshots';
 
 /**
@@ -204,7 +206,6 @@ export type ExecuteRunOptions<
         readonly ref?: NamedRef;
         readonly permitPolicyChange: boolean;
         readonly emittedContractHash?: string;
-        readonly onUnreadableOrigin?: (unreadable: UnreadableStoredFile) => void;
       }
   );
 
@@ -316,15 +317,8 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           ...ifDefined('verifySnapshotContent', options.verifySnapshotContent),
         })
       : undefined;
-  if (
-    options.action === 'dbUpdate' &&
-    appOrigin?.origin.kind === 'missing' &&
-    appOrigin.origin.unreadable !== undefined
-  ) {
-    options.onUnreadableOrigin?.({
-      path: join(appOrigin.origin.snapshotDirectory, 'contract.json'),
-      reason: appOrigin.origin.unreadable,
-    });
+  if (appOrigin !== undefined && 'unreadable' in appOrigin) {
+    return notOk(errorContractSnapshotUnreadable(appOrigin.unreadable));
   }
   const fromContract = appOrigin?.contract ?? null;
   const statementTexts = options.action === 'dbUpdate' ? options.statements : [];
@@ -615,6 +609,10 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     action === 'dbUpdate' ? recordedDatabaseContract(aggregate, markerRows) : undefined;
   const originStorageHash =
     action === 'dbUpdate' ? markerRows.get(aggregate.app.spaceId)?.storageHash : undefined;
+  const deletedEnumValues: readonly DeletedEnumValue[] = consented.flatMap(({ verb, subject }) => {
+    const stored = verb === 'delete' ? storedEnumValue(subject, contractsAsked) : undefined;
+    return stored === undefined ? [] : [{ subject: migrationSubjectJson(subject), ...stored }];
+  });
   const subjects =
     action === 'dbUpdate'
       ? {
@@ -723,6 +721,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     subjects,
     databaseStorageHash,
     originStorageHash,
+    deletedEnumValues,
     migrationPlan: action === 'dbUpdate' ? migrationPlan : undefined,
     changedStorageEntities: signedWithoutOperations
       ? changedStorageEntities(fromContract, contract)
@@ -756,45 +755,39 @@ async function readAppOrigin(input: {
   readonly migrationsDir: string;
   readonly deserializeContract: (json: unknown) => Contract;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
-}): Promise<{ readonly origin: StatementOrigin; readonly contract: Contract | null }> {
+}): Promise<
+  | { readonly origin: StatementOrigin; readonly contract: Contract | null }
+  | { readonly unreadable: UnreadableSnapshot }
+> {
   const snapshotsDir = join(input.migrationsDir, CONTRACT_SNAPSHOTS_DIRNAME);
   if (input.marker === null) {
-    const origin: StatementOrigin = {
-      kind: 'missing',
-      hash: null,
-      snapshotDirectory: snapshotsDir,
-      unreadable: undefined,
+    return {
+      origin: { kind: 'missing', hash: null, snapshotDirectory: snapshotsDir },
+      contract: null,
     };
-    return { origin, contract: null };
   }
   const hash = input.marker.storageHash;
   if (!isStorageHashHex(hash)) {
-    return {
-      origin: { kind: 'missing', hash, snapshotDirectory: snapshotsDir, unreadable: undefined },
-      contract: null,
-    };
+    return { origin: { kind: 'missing', hash, snapshotDirectory: snapshotsDir }, contract: null };
   }
-  const snapshotDirectory = contractSnapshotDir(input.migrationsDir, hash);
-  let stored: StoredContract;
-  try {
-    stored = await readStoredContract({
-      migrationsDir: input.migrationsDir,
-      hash,
-      deserializeContract: input.deserializeContract,
-      ...ifDefined('verifySnapshotContent', input.verifySnapshotContent),
-    });
-  } catch (error) {
-    if (!MigrationToolsError.is(error)) throw error;
-    return {
-      origin: { kind: 'missing', hash, snapshotDirectory, unreadable: error.why },
-      contract: null,
-    };
-  }
+  const stored = await readStoredContract({
+    migrationsDir: input.migrationsDir,
+    hash,
+    deserializeContract: input.deserializeContract,
+    ...ifDefined('verifySnapshotContent', input.verifySnapshotContent),
+  });
+  if (stored.kind === 'unreadable') return { unreadable: stored };
   if (stored.kind === 'read') {
     return { origin: { kind: 'contract', contract: stored.contract }, contract: stored.contract };
   }
-  const unreadable = stored.kind === 'unreadable' ? stored.reason : undefined;
-  return { origin: { kind: 'missing', hash, snapshotDirectory, unreadable }, contract: null };
+  return {
+    origin: {
+      kind: 'missing',
+      hash,
+      snapshotDirectory: contractSnapshotDir(input.migrationsDir, hash),
+    },
+    contract: null,
+  };
 }
 
 /**
@@ -1043,6 +1036,7 @@ function wrapApplyResult(args: {
   readonly databaseStorageHash: string | undefined;
   /** `undefined` for `db init`, and for a database with no marker. */
   readonly originStorageHash: string | undefined;
+  readonly deletedEnumValues: readonly DeletedEnumValue[];
   /** `undefined` for `db init`. */
   readonly migrationPlan: MigrationPlanArguments | undefined;
   /** Set when `db update` signed the database with a changed contract and ran no operation. */
@@ -1056,6 +1050,7 @@ function wrapApplyResult(args: {
     ...ifDefined('databasePoliciesUpdated', args.databasePoliciesUpdated),
     ...ifDefined('databaseStorageHash', args.databaseStorageHash),
     ...ifDefined('originStorageHash', args.originStorageHash),
+    ...(args.deletedEnumValues.length > 0 ? { deletedEnumValues: args.deletedEnumValues } : {}),
     ...ifDefined('migrationPlan', args.migrationPlan),
     ...ifDefined('changedStorageEntities', args.changedStorageEntities),
     ...ifDefined('appliedStatements', args.appliedStatements),

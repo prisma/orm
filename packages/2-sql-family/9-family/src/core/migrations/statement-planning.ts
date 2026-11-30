@@ -1009,16 +1009,16 @@ function keyedColumnRefused(
           `which the rows of ${joinedList(referencing.map((name) => `table "${name}"`))} would no longer find`,
         ]),
   ];
-  const values =
+  const change =
     referencing.length === 0
-      ? 'the values of the column'
-      : `the values of the column, and of the columns of ${joinedList(referencing.map((name) => `table "${name}"`))} that refer to them`;
+      ? 'change the values of the column yourself'
+      : `change the values yourself: those of the column, and those of the columns of ${joinedList(referencing.map((name) => `table "${name}"`))} that refer to them`;
   const from = fieldStatementText(fromContract, reused.keptBy.from);
   const to = fieldStatementText(contract, reused.keptBy.to);
   return renameRefused(
     undefined,
     `Cannot drop column "${location.table}"."${location.column}": ${roles.join(', and ')}`,
-    `Field "${from}" is removed while new field "${to}" is stored in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field, ${lost.join(', and ')}. To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then, in each database, change ${values} yourself.`,
+    `Field "${from}" is removed while new field "${to}" is stored in its column "${reused.column}", so answering with --delete would drop the column and add it again for the new field, ${lost.join(', and ')}. To keep the values of the column under the new field, pass ${rename}. To give the new field values of its own instead, pass that rename, then, in each database, ${change}.`,
     location,
   );
 }
