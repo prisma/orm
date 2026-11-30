@@ -69,7 +69,7 @@ import {
   errorContractValidationFailed,
   errorStatementNeedsMigrationFile,
 } from '../../utils/cli-errors';
-import { closeQuietly } from '../../utils/command-helpers';
+import { closeQuietly, migrationDirResolutionFor } from '../../utils/command-helpers';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import type {
@@ -408,6 +408,7 @@ export function createDbUpdateCommand(createClient: CreateControlClient) {
         const resolved = await resolveContractRefToSnapshot({
           config: ctx.config,
           migrationsDir: migrationsDirFor(ctx.config),
+          migrationDirResolution: migrationDirResolutionFor(ctx.config, ctx.cwd),
           refInput: args.flags.to,
           argument: '--to',
           fallbackToEmitted: false,

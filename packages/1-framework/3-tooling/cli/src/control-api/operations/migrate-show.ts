@@ -18,7 +18,11 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
-import { closeQuietly, resolveMigrationPaths } from '../../utils/command-helpers';
+import {
+  closeQuietly,
+  migrationDirResolutionFor,
+  resolveMigrationPaths,
+} from '../../utils/command-helpers';
 import { errorPermitPolicyChangeNeedsRef } from '../../utils/policy-errors';
 import type { CliInvocation } from '../../utils/printed-command';
 import { createControlClient } from '../client';
@@ -150,7 +154,12 @@ export async function executeMigrateShowPlan(
   let refInvariants: readonly string[] | undefined;
   let namedRef: NamedRef | undefined;
   let targetsEmittedContract = !liveTarget;
-  const refContext = { graph: appGraph, refs: allRefs, contractHash };
+  const refContext = {
+    graph: appGraph,
+    refs: allRefs,
+    contractHash,
+    migrationDirResolution: migrationDirResolutionFor(config, options.cwd),
+  };
   if (options.to && !liveTarget) {
     const toResult = resolveContractRef(options.to, refContext);
     if (!toResult.ok) {

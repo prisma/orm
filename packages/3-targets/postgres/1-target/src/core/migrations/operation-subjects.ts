@@ -153,6 +153,9 @@ function target(
 function rawSqlTarget(locator: Locator, call: RawSqlCall): SubjectStorage {
   const details = call.op.target.details;
   if (details === undefined) return { storageName: call.op.id, table: undefined };
+  if (details.schema === undefined) {
+    return { storageName: storageNameOfOperation(call.op), table: undefined };
+  }
   if (details.objectType === 'table')
     return target(locator, details.schema, details.name, undefined);
   if (details.objectType === 'column' && details.table !== undefined) {

@@ -48,7 +48,8 @@ export type MigrationsToTarget =
       readonly missingInvariants: readonly string[];
       readonly newMigration?: { readonly from: string; readonly emitFirst: boolean };
     }
-  | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[] };
+  | { readonly kind: 'plan-needed'; readonly missingInvariants: readonly string[] }
+  | { readonly kind: '%future added value' };
 
 /** `space.emittedHash` is the contract the caller takes as emitted, as `PlanSpace.emittedHash` describes. */
 export function migrationsToTarget(

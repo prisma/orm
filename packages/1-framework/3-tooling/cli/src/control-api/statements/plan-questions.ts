@@ -57,7 +57,7 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 }
 
 /** A verb a plan question accepts. */
-export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb | (string & {});
+export type PlanQuestionVerb = 'rename' | 'convert' | 'delete' | 'allow' | (string & {});
 
 /** What an answer's verb does: plan again with a statement, or consent to the plan. */
 export type AnswerVerb =
@@ -105,7 +105,7 @@ export interface PlanQuestion {
 }
 
 /** How an answer answers a removed namespace as a whole. */
-export type NamespaceAnswer = 'delete' | 'rename';
+export type NamespaceAnswer = 'delete' | 'rename' | (string & {});
 
 export interface PlanAnswer {
   readonly verb: PlanQuestionVerb;
@@ -129,7 +129,7 @@ export type AnswerPlanQuestions = (
  * the user gave for it anyway is used, not unused.
  */
 export interface AnsweredWithoutAsking {
-  readonly verb: ConsentVerb;
+  readonly verb: 'delete' | 'allow' | (string & {});
   readonly subject: string;
   readonly removedNamespace?: string;
 }

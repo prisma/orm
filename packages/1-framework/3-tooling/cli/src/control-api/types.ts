@@ -136,7 +136,7 @@ export type ControlProgressEvent =
       readonly action: ControlActionName;
       readonly kind: 'spanEnd';
       readonly spanId: string;
-      readonly outcome: 'ok' | 'skipped' | 'error';
+      readonly outcome: 'ok' | 'skipped' | 'error' | (string & {});
     }
   | {
       readonly action: ControlActionName;
@@ -442,7 +442,7 @@ export interface EmitOptions {
 export interface PerSpaceExecutionEntry {
   readonly spaceId: string;
   /** `'app'` for the application's contract space; `'extension'` for any extension space. */
-  readonly kind: 'app' | 'extension';
+  readonly kind: 'app' | 'extension' | (string & {});
   /**
    * Operations attributed to this space (display ops). In `mode: 'plan'`
    * this is the planned set; in `mode: 'apply'` it is the same set

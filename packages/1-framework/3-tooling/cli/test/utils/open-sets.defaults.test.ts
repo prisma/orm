@@ -41,6 +41,29 @@ describe('defaults over sets a later release may add to', () => {
     ).toThrow('The control API reported a progress event of kind "%future added value".');
   });
 
+  it('reports each way a span ends as an engine step outcome', () => {
+    const reported: unknown[] = [];
+    const reporter = controlProgressReporter((event) => reported.push(event));
+    for (const outcome of ['ok', 'skipped', 'error']) {
+      reporter({ action: 'dbInit', kind: 'spanEnd', spanId: 'plan', outcome });
+    }
+    expect(reported).toEqual(
+      ['ok', 'skipped', 'failed'].map((outcome) => ({
+        kind: 'step-finished',
+        step: 'plan',
+        id: 'plan',
+        outcome,
+      })),
+    );
+  });
+
+  it('treats a span outcome its own release cannot produce as a bug', () => {
+    const reporter = controlProgressReporter(() => {});
+    expect(() =>
+      reporter({ action: 'dbInit', kind: 'spanEnd', spanId: 'plan', outcome: 'cancelled' }),
+    ).toThrow('The control API reported a span that ended with "cancelled".');
+  });
+
   it('words a conversion that failed for a reason it does not know', () => {
     expect(failedTypeChangeText({ by: 'conversion', reason: 'timedOut', field: 'User.age' })).toBe(
       'The conversion of field "User.age" failed.',

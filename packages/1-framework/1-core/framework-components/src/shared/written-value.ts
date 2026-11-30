@@ -44,7 +44,10 @@ export interface DataTypeSupport {
 export type ReadRefusal =
   | { readonly kind: 'unreadable'; readonly message: string }
   | { readonly kind: 'unknown-tag'; readonly tag: string; readonly known: readonly string[] }
-  | { readonly kind: 'unwritable'; readonly syntax: 'string' | 'boolean' | 'number' }
+  | {
+      readonly kind: 'unwritable';
+      readonly syntax: 'string' | 'boolean' | 'number' | (string & {});
+    }
   | { readonly kind: '%future added value' };
 
 export type CastRefusal =
