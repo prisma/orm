@@ -500,6 +500,18 @@ describe('errorSnapshotMissing', () => {
     configLacksConnection: true,
   };
 
+  it('repeats --config in the migration ref set it advises', () => {
+    expect(
+      errorSnapshotMissing('production', {
+        invocation: { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false },
+      }).nextActions[0],
+    ).toEqual({
+      kind: 'run-command',
+      label: 'Create the ref "production"',
+      command: '{bin} migration ref set production <hash> --config app/prisma.config.ts',
+    });
+  });
+
   it('names the database in the db update that advances the ref when db.connection in the config has no value', () => {
     expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions[1]).toEqual(
       {

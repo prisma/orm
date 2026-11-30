@@ -634,7 +634,7 @@ type DataLossContracts = StatementContracts & {
 };
 
 /** Where a `migration plan` a question names starts and ends, and how the CLI was run. */
-export interface QuestionMigrationPlan extends MigrationPlanArguments {
+interface QuestionMigrationPlan extends MigrationPlanArguments {
   readonly invocation: CliInvocation | undefined;
 }
 

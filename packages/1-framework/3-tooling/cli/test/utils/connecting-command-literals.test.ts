@@ -40,7 +40,7 @@ describe('advice that prints a command which connects to a database', () => {
     expect(literals).toEqual([]);
   });
 
-  it('looks for every command that takes --db', () => {
+  it('derives its commands from those that take --db, db migrate and migration status among them', () => {
     expect(COMMANDS_TAKING_DB).toEqual(expect.arrayContaining(['db migrate', 'migration status']));
   });
 
