@@ -44,7 +44,7 @@ describe('relation state this version cannot read', () => {
     });
     expect(contractWith(relation)).toThrow(
       expect.objectContaining({
-        code: 'CONTRACT.ARGUMENT_INVALID',
+        code: 'CONTRACT.RELATION_INVALID',
         message:
           'Relation "User.later" is of kind "%future added value", which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().',
       }),
@@ -59,7 +59,7 @@ describe('relation state this version cannot read', () => {
     });
     expect(contractWith(relation)).toThrow(
       expect.objectContaining({
-        code: 'CONTRACT.ARGUMENT_INVALID',
+        code: 'CONTRACT.RELATION_INVALID',
         message:
           'Relation "User.later" names its model in a form of kind "%future added value", which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().',
       }),

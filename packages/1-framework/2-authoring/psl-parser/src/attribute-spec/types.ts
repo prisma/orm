@@ -41,7 +41,23 @@ export interface FieldAttributeCtx extends ModelAttributeCtx {
 }
 
 export type ArgTypeKind =
-  | Exclude<ArgTypeVariant<AttributeCtx>['kind'], '%future added value'>
+  | 'bool'
+  | 'dataTypeValue'
+  | 'entityRef'
+  | 'fieldRef'
+  | 'funcCall'
+  | 'identifier'
+  | 'int'
+  | 'json'
+  | 'null'
+  | 'list'
+  | 'num'
+  | 'oneOf'
+  | 'record'
+  | 'referencedFieldRef'
+  | 'rejecting'
+  | 'str'
+  | 'taggedLiteral'
   | (string & {});
 
 export type ArgTypeContext = 'attribute' | 'field' | 'model';

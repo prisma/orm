@@ -22,18 +22,29 @@ export type PostgresExtensionLocation =
     }
   | { readonly kind: '%future added value' };
 
-type DeclaredExtensionLocation = Exclude<
+type KnownExtensionLocation = Exclude<
   PostgresExtensionLocation,
   { readonly kind: '%future added value' }
 >;
 
-/** The location of a node the constructor accepted, which is always one this release knows. */
-export function declaredExtensionLocation(
+const KNOWN_LOCATION_KINDS: Readonly<Record<KnownExtensionLocation['kind'], true>> = {
+  declared: true,
+  searchPath: true,
+  installed: true,
+};
+
+function isKnownExtensionLocation(
   location: PostgresExtensionLocation,
-): DeclaredExtensionLocation {
-  if (location.kind === '%future added value') {
-    const later: '%future added value' = location.kind;
-    throw new InvariantError(`An extension node has a location of kind "${later}".`);
+): location is KnownExtensionLocation {
+  return Object.hasOwn(KNOWN_LOCATION_KINDS, location.kind);
+}
+
+/** The location of a node the constructor accepted, which is always one this release knows. */
+export function knownExtensionLocation(
+  location: PostgresExtensionLocation,
+): KnownExtensionLocation {
+  if (!isKnownExtensionLocation(location)) {
+    throw new InvariantError(`An extension node has a location of kind "${location.kind}".`);
   }
   return location;
 }
@@ -58,7 +69,7 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
   constructor(input: PostgresExtensionSchemaNodeInput) {
     super();
     this.name = input.name;
-    if (input.location.kind === '%future added value') {
+    if (!isKnownExtensionLocation(input.location)) {
       throw postgresError(
         'MIGRATION.EXTENSION_LOCATION_UNKNOWN',
         `Extension "${input.name}" has a location of kind "${input.location.kind}", which this version does not read.`,
@@ -89,8 +100,8 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
     >(other);
     PostgresExtensionSchemaNode.assert(node);
     if (this.name !== node.name) return false;
-    const expected = declaredExtensionLocation(this.location);
-    const actual = declaredExtensionLocation(node.location);
+    const expected = knownExtensionLocation(this.location);
+    const actual = knownExtensionLocation(node.location);
     if (expected.kind === 'searchPath') {
       return actual.kind !== 'installed' || isOnSearchPath(actual);
     }
@@ -104,8 +115,8 @@ export class PostgresExtensionSchemaNode extends SqlSchemaIRNode implements Diff
       actual,
     );
     if (!PostgresExtensionSchemaNode.is(node)) return undefined;
-    const expected = declaredExtensionLocation(this.location);
-    const found = declaredExtensionLocation(node.location);
+    const expected = knownExtensionLocation(this.location);
+    const found = knownExtensionLocation(node.location);
     if (expected.kind === 'searchPath') {
       invariant(
         found.kind === 'installed',

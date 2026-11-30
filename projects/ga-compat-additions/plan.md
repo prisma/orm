@@ -33,8 +33,8 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 ### 1c. Sets on types that are not exported
 
-- `pnpm api:sets` reads only exported types. A set on a type that is not exported still reaches users when an exported type refers to it, such as a target's error codes or `ConsentVerb`.
-- Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the sets listed (59 after later merges removed or opened seven) in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
+- `pnpm api:sets` reads types that are not exported as well as exported ones, because a type that is not exported still reaches users when an exported type refers to it, such as a target's operation details or the PSL parser's argument types.
+- The check refuses a set without a catch-all member on a type with a numbered name such as `Foo_2`, since the bundler may number it differently in the next build. The two such cases, the contract builder's foreign key `onDelete` and `onUpdate`, are now typed with the declared `ReferentialAction`. Every set the check finds is decided in [unexported-sets.md](unexported-sets.md).
 - `ArgTypeKind` is already open (slice 1b). This slice opens the `kind` of `ArgTypeVariant`, the value users actually switch over, and derives one type from the other so they cannot drift.
 - Read a set on a property of one member of a union, too, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member, which users receive through `classifyInstalledSpaceRow`.
 - Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default, checked as ADR 341 asks: by the compiler for a union of objects, by a test for a union of strings or numbers.

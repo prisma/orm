@@ -7016,7 +7016,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "c636bcf574ae2c69",
+    "fingerprint": "a865ebd8c5e5b009",
     "reason": "ArgTypeKind now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses ArgTypeVariant, which now carries a catch-all member."
   },
   {

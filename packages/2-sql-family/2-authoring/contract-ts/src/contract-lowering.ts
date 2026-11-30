@@ -658,16 +658,12 @@ function resolveRelationNode(
   );
 }
 
-const RELATION_KINDS: ReadonlySet<string> = new Set([
-  'belongsTo',
-  'hasMany',
-  'hasOne',
-  'manyToMany',
-]);
-const RELATION_MODEL_FORMS: ReadonlySet<string> = new Set([
-  'relationModelName',
-  'lazyRelationModelName',
-]);
+const RELATION_KINDS: Readonly<
+  Record<Exclude<RelationState['kind'], '%future added value'>, true>
+> = { belongsTo: true, hasMany: true, hasOne: true, manyToMany: true };
+const RELATION_MODEL_FORMS: Readonly<
+  Record<Exclude<RelationState['toModel']['kind'], '%future added value'>, true>
+> = { relationModelName: true, lazyRelationModelName: true };
 
 /**
  * Refuses a relation whose state this version cannot read: a relation the DSL builds always passes,
@@ -681,14 +677,14 @@ function assertRelationsReadable(collection: RuntimeCollection): void {
         relation.toModel,
         ...(relation.kind === 'manyToMany' ? [relation.through] : []),
       ];
-      const unread = !RELATION_KINDS.has(relation.kind)
+      const unread = !Object.hasOwn(RELATION_KINDS, relation.kind)
         ? `is of kind "${relation.kind}"`
         : models
-            .filter((model) => !RELATION_MODEL_FORMS.has(model.kind))
+            .filter((model) => !Object.hasOwn(RELATION_MODEL_FORMS, model.kind))
             .map((model) => `names its model in a form of kind "${model.kind}"`)[0];
       if (unread !== undefined) {
         throw contractError(
-          'CONTRACT.ARGUMENT_INVALID',
+          'CONTRACT.RELATION_INVALID',
           `Relation "${spec.modelName}.${relationName}" ${unread}, which this version does not read. Build it with rel.belongsTo(), rel.hasMany(), rel.hasOne() or rel.manyToMany().`,
           {
             meta: { modelName: spec.modelName, relationName, reason: 'relation-state-unreadable' },
