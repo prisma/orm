@@ -444,3 +444,188 @@ Minor notes, none of them wrong enough to fail the scenario:
 - Whether `db migrate --to <ref> --permit-policy-change` repairs corrupt policies (scenario 5). The script does not call for the flag there.
 - SQLite, MySQL and MongoDB. The script is PostgreSQL only.
 - The repository's integration-test database server, for the reason in Setup.
+
+# Re-run after f2ac43a9db
+
+Scenarios 2, 3 and 4, at `f2ac43a9db`, with the corrected script (its `migration status` expectations say `--to <ref>`). No build was run; the coordinator said the worktree's build is current for this commit, and every changed message below appears in the output. Same cluster, started again with `pg_ctl -D wip/qa/pgdata -l wip/qa/s3/pg.log -o "-p 55433 -c unix_socket_directories=''" start` (process 344), and stopped at the end; process 344 is gone. Fresh databases `qa5_r2`, `qa5_r3` and `qa5_r4` were made as before, with `CREATE DATABASE … TEMPLATE qa5_s1` (scenario 1's database, migrate-only policy, unchanged since scenario 1). Projects are copies of `s1` as `wip/qa/s3/rN`. Transcripts are in `wip/qa/s3/rN.log`.
+
+Result: all three pass. Each refusal now tells the user something true. Two messages still point at `db sign` on a database whose policy refuses it (see the end of this section).
+
+## Scenario 2 again — Pass
+
+`delete from prisma.signatures where space = 'app'` → `DELETE 1`.
+
+```
+$ prisma db update
+✘ [MIGRATION.CHANGE_POLICY_FORBIDS] This database's change policy permits only migrations
+  why: The database records change: migrate, so db update may not move it.
+→ Migrations on disk already lead from the database to `20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509`, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them. The database has no marker, so `db migrate` applies every migration on disk from the first, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database. Apply them with `prisma db migrate --to 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509`, which names the migration.ts to change if one of them fails.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.CHANGE_POLICY_FORBIDS
+exit 2
+
+$ prisma db sign
+▸ Connecting to database...
+✔ Connecting to database...
+✘ [MIGRATION.CHANGE_POLICY_FORBIDS] This database's change policy permits only migrations
+  why: The database records change: migrate, so db sign may not sign it.
+→ (same advice as db update)
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.CHANGE_POLICY_FORBIDS
+exit 2
+
+$ prisma migration status
+…
+○   20f81b5  @contract (db)
+│↑  20261130T1115_add_name  89b425a → 20f81b5  1 ops  ⧗ pending
+○   89b425a
+│↑  20261130T1115_initial         ∅ → 89b425a  3 ops  ⧗ pending
+○   ∅  @db
+
+⚠ 2 pending — run `prisma db migrate --to 20f81b5c3244`
+exit 0
+
+$ prisma migration status --to db
+…same graph…
+⚠ 2 pending — run `prisma db migrate --to db`
+exit 0
+
+$ prisma db verify
+…
+✘ [CONTRACT.MARKER_MISSING] Database not signed
+  why: No database signature (marker) found
+→ Sign the database: prisma db sign --db <url>
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.MARKER_MISSING
+exit 4
+```
+
+SQL: no `app` row in `signatures`; `config` still `{"change": ["migrate"], …}`; `ledger` unchanged. Nothing was signed. No message offers `--force` or `--permit-policy-change`. The refusals no longer offer `db sign`: they say it cannot adopt the database and to report it to the owner. With the ref's policy matching the database's, `migration status --to db` shows no differences, which is right.
+
+Following each piece of visible advice literally:
+
+- `db verify`'s "Sign the database: prisma db sign --db <url>" → `MIGRATION.CHANGE_POLICY_FORBIDS` again (exit 2). That advice still leads to a refusal.
+- `migration status`'s "run `prisma db migrate --to 20f81b5c3244`":
+
+```
+$ prisma db migrate --to 20f81b5c3244
+▸ Running migration plan across spaces
+✔ Running migration plan across spaces
+│  migrations:  migrations
+│  database:    postgres://****@localhost:55433/qa5_r2
+│  to:          20f81b5c3244
+
+✔ Applied 2 migration(s) (1 of 4 operation(s); the other 3 had nothing to do, since their postchecks already held) across 1 contract space(s)
+
+App space
+├─ Create schema "public"
+├─ Create table "User"
+├─ Add unique constraint on "User" (email)
+├─ Add column "name" to "User"
+└─ marker 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509
+
+✔ Advanced ref "db" → 20f81b5c32441a1964f9d5f662d014f0dc4287e8e075232bda78f76838f89509
+→ Check every space against the database: prisma migration status
+exit 0
+```
+
+SQL after: `signatures app|20f81b5c…|f4faf93e…` is back. Ledger rows 3 (`initial`, empty → `89b425ae`) and 4 (`add_name`, `89b425ae` → `20f81b5c`) were added. `config` is unchanged and `User` still exists (0 rows, as before). On this database, whose schema matches the migrations exactly, the advice led somewhere true: the migrations' postchecks held, so they re-signed it. The refusal's text says this route "fits only an empty database", which is more cautious than what happened here. With drift, the result may differ; I did not test that.
+
+## Scenario 3 again — Pass
+
+`alter table prisma.signatures alter column core_hash drop not null; update prisma.signatures set core_hash = null where space = 'app'`, as before.
+
+```
+$ prisma db verify
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Verifying database marker...
+✘ Verifying database marker...
+✘ [CONTRACT.MARKER_ROW_CORRUPT] Marker row is corrupt or incompatible
+  why: Invalid contract marker row: core_hash must be a string (was null)
+→ The prisma.signatures row for space "app" contains invalid data. Delete the row, then run `prisma db sign --db <url>` to write a fresh marker. db sign needs a change policy that permits reconcile; if the database's does not, report the row to whoever owns the database instead.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.MARKER_ROW_CORRUPT
+exit 2
+```
+
+The plain-text output now carries the whole advice: delete the row first, `db sign` needs `reconcile`, and otherwise report the row to the owner. This was the failure in the first run; it is fixed.
+
+Following it literally:
+
+```
+$ prisma db sign --db postgres://postgres@localhost:55433/qa5_r3       (row not yet deleted)
+✘ [CONTRACT.MARKER_ROW_CORRUPT] … (same message)
+exit 2
+
+SQL> delete from prisma.signatures where space='app'
+DELETE 1
+
+$ prisma db sign --db postgres://postgres@localhost:55433/qa5_r3
+▸ Connecting to database...
+✔ Connecting to database...
+✘ [MIGRATION.CHANGE_POLICY_FORBIDS] This database's change policy permits only migrations
+  why: The database records change: migrate, so db sign may not sign it.
+→ Migrations on disk already lead from the database to `20f81b5c…`, … This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database. Apply them with `prisma db migrate --to 20f81b5c… --db <url>`, which names the migration.ts to change if one of them fails.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.CHANGE_POLICY_FORBIDS
+exit 2
+
+$ prisma db verify
+…
+✘ [CONTRACT.MARKER_MISSING] Database not signed
+  why: No database signature (marker) found
+→ Sign the database: prisma db sign --db <url>
+exit 4
+
+$ prisma migration status
+…both migrations ⧗ pending…
+⚠ 2 pending — run `prisma db migrate --to 20f81b5c3244`
+exit 0
+```
+
+SQL: no `app` row; `config` unchanged; `ledger` unchanged. The policy was not loosened. After the refusal, the user is told to report it to the owner, which is true. As in scenario 2, `db migrate --to 20f81b5c3244` (from `migration status`) applied 1 of 4 operations, re-signed `app` at `20f81b5c`, and `db verify` then passed ("✔ Database marker and schema match contract").
+
+## Scenario 4 again — Pass
+
+The grants on `qa5_r4` were the same as before (`qa5_reader` already existed): `USAGE` on `prisma`, `SELECT` on `prisma.signatures`, `USAGE` on `public`, `SELECT` on `public."User"`. As `qa5_reader`:
+
+```
+$ prisma db verify
+…
+✔ Database marker and schema match contract
+exit 0
+
+$ prisma db migrate
+✘ [CONTRACT.DATABASE_POLICIES_READ_FAILED] Could not read the database's policies
+  why: The role that runs this command may not read the table prisma.config, which records the database's policies.
+→ Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.DATABASE_POLICIES_READ_FAILED
+exit 2
+
+$ prisma db migrate --show
+✘ [CONTRACT.DATABASE_POLICIES_READ_FAILED] … (same)
+exit 2
+
+$ prisma migration status
+…
+✔ Up to date
+exit 0
+
+$ prisma migration status --to db
+│  migrations:  migrations
+│  database:    postgres://****@localhost:55433/qa5_r4
+│  ref:         db
+…
+✔ Up to date
+
+⚠ [CONTRACT.DATABASE_POLICIES_READ_FAILED] Could not read the database's policies
+  why: The role that runs this command may not read the table prisma.config, which records the database's policies.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.DATABASE_POLICIES_READ_FAILED
+(tab-separated rows)
+exit 0
+```
+
+The summary is now "Could not read the database's policies", and the next step is a concrete grant, not "connectivity, and locks". Following it literally, `grant select on prisma.config to qa5_reader` → `GRANT`; then `prisma db migrate` as `qa5_reader` → "✔ Already up to date", exit 0, and `migration status --to db` no longer warns.
+
+## Wording a user may still stumble on
+
+1. `CONTRACT.MARKER_MISSING` from `db verify` still says "Sign the database: prisma db sign --db <url>" on a database whose change policy refuses `db sign`. Following it gives a refusal (scenarios 2 and 3). The refusal itself then says what is true.
+2. The `CHANGE_POLICY_FORBIDS` advice says "if it is not empty, report it to whoever owns the database", then "Apply them with `prisma db migrate --to …`". It is unclear whether the last sentence applies to a database that is not empty. When run on these databases, it worked, because the schema matched and the postchecks held. The earlier sentence says this route "fits only an empty database".
+3. `CONTRACT.MARKER_ROW_CORRUPT` gives "Delete the row" before the condition about `reconcile`. A user who acts on the first sentence deletes the row before reading that, on this database, they should go to the owner instead.
+4. In `migration status --to db`, the `DATABASE_POLICIES_READ_FAILED` warning has no "→ Grant …" line, unlike the same error from `db migrate`. The `why` line is enough to act on.
