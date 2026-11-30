@@ -46,7 +46,7 @@ Steps:
 
 Do not skip a step's upgrade instructions, do not install an extension at a release that names another Prisma version, and do not install past the last step every extension and `prisma` allow.
 
-If step 1 finds no package to check and the project does not list `prisma`, skip the pre-flight.
+If step 1 finds no extension, skip steps 2 to 4. Step 5 always runs.
 
 ## Role detection
 
