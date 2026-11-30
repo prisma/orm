@@ -14,7 +14,7 @@ changes:
 
 ## `fragment-on-the-client`
 
-`fragment(fields, body)` moved from the ORM client to the client itself. It needs no database connection, so it is on every client and transaction: `postgres()`, the serverless client from `postgresServerless()` and each connection it returns, `sqlite()`, the MySQL and MariaDB clients, each Supabase role-bound client, `tx` inside a transaction and a nested transaction, and the client the static entry returns (`postgresStatic`, `sqliteStatic`, `mysqlStatic`).
+`fragment(fields, body)` moved from the ORM client to the client itself. It needs no database connection, so it is on every client and transaction: `postgres()`, the serverless client from `postgresServerless()` and each connection it returns, `sqlite()`, the MySQL and MariaDB clients, each Supabase role-bound client, `tx` inside a transaction and a nested transaction, and the client the static entry returns (`postgresStatic`, `sqliteStatic`, `mysqlStatic`, `mariadbStatic`).
 
 | Before | After |
 | --- | --- |
