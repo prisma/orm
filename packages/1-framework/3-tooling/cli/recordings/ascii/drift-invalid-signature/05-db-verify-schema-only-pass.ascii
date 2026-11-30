@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verification passes after recovery [schema restored, signature matches contract]
 >
 
 
@@ -30,8 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only verification passes after recovery [schema restored, marker matches contract]
+> # Schema-only verification passes after recovery [schema restored, signature matches contract]
 >
 
 
@@ -61,9 +92,115 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only verification passes after recovery [schema restored, marker matches contract]
+> # Schema-only verification passes after recovery [schema restored, signature matches contract]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verification passes after recovery [schema restored, signature matches contract]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verification passes after recovery [schema restored, signature matches contract]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verification passes after recovery [schema restored, signature matches contract]
+> prisma db verify --schema-only
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Verifying contract spaces
+✔ Verifying contract spaces
+│  contract:  contract.json
+│  mode:      schema only (tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_4
+
+✔ Database schema satisfies contract
 >
 
 
@@ -76,143 +213,6 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only verification passes after recovery [schema restored, marker matches contract]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only verification passes after recovery [schema restored, marker matches contract]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only verification passes after recovery [schema restored, marker matches contract]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only verification passes after recovery [schema restored, marker matches contract]
-> prisma db verify --schema-only
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db verify → Check whether the live database schema matches your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 schema only (tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
-
-│
-│  ✖ contract
-│  └─ ✖ table user
-│     ├─ ✖ columns
-│     │  ├─ ✖ email: missing (Column "email" is missing)
-│     │  └─ ✔ id: int4 (pg/int4@1) (not nullable)
-│     └─ ✔ primary key: id
-│
-│  ✖ Database schema does not satisfy contract (4 failures) (PN-SCHEMA-0001)
->
 
 
 

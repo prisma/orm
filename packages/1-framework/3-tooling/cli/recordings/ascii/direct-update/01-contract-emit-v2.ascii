@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Emit updated contract with new nullable column [initialized with base contract]
 >
 
 
@@ -30,7 +62,6 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
 > # Emit updated contract with new nullable column [initialized with base contract]
 >
 
@@ -61,9 +92,117 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
 > # Emit updated contract with new nullable column [initialized with base contract]
+> prisma contract emit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Emit updated contract with new nullable column [initialized with base contract]
+> prisma contract emit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Emit updated contract with new nullable column [initialized with base contract]
+> prisma contract emit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Emit updated contract with new nullable column [initialized with base contract]
+> prisma contract emit
+▸ Resolving contract source...
+✔ Resolving contract source...
+▸ Emitting contract...
+✔ Emitting contract...
+│  contract:  contract.json
+│  types:     contract.d.ts
+
+✔ Emitted contract.json and contract.d.ts
+
+storageHash:  a79ba1587f41144495c940a3803ba1116079feb707ddb7a09fc852e135cef3f7
+profileHash:  f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622
 >
 
 
@@ -72,145 +211,6 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Emit updated contract with new nullable column [initialized with base contract]
-> prisma contract emit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Emit updated contract with new nullable column [initialized with base contract]
-> prisma contract emit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Emit updated contract with new nullable column [initialized with base contract]
-> prisma contract emit
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Emit updated contract with new nullable column [initialized with base contract]
-> prisma contract emit
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma contract emit → Emit your contract artifacts
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ types:                contract.d.ts
-│
-│ Read more             https://pris.ly/contract-emit
-└
-
-│
-│  ✔ Emitted contract.json → contract.json
-│  ✔ Emitted contract.d.ts → contract.d.ts
-│    storageHash: sha256:c23b00e523af965bf6c5df54b9eabc6d4d8564fda90ab1cd41d79e5ca567ceb0
-│    profileHash: sha256:a9868829161d6f7e3a139d8cf9f42d59e0503281d26342ddf900d9b054a51b98
-│
-◆  ✔ Success
->
 
 
 

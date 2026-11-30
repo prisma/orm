@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Recovery — re-add missing column, update signature [email column missing, contract expects it]
 >
 
 
@@ -30,9 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # re-add missing column, update marker [email column missing, contract expects it]
-bash: Recovery: command not found
+> # Recovery — re-add missing column, update signature [email column missing, contract expects it]
 >
 
 
@@ -61,156 +91,126 @@ bash: Recovery: command not found
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # re-add missing column, update marker [email column missing, contract expects it]
-bash: Recovery: command not found
+> # Recovery — re-add missing column, update signature [email column missing, contract expects it]
+> prisma db update
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Recovery — re-add missing column, update signature [email column missing, contract expects it]
+> prisma db update
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Recovery — re-add missing column, update signature [email column missing, contract expects it]
+> prisma db update
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Recovery — re-add missing column, update signature [email column missing, contract expects it]
+> prisma db update
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Planning migration
+✔ Planning migration
+▸ Updating database across spaces
+✔ Updating database across spaces
+│  contract:  contract.json
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_4
+
+✔ Applied 1 operation(s) across 1 contract space
+
+App space
+├─ Add column email to user
+└─ signed with contract 02c2d42b7048080989886bc4a566686904a8b254149a5161ceec2a884d577432
+
+⚠ Field "User.email" got the temporary value '' where existing data has none. To choose another value, update those rows.
+✔ Advanced ref "db" → 02c2d42b7048080989886bc4a566686904a8b254149a5161ceec2a884d577432
+→ Confirm the space is up to date: prisma migration status
 >
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # re-add missing column, update marker [email column missing, contract expects it]
-bash: Recovery: command not found
-> prisma db update
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # re-add missing column, update marker [email column missing, contract expects it]
-bash: Recovery: command not found
-> prisma db update
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # re-add missing column, update marker [email column missing, contract expects it]
-bash: Recovery: command not found
-> prisma db update
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # re-add missing column, update marker [email column missing, contract expects it]
-bash: Recovery: command not found
-> prisma db update
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db update → Update your database schema to match your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│
-│ Read more             https://pris.ly/db-update
-└
-
-│
-■  ✖ Database schema does not satisfy contract (4 failures) (PN-RUN-3020)
-│    Why: The resulting database schema does not satisfy the destination contract.
-│    Fix: Resolve the cause the failure names, then re-run `prisma db update`
-│    Issues (showing 1 of 1):
-│      - [missing_column] Column "user"."email" is missing from database
->
-
 
 
 

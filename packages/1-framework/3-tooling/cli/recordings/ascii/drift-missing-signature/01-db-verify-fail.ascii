@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — no signature, db init never run [empty database, contract emitted]
 >
 
 
@@ -30,8 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify no marker, db init never run [empty database, contract emitted]
+> # Verify fails — no signature, db init never run [empty database, contract emitted]
 >
 
 
@@ -61,153 +92,122 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify no marker, db init never run [empty database, contract emitted]
+> # Verify fails — no signature, db init never run [empty database, contract emitted]
+> prisma db verify
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — no signature, db init never run [empty database, contract emitted]
+> prisma db verify
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — no signature, db init never run [empty database, contract emitted]
+> prisma db verify
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — no signature, db init never run [empty database, contract emitted]
+> prisma db verify
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Verifying contract signature...
+✘ Verifying contract signature...
+│  contract:  contract.json
+│  mode:      full (signature + schema, tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_2
+
+✘ Contract signature missing
+
+✘ [CONTRACT.SIGNATURE_MISSING] Database not signed
+  why: The database has no contract signature
+→ Sign the database: prisma db sign --db <url>
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SIGNATURE_MISSING
 >
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify no marker, db init never run [empty database, contract emitted]
-> prisma db verify
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify no marker, db init never run [empty database, contract emitted]
-> prisma db verify
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify no marker, db init never run [empty database, contract emitted]
-> prisma db verify
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify no marker, db init never run [empty database, contract emitted]
-> prisma db verify
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db verify → Check whether the database marker and live schema match your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 full (marker + schema, tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
-
-│
-■  ✖ Database not signed (PN-RUN-3001)
-│    Why: No database signature (marker) found
-│    Fix: Run `prisma db sign --db <url>` to sign the database
->
 
 
 

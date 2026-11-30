@@ -192,16 +192,16 @@
 ────────────────────────────────────────────────────────────────────────────────
 > # Infer a PSL contract from the live database [initialized with user(id, email)]
 > prisma contract infer
-prisma contract infer → Infer a PSL contract from the live database schema
-│
-│ config:               prisma.config.ts
-│ database:             postgres://****:****@127.0.0.1:5433/postgres
-│
-│ Read more             https://pris.ly/contract-infer
-└
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Introspecting database schema...
+✔ Introspecting database schema...
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_0
 
 ✔ Contract written to contract.prisma
 >
+
+
 
 
 

@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — missing name column [base schema, v2 contract expects name column]
 >
 
 
@@ -30,8 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify missing name column [base schema, v2 contract expects name column]
+> # Schema-only verify fails — missing name column [base schema, v2 contract expects name column]
 >
 
 
@@ -61,159 +92,128 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify missing name column [base schema, v2 contract expects name column]
+> # Schema-only verify fails — missing name column [base schema, v2 contract expects name column]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — missing name column [base schema, v2 contract expects name column]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — missing name column [base schema, v2 contract expects name column]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — missing name column [base schema, v2 contract expects name column]
+> prisma db verify --schema-only
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Verifying contract spaces
+✔ Verifying contract spaces
+│  contract:  contract.json
+│  mode:      schema only (tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_3
+
+✘ Schema issues
+└─ ✘ missing: database/public/user/column:name
+
+✘ Database schema does not satisfy contract (1 failure)
+
+✘ [CONTRACT.SCHEMA_VERIFICATION_FAILED] Database schema does not satisfy contract (1 failure)
+  why: The live schema differs: missing: database/public/user/column:name.
+→ Change the database to match the contract, then verify again: prisma db update
+→ Or change the contract source to describe the database as it is, re-run contract emit, then verify again
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SCHEMA_VERIFICATION_FAILED
 >
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify missing name column [base schema, v2 contract expects name column]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify missing name column [base schema, v2 contract expects name column]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify missing name column [base schema, v2 contract expects name column]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify missing name column [base schema, v2 contract expects name column]
-> prisma db verify --schema-only
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db verify → Check whether the live database schema matches your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 schema only (tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
-
-│
-│  ✖ contract
-│  └─ ✖ table user
-│     ├─ ✖ columns
-│     │  ├─ ✔ email: text (pg/text@1) (not nullable)
-│     │  ├─ ✔ id: int4 (pg/int4@1) (not nullable)
-│     │  └─ ✖ name: missing (Column "name" is missing)
-│     └─ ✔ primary key: id
-│
-│  ✖ Database schema does not satisfy contract (4 failures) (PN-SCHEMA-0001)
->
 
 
 

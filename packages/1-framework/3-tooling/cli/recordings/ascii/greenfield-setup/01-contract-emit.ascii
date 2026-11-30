@@ -192,23 +192,23 @@
 ────────────────────────────────────────────────────────────────────────────────
 > # Emit contract.json + contract.d.ts [empty database, no contract yet]
 > prisma contract emit
-prisma contract emit → Emit your contract artifacts
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ types:                contract.d.ts
-│
-│ Read more             https://pris.ly/contract-emit
-└
+▸ Resolving contract source...
+✔ Resolving contract source...
+▸ Emitting contract...
+✔ Emitting contract...
+│  contract:  contract.json
+│  types:     contract.d.ts
 
-│
-│  ✔ Emitted contract.json → contract.json
-│  ✔ Emitted contract.d.ts → contract.d.ts
-│    storageHash: sha256:95060eda0d8ef9b30439212a41756c15066733defdde81ee7118f955be7361d1
-│    profileHash: sha256:a9868829161d6f7e3a139d8cf9f42d59e0503281d26342ddf900d9b054a51b98
-│
-◆  ✔ Success
+✔ Emitted contract.json and contract.d.ts
+
+storageHash:  02c2d42b7048080989886bc4a566686904a8b254149a5161ceec2a884d577432
+profileHash:  f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622
 >
+
+
+
+
+
 
 
 

@@ -30,7 +30,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify schema satisfies contract without marker checks [initialized, schema matches contract]
+> # Verify schema satisfies contract without signature checks [initialized, schema matches contract]
 >
 
 
@@ -62,7 +62,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify schema satisfies contract without marker checks [initialized, schema matches contract]
+> # Verify schema satisfies contract without signature checks [initialized, schema matches contract]
 >
 
 
@@ -94,7 +94,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify schema satisfies contract without marker checks [initialized, schema matches contract]
+> # Verify schema satisfies contract without signature checks [initialized, schema matches contract]
 > prisma db verify --schema-only
 
 
@@ -126,7 +126,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify schema satisfies contract without marker checks [initialized, schema matches contract]
+> # Verify schema satisfies contract without signature checks [initialized, schema matches contract]
 > prisma db verify --schema-only
 
 
@@ -158,7 +158,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify schema satisfies contract without marker checks [initialized, schema matches contract]
+> # Verify schema satisfies contract without signature checks [initialized, schema matches contract]
 > prisma db verify --schema-only
 
 
@@ -190,27 +190,27 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify schema satisfies contract without marker checks [initialized, schema matches contract]
+> # Verify schema satisfies contract without signature checks [initialized, schema matches contract]
 > prisma db verify --schema-only
-prisma db verify → Check whether the live database schema matches your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 schema only (tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Verifying contract spaces
+✔ Verifying contract spaces
+│  contract:  contract.json
+│  mode:      schema only (tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_0
 
-│
-│  ✔ contract
-│  └─ ✔ table user
-│     ├─ ✔ columns
-│     │  ├─ ✔ email: text (pg/text@1) (not nullable)
-│     │  └─ ✔ id: int4 (pg/int4@1) (not nullable)
-│     └─ ✔ primary key: id
-│
-│  ✔ Database schema satisfies contract
+✔ Database schema satisfies contract
 >
+
+
+
+
+
+
+
+
+
 
 
 

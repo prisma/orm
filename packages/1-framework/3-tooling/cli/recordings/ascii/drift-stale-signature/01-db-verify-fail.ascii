@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — signed contract hash does not match new contract [initialized with base, contract swapped to v2]
 >
 
 
@@ -30,8 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify marker hash does not match new contract [initialized with base, contract swapped to v2]
+> # Verify fails — signed contract hash does not match new contract [initialized with base, contract swapped to v2]
 >
 
 
@@ -61,159 +92,128 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify marker hash does not match new contract [initialized with base, contract swapped to v2]
+> # Verify fails — signed contract hash does not match new contract [initialized with base, contract swapped to v2]
+> prisma db verify
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — signed contract hash does not match new contract [initialized with base, contract swapped to v2]
+> prisma db verify
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — signed contract hash does not match new contract [initialized with base, contract swapped to v2]
+> prisma db verify
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify fails — signed contract hash does not match new contract [initialized with base, contract swapped to v2]
+> prisma db verify
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Verifying contract signature...
+✘ Verifying contract signature...
+│  contract:  contract.json
+│  mode:      full (signature + schema, tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_3
+
+✘ The database is signed with a different contract
+
+✘ [CONTRACT.SIGNATURE_MISMATCH] The database is signed with a different contract
+  why: The database's contract signature records contract 02c2d42b7048080989886bc4a566686904a8b254149a5161ceec2a884d577432, and this contract
+ is a79ba1587f41144495c940a3803ba1116079feb707ddb7a09fc852e135cef3f7: the database has not been brought to this contract, or this contract is
+ older than the database's.
+→ If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with `pris
+ma db migrate`; `prisma migration status` shows whether they do.
+→ If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change
+ the database to it with `prisma db update`.
+→ If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the
+database.
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SIGNATURE_MISMATCH
 >
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify marker hash does not match new contract [initialized with base, contract swapped to v2]
-> prisma db verify
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify marker hash does not match new contract [initialized with base, contract swapped to v2]
-> prisma db verify
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify marker hash does not match new contract [initialized with base, contract swapped to v2]
-> prisma db verify
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # fails Verify marker hash does not match new contract [initialized with base, contract swapped to v2]
-> prisma db verify
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db verify → Check whether the database marker and live schema match your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 full (marker + schema, tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
-
-│
-■  ✖ Hash mismatch (PN-RUN-3002)
-│    Why: Contract hash does not match database marker
-│    Fix: Migrate database or re-sign if intentional
->
-
-
-
-
-
-
 
 
 

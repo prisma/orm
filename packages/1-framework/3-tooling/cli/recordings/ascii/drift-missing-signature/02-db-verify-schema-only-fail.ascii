@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — no tables exist [empty database]
 >
 
 
@@ -30,8 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify no tables exist [empty database]
+> # Schema-only verify fails — no tables exist [empty database]
 >
 
 
@@ -61,160 +92,129 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify no tables exist [empty database]
+> # Schema-only verify fails — no tables exist [empty database]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — no tables exist [empty database]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — no tables exist [empty database]
+> prisma db verify --schema-only
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Schema-only verify fails — no tables exist [empty database]
+> prisma db verify --schema-only
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Verifying contract spaces
+✔ Verifying contract spaces
+│  contract:  contract.json
+│  mode:      schema only (tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_2
+
+✘ Schema issues
+├─ ✘ missing: database/public/user
+├─ ✘ missing: database/public/user/column:email
+├─ ✘ missing: database/public/user/column:id
+└─ ✘ missing: database/public/user/primary-key
+
+✘ Database schema does not satisfy contract (4 failures)
+
+✘ [CONTRACT.SCHEMA_VERIFICATION_FAILED] Database schema does not satisfy contract (4 failures)
+  why: The live schema differs: missing: database/public/user; missing: database/public/user/column:email; missing: database/public/user/colu
+mn:id; missing: database/public/user/primary-key.
+→ Change the database to match the contract, then verify again: prisma db update
+→ Or change the contract source to describe the database as it is, re-run contract emit, then verify again
+  docs: https://docs.prisma.io/docs/orm/v8/reference/error-reference/CONTRACT.SCHEMA_VERIFICATION_FAILED
 >
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify no tables exist [empty database]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify no tables exist [empty database]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify no tables exist [empty database]
-> prisma db verify --schema-only
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Schema-only fails verify no tables exist [empty database]
-> prisma db verify --schema-only
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db verify → Check whether the live database schema matches your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 schema only (tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
-
-│
-│  ✖ contract
-│  └─ ✖ table user (Table "user" is missing)
-│
-│  ✖ Database schema does not satisfy contract (2 failures) (PN-SCHEMA-0001)
->
-
-
-
-
-
-
 
 
 

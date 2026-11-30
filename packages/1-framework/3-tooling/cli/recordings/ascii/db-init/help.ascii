@@ -35,42 +35,6 @@
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-> # Show db init help
->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -111,6 +75,48 @@
 
 
 
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Show db init help
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > # Show db init help
 > prisma db init --help
@@ -149,47 +155,53 @@
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-> # Show db init help
-> prisma db init --help
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 ────────────────────────────────────────────────────────────────────────────────
 > # Show db init help
 > prisma db init --help
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Show db init help
+> prisma db init --help
+
+
 
 
 
@@ -229,31 +241,33 @@
 > # Show db init help
 > prisma db init --help
 prisma db init → Bootstrap a database to match the current contract and sign it
+
+│  Usage
+│    $ prisma db init [options]
 │
-│ --json                Output as JSON
-│ -q, --quiet           Quiet mode: errors only
-│ -v, --verbose         Verbose output: debug info, timings
-│ --trace               Trace output: deep internals, stack traces
-│ --color               Force color output
-│ --no-color            Disable color output
-│ --interactive         Force interactive mode
-│ --no-interactive      Disable interactive prompts
-│ -y, --yes             Auto-accept prompts
-│ --db <url>            Database connection string
-│ --config <path>       Path to prisma.config.ts
-│ --dry-run             Preview planned operations without applying
-│                       default: false
+│  Creates everything the emitted contract declares and the database does not
+│  have yet, using additive operations only. Structures already in place and
+│  compatible are left alone, a conflict that would need a destructive change
+│  stops the run, and the database is signed with the contract it now matches.
+│  Use --dry-run to see the operations without applying them.
 │
-│ Examples:
-│   $ prisma db init --db $DATABASE_URL
-│   $ prisma db init --db $DATABASE_URL --dry-run
+│  Options
+│      --db <url>            Database connection string
+│      --dry-run             Preview the planned operations without applying them
+│      --advance-ref <name>  Advance the named ref to the post-command contract hash
 │
-│ Initializes a database to match your emitted contract using additive-only operations.
-│ Creates any missing tables, columns, indexes, and constraints defined in your contract.
-│ Leaves existing compatible structures in place, surfaces conflicts when destructive changes
-│ would be required, and signs the database to track contract state. Use --dry-run to
-│ preview changes without applying.
-└
+│  Global options also apply: --format, --json, --log-level, --verbose,
+│  --quiet, --yes, --confirm, --interactive, --color, --config. Run 'prisma
+│  --help' for details.
+│
+│  Examples
+│    $ prisma db init
+│    $ prisma db init --db $DATABASE_URL
+│    $ prisma db init --dry-run
+│    $ prisma db init --advance-ref production
+│
+│  Docs  https://docs.prisma.io/docs/orm/v8/reference/error-reference/
+
 >
 
 

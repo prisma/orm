@@ -30,7 +30,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify marker + schema (JSON output for CI/agents) [initialized, marker matches contract]
+> # Verify signature + schema (JSON output for CI/agents) [initialized, signature matches contract]
 >
 
 
@@ -62,7 +62,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify marker + schema (JSON output for CI/agents) [initialized, marker matches contract]
+> # Verify signature + schema (JSON output for CI/agents) [initialized, signature matches contract]
 >
 
 
@@ -94,7 +94,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify marker + schema (JSON output for CI/agents) [initialized, marker matches contract]
+> # Verify signature + schema (JSON output for CI/agents) [initialized, signature matches contract]
 > prisma db verify --json
 
 
@@ -126,7 +126,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify marker + schema (JSON output for CI/agents) [initialized, marker matches contract]
+> # Verify signature + schema (JSON output for CI/agents) [initialized, signature matches contract]
 > prisma db verify --json
 
 
@@ -158,7 +158,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify marker + schema (JSON output for CI/agents) [initialized, marker matches contract]
+> # Verify signature + schema (JSON output for CI/agents) [initialized, signature matches contract]
 > prisma db verify --json
 
 
@@ -190,35 +190,35 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> # Verify marker + schema (JSON output for CI/agents) [initialized, marker matches contract]
+> # Verify signature + schema (JSON output for CI/agents) [initialized, signature matches contract]
 > prisma db verify --json
-{
-  "ok": true,
-  "summary": "Database marker and schema match contract",
-  "mode": "full",
-  "contract": {
-    "storageHash": "sha256:95060eda0d8ef9b30439212a41756c15066733defdde81ee7118f955be7361d1",
-    "profileHash": "sha256:a9868829161d6f7e3a139d8cf9f42d59e0503281d26342ddf900d9b054a51b98"
-  },
-  "marker": {
-    "storageHash": "sha256:95060eda0d8ef9b30439212a41756c15066733defdde81ee7118f955be7361d1",
-    "profileHash": "sha256:a9868829161d6f7e3a139d8cf9f42d59e0503281d26342ddf900d9b054a51b98"
-  },
-  "target": {
-    "expected": "postgres"
-  },
-  "codecCoverageSkipped": true,
-  "schema": {
-    "summary": "Database schema satisfies contract",
-    "counts": {
-      "pass": 6,
-      "warn": 0,
-      "fail": 0,
-      "totalNodes": 6
-    },
-    "strict": false
-  },
-  "meta": {
-    "contractPath": "",
-    "schemaVerification": "performed"
+{"kind":"step-started","step":"Connecting to database...","id":"connect","commandId":"db.verify","timestamp":"2026-11-30T21:49:14.695Z"}
+{"kind":"step-finished","step":"Connecting to database...","id":"connect","outcome":"ok","commandId":"db.verify","timestamp":"2026-11-30T21:4
+9:14.728Z"}
+{"kind":"step-started","step":"Verifying contract signature...","id":"verify","commandId":"db.verify","timestamp":"2026-11-30T21:49:14.731Z"}
+{"kind":"step-finished","step":"Verifying contract signature...","id":"verify","outcome":"ok","commandId":"db.verify","timestamp":"2026-11-30
+T21:49:14.748Z"}
+{"kind":"step-started","step":"Introspecting database schema","id":"introspect","commandId":"db.verify","timestamp":"2026-11-30T21:49:14.756Z
+"}
+{"kind":"step-finished","step":"Introspecting database schema","id":"introspect","outcome":"ok","commandId":"db.verify","timestamp":"2026-11-
+30T21:49:14.799Z"}
+{"kind":"step-started","step":"Verifying contract spaces","id":"verify","commandId":"db.verify","timestamp":"2026-11-30T21:49:14.799Z"}
+{"kind":"step-finished","step":"Verifying contract spaces","id":"verify","outcome":"ok","commandId":"db.verify","timestamp":"2026-11-30T21:49
+:14.805Z"}
+{"kind":"result","envelope":{"ok":true,"commandId":"db.verify","result":{"ok":true,"summary":"The database's contract signature and schema ma
+tch the contract","mode":"full","contract":{"storageHash":"02c2d42b7048080989886bc4a566686904a8b254149a5161ceec2a884d577432","profileHash":"f
+4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622"},"signature":{"storageHash":"02c2d42b7048080989886bc4a566686904a8b254149a516
+1ceec2a884d577432","profileHash":"f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622"},"target":{"expected":"postgres"},"codecC
+overageSkipped":true,"schema":{"summary":"Database schema satisfies contract","strict":false,"warnings":[]},"unclaimed":[],"meta":{"contractP
+ath":"","schemaVerification":"performed"},"timings":{"total":110}},"exitCode":0,"diagnostics":[],"nextActions":[]},"commandId":"db.verify","t
+imestamp":"2026-11-30T21:49:14.811Z"}
+>
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────

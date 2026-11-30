@@ -160,7 +160,8 @@
 ────────────────────────────────────────────────────────────────────────────────
 > # View the inferred PSL contract [contract.prisma written by previous step]
 > cat contract.prisma
-// This file was introspected from the database. Do not edit manually.
+// use prisma-8
+// Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.
 
 model User {
   id    Int    @id(map: "user_pkey")
@@ -169,7 +170,6 @@ model User {
   @@map("user")
 }
 >
-
 
 
 
@@ -192,7 +192,8 @@ model User {
 ────────────────────────────────────────────────────────────────────────────────
 > # View the inferred PSL contract [contract.prisma written by previous step]
 > cat contract.prisma
-// This file was introspected from the database. Do not edit manually.
+// use prisma-8
+// Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.
 
 model User {
   id    Int    @id(map: "user_pkey")
@@ -201,7 +202,6 @@ model User {
   @@map("user")
 }
 >
-
 
 
 

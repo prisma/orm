@@ -192,23 +192,23 @@
 ────────────────────────────────────────────────────────────────────────────────
 > # Inspect the live database schema tree [initialized with user(id, email)]
 > prisma db schema
-prisma db schema → Inspect the live database schema
-│
-│ config:               prisma.config.ts
-│ database:             postgres://****:****@127.0.0.1:5433/postgres
-│
-│ Read more             https://pris.ly/db-schema
-└
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Introspecting database schema...
+✔ Introspecting database schema...
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_0
 
-│
-│  contract
-│  ├─ table user
-│  │  ├─ columns
-│  │  │  ├─ email: text (not nullable)
-│  │  │  └─ id: int4 (not nullable)
-│  │  └─ primary key: id
-│  └─ plpgsql dependency is installed
+database
+└─ table user
+   ├─ columns
+   │  ├─ email: text (not nullable)
+   │  └─ id: integer (not nullable)
+   └─ primary key: id
 >
+
+
+
+
 
 
 

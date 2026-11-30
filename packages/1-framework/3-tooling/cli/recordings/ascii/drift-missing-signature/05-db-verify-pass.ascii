@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Verify passes after recovery [initialized, signature matches contract]
 >
 
 
@@ -30,8 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Verify passes after recovery [initialized, marker matches contract]
+> # Verify passes after recovery [initialized, signature matches contract]
 >
 
 
@@ -61,41 +92,9 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Verify passes after recovery [initialized, marker matches contract]
->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Verify passes after recovery [initialized, marker matches contract]
+> # Verify passes after recovery [initialized, signature matches contract]
 > prisma db verify
 
 
@@ -125,9 +124,9 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Verify passes after recovery [initialized, marker matches contract]
+> # Verify passes after recovery [initialized, signature matches contract]
 > prisma db verify
 
 
@@ -157,9 +156,9 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Verify passes after recovery [initialized, marker matches contract]
+> # Verify passes after recovery [initialized, signature matches contract]
 > prisma db verify
 
 
@@ -189,25 +188,26 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> # Verify passes after recovery [initialized, marker matches contract]
-> prisma db verify
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db verify → Check whether the database marker and live schema match your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│ mode:                 full (marker + schema, tolerant)
-│
-│ Read more             https://pris.ly/db-verify
-└
 
-│
-│  ✔ Database marker and schema match contract
-│    verification: marker + schema (tolerant)
-│    storageHash: sha256:95060eda0d8ef9b30439212a41756c15066733defdde81ee7118f955be7361d1
-│    profileHash: sha256:a9868829161d6f7e3a139d8cf9f42d59e0503281d26342ddf900d9b054a51b98
+────────────────────────────────────────────────────────────────────────────────
+> # Verify passes after recovery [initialized, signature matches contract]
+> prisma db verify
+▸ Connecting to database...
+✔ Connecting to database...
+▸ Verifying contract signature...
+✔ Verifying contract signature...
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Verifying contract spaces
+✔ Verifying contract spaces
+│  contract:  contract.json
+│  mode:      full (signature + schema, tolerant)
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_2
+
+✔ The database's contract signature and schema match the contract
+
+storageHash:  02c2d42b7048080989886bc4a566686904a8b254149a5161ceec2a884d577432
+profileHash:  f4faf93e1cddab09bdeafc949a76b457e79e08c78c276f7a8a57a5997d19b622
 >
 
 

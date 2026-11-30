@@ -1,4 +1,36 @@
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> # Recovery — apply pending change, update signature [base schema, v2 contract]
 >
 
 
@@ -30,9 +62,7 @@ bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file o
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # apply pending change, update marker [base schema, v2 contract]
-bash: Recovery: command not found
+> # Recovery — apply pending change, update signature [base schema, v2 contract]
 >
 
 
@@ -61,42 +91,10 @@ bash: Recovery: command not found
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # apply pending change, update marker [base schema, v2 contract]
-bash: Recovery: command not found
->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # apply pending change, update marker [base schema, v2 contract]
-bash: Recovery: command not found
+> # Recovery — apply pending change, update signature [base schema, v2 contract]
 > prisma db update
 
 
@@ -125,10 +123,10 @@ bash: Recovery: command not found
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # apply pending change, update marker [base schema, v2 contract]
-bash: Recovery: command not found
+> # Recovery — apply pending change, update signature [base schema, v2 contract]
 > prisma db update
 
 
@@ -157,10 +155,10 @@ bash: Recovery: command not found
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # apply pending change, update marker [base schema, v2 contract]
-bash: Recovery: command not found
+> # Recovery — apply pending change, update signature [base schema, v2 contract]
 > prisma db update
 
 
@@ -189,26 +187,28 @@ bash: Recovery: command not found
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-> Recovery # apply pending change, update marker [base schema, v2 contract]
-bash: Recovery: command not found
-> prisma db update
-bash: warning: setlocale: LC_ALL: cannot change locale (C.UTF-8): No such file or directory
-prisma db update → Update your database schema to match your contract
-│
-│ config:               prisma.config.ts
-│ contract:             contract.json
-│
-│ Read more             https://pris.ly/db-update
-└
 
-│
-◇  Add column name to user...
-│
-│  ✔ Applied 1 operation(s)
-│    Signature: sha256:c23b00e523af965bf6c5df54b9eabc6d4d8564fda90ab1cd41d79e5ca567ceb0
-│    Profile hash: sha256:a9868829161d6f7e3a139d8cf9f42d59e0503281d26342ddf900d9b054a51b98
+
+────────────────────────────────────────────────────────────────────────────────
+> # Recovery — apply pending change, update signature [base schema, v2 contract]
+> prisma db update
+▸ Introspecting database schema
+✔ Introspecting database schema
+▸ Planning migration
+✔ Planning migration
+▸ Updating database across spaces
+✔ Updating database across spaces
+│  contract:  contract.json
+│  database:  postgres://****:****@127.0.0.1:5433/prisma_rec_3
+
+✔ Applied 1 operation(s) across 1 contract space
+
+App space
+├─ Add column "name" to "user"
+└─ signed with contract a79ba1587f41144495c940a3803ba1116079feb707ddb7a09fc852e135cef3f7
+
+✔ Advanced ref "db" → a79ba1587f41144495c940a3803ba1116079feb707ddb7a09fc852e135cef3f7
+→ Confirm the space is up to date: prisma migration status
 >
 
 
