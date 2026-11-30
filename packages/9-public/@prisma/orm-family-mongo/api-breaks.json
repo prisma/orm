@@ -221,8 +221,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b34a1dc15af886cf",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses CollectionSetting and UnsupportedNameSubject, which now carry a catch-all member."
+    "fingerprint": "67d3b58e222e07e5",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -230,8 +230,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0138a177957ce842",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A validator refusal's key is now undefined when the refusal is of a kind the builder cannot place. It also uses CollectionSetting and UnsupportedNameSubject, which now carry a catch-all member."
+    "fingerprint": "1d4e53c256e4231a",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A validator refusal's key is now undefined when the refusal is of a kind the builder cannot place."
   },
   {
     "path": "./contract-ts",
@@ -365,8 +365,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c4092f37c4c7ec5",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses CollectionSetting and UnsupportedNameSubject, which now carry a catch-all member."
+    "fingerprint": "51da23a7fdeec4d6",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts",
@@ -455,8 +455,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "b34a1dc15af886cf",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses CollectionSetting and UnsupportedNameSubject, which now carry a catch-all member."
+    "fingerprint": "67d3b58e222e07e5",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -464,8 +464,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "0138a177957ce842",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A validator refusal's key is now undefined when the refusal is of a kind the builder cannot place. It also uses CollectionSetting and UnsupportedNameSubject, which now carry a catch-all member."
+    "fingerprint": "1d4e53c256e4231a",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. A validator refusal's key is now undefined when the refusal is of a kind the builder cannot place."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -599,8 +599,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "5c4092f37c4c7ec5",
-    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md. It also uses CollectionSetting and UnsupportedNameSubject, which now carry a catch-all member."
+    "fingerprint": "51da23a7fdeec4d6",
+    "reason": "A MongoDB contract now refuses a field, relation or PSL enum named __proto__ (prisma/orm#31185). The set now carries a catch-all member, so a later 8.x release may add a value and code that switches over it needs a default branch; see \"Sets of values\" in docs/Public API Compatibility.md."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -761,8 +761,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "722de9710fc5a33c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "db4559d701204717",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -779,8 +779,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d3a1e7ac29ea5191",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "a0e8fa339aac908e",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -788,8 +788,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e1a3efc724bc868b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "f88937bc2280e6bd",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -824,8 +824,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e870044c0baf4853",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "ad06f45d7e9d4960",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -851,8 +851,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43c9f1e1c6e8407b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "fb9bf859bd8fd873",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family",
@@ -896,8 +896,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "d3a1e7ac29ea5191",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "a0e8fa339aac908e",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control",
@@ -905,8 +905,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e1a3efc724bc868b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "f88937bc2280e6bd",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control",
@@ -914,8 +914,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "e870044c0baf4853",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "ad06f45d7e9d4960",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control",
@@ -941,8 +941,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "43c9f1e1c6e8407b",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "fb9bf859bd8fd873",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/control-adapter",
@@ -950,8 +950,8 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.0-rc.25",
-    "fingerprint": "722de9710fc5a33c",
-    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218)."
+    "fingerprint": "db4559d701204717",
+    "reason": "A schema difference's cause can now be `database-capabilities-not-provided`, for a database that lacks a capability the contract requires (prisma/orm#31218). `MongoControlAdapter` and the runner's `MarkerOperations` gain the required `databaseConfigLocation` and `readDatabaseConfig`, and the family instance gains `databaseConfigLocation` and `readDatabaseConfig`: the database's policies are read as its config through these members; MongoDB still keeps that config in the application space's marker."
   },
   {
     "path": "./family/ir",

@@ -6,6 +6,9 @@ import { codecForRef, type DataType } from '@internal/framework-components/codec
 import {
   APP_SPACE_ID,
   type ControlStack,
+  DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
+  type DatabasePolicies,
   type MarkerDestination,
   type MarkerInsert,
 } from '@internal/framework-components/control';
@@ -38,6 +41,7 @@ import {
   insertLedgerRow,
   insertMarkerRow,
   readLedgerEntries,
+  recordPoliciesInAppMarker,
   upsertMarkerRow,
 } from './marker-ledger';
 
@@ -66,6 +70,7 @@ function unsupportedDdl(ast: DdlNode): Error {
 export class MysqlControlAdapter<TargetId extends string> implements SqlControlAdapter<TargetId> {
   readonly familyId = 'sql' as const;
   readonly markerLocation = MARKER_TABLE_NAME;
+  readonly databaseConfigLocation = `the application space's marker in ${MARKER_TABLE_NAME}`;
 
   /** `declaredDataTypes` are the stack's data types, which introspection resolves each column's reported type over. */
   constructor(
@@ -130,6 +135,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     return result.kind === 'present' ? result.record : null;
   }
 
+  /** MySQL and MariaDB record the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  async readDatabaseConfig(
+    driver: SqlControlDriverInstance<TargetId>,
+  ): Promise<DatabaseConfigRecord> {
+    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
+  }
+
   async readAllMarkers(
     driver: SqlControlDriverInstance<TargetId>,
   ): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
@@ -176,6 +189,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     destination: MarkerDestination,
   ): Promise<void> {
     await upsertMarkerRow(driver, space, destination);
+  }
+
+  /** MySQL and MariaDB record the database's policies in the application space's marker; see {@link recordPoliciesInAppMarker}. */
+  async recordDatabasePolicies(
+    driver: SqlControlDriverInstance<TargetId>,
+    policies: DatabasePolicies,
+  ): Promise<void> {
+    await recordPoliciesInAppMarker(driver, policies);
   }
 
   async updateMarker(

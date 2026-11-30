@@ -150,25 +150,29 @@ export function markerNotInHistoryFinding(
 }
 
 const POLICIES_FIRST =
-  "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have meta.policies corrected first";
+  "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first";
 
-/** The application space's marker records policies that cannot be read; `migration status` reports it and goes on. */
-export function markerPoliciesUnreadableFinding(corrupt: CliStructuredError): StatusFinding {
-  const message = `${corrupt.message}: ${corrupt.why ?? ''}`;
+/** The policies the database records cannot be read, because they are not valid or the role may not read them; `migration status` reports it and goes on. */
+export function policiesUnreadableFinding(unreadable: CliStructuredError): StatusFinding {
+  const message = `${unreadable.message}: ${unreadable.why ?? ''}`;
+  const code =
+    unreadable.code === 'CONTRACT.DATABASE_POLICIES_READ_FAILED'
+      ? 'CONTRACT.DATABASE_POLICIES_READ_FAILED'
+      : 'CONTRACT.DATABASE_POLICIES_CORRUPT';
   return {
     document: {
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code,
       severity: 'warn',
       message,
-      hints: corrupt.fix === undefined ? [] : [corrupt.fix],
+      hints: unreadable.fix === undefined ? [] : [unreadable.fix],
     },
     diagnostic: {
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
+      code,
       severity: 'warn',
-      summary: corrupt.message,
-      ...ifDefined('why', corrupt.why),
-      nextActions: corrupt.nextActions ?? [],
-      ...ifDefined('meta', corrupt.meta),
+      summary: unreadable.message,
+      ...ifDefined('why', unreadable.why),
+      nextActions: unreadable.nextActions ?? [],
+      ...ifDefined('meta', unreadable.meta),
     },
   };
 }

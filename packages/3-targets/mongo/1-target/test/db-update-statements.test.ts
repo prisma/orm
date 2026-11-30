@@ -64,6 +64,8 @@ const marker: ContractMarkerRecord = {
 const family = {
   familyId: 'mongo',
   readAllMarkers: async () => new Map([['app', marker]]),
+  readDatabaseConfig: async () => ({ policies: undefined }),
+  databaseConfigLocation: "the application space's marker in _prisma_migrations",
   introspect: async () =>
     new MongoSchemaIR([new MongoSchemaCollection({ name: 'Profile' })], { fromDatabase: false }),
   deserializeContract: (json: unknown) => json as Contract,

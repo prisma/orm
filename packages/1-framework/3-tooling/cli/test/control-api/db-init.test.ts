@@ -12,6 +12,7 @@ import {
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import { configOfAppMarker } from '../helpers/database-config';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 
@@ -25,6 +26,7 @@ function createMockFamilyInstance() {
   return {
     familyId: 'sql',
     readAllMarkers: async () => new Map(),
+    readDatabaseConfig: async () => ({ policies: undefined }),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (ir: unknown) => ir as Contract,
     toOperationPreview: () => ({ statements: [] }),
@@ -71,6 +73,7 @@ describe('executeDbInit', () => {
         familyInstance: {
           ...createMockFamilyInstance(),
           readAllMarkers: async () => new Map([[space, marker]]),
+          readDatabaseConfig: async () => configOfAppMarker(new Map([[space, marker]])),
           markerLocation: 'prisma.marker',
         } as unknown as ControlFamilyInstance<'sql', unknown>,
         contract: dummyContract,

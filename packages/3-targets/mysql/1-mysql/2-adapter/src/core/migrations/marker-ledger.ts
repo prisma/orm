@@ -1,6 +1,8 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
 import {
+  APP_SPACE_ID,
   DATABASE_POLICIES_META_KEY,
+  type DatabasePolicies,
   type MarkerDestination,
   storedDatabasePolicies,
 } from '@internal/framework-components/control';
@@ -9,6 +11,7 @@ import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { decodeMysqlDatetime } from '@internal/target-mysql/codecs';
 import { LEDGER_TABLE_NAME, MARKER_TABLE_NAME } from '@internal/target-mysql/control-tables';
 import { quoteIdentifier } from '@internal/target-mysql/sql-utils';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { parseJsonColumn, tableExists } from '../marker-read';
 
 type Driver = SqlControlDriverInstance<string>;
@@ -122,6 +125,33 @@ function metaOf(text: unknown): Record<string, unknown> {
 function invariantsOf(text: unknown): readonly string[] {
   const parsed = parseJsonColumn('invariants', text);
   return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
+}
+
+/**
+ * Sets the database's policies in the application space's marker, keeping the rest of its `meta` and leaving its signature as it is. The row is read and locked with `FOR UPDATE` first, inside the transaction the caller holds.
+ */
+export async function recordPoliciesInAppMarker(
+  driver: Driver,
+  policies: DatabasePolicies,
+): Promise<void> {
+  const { rows } = await driver.query(
+    `SELECT meta FROM ${quoteIdentifier(MARKER_TABLE_NAME)} WHERE space = ? FOR UPDATE`,
+    [APP_SPACE_ID],
+  );
+  const [row] = rows;
+  if (row === undefined) {
+    throw new InvariantError(
+      "The database's policies are recorded in the application space's marker, and this database has none to record them in.",
+    );
+  }
+  const meta = {
+    ...metaOf(row['meta']),
+    [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies),
+  };
+  await driver.query(`UPDATE ${quoteIdentifier(MARKER_TABLE_NAME)} SET meta = ? WHERE space = ?`, [
+    JSON.stringify(meta),
+    APP_SPACE_ID,
+  ]);
 }
 
 /**

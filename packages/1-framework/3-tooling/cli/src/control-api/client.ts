@@ -13,6 +13,7 @@ import type {
   ControlFamilyInstance,
   ControlStack,
   CoreSchemaView,
+  DatabaseConfigRecord,
   MigrationPlanOperation,
   OperationPreview,
   VerifyDatabaseResult,
@@ -581,6 +582,11 @@ class ControlClientImpl implements ControlClient {
   async readAllMarkers(): Promise<ReadonlyMap<string, ContractMarkerRecord>> {
     const { driver, familyInstance } = await this.ensureConnected();
     return familyInstance.readAllMarkers({ driver });
+  }
+
+  async readDatabaseConfig(): Promise<DatabaseConfigRecord> {
+    const { driver, familyInstance } = await this.ensureConnected();
+    return familyInstance.readDatabaseConfig({ driver });
   }
 
   /** Reads the per-migration journal; omit `space` to return every space. */

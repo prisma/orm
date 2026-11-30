@@ -24,6 +24,7 @@ import {
 import {
   APP_SPACE_ID,
   DATABASE_POLICIES_META_KEY,
+  type DatabaseConfigRecord,
   type DatabasePolicies,
   type MarkerDestination,
   type MarkerInsert,
@@ -72,6 +73,7 @@ import { readSqliteDefault } from '@internal/target-sqlite/default-normalizer';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-sqlite/sql-utils';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { renderLoweredSql } from './adapter';
 import { encodeControlQueryParams } from './control-codecs';
@@ -143,10 +145,17 @@ type FkAccumulator = {
   onUpdate: string;
 };
 
+function errorNoApplicationMarker(): InvariantError {
+  return new InvariantError(
+    "The database's policies are recorded in the application space's marker, and this database has none to record them in.",
+  );
+}
+
 export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
   readonly markerLocation = SQLITE_MARKER_TABLE;
+  readonly databaseConfigLocation = `the application space's marker in ${SQLITE_MARKER_TABLE}`;
 
   private readonly codecRegistry: SqliteCodecRegistry;
   private readonly declaredDataTypes: readonly DataType[];
@@ -244,6 +253,14 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
   ): Promise<MarkerReadResult> {
     const markerContext = { space, markerLocation: SQLITE_MARKER_TABLE };
     return withMarkerReadErrorHandling(() => this.readMarkerResult(driver, space), markerContext);
+  }
+
+  /** SQLite records the database's policies in the application space's marker, under `meta.policies`, so its config is read from that marker. */
+  async readDatabaseConfig(
+    driver: SqlControlDriverInstance<'sqlite'>,
+  ): Promise<DatabaseConfigRecord> {
+    const marker = await this.readMarker(driver, APP_SPACE_ID);
+    return { policies: marker?.meta[DATABASE_POLICIES_META_KEY] };
   }
 
   /**
@@ -456,6 +473,28 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
     const rows = await execute((q) => this.lower(q, { contract: undefined }), driver, query);
     return rows.length > 0;
+  }
+
+  /** SQLite records the database's policies in the application space's marker, so they are set there, keeping the rest of its `meta` and leaving its signature as it is. */
+  async recordDatabasePolicies(
+    driver: SqlControlDriverInstance<'sqlite'>,
+    policies: DatabasePolicies,
+  ): Promise<void> {
+    const current = await this.readMarker(driver, APP_SPACE_ID);
+    if (current === null) throw errorNoApplicationMarker();
+    const rows = await execute(
+      (query) => this.lower(query, { contract: undefined }),
+      driver,
+      marker
+        .update()
+        .set({
+          meta: { ...current.meta, [DATABASE_POLICIES_META_KEY]: storedDatabasePolicies(policies) },
+        })
+        .where(marker.space.eq(APP_SPACE_ID))
+        .returning(marker.space)
+        .build(),
+    );
+    if (rows.length === 0) throw errorNoApplicationMarker();
   }
 
   private async metaWithPolicies(

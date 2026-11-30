@@ -82,6 +82,7 @@ function migrateError(
       ...(targetRef === undefined ? {} : { targetRef }),
       ...(refToAdvance === undefined ? {} : { refToAdvance }),
     },
+    true,
   );
 }
 

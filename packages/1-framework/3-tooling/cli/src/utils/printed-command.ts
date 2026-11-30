@@ -265,11 +265,14 @@ export function printedWayToTarget(
       const onDisk = `Migrations on disk already lead from the database to ${target}, so a migration planned now would be a second path between the same two contracts, and \`db migrate\` applies only one of them`;
       const adoptFirst = noMarkerText(invocation, plan);
       const reason = adoptFirst === undefined ? onDisk : `${onDisk}. ${adoptFirst}`;
+      const applyThem = onlyWhenEmpty(adoptFirst, plan)
+        ? 'On an empty database, apply them'
+        : 'Apply them';
       return {
         kind: 'on-disk',
         reason,
         apply,
-        text: `${reason}. Apply them with \`${apply}\`, which names the migration.ts to change if one of them fails`,
+        text: `${reason}. ${applyThem} with \`${apply}\`, which names the migration.ts to change if one of them fails`,
         ...ifDefined('adoptFirst', adoptFirst),
       };
     }
@@ -290,7 +293,12 @@ export function printedWayToTarget(
         plan.from.kind !== 'none' &&
         !(plan.from.kind === 'reference' && plan.from.reference === '@empty')
       ) {
-        return applyUnappliedFirst(invocation, plan.from, adoptFirst);
+        return applyUnappliedFirst(
+          invocation,
+          plan.from,
+          adoptFirst,
+          onlyWhenEmpty(adoptFirst, plan),
+        );
       }
       const printed = printedPlan(invocation, plan, flags);
       if (printed.kind === 'none') return printed;
@@ -303,7 +311,7 @@ export function printedWayToTarget(
         afterPlan:
           adoptFirst === undefined
             ? `${run}, and apply it with \`${apply}\``
-            : `${run}. ${adoptFirst}. Then apply it with \`${apply}\``,
+            : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${apply}\``,
       };
     }
     default: {
@@ -315,7 +323,8 @@ export function printedWayToTarget(
 
 /**
  * For a database with no marker in a space with migrations, why `db migrate` fits it only when it
- * is empty, and how to adopt it when it is not.
+ * is empty, and how to adopt it when it is not, or that `db sign` cannot when its change policy
+ * refuses it.
  */
 export function noMarkerText(
   invocation: CliInvocation | undefined,
@@ -323,9 +332,19 @@ export function noMarkerText(
 ): string | undefined {
   if (plan.position?.kind !== 'unmarked' || plan.startsAfterUnapplied !== true) return undefined;
   return noMarkerReplayText(
-    cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
+    plan.signRefused === true
+      ? undefined
+      : cliCommand(invocation, 'db sign', [CONTRACT_PLACEHOLDER]),
     cliCommand(invocation, 'migration list'),
   );
+}
+
+/** Whether advice for a database with no marker applies only to an empty one, because its change policy leaves `db sign` no way to adopt one that is not. */
+export function onlyWhenEmpty(
+  adoptFirst: string | undefined,
+  plan: MigrationPlanArguments,
+): boolean {
+  return adoptFirst !== undefined && plan.signRefused === true;
 }
 
 /**
@@ -338,6 +357,7 @@ function applyUnappliedFirst(
   invocation: CliInvocation | undefined,
   from: Exclude<MigrationPlanArgument, { readonly kind: 'none' }>,
   adoptFirst: string | undefined,
+  emptyOnly: boolean,
 ): Extract<PrintedWayToTarget, { readonly kind: 'none' }> {
   const lead =
     'Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it';
@@ -357,7 +377,7 @@ function applyUnappliedFirst(
     !runs && candidates.length > 0
       ? `, replacing ${CONTRACT_PLACEHOLDER} with one of ${candidates.map((each) => `\`${each}\``).join(', ')}`
       : '';
-  const apply = `Apply them first with ${migrate}${choose}, which names the migration.ts to change if one of them fails, then run the command again`;
+  const apply = `${emptyOnly ? 'On an empty database, apply' : 'Apply'} them first with ${migrate}${choose}, which names the migration.ts to change if one of them fails, then run the command again`;
   return {
     kind: 'none',
     reason: adoptFirst === undefined ? `${lead}. ${apply}` : `${lead}. ${adoptFirst}. ${apply}`,
