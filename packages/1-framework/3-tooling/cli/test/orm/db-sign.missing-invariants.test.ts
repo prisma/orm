@@ -131,7 +131,7 @@ describe('db sign refusing a space whose signature lacks a required invariant', 
     const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
 
     expect(`${run.stdout}${run.stderr}`).toContain(
-      'Also 4 when a space requires invariants its contract signature does not',
+      'requires invariants its contract signature does not record',
     );
   });
 });

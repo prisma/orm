@@ -9,7 +9,7 @@ changes:
         - "prisma_contract"
   - id: prisma-tables-api-breaks
     summary: |
-      `@prisma/orm-target-postgres` no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`, and `PostgresControlAdapter.signatureLocation` is typed `string`. A contract signature read (`SignatureReadResult`) can return the new kind `earlier-release`, the runner's error codes include `MIGRATION.PRISMA_TABLES_MISSING`, and `ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.
+      `@prisma/orm-target-postgres` no longer exports `buildControlTableBootstrapQueries` or `buildSignMarkerBootstrapQueries`, and `PostgresControlAdapter.signatureLocation` is typed `string`. A contract signature read (`ContractSignatureReadResult`) can return the new kind `earlier-release`, the runner's error codes include `MIGRATION.PRISMA_TABLES_MISSING`, and `ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
@@ -19,7 +19,7 @@ changes:
         - "signatureLocation"
         - "PostgresControlAdapter"
         - "MarkerReadResult"
-        - "SignatureReadResult"
+        - "ContractSignatureReadResult"
         - "SqlMigrationRunnerErrorCode"
         - "ControlClient"
 ---
@@ -62,6 +62,6 @@ These changes reach code that uses the platform packages, or a facade's paths th
 
 - **`buildControlTableBootstrapQueries` and `buildSignMarkerBootstrapQueries` are removed.** Prisma's own tables are now created by the Prisma space's migration. Code that ran these statements to prepare a database calls `bringPrismaSpaceUpToDate()` on the control client instead, or `applyInstalledContractSpace` from `@prisma/orm-toolchain/migration-tools/spaces` without a client.
 - **`PostgresControlAdapter.signatureLocation` is typed `string`.** It was the literal type `"prisma_contract.marker"`. Code that compared it with that literal compares with `"prisma.signatures"`, or uses the value it holds.
-- **`SignatureReadResult` has a new kind, `earlier-release`.** A contract signature read returns it when Prisma's own tables are still in a release candidate's schema. Code that switches over the kinds exhaustively handles it, for example by reporting that the database needs `prisma db migrate`.
+- **`ContractSignatureReadResult` has a new kind, `earlier-release`.** A contract signature read returns it when Prisma's own tables are still in a release candidate's schema. Code that switches over the kinds exhaustively handles it, for example by reporting that the database needs `prisma db migrate`.
 - **`SqlMigrationRunnerErrorCode` includes `MIGRATION.PRISMA_TABLES_MISSING`.** The runner returns it when asked to apply a space before Prisma's own tables exist. Code that switches over the codes exhaustively handles it.
 - **`ControlClient` has a new required method, `bringPrismaSpaceUpToDate`.** Code that only calls a control client is not affected. Code that implements `ControlClient` itself, such as a test double or a `createClient` factory passed to `executeMigrateShowPlan`, adds the method; it may return `undefined` when the target carries no Prisma space.

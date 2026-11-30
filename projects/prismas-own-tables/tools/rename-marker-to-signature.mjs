@@ -2,7 +2,8 @@
 /**
  * Renames the contract marker to the contract signature in names, by the table in
  * rename-marker-to-signature.json. Run from the repository root; safe to run again after a merge
- * of main, since a second run finds nothing to change.
+ * of main: a second run finds nothing to change, and it refuses to run when a name it would write
+ * is also one it renames, or when a rename would put a name beside the same old name in a file.
  *
  * Usage: node projects/prismas-own-tables/tools/rename-marker-to-signature.mjs [--dry-run]
  *
@@ -24,6 +25,14 @@ const dryRun = process.argv.includes('--dry-run');
 // The first pass's names that a later review renamed again are renamed with the same rule, so a
 // re-run after a merge of main takes either form to the final name.
 const renames = { ...table.identifiers, ...table.renamedAgain };
+const finals = new Set(Object.values(renames));
+const chained = Object.keys(renames).filter((name) => finals.has(name));
+if (chained.length > 0) {
+  console.error(
+    `refusing to run: these names are both renamed and a name a rename writes, so a re-run would rename a current name: ${chained.join(', ')}`,
+  );
+  process.exit(1);
+}
 
 const included = [
   'packages/',
@@ -209,6 +218,10 @@ function main() {
   for (const [file] of changed)
     if (onPurpose.some(([pattern]) => pattern.test(file)))
       stop(`${file} names old names on purpose, and the rename would change it; nothing written`);
+  if (collisions.length > 0)
+    stop(
+      `nothing written: a new name already sits beside the old name in the same file, so the rename would merge two names (${collisions.length}):\n${collisions.map((c) => `  ${c}`).join('\n')}`,
+    );
   if (!dryRun) for (const [file, text] of changed) writeFileSync(file, text);
 
   console.log(`moved ${moved.length} files${dryRun ? ' (dry run)' : ''}`);
@@ -217,12 +230,6 @@ function main() {
   for (const [file] of changed) console.log(`  ${file}`);
   console.log(`skipped ${skipped.size} files that hold old names, by the deny-list`);
   for (const [file, reason] of skipped) console.log(`  ${file}: ${reason}`);
-  if (collisions.length > 0) {
-    console.log(
-      `names that already existed beside the old name in the same file (${collisions.length}):`,
-    );
-    for (const c of collisions) console.log(`  ${c}`);
-  }
 }
 
 main();

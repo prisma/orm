@@ -276,7 +276,7 @@
     "writeMatchingMarker": "writeMatchingSignature",
     "writeTestContractMarker": "writeTestContractSignature"
   },
-  "$commentRenamedAgain": "Names the first pass gave that a later review renamed again, current name to final name. A standalone type says ContractSignature (beside the PSL sense of Signature in the same entry points); a member of a control interface stays unqualified. SpaceSignConflict joins its siblings SpaceSignOutcome and SpaceSigned. The code constant and factory for CONTRACT.SIGNATURE_MISMATCH say the code they hold. The CLI factory for MIGRATION.SIGNATURE_MISMATCH takes the name of its input, ContractSignatureOutsideGraph, to leave its old name to that factory.",
+  "$commentRenamedAgain": "Names the first pass gave that a later review renamed again, current name to final name. A standalone type says ContractSignature (beside the PSL sense of Signature in the same entry points); a member of a control interface stays unqualified. SpaceSignConflict joins its siblings SpaceSignOutcome and SpaceSigned. The code constant and factory for CONTRACT.SIGNATURE_MISMATCH say the code they hold. No key here may be a final name of any entry, or a re-run would rename a current name; the tool refuses to run if one is.",
   "renamedAgain": {
     "SignatureCallLog": "ContractSignatureCallLog",
     "SignatureCheckResult": "ContractSignatureCheckResult",
@@ -300,7 +300,6 @@
     "SignatureAdvanced": "ContractSignatureAdvanced",
     "sameSignatureHashes": "sameContractSignatureHashes",
     "SpaceSignatureConflict": "SpaceSignConflict",
-    "errorSignatureMismatch": "errorSignatureOutsideGraph",
     "errorHashMismatch": "errorSignatureMismatch",
     "VERIFY_CODE_HASH_MISMATCH": "VERIFY_CODE_SIGNATURE_MISMATCH"
   },

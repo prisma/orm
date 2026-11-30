@@ -142,13 +142,6 @@ function configWords(configPath: string | undefined): readonly string[] {
 }
 
 /**
- * Advice in a `--json` document, which the engine passes through as data without putting the CLI's name in place of `{bin}`: it names `prisma`, as the docs do.
- */
-export function jsonAdvice(text: string): string {
-  return text.replaceAll('{bin}', 'prisma');
-}
-
-/**
  * A CLI command as advice prints it: `{bin}`, the command and its arguments, the `--config` the CLI
  * was given, and, for a command that takes `--db`, `--db <url>` when the CLI was given
  * `--db` or the config's `db.connection` has no value, so it runs as printed from the directory the CLI ran

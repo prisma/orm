@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { publishedFindings, violationsIn } from './lint-marker-word.mjs';
+import {
+  NEVER_RELEASED,
+  OLD_NAMES,
+  publishedFindings,
+  publishedNames,
+  unusedAllowances,
+  violationsIn,
+} from './lint-marker-word.mjs';
 
 const WORD = ['mark', 'er'].join('');
 const Word = ['Mark', 'er'].join('');
@@ -129,5 +139,125 @@ describe('the check on words of the old meaning', () => {
       violationsIn('packages/3-targets/mysql/1-mysql/1-target/src/core/a.ts', source).length,
       1,
     );
+  });
+});
+
+describe('the published names it reads', () => {
+  it('reads names from api.txt, error codes, CLI flags and modes, and the --json schemas', () => {
+    const root = mkdtempSync(join(tmpdir(), 'lint-marker-word-'));
+    const write = (path, text) => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    };
+    const files = {
+      'packages/9-public/@prisma/orm-x/api.txt': `./a: function read${Word}(): void\n./a: const SAFE = 1\n`,
+      'packages/1-framework/3-tooling/cli/src/orm/db/verify.ts': `flags: { ${WORD}Only: flag.boolean({}) }, mode: '${WORD}-only',\n`,
+      'packages/1-framework/3-tooling/cli/src/commands/json/schemas.ts': `const s = type({ ${WORD}Hash: 'string' });\n`,
+      'packages/other/src/a.ts': `const ${WORD}Hash = 1;\n`,
+    };
+    try {
+      for (const [path, text] of Object.entries(files)) write(path, text);
+      const codes = [{ code: `CONTRACT.${WORD.toUpperCase()}_X`, files: ['packages/x/src/a.ts'] }];
+      assert.deepEqual(
+        publishedNames(root, Object.keys(files), codes)
+          .map(({ name }) => name)
+          .sort(),
+        [
+          `${WORD}-only`,
+          `${WORD}Hash`,
+          `${WORD}Only`,
+          `CONTRACT.${WORD.toUpperCase()}_X`,
+          `read${Word}`,
+        ].sort(),
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('the old names', () => {
+  it('fail as a meta field, a value and a log scope anywhere in source', () => {
+    const source = [
+      `meta: { ${WORD}StorageHash: found.storageHash },`,
+      `if (failure.reason === '${WORD}Changed') return;`,
+      `log.warn({ scope: '${WORD}-verification' });`,
+      `const scope = 'contract-signature-verification';`,
+    ].join('\n');
+    assert.deepEqual(
+      violationsIn('packages/2-sql-family/5-runtime/src/a.ts', source).map((v) => v.line),
+      [1, 2, 3],
+    );
+  });
+
+  it('fail when a name a later review renamed again comes back', () => {
+    const line =
+      'import type { SignatureDestination } from "@internal/framework-components/control";\n';
+    assert.equal(violationsIn('packages/3-targets/x/src/a.ts', line).length, 1);
+  });
+
+  it('are every name in the rename table while the table exists', {
+    skip:
+      !existsSync(
+        new URL(
+          '../projects/prismas-own-tables/tools/rename-marker-to-signature.json',
+          import.meta.url,
+        ),
+      ) && 'the rename table is removed when the project closes',
+  }, () => {
+    const table = JSON.parse(
+      readFileSync(
+        new URL(
+          '../projects/prismas-own-tables/tools/rename-marker-to-signature.json',
+          import.meta.url,
+        ),
+        'utf-8',
+      ),
+    );
+    const expected = [
+      ...Object.keys(table.identifiers),
+      ...Object.keys(table.renamedAgain),
+      ...Object.keys(table.errorCodes),
+      ...table.removedErrorCodes,
+      ...Object.keys(table.strings),
+    ];
+    assert.deepEqual([...new Set(OLD_NAMES)].sort(), [...new Set(expected)].sort());
+    assert.deepEqual(
+      NEVER_RELEASED.filter((name) => !Object.hasOwn(table.renamedAgain, name)),
+      [],
+    );
+  });
+
+  it('fail when a name never released appears in a pending upgrade guide, even in backticks', () => {
+    const guide = 'The adapter takes a `SignatureOperations` now.\n';
+    assert.equal(
+      violationsIn('upgrade-instructions/pending/some-change/extension/instructions.md', guide)
+        .length,
+      1,
+    );
+  });
+});
+
+describe('allowances for another meaning', () => {
+  const allowed = [{ file: 'docs/maps.md', text: 'live markers', why: 'pins on a map' }];
+
+  it('let one line of one file use a banned phrase in another sense', () => {
+    const used = new Set();
+    assert.deepEqual(
+      violationsIn('docs/maps.md', `The map shows live ${WORD}s.\n`, allowed, used),
+      [],
+    );
+    assert.deepEqual(unusedAllowances(allowed, used), []);
+  });
+
+  it('do not reach another file', () => {
+    assert.equal(
+      violationsIn('docs/other.md', `The map shows live ${WORD}s.\n`, allowed).length,
+      1,
+    );
+  });
+
+  it('fail when they match no line', () => {
+    assert.equal(unusedAllowances(allowed, new Set()).length, 1);
   });
 });

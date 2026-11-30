@@ -347,7 +347,7 @@ describe('db verify', () => {
       );
     });
 
-    it('advises db migrate, or db update where the policy permits it, when the storage hash differs', async () => {
+    it('gives each way forward with the condition it needs, as a choice, when the storage hash differs', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(
         verified({
@@ -364,15 +364,19 @@ describe('db verify', () => {
         summary: 'The database is signed with a different contract',
         nextActions: [
           {
-            kind: 'run-command',
-            label: 'Apply the migrations that lead to this contract',
-            command: 'prisma-test db migrate',
+            kind: 'user-choice',
+            label:
+              "If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with `prisma-test db migrate`.",
           },
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Or, where the database's change policy permits reconcile, update it to this contract",
-            command: 'prisma-test db update',
+              "If the database's change policy permits reconcile, change the database to this contract with `prisma-test db update`.",
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
           },
         ],
         meta: { actual: HASH_B },

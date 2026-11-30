@@ -48,7 +48,7 @@ const CLI_SOURCE = 'packages/1-framework/3-tooling/cli/src/';
 const JSON_SCHEMAS = 'packages/1-framework/3-tooling/cli/src/commands/json/schemas.ts';
 
 /** Each published name that contains the word, with where it is published. */
-export function publishedNames(root, files) {
+export function publishedNames(root, files, codes = extractCodes(root)) {
   const found = [];
   for (const file of files.filter((path) =>
     /^packages\/9-public\/@prisma\/[^/]+\/api\.txt$/.test(path),
@@ -58,7 +58,7 @@ export function publishedNames(root, files) {
       .forEach((line, index) => {
         for (const name of tokens(line)) found.push({ name, file, line: index + 1 });
       });
-  for (const { code, files: where } of extractCodes(root))
+  for (const { code, files: where } of codes)
     if (/marker/i.test(code)) found.push({ name: code, file: where[0], line: 0 });
   for (const file of files.filter((path) => path.startsWith(CLI_SOURCE) && path.endsWith('.ts'))) {
     readFileSync(join(root, file), 'utf-8')
@@ -92,58 +92,28 @@ export function publishedFindings(found, allowed = PUBLISHED_ALLOWED) {
   return [...violations, ...stale];
 }
 
-/** Names the platform packages published before the rename, which only the old meaning used. */
-const OLD_NAMES = [
-  'acquireMarkerLock',
-  'bootstrapSignMarkerQueries',
-  'buildSignMarkerBootstrapQueries',
-  'contractHashAtMarker',
-  'ContractMarkerRecord',
-  'ContractMarkerRecordLike',
-  'ContractMarkerRow',
-  'currentMarkerHash',
-  'currentMarkerInvariants',
-  'currentMarkerStorageHash',
-  'databaseMarkerHashBySpace',
-  'errorMarkerMissing',
-  'errorMarkerReadFailed',
-  'errorMarkerRowCorrupt',
-  'holdMarkerLock',
-  'initMarker',
-  'lockMarker',
-  'MARKER_LOCK_TIMEOUT_SECONDS',
-  'MarkerCheckResult',
-  'MarkerCheckSection',
-  'MarkerDestination',
-  'MarkerHashes',
-  'MarkerInsert',
-  'markerLocation',
-  'MarkerOperations',
-  'MarkerReader',
-  'MarkerReadResult',
-  'markerRowsBySpace',
-  'markersBySpaceId',
-  'MarkerSwapFailure',
-  'orphanMarker',
-  'parseContractMarkerRow',
-  'parseMarkerRowSafely',
-  'readAllMarkers',
-  'readMarker',
-  'readMarkerDiscriminated',
-  'releaseMarkerLock',
-  'rethrowMarkerReadError',
-  'sameMarkerHashes',
-  'skipMarker',
-  'SpaceMarkerConflict',
-  'SpaceMarkerHashConflict',
-  'SpaceMarkerRecord',
-  'updateMarker',
-  'VERIFY_CODE_MARKER_MISSING',
-  'verifyMarker',
-  'VerifyMarkerOption',
-  'withMarkerLock',
-  'withMarkerReadErrorHandling',
-];
+/**
+ * Every name the rename replaced: the old compound names, error codes and string values, and the
+ * names a later review renamed again. Generated from the rename table, so a name that comes back
+ * fails the check whatever it is: a published name, a `--json` key, a `meta` field or a value.
+ */
+const NAMES = JSON.parse(
+  readFileSync(new URL('./lint-marker-word.old-names.json', import.meta.url), 'utf-8'),
+);
+export const OLD_NAMES = NAMES.oldNames;
+
+/** Names that existed only between two commits of the rename and were never released: no guide, not even an upgrade guide, may name them. */
+export const NEVER_RELEASED = NAMES.neverReleased;
+
+const wholeWord = (names) =>
+  new RegExp(
+    `(?<![\\w$])(?:${[...names]
+      .sort((a, b) => b.length - a.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|')})(?![\\w$])`,
+  );
+const OLD_NAME = wholeWord(OLD_NAMES);
+const NEVER_RELEASED_NAME = wholeWord(NEVER_RELEASED);
 
 /** Phrases only the old meaning used: the words the rename replaced, and the two readings of the new word it must not take ("migration signature", "contract-space signature"). */
 export const OLD_PHRASES = [
@@ -161,7 +131,7 @@ export const OLD_PHRASES = [
   /--marker-only\b|\bmarker-only\b/,
   /\bmigration signatures?\b|\bcontract-space signatures?\b/i,
   /\b(?:CONTRACT|MIGRATION)\.MARKER_[A-Z_]+/,
-  new RegExp(`(?<![\\w$])(?:${OLD_NAMES.join('|')})(?![\\w$])`),
+  OLD_NAME,
 ];
 
 /** A line that names the rename itself, as the glossary, the error reference and its upgrade guide do once. */
@@ -195,19 +165,48 @@ function checkedLines(relPath, content) {
   });
 }
 
-/** Each line of one file that uses a phrase of the old meaning. */
-export function violationsIn(relPath, content) {
+/**
+ * Lines that use a banned phrase or name in another sense, each keyed by its file and the text on
+ * the line, with why. An entry that no longer matches a line fails the check, so the list shrinks
+ * when its reason goes away.
+ */
+export const PHRASES_ALLOWED = [
+  {
+    file: 'packages/3-targets/postgres/2-adapter/test/migrations/prisma-tables-space.integration.test.ts',
+    text: 'insertMarker',
+    why: "statements for the release candidates' table prisma_contract.marker, which keeps its name",
+  },
+];
+
+/** Each line of one file that uses a phrase or a name of the old meaning, apart from the allowed lines; `used` collects the allowances that matched. */
+export function violationsIn(relPath, content, allowed = PHRASES_ALLOWED, used = new Set()) {
   if (HISTORY.some((pattern) => pattern.test(relPath))) return [];
-  if (!/marker|signature/i.test(content)) return [];
+  if (!/marker|signature|mismatch/i.test(content)) return [];
   const violations = [];
   const original = content.split('\n');
   checkedLines(relPath, content).forEach((text, index) => {
     const line = original[index] ?? '';
-    if (NAMES_THE_RENAME.test(line)) return;
-    if (OLD_PHRASES.some((phrase) => phrase.test(text)))
-      violations.push({ file: relPath, line: index + 1, text: line.trim() });
+    if (NAMES_THE_RENAME.test(line) && !NEVER_RELEASED_NAME.test(line)) return;
+    if (!OLD_PHRASES.some((phrase) => phrase.test(text)) && !NEVER_RELEASED_NAME.test(line)) return;
+    const allowance = allowed.find((entry) => entry.file === relPath && line.includes(entry.text));
+    if (allowance !== undefined) {
+      used.add(allowance);
+      return;
+    }
+    violations.push({ file: relPath, line: index + 1, text: line.trim() });
   });
   return violations;
+}
+
+/** An allowance that matched no line. */
+export function unusedAllowances(allowed, used) {
+  return allowed
+    .filter((entry) => !used.has(entry))
+    .map((entry) => ({
+      file: 'scripts/lint-marker-word.mjs',
+      line: 0,
+      text: `allowance for "${entry.text}" in ${entry.file} matches no line: remove it from PHRASES_ALLOWED`,
+    }));
 }
 
 const SKIP_PATH = /(^|\/)(node_modules|dist|dist-tsc|dist-tsc-prod|coverage|\.turbo)\//;
@@ -227,6 +226,7 @@ export function trackedFiles(scanDir) {
 
 export function findViolations(scanDir, files = trackedFiles(scanDir)) {
   const violations = publishedFindings(publishedNames(scanDir, files));
+  const used = new Set();
   for (const relPath of files) {
     let content;
     try {
@@ -234,9 +234,9 @@ export function findViolations(scanDir, files = trackedFiles(scanDir)) {
     } catch {
       continue;
     }
-    violations.push(...violationsIn(relPath, content));
+    violations.push(...violationsIn(relPath, content, PHRASES_ALLOWED, used));
   }
-  return violations;
+  return [...violations, ...unusedAllowances(PHRASES_ALLOWED, used)];
 }
 
 export function main(scanDir = process.cwd()) {
@@ -252,7 +252,7 @@ export function main(scanDir = process.cwd()) {
     console.error(`  ${violation.file}:${violation.line}: ${violation.text.slice(0, 140)}`);
   if (violations.length > 60) console.error(`  … and ${violations.length - 60} more`);
   console.error(
-    '\nThe record of which contract a space was signed with is the contract signature: write "contract signature" on first use and "signature" after, and name code after it. A published name may contain "marker" only in another sense, listed with its reason in PUBLISHED_ALLOWED.',
+    '\nThe record of which contract a space was signed with is the contract signature: write "contract signature" on first use and "signature" after, and name code after it. A published name may contain "marker" only in another sense, listed with its reason in PUBLISHED_ALLOWED. If a line uses one of these phrases or names in another sense, for example a map\'s "live markers", reword it, or add `{ file, text, why }` for that line to PHRASES_ALLOWED in scripts/lint-marker-word.mjs: `text` is part of the line, and `why` says what the word means there.',
   );
   return 1;
 }

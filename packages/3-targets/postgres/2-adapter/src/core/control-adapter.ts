@@ -185,17 +185,30 @@ WHERE n.nspname = $1 AND c.relname = $2`;
 
 const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
 
+/** The grants a role needs to read `prisma.signatures`, as the server's refusal names them; both when its message is not recognised, for example in another language. */
+function missingSignatureGrants(message: string): {
+  readonly text: string;
+  readonly count: number;
+} {
+  const usage = `USAGE on the schema ${PRISMA_TABLES_SCHEMA}`;
+  const select = `SELECT on the table ${POSTGRES_SIGNATURES_TABLE}`;
+  if (/permission denied for schema/i.test(message)) return { text: usage, count: 1 };
+  if (/permission denied for (?:table|relation)/i.test(message)) return { text: select, count: 1 };
+  return { text: `${usage} and ${select}`, count: 2 };
+}
+
 /** A read of `prisma.signatures` the role may not make names the table and the grant, as the policies read does; any other failure keeps the generic advice. */
 async function withSignatureReadAdvice<T>(operation: () => Promise<T>, space: string): Promise<T> {
   try {
     return await operation();
   } catch (error) {
     if (SqlQueryError.is(error) && error.sqlState === INSUFFICIENT_PRIVILEGE_SQLSTATE) {
+      const grants = missingSignatureGrants(error.message);
       throw errorSignatureReadFailed({
         why: `The role that runs this command may not read the table ${POSTGRES_SIGNATURES_TABLE}, which records the contract signatures: ${error.message}`,
         space,
         signatureLocation: POSTGRES_SIGNATURES_TABLE,
-        fix: `Grant the role that runs this command SELECT on the table ${POSTGRES_SIGNATURES_TABLE}, or run the command as a role that has it.`,
+        fix: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
         cause: error,
       });
     }

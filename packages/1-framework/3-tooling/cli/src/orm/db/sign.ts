@@ -533,13 +533,13 @@ export function createDbSignCommand(
         'Idempotent. After signing, the db ref of each signed space is advanced to\n' +
         'its contract; pass --no-advance-ref to sign without touching any ref,\n' +
         'which is what a CI or deployment pipeline usually wants.\n' +
-        'Exit codes: 0 = signed, 2 = the command could not run (unresolvable\n' +
+        'Exit codes: 0 = signed. 2 = the command could not run (unresolvable\n' +
         'contract reference, no emitted contract, unreachable database), or it\n' +
-        'signed the database but could not write every ref,\n' +
-        '4 = schema verification failed for a space,\n' +
-        'or its signature changed while db sign ran; its signature was not written.\n' +
-        'Also 4 when a space requires invariants its contract signature does not\n' +
-        'record; its signature is not written, and db migrate provides them.\n' +
+        'signed the database but could not write every ref.\n' +
+        '4 = schema verification failed for a space, or its contract signature\n' +
+        'changed while db sign ran; that space was not signed. Also 4 when a space\n' +
+        'requires invariants its contract signature does not record; it is not\n' +
+        'signed, and db migrate provides them.\n' +
         '--force signs a database whose change policy permits only migrations.\n' +
         'It overrides only that refusal: the schema is still verified against\n' +
         "every contract, and the database's recorded policies stay as they are.",

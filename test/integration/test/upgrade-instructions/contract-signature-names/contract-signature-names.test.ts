@@ -1,14 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
-  mkdirSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -99,6 +98,7 @@ const changed = [
   'src/deploy.ts',
   'src/extension.ts',
   'src/handle-error.ts',
+  'src/overlay.ts',
 ];
 
 describe.each(AUDIENCES)('the %s script', (audience) => {
@@ -157,11 +157,7 @@ describe('beside platform-paths-an-extension-uses', () => {
   function project(): string {
     const root = mkdtempSync(join(tmpdir(), 'contract-signature-order-'));
     workDirs.push(root);
-    mkdirSync(join(root, 'src'));
-    writeFileSync(
-      join(root, 'src/row.ts'),
-      "import { type ContractMarkerRow, parseContractMarkerRow } from '@prisma/orm-family-sql/family';\n\nexport const read = (row: unknown): ContractMarkerRow => parseContractMarkerRow(row);\n",
-    );
+    cpSync(join(here, 'fixtures/order/before'), root, { recursive: true });
     return root;
   }
 
@@ -174,9 +170,7 @@ describe('beside platform-paths-an-extension-uses', () => {
     runScript(SCRIPT_PATHS.extension, pathsFirst);
 
     expect(tree(signatureFirst)).toEqual(tree(pathsFirst));
-    expect(tree(pathsFirst)['src/row.ts']).toBe(
-      "import { type ContractSignatureRow, parseContractSignatureRow } from '@prisma/orm-family-sql/family/verify';\n\nexport const read = (row: unknown): ContractSignatureRow => parseContractSignatureRow(row);\n",
-    );
+    expect(tree(pathsFirst)).toEqual(tree(join(here, 'fixtures/order/after')));
   });
 });
 
@@ -187,8 +181,11 @@ it('ships the same script to applications and extension authors', () => {
 });
 
 describe('the renamed names', () => {
-  it('are every renamed name a Prisma package publishes, and the signing outcome', async () => {
-    const table: { identifiers: Record<string, string> } = JSON.parse(
+  it('are every name the last release published that is renamed, from every section of the rename table', async () => {
+    const table: {
+      identifiers: Record<string, string>;
+      renamedAgain: Record<string, string>;
+    } = JSON.parse(
       readFileSync(
         join(repoRoot, 'projects/prismas-own-tables/tools/rename-marker-to-signature.json'),
         'utf8',
@@ -201,16 +198,32 @@ describe('the renamed names', () => {
           readFileSync(join(publicDir, name, 'api.txt'), 'utf8').match(/[A-Za-z_$][\w$]*/g) ?? [],
       ),
     );
+    const recordedExports = new Set(
+      readdirSync(publicDir)
+        .filter((name) => existsSync(join(publicDir, name, 'api-breaks.json')))
+        .flatMap((name) =>
+          (
+            JSON.parse(readFileSync(join(publicDir, name, 'api-breaks.json'), 'utf8')) as {
+              export: string;
+            }[]
+          ).map((record) => record.export),
+        ),
+    );
+    const final = (name: string) => table.renamedAgain[name] ?? name;
     const { EXPORTS, MEMBERS, VALUES } = await import(join(repoRoot, SCRIPT_PATHS.app));
     const expected = Object.fromEntries([
-      ...Object.entries(table.identifiers).filter(
-        ([old, now]) => published.has(now) && !Object.hasOwn(VALUES, old),
-      ),
+      ...Object.entries(table.identifiers)
+        .map(([old, now]) => [old, final(now)] as const)
+        .filter(([old, now]) => published.has(now) && !Object.hasOwn(VALUES, old)),
+      ...Object.entries(table.renamedAgain).filter(([old]) => recordedExports.has(old)),
       ['SpaceSignature', 'SpaceSignOutcome'],
     ]);
     const sorted = (record: Record<string, string>) =>
       Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
+    expect(Object.keys(expected)).toEqual(
+      expect.arrayContaining(['errorHashMismatch', 'VERIFY_CODE_HASH_MISMATCH']),
+    );
     expect(sorted({ ...EXPORTS, ...MEMBERS })).toEqual(sorted(expected));
     expect(Object.keys(EXPORTS).filter((name) => Object.hasOwn(MEMBERS, name))).toEqual([]);
   });

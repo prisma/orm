@@ -2134,7 +2134,20 @@ describe('PostgresControlAdapter', () => {
       });
     });
 
-    it('names the table and the grant when the role may not read the signatures', async () => {
+    it.each([
+      [
+        'permission denied for table signatures',
+        'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+      ],
+      [
+        'permission denied for schema prisma',
+        'Grant the role that runs this command USAGE on the schema prisma, or run the command as a role that has it.',
+      ],
+      [
+        'keine Berechtigung für Schema prisma',
+        'Grant the role that runs this command USAGE on the schema prisma and SELECT on the table prisma.signatures, or run the command as a role that has them.',
+      ],
+    ])('names the grant the role lacks to read the signatures: %s', async (message, fix) => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2146,7 +2159,7 @@ describe('PostgresControlAdapter', () => {
           if (sql.includes('"information_schema"."tables"')) {
             return { rows: [{ table_schema: 'prisma' }] as unknown as Row[] };
           }
-          throw new SqlQueryError('permission denied for table signatures', { sqlState: '42501' });
+          throw new SqlQueryError(message, { sqlState: '42501' });
         },
         close: async () => {},
       };
@@ -2159,8 +2172,8 @@ describe('PostgresControlAdapter', () => {
           expect((err as CliStructuredError).toEnvelope()).toMatchObject({
             code: 'CONTRACT.SIGNATURE_READ_FAILED',
             summary: 'Could not read the contract signature',
-            why: 'The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for table signatures',
-            fix: 'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+            why: `The role that runs this command may not read the table prisma.signatures, which records the contract signatures: ${message}`,
+            fix,
           });
           return true;
         });

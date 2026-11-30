@@ -2,11 +2,11 @@
 changes:
   - id: read-the-database-config
     summary: |
-      A family's control instance has two new required members, `readDatabaseConfig` and `databaseConfigLocation`, and so do the SQL family's control adapter (`SqlControlAdapter`, which also gains the required `recordDatabasePolicies`), the MongoDB family's control adapter (`MongoControlAdapter`) and the MongoDB runner's `SignatureOperations`. The database's policies are read from what `readDatabaseConfig` returns, never from a contract signature's `meta.policies`.
+      A family's control instance has two new required members, `readDatabaseConfig` and `databaseConfigLocation`, and so do the SQL family's control adapter (`SqlControlAdapter`, which also gains the required `recordDatabasePolicies`), the MongoDB family's control adapter (`MongoControlAdapter`) and the MongoDB runner's `ContractSignatureOperations`. The database's policies are read from what `readDatabaseConfig` returns, never from a contract signature's `meta.policies`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
-        - '\b(ControlFamilyInstance|SqlControlAdapter|MongoControlAdapter|MarkerOperations|SignatureOperations|SqlControlFamilyInstance|MongoControlFamilyInstance)\b'
+        - '\b(ControlFamilyInstance|SqlControlAdapter|MongoControlAdapter|MarkerOperations|ContractSignatureOperations|SqlControlFamilyInstance|MongoControlFamilyInstance)\b'
   - id: policy-helpers-renamed
     summary: |
       `compareMarkerDatabasePolicies` and `MarkerDatabasePoliciesComparison` are renamed `compareDatabasePolicies` and `DatabasePoliciesComparison`, `databasePoliciesOf` takes the database's config (`DatabaseConfigRecord`) in place of a signature, and `errorMarkerPoliciesCorrupt` is replaced by `errorDatabasePoliciesCorrupt`, whose code is `CONTRACT.DATABASE_POLICIES_CORRUPT`; a role that may not read the policies gets the new `CONTRACT.DATABASE_POLICIES_READ_FAILED`.
@@ -58,7 +58,7 @@ These changes reach code that implements a family, a target's control adapter or
 
   `recordDatabasePolicies` refuses when the database has no application signature. A runner whose run changes only the policies calls it through the family (`SqlControlFamilyInstance.recordDatabasePolicies({ driver, policies })`) and signs nothing, as the built-in runners do.
 
-- **`MongoControlAdapter`** gains `databaseConfigLocation` and `readDatabaseConfig(driver)`, and the runner's **`SignatureOperations`** gains `databaseConfigLocation` and `readDatabaseConfig()`. Build them the same way, from the application space's signature.
+- **`MongoControlAdapter`** gains `databaseConfigLocation` and `readDatabaseConfig(driver)`, and the runner's **`ContractSignatureOperations`** gains `databaseConfigLocation` and `readDatabaseConfig()`. Build them the same way, from the application space's signature.
 
 - A runner's check of the policies under its lock reads `readDatabaseConfig` and compares with `compareDatabasePolicies`. The SQL family's `checkDatabasePoliciesHeld` does this for you.
 

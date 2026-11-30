@@ -81,7 +81,6 @@ import {
   type CliInvocation,
   cliCommand,
   cliInvocation,
-  jsonAdvice,
   noSignatureText,
   type PrintedPlan,
   printedPlan,
@@ -821,19 +820,13 @@ export const migrationStatusCommand = defineOrmCommand({
       }
 
       const diagnostics: readonly Diagnostic[] = findings.map((finding) => finding.diagnostic);
-      const documentDiagnostics: StatusDiagnosticJson[] = findings.map(({ document }) =>
-        'hints' in document
-          ? {
-              ...document,
-              message: jsonAdvice(document.message),
-              hints: document.hints.map(jsonAdvice),
-            }
-          : { ...document, message: jsonAdvice(document.message) },
+      const documentDiagnostics: StatusDiagnosticJson[] = findings.map(
+        (finding) => finding.document,
       );
       const document: MigrationStatusResult = {
         ok: true,
         spaces: statusSpaces,
-        summary: jsonAdvice(summary),
+        summary,
         diagnostics: documentDiagnostics,
         ...ifDefined('policyDifferences', differences?.map(policyDifferenceJson)),
       };

@@ -35,3 +35,15 @@ export async function stored(): Promise<string> {
 export function show(marker: { storageHash: string }): string {
   return marker.storageHash;
 }
+
+export async function signedWith(): Promise<string> {
+  return execa('prisma', ['db', 'verify', '--json']).then(({ stdout }) =>
+    [JSON.parse(stdout)].map(({ marker }) => marker.storageHash)[0],
+  );
+}
+
+export async function typed(): Promise<string> {
+  const { stdout } = await execa('prisma', ['db', 'verify', '--json']);
+  const { marker }: { marker: { storageHash: string } } = JSON.parse(stdout);
+  return marker.storageHash;
+}

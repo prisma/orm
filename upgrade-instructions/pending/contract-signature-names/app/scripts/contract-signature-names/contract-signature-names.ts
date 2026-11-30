@@ -52,6 +52,7 @@ export const EXPORTS: Readonly<Record<string, string>> = {
   ContractMarkerRecord: 'ContractSignatureRecord',
   ContractMarkerRecordLike: 'ContractSignatureRecordLike',
   ContractMarkerRow: 'ContractSignatureRow',
+  errorHashMismatch: 'errorSignatureMismatch',
   errorMarkerMissing: 'errorSignatureMissing',
   errorMarkerReadFailed: 'errorSignatureReadFailed',
   errorMarkerRowCorrupt: 'errorSignatureRowCorrupt',
@@ -75,6 +76,7 @@ export const EXPORTS: Readonly<Record<string, string>> = {
   SpaceMarkerHashConflict: 'SpaceSignatureHashConflict',
   SpaceMarkerRecord: 'SpaceSignatureRecord',
   SpaceSignature: 'SpaceSignOutcome',
+  VERIFY_CODE_HASH_MISMATCH: 'VERIFY_CODE_SIGNATURE_MISMATCH',
   VERIFY_CODE_MARKER_MISSING: 'VERIFY_CODE_SIGNATURE_MISSING',
   VerifyMarkerOption: 'VerifyContractSignatureOption',
   withMarkerLock: 'withSignatureLock',
@@ -224,9 +226,15 @@ function isObjectKey(code: string, at: number): boolean {
   return /[{,]$/.test(before(code, at)) && enclosing(code, at)?.bracket === '{';
 }
 
-/** Whether the name at `at` declares a member of a class, an interface or an object: a field, a property or a method. */
+/** Whether the brace at `open` opens the body of a class. */
+function opensClassBody(code: string, open: number): boolean {
+  return /\bclass\b[^{};=]*$/.test(code.slice(0, open));
+}
+
+/** Whether the name at `at` declares a member of a class, an interface or an object: a field, a property or a method. In a class body, `name = …` is a field; elsewhere it is an assignment, and only a modifier makes it a declaration. */
 function isMemberDeclaration(code: string, at: number, length: number): boolean {
-  if (enclosing(code, at)?.bracket !== '{') return false;
+  const body = enclosing(code, at);
+  if (body?.bracket !== '{') return false;
   const prefix = before(code, at);
   const startsMember =
     /(?:^|[{;},])$/.test(prefix) ||
@@ -235,7 +243,8 @@ function isMemberDeclaration(code: string, at: number, length: number): boolean 
   if (!startsMember) return false;
   const rest = code.slice(at + length);
   if (/^\s*\??\s*:/.test(rest)) return true;
-  if (/^\s*=(?![=>])/.test(rest)) return MODIFIERS.test(code.slice(0, at));
+  if (/^\s*=(?![=>])/.test(rest))
+    return MODIFIERS.test(code.slice(0, at)) || opensClassBody(code, body.at);
   const call = /^\s*(?:<[^>]*>)?\s*\(/.exec(rest);
   if (call === null) return false;
   const open = at + length + call[0].length - 1;
@@ -304,8 +313,17 @@ function renamedImports(source: string, code: string): Edit[] {
   return edits;
 }
 
-function renamedMembers(code: string): Edit[] {
+const MEMBER_IN_TYPE = /(?:\b(?:Pick|Omit)\s*<[^;{}()]*|\[\s*)$/;
+
+function renamedMembers(source: string, code: string): Edit[] {
   const edits: Edit[] = [];
+  const quoted = new RegExp(`(['"])(${alternation(Object.keys(MEMBERS))})\\1`, 'g');
+  for (const match of source.matchAll(quoted)) {
+    const at = match.index ?? 0;
+    if (code[at] !== match[1] || !MEMBER_IN_TYPE.test(code.slice(0, at))) continue;
+    const name = match[2] ?? '';
+    edits.push({ at: at + 1, length: name.length, text: MEMBERS[name] ?? name });
+  }
   const names = new RegExp(`(?<![\\w$])(${alternation(Object.keys(MEMBERS))})(?![\\w$])`, 'g');
   for (const match of code.matchAll(names)) {
     const at = match.index ?? 0;
@@ -316,6 +334,39 @@ function renamedMembers(code: string): Edit[] {
       edits.push({ at, length: name.length, text: MEMBERS[name] ?? name });
   }
   return edits;
+}
+
+/** Whether `text` is a type annotation, `: T`, followed by `=`: the type may hold brackets of its own. */
+function assignedAfterType(text: string): boolean {
+  const colon = /^\s*:/.exec(text);
+  if (colon === null) return false;
+  let depth = 0;
+  for (let i = colon[0].length; i < text.length; i++) {
+    const char = text[i];
+    if (char === '(' || char === '[' || char === '{' || char === '<') depth++;
+    else if (
+      char === ')' ||
+      char === ']' ||
+      char === '}' ||
+      (char === '>' && text[i - 1] !== '=')
+    ) {
+      if (depth === 0) return false;
+      depth--;
+    } else if (depth === 0 && (char === ';' || char === ',')) return false;
+    else if (depth === 0 && char === '=' && !/[=>]/.test(text[i + 1] ?? '')) return true;
+  }
+  return false;
+}
+
+/** Whether the braces at `open` destructure: `{ … } = …`, `{ … }: T = …`, or an arrow function's parameter, `({ … }) =>`. */
+function isDestructuring(code: string, open: number): boolean {
+  const after = code.slice(closing(code, open));
+  if (/^\s*=(?![=>])/.test(after) || assignedAfterType(after)) return true;
+  const parameters = enclosing(code, open);
+  return (
+    parameters?.bracket === '(' &&
+    /^\s*(?::[^=;{}]*)?=>/.test(code.slice(closing(code, parameters.at)))
+  );
 }
 
 function renamedJsonFields(source: string, code: string): Edit[] {
@@ -332,8 +383,7 @@ function renamedJsonFields(source: string, code: string): Edit[] {
     } else if (isObjectKey(code, at) && /^\s*\??\s*:/.test(rest)) {
       edits.push({ at, length: name.length, text: now });
     } else if (isObjectKey(code, at) && /^\s*(?:[,}]|=(?![=>]))/.test(rest)) {
-      const open = enclosing(code, at)?.at ?? 0;
-      if (/^\s*=(?![=>])/.test(code.slice(closing(code, open))))
+      if (isDestructuring(code, enclosing(code, at)?.at ?? 0))
         edits.push({ at, length: name.length, text: `${now}: ${name}` });
     }
   }
@@ -357,7 +407,8 @@ export function rewriteCode(source: string): string {
     );
   const code = codeOnly(text);
   const edits: Edit[] = [];
-  if (IMPORTS_PRISMA.test(text)) edits.push(...renamedImports(text, code), ...renamedMembers(code));
+  if (IMPORTS_PRISMA.test(text))
+    edits.push(...renamedImports(text, code), ...renamedMembers(text, code));
   if (RUNS_JSON.test(text)) edits.push(...renamedJsonFields(text, code));
   return applyEdits(text, edits);
 }

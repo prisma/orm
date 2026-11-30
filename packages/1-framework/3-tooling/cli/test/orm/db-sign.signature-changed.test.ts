@@ -234,7 +234,9 @@ describe('db sign when a signature changes while it runs', () => {
 
     const run = await harness(ormConfig()).run(['db', 'sign', '--help'], { cwd: dir });
 
-    expect(`${run.stdout}${run.stderr}`).toContain('or its signature changed while db sign ran');
+    expect(`${run.stdout}${run.stderr}`).toContain(
+      'changed while db sign ran; that space was not signed',
+    );
   });
 
   it('hands the control client the invocation, so a refusal repeats the --db the user gave', async () => {

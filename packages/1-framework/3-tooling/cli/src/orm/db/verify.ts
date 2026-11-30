@@ -25,6 +25,7 @@ import {
 } from '../../utils/combine-verify-results';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
 import type { DbVerifyReport } from '../../utils/formatters/verify';
+import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -182,7 +183,9 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
   });
 }
 
-/** The database is signed with another contract's storage hash: its schema may not be this contract's. */
+/**
+ * The database is signed with another contract's storage hash. `db verify` does not read the database's change policy, so each way forward is a choice that says when it applies, not a command to run.
+ */
 function errorStorageHashMismatch(
   hashes: {
     readonly expected: string;
@@ -190,27 +193,18 @@ function errorStorageHashMismatch(
   },
   invocation: CliInvocation,
 ): ActionableCliError {
-  const migrate = cliCommand(invocation, 'db migrate');
-  const update = cliCommand(invocation, 'db update');
+  const choices = [
+    `If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with \`${cliCommand(invocation, 'db migrate')}\`.`,
+    `If the database's change policy permits reconcile, change the database to this contract with \`${cliCommand(invocation, 'db update')}\`.`,
+    'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
+  ];
   return new ActionableCliError(
     'CONTRACT.SIGNATURE_MISMATCH',
     'The database is signed with a different contract',
     {
-      why: `The database's contract signature records contract ${hashes.actual ?? 'none'}, and this contract is ${hashes.expected}: the database has not been migrated to this contract, or this contract is older than the database.`,
-      fix: `Run \`${migrate}\` to apply the migrations that lead to this contract, or, where the database's change policy permits reconcile, \`${update}\`. If the database is ahead of this contract, deploy the newer contract instead.`,
-      nextActions: [
-        {
-          kind: 'run-command',
-          label: 'Apply the migrations that lead to this contract',
-          command: migrate,
-        },
-        {
-          kind: 'run-command',
-          label:
-            "Or, where the database's change policy permits reconcile, update it to this contract",
-          command: update,
-        },
-      ],
+      why: `The database's contract signature records contract ${hashes.actual ?? 'none'}, and this contract is ${hashes.expected}: the database has not been brought to this contract, or this contract is older than the database's.`,
+      fix: choices.join(' '),
+      nextActions: choices.map(chooseAction),
       meta: hashes,
     },
   );

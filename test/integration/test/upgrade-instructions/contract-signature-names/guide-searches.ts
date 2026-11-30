@@ -28,5 +28,5 @@ export function leftoverNamesSearch(): string {
 
 /** The guides' search for code that reads `marker` or `markerHash` from `--json` output. */
 export function jsonReadersSearch(): string {
-  return `grep -rnE ${EXCLUDED} '\\.marker(Hash)?\\b|\\[.marker(Hash)?.\\]|\\{[^}]*\\bmarker(Hash)?\\b[^}]*\\}[[:space:]]*=' .`;
+  return `grep -rnE ${EXCLUDED} '\\.marker(Hash)?\\b|\\[.marker(Hash)?.\\]|\\{[^}]*\\bmarker(Hash)?\\b[^}]*\\}[[:space:]]*[=:)]' .`;
 }
