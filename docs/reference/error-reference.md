@@ -2174,7 +2174,7 @@ A warning diagnostic on a successful `db migrate` that took its connection from 
 
 ### MIGRATION.REF_NOT_FOUND
 
-A contract or migration reference does not resolve: no matching hash, ref name, or migration directory name exists in the migration graph or refs index (raised by the shared ref-resolution mapper used across CLI commands). Two exceptions give `MIGRATION.HASH_NOT_IN_GRAPH` instead: a full hash given to `migration plan --from` or `migration new --from`, and any unknown input to `migration new --from` on an empty migrations directory. The `why` depends on the input:
+A contract or migration reference does not resolve: no matching hash, ref name, or migration directory name exists in the migration graph or refs index (raised by the shared ref-resolution mapper used across CLI commands). Three exceptions give another code: a full hash given to `migration plan --from` or `migration new --from` in a project that has migrations gives `MIGRATION.HASH_NOT_IN_GRAPH`; any unknown input to `migration new --from` on an empty migrations directory gives `MIGRATION.HASH_NOT_IN_GRAPH`; and a full hash given to `migration plan --from` on an empty migrations directory gives `MIGRATION.SNAPSHOT_MISSING`. The `why` depends on the input:
 
 - A path (an input with `/` or `\`, or `.` or `..`) that does not name a migration directory directly inside the app space's migrations directory: the path it resolved to (against the working directory, without following symlinks) and the directory it must be directly inside. When the input is also a valid ref name, the `why` first says that no ref has that name.
 - A path given to an argument that cannot resolve paths: that it cannot.
