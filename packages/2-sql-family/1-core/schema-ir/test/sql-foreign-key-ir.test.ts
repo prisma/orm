@@ -102,7 +102,7 @@ describe('SqlForeignKeyIR', () => {
     });
   });
 
-  describe('isEqualTo referential-action directionality (this = expected)', () => {
+  describe('isEqualTo referential actions (an undeclared action is noAction)', () => {
     function fk(actions: {
       onDelete?: 'noAction' | 'cascade' | 'restrict';
       onUpdate?: 'noAction' | 'cascade' | 'setNull';
@@ -115,13 +115,17 @@ describe('SqlForeignKeyIR', () => {
       });
     }
 
-    it('an expected side that declares no action never flags drift', () => {
-      expect(fk({}).isEqualTo(fk({ onDelete: 'cascade' }))).toBe(true);
-      expect(fk({}).isEqualTo(fk({ onUpdate: 'setNull' }))).toBe(true);
+    it('an expected side that declares no action flags an actual action', () => {
+      expect(fk({}).isEqualTo(fk({ onDelete: 'cascade' }))).toBe(false);
+      expect(fk({}).isEqualTo(fk({ onUpdate: 'setNull' }))).toBe(false);
     });
 
-    it('an expected noAction is equivalent to undeclared (never flags drift)', () => {
-      expect(fk({ onDelete: 'noAction' }).isEqualTo(fk({ onDelete: 'cascade' }))).toBe(true);
+    it('an expected noAction flags an actual action', () => {
+      expect(fk({ onDelete: 'noAction' }).isEqualTo(fk({ onDelete: 'cascade' }))).toBe(false);
+    });
+
+    it('an expected side that declares no action matches an actual noAction', () => {
+      expect(fk({}).isEqualTo(fk({ onDelete: 'noAction', onUpdate: 'noAction' }))).toBe(true);
     });
 
     it('an actual noAction is equivalent to undeclared', () => {
