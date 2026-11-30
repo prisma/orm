@@ -33,7 +33,7 @@ export type BooleanCodecType<CT, N extends boolean = boolean> = {
 
 - A condition is `Expression<BooleanCodecType<CT, N>>`. `CT` is the contract's codec types, as `BuiltinFunctions<CT>` already receives them.
 - `BooleanCodecId` reuses `CodecIdsWithTrait` from `expression.ts`, which `TraitExpression` already uses. For codec types with a string index signature, such as the default map of an untyped context, it is `string`, so that code typed without a contract keeps compiling.
-- `BooleanCodecType` keeps its name and its two export paths (`relational-core/functions` and the query builder's `types`). It changes from a fixed object type to a generic one. This is the type later slices import.
+- `BooleanCodecType` keeps its name. It changes from a fixed object type to a generic one. This is the type later slices import. It is published at `@prisma/orm-family-sql/builder/types` only: `main` stopped publishing `./relational-core/functions` in pull request 31276, before this slice was rebased.
 
 ### Nullability of each function's result
 
@@ -91,9 +91,10 @@ All in `@prisma/orm-family-sql`. Each is named in the pull request's `## API cha
 
 | Export | Change |
 |---|---|
-| `BooleanCodecType` (`./builder/types`, `./relational-core/functions`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
-| `BooleanCodecId` (`./relational-core/expression`) | new: the id of the codec with the `boolean` trait in the given codec types |
-| `createFunctions` (`./builder/runtime`, `./relational-core/functions`) | new required third parameter |
+| `BooleanCodecType` (`./builder/types`) | gains the parameters `<CT, N>`; a use without type arguments stops compiling |
+| `BooleanCodecId` (`./relational-core/expression`, `./relational-core`) | new: the id of the codec with the `boolean` trait in the given codec types |
+| `booleanCodecIdOf` (`./relational-core/query-lane-context`, `./relational-core`) | new: the id of the codec with the `boolean` trait in a codec descriptor registry |
+| `createFunctions` (`./builder/runtime`) | new required third parameter |
 | `createAggregateFunctions` (`./builder/runtime`) | new required fourth parameter |
 | `BuiltinFunctions`, `Functions`, `AggregateFunctions`, `OrmFunctions`, `OrmFunctionsOf` | each condition's return type names the contract's boolean codec and a computed nullability |
 | `SelectQuery.where`, `UpdateQuery.where`, `DeleteQuery.where`, `GroupedQuery.having`, the join methods, `WhereFilter` | the callback's return type names the contract's boolean codec |
@@ -142,7 +143,7 @@ One statement, applied where `fns` is typed and where it is built: a condition i
 - [ ] Type tests show the nullability of each row of the table above once, on one contract in the query builder, and fail when the nullability computation is removed. On each of the three contracts, in the query builder and in the ORM, type tests show the codec id of a condition, that `where` accepts a boolean column, and that `fns.and` accepts a boolean column. In the query builder they also show that `where` rejects a non-boolean column. In the ORM a type test shows that a callback annotated as returning `Condition` is accepted by `where`, `some`, `every` and `none`. The nullability types do not depend on the contract, so the table is not repeated per contract.
 - [ ] The project-DoD item "On a MySQL and a SQLite contract, the SQL query builder's `where` accepts a boolean column and `fns.and` accepts one as an operand" is met.
 - [ ] `pnpm api:check` passes, and `pnpm api:compat --only @prisma/orm-family-sql` reports no unrecorded break.
-- [ ] `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` the head of `worktree/orm-update-expressions` until pull request 31237 merges.
+- [ ] `pnpm check:upgrade-coverage --mode pr --prev <base> --head HEAD` passes, with `<base>` being `origin/main` since the rebase of 2026-11-30.
 - [ ] The diff against the base is under 1,000 hand-written changed lines.
 
 ## Size
