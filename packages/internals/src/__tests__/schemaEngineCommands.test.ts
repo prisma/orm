@@ -1,9 +1,20 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
 import { serialize } from '@prisma/get-platform/src/test-utils/vitest-snapshot-serializer'
 import tempy from 'tempy'
 import { describe, expect, test, vi } from 'vitest'
 
 import { credentialsToUri, uriToCredentials } from '../convertCredentials'
-import { canConnectToDatabase, createDatabase, dropDatabase, execaCommand } from '../schemaEngineCommands'
+import {
+  canConnectToDatabase,
+  createDatabase,
+  dropDatabase,
+  execaCommand,
+  formatSchemaEngineError,
+  parseJsonFromStderr,
+  type SchemaEngineLogLine,
+} from '../schemaEngineCommands'
 
 if (process.env.CI) {
   // 5s is often not enough for the "postgresql - create database" test on macOS CI.
@@ -26,6 +37,51 @@ describe('execaCommand', () => {
       expect(message.includes('mysecret')).toBeFalsy()
       expect(message.includes('<REDACTED>')).toBeTruthy()
     }
+  })
+})
+
+describe('formatSchemaEngineError', () => {
+  const log = (message: string): SchemaEngineLogLine => ({
+    timestamp: '2021-06-11T15:35:34.084486+00:00',
+    level: 'ERROR',
+    target: 'schema_engine::logger',
+    fields: { message },
+  })
+  const failure = { stderr: 'raw stderr', exitCode: 1, signal: undefined }
+  const fallback = 'The schema engine stopped with exit code 1 and logged no error message. Its stderr was:\nraw stderr'
+
+  test('joins messages from multiple log lines', () => {
+    expect(formatSchemaEngineError([log('first'), log('second')], failure)).toBe('first\nsecond')
+  })
+
+  test('falls back to the exit code and raw stderr when there are no log lines', () => {
+    expect(formatSchemaEngineError([], failure)).toBe(fallback)
+  })
+
+  test('falls back to the exit code and raw stderr when log lines have empty messages', () => {
+    expect(formatSchemaEngineError([log('')], failure)).toBe(fallback)
+  })
+
+  test('falls back to the exit code and raw stderr when log lines have whitespace-only messages', () => {
+    expect(formatSchemaEngineError([log('   ')], failure)).toBe(fallback)
+  })
+
+  test('reports the signal when the engine was killed', () => {
+    expect(formatSchemaEngineError([], { ...failure, signal: 'SIGKILL' })).toBe(
+      'The schema engine stopped with signal SIGKILL and logged no error message. Its stderr was:\nraw stderr',
+    )
+  })
+})
+
+describe('parseJsonFromStderr', () => {
+  test('does not throw on a single-line stderr with a trailing newline', () => {
+    // stderr.split(/\r?\n/).slice(1) on "real error\n" leaves [''], which used to
+    // reach JSON.parse('') and throw before formatSchemaEngineError's fallback ever ran.
+    expect(parseJsonFromStderr('real error\n')).toEqual([])
+  })
+
+  test('does not throw on a single-line stderr with no trailing newline', () => {
+    expect(parseJsonFromStderr('real error')).toEqual([])
   })
 })
 
@@ -55,6 +111,16 @@ describe('canConnectToDatabase', () => {
       }
     `)
   }, 10_000)
+
+  testIf(process.platform !== 'win32')('engine that writes one stderr line and exits 1', async () => {
+    const dir = tempy.directory()
+    const schemaEnginePath = path.join(dir, 'schema-engine')
+    fs.writeFileSync(schemaEnginePath, "#!/bin/sh\necho 'Starting schema engine CLI' >&2\nexit 1\n", { mode: 0o755 })
+
+    await expect(canConnectToDatabase('file:./dev.db', dir, schemaEnginePath)).rejects.toThrow(
+      'Schema engine error:\nThe schema engine stopped with exit code 1 and logged no error message. Its stderr was:\nStarting schema engine CLI',
+    )
+  })
 })
 
 describe('createDatabase', () => {

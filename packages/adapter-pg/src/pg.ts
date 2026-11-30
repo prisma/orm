@@ -19,7 +19,7 @@ import pg from 'pg'
 import { name as packageName } from '../package.json'
 import { FIRST_NORMAL_OBJECT_ID } from './constants'
 import { customParsers, fieldToColumnType, mapArg, UnsupportedNativeDataType } from './conversion'
-import { convertDriverError } from './errors'
+import { convertDriverError, isDriverError } from './errors'
 
 const types = pg.types
 
@@ -28,9 +28,34 @@ const debug = Debug('prisma:driver-adapter:pg')
 type StdClient = pg.Pool
 type TransactionClient = pg.PoolClient
 
+function isPgPoolLike(poolOrConfig: unknown): poolOrConfig is pg.Pool {
+  if (typeof poolOrConfig !== 'object' || poolOrConfig === null) {
+    return false
+  }
+  const candidate = poolOrConfig as Record<string, unknown>
+  return (
+    typeof candidate.query === 'function' &&
+    typeof candidate.connect === 'function' &&
+    typeof candidate.end === 'function' &&
+    typeof candidate.on === 'function' &&
+    typeof candidate.removeListener === 'function' &&
+    typeof candidate.options === 'object' &&
+    candidate.options !== null
+  )
+}
+
 class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQueryable {
   readonly provider = 'postgres'
   readonly adapterName = packageName
+
+  // `pg.Client` and `pg.PoolClient` are single connections and don't support
+  // concurrent queries (deprecated in pg@8, an error in pg@9), so queries must
+  // be serialized. `pg.Pool` handles concurrency itself and must not be
+  // serialized, or the whole pool would be limited to one query at a time.
+  protected readonly serializeQueries: boolean = true
+  // Resolve-only lock: it tracks completion of the previous query and can
+  // never carry its error, so a failed query rejects only its own caller.
+  #queryLock: Promise<void> = Promise.resolve()
 
   constructor(
     protected readonly client: ClientT,
@@ -99,6 +124,21 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
    * marked as unhealthy.
    */
   protected async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+    if (!this.serializeQueries) {
+      return this.sendQuery(query)
+    }
+    const previous = this.#queryLock
+    let release!: () => void
+    this.#queryLock = new Promise((resolve) => (release = resolve))
+    await previous
+    try {
+      return await this.sendQuery(query)
+    } finally {
+      release()
+    }
+  }
+
+  protected async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
     const { sql, args } = query
     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
 
@@ -134,6 +174,7 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
 class PgTransaction extends PgQueryable<TransactionClient> implements Transaction {
   private closed = false
   private runningStatements = 0
+  #releaseError: Error | undefined
 
   constructor(
     client: pg.PoolClient,
@@ -145,18 +186,27 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
   }
 
   protected override async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
-    if (this.closed) {
-      throw new DriverAdapterError({
-        kind: 'TransactionAlreadyClosed',
-        cause: 'The transaction has already been committed or rolled back',
-      })
-    }
+    this.assertOpen()
 
     this.runningStatements++
     try {
       return await super.performIO(query)
     } finally {
       this.runningStatements--
+    }
+  }
+
+  protected override async sendQuery(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
+    this.assertOpen()
+    return super.sendQuery(query)
+  }
+
+  private assertOpen(): void {
+    if (this.closed) {
+      throw new DriverAdapterError({
+        kind: 'TransactionAlreadyClosed',
+        cause: 'The transaction has already been committed or rolled back',
+      })
     }
   }
 
@@ -178,7 +228,7 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
       if (this.runningStatements > 0) {
         this.client.release(new Error('Transaction closed with a statement still running'))
       } else {
-        this.client.release()
+        this.client.release(this.#releaseError)
       }
     }
   }
@@ -193,6 +243,13 @@ class PgTransaction extends PgQueryable<TransactionClient> implements Transactio
     debug(`[js::rollback]`)
 
     this.close()
+  }
+
+  protected override onError(error: unknown): never {
+    if (this.#releaseError === undefined && !isDriverError(error)) {
+      this.#releaseError = error instanceof Error ? error : new Error(String(error))
+    }
+    super.onError(error)
   }
 
   async createSavepoint(name: string): Promise<void> {
@@ -243,6 +300,8 @@ export type UserDefinedTypeParser = (oid: number, value: unknown, adapter: SqlQu
 export type StatementNameGenerator = (query: SqlQuery) => string
 
 export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriverAdapter {
+  protected override readonly serializeQueries = false
+
   constructor(
     client: StdClient,
     protected readonly pgOptions?: PrismaPgOptions,
@@ -331,7 +390,7 @@ export class PrismaPgAdapterFactory implements SqlMigrationAwareDriverAdapterFac
     poolOrConfig: pg.Pool | pg.PoolConfig | string,
     private readonly options?: PrismaPgOptions,
   ) {
-    if (poolOrConfig instanceof pg.Pool) {
+    if (isPgPoolLike(poolOrConfig)) {
       this.externalPool = poolOrConfig
       this.config = poolOrConfig.options
     } else if (typeof poolOrConfig === 'string') {
