@@ -126,6 +126,46 @@ A reusable condition types its second parameter as `ModelCallbackTools<Contract,
 
 Naming the index makes the query search the document the index was built over, so Postgres uses the index. See [ADR 270](../../../docs/architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md).
 
+## Updating with expressions
+
+`updateAll` and `updateAndCount` also take a callback in place of the object of values. It receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`, and returns the object of values to set. The call sends one `UPDATE`, as the object form does.
+
+```ts
+await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
+  title: 'Draft',
+  slug: p.title,
+  views: fns.raw`${p.views} + 1`.returns('pg/int4@1'),
+}));
+```
+
+A value in the returned object can be:
+
+- a plain value, which is bound as a parameter, as in the object form;
+- another field of the model with the same codec, such as `p.title`;
+- the result of an `fns` function whose result has the field's codec, such as `fns.fullTextHeadline(p.title, q)` for a text field on Postgres;
+- `fns.raw` with `.returns(codecId)` naming the field's codec.
+
+The result of an operation called as a method on a field, such as `p.title.fullTextHeadline(q)`, is not accepted yet; call the operation through `fns`. `update`, `upsert` and the nested writes of a relation take the object form only.
+
+These are type errors:
+
+- an expression of another codec, such as `{ title: p.views }`;
+- an expression that may be null, for a field that is not nullable;
+- a field whose input type is not assignable to the input type of the field it sets. Two enums that share a codec id are told apart this way;
+- a key that is not a scalar field of the model, such as a misspelled field or a relation callback;
+- a relation's `count()`;
+- the discriminator of a polymorphic model, which is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
+
+The enum check compares the values of the members, not the enums. A field whose enum has only some of the target field's members is accepted, and two enums with the same members cannot be told apart. An expression with no input type, such as `fns.raw` or the result of an `fns` function, is checked on its codec and nullability only. Type parameters, such as a length, a precision or a vector dimension, are not compared.
+
+The object form is unchanged: it binds every value as a parameter, even an object that has a `buildAst` method.
+
+The assignments are sent in the order the callback returns them, followed by the model's update defaults, and each database evaluates them by its own rules. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update. MySQL and MariaDB evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`.
+
+On a database without `RETURNING`, `updateAll` refuses a callback that sets a key column by an expression with `ORM.CAPABILITY_MISSING`, because the database does not report the value it wrote and the rows cannot be read back by their key. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
+
+After `variant(...)`, the callback also receives the variant's fields. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
+
 ## Collection methods packages contribute
 
 A package can contribute collection methods. For each model, it reads the model's definition in the contract and returns the methods it offers, under names it chooses. Every collection offers them under `using`. With `db` from `postgres({ contract })`:
@@ -362,7 +402,7 @@ const user = await db.User.create({ email: 'a@example.com', role: 'USER' });
 
 - **`create`, `createAll`, nested creates another write reads:** the key is the values the client writes, from the call or a client-side default. A key column the client leaves out must be the auto-increment column: its value is the `insertId` the driver reports for a one-row insert, decoded with the column's codec. `create` is refused with `ORM.CAPABILITY_MISSING` when a key column the client leaves out has another database default, such as a UUID function, because the database does not report that value. `createAll` of several rows whose keys the database generates is refused the same way, because the database reports a generated value only for a one-row insert; `createAndCount` takes them. `createAll` with `onConflict: 'skip'` is refused, because reading back by key would find a skipped row's existing match; `createAndCount` takes it. A nested create of child rows that no other write reads is inserted whatever fills its key. When the driver reports no `insertId` where one is needed, for example because a middleware answered the insert, the call fails with `ORM.MUTATION_ROW_MISSING` (`phase: 'insert-id'`) and the transaction rolls back.
 - **`update`:** finds the row's key, updates it, and reads it back by the key, or by the new key when the update sets a key column.
-- **`updateAll`:** selects the keys of the rows the filter matches, updates the rows that have those keys and still match the caller's filter, and reads the rows back by the selected keys. It takes no row lock, so a row another transaction changed between the two statements may be returned as it now is.
+- **`updateAll`:** selects the keys of the rows the filter matches, updates the rows that have those keys and still match the caller's filter, and reads the rows back by the selected keys. It takes no row lock, so a row another transaction changed between the two statements may be returned as it now is. A [callback](#updating-with-expressions) that sets a key column by an expression is refused with `ORM.CAPABILITY_MISSING`.
 - **`delete`, `deleteAll`:** select the rows, then delete them: `deleteAll` by the caller's filter and the selected keys, `delete` by the key of the row it selected, and by the caller's filter too when the filter names a unique key and the call has no `offset` or `cursor`. They return the selected rows and take no row lock. A row another transaction deleted between the two statements is returned without being deleted by this call. A row another transaction changed so that it no longer matches the filter is returned without being deleted when the `DELETE` has the caller's filter, and is still deleted and returned when `delete` deletes by the key alone. On a table with no primary key, and no unique constraint whose columns are all `NOT NULL`, `deleteAll` deletes by the caller's filter alone, so a row can also be deleted without being returned.
 - **`upsert`:** without `insertOnConflictTarget`, the database's conflict clause fires on any unique key. The ORM then allows `upsert` only when the contract shows the named columns are the only unique key the create values can collide on: every other primary key or unique constraint contains an auto-increment column the create values leave out. Otherwise it refuses with `ORM.CAPABILITY_MISSING`. It sends no conflict columns and reads the row back by the create's values for the conflict columns, so it also refuses an upsert whose update sets a conflict column or whose create leaves one out. This is correct only when the contract lists every unique index of the table. When the insert collides on an index the contract does not list and no row has the conflict values, the read-back finds no row, the call fails with `ORM.MUTATION_ROW_MISSING` and the transaction rolls back. When a row with the conflict values also exists, the database can update the row the unlisted index matched, and the call returns the conflict values' row unchanged, with no error. `db verify --strict` reports unique indexes the contract does not list.
 
