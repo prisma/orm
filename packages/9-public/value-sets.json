@@ -1468,6 +1468,12 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "Callers pass these names to qualifiedPrismaTable and prismaTableLocation. A later 8.x may add one of Prisma's own tables, which adds a name and breaks no caller; a catch-all member would let a caller name a table Prisma does not have."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
       "type": "RlsPolicyOperation",
       "status": "closed",
       "reason": "Fixed by its meaning: the five commands PostgreSQL's CREATE POLICY accepts."
@@ -1615,6 +1621,20 @@
       "type": "InitProbeResult",
       "status": "pending",
       "recommended": "open",
+      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "InstalledContractSpaceApplied.outcome",
+      "status": "pending",
+      "recommended": "closed",
+      "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "InstalledSpacePosition",
+      "status": "pending",
+      "recommended": "closed",
       "reason": "In the framework domain (packages/1-framework); pending until we agree whether this work may change that domain."
     },
     {

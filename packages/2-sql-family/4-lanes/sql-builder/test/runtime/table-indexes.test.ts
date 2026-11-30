@@ -10,7 +10,7 @@ const nullableText = { ...text, nullable: true } as const;
 const searchOptions = { weightGroups: [['title'], ['body']], language: 'english' };
 
 const documentsContract = {
-  capabilities: {},
+  requiredCapabilities: {},
   target: 'postgres',
   storage: {
     storageHash: 'stub',

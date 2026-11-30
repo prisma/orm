@@ -16,10 +16,10 @@ import type {
 } from '@internal/mysql/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'05a4f049dd6bd181383e0bf9f8d5213a41064fe51bfcefa7b69b84d3872d431e'>;
+  StorageHashBase<'c4ed24209e54f200bcc05b72645c7b380c90775dcb270d9c5217e222034e366c'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'5212eb1a1220f2d24de13f4efadd4c703f3a1098a5f57e09da0dc26ebb7201d0'>;
+  ProfileHashBase<'cb30990c2aaf11fdd6b7c1e1962d3be8e70174f2f3da97c6eb5a4753a6f60e38'>;
 
 export type CodecTypes = MysqlTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -1628,12 +1628,12 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly sql: {
+  readonly requiredCapabilities: {
+    readonly conn: { readonly interactiveTransactions: true };
+    readonly db: {
       readonly defaultInInsert: true;
       readonly enums: true;
       readonly foreignKeys: true;
-      readonly interactiveTransactions: true;
       readonly jsonAgg: true;
       readonly jsonAggWithoutTruncation: true;
       readonly limit: true;

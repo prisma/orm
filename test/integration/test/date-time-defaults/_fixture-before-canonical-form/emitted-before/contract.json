@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "profileHash": "1ca093e7272180aed16f03e68078a60df29d7f3381e13249ab9ca71e163b64af",
   "roots": {
     "event": {
       "model": "Event",
@@ -248,21 +248,13 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "080b654fe1c516bd040a7462037708c03b72c206288fbe0913f2bcabf77c6898"
+    "storageHash": "b7cfa6beb3aaa7f6152d7293f107cd988f58c37328d5d1876d19168ecac38cc6"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "jsonAgg": true,
-      "lateral": true,
-      "limit": true,
-      "orderBy": true,
-      "returning": true
-    },
-    "sql": {
+  "requiredCapabilities": {
+    "db": {
       "checkConstraint": true,
       "defaultInInsert": true,
-      "enums": true,
+      "distinctOn": true,
       "insertOnConflictSkip": true,
       "insertOnConflictWithoutTarget": true,
       "lateral": true,

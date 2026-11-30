@@ -56,7 +56,7 @@ function contractWith(
       },
     }),
     domain: applicationDomainOf({ models }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: profileHash('test'),
     meta: {},

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-postgres/components/ir';
-import { blindCast } from '@prisma/orm-postgres/utils/casts';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { blindCast } from '@prisma/orm-framework/utils/casts';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '../prisma/contract.d';
@@ -60,8 +60,10 @@ function buildContract(overrides?: Partial<Contract>): Contract {
         },
       },
     },
-    capabilities: {
-      sql: { returning: true },
+    requiredCapabilities: {
+      db: {
+        returning: true,
+      },
     },
     extensions: {
       pgvector: {},
@@ -81,7 +83,7 @@ describe('ContractView', () => {
     expect(screen.getByText('Tables')).toBeDefined();
     expect(screen.getByText('Capabilities')).toBeDefined();
     expect(screen.getByText('Extensions')).toBeDefined();
-    expect(screen.getByText('sql/returning')).toBeDefined();
+    expect(screen.getByText('db/returning')).toBeDefined();
     expect(screen.getByText('pgvector')).toBeDefined();
   });
 

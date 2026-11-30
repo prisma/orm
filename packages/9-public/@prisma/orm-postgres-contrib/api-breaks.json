@@ -1,0 +1,20 @@
+[
+  {
+    "path": "./citext/control",
+    "export": "citextExtensionDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45a303bcf15b0302",
+    "reason": "An extension descriptor declares no capabilities: a contract lists the capabilities it requires, each provided by the database or the connection, never by an extension."
+  },
+  {
+    "path": "./citext/control",
+    "export": "default",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.0-rc.25",
+    "fingerprint": "45a303bcf15b0302",
+    "reason": "An extension descriptor declares no capabilities: a contract lists the capabilities it requires, each provided by the database or the connection, never by an extension."
+  }
+]

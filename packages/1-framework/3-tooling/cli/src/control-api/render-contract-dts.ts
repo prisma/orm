@@ -24,6 +24,8 @@ export interface RenderContractDtsFailure {
   readonly why: string | undefined;
   /** Underlying error for diagnostics; never serialized into envelopes. */
   readonly cause?: unknown;
+  /** Set when the contract's recorded storage hash is not the hash its `storage` gives. */
+  readonly storageHashMismatch?: { readonly recorded: string; readonly computed: string };
 }
 
 export type RenderContractDtsResult = Result<RenderContractDtsSuccess, RenderContractDtsFailure>;

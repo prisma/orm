@@ -1,7 +1,7 @@
 import { computeStorageHash } from '@internal/contract/hashing';
 import { coreHash, profileHash } from '@internal/contract/types';
 import type { MongoContract } from '@internal/mongo-contract';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
+import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { MONGO_TEST_COLLECTION } from './constants';
 
 const TARGET = 'mongo' as const;
@@ -52,10 +52,8 @@ const storageBody = {
  * framework would compute for any real Mongo extension.
  */
 export const MONGO_TEST_HEAD_HASH = computeStorageHash({
-  target: TARGET,
-  targetFamily: TARGET_FAMILY,
   storage: storageBody,
-  ...mongoContractCanonicalizationHooks,
+  normalizeStorage: normalizeMongoStorage,
 });
 
 /**
@@ -83,7 +81,7 @@ export const mongoTestContractSpaceContract: MongoContract = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: {},
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-mongo-test-contract-space-profile-v1'),

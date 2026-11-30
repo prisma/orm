@@ -21,6 +21,7 @@
 (not exported) const MONGO_BUILTIN_KINDS: readonly ["collection"]
 (not exported) const ModelOriginBrand: unique symbol
 (not exported) const __mongoQueryPlanRow: unique symbol
+(not exported) const mongoFamilyPackValue: { readonly kind: "family"; readonly id: "mongo"; readonly familyId: "mongo"; readonly version: "0.0.1"; readonly authoring: { readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: AuthoringAttributeSpecContributions; }; }
 (not exported) const mongoParamRefHandleBrand: unique symbol
 (not exported) function baseModelSpec(): AttributeSpec<{ base: ResolvedEntityReference<ModelSymbol>; value: ParsedWrittenScalar; }, ModelAttributeCtx>
 (not exported) function belongsTo<const Target extends ModelNameInput, const From extends StringListInput, const To extends RelationTargetFieldsInput<NormalizeModelName<Target>>, const Nullable extends boolean>(target: Target, options: BelongsToOptions<Target, From, To, Nullable>): RelationBuilder<NormalizeModelName<Target>, 'N:1', RelationOnFromOptions<From, To>, Nullable>
@@ -224,9 +225,10 @@
 (not exported) type ModelStorageSection<T> = ExtractModelCollection<T> extends string ? { readonly collection: ExtractModelCollection<T>; } : EmptyObject
 (not exported) type MongoBuiltinKind = (typeof MONGO_BUILTIN_KINDS)[number]
 (not exported) type MongoCodecTypes = { readonly 'mongo/objectId@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; readonly 'mongo/string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order' | 'textual'; }; readonly 'mongo/double@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int32@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/bool@1': { readonly input: boolean; readonly output: boolean; readonly traits: 'boolean' | 'equality'; }; readonly 'mongo/date@1': { readonly input: Date; readonly output: Date; readonly traits: 'equality' | 'order'; }; readonly 'mongo/vector@1': { readonly input: readonly number[]; readonly output: readonly number[]; readonly traits: 'equality'; }; readonly 'mongo/int64@1': { readonly input: bigint; readonly output: bigint; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/int64Number@1': { readonly input: number; readonly output: number; readonly traits: 'equality' | 'numeric' | 'order'; }; readonly 'mongo/decimal128@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'numeric' | 'order'; readonly keepsWrittenForm: true; }; readonly 'mongo/binary@1': { readonly input: Uint8Array; readonly output: Uint8Array; readonly traits: 'equality'; }; readonly 'mongo/json@1': { readonly input: JsonValue; readonly output: JsonValue; readonly traits: never; }; readonly 'mongo/bson@1': { readonly input: BsonInputValue; readonly output: BsonValue; readonly traits: never; }; readonly 'mongo/date-instant@1': { readonly input: Temporal.Instant; readonly output: Temporal.Instant; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-instant-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/date-temporal@1': { readonly input: Temporal.PlainDate; readonly output: Temporal.PlainDate; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality' | 'order'; }; readonly 'mongo/time-temporal@1': { readonly input: Temporal.PlainTime; readonly output: Temporal.PlainTime; readonly traits: 'equality' | 'order'; }; readonly 'mongo/duration-string@1': { readonly input: string; readonly output: string; readonly traits: 'equality'; }; }
-(not exported) type MongoContractBaseFromDefinition<Definition> = Simplify_2<{ readonly target: DefinitionTargetId<Definition>; readonly targetFamily: DefinitionFamilyId<Definition>; readonly roots: DefinitionRoots<Definition>; readonly domain: { readonly namespaces: { readonly [K in typeof UNBOUND_NAMESPACE_ID]: MongoDomainNamespaceFromDefinition<Definition>; }; }; readonly storage: DefinitionStorage<Definition>; readonly capabilities: Record<string, never>; readonly extensions: DefinitionExtensions<Definition>; readonly profileHash: ProfileHashBase<string>; readonly meta: Record<string, never>; readonly defaultControlPolicy?: ControlPolicy; readonly execution?: ExecutionSectionFromDefinition<Definition>; }>
+(not exported) type MongoContractBaseFromDefinition<Definition> = Simplify_2<{ readonly target: DefinitionTargetId<Definition>; readonly targetFamily: DefinitionFamilyId<Definition>; readonly roots: DefinitionRoots<Definition>; readonly domain: { readonly namespaces: { readonly [K in typeof UNBOUND_NAMESPACE_ID]: MongoDomainNamespaceFromDefinition<Definition>; }; }; readonly storage: DefinitionStorage<Definition>; readonly requiredCapabilities: Record<string, never>; readonly extensions: DefinitionExtensions<Definition>; readonly profileHash: ProfileHashBase<string>; readonly meta: Record<string, never>; readonly defaultControlPolicy?: ControlPolicy; readonly execution?: ExecutionSectionFromDefinition<Definition>; }>
 (not exported) type MongoDomainNamespaceFromDefinition<Definition> = Simplify_2<{ readonly models: ContractModelsFromRecord<DefinitionModels<Definition>>; } & MaybeEnumsSection<DefinitionEnums<Definition>, CodecTypesFromDefinition<Definition>>>
 (not exported) type MongoEntries<TContract extends MongoContract> = DefaultNamespaceEntries<TContract['storage']>
+(not exported) type MongoFamilyPackValue = typeof mongoFamilyPackValue
 (not exported) type MongoNamespaceEntries_2 = Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollection>>; }
 (not exported) type MongoStatisticsCommand = DeleteManyCommand | DeleteOneCommand | RawDeleteManyCommand | RawDeleteOneCommand | RawUpdateManyCommand | RawUpdateOneCommand | UpdateManyCommand | UpdateOneCommand
 (not exported) type MongoTypeInstance = { readonly kind: 'scalar'; readonly codecId: string; readonly typeParams?: Record<string, unknown>; readonly generatorCalls?: FieldGeneratorCalls; }
@@ -685,7 +687,6 @@
 ./contract-ts: type RefusalKey = { readonly kind: 'base'; readonly variant: string; } | { readonly kind: 'collectionSettings'; readonly model: string; } | { readonly kind: 'discriminator'; readonly model: string; } | { readonly kind: 'enum'; readonly enumName: string; } | { readonly kind: 'enumMember'; readonly enumName: string; readonly member: string; } | { readonly kind: 'field'; readonly owner: FieldOwner; readonly field: string; } | { readonly kind: 'index'; readonly model: string; readonly position: number; } | { readonly kind: 'model'; readonly model: string; } | { readonly kind: 'relation'; readonly model: string; readonly relation: string; } | { readonly kind: 'valueObject'; readonly valueObject: string; }
 ./contract-ts: type RelationNode = EmbedRelationNode | ReferenceRelationNode
 ./contract-ts: type RestatedFieldDifference = 'many' | 'nullable' | 'storedName' | 'type' | (string & {})
-./contract/canonicalization-hooks: const mongoContractCanonicalizationHooks: { readonly shouldPreserveEmpty: PreserveEmptyPredicate; }
 ./contract/data-type: function bsonTypesOfCodec(codecId: string, lookups: TypeLookups): readonly string[] | undefined
 ./contract/data-type: function codecStoresValue(codecId: string, json: JsonValue, lookups: TypeLookups): boolean
 ./contract/data-type: function codecTypeParamsProblem(codecId: string, typeParams: Readonly<Record<string, unknown>>, lookups: TypeLookups): DataTypeParamsProblem | undefined
@@ -707,6 +708,8 @@
 ./contract/entity-kinds: const valueObjectEntityKind: EntityKindDescriptor<MongoValueObjectInput, MongoValueObject>
 ./contract/entity-kinds: const valueSetEntityKind: EntityKindDescriptor<MongoValueSetInput, MongoValueSet>
 ./contract/entity-kinds: function composeMongoEntityKinds(packKinds?: readonly AnyEntityKindDescriptor[]): ReadonlyMap<string, AnyEntityKindDescriptor>
+./contract/normal-form: const normalizeMongoStorage: NormalizeStorage
+./contract/normal-form: function normalizeMongoDomain(domain: unknown): unknown
 ./contract: class MongoChangeStreamPreAndPostImagesOptions extends IRNodeBase
 ./contract: class MongoChangeStreamPreAndPostImagesOptions, constructor(options: MongoChangeStreamPreAndPostImagesOptionsInput)
 ./contract: class MongoChangeStreamPreAndPostImagesOptions, readonly required property enabled: boolean
@@ -1120,9 +1123,9 @@
 ./family/ir: class MongoContractSerializerBase, protected required method parseContractV1(document: unknown): TContract
 ./family/ir: class MongoContractSerializerBase, protected required method parseMongoContractStructure(json: unknown): MongoContract
 ./family/ir: class MongoContractSerializerBase, protected required method printContractV1(contract: TContract): JsonObject
+./family/ir: class MongoContractSerializerBase, readonly required property normalizeStorage: NormalizeStorage
 ./family/ir: class MongoContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
 ./family/ir: class MongoContractSerializerBase, required method serializeContract(contract: TContract): JsonObject
-./family/ir: class MongoContractSerializerBase, required property shouldPreserveEmpty: PreserveEmptyPredicate
 ./family/ir: class MongoSchemaVerifierBase, abstract protected required method verifyNamespace(options: { readonly contract: TContract; readonly schema: TSchema; readonly namespaceId: string; readonly namespace: Namespace; }): readonly SchemaDiffIssue[]
 ./family/ir: class MongoSchemaVerifierBase, abstract protected required method verifyTargetExtensions(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family/ir: class MongoSchemaVerifierBase, protected required method collectionControlPolicyForName(contract: TContract, collectionName: string): ControlPolicy
@@ -1138,7 +1141,8 @@
 ./family/migration: class Migration, readonly required property targetId: "mongo"
 ./family/pack: const mongoFamilyEntityTypes: AuthoringEntityTypeNamespace
 ./family/pack: const mongoFamilyPslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }
-./family/pack: export default = const mongoFamilyPack: { readonly kind: "family"; readonly id: "mongo"; readonly familyId: "mongo"; readonly version: "0.0.1"; readonly authoring: { readonly entityTypes: AuthoringEntityTypeNamespace; readonly pslBlockDescriptors: { readonly enum: { kind: "pslBlock"; keyword: string; documentation: string; discriminator: string; name: { required: true; }; spec: typeof mongoFamilyEnumSpec; attributes: { type: () => AttributeSpec<{ codecId: string; }, BlockAttributeCtx>; }; }; }; readonly attributeSpecs: AuthoringAttributeSpecContributions; }; }
+./family/pack: export default = const mongoFamilyPack: MongoFamilyPack
+./family/pack: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family/runtime: const defaultMongoDomainNamespaceId: "__unbound__"
 ./family/runtime: const defaultMongoStorageNamespaceId: "__unbound__"
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
@@ -1170,9 +1174,9 @@
 ./family: class MongoContractSerializerBase, protected required method parseContractV1(document: unknown): TContract
 ./family: class MongoContractSerializerBase, protected required method parseMongoContractStructure(json: unknown): MongoContract
 ./family: class MongoContractSerializerBase, protected required method printContractV1(contract: TContract): JsonObject
+./family: class MongoContractSerializerBase, readonly required property normalizeStorage: NormalizeStorage
 ./family: class MongoContractSerializerBase, required method deserializeContract<T extends TContract = TContract>(json: unknown): T
 ./family: class MongoContractSerializerBase, required method serializeContract(contract: TContract): JsonObject
-./family: class MongoContractSerializerBase, required property shouldPreserveEmpty: PreserveEmptyPredicate
 ./family: class MongoSchemaVerifierBase, abstract protected required method verifyNamespace(options: { readonly contract: TContract; readonly schema: TSchema; readonly namespaceId: string; readonly namespace: Namespace; }): readonly SchemaDiffIssue[]
 ./family: class MongoSchemaVerifierBase, abstract protected required method verifyTargetExtensions(options: SchemaVerifyOptions<TContract, TSchema>): readonly SchemaDiffIssue[]
 ./family: class MongoSchemaVerifierBase, protected required method collectionControlPolicyForName(contract: TContract, collectionName: string): ControlPolicy
@@ -1231,6 +1235,7 @@
 ./family: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
 ./family: interface MongoControlTargetDescriptor, readonly required property schemaVerifier: SchemaVerifier<TContract, MongoSchemaIR>
 ./family: interface MongoControlTargetDescriptor<TContract extends MongoContract = MongoContract> extends MigratableTargetDescriptor<'mongo', 'mongo', MongoControlFamilyInstance>
+./family: interface MongoFamilyPack extends MongoFamilyPackValue
 ./family: interface MongoRunnerDependencies
 ./family: interface MongoRunnerDependencies, readonly required property adapter: MongoAdapter
 ./family: interface MongoRunnerDependencies, readonly required property driver: MongoQueryable

@@ -24,11 +24,11 @@ import {
   resolveMongoToOneRelationFields,
   validateMongoStorage,
 } from '@internal/mongo-contract';
-import { mongoContractCanonicalizationHooks } from '@internal/mongo-contract/canonicalization-hooks';
 import { composeMongoEntityKinds } from '@internal/mongo-contract/entity-kinds';
+import { normalizeMongoDomain, normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
 import { blindCast } from '@internal/utils/casts';
-import type { JsonObject } from '@internal/utils/json';
-import { structuredError } from '@internal/utils/structured-error';
+import type { JsonObject, JsonValue } from '@internal/utils/json';
+import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 import { type as arktypeType, type Type } from 'arktype';
 
 /** One version of the `contract.json` format: its parser and its printer. The in-memory contract is the same for every version. */
@@ -57,6 +57,40 @@ function withMongoToOneRelationNullability(contract: MongoContract): MongoContra
     };
   });
   return { ...contract, domain };
+}
+
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
+
+const CAPABILITY_PROVIDERS: readonly string[] = ['db', 'conn'];
+
+function namespacesNamingNoProvider(json: object): readonly string[] {
+  const required: unknown = Reflect.get(json, 'requiredCapabilities');
+  if (typeof required !== 'object' || required === null) return [];
+  return Object.keys(required).filter((namespace) => !CAPABILITY_PROVIDERS.includes(namespace));
+}
+
+function namespacesNamingNoProviderMessage(namespaces: readonly string[]): string {
+  const listed = namespaces.map((namespace) => `\`${namespace}\``);
+  const text =
+    listed.length <= 1 ? listed.join('') : `${listed.slice(0, -1).join(', ')} and ${listed.at(-1)}`;
+  const [use, name] =
+    namespaces.length === 1 ? ['the namespace', 'names'] : ['the namespaces', 'name'];
+  return `This contract's required capabilities use ${use} ${text}, which ${name} no provider. A capability key starts with \`db.\` for a capability the database provides, or \`conn.\` for one the connection provides.`;
+}
+
+/** Refuses required capabilities this release cannot read: stored as `capabilities` by an earlier release, or in a namespace that names no provider. */
+function assertRequiredCapabilitiesReadable(json: unknown): void {
+  if (typeof json !== 'object' || json === null) return;
+  if (Object.hasOwn(json, 'capabilities')) {
+    throw structuredError('CONTRACT.VALIDATION_FAILED', WRITTEN_BY_EARLIER_RELEASE);
+  }
+  const unknownNamespaces = namespacesNamingNoProvider(json);
+  if (unknownNamespaces.length > 0) {
+    throw structuredError(
+      'CONTRACT.VALIDATION_FAILED',
+      namespacesNamingNoProviderMessage(unknownNamespaces),
+    );
+  }
 }
 
 /**
@@ -104,7 +138,17 @@ export abstract class MongoContractSerializerBase<TContract>
   > = {
     1: {
       parse: (document) => this.parseContractV1(document),
-      print: (contract) => ({ formatVersion: 1, ...this.printContractV1(contract) }),
+      print: (contract) => {
+        const printed = this.printContractV1(contract);
+        return {
+          formatVersion: 1,
+          ...printed,
+          domain: blindCast<
+            JsonValue,
+            'the domain normal form only leaves fields out of the printed JSON domain'
+          >(normalizeMongoDomain(printed['domain'])),
+        };
+      },
     },
   };
 
@@ -134,22 +178,7 @@ export abstract class MongoContractSerializerBase<TContract>
     );
   }
 
-  /**
-   * Preserve empty `collections` maps and per-collection payloads. Mongo
-   * collections legitimately serialize empty (a declared collection with no
-   * schema is valid); SQL tables never do — that asymmetry lives here rather
-   * than in the family-agnostic canonicalizer.
-   */
-  shouldPreserveEmpty = mongoContractCanonicalizationHooks.shouldPreserveEmpty;
-
-  // No hashCanonicalizationHooks: the Mongo emit pipeline hashes a projection
-  // of storage (`{ id, collections }` per namespace), not the persisted
-  // `{ id, entries: { collection } }` shape, so the published hash cannot be
-  // recomputed from a snapshot's content. Mongo snapshots therefore read
-  // without content verification until the hash covers the persisted shape.
-  // Snapshots written before ADR 317 were rewritten in place with index names
-  // and keep their old hash, which markers, the ledger and migration from/to
-  // name, so a future content check must accept them.
+  readonly normalizeStorage = normalizeMongoStorage;
 
   /**
    * Family-shared structural validation: parse against the Mongo
@@ -163,7 +192,7 @@ export abstract class MongoContractSerializerBase<TContract>
    * `storage.namespaces[namespaceId].entries.collection[collectionName]` (each value is a
    * `MongoCollection`, with nested `MongoIndex` / `MongoValidator` /
    * `MongoCollectionOptions` constructed by the `MongoCollection` constructor).
-   * The rest of the contract envelope (models, capabilities, …)
+   * The rest of the contract envelope (models, required capabilities, …)
    * remains in plain-JSON form; those IR layers are handled by sibling
    * subsystems and don't sit behind this SPI.
    */
@@ -175,6 +204,7 @@ export abstract class MongoContractSerializerBase<TContract>
         `Contract structural validation failed: ${removedKeys.join('; ')}`,
       );
     }
+    assertRequiredCapabilitiesReadable(json);
     const schema = this.contractSchema ?? MongoContractSchema;
     const parsed = schema(json);
     if (parsed instanceof arktypeType.errors) {

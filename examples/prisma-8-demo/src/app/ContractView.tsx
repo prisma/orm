@@ -118,10 +118,11 @@ function BadgeList({ items }: { items: string[] }) {
 }
 
 export function ContractView({ contract }: { contract: Contract }) {
-  const capabilityFlags = Object.entries(contract.capabilities).flatMap(([namespace, flags]) =>
-    Object.entries(flags)
-      .filter(([, enabled]) => enabled)
-      .map(([key]) => `${namespace}/${key}`),
+  const capabilityFlags = Object.entries(contract.requiredCapabilities).flatMap(
+    ([namespace, flags]) =>
+      Object.entries(flags)
+        .filter(([, enabled]) => enabled)
+        .map(([key]) => `${namespace}/${key}`),
   );
   const extensionNames = Object.keys(contract.extensions);
 

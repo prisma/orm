@@ -7,10 +7,10 @@ import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import {
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@internal/postgres/config';
-import { sqlContractCanonicalizationHooks } from '@internal/sql-contract/canonicalization-hooks';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import postgres from '@internal/target-postgres/control';
@@ -50,7 +50,7 @@ describe('the record an emitted contract keeps of an extension', () => {
     );
     process.chdir(testDir);
     const loaded = await prismaContract('./schema.prisma', {
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       target: postgresPackRef,
       createNamespace: postgresCreateNamespace,
     }).source.load({
@@ -70,7 +70,7 @@ describe('the record an emitted contract keeps of an extension', () => {
       enrichContract(loaded.value, [postgres, postgresAdapter, pgvector]),
       stack,
       sqlEmission,
-      sqlContractCanonicalizationHooks,
+      { normalizeStorage: normalizeSqlStorage },
     );
   }
 

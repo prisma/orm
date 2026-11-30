@@ -12,6 +12,7 @@ describeTemporalFallbackEntries({
     dir: resolve(REPO_ROOT, 'packages/3-targets/postgres/1-target'),
     minimumEntries: 30,
   },
+  minimumApplicationEntries: 60,
   expectedApplicationEntries: [
     '@prisma/orm-target-postgres ./target/runtime',
     '@prisma/orm-target-postgres ./target/codecs',
@@ -25,7 +26,6 @@ describeTemporalFallbackEntries({
     '@prisma/orm-target-postgres ./target/control',
     '@prisma/orm-postgres ./config',
     '@prisma/orm-postgres ./control',
-    '@prisma/orm-postgres ./target/control',
   ],
   decode: {
     exportName: 'createPostgresBuiltinCodecLookup',

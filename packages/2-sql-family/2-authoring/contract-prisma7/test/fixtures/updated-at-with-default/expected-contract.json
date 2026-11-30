@@ -25,8 +25,7 @@
                   "kind": "scalar",
                   "codecId": "pg/int4@1"
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               },
               "updatedAtNow": {
                 "type": {
@@ -36,8 +35,7 @@
                     "precision": 3
                   }
                 },
-                "nullable": false,
-                "many": false
+                "nullable": false
               }
             },
             "relations": {}
@@ -53,7 +51,7 @@
     }
   },
   "execution": {
-    "executionHash": "761c21afb0a2f13f4614a430fa13d19469afa51b650d39e6f27b74969eeec340",
+    "executionHash": "0d77663bd30aafa4f341186af9b350d2dffad4529aae85096ca1d8d9ff6e5b8a",
     "mutations": {
       "defaults": [
         {
@@ -81,11 +79,11 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
+  "requiredCapabilities": {},
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
-    "storageHash": "f47affdbe95aea63ee9609e5958360707a670a88f55ce8d5b93d56a9c6a16d8f",
+    "storageHash": "7d5482941cbdc56870afe05300fe5fe98a9ac954a5a2d39c5a89b235c0e3dee4",
     "namespaces": {
       "public": {
         "id": "public",

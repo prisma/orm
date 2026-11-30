@@ -17,6 +17,21 @@ function errorContractDtsRenderFailed(
   snapshot: StoredSnapshotSource | undefined,
 ): CliStructuredError {
   const why = failure.why ?? failure.summary;
+  const snapshotOptions =
+    snapshot === undefined
+      ? {}
+      : { artifact: 'snapshot' as const, ...ifDefined('rewrittenBy', snapshot.rewrittenBy) };
+  if (failure.storageHashMismatch !== undefined) {
+    const { recorded, computed } = failure.storageHashMismatch;
+    return errorContractValidationFailed(
+      `The contract at ${contractJsonPath} records the storage hash ${recorded}, but its storage section hashes to ${computed}: the file was edited, holds a made-up hash, or was written by an earlier release's hash rules. Write it again with \`{bin} contract emit\`, or, if an earlier release wrote it, follow the upgrade instructions of each release since.`,
+      {
+        where: { path: contractJsonPath },
+        meta: { recordedStorageHash: recorded, computedStorageHash: computed },
+        ...snapshotOptions,
+      },
+    );
+  }
   if (failure.code === 'CONTRACT_VALIDATION_FAILED') {
     return errorContractValidationFailed(
       `Contract at ${contractJsonPath} failed to deserialize: ${why}`,
@@ -24,9 +39,7 @@ function errorContractDtsRenderFailed(
         where: { path: contractJsonPath },
         ...ifDefined('cause', failure.cause),
         meta: contractValidationMeta(failure.cause),
-        ...(snapshot === undefined
-          ? {}
-          : { artifact: 'snapshot' as const, ...ifDefined('rewrittenBy', snapshot.rewrittenBy) }),
+        ...snapshotOptions,
       },
     );
   }

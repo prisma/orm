@@ -1,6 +1,6 @@
 # @internal/postgres
 
-Postgres setup for Prisma 8, published as `@prisma/orm-postgres`. An application installs it beside the platform packages it names as peer dependencies (`@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` and `@prisma/orm-toolchain`, at the same version) and the `pg` driver, and gets config, runtime and every type it needs from it. `pg` and `@types/pg` are peer dependencies too, so the application declares them itself.
+Postgres setup for Prisma 8, published as `@prisma/orm-postgres`. An application installs it beside the platform packages it names as peer dependencies (`@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` and `@prisma/orm-toolchain`, at the same version) and the `pg` driver, and gets config, runtime and the types it names from it. A few settings the facade's `defineConfig` has no option for, such as a PSL contract's default control policy, are built from the platform packages directly (see below). `pg` and `@types/pg` are peer dependencies too, so the application declares them itself.
 
 Callback isolation is configured with factory `transactionOptions` and `transaction(fn, options?)`, using `PostgresTransactionOptions`. Import `{ IsolationLevel }` from `@prisma/orm-postgres/runtime` or `@prisma/orm-postgres/serverless` and use `IsolationLevel.Serializable` in either option position. Both entries share the same const object; string literals remain accepted. Pooled and serverless clients share all four isolation literals; PostgreSQL treats ReadUncommitted as ReadCommitted. See [transaction isolation](../../../../docs/reference/transaction-options.md) for precedence, validation and explicit-only defaults.
 
@@ -39,7 +39,7 @@ export default definePrismaConfig({
 });
 ```
 
-`requiredCapabilities` is the list of every capability the contract requires, each as its key, such as `sql.returning`. It must not be empty, and is all the emitted contract requires: nothing is added to it. A Prisma schema contract written before the list existed, as a bare path (`contract: './prisma/contract.prisma'`) or an entry without it, requires the newest version's list and the driver's, which `prisma orm init` writes, and the commands that load the contract source, `prisma contract emit` and `prisma contract print` among them, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, showing the entry to write and its import. That default is a stopgap: Prisma 8.0 removes it and requires the list. `postgres15`, `postgres16`, `postgres17` and `postgres18` list what each supported PostgreSQL version provides, built from the target's table, and `postgresDriver` what the connection of this package's driver provides (`sql.interactiveTransactions`); `@prisma/orm-postgres/config` and `@prisma/orm-postgres/contract-builder` export them. Spread the oldest version the database runs and the driver's, and filter out or leave out what the application does not use. A TypeScript contract (`contract: './prisma/contract.ts'`) lists them in `defineContract` instead, and the config refuses them in its entry. The facade gives the list to the contract source; the target, adapter and driver in the config add nothing at emit. A contract source the config builds itself, such as `prismaContract(...)`, takes `postgresContractCapabilities([...postgres18, ...postgresDriver])` from `@prisma/orm-postgres/config` as its `capabilities`. Passed to this `defineConfig` without them, until Prisma 8.0, it is read with the same default, so a scalar list or `@@check` works, and it gets the same warning. In a config built with the core `defineConfig`, which names the target, adapter and driver itself, it gets no default: after the next emit its contract lists no capabilities, so the features that need a capability, such as `transaction()`, are refused, includes still work with one query per relation, and a schema with a scalar list or `@@check` does not emit. Add `capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver])` to such a source before emitting. `postgresContractCapabilities` has no default.
+`requiredCapabilities` is the list of every capability the contract requires, each as its key, such as `db.returning`. A key names who provides it: `db.` for the database, `conn.` for the connection. It must not be empty, and is all the emitted contract requires: nothing is added to it. A Prisma schema contract written before the list existed, as a bare path (`contract: './prisma/contract.prisma'`) or an entry without it, requires the newest version's list and the driver's, which `prisma orm init` writes, and the commands that load the contract source, `prisma contract emit` and `prisma contract print` among them, warn with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`, showing the entry to write and its import. That default is a stopgap: Prisma 8.0 removes it and requires the list. `postgres15`, `postgres16`, `postgres17` and `postgres18` list what each supported PostgreSQL version provides, built from the target's table, and `postgresDriver` what the connection of this package's driver provides (`conn.interactiveTransactions`); `@prisma/orm-postgres/config` and `@prisma/orm-postgres/contract-builder` export them. Spread the oldest version the database runs and the driver's, and filter out or leave out what the application does not use. A TypeScript contract (`contract: './prisma/contract.ts'`) lists them in `defineContract` instead, and the config refuses them in its entry. The facade gives the list to the contract source; the target, adapter and driver in the config add nothing at emit. A contract source the config builds itself, such as `prismaContract(...)`, takes `postgresRequiredCapabilities([...postgres18, ...postgresDriver])` from `@prisma/orm-postgres/config` as its `requiredCapabilities`. Passed to this `defineConfig` without `requiredCapabilities`, until Prisma 8.0, it is read with the same default, so a scalar list or `@@check` works, and it gets the same warning. In a config built with the core `defineConfig`, which names the target, adapter and driver itself, it gets no default: after the next emit its contract lists no capabilities, so the features that need a capability, such as `transaction()`, are refused, includes still work with one query per relation, and a schema with a scalar list or `@@check` does not emit. Add `requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver])` to such a source before emitting. `postgresRequiredCapabilities` has no default. A `db.` key that no PostgreSQL version in the target's table provides, such as a mistyped one, is emitted as written, and `prisma db sign`, `prisma db verify` and the migration commands refuse every database for it as an unrecognized capability (`CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED`, and `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED` from the migration commands).
 
 The default export must be the value `definePrismaConfig` returns, with the ORM settings nested under `orm`; the CLI rejects a bare `defineConfig` result with `CONFIG.VERSION_MARKER_MISSING`. (Inside this repository the facade import is `@internal/postgres/config`, and most examples import `definePrismaConfig` from `@prisma/cli-engine`; see the contributor note under `prisma7Schema` below.)
 
@@ -88,7 +88,7 @@ Simplified `defineConfig` that pre-wires all Postgres internals (family, target,
 
 #### A PSL source with a default control policy
 
-`defineConfig` has no option for the contract's `defaultControlPolicy`, and a PSL file cannot carry it. To set one on a PSL contract, such as the file `prisma contract print --output` writes for a contract that has one, build the source with `prismaContract` from `@prisma/orm-family-sql` (the project already lists that package, a peer dependency of `@prisma/orm-postgres`) and pass it the Postgres settings `defineConfig` passes for a `.prisma` path:
+`defineConfig` has no option for the contract's `defaultControlPolicy`, and a PSL file cannot carry it. To set one on a PSL contract, such as the file `prisma contract print --output` writes for a contract that has one, build the source with `prismaContract` from `@prisma/orm-family-sql` and `postgresCreateNamespace` from `@prisma/orm-target-postgres` (the project already lists both packages, peer dependencies of `@prisma/orm-postgres`) and pass it the Postgres settings `defineConfig` passes for a `.prisma` path:
 
 ```typescript
 // prisma.config.ts
@@ -97,12 +97,12 @@ import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
 import {
   defineConfig as ormConfig,
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
-import postgresPack from '@prisma/orm-postgres/target/pack';
-import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
+import postgresPack from '@prisma/orm-postgres/target';
+import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -110,7 +110,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },

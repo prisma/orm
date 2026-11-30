@@ -142,42 +142,192 @@ describe('publicShells', () => {
     expect(published('packages/9-public/@prisma/orm-mongo', /prisma6/)).toEqual([]);
   });
 
-  it('forwards every Mongo target export from the Mongo facade except the ones no application imports', () => {
-    const notForwardedByFacade = ['prisma6-binding'];
-    const manifest: unknown = JSON.parse(
-      readFileSync(join(repoRoot, 'packages/3-targets/mongo/1-target/package.json'), 'utf8'),
-    );
-    const targetSubpaths = Object.keys(
-      (manifest as { exports?: Record<string, unknown> }).exports ?? {},
-    )
-      .filter((subpath) => subpath.startsWith('./') && subpath !== './package.json')
-      .map((subpath) => subpath.slice(2));
-    const forwarded = publicShells
-      .get('@prisma/orm-mongo')
-      ?.reexports?.find((reexport) => reexport.package === '@internal/target-mongo')?.subpaths;
+  it('publishes from no facade a driver, a general helper or a path named internal', () => {
+    const facadePaths = [...publicShells]
+      .filter(([, shell]) => shell.kind === 'facade')
+      .flatMap(([name, shell]) => {
+        const manifest: unknown = JSON.parse(
+          readFileSync(join(repoRoot, shell.dir, 'package.json'), 'utf8'),
+        );
+        return Object.keys((manifest as { exports?: Record<string, unknown> }).exports ?? {}).map(
+          (subpath) => `${name}/${subpath.slice(2)}`,
+        );
+      });
 
-    expect([...(forwarded ?? [])].sort()).toEqual(
-      targetSubpaths.filter((subpath) => !notForwardedByFacade.includes(subpath)).sort(),
+    expect(facadePaths.filter((path) => /\/(driver|utils)(\/|$)|\binternal\b/.test(path))).toEqual(
+      [],
     );
   });
 
-  it('forwards every Postgres target export from the Postgres facade except the ones no application imports', () => {
-    const notForwardedByFacade = ['prisma7-binding'];
-    const manifest: unknown = JSON.parse(
-      readFileSync(join(repoRoot, 'packages/3-targets/postgres/1-target/package.json'), 'utf8'),
-    );
-    const targetSubpaths = Object.keys(
-      (manifest as { exports?: Record<string, unknown> }).exports ?? {},
-    )
-      .filter((subpath) => subpath.startsWith('./') && subpath !== './package.json')
-      .map((subpath) => subpath.slice(2));
-    const forwarded = publicShells
-      .get('@prisma/orm-postgres')
-      ?.reexports?.find((reexport) => reexport.package === '@internal/target-postgres')?.subpaths;
+  // Every path a facade publishes is promised for a major version, so a change to these lists is a
+  // decision; projects/reduce-exported-apis/audit.md gives the reason each path is there.
+  it('publishes from each facade exactly the paths the audit keeps', () => {
+    const published = (shellDir: string): string[] => {
+      const manifest: unknown = JSON.parse(
+        readFileSync(join(repoRoot, shellDir, 'package.json'), 'utf8'),
+      );
+      return Object.keys((manifest as { exports?: Record<string, unknown> }).exports ?? {})
+        .filter((subpath) => subpath !== './package.json')
+        .map((subpath) => subpath.slice(2));
+    };
 
-    expect([...(forwarded ?? [])].sort()).toEqual(
-      targetSubpaths.filter((subpath) => !notForwardedByFacade.includes(subpath)).sort(),
-    );
+    expect({
+      '@prisma/orm-postgres': published('packages/9-public/@prisma/orm-postgres'),
+      '@prisma/orm-sqlite': published('packages/9-public/@prisma/orm-sqlite'),
+      '@prisma/orm-mysql': published('packages/9-public/@prisma/orm-mysql'),
+      '@prisma/orm-mariadb': published('packages/9-public/@prisma/orm-mariadb'),
+      '@prisma/orm-mongo': published('packages/9-public/@prisma/orm-mongo'),
+    }).toEqual({
+      '@prisma/orm-postgres': [
+        'adapter/column-types',
+        'builder/runtime',
+        'builder/types',
+        'components/runtime',
+        'config',
+        'contract/types',
+        'contract-builder',
+        'contract-types',
+        'control',
+        'family',
+        'family/control',
+        'family-contract/types',
+        'family-runtime',
+        'init',
+        'migration',
+        'migration-tools/aggregate',
+        'migration-tools/hash',
+        'migration-tools/io',
+        'migration-tools/spaces',
+        'orm-client',
+        'runtime',
+        'serverless',
+        'static',
+        'target',
+        'target/codec-ids',
+        'target/codec-types',
+        'target/full-text',
+        'target/migration',
+        'target/operation-types',
+        'target/planner-target-details',
+        'target/runtime',
+        'vite-plugin-contract-emit',
+      ],
+      '@prisma/orm-sqlite': [
+        'adapter/codec-types',
+        'adapter/column-types',
+        'builder/runtime',
+        'builder/types',
+        'components/runtime',
+        'config',
+        'contract/types',
+        'contract-builder',
+        'contract-types',
+        'control',
+        'family/control',
+        'family-contract/types',
+        'family-runtime',
+        'init',
+        'migration',
+        'migration-tools/aggregate',
+        'migration-tools/hash',
+        'migration-tools/io',
+        'migration-tools/spaces',
+        'orm-client',
+        'runtime',
+        'static',
+        'target/codec-ids',
+        'target/codec-types',
+        'target/migration',
+        'target/planner-target-details',
+        'target/runtime',
+        'vite-plugin-contract-emit',
+      ],
+      '@prisma/orm-mysql': [
+        'adapter/codec-types',
+        'builder/runtime',
+        'builder/types',
+        'components/runtime',
+        'config',
+        'contract/types',
+        'contract-builder',
+        'contract-types',
+        'control',
+        'define-contract',
+        'family/control',
+        'family-contract/types',
+        'family-runtime',
+        'init',
+        'migration',
+        'migration-tools/aggregate',
+        'migration-tools/hash',
+        'migration-tools/io',
+        'migration-tools/spaces',
+        'orm-client',
+        'runtime',
+        'static',
+        'target/codec-ids',
+        'target/codec-types',
+        'target/migration',
+        'target/runtime',
+        'vite-plugin-contract-emit',
+      ],
+      '@prisma/orm-mariadb': [
+        'adapter/codec-types',
+        'builder/runtime',
+        'builder/types',
+        'components/runtime',
+        'config',
+        'contract/types',
+        'contract-builder',
+        'contract-types',
+        'control',
+        'family/control',
+        'family-contract/types',
+        'family-runtime',
+        'migration',
+        'migration-tools/aggregate',
+        'migration-tools/hash',
+        'migration-tools/io',
+        'migration-tools/spaces',
+        'orm-client',
+        'runtime',
+        'static',
+        'target/migration',
+        'target/runtime',
+        'vite-plugin-contract-emit',
+      ],
+      '@prisma/orm-mongo': [
+        'bson',
+        'components/runtime',
+        'config',
+        'contract/types',
+        'contract-builder',
+        'contract-types',
+        'control',
+        'family',
+        'family/control',
+        'family-contract',
+        'family-runtime',
+        'init',
+        'migration',
+        'migration-tools/aggregate',
+        'migration-tools/hash',
+        'migration-tools/io',
+        'migration-tools/spaces',
+        'orm',
+        'query-ast/execution',
+        'query-builder',
+        'runtime',
+        'static',
+        'target',
+        'target/codec-ids',
+        'target/codec-types',
+        'target/migration',
+        'target/runtime',
+        'value',
+        'vite-plugin-contract-emit',
+      ],
+    });
   });
 
   it('gives exactly the facades the re-exports that make one', () => {

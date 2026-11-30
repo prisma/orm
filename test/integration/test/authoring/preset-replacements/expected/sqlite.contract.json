@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "sqlite",
-  "profileHash": "260b8608d1aacaf1f690779a6cff39a12947c599597c5ba464ca75b9e775df53",
+  "profileHash": "5a57a7853888f090898f8dcfb6e1d6c2c65cad6a6c858492c7f7cb43a253d351",
   "roots": {
     "CreatedAt": {
       "model": "CreatedAt",
@@ -1404,10 +1404,10 @@
         "id": "__unbound__"
       }
     },
-    "storageHash": "84b8ac5e0c0568c79b0bd48599d9d9c8938149c7eef2b9fa1b9f2c47e9625413"
+    "storageHash": "7578ee0bf72898c12791b879f5e0cd008fc013277ac61fea5f45f206d46f90d7"
   },
   "execution": {
-    "executionHash": "f339d9fa2b91e93921419fec1bf34e71868d2a7744d470e72606c4c391690bda",
+    "executionHash": "ad34ca0371eafcd1d670245dd5c8a65c99b6dc9dcf58fd600057830e78b973f9",
     "mutations": {
       "defaults": [
         {
@@ -1636,13 +1636,15 @@
       ]
     }
   },
-  "capabilities": {
-    "sql": {
+  "requiredCapabilities": {
+    "conn": {
+      "interactiveTransactions": true
+    },
+    "db": {
       "foreignKeys": true,
       "insertOnConflictSkip": true,
       "insertOnConflictTarget": true,
       "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
       "jsonAgg": true,
       "jsonAggWithoutTruncation": true,
       "limit": true,

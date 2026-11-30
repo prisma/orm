@@ -67,7 +67,7 @@ function makeContract(tables: Record<string, StorageTable>): Contract<SqlStorage
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

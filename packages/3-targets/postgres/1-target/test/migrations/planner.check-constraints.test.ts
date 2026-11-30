@@ -72,7 +72,7 @@ function contractWith(
     storage: new SqlStorage({ storageHash: coreHash('contract'), namespaces }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

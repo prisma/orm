@@ -77,8 +77,8 @@ const adrExampleNames = [
   '@prisma/orm-target-postgres/driver/runtime',
   '@prisma/orm-toolchain/cli',
   '@prisma/orm-postgres/runtime',
-  '@prisma/orm-postgres/contract',
-  '@prisma/orm-postgres/components',
+  '@prisma/orm-postgres/family-runtime',
+  '@prisma/orm-postgres/components/runtime',
   '@prisma/orm-sqlite/runtime',
   '@prisma/orm-mongo/runtime',
 ];
@@ -182,7 +182,7 @@ describe('all publish shells packed and installed together', () => {
     const configPackages = targetPackages.filter((name) =>
       Object.hasOwn(installedExports(name), './config'),
     );
-    expect(configPackages).toEqual(expect.arrayContaining(namingGeneratedModules));
+    expect(configPackages).toEqual(expect.arrayContaining([...namingGeneratedModules]));
     const script = [
       `const names = ${JSON.stringify(configPackages)};`,
       'const named = {};',
@@ -374,7 +374,7 @@ describe('all publish shells packed and installed together', () => {
   });
 
   it('states only its own published exports as the modules extension types come from', () => {
-    expect(extensionPackages).toEqual(expect.arrayContaining(statingTypeModules));
+    expect(extensionPackages).toEqual(expect.arrayContaining([...statingTypeModules]));
     const controlEntrypoints = extensionPackages.flatMap((name) =>
       Object.keys(installedExports(name))
         .filter((subpath) => subpath === './control' || subpath.endsWith('/control'))
