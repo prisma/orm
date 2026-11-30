@@ -385,7 +385,7 @@ export class CollectionBase<
   /**
    * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
    *
-   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A member of this class in {@link collectionMembersExtensionsMayTake}, or of `Object.prototype`, is shadowed by the reducer, so an extension that already used the name keeps working.
+   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A member of this class that is not reserved, which a later 8.x release may add, or of `Object.prototype`, is shadowed by the reducer, so an extension that already used the name keeps working.
    */
   #installAggregateReducers(): void {
     for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
@@ -2800,13 +2800,6 @@ const reservedCollectionMembers = [
 export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
 );
-
-/**
- * The members added to collections after Prisma 8.0. A contributed aggregate operation of one of these names is installed and takes the name on the collection, as a custom collection class's member takes it from a reducer, so adding the member breaks no extension.
- *
- * Each is a method of this class, never an instance field: a field is already the instance's own property when reducers are installed, so the reducer would be skipped and the extension would lose the name. It is declared with the type `MemberAnExtensionMayTake`, so the collection type is the reducer's where the contract has an operation of its name, and it delegates to a `#private` implementation that our own code calls instead.
- */
-export const collectionMembersExtensionsMayTake: readonly string[] = [];
 
 /**
  * The public collection surface: the chainable builder and terminal methods

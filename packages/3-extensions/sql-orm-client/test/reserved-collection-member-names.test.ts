@@ -3,11 +3,7 @@ import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-co
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import { describe, expect, it } from 'vitest';
-import {
-  Collection,
-  collectionMembersExtensionsMayTake,
-  reservedCollectionMemberNames,
-} from '../src/collection';
+import { Collection, reservedCollectionMemberNames } from '../src/collection';
 import { orm } from '../src/orm';
 import { createMockRuntime, emptyTableState, getTestContext, type TestContract } from './helpers';
 
@@ -118,78 +114,29 @@ describe('the names reserved for collection members', () => {
   });
 });
 
-function namesThatAreNotMethodsOfTheClass(
-  names: readonly string[],
-  collection: object,
-): readonly string[] {
-  return names.filter(
-    (name) =>
-      Object.hasOwn(collection, name) ||
-      typeof Object.getOwnPropertyDescriptor(Collection.prototype, name)?.value !== 'function',
-  );
-}
-
-describe('the members an extension may take', () => {
-  it('are all members of a collection', () => {
-    const posts = liveCollection(contextWith([]));
-    const mayTake: readonly string[] = collectionMembersExtensionsMayTake;
-
-    expect(mayTake.filter((name) => !(name in posts))).toEqual([]);
-  });
-
-  it('are not reserved', () => {
-    const mayTake: readonly string[] = collectionMembersExtensionsMayTake;
-
-    expect(mayTake.filter((name) => reservedCollectionMemberNames.has(name))).toEqual([]);
-  });
-
-  it('are all methods of the class, never instance fields, which the reducer installer would skip as owned names', () => {
-    const posts = liveCollection(contextWith([]));
-
-    expect(namesThatAreNotMethodsOfTheClass(collectionMembersExtensionsMayTake, posts)).toEqual([]);
-  });
-
-  it('refuse an instance field', () => {
-    const posts = liveCollection(contextWith([]));
-    Object.defineProperty(posts, 'addedField', { value: 1, enumerable: true });
-
-    expect(namesThatAreNotMethodsOfTheClass(['addedField'], posts)).toEqual(['addedField']);
-    expect(
-      withMemberAddedLater(
-        'addedLater',
-        () => 'ours',
-        () => namesThatAreNotMethodsOfTheClass(['addedLater'], posts),
-      ),
-    ).toEqual([]);
-  });
-});
-
 describe('every member of a collection', () => {
-  it('is reserved or listed as one an extension may take', () => {
-    const added: readonly string[] = collectionMembersExtensionsMayTake;
-    const unlisted = membersOf(liveCollection(contextWith([]))).filter(
-      (name) => !reservedCollectionMemberNames.has(name) && !added.includes(name),
+  it('is reserved', () => {
+    const unreserved = membersOf(liveCollection(contextWith([]))).filter(
+      (name) => !reservedCollectionMemberNames.has(name),
     );
 
     expect(
-      unlisted,
-      'Add each new collection member to collectionMembersExtensionsMayTake, never to the reserved names. A contributed aggregate operation of that name then takes the name on that client, and the new member is not reachable there. Make the member a method that delegates to a #private implementation, and call the private one from our code; keep new state in #private fields.',
+      unreserved,
+      'Every member of a collection must be in reservedCollectionMemberNames. Until 8.0.0 is released, add each new collection member to that list.',
     ).toEqual([]);
   });
 
-  it('on neither list is reported', () => {
-    const unlisted = withMemberAddedLater(
+  it('that is not reserved is reported', () => {
+    const unreserved = withMemberAddedLater(
       'addedLater',
       () => 'ours',
-      () => {
-        const added: readonly string[] = collectionMembersExtensionsMayTake;
-        return membersOf(liveCollection(contextWith([]))).filter(
-          (name) => !reservedCollectionMemberNames.has(name) && !added.includes(name),
-        );
-      },
+      () =>
+        membersOf(liveCollection(contextWith([]))).filter(
+          (name) => !reservedCollectionMemberNames.has(name),
+        ),
     );
 
-    expect(unlisted).toEqual(['addedLater']);
+    expect(unreserved).toEqual(['addedLater']);
   });
 });
 
