@@ -38,8 +38,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '../../../../..');
 
 /**
- * Each path this change removes or renames, with the names it exported, read from the platform
- * packages' `api.txt` at the commit before the change.
+ * Each path release 8.0.0-rc.25 published that this change removes or that no longer exports some of
+ * its names, with the names it exported at that release. `generate-tables.mjs` writes it.
  */
 const removedPaths: ReadonlyArray<{ readonly path: string; readonly names: readonly string[] }> =
   JSON.parse(readFileSync(join(here, 'fixtures/removed-paths.json'), 'utf8'));
@@ -225,7 +225,7 @@ describe.each(AUDIENCES)('the %s script', (audience) => {
 
   it('lists each import it leaves', () => {
     const root = project({
-      'src/a.ts': "import { Tokenizer } from '@prisma/orm-framework/psl-parser/tokenizer';\n",
+      'src/a.ts': fixture('leftover/input.ts'),
     });
 
     expect(run(SCRIPT_PATHS[audience], root)).toBe(
@@ -293,7 +293,7 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
   it('names the control client of the database package the project depends on', () => {
     const root = project({
       'package.json': JSON.stringify({ devDependencies: { '@prisma/orm-sqlite': '8.0.0' } }),
-      'src/emit.ts': "import { emit } from '@prisma/orm-toolchain/emitter';\n",
+      'src/emit.ts': fixture('control-client/emit.ts'),
     });
 
     const output = run(SCRIPT_PATHS[audience], root);
@@ -302,43 +302,22 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
   });
 
   it('renames a check of the old class name written in backticks', () => {
-    const before = [
-      "import { isInternalError } from '@prisma/orm-framework/utils/internal-error';",
-      'export const isBug = (error: Error) =>',
-      '  isInternalError(error) || error.name === `InternalError`;',
-      'export function kind(error: Error) {',
-      '  switch (error.name) {',
-      '    case `InternalError`:',
-      "      return 'bug';",
-      '  }',
-      '}',
-      '',
-    ].join('\n');
-    const root = project({ 'src/backtick.ts': before });
+    const root = project({ 'src/backtick.ts': fixture('backtick/input.ts') });
 
     expect(run(SCRIPT_PATHS[audience], root)).toBe('src/backtick.ts\n');
-    expect(readFileSync(join(root, 'src/backtick.ts'), 'utf8')).toBe(
-      before
-        .replace('utils/internal-error', 'utils/invariant-error')
-        .replaceAll('isInternalError', 'isInvariantError')
-        .replaceAll('`InternalError`', '`InvariantError`'),
-    );
+    expect(readFileSync(join(root, 'src/backtick.ts'), 'utf8')).toBe(fixture('backtick/output.ts'));
   });
 
   it('lists no re-export that already gives a renamed name a name of its own', () => {
     const root = project({
-      'src/alias.ts':
-        "export { isInternalError as isBug } from '@prisma/orm-framework/utils/internal-error';\n",
-      'src/local-alias.ts':
-        "import { isInternalError } from '@prisma/orm-framework/utils/internal-error';\n\nexport { isInternalError as isBug };\n",
+      'src/alias.ts': fixture('alias/alias.ts'),
+      'src/local-alias.ts': fixture('alias/local-alias.ts'),
     });
 
     expect(run(SCRIPT_PATHS[audience], root)).toBe('src/alias.ts\nsrc/local-alias.ts\n');
-    expect(readFileSync(join(root, 'src/alias.ts'), 'utf8')).toBe(
-      "export { isInvariantError as isBug } from '@prisma/orm-framework/utils/invariant-error';\n",
-    );
+    expect(readFileSync(join(root, 'src/alias.ts'), 'utf8')).toBe(fixture('alias/alias.output.ts'));
     expect(readFileSync(join(root, 'src/local-alias.ts'), 'utf8')).toBe(
-      "import { isInvariantError } from '@prisma/orm-framework/utils/invariant-error';\n\nexport { isInvariantError as isBug };\n",
+      fixture('alias/local-alias.output.ts'),
     );
   });
 
@@ -383,6 +362,21 @@ describe.each(AUDIENCES)('the %s script, given every form of import', (audience)
   });
 });
 
+// The guide's control client example is a file the example application type-checks, so the two cannot drift apart.
+const CONTROL_CLIENT_EXAMPLE = 'examples/prisma-8-demo/prisma/control-client-example.ts';
+
+describe.each(AUDIENCES)('the %s guide’s control client example', (audience) => {
+  it('is the file the example application type-checks', () => {
+    const guide = readFileSync(join(repoRoot, GUIDE_PATHS[audience]), 'utf8');
+    const section = guide.slice(
+      guide.indexOf('Code that called the emitter or the PSL interpreter directly'),
+    );
+    const block = /```ts\n([\s\S]*?)```/.exec(section)?.[1];
+
+    expect(block).toBe(readFileSync(join(repoRoot, CONTROL_CLIENT_EXAMPLE), 'utf8'));
+  });
+});
+
 describe.each(AUDIENCES)('the %s script’s list of removed paths', (audience) => {
   it('is exactly the paths the last release published that the platform packages no longer publish', async () => {
     const { PATHS }: { PATHS: Readonly<Record<string, { readonly removed: boolean }>> } =
@@ -408,6 +402,9 @@ describe.each(AUDIENCES)('the %s script’s list of removed paths', (audience) =
     expect(listed.sort()).toEqual(gone.sort());
   });
 });
+
+// A path no package publishes, so a sample import names only a renamed name.
+const EXAMPLE_RUNTIME = '@prisma/orm-example/runtime';
 
 describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
   const patterns = detectionPatterns(GUIDE_PATHS[audience], 'platform-paths-an-extension-uses');
@@ -487,7 +484,7 @@ describe.each(AUDIENCES)('the %s guide’s detection', (audience) => {
       'SupabaseInternalDb',
       'SupabaseExtensionContract',
     ]) {
-      expect(detects(`import { ${name} } from '@prisma/orm-example/runtime';`)).toBe(true);
+      expect(detects(`import { ${name} } from '${EXAMPLE_RUNTIME}';`)).toBe(true);
     }
   });
 });
