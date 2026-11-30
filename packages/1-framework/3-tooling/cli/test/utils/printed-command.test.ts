@@ -6,6 +6,7 @@ import { BIN_COMMANDS } from '../../src/orm/cli';
 import { dbFlag } from '../../src/orm/flags';
 import {
   cliCommand,
+  cliInvocation,
   planAction,
   printedPlan,
   printedWayToTarget,
@@ -42,6 +43,72 @@ describe('cliCommand', () => {
         .map(([name]) => name),
     );
   });
+
+  it.each([
+    {
+      case: 'the run was given --db',
+      invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
+      printed: '{bin} db migrate --db <url>',
+    },
+    {
+      case: 'the config names no connection',
+      invocation: {
+        cwd: '/work',
+        configPath: undefined,
+        dbGiven: false,
+        configNamesConnection: false,
+      },
+      printed: '{bin} db migrate --db <url>',
+    },
+    {
+      case: 'the config names a connection and the run was not given --db',
+      invocation: {
+        cwd: '/work',
+        configPath: undefined,
+        dbGiven: false,
+        configNamesConnection: true,
+      },
+      printed: '{bin} db migrate',
+    },
+    {
+      case: 'the caller does not say whether the config names a connection',
+      invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
+      printed: '{bin} db migrate',
+    },
+  ])('prints $printed when $case', ({ invocation, printed }) => {
+    expect(cliCommand(invocation, 'db migrate')).toBe(printed);
+  });
+
+  it('prints no --db on a command that does not connect, even when the config names no connection', () => {
+    expect(
+      cliCommand(
+        { cwd: '/work', configPath: undefined, dbGiven: false, configNamesConnection: false },
+        'migration plan',
+      ),
+    ).toBe('{bin} migration plan');
+  });
+});
+
+describe('cliInvocation', () => {
+  it.each([
+    { db: undefined, connection: undefined, printed: '{bin} db migrate --db <url>' },
+    { db: undefined, connection: 'postgres://configured', printed: '{bin} db migrate' },
+    {
+      db: 'postgres://given',
+      connection: 'postgres://configured',
+      printed: '{bin} db migrate --db <url>',
+    },
+  ])(
+    'prints $printed for --db $db and a config connection $connection',
+    ({ db, connection, printed }) => {
+      const ctx = {
+        cwd: '/work',
+        configPath: undefined,
+        config: connection === undefined ? {} : { db: { connection } },
+      };
+      expect(cliCommand(cliInvocation(ctx, db), 'db migrate')).toBe(printed);
+    },
+  );
 });
 
 describe('rerunFlags', () => {

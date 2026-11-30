@@ -188,7 +188,9 @@ describe('migration plan', () => {
   it('names reviewing and applying the migration as the typed next actions', async () => {
     const project = await plannableProject();
 
-    const run = await harness(project).run(['migration', 'plan'], {
+    const run = await harness(project, {
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+    }).run(['migration', 'plan'], {
       cwd: project.dir,
       isTty: { stdout: true },
     });
@@ -200,16 +202,30 @@ describe('migration plan', () => {
     ]);
   });
 
+  it('says to apply the migration with --db <url> when the config names no connection', async () => {
+    const project = await plannableProject();
+
+    const run = await harness(project).run(['migration', 'plan'], {
+      cwd: project.dir,
+      isTty: { stdout: true },
+    });
+
+    expect(run.presented?.presentation.next?.at(-1)).toEqual({
+      kind: 'run-command',
+      label: 'Apply the migration',
+      command: 'prisma-test db migrate --db <url>',
+    });
+  });
+
   it('repeats --config in the db migrate command it says to run next', async () => {
     const project = await plannableProject();
 
-    const run = await harness(project).run(
-      ['migration', 'plan', '--config', 'app/prisma.config.ts'],
-      {
-        cwd: project.dir,
-        isTty: { stdout: true },
-      },
-    );
+    const run = await harness(project, {
+      overrides: { db: { connection: 'postgres://localhost/app' } },
+    }).run(['migration', 'plan', '--config', 'app/prisma.config.ts'], {
+      cwd: project.dir,
+      isTty: { stdout: true },
+    });
 
     expect(run.presented?.presentation.next?.at(-1)).toEqual({
       kind: 'run-command',
@@ -586,7 +602,7 @@ describe('migration plan', () => {
       expect(!result.ok && result.failure.toEnvelope().nextActions).toEqual([
         {
           kind: 'user-choice',
-          label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`, add the rewrites the message describes to the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate\``,
+          label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`, add the rewrites the message describes to the migration.ts it writes, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate --db <url>\``,
         },
       ]);
     });
@@ -619,7 +635,7 @@ describe('migration plan', () => {
         {
           kind: 'user-choice',
           label:
-            'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
+            'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --db <url>`',
         },
       ]);
     });

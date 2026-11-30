@@ -990,7 +990,9 @@ describe('migrate', () => {
     });
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.migrate).toHaveBeenCalledWith(
-      expect.objectContaining({ invocation: { ...invocation, rerunArgs: [] } }),
+      expect.objectContaining({
+        invocation: { ...invocation, configNamesConnection: true, rerunArgs: [] },
+      }),
     );
   });
 

@@ -58,7 +58,7 @@ import { assertFrameworkComponentsCompatible } from '../../utils/framework-compo
 import { migrationPlanKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
-import { type CliInvocation, selfEmitCommand } from '../../utils/printed-command';
+import { type CliInvocation, cliInvocation, selfEmitCommand } from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import {
   type AnswerPlanQuestions,
@@ -159,11 +159,11 @@ function placeholderSummary(
 }
 
 /** The invocation the plan's printed commands repeat: `migration plan` takes no `--db`. */
-function invocationOf(options: {
-  readonly cwd: string;
-  readonly configPath?: string;
-}): CliInvocation {
-  return { cwd: options.cwd, configPath: options.configPath, dbGiven: false };
+function invocationOf(options: MigrationPlanOptions): CliInvocation {
+  return cliInvocation(
+    { cwd: options.cwd, configPath: options.configPath, config: options.config },
+    undefined,
+  );
 }
 
 /** The origin of a plan from an empty database: no models, so no statement resolves. */

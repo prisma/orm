@@ -4,7 +4,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import type { NextAction } from '@prisma/cli-engine/protocol';
 import { join, relative } from 'pathe';
-import { type CliInvocation, cliCommand } from './printed-command';
+import { advisesDbFlag, type CliInvocation, cliCommand } from './printed-command';
 
 /**
  * The typed remediation the CLI attaches to its own errors and findings.
@@ -123,8 +123,9 @@ export function snapshotRewriteAt(
         'emits contract.json from the contract source and writes the snapshot again from the installed extension',
     };
   }
-  const database =
-    invocation?.dbGiven === true ? 'the database --db names' : 'the configured database';
+  const database = advisesDbFlag(invocation)
+    ? 'the database --db names'
+    : 'the configured database';
   return head.reachedByMigration
     ? {
         snapshotDirectory,

@@ -32,6 +32,7 @@ import {
 } from '../../utils/command-helpers';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
+import { cliInvocation } from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import type { ControlClient } from '../types';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
@@ -189,11 +190,10 @@ export async function executeMigrationNewCommand(
     }
     fromHash = matchedHashes[0] ?? null;
   } else {
-    const origin = resolveDefaultOriginHash(aggregate.app, {
-      cwd,
-      configPath: options.configPath,
-      dbGiven: false,
-    });
+    const origin = resolveDefaultOriginHash(
+      aggregate.app,
+      cliInvocation({ cwd, configPath: options.configPath, config }, undefined),
+    );
     if (!origin.ok) {
       return notOk(origin.failure);
     }
