@@ -10,7 +10,7 @@ This file is a first version, recorded on 2026-11-28 from the projects' plans. W
 
 ## 0. Before the next release candidate ships
 
-The next release candidate is the first to contain the stored-files work (format versions, prisma/orm#31200; hash rules, #31203; marker check, #31198; closed out in #31277), the capabilities rename (#31263) and Prisma's own tables (#31234). Cut it only after #31234 merges.
+The next release candidate is the first to contain the stored-files work (format versions, prisma/orm#31200; hash rules, #31203; marker check, #31198; closed out in #31277), the capabilities rename (#31263) and Prisma's own tables (#31234). #31234 merged on 2026-11-30, so nothing in this stream holds the release candidate back any more.
 
 | # | Item | Owner | Check |
 | --- | --- | --- | --- |
