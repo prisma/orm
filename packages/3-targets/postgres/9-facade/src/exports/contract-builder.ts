@@ -10,6 +10,7 @@ export type {
   StorageHashBase,
 } from '@internal/contract/types';
 export type { CodecDescriptor, DataType } from '@internal/framework-components/codec';
+export type { IndexTypeBuilder, IndexTypeRegistration } from '@internal/sql-contract/index-types';
 export type { ForeignKeyIndex, ReferentialAction } from '@internal/sql-contract/types';
 export type {
   CheckNode,

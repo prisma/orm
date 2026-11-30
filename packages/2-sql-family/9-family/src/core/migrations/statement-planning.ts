@@ -17,6 +17,7 @@ import {
 } from '@internal/framework-components/control';
 import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import {
@@ -528,6 +529,10 @@ class StatementPlanner<TCall extends StatementPlanningCall> {
       case 'enumValue':
       case 'valueObjectField':
         return ok(PLANNED_WITH_DIFF);
+      default: {
+        const later: '%future added value' = statement.entity;
+        throw new InvariantError(`A rename statement has the entity "${later}".`);
+      }
     }
   }
 
@@ -1206,13 +1211,34 @@ export function backfillOfDefaultedField(
 function operationsOutsideStatementPlanner(
   statement: ResolvedMigrationStatement,
 ): StatementOperations {
-  if (statement.kind === 'rename') return plannedAt([]);
+  switch (statement.kind) {
+    case 'rename':
+      return plannedAt([]);
+    case 'backfill':
+    case 'convert':
+      return operationsOfDataStatement(statement);
+    default: {
+      const later: '%future added value' = statement.kind;
+      throw new InvariantError(`A migration statement has the kind "${later}".`);
+    }
+  }
+}
+
+function operationsOfDataStatement(
+  statement: Extract<ResolvedMigrationStatement, { readonly kind: 'backfill' | 'convert' }>,
+): StatementOperations {
   switch (statement.entity) {
     case 'field':
       return plannedAt([]);
     case 'valueObjectField':
     case 'model':
       return PLANNED_WITH_DIFF;
+    default: {
+      const later: '%future added value' = statement.entity;
+      throw new InvariantError(
+        `A migration statement has the kind "${statement.kind}" and the entity "${later}".`,
+      );
+    }
   }
 }
 

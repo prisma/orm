@@ -19,7 +19,11 @@ export type UnionFieldType = {
   readonly members: ReadonlyArray<ScalarFieldType | ValueObjectReference>;
 };
 
-export type ContractFieldType = ScalarFieldType | ValueObjectReference | UnionFieldType;
+export type ContractFieldType =
+  | ScalarFieldType
+  | ValueObjectReference
+  | UnionFieldType
+  | { readonly kind: '%future added value' };
 
 export type ContractField = {
   readonly nullable: boolean;

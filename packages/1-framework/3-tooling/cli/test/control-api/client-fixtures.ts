@@ -65,6 +65,7 @@ export function createMockComponents() {
     deserializeContract: (ir: unknown) => ir as Contract,
     readMarker: async () => null,
     readAllMarkers: async () => new Map(),
+    readDatabaseConfig: async () => ({ policies: undefined }),
     readLedger: async () => [],
     verify: async (): Promise<VerifyDatabaseResult> => ({
       ok: true,

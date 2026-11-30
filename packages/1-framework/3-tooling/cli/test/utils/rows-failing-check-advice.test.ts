@@ -33,6 +33,7 @@ describe('the advice when existing rows fail a check the apply adds', () => {
       { rowsFailingCheck: replacing },
       onDisk({ directory: '/work/app/migrations/app/20260101T0000_country', from: FROM }),
       PROJECT,
+      true,
     );
 
     expect(labels(error)).toEqual([
@@ -47,6 +48,7 @@ describe('the advice when existing rows fail a check the apply adds', () => {
       { rowsFailingCheck: adding },
       onDisk({ directory: '/work/app/migrations/app/20260101T0000_country', from: FROM }),
       { ...PROJECT, rerunArgs: ['--advance-ref', 'db'] },
+      true,
     );
 
     expect(labels(error)).toEqual([

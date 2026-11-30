@@ -757,21 +757,20 @@ export function createDbSignCommand(
         }
         const migrate = cliCommand(cliInvocation(ctx, args.flags.db), 'db migrate');
         const changePolicy = signed.value.changePolicy;
-        const recovery: SchemaDriftRecovery =
-          changePolicy === undefined || changePolicy.includes('reconcile')
-            ? { kind: 'db-update' }
-            : {
-                kind: 'migrations',
-                signEarlier: cliCommand(cliInvocation(ctx, args.flags.db), 'db sign', [
-                  MIGRATION_DIRECTORY_PLACEHOLDER,
-                  ...signRerunArgs({
-                    contractRef: undefined,
-                    advanceRef: args.flags.advanceRef,
-                    noAdvanceRef: args.flags.noAdvanceRef,
-                    force: args.flags.force,
-                  }),
-                ]),
-              };
+        const recovery: SchemaDriftRecovery = changePolicy.includes('reconcile')
+          ? { kind: 'db-update' }
+          : {
+              kind: 'migrations',
+              signEarlier: cliCommand(cliInvocation(ctx, args.flags.db), 'db sign', [
+                MIGRATION_DIRECTORY_PLACEHOLDER,
+                ...signRerunArgs({
+                  contractRef: undefined,
+                  advanceRef: args.flags.advanceRef,
+                  noAdvanceRef: args.flags.noAdvanceRef,
+                  force: args.flags.force,
+                }),
+              ]),
+            };
         const refusing = spacesRefusingDatabase(
           spaces.map(
             (outcome) => [outcome.space, failedSchemaOf(outcome)?.schema.issues ?? []] as const,

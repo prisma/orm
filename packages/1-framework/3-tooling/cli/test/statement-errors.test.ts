@@ -172,7 +172,7 @@ describe('errorStatementNeedsMigrationFile', () => {
     ).toEnvelope();
 
     const adopt =
-      'The database has no marker, so `db migrate` applies every migration on disk from the first, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+      'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
     expect((envelope.nextActions ?? []).map(({ kind, label }) => [kind, label])).toEqual([
       [
         'user-choice',

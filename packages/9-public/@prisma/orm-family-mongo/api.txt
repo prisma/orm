@@ -1067,16 +1067,20 @@
 ./contract: type RootModelName<TContract extends MongoContract, RootName extends keyof TContract['roots'] & string> = TContract['roots'][RootName] extends { readonly model: infer M extends string; } ? M & keyof MongoModelsMap<TContract> : never
 ./emitter: const mongoEmission: { id: string; generateStorageType(contract: Contract, storageHashTypeName: string): string; generateModelStorageType(_modelName: string, model: ContractModelBase): string; resolveStorageValueSet(_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract): undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; getFamilyImports(typesModule: string): ReadonlyArray<ImportRequirement>; getFamilyTypeAliases(): string; getTypeMapsExpression(): string; getContractWrapper(contractBaseName: string, typeMapsName: string): string; }
 ./family/control-adapter: interface MarkerOperations
+./family/control-adapter: interface MarkerOperations, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MarkerOperations, readonly required property markerLocation: string
 ./family/control-adapter: interface MarkerOperations, required method initMarker(space: string, destination: MarkerDestination): Promise<void>
+./family/control-adapter: interface MarkerOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./family/control-adapter: interface MarkerOperations, required method readMarker(space: string): Promise<ContractMarkerRecord | null>
 ./family/control-adapter: interface MarkerOperations, required method updateMarker(space: string, expectedFrom: string, destination: MarkerDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
 ./family/control-adapter: interface MarkerOperations, required method writeLedgerEntry(space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
+./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property markerLocation: string
 ./family/control-adapter: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
 ./family/control-adapter: interface MongoControlAdapter, required method initMarker(driver: ControlDriverInstance<'mongo', TTarget>, space: string, destination: MarkerDestination): Promise<void>
 ./family/control-adapter: interface MongoControlAdapter, required method introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>
 ./family/control-adapter: interface MongoControlAdapter, required method readAllMarkers(driver: ControlDriverInstance<'mongo', TTarget>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./family/control-adapter: interface MongoControlAdapter, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', TTarget>): Promise<DatabaseConfigRecord>
 ./family/control-adapter: interface MongoControlAdapter, required method readLedger(driver: ControlDriverInstance<'mongo', TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./family/control-adapter: interface MongoControlAdapter, required method readMarker(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractMarkerRecord | null>
 ./family/control-adapter: interface MongoControlAdapter, required method updateMarker(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expectedFrom: string, destination: MarkerDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
@@ -1211,16 +1215,20 @@
 ./family: interface FieldRewrite, readonly required property command: RawUpdateManyCommand
 ./family: interface FieldRewrite, readonly required property field: string
 ./family: interface MarkerOperations
+./family: interface MarkerOperations, readonly required property databaseConfigLocation: string
 ./family: interface MarkerOperations, readonly required property markerLocation: string
 ./family: interface MarkerOperations, required method initMarker(space: string, destination: MarkerDestination): Promise<void>
+./family: interface MarkerOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
 ./family: interface MarkerOperations, required method readMarker(space: string): Promise<ContractMarkerRecord | null>
 ./family: interface MarkerOperations, required method updateMarker(space: string, expectedFrom: string, destination: MarkerDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>
 ./family: interface MarkerOperations, required method writeLedgerEntry(space: string, entry: { readonly edgeId: string; readonly from: string; readonly to: string; readonly migrationName: string; readonly migrationHash: string; readonly operations: readonly unknown[]; }): Promise<void>
+./family: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family: interface MongoControlAdapter, readonly required property markerLocation: string
 ./family: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
 ./family: interface MongoControlAdapter, required method initMarker(driver: ControlDriverInstance<'mongo', TTarget>, space: string, destination: MarkerDestination): Promise<void>
 ./family: interface MongoControlAdapter, required method introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>
 ./family: interface MongoControlAdapter, required method readAllMarkers(driver: ControlDriverInstance<'mongo', TTarget>): Promise<ReadonlyMap<string, ContractMarkerRecord>>
+./family: interface MongoControlAdapter, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', TTarget>): Promise<DatabaseConfigRecord>
 ./family: interface MongoControlAdapter, required method readLedger(driver: ControlDriverInstance<'mongo', TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./family: interface MongoControlAdapter, required method readMarker(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractMarkerRecord | null>
 ./family: interface MongoControlAdapter, required method updateMarker(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expectedFrom: string, destination: MarkerDestination, checkedPolicies?: DatabasePolicies): Promise<boolean>

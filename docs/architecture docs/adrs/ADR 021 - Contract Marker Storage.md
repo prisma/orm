@@ -163,7 +163,7 @@ createRunner({
 ## Security
 - The marker table should be owned by a role with DDL privileges
 - Application roles require SELECT on `prisma.signatures` only: the SQL client's check on first use reads the application space's row and never the policies
-- Any role that runs Prisma's commands reads `prisma.config` as well as `prisma.signatures`, since the commands read the policies; the runner role also writes both tables and the ledger, and owns the `prisma` schema, since a later release may change these tables
+- A role that runs a command that reads the policies (`db migrate`, `db update`, `db sign`, `migration status`) reads `prisma.config` as well as `prisma.signatures`; `db verify` reads `prisma.signatures` only; the runner role also writes both tables and the ledger, and owns the `prisma` schema, since a later release may change these tables
 - No secrets are stored in the marker or ledger
 
 ## Alternatives considered

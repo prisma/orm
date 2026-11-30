@@ -115,6 +115,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
       },
       onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),
       PROJECT,
+      true,
     );
 
     expect(labels(error)).toEqual([
@@ -131,6 +132,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
       { rowsHoldingValue: [withoutEdit] },
       onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),
       PROJECT,
+      true,
     );
 
     expect(labels(error)).toHaveLength(1);
@@ -197,6 +199,7 @@ describe('the advice when a removed enum value is still held by rows of a requir
         { rowsHoldingValue: several },
         onDisk({ directory: '/work/app/migrations/app/20260101T0000_retire', from: FROM }),
         PROJECT,
+        true,
       );
 
       expect(labels(error)).toEqual([

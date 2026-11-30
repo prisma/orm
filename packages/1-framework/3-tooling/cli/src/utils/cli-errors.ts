@@ -25,7 +25,11 @@ import {
   errorTargetMigrationNotSupported,
   errorUnexpected,
 } from '@internal/errors/control';
-import type { RefResolutionError } from '@internal/migration-tools/ref-resolution';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import type {
+  RefResolutionError,
+  RefResolutionNotFound,
+} from '@internal/migration-tools/ref-resolution';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -42,6 +46,8 @@ import {
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
+  noMarkerText,
+  onlyWhenEmpty,
   planAction,
   printedChoicePlan,
   printedPath,
@@ -65,6 +71,9 @@ export {
   errorUnfilledPlaceholder,
   placeholder,
 } from '@internal/errors/migration';
+
+import { InvariantError } from '@internal/utils/invariant-error';
+
 export {
   CliStructuredError,
   errorConfigFileNotFound,
@@ -523,17 +532,23 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
 
 /**
  * The choices a refusal of `migration plan`'s origin gives, for `reason`: a plan from a contract
- * `migration plan` can start from, and the `db` ref pointed at one, which `migration ref set` takes only for a
- * contract a migration records.
+ * `migration plan` can start from, and the `db` ref pointed at the contract the database is at,
+ * which `migration ref set` takes for any contract a migration ends at: the one there is, or one
+ * `migration list` shows.
  */
 function originChoices(space: PlanSpace, reason: string, invocation: CliInvocation | undefined) {
   const choice = migrationPlanChoice(space, reason);
-  const refTargets = choice.candidates.filter((candidate) => candidate !== '@empty');
+  const recorded = [...space.graph.nodes].filter((hash) => hash !== EMPTY_CONTRACT_HASH);
+  const [onlyRecorded] = recorded;
   const refSet = cliCommand(invocation, 'migration ref set', ['db', CONTRACT_PLACEHOLDER]);
   const refChoice = `Point the db ref at the contract your database is at with \`${refSet}\`, replacing ${CONTRACT_PLACEHOLDER} with ${
-    refTargets.length > 0
-      ? `one of ${refTargets.map((target) => `\`${target}\``).join(', ')}`
-      : `a contract \`${cliCommand(invocation, 'migration list')}\` shows`
+    recorded.length === 1 && onlyRecorded !== undefined
+      ? `\`${onlyRecorded}\``
+      : `a contract \`${cliCommand(invocation, 'migration list')}\` shows${
+          recorded.length > 1
+            ? ` (\`${cliCommand(invocation, 'migration status')}\` shows the contract the database's marker names)`
+            : ''
+        }`
   }`;
   return { plan: printedChoicePlan(invocation, choice, []), refChoice };
 }
@@ -923,6 +938,21 @@ export function errorConsentUnused(
   });
 }
 
+/** The answers an `answerQuestions` callback gave do not answer the plan's questions. */
+export function errorPlanAnswerInvalid(
+  summary: string,
+  meta: Readonly<Record<string, unknown>>,
+): ActionableCliError {
+  const fix =
+    "Return one answer per question, in order, each with a verb from the question's verbs and text its validate accepts, or throw to refuse.";
+  return new ActionableCliError('MIGRATION.PLAN_ANSWER_INVALID', summary, {
+    why: 'answerQuestions returned answers that do not fit the questions it was asked.',
+    fix,
+    nextActions: [chooseAction(fix)],
+    meta,
+  });
+}
+
 /**
  * `delete` or `allow` statements given to a programmatic call match no question the plan asks,
  * so they consent to nothing.
@@ -1158,9 +1188,14 @@ export function planThenApply(
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
+  const adoptFirst = noMarkerText(invocation, plan);
+  const emptyOnly = onlyWhenEmpty(adoptFirst, plan);
   return {
     fix: [
-      'Plan the missing edge, then apply it:',
+      ...(adoptFirst === undefined ? [] : [`${adoptFirst}.`]),
+      emptyOnly
+        ? 'On an empty database, plan the missing edge, then apply it:'
+        : 'Plan the missing edge, then apply it:',
       `  1. ${planStep}`,
       `  2. ${applyCommand}`,
       `${ROLLBACK_IS_DESTRUCTIVE}.`,
@@ -1169,9 +1204,12 @@ export function planThenApply(
     ].join('\n'),
     nextActions: [
       planAction('Plan the missing edge', printed),
+      ...(adoptFirst === undefined ? [] : [chooseAction(adoptFirst)]),
       printed.kind === 'runs'
-        ? runCommandAction('Apply it', applyCommand)
-        : chooseAction(`Then apply it with \`${applyCommand}\``),
+        ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
+        : chooseAction(
+            `${emptyOnly ? 'Then, on an empty database, apply' : 'Then apply'} it with \`${applyCommand}\``,
+          ),
       chooseAction(ROLLBACK_IS_DESTRUCTIVE),
       chooseAction(RENAMES_AND_DATA_NEED_MORE),
       runCommandAction('Inspect the on-disk graph', listCommand),
@@ -1285,13 +1323,21 @@ export function errorAmbiguousMigrationRef(
   );
 }
 
+function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
+  switch (grammar) {
+    case 'contract':
+      return 'Provide a valid contract hash, ref name, or migration directory name.';
+    case 'migration':
+      return 'Provide a valid migration directory name or migration hash.';
+    default:
+      throw new InvariantError(`A ref resolution failed for the grammar "${grammar}".`);
+  }
+}
+
 export function mapRefResolutionError(error: RefResolutionError): ActionableCliError {
   switch (error.kind) {
     case 'not-found': {
-      const fix =
-        error.grammar === 'contract'
-          ? 'Provide a valid contract hash, ref name, or migration directory name.'
-          : 'Provide a valid migration directory name or migration hash.';
+      const fix = refNotFoundFix(error.grammar);
       return new ActionableCliError(
         'MIGRATION.REF_NOT_FOUND',
         `Not a known ${error.grammar} reference: "${error.input}"`,
@@ -1336,5 +1382,9 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
           meta: { input: error.input },
         },
       );
+    default: {
+      const later: '%future added value' = error.kind;
+      throw new InvariantError(`A ref resolution failed with a failure of kind "${later}".`);
+    }
   }
 }

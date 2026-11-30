@@ -50,7 +50,8 @@ export type FromResolution =
       fromContract: Contract;
       defaultOriginForks?: DefaultOriginForks;
     }
-  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract };
+  | { kind: 'auto-baseline'; fromHash: string; fromContract: Contract }
+  | { kind: '%future added value'; fromHash: string | null; fromContract: Contract | null };
 
 export interface ResolveFromForPlanInput {
   readonly optionsFrom?: string | undefined;

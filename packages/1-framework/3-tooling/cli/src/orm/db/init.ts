@@ -68,6 +68,7 @@ function initPresentations(inputs: {
 }
 
 function initDocument(inputs: {
+  readonly mode: 'plan' | 'apply';
   readonly value: DbInitSuccess;
   readonly targetId: string;
   readonly advancedRef: { readonly name: string; readonly hash: string } | null;
@@ -78,7 +79,7 @@ function initDocument(inputs: {
   const { value } = inputs;
   return {
     ok: true,
-    mode: value.mode,
+    mode: inputs.mode,
     plan: {
       targetId: inputs.targetId,
       destination: {
@@ -180,6 +181,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
       const snapshotIR = preflight.value;
       const advancement = refName === null ? null : { name: refName, contractIR: snapshotIR };
 
+      const mode = args.flags.dryRun ? 'plan' : 'apply';
       let document: MigrationCommandResult;
       try {
         await client.connect(dbConnection);
@@ -188,7 +190,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         const result = await client.dbInit({
           onUnrecordedSnapshot: unrecordedSnapshotWarning(ctx.report, 'db init', ctx.cwd),
           contract: contractJson,
-          mode: args.flags.dryRun ? 'plan' : 'apply',
+          mode,
           migrationsDir,
           invocation: cliInvocation(ctx, args.flags.db),
           onPlannerWarnings: plannerWarnings.onPlannerWarnings,
@@ -201,7 +203,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         }
 
         const advancementHash =
-          result.value.mode === 'apply'
+          mode === 'apply'
             ? (result.value.marker?.storageHash ?? result.value.destination.storageHash)
             : result.value.destination.storageHash;
         if (result.value.mode === 'apply') {
@@ -225,7 +227,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
                 refsDir,
                 migrationsDir,
                 contractIR: advancement.contractIR,
-                mode: result.value.mode,
+                mode,
                 hash: advancementHash,
               });
         if (!advanced.ok) {
@@ -233,6 +235,7 @@ export function createDbInitCommand(createClient: CreateControlClient) {
         }
 
         document = initDocument({
+          mode,
           value: result.value,
           targetId: ctx.config.target.targetId,
           advancedRef: advanced.value.advancedRef,

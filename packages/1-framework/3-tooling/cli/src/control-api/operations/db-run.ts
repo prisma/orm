@@ -33,11 +33,8 @@ import {
   type ContractMarkerRecordLike,
   type ContractSpaceAggregate,
   collectAggregateNamespaces,
-  type PlannerError,
   planMigration,
-  requireHeadRef,
 } from '@internal/migration-tools/aggregate';
-import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import {
   contractSnapshotDir,
   type SnapshotContentVerifier,
@@ -54,15 +51,9 @@ import {
   errorStatementNeedsMigrationFile,
   type UnreadableSnapshot,
 } from '../../utils/cli-errors';
-import { dbInitPlanningFailedError, dbInitRunnerFailureError } from '../../utils/db-init-failure';
+import { dbInitRunnerFailureError } from '../../utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../utils/db-update-failure';
-import {
-  errorExtensionNoInvariantPath,
-  errorExtensionPathUnreachable,
-  type UnplannableExtensionSpace,
-} from '../../utils/extension-path-failure';
 import { dbUpdateKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
-import { planningRefusedError } from '../../utils/planning-refused-error';
 import {
   type DataProtectionRefusedOperation,
   declaredSettingsText,
@@ -124,13 +115,13 @@ import {
   refuseForbiddenChanges,
 } from './database-policies';
 import { stripOperations } from './migration-helpers';
-import { structuralPathOf } from './no-invariant-path';
 import {
   appSpaceOf,
   type MigrationPlanArguments,
   migrationPlanForDatabase,
   type PlanEnd,
 } from './plan-arguments';
+import { mapPlannerError } from './planner-error';
 import {
   buildPerSpaceBreakdown,
   collectOrdered,
@@ -286,16 +277,14 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       app: appSpace,
       markers: markerRows,
       inForce: databasePoliciesInForce(
-        markerRows,
-        aggregate.app.spaceId,
-        familyInstance.markerLocation,
+        await familyInstance.readDatabaseConfig({ driver }),
+        familyInstance.databaseConfigLocation,
       ),
       ref: options.ref,
       permitPolicyChange: options.permitPolicyChange,
       overrideChangePolicy: false,
       targetHash: contract.storage.storageHash,
       invocation: options.invocation,
-      migrationPlan,
     });
     if (!checked.ok) {
       return notOk(checked.failure);
@@ -918,62 +907,6 @@ function detectOrphanMarkers(
     meta: {
       violations: orphans.map((spaceId) => ({ kind: 'orphanMarker', spaceId })),
     },
-  });
-}
-
-function mapPlannerError(
-  error: PlannerError,
-  context: {
-    readonly action: 'dbInit' | 'dbUpdate';
-    readonly aggregate: ContractSpaceAggregate;
-    readonly markerRows: ReadonlyMap<string, { readonly storageHash: string }>;
-    readonly invocation: CliInvocation;
-    /** The `migration plan` that takes the database where `db update` was going. */
-    readonly migrationPlan: MigrationPlanArguments;
-    readonly statements: readonly StatementText[];
-    readonly resolved: readonly ResolvedMigrationStatement[];
-  },
-): CliStructuredError {
-  if (error.kind === 'planFromDiffFailed') {
-    return context.action === 'dbInit'
-      ? dbInitPlanningFailedError(error.conflicts, {
-          migrationPlanOrigin: context.migrationPlan.from,
-          invocation: context.invocation,
-        })
-      : planningRefusedError(error.conflicts, {
-          invocation: context.invocation,
-          migrationPlan: context.migrationPlan,
-          statements: context.statements,
-          resolved: context.resolved,
-        });
-  }
-  if (error.kind === 'policyConflict') {
-    throw new InvariantError(
-      `The planner refused the planning policy db init and db update give it, which plans the app space from the diff and walks every extension space's graph: ${error.detail}`,
-    );
-  }
-  const space = context.aggregate.extensions.find(({ spaceId }) => spaceId === error.spaceId);
-  if (space === undefined) {
-    throw new InvariantError(
-      `The planner named extension space "${error.spaceId}", which the aggregate does not hold.`,
-    );
-  }
-  const headRef = requireHeadRef(space);
-  const unplannable: UnplannableExtensionSpace = {
-    spaceId: error.spaceId,
-    fromHash: context.markerRows.get(error.spaceId)?.storageHash ?? EMPTY_CONTRACT_HASH,
-    targetHash: headRef.hash,
-    command: context.action === 'dbInit' ? 'db init' : 'db update',
-    invocation: context.invocation,
-  };
-  if (error.kind === 'extensionPathUnreachable') {
-    return errorExtensionPathUnreachable(unplannable);
-  }
-  return errorExtensionNoInvariantPath({
-    ...unplannable,
-    required: headRef.invariants,
-    missing: error.missingInvariants,
-    structuralPath: structuralPathOf(space.graph(), unplannable.fromHash, unplannable.targetHash),
   });
 }
 

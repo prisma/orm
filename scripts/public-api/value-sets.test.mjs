@@ -117,6 +117,40 @@ describe('findValueSets', () => {
     ]);
   });
 
+  it('reads a union told apart by a second property as open when that property has the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Rename = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; }",
+        "./a: type OpenRename = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: 'field'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenRename', true],
+        ['Rename', false],
+      ],
+    );
+  });
+
+  it('reads a union of several kinds as closed when only a second property has the sentinel', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Statement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; }",
+        "./a: type TwoKinds = { readonly kind: 'a'; readonly entity: 'x'; } | { readonly kind: 'b'; readonly entity: '%future added value'; }",
+        "./a: type OpenStatement = { readonly kind: 'rename'; readonly entity: 'model'; } | { readonly kind: 'rename'; readonly entity: '%future added value'; } | { readonly kind: 'convert'; readonly entity: 'field'; } | { readonly kind: '%future added value'; readonly entity: string; }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['OpenStatement', true],
+        ['Statement', false],
+        ['TwoKinds', false],
+      ],
+    );
+  });
+
   it('finds a union of object types written inline, and its open form with shared members', () => {
     const sets = findValueSets(
       api(
@@ -245,6 +279,22 @@ describe('findValueSets', () => {
     );
   });
 
+  it('finds a union written on a property of an alias that is an object type or an intersection', () => {
+    const sets = findValueSets(
+      api(
+        "./a: type Ended = { readonly kind: 'statement'; readonly outcome: 'ok' | 'failed'; readonly ms: number; } & ({ readonly returns: 'rows'; } | { readonly returns: 'stats'; })",
+        "./a: type Open = { readonly source: 'driver' | (string & {}); }",
+      ),
+    );
+    deepStrictEqual(
+      sets.map(({ name, open }) => [name, open]),
+      [
+        ['Ended.outcome', false],
+        ['Open.source', true],
+      ],
+    );
+  });
+
   it('finds a union whose branches share a member union', () => {
     const sets = findValueSets(
       api(
@@ -313,11 +363,20 @@ describe('checkValueSets', () => {
   it('fails on a declaration with no reason or an unknown status', () => {
     const problems = checkValueSets(lists, [
       { ...closedDirection, reason: '' },
-      { ...closedDirection, type: 'Unmarked', status: 'shut' },
+      { ...closedDirection, type: 'Unmarked', status: 'pending' },
     ]);
     deepStrictEqual(problems.length, 2);
     match(problems[0], /Direction: the declaration needs a reason/);
-    match(problems[1], /Unmarked: status "shut" is not one of/);
+    match(problems[1], /Unmarked: status "pending" is not one of closed, input, type-parameter/);
+  });
+
+  it('fails on a declaration with a key the format does not have', () => {
+    const problems = checkValueSets(lists, [
+      { ...closedDirection, recommended: 'open' },
+      { ...closedDirection, type: 'Unmarked' },
+    ]);
+    deepStrictEqual(problems.length, 1);
+    match(problems[0], /Direction: the declaration has the key "recommended"/);
   });
 
   it('fails on two entries for one set', () => {
@@ -328,84 +387,6 @@ describe('checkValueSets', () => {
     ]);
     deepStrictEqual(problems.length, 1);
     match(problems[0], /Direction is declared twice/);
-  });
-
-  it('allows pending only in the framework domain, with a recommendation', () => {
-    const framework = {
-      package: '@prisma/orm-framework',
-      text: api(
-        "./components: type Phase = 'a' | 'b'",
-        "./type-implementations: type Tag = 'a' | 'b'",
-      ),
-    };
-    const pending = {
-      package: '@prisma/orm-framework',
-      type: 'Phase',
-      status: 'pending',
-      reason: 'Waits.',
-    };
-    const problems = checkValueSets(
-      [...lists, framework],
-      [
-        closedDirection,
-        { ...pending, type: 'Unmarked', package: PACKAGE, recommended: 'open' },
-        pending,
-        { ...pending, type: 'Tag', recommended: 'open' },
-      ],
-    );
-    deepStrictEqual(problems.length, 3);
-    match(problems[0], /Unmarked is pending, but it is not in the framework domain/);
-    match(problems[1], /Phase: a pending declaration needs "recommended"/);
-    match(problems[2], /Tag is pending, but it is not in the framework domain/);
-  });
-
-  it('fails on a recommendation that is not a status, or on one given outside pending', () => {
-    const framework = {
-      package: '@prisma/orm-framework',
-      text: api("./components: type Phase = 'a' | 'b'"),
-    };
-    const problems = checkValueSets(
-      [...lists, framework],
-      [
-        { ...closedDirection, recommended: 'open' },
-        { ...closedDirection, type: 'Unmarked' },
-        {
-          package: '@prisma/orm-framework',
-          type: 'Phase',
-          status: 'pending',
-          recommended: 'shut',
-          reason: 'Waits.',
-        },
-      ],
-    );
-    deepStrictEqual(problems.length, 2);
-    match(problems[0], /Direction: only a pending declaration has "recommended"/);
-    match(problems[1], /Phase: a pending declaration needs "recommended", one of/);
-  });
-
-  it('refuses pending once the release is not a prerelease', () => {
-    const framework = {
-      package: '@prisma/orm-framework',
-      text: api("./components: type Phase = 'a' | 'b'"),
-    };
-    const declarations = [
-      closedDirection,
-      { ...closedDirection, type: 'Unmarked' },
-      {
-        package: '@prisma/orm-framework',
-        type: 'Phase',
-        status: 'pending',
-        recommended: 'open',
-        reason: 'Waits.',
-      },
-    ];
-    deepStrictEqual(
-      checkValueSets([...lists, framework], declarations, { version: '8.0.0-rc.25' }),
-      [],
-    );
-    const problems = checkValueSets([...lists, framework], declarations, { version: '8.0.0' });
-    deepStrictEqual(problems.length, 1);
-    match(problems[0], /Phase is pending, but 8\.0\.0 is not a prerelease/);
   });
 
   it('passes when every set is open or declared', () => {

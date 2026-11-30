@@ -69,12 +69,13 @@ function factsOf(input: AdviceInput): RunnerFailureFacts {
   };
 }
 
-export function migrateError(input: AdviceInput, invocation: CliInvocation) {
+export function migrateError(input: AdviceInput, invocation: CliInvocation, signPermitted = true) {
   return migrateRunnerFailureError(
     runnerFailureOf(input),
     factsOf(input),
     input.failedMigration === undefined ? undefined : onDisk(input.failedMigration),
     invocation,
+    signPermitted,
   );
 }
 

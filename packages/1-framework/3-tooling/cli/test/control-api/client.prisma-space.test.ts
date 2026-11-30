@@ -84,6 +84,7 @@ function clientWith(
       reads.push('readAllMarkers');
       return new Map();
     },
+    readDatabaseConfig: async () => ({ policies: undefined }),
   } as unknown as ControlFamilyInstance<string, unknown>;
   const family = {
     familyId: 'sql',

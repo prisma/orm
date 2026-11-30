@@ -423,19 +423,6 @@ describe('removedPackageResults', () => {
   });
 });
 
-describe('runWorker', () => {
-  it('hands the worker a job larger than a command-line argument may be', async () => {
-    const records = Array.from({ length: 20000 }, (_, n) => ({ reason: `${n} `.padEnd(100, 'x') }));
-    const result = await runWorker({
-      name: '@prisma/missing',
-      dir: join(here, 'missing'),
-      records,
-    });
-    strictEqual(result.name, '@prisma/missing');
-    match(result.problems[0], /^@prisma\/missing: /);
-  });
-});
-
 describe('main', () => {
   const root = join(here, '..', '..');
   const breakIn = (job) => ({
@@ -560,6 +547,25 @@ describe('main', () => {
       const { code, err } = await run(['--jobs', jobs], '8.0.0');
       strictEqual(code, 1);
       match(err, /--jobs must be a positive whole number/);
+    }
+  });
+});
+
+describe('runWorker', () => {
+  it('hands the worker a job larger than a command line can carry', async () => {
+    const result = await runWorker({
+      name: '@prisma/huge',
+      records: ['x'.repeat(4 * 1024 * 1024)],
+    });
+    strictEqual(result.name, '@prisma/huge');
+    match(result.problems[0], /^@prisma\/huge: /);
+  });
+
+  it('waits for a large reply before the worker ends', async () => {
+    const name = `@prisma/${'n'.repeat(20 * 1024 * 1024)}`;
+    for (let run = 0; run < 3; run++) {
+      const result = await runWorker({ name });
+      strictEqual(result.problems[0].startsWith(`${name}: `), true);
     }
   });
 });

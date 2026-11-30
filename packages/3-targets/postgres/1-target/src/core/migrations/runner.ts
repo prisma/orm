@@ -39,7 +39,6 @@ import {
   failedPrecheckWhy,
   isPrismaSpace,
   schemaCheckWhy,
-  storedDatabasePolicies,
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
@@ -58,7 +57,6 @@ import {
   type PrismaTableName,
   prismaTablesMissingSummary,
   qualifiedPrismaTable,
-  RECORD_DATABASE_POLICIES_SQL,
 } from '../prisma-tables';
 import { type CapabilitiesByVersion, postgresCapabilitiesByVersion } from '../server-version';
 import { readPostgresServerVersionNumber } from '../server-version-number';
@@ -299,7 +297,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         ? options.databasePolicies
         : undefined;
     if (onlyPolicies !== undefined) {
-      await this.recordDatabasePolicies(driver, onlyPolicies);
+      await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
     } else if (!isSelfEdgeNoOp) {
       const markerResult = await this.upsertMarker(driver, options, existingMarker, space);
       if (!markerResult.ok) return markerResult;
@@ -490,16 +488,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       why: PRISMA_TABLES_MISSING_WHY,
       meta: { markerLocation: this.family.markerLocation },
     });
-  }
-
-  /** A run that changes only the database's policies records them and signs nothing. */
-  private async recordDatabasePolicies(
-    driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
-    policies: DatabasePolicies,
-  ): Promise<void> {
-    await driver.query(RECORD_DATABASE_POLICIES_SQL, [
-      JSON.stringify(storedDatabasePolicies(policies)),
-    ]);
   }
 
   private async runExpectationSteps(

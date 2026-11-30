@@ -53,7 +53,7 @@ function parseContractJson(value: unknown): JsonValue | null {
 }
 
 /**
- * The normalised marker row that `parseContractMarkerRow` reads. Each SQL target's adapter builds it from the columns it stores; PostgreSQL builds it from `prisma.signatures` and `prisma.config`, which have no column for several of these fields.
+ * The normalised marker row that `parseContractMarkerRow` reads. Each SQL target's adapter builds it from the columns it stores; PostgreSQL builds it from `prisma.signatures`, which has no column for several of these fields.
  */
 export type ContractMarkerRow = {
   core_hash: string;

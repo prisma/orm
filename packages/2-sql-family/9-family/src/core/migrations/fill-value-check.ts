@@ -15,6 +15,7 @@ import {
 import type { CodecRef, TypeLookups } from '@internal/framework-components/codec';
 import { valueObjectFieldStatementText } from '@internal/framework-components/control';
 import { isStorageValueSet, type SqlStorage } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { acceptedByDataType } from './accepted-by-data-type';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 
@@ -124,6 +125,7 @@ class FieldValueCheck {
     const { type } = field;
     if (type.kind === 'valueObject') return type.entityName;
     if (type.kind === 'union') return 'value of its union';
+    if (type.kind === '%future added value') throw laterFieldType(type);
     if (field.valueSet !== undefined) return `value of ${field.valueSet.entityName}`;
     const codecRef = buildColumnCodecRef(type, undefined);
     return this.check.types.scalarTypeName(codecRef) ?? `value of codec ${json(type.codecId)}`;
@@ -150,6 +152,7 @@ class FieldValueCheck {
     const { type } = field;
     const notA = `value ${json(value)} for field ${json(text)} is not a ${this.typeText(field)}`;
     if (type.kind === 'union') return undefined;
+    if (type.kind === '%future added value') throw laterFieldType(type);
     if (type.kind === 'valueObject') {
       return isJsonObject(value) ? this.objectProblem(value, type, text) : notA;
     }
@@ -226,4 +229,8 @@ export function fillValueProblem(
     return `field ${json(field.text)} is not a value object field of the end contract`;
   }
   return new FieldValueCheck(check).fieldProblem(value, named);
+}
+
+function laterFieldType(type: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`A field has a type of the kind "${type.kind}".`);
 }

@@ -7,7 +7,7 @@ CI checks every pull request for changes that would break code written against t
 | What you see fail | Job | What it checks |
 | --- | --- | --- |
 | [`api.txt` is out of date](#apitxt-is-out-of-date) | `Lint` (`pnpm api:check`) | Each published package's committed `api.txt` matches the build |
-| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input, a type parameter or pending |
+| [A set of values is neither open nor declared](#sets-of-values) | `Lint` (`pnpm api:sets`) | Every exported set of values is open, or declared in `packages/9-public/value-sets.json` as closed, an input or a type parameter |
 | [A published name says "internal"](#a-published-name-says-internal) | `Lint` (`pnpm api:internal-names`) | No published import path, exported name or member of an exported declaration contains "internal" |
 | [A GA signature names a type below GA](#an-api-that-may-still-change) | `Lint` (`pnpm api:signature-levels`) | No GA export or member with no level in its name names a type whose name starts with a level word |
 | [The description does not name a change](#the-description-does-not-name-a-change) | `API changes named` | A pull request that changes an `api.txt` names each changed export in its description, with a reason |
@@ -177,12 +177,24 @@ An exported type that lists the values of something is a set of values: a union 
 
 Which way the values flow decides the kind. A set users receive from us and may switch over is open or closed: error and refusal codes are open, and so is any set an extension can add to.
 
+A set that flows both ways, written by a target, an extension or the application and received by someone outside our packages who may switch over it, is open. The writer loses the compiler's check of its spelling; that is the accepted cost, and we do not export a second, closed type for the writer. A set that the implementer of one of our interfaces returns and that only our own code reads, such as the cause an implementation of `explainMismatch()` gives, is an input for that implementer.
+
+A set users receive is closed, not open, when one of these holds:
+
+- It is complete by its nature: no value can be added without changing what the set describes, such as the two answers to a yes-or-no question or the ways a to-one relation's nullability can contradict itself.
+- Another tool's protocol fixes it, such as an error's severity, which `@prisma/cli-engine`'s protocol types as a closed union.
+- A decision record fixes its values, for a reason it states, and its entry names the record: `CodecTrait` (ADR 214) and `ControlPolicy` (ADR 224).
+- Its values are fixed by something outside the release, such as SQL's sort directions.
+- Every implementation of one of our interfaces must do something specific for each value, such as a visitor or a target's renderer, and a refusal in a default branch would fail in the user's running application.
+
+A set is not closed only because adding a value would be our own change: a release may add a feature at any time. A set read from a stored format, such as a migration's change strategy or a column default, is open: a release may add a value as long as a later release still reads what an earlier one stored.
+
 The catch-all member of an open set:
 
 - A union of strings gets `(string & {})`, which keeps the named values in editor completion.
 - A union of codes under a prefix gets a template with an unbounded placeholder, such as `` (`MIGRATION.${string}` & {}) ``.
 - A union of numbers gets `(number & {})`.
-- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working.
+- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working. Where a second property tells the members of one `kind` apart, such as a migration statement's `entity`, each such `kind` also gets a member whose second property is `'%future added value'`.
 
 Limits of the object sentinel:
 
@@ -191,11 +203,12 @@ Limits of the object sentinel:
 - It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
 - Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
 
-`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of four statuses: `closed`, `input`, `type-parameter` or `pending`.
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. Each entry names its package and its type, or `Type.property` for a property, with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on:
 
-- `pending` is allowed only for a set in the framework domain (`packages/1-framework`) while we agree whether this work may change it. It carries the status we recommend in `recommended`.
-- `pending` fails once the root `package.json` version is not a prerelease, so release 8.0, which is published as `8.0.1`, cannot be cut with one.
-- The check also fails on an entry that names no exported set or names an open one, and on two entries for one set.
+- an entry that names no exported set;
+- an entry that names an open set;
+- two entries for one set;
+- an entry with a key other than `package`, `type`, `status` and `reason`.
 
 ## A published name says "internal"
 
@@ -209,7 +222,7 @@ A deliberate break needs a reason a user would accept, and the release notes mus
 
 1. Run `pnpm build` and `pnpm api:update`, so that the fingerprint in the printed record is taken from the lists you will commit.
 2. Copy the record the job prints under the break (`to record it: …`) into the package's `api-breaks.json`, which is a JSON array beside its `api.txt`.
-3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`.
+3. Replace the `…` in `reason` with one line that says why. If the policy permits the change, change `kind` to `allowed`. When two changes break the same export in the same way (the record's `test`), as after merging a branch that changed it too, write one record whose reason names both: the release notes list each record as one break, and the check refuses a second record of the same break. Breaks of one export under different tests each keep their own record.
 4. Name the package in your description's `## API changes` section. The `API changes named` job treats a changed record as an API change.
 
 ```json

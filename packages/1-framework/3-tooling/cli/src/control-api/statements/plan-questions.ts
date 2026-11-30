@@ -27,6 +27,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   errorConsentUnused,
+  errorPlanAnswerInvalid,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
   storeOriginSnapshotSteps,
@@ -56,7 +57,31 @@ function domainEnum(contract: ContractWithDomain | undefined, namespaceId: strin
 }
 
 /** A verb a plan question accepts. */
-export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb;
+export type PlanQuestionVerb = 'rename' | 'convert' | ConsentVerb | (string & {});
+
+/** What an answer's verb does: plan again with a statement, or consent to the plan. */
+export type AnswerVerb =
+  | { readonly plans: 'rename' | 'convert' }
+  | { readonly consents: ConsentVerb };
+
+const ANSWER_VERBS: ReadonlyMap<PlanQuestionVerb, AnswerVerb> = new Map<
+  PlanQuestionVerb,
+  AnswerVerb
+>([
+  ['rename', { plans: 'rename' }],
+  ['convert', { plans: 'convert' }],
+  ['delete', { consents: 'delete' }],
+  ['allow', { consents: 'allow' }],
+]);
+
+/** What an answer's verb does. Answers are checked against their questions first, so a verb no question of this release asks with is a bug. */
+export function answerVerbOf(verb: PlanQuestionVerb): AnswerVerb {
+  const known = ANSWER_VERBS.get(verb);
+  if (known === undefined) {
+    throw new InvariantError(`answerQuestions answered with the verb "${verb}".`);
+  }
+  return known;
+}
 
 /**
  * What a command asks about one operation of a plan: the question, its subject written as the
@@ -312,7 +337,13 @@ export function subjectText(subject: MigrationSubject, contracts: StatementContr
     }
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
+}
+
+function laterSubject(subject: { readonly kind: '%future added value' }): InvariantError {
+  return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
 }
 
 /**
@@ -326,6 +357,7 @@ export function consentDescription(
   text: string,
   loss: MigrationDataLossKind | undefined,
 ): string {
+  if (subject.kind === '%future added value') throw laterSubject(subject);
   const kind = ENTITY_WORDS[subject.kind];
   return verb === 'delete' && loss === 'typeChange'
     ? `accept lossy type change of ${kind} "${text}"`
@@ -394,6 +426,8 @@ function lossText(
         ? `would lose the data in "${text}", ${named}`
         : `would lose the data in "${text}", ${named}; --delete loses that data`;
     }
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -412,7 +446,13 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
 }
 
 function sameCoordinate(statement: ResolvedMigrationStatement, subject: MigrationSubject): boolean {
-  if (statement.kind !== 'rename' || statement.entity === 'namespace' || subject.kind === 'storage')
+  if (
+    statement.kind !== 'rename' ||
+    statement.entity === 'namespace' ||
+    statement.entity === '%future added value' ||
+    subject.kind === 'storage' ||
+    subject.kind === '%future added value'
+  )
     return false;
   if (statement.entity === 'valueObjectField' || subject.kind === 'valueObjectField') {
     return (
@@ -693,6 +733,7 @@ function renameForm(
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): string {
   if (subject.kind === 'storage') return `${text}:<new name>`;
+  if (subject.kind === '%future added value') throw laterSubject(subject);
   if (subject.kind === 'model') {
     const renamedTo = modelsRenamedTo(contracts);
     const added =
@@ -722,7 +763,7 @@ export function labelsText(labels: readonly string[]): string {
 
 /** Whether a rename statement of the plan already gives the subject a new name. */
 function renamedByPlan(subject: MigrationSubject, contracts: StatementContracts): boolean {
-  if (subject.kind === 'storage') return false;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
   return resolvedRenames(contracts).some((statement) => sameCoordinate(statement, subject));
 }
 
@@ -731,7 +772,7 @@ function inDestination(
   subject: MigrationSubject,
   contracts: StatementContracts & { readonly destination: ContractWithDomain },
 ): boolean {
-  if (subject.kind === 'storage') return false;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return false;
   if (subject.kind === 'enumValue') {
     const value = renamedEnumValue(subject, contracts) ?? subject;
     const destinationEnum = domainEnum(contracts.destination, value.namespaceId, value.enum);
@@ -1196,7 +1237,7 @@ export function removedNamespaceOf(
   subject: MigrationSubject,
   namespaces: MigrationPlanNamespaces | undefined,
 ): string | undefined {
-  if (subject.kind === 'storage') return undefined;
+  if (subject.kind === 'storage' || subject.kind === '%future added value') return undefined;
   return namespaces?.removed.includes(subject.namespaceId) === true
     ? subject.namespaceId
     : undefined;
@@ -1225,33 +1266,33 @@ function checkAnswers(
   );
   const open = answers.findIndex((answer) => answer === undefined);
   if (open !== -1 && !plansAgain) {
-    throw new InvariantError(
+    throw errorPlanAnswerInvalid(
       `answerQuestions left "${questions[open]?.question}" open, which it may do only beside a rename or convert answer that plans again.`,
-      { cause: { questions: questions.map(({ subject }) => subject), answers } },
+      { questions: questions.map(({ subject }) => subject), answers },
     );
   }
   if (answers.length !== questions.length) {
     const noun = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-    throw new InvariantError(
+    throw errorPlanAnswerInvalid(
       `answerQuestions gave ${noun(answers.length, 'answer')} for ${noun(questions.length, 'question')}; answer each question in order, or throw to refuse.`,
-      { cause: { questions: questions.map(({ subject }) => subject), answers } },
+      { questions: questions.map(({ subject }) => subject), answers },
     );
   }
   questions.forEach((question, index) => {
     const answer = answers[index];
     if (answer === undefined) return;
-    const cause = { cause: { question: question.subject, verbs: question.verbs, answer } };
+    const meta = { question: question.subject, verbs: question.verbs, answer };
     if (!question.verbs.includes(answer.verb)) {
-      throw new InvariantError(
+      throw errorPlanAnswerInvalid(
         `answerQuestions answered "${question.question}" with ${answer.verb}, which it does not accept; it accepts ${question.verbs.join(' or ')}.`,
-        cause,
+        meta,
       );
     }
     const rejected = question.validate(answer.verb, answer.text);
     if (rejected !== undefined) {
-      throw new InvariantError(
+      throw errorPlanAnswerInvalid(
         `answerQuestions answered "${question.question}" wrongly: ${rejected}`,
-        cause,
+        meta,
       );
     }
   });
@@ -1302,7 +1343,7 @@ function acceptingNamespaceAnswers(
   const namespaceAnswer = (verb: PlanQuestionVerb, text: string): NamespaceAnswer | undefined => {
     if (verb === 'delete') return text === removedNamespace ? 'delete' : undefined;
     if (verb !== 'rename') return undefined;
-    const resolved = resolvesWith({ verb, text }, contracts);
+    const resolved = resolvesWith({ verb: 'rename', text }, contracts);
     return resolved.ok &&
       resolved.value?.kind === 'rename' &&
       resolved.value.entity === 'namespace' &&
@@ -1504,13 +1545,14 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
       const entry = [...losses, ...accessChanges][index];
       const question = questions[index];
       if (answer === undefined || entry === undefined || question === undefined) return;
-      if (answer.verb === 'rename' || answer.verb === 'convert') {
+      const verb = answerVerbOf(answer.verb);
+      if ('plans' in verb) {
         typed.push({
-          statement: { verb: answer.verb, text: answer.text },
+          statement: { verb: verb.plans, text: answer.text },
           loss: entry,
           ofNamespace: question.namespaceAnswer?.(answer.verb, answer.text) === 'rename',
         });
-      } else consent(answer.verb, entry, question.subject);
+      } else consent(verb.consents, entry, question.subject);
     });
     if (typed.length === 0) {
       if (losses.length + accessChanges.length === 0) break;

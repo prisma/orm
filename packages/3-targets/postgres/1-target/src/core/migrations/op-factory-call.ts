@@ -74,9 +74,8 @@ import {
   TsExpression,
   tsObjectSource,
 } from '@internal/ts-render';
-import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever } from '@internal/utils/invariant-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   columnDefaultSequenceAst,
   columnExistsAst,
@@ -228,11 +227,8 @@ export function postgresDefaultToDdlColumnDefault(
         opaqueSql(`nextval('${escapeLiteral(quoteIdentifier(columnDefault.name))}'::regclass)`),
       );
     default: {
-      const exhaustive: never = columnDefault;
-      return assertNever(
-        exhaustive,
-        `postgresDefaultToDdlColumnDefault: unhandled kind "${blindCast<{ kind: string }, 'exhaustiveness: surface the unhandled default kind'>(exhaustive).kind}"`,
-      );
+      const later: '%future added value' = columnDefault.kind;
+      throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }
 }

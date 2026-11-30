@@ -22,6 +22,7 @@ import {
   type StatementText,
 } from '../../src/control-api/statements/statement-text';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { configOfAppMarker } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 export const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -76,6 +77,8 @@ export function familyWithMarker(
   return {
     familyId: 'sql',
     readAllMarkers: async () => (marker === undefined ? new Map() : new Map([['app', marker]])),
+    readDatabaseConfig: async () =>
+      configOfAppMarker(marker === undefined ? new Map() : new Map([['app', marker]])),
     introspect: async () => ({ tables: {} }),
     deserializeContract: (json: unknown) => {
       if (options.unreadableOrigin && (json as Contract).storage.storageHash === ORIGIN_HASH) {
