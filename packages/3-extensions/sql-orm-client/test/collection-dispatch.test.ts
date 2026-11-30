@@ -36,31 +36,27 @@ function stateWithInclude(
 function withSingleQueryCapabilities(contract: TestContract) {
   return withCapabilities(contract, {
     ...contract.requiredCapabilities,
-    [contract.targetFamily]: {
-      ...(contract.requiredCapabilities[contract.targetFamily] ?? {}),
+    db: {
+      ...(contract.requiredCapabilities['db'] ?? {}),
       jsonAgg: true,
       outerReferencesInDerivedTables: true,
       jsonAggWithoutTruncation: true,
-    },
-    [contract.target]: {
-      ...(contract.requiredCapabilities[contract.target] ?? {}),
-      jsonAgg: true,
-      lateral: true,
     },
   });
 }
 
 /**
  * Mirrors the shape produced by the contract emitter: capability flags
- * nested under the `db` provider, with no top-level entries.
- * Used to assert "single-query path is selected for an emitted-shape
- * contract" — the regression scenario the principled namespaced lookup
- * was introduced to handle.
+ * nested under the `db` provider, with no top-level entries, including the
+ * three the one-query include needs. Used to assert "single-query path is
+ * selected for an emitted-shape contract".
  */
 function withEmittedSqlCapabilities(contract: TestContract) {
   return withCapabilities(contract, {
     db: {
       jsonAgg: true,
+      outerReferencesInDerivedTables: true,
+      jsonAggWithoutTruncation: true,
       returning: true,
       lateral: true,
     },
@@ -247,7 +243,7 @@ describe('collection-dispatch', () => {
     // Regression guard for the TML-2594 fix: depth-2 includes used to
     // unconditionally fall back to a multi-query path, regardless of the
     // contract's declared capabilities. On an emitted-shape contract
-    // that requires `db.lateral` + `db.jsonAgg`, a
+    // that requires the one-query include's capabilities, a
     // `users -> posts -> comments` tree should resolve in one SQL
     // execution, not three (parent + posts + comments).
     const contract = withEmittedSqlCapabilities(getTestContract());
