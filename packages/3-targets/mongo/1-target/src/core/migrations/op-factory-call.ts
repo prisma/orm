@@ -679,6 +679,11 @@ export type OpFactoryCall =
   | DeleteDocumentsCall
   | CollModCall;
 
+/** Whether `call` is one of this target's calls. */
+export function isMongoOpFactoryCall(call: FrameworkOpFactoryCall): call is OpFactoryCall {
+  return call instanceof OpFactoryCallNode;
+}
+
 export function schemaIndexToCreateIndexOptions(index: MongoSchemaIndex): IndexCallOptions {
   return {
     name: index.name,

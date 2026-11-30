@@ -433,7 +433,7 @@ export class RenameTableCall extends SqliteOpFactoryCallNode {
    * The replacements' drops, then their creates. They run after the table rename and are never
    * rendered on their own.
    */
-  readonly companions: readonly RenameCompanionCall[];
+  readonly companions: readonly FrameworkOpFactoryCall[];
 
   constructor(
     oldTableName: string,
@@ -455,7 +455,10 @@ export class RenameTableCall extends SqliteOpFactoryCallNode {
   }
 
   override toOps(lowerer?: ExecuteRequestLowerer): readonly Promise<Op>[] {
-    return [this.toOp(lowerer), ...this.companions.map((companion) => companion.toOp(lowerer))];
+    return [
+      this.toOp(lowerer),
+      ...indexReplacementCalls(this.indexReplacements).map((companion) => companion.toOp(lowerer)),
+    ];
   }
 
   async toOp(lowerer?: ExecuteRequestLowerer): Promise<Op> {
@@ -560,7 +563,7 @@ export class RenameColumnCall extends SqliteOpFactoryCallNode {
    * The replacements' drops, then their creates. They run after the column rename and are never
    * rendered on their own.
    */
-  readonly companions: readonly RenameCompanionCall[];
+  readonly companions: readonly FrameworkOpFactoryCall[];
 
   constructor(
     tableName: string,
@@ -579,7 +582,10 @@ export class RenameColumnCall extends SqliteOpFactoryCallNode {
   }
 
   override toOps(lowerer?: ExecuteRequestLowerer): readonly Promise<Op>[] {
-    return [this.toOp(lowerer), ...this.companions.map((companion) => companion.toOp(lowerer))];
+    return [
+      this.toOp(lowerer),
+      ...indexReplacementCalls(this.indexReplacements).map((companion) => companion.toOp(lowerer)),
+    ];
   }
 
   async toOp(lowerer?: ExecuteRequestLowerer): Promise<Op> {

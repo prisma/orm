@@ -1,4 +1,7 @@
-import type { MigrationOperationPolicy } from '@internal/framework-components/control';
+import type {
+  MigrationOperationPolicy,
+  OpFactoryCall,
+} from '@internal/framework-components/control';
 import {
   MongoCollection,
   type MongoCollectionOptions,
@@ -79,6 +82,20 @@ function emptyIR(): MongoSchemaIR {
 }
 
 describe('renderOps', () => {
+  it("treats a call that is not one of the target's as a bug", () => {
+    const foreign: OpFactoryCall = {
+      factoryName: 'createWidget',
+      operationClass: 'additive',
+      label: 'Create widget',
+      renderTypeScript: () => 'createWidget()',
+      importRequirements: () => [],
+      toOp: () => ({ id: 'widget', label: 'Create widget', operationClass: 'additive' }),
+    };
+    expect(() => renderOps([foreign])).toThrow(
+      'renderOps was given the call "createWidget", which is not one of the MongoDB target\'s calls.',
+    );
+  });
+
   describe('individual call rendering', () => {
     it('renders createIndex call', () => {
       const keys = [{ field: 'email', direction: 1 as const }];

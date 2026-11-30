@@ -2,6 +2,7 @@ import type { Contract, ContractWithDomain } from '@internal/contract/types';
 import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  OpFactoryCall as FrameworkOpFactoryCall,
   MigrationDataLoss,
   MigrationOperationPolicy,
   MigrationPlanner,
@@ -77,11 +78,29 @@ import { PlannerProducedMongoMigration } from './planner-produced-migration';
 export type PlanCallsResult =
   | {
       readonly kind: 'success';
+      readonly calls: FrameworkOpFactoryCall[];
+      /** One for each change a collection's control policy left out of the plan. */
+      readonly warnings: readonly MigrationPlannerConflict[];
+    }
+  | { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[] };
+
+type MongoPlanCallsResult =
+  | {
+      readonly kind: 'success';
       readonly calls: OpFactoryCall[];
       /** One for each change a collection's control policy left out of the plan. */
       readonly warnings: readonly MigrationPlannerConflict[];
     }
   | { readonly kind: 'failure'; readonly conflicts: MigrationPlannerConflict[] };
+
+interface PlanCallsOptions {
+  readonly contract: unknown;
+  readonly schema: unknown;
+  readonly policy: MigrationOperationPolicy;
+  readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
+  /** The contract the planner reads as the starting state, or `null` when it has none. */
+  readonly fromContract: Contract | null;
+}
 
 /**
  * Each collection drop of the plan, with every model whose documents it loses. When such a model
@@ -177,87 +196,88 @@ function renamesOf(
   );
 }
 
-export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {
-  planCalls(options: {
-    readonly contract: unknown;
-    readonly schema: unknown;
-    readonly policy: MigrationOperationPolicy;
-    readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
-    /** The contract the planner reads as the starting state, or `null` when it has none. */
-    readonly fromContract: Contract | null;
+/** The calls the planner plans, as this target's own calls. */
+function planMongoCalls(
+  options: PlanCallsOptions & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
     readonly statementCalls?: StatementCalls;
-  }): PlanCallsResult {
-    const contract = mongoContractOf(options.contract);
-    const schema = mongoSchemaOf(options.schema);
-    const schemas = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
+  },
+): MongoPlanCallsResult {
+  const contract = mongoContractOf(options.contract);
+  const schema = mongoSchemaOf(options.schema);
+  const schemas = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
 
-    const collCreates: OpFactoryCall[] = [];
-    const drops: OpFactoryCall[] = [];
-    const creates: OpFactoryCall[] = [];
-    const validatorOps: OpFactoryCall[] = [];
-    const mutableOptionOps: OpFactoryCall[] = [];
-    const collDrops: OpFactoryCall[] = [];
-    const conflicts: MigrationPlannerConflict[] = [];
-    const warnings: MigrationPlannerConflict[] = [];
+  const collCreates: OpFactoryCall[] = [];
+  const drops: OpFactoryCall[] = [];
+  const creates: OpFactoryCall[] = [];
+  const validatorOps: OpFactoryCall[] = [];
+  const mutableOptionOps: OpFactoryCall[] = [];
+  const collDrops: OpFactoryCall[] = [];
+  const conflicts: MigrationPlannerConflict[] = [];
+  const warnings: MigrationPlannerConflict[] = [];
 
-    const allCollectionNames = new Set([
-      ...schemas.origin.collectionNames,
-      ...schemas.destination.collectionNames,
-    ]);
+  const allCollectionNames = new Set([
+    ...schemas.origin.collectionNames,
+    ...schemas.destination.collectionNames,
+  ]);
 
-    for (const collName of [...allCollectionNames].sort()) {
-      const plan = collectionPlanOf(collName, schemas, {
-        contract,
-        fromContract: options.fromContract,
+  for (const collName of [...allCollectionNames].sort()) {
+    const plan = collectionPlanOf(collName, schemas, {
+      contract,
+      fromContract: options.fromContract,
+    });
+    if (plan.kind === 'leftOut') {
+      warnings.push(
+        ...plan.calls.map((call) => suppressedCallWarning(call, collName, plan.control)),
+      );
+      continue;
+    }
+    const planned = plan.diff;
+    collCreates.push(...planned.collCreates);
+    drops.push(...planned.drops);
+    creates.push(...planned.creates);
+    validatorOps.push(...planned.validatorOps);
+    mutableOptionOps.push(...planned.mutableOptionOps);
+    collDrops.push(...planned.collDrops);
+    conflicts.push(...planned.conflicts);
+  }
+
+  if (conflicts.length > 0) {
+    return { kind: 'failure', conflicts };
+  }
+
+  const allCalls = [
+    ...(options.statementCalls?.collectionRenames ?? []),
+    ...collCreates,
+    ...drops,
+    ...(options.statementCalls?.rewrites ?? []),
+    ...creates,
+    ...validatorOps,
+    ...mutableOptionOps,
+    ...collDrops,
+  ];
+
+  for (const call of allCalls) {
+    if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
+      conflicts.push({
+        kind: 'policy-violation',
+        summary: `${call.operationClass} operation disallowed: ${call.label}`,
+        why: `Policy does not allow '${call.operationClass}' operations`,
+        refusedOperationClass: call.operationClass,
       });
-      if (plan.kind === 'leftOut') {
-        warnings.push(
-          ...plan.calls.map((call) => suppressedCallWarning(call, collName, plan.control)),
-        );
-        continue;
-      }
-      const planned = plan.diff;
-      collCreates.push(...planned.collCreates);
-      drops.push(...planned.drops);
-      creates.push(...planned.creates);
-      validatorOps.push(...planned.validatorOps);
-      mutableOptionOps.push(...planned.mutableOptionOps);
-      collDrops.push(...planned.collDrops);
-      conflicts.push(...planned.conflicts);
     }
+  }
 
-    if (conflicts.length > 0) {
-      return { kind: 'failure', conflicts };
-    }
+  if (conflicts.length > 0) {
+    return { kind: 'failure', conflicts };
+  }
 
-    const allCalls = [
-      ...(options.statementCalls?.collectionRenames ?? []),
-      ...collCreates,
-      ...drops,
-      ...(options.statementCalls?.rewrites ?? []),
-      ...creates,
-      ...validatorOps,
-      ...mutableOptionOps,
-      ...collDrops,
-    ];
+  return { kind: 'success', calls: allCalls, warnings };
+}
 
-    for (const call of allCalls) {
-      if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
-        conflicts.push({
-          kind: 'policy-violation',
-          summary: `${call.operationClass} operation disallowed: ${call.label}`,
-          why: `Policy does not allow '${call.operationClass}' operations`,
-          refusedOperationClass: call.operationClass,
-        });
-      }
-    }
-
-    if (conflicts.length > 0) {
-      return { kind: 'failure', conflicts };
-    }
-
-    return { kind: 'success', calls: allCalls, warnings };
+export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {
+  planCalls(options: PlanCallsOptions): PlanCallsResult {
+    return planMongoCalls(options);
   }
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
@@ -681,7 +701,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       fieldRenames,
     });
     if (overlap !== undefined) return { kind: 'failure', conflicts: [overlap] };
-    const result = this.planCalls({
+    const result = planMongoCalls({
       ...options,
       statementCalls: {
         schema,

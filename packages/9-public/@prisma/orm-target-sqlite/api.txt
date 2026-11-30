@@ -752,7 +752,6 @@
 (not exported) type OptionalArgType<T, Ctx extends AttributeCtx, Type extends object = ArgType<T, Ctx>, HasDefault extends boolean = boolean> = Type & OptionalArgumentMarks<T, HasDefault>
 (not exported) type PslSymbol = BlockSymbol | CompositeTypeSymbol | FieldSymbol | MixinSymbol | ModelSymbol | NamedTypeSymbol | NamespaceSymbol | { readonly kind: '%future added value'; readonly name: string; }
 (not exported) type RecreatePostcheck = RecreateSqlPostcheck | { readonly description: string; readonly columnDefault: string; }
-(not exported) type RenameCompanionCall = CreateIndexCall | DropIndexCall
 (not exported) type Resolution = ScopeResolution | { readonly kind: 'attribute'; readonly symbol: AttributeSymbol; } | { readonly kind: 'constant'; readonly symbol: ConstantSymbol; } | { readonly kind: 'crossSpace'; } | { readonly kind: 'field'; readonly symbol: FieldSymbol; } | { readonly kind: 'function'; readonly symbol: FunctionSymbol; } | { readonly kind: 'parameter'; readonly symbol: ParameterSymbol; } | { readonly kind: 'unresolved'; readonly name: string; }
 (not exported) type Resolve<T> = { readonly [K in keyof T]: { readonly [P in keyof T[K]]: T[K][P]; }; }
 (not exported) type ScopeResolution = { readonly kind: '%future added value'; } | { readonly kind: 'block'; readonly symbol: BlockSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'compositeType'; readonly symbol: CompositeTypeSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol; } | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol; } | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol; } | { readonly kind: 'namedType'; readonly symbol: NamedTypeSymbol; readonly namespace?: NamespaceSymbol; } | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol; }
@@ -1372,7 +1371,7 @@
 ./target/op-factory-call: class RenameColumnCall extends SqliteOpFactoryCallNode
 ./target/op-factory-call: class RenameColumnCall, constructor(tableName: string, oldColumnName: string, columnName: string, indexReplacements: readonly IndexReplacement[])
 ./target/op-factory-call: class RenameColumnCall, readonly required property columnName: string
-./target/op-factory-call: class RenameColumnCall, readonly required property companions: readonly RenameCompanionCall[]
+./target/op-factory-call: class RenameColumnCall, readonly required property companions: readonly OpFactoryCall[]
 ./target/op-factory-call: class RenameColumnCall, readonly required property factoryName: "renameColumn"
 ./target/op-factory-call: class RenameColumnCall, readonly required property indexReplacements: readonly IndexReplacement[]
 ./target/op-factory-call: class RenameColumnCall, readonly required property label: string
@@ -1397,7 +1396,7 @@
 ./target/op-factory-call: class RenameStoredKeyCall, required method toOp(): Op
 ./target/op-factory-call: class RenameTableCall extends SqliteOpFactoryCallNode
 ./target/op-factory-call: class RenameTableCall, constructor(oldTableName: string, tableName: string, indexReplacements: readonly IndexReplacement[])
-./target/op-factory-call: class RenameTableCall, readonly required property companions: readonly RenameCompanionCall[]
+./target/op-factory-call: class RenameTableCall, readonly required property companions: readonly OpFactoryCall[]
 ./target/op-factory-call: class RenameTableCall, readonly required property factoryName: "renameTable"
 ./target/op-factory-call: class RenameTableCall, readonly required property get operationId(): string
 ./target/op-factory-call: class RenameTableCall, readonly required property indexReplacements: readonly IndexReplacement[]
@@ -1423,7 +1422,6 @@
 ./target/op-factory-call: class ReplaceStoredValueCall, required method importRequirements(): readonly ImportRequirement[]
 ./target/op-factory-call: class ReplaceStoredValueCall, required method renderTypeScript(): string
 ./target/op-factory-call: class ReplaceStoredValueCall, required method toOp(): Promise<Op>
-./target/op-factory-call: type SqliteOpFactoryCall = AddColumnCall | CreateIndexCall | CreateTableCall | DataTransformCall | DeleteRowsCall | DropColumnCall | DropIndexCall | DropTableCall | FillStoredKeyCall | RawSqlCall | RecreateTableCall | RemoveStoredKeyCall | RemoveStoredValueCall | RenameColumnCall | RenameStoredKeyCall | RenameTableCall | ReplaceStoredValueCall
 ./target/pack: export default = const sqliteTargetDescriptorMeta: typeof sqliteTargetDescriptorMetaBase & { readonly __codecTypes?: CodecTypes; readonly __dataTypeArguments?: { readonly 'sqlite/real': { readonly argument: number; readonly parameter: number; }; }; }
 ./target/planner-produced-sqlite-migration: class TypeScriptRenderableSqliteMigration extends Migration implements MigrationPlanWithAuthoringSurface
 ./target/planner-produced-sqlite-migration: class TypeScriptRenderableSqliteMigration, constructor(calls: readonly OpFactoryCall[], meta: MigrationMeta, spaceId: string, snapshotsImportPath: string, destination?: SqliteMigrationDestinationInfo, lowerer?: ExecuteRequestLowerer)
@@ -1645,7 +1643,7 @@
 ./target: class RenameColumnCall extends SqliteOpFactoryCallNode
 ./target: class RenameColumnCall, constructor(tableName: string, oldColumnName: string, columnName: string, indexReplacements: readonly IndexReplacement[])
 ./target: class RenameColumnCall, readonly required property columnName: string
-./target: class RenameColumnCall, readonly required property companions: readonly RenameCompanionCall[]
+./target: class RenameColumnCall, readonly required property companions: readonly OpFactoryCall[]
 ./target: class RenameColumnCall, readonly required property factoryName: "renameColumn"
 ./target: class RenameColumnCall, readonly required property indexReplacements: readonly IndexReplacement[]
 ./target: class RenameColumnCall, readonly required property label: string
@@ -1670,7 +1668,7 @@
 ./target: class RenameStoredKeyCall, required method toOp(): Op
 ./target: class RenameTableCall extends SqliteOpFactoryCallNode
 ./target: class RenameTableCall, constructor(oldTableName: string, tableName: string, indexReplacements: readonly IndexReplacement[])
-./target: class RenameTableCall, readonly required property companions: readonly RenameCompanionCall[]
+./target: class RenameTableCall, readonly required property companions: readonly OpFactoryCall[]
 ./target: class RenameTableCall, readonly required property factoryName: "renameTable"
 ./target: class RenameTableCall, readonly required property get operationId(): string
 ./target: class RenameTableCall, readonly required property indexReplacements: readonly IndexReplacement[]
@@ -2025,6 +2023,5 @@
 ./target: type SqliteCodecRegistry = CodecRegistry & SqliteCodecDescriptorRegistry
 ./target: type SqliteContractView<TContract extends Contract<SqlStorage> = Contract<SqlStorage>> = SqlSingleNamespaceView<TContract>
 ./target: type SqliteIsolationLevel = (typeof sqliteIsolationLevels)[keyof typeof sqliteIsolationLevels]
-./target: type SqliteOpFactoryCall = AddColumnCall | CreateIndexCall | CreateTableCall | DataTransformCall | DeleteRowsCall | DropColumnCall | DropIndexCall | DropTableCall | FillStoredKeyCall | RawSqlCall | RecreateTableCall | RemoveStoredKeyCall | RemoveStoredValueCall | RenameColumnCall | RenameStoredKeyCall | RenameTableCall | ReplaceStoredValueCall
 ./target: type SqlitePlanResult = SqlPlannerFailureResult | { readonly kind: 'success'; readonly plan: TypeScriptRenderableSqliteMigration; readonly appliedStatements: readonly AppliedMigrationStatement[]; readonly dataLoss: readonly MigrationDataLoss[]; readonly accessChanges: readonly MigrationAccessChange[]; readonly temporaryValues: readonly MigrationTemporaryValue[]; }
 ./target: type SqliteReportedDefault = { readonly kind: 'function'; readonly expression: string; } | { readonly kind: 'literal'; readonly literal: ReportedLiteralDefault; } | { readonly kind: 'null'; }
