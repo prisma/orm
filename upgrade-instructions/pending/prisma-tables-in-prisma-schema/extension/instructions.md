@@ -2,7 +2,7 @@
 changes:
   - id: name-the-prisma-schema
     summary: |
-      On PostgreSQL, Prisma's own tables are now in the schema `prisma`, not `prisma_contract`, and the `marker` table is replaced by `prisma.signatures`, one row per contract space, and `prisma.config`, which holds the database's policies. Extension code and tests that name `prisma_contract` in SQL, such as a query of `prisma_contract.marker` or a test helper that drops the schema to reset the database, must name `_prisma`, and a query of the marker must read `prisma.signatures`.
+      On PostgreSQL, Prisma's own tables are now in the schema `prisma`, not `prisma_contract`, and the `marker` table is replaced by `prisma.signatures`, one row per contract space, and `prisma.config`, which holds the database's policies. Extension code and tests that name `prisma_contract` in SQL, such as a query of `prisma_contract.marker` or a test helper that drops the schema to reset the database, must name `prisma`, and a query of the marker must read `prisma.signatures`.
     detection:
       glob: "**/*"
       contains:
