@@ -107,7 +107,7 @@ const posts = await db.Post
 
 ## Functions and indexes in callbacks
 
-A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, and these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`).
+A `where` or `orderBy` callback receives a second argument, `{ fns, indexes }`. So do the filter of `first` and `firstOrThrow`, these callbacks inside an include refinement, a fragment body and a relation filter (`some`, `every`, `none`, `count`), and the callback of `updateAll` and `updateAndCount` (see [Updating with expressions](#updating-with-expressions)).
 
 ```ts
 const q = websearchToTsquery(input.search);
@@ -128,43 +128,41 @@ Naming the index makes the query search the document the index was built over, s
 
 ## Updating with expressions
 
-`updateAll` and `updateAndCount` also take a callback in place of the object of values. It receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`, and returns the object of values to set. The call sends one `UPDATE`, as the object form does.
+`updateAll` and `updateAndCount` take either an object of values or a callback that returns one. The object form binds every value as a parameter, even one that is an expression (an object with a `buildAst` method). The callback receives the same two arguments as a `where` callback, the model's fields and `{ fns, indexes }`. It runs once, and the values it returns go into a single `UPDATE` statement. `update`, `upsert` and the nested writes of a relation take the object form only.
 
 ```ts
 await db.Post.where({ published: false }).updateAll((p, { fns }) => ({
-  title: 'Draft',
   slug: p.title,
+  title: 'Draft',
   views: fns.raw`${p.views} + 1`.returns('pg/int4@1'),
 }));
 ```
 
-A value in the returned object can be:
+The model's fields and the results of `fns` are expressions. A returned expression becomes SQL; every other value is bound as a parameter, as in the object form. A value in the returned object can be:
 
-- a plain value, which is bound as a parameter, as in the object form;
+- a plain value, such as `'Draft'`;
 - another field of the model with the same codec, such as `p.title`;
-- the result of an `fns` function whose result has the field's codec, such as `fns.fullTextHeadline(p.title, q)` for a text field on Postgres;
-- `fns.raw` with `.returns(codecId)` naming the field's codec.
+- the result of an `fns` function whose result has the field's codec, such as `fns.fullTextHeadline(p.title, q)` for a field whose codec is `pg/text@1`;
+- `fns.raw` with `.returns(codecId)` naming the field's codec. Without `.returns(...)` the value is a type error. The ORM has no arithmetic functions, so an increment is written with `fns.raw`, as in the example.
 
-The result of an operation called as a method on a field, such as `p.title.fullTextHeadline(q)`, is not accepted yet; call the operation through `fns`. `update`, `upsert` and the nested writes of a relation take the object form only.
+A field's codec id is the `codecId` of its column in the emitted `contract.d.ts` and `contract.json`, such as `pg/int4@1`. An operation called as a method on a field, such as `p.title.fullTextHeadline(q)`, is a type error; call it through `fns`.
 
 These are type errors:
 
 - an expression of another codec, such as `{ title: p.views }`;
-- an expression that may be null, for a field that is not nullable;
-- a field whose input type is not assignable to the input type of the field it sets. Two enums that share a codec id are told apart this way;
+- an expression that may be null, for a field that is not nullable, such as `{ id: u.invitedById }` when `invitedById` is nullable;
+- an expression whose input type is not assignable to the input type of the field it sets. The input type is the type the contract gives the values a field accepts (see [Codec Roundtrip](#codec-roundtrip)), for an enum field the union of its members. With two enums that share a codec id, `{ status: p.role }` is refused when a member of `role` is not a member of `status`. The check compares the members' values, not the enums: an enum whose members are all members of the field it sets is accepted, and two enums with the same members are not told apart;
 - a key that is not a scalar field of the model, such as a misspelled field or a relation callback;
-- a relation's `count()`;
-- the discriminator of a polymorphic model, which is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
+- a relation's `count()`, such as `{ views: p.comments.count() }`, which is an ordering value for `orderBy`, not an expression;
+- the discriminator, the field whose value names a polymorphic model's variant. It is also refused at run time with `ORM.FIELD_IMMUTABLE`, as in the object form.
 
-The enum check compares the values of the members, not the enums. A field whose enum has only some of the target field's members is accepted, and two enums with the same members cannot be told apart. An expression with no input type, such as `fns.raw` or the result of an `fns` function, is checked on its codec and nullability only. Type parameters, such as a length, a precision or a vector dimension, are not compared.
+Some values pass the types and are left to the database. An expression with no input type, such as `fns.raw` or the result of an `fns` function, is checked on its codec and nullability only. Type parameters, such as a length, a precision or a vector dimension, are not compared; the database's own assignment rules apply. A list field accepts a scalar expression of its element codec, such as a scalar `fns.raw`, and the database refuses the statement.
 
-The object form is unchanged: it binds every value as a parameter, even an object that has a `buildAst` method.
+The assignments are sent in the order the callback returns them, followed by the model's update defaults (values the contract generates on every update), and each database evaluates them by its own rules. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update. MySQL and MariaDB, with their default settings, evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`. On them, put an assignment that reads a column before the assignment that changes that column; two columns cannot be swapped there with two column copies.
 
-The assignments are sent in the order the callback returns them, followed by the model's update defaults, and each database evaluates them by its own rules. `({ title: p.slug, slug: p.title })` swaps the two columns on Postgres and SQLite, which read the values the row had before the update. MySQL and MariaDB evaluate `SET` from left to right, so `slug` receives the value just written to `title`, and both columns end with the old value of `slug`.
+On a database without `RETURNING`, `updateAll` refuses a callback that sets a key column by an expression with `ORM.CAPABILITY_MISSING`, because the database does not report the value it wrote and the rows cannot be read back by their key. A key column here is a column of the key the rows are read back by: the primary key, or for a table without one, the first unique constraint whose columns are all `NOT NULL`. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
 
-On a database without `RETURNING`, `updateAll` refuses a callback that sets a key column by an expression with `ORM.CAPABILITY_MISSING`, because the database does not report the value it wrote and the rows cannot be read back by their key. `updateAndCount` reads no rows back and accepts it. See [Writes without `RETURNING`](#writes-without-returning).
-
-After `variant(...)`, the callback also receives the variant's fields. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
+After `variant(...)`, which narrows a collection of a polymorphic model to one variant, the callback also receives the variant's fields. A value that reads a field stored in the variant's own table is not supported yet: it compiles, and the database refuses the statement.
 
 ## Collection methods packages contribute
 
