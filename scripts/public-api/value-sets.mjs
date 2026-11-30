@@ -16,7 +16,9 @@
 // keys of a constant (`(typeof X)[number]`, `(typeof X)[keyof typeof X]`, `keyof typeof X`). Or a
 // union of literals on a property of the members of one `kind` of a union told apart by `kind`,
 // named `Type.kind.property`: the values of every member of that kind together, open when one of
-// them is the placeholder. Types that are not exported count too, since an exported type that refers
+// them is the placeholder. Or a union of objects whose members do not all have a literal `kind`, read
+// by the property that tells them apart and named `Type.property`, with the sets on the members of
+// one of its values named `Type.value.property`. Types that are not exported count too, since an exported type that refers
 // to one hands its values to users; a numbered name such as `Foo_2` is refused, because the
 // bundler may give it another number in the next build.
 
@@ -38,7 +40,9 @@ const OBJECT_KEY = /^keyof typeof ([A-Za-z_$][\w$]*)$/;
 const GENERIC_NAME = /^([A-Za-z_$][\w$]*)<.*>$/s;
 const KIND_MEMBER = /^(?:readonly )?kind\??: (.*)$/;
 const PROPERTY =
-  /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*), (?:(?:readonly|static|protected|public) )*(?:required|optional) property ([A-Za-z_$][\w$]*)\??: (.*)$/;
+  /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*), (?:(?:readonly|static|protected|public|abstract) )*(?:required|optional) property ([A-Za-z_$][\w$]*)\??: (.*)$/;
+const DECLARATION =
+  /^(?:abstract )?(?:class|interface) ([A-Za-z_$][\w$]*)(?:<.*?>)?(?: extends (.*?))?(?: implements .*)?$/;
 const KIND_PROPERTY =
   /^(?:class|interface) ([A-Za-z_$][\w$]*), (?:readonly )?(?:required|optional) property kind\??: (.*)$/;
 const LITERAL = /^(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?|true|false)$/;
@@ -138,10 +142,16 @@ function inlineProperties(body) {
   const found = new Map();
   for (const part of splitTopLevel(unwrapped(body), '&')) {
     if (!part.startsWith('{') || !part.endsWith('}')) continue;
-    for (const property of splitTopLevel(part.slice(1, -1), ';')) {
-      const written = /^(?:readonly )?([A-Za-z_$][\w$]*)\??: (.*)$/.exec(property);
-      if (written && written[1] !== 'kind') found.set(written[1], written[2]);
-    }
+    for (const [name, type] of writtenProperties(part)) if (name !== 'kind') found.set(name, type);
+  }
+  return found;
+}
+
+function writtenProperties(part) {
+  const found = new Map();
+  for (const property of splitTopLevel(part.slice(1, -1), ';')) {
+    const written = /^(?:readonly )?([A-Za-z_$][\w$]*)\??: (.*)$/.exec(property);
+    if (written) found.set(written[1], written[2]);
   }
   return found;
 }
@@ -171,6 +181,8 @@ function readList(text) {
   const params = new Map();
   const consts = new Map();
   const properties = new Map();
+  const declarations = new Map();
+  const bases = new Map();
   for (const line of text.split('\n')) {
     const prefix = LINE_PREFIX.exec(line);
     if (!prefix) continue;
@@ -189,9 +201,21 @@ function readList(text) {
     }
     const constant = CONST.exec(declaration);
     if (constant) consts.set(constant[1], constant[2]);
+    const header = DECLARATION.exec(declaration);
+    if (header) {
+      if (!declarations.has(header[1])) declarations.set(header[1], new Map());
+      if (header[2] !== undefined) {
+        bases.set(
+          header[1],
+          splitTopLevel(header[2], ',').map((base) => GENERIC_NAME.exec(base)?.[1] ?? base),
+        );
+      }
+    }
     const property = PROPERTY.exec(declaration);
     if (property) {
       addProperty(properties, `${property[1]}.${property[2]}`, property[3], path);
+      if (!declarations.has(property[1])) declarations.set(property[1], new Map());
+      declarations.get(property[1]).set(property[2], property[3]);
     }
     const alias = aliasOf(declaration);
     if (!alias) continue;
@@ -212,7 +236,7 @@ function readList(text) {
       }
     }
   }
-  return { aliases, withKind, consts, properties, params };
+  return { aliases, withKind, consts, properties, params, declarations, bases };
 }
 
 function shapeOf(name, list, seen = new Set()) {
@@ -315,13 +339,154 @@ function constValues(member, list) {
   );
 }
 
+function objectProperties(body, list, seen) {
+  const unwrappedBody = unwrapped(body);
+  if (splitTopLevel(unwrappedBody, '|').length !== 1) return undefined;
+  const found = new Map();
+  for (const written of splitTopLevel(unwrappedBody, '&')) {
+    const part = unwrapped(written);
+    const named = part.startsWith('{')
+      ? part.endsWith('}')
+        ? writtenProperties(part)
+        : undefined
+      : declarationProperties(GENERIC_NAME.exec(part)?.[1] ?? part, list, seen);
+    if (named === undefined) return undefined;
+    for (const [property, type] of named) found.set(property, type);
+  }
+  return found;
+}
+
+// The properties of a class, an interface or an object-type alias, those of its bases included.
+function declarationProperties(name, list, seen) {
+  if (!NAME.test(name) || seen.has(name)) return undefined;
+  const inner = new Set([...seen, name]);
+  const own = list.declarations.get(name);
+  if (own === undefined) {
+    const alias = list.aliases.get(name);
+    return alias && alias.members.length === 1
+      ? objectProperties(alias.members[0], list, inner)
+      : undefined;
+  }
+  const found = new Map();
+  for (const base of list.bases.get(name) ?? []) {
+    for (const [property, type] of declarationProperties(base, list, inner) ?? []) {
+      found.set(property, type);
+    }
+  }
+  for (const [property, type] of own) found.set(property, type);
+  return found;
+}
+
+function objectMembers(members, list, seen) {
+  const found = [];
+  for (const member of members) {
+    const name = GENERIC_NAME.exec(member)?.[1] ?? member;
+    const alias = NAME.test(name) && !seen.has(name) ? list.aliases.get(name) : undefined;
+    if (alias !== undefined && alias.members.length > 1) {
+      const inner = objectMembers(alias.members, list, new Set([...seen, name]));
+      if (inner === undefined) return undefined;
+      found.push(...inner);
+      continue;
+    }
+    const properties = objectProperties(member, list, seen);
+    if (properties === undefined) return undefined;
+    found.push({ written: member, properties });
+  }
+  return found;
+}
+
+const valueKey = (value) => (/^['"]/.test(value) ? `'${value.slice(1, -1)}'` : value);
+
+// Each property that tells the members of a union of objects apart, with the values each member
+// gives it. A property qualifies when every member gives it a literal, a union of literals or the
+// placeholder. One whose values do not overlap between members is taken; failing that, one whose
+// values repeat only where each member that shares a value gives that value alone, the one with
+// the most values.
+function discriminants(members) {
+  const qualifying = [];
+  for (const property of members[0].properties.keys()) {
+    if (property === 'kind') continue;
+    const values = members.map(({ properties }) =>
+      splitTopLevel(properties.get(property) ?? '', '|').map(valueKey),
+    );
+    if (
+      values.some(
+        (each) =>
+          each.length === 0 || !each.every((value) => LITERAL.test(value) || SENTINEL.test(value)),
+      )
+    ) {
+      continue;
+    }
+    const holders = new Map();
+    for (const each of values)
+      for (const value of each) holders.set(value, [...(holders.get(value) ?? []), each]);
+    if (holders.size < 2) continue;
+    const distinct = [...holders.values()].every((held) => held.length === 1);
+    const repeatsAlone = [...holders.entries()].every(
+      ([value, held]) =>
+        held.length === 1 || held.every((each) => each.length === 1 && each[0] === value),
+    );
+    if (distinct || repeatsAlone)
+      qualifying.push({ property, values, distinct, count: holders.size });
+  }
+  const distinct = qualifying.filter((candidate) => candidate.distinct);
+  if (distinct.length > 0) return distinct;
+  const most = Math.max(...qualifying.map(({ count }) => count));
+  return qualifying.filter(({ count }) => count === most);
+}
+
+const isYesOrNo = (values) => {
+  const all = new Set(values.flat());
+  return all.size === 2 && all.has('true') && all.has('false');
+};
+
+// A union of objects whose members do not all have a literal `kind`, read by the property that
+// tells them apart, named `Type.property`. A yes-or-no property is complete by its nature and is
+// not a set, but the sets on the members of each answer are read, as `Type.false.reason`.
+function setsByOtherProperty(name, members, list, paths) {
+  const resolved = objectMembers(members, list, new Set([name]));
+  if (resolved === undefined || resolved.length < 2) return [];
+  const sets = [];
+  for (const { property, values } of discriminants(resolved)) {
+    if (!isYesOrNo(values)) {
+      const named = new Set(values.flat().filter((value) => !SENTINEL.test(value)));
+      const open = values.flat().some((value) => SENTINEL.test(value));
+      if (named.size >= 2 || open)
+        sets.push({ name: `${name}.${property}`, shape: 'objects', property, open, paths });
+    }
+    resolved.forEach(({ written }, index) => {
+      if (NAME.test(written) || GENERIC_NAME.test(written)) return;
+      for (const value of values[index].filter((each) => !SENTINEL.test(each))) {
+        const label = /^'/.test(value) ? value.slice(1, -1) : value;
+        for (const [other, type] of inlineProperties(written)) {
+          if (other === property) continue;
+          for (const path of paths) {
+            addProperty(
+              list.properties,
+              `${name}.${label}.${other}`,
+              SENTINEL.test(type) ? '(string & {})' : type,
+              path,
+            );
+          }
+        }
+      }
+    });
+  }
+  return sets;
+}
+
 export function findValueSets(text) {
   const list = readList(text);
   const sets = [];
-  for (const [name, { paths }] of list.aliases) {
+  for (const [name, { members, paths }] of list.aliases) {
+    const sorted = [...paths].sort(compareCodeUnits);
     const { shape, open, values } = shapeOf(name, list);
-    if (shape === undefined || (values < 2 && !open)) continue;
-    sets.push({ name, shape, open, paths: [...paths].sort(compareCodeUnits) });
+    if (shape === undefined) {
+      sets.push(...setsByOtherProperty(name, members, list, sorted));
+      continue;
+    }
+    if (values < 2 && !open) continue;
+    sets.push({ name, shape, open, paths: sorted });
   }
   for (const [name, { members, paths }] of list.properties) {
     if (members.length < 2 || !members.some((member) => LITERAL.test(member))) continue;
@@ -384,7 +549,7 @@ export function checkValueSets(lists, declarations) {
     }
     if (declared.has(key)) continue;
     problems.push(
-      `${key} (${set.paths.join(', ')}) is neither open nor declared: add ${set.shape === 'literals' ? '`(string & {})`' : "`{ readonly kind: '%future added value' }`"} to its type, or list it in ${DECLARATIONS_FILE} as ${STATUSES.join(', ')}, with its reason`,
+      `${key} (${set.paths.join(', ')}) is neither open nor declared: add ${set.shape === 'literals' ? '`(string & {})`' : `\`{ readonly ${set.property ?? 'kind'}: '%future added value' }\``} to its type, or list it in ${DECLARATIONS_FILE} as ${STATUSES.join(', ')}, with its reason`,
     );
   }
   return problems;

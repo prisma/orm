@@ -168,7 +168,7 @@ A level on a member, such as a method named `preview_run` on a class, is not rea
 
 ## Sets of values
 
-An exported type that lists the values of something is a set of values: a union of error codes, a union of objects told apart by a literal `kind`, or a property whose type is written as such a union. Each set is one of four kinds:
+An exported type that lists the values of something is a set of values: a union of error codes, a union of objects told apart by a literal `kind` or by another property, or a property whose type is written as such a union. Each set is one of four kinds:
 
 - **Open:** we may add a value in any 8.x release. Its type carries a catch-all member, so a user's `never` exhaustiveness check does not compile and a new value falls to their default branch.
 - **Closed:** it changes only in a major version.
@@ -194,7 +194,7 @@ The catch-all member of an open set:
 - A union of strings gets `(string & {})`, which keeps the named values in editor completion.
 - A union of codes under a prefix gets a template with an unbounded placeholder, such as `` (`MIGRATION.${string}` & {}) ``.
 - A union of numbers gets `(number & {})`.
-- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working. Where a second property tells the members of one `kind` apart, such as a migration statement's `entity`, each such `kind` also gets a member whose second property is `'%future added value'`.
+- A union of objects gets a member whose `kind` is `'%future added value'`, which keeps narrowing on `kind` working. Where a second property tells the members of one `kind` apart, such as a migration statement's `entity`, each such `kind` also gets a member whose second property is `'%future added value'`. A union of objects told apart by another property gets a member with that property as the placeholder, as `DatabasePolicyDifference` has for `setting`.
 
 Limits of the object sentinel:
 
@@ -203,7 +203,11 @@ Limits of the object sentinel:
 - It cannot carry the methods of a union of classes, which is one reason the syntax-tree unions are closed.
 - Where our own code switches over an open set of objects, its default branch assigns the kind to the sentinel's type (`const later: '%future added value' = refusal.kind`), so a kind we add without a case still fails to compile. For an open set of strings or numbers no such check is possible.
 
-`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. It reads exported types and also types that are not exported (the lines that start `(not exported)`): such a type reaches users when an exported type refers to it, as a target's operation details or the PSL parser's argument types do. It also reads a union of literals on a property of one member of a union told apart by `kind`, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member. Each entry names its package and its type, `Type.property` for a property, or `Type.kind.property` for a property of the members of one `kind` (the values of all of them together, open when one of them is the placeholder `'%future added value'`; a property that tells several members of one `kind` apart, such as a migration statement's `entity`, is such a set, so it needs the placeholder or an entry), with a reason and one of three statuses: `closed`, `input` or `type-parameter`. The check also fails on:
+`pnpm api:sets` reads the `api.txt` lists and fails on a set that has no catch-all member and is not in `packages/9-public/value-sets.json`. It reads exported types and also types that are not exported (the lines that start `(not exported)`): such a type reaches users when an exported type refers to it, as a target's operation details or the PSL parser's argument types do. It also reads a union of literals on a property of one member of a union told apart by `kind`, such as the `reason` of `InstalledSpacePosition`'s `unreachable` member. Each entry names its package and its type, `Type.property` for a property, or `Type.kind.property` for a property of the members of one `kind` (the values of all of them together, open when one of them is the placeholder `'%future added value'`; a property that tells several members of one `kind` apart, such as a migration statement's `entity`, is such a set, so it needs the placeholder or an entry), with a reason and one of three statuses: `closed`, `input` or `type-parameter`.
+
+A union of objects whose members do not all have a literal `kind` is read by the property that tells them apart. That is a property every member has, written as a literal, a union of literals or the placeholder. The check takes each such property whose values do not overlap between members; if there is none, it takes the one each member gives as a single literal, where several members may share a value, with the most values; if two qualify, each is a set of its own. The members may be written inline, be named classes, interfaces or object-type aliases (with the properties they inherit), or name another such union. The set is named `Type.property`, such as `DatabasePolicyDifference.setting`, and a union of literals on a property of the inline members of one value is named `Type.value.property`, such as `TaggedLiteralCanonicalization.false.reason`. A property whose values are exactly `true` and `false` answers a yes-or-no question, so it is complete by its nature and is not reported, but the sets on the members of each answer are. The check cannot read a union with a member, or a member's discriminating property, written with a type operator such as `Exclude<…>`, so `AppliedStatementReport` and the control API's `DbSignSpaceOutcome` are not checked.
+
+The check also fails on:
 
 - an entry that names no such set;
 - an entry that names an open set;
