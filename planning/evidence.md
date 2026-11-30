@@ -153,3 +153,18 @@ The evidence for each project is in the gap reports under `projects/ga-compatibi
 **Row 12, the deprecated type names.** No ticket (searched Linear titles for "deprecated alias" on 2026-11-20). Added 2026-11-20 by the same session; not placed for GA. ADR 257 says a renamed PSL name "stays available as a deprecated alias of the new one for one release line, then is removed". ADR 316 lists PostgreSQL's names and `sql.String(n)`; ADR 322 lists MongoDB `Int64` and SQLite `BigIntNumber`. None of them says which release ends the line. A related ticket, TML-3898, is about the warning code existing twice and does not remove any name.
 
 **Row 13, querying other contract spaces.** Added 2026-11-20 on Will's word. No ticket: a Linear search for "contract space" on 2026-11-20 found none about querying across spaces. No code read yet. The decision records to start from: ADR 212 (contract spaces) and ADR 226 (foreign-key references across contracts). The count is 1.
+
+## Refresh of 2026-12-01 (neville-41)
+
+Checked against GitHub (prisma/orm, prisma/prisma-cli, prisma/composer, prisma/web) and Linear at 20:30 UTC. Stream 7 rows were left to its lead, khan-87, who updated them the same day.
+
+- **Stream 1, row 7.** TML-3840 (MongoDB stored-name renames) merged 2026-11-28 as prisma/orm#31192. prisma/orm#31295 (a new name that reuses a removed one asks first) is a draft. `projects/migration-statements/` is still on main, so the close-out is not done.
+- **Stream 3, row 2.** prisma/orm#30535 (file watching) is still approved and not merged. prisma/language-tools has had no pull request since #2011 (2026-10-14).
+- **Stream 4, row 2.** No change since 2026-11-20. prisma/orm#31152 (read-back reuse) is in review. Serhii's open fixes prisma/orm#31117, #31118, #31119, #31153 and #31154 are not counted as slices.
+- **Stream 4, row 4.** Spec and plan merged 2026-11-27 (prisma/orm#31237). Slice 4 is prisma/orm#31299, in review; slice 1 is prisma/orm#31296, a draft. Started, so Must.
+- **Stream 5, row 10.** Started, so Must. Merged: prisma/orm#31284 (hypnos-20) and prisma/orm#31288, whose description names the docs audit. In review: prisma/orm#31291 (galahad-35).
+- **Stream 6, row 5.** Slice 6 (TML-3959) merged 2026-11-26 as prisma/orm#31214. Composer slices 2 and 5 (TML-3726, TML-3729) merged together as prisma/composer#463 on 2026-11-30; both tickets still say Backlog. Composer's latest release is 0.40.0 (2026-11-23), so the change is not released.
+- **Stream 6, row 10.** prisma/orm#31263 merged 2026-11-30. prisma/orm#31269 in review.
+- **Stream 6, row 14.** Outside contributor pull request prisma/orm#31265 (5-second lock wait limit when none is configured), opened 2026-11-29, review required. The design is in issue prisma/orm#31182.
+- **Stream 6, row 18.** Started 2026-11-29 by laozi-26, so in progress.
+- **Totals.** Stream 6's line said 10 Must; the table has 12 (rows 16 and 18 were missed).
