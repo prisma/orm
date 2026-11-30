@@ -703,6 +703,30 @@ describe('migrate', () => {
       expect(existsSync(join(refsDirOf(cwd), 'db.json'))).toBe(false);
     });
 
+    it.each([
+      [['--advance-ref', 'staging'], 'staging'],
+      [[], 'db'],
+      [['--no-advance-ref'], undefined],
+      [['--db', 'postgres://other/db'], undefined],
+    ] as const)(
+      'with %j, tells the client the run advances %s, which the advice after a failure says',
+      async (flags, refToAdvance) => {
+        const cwd = await buildProject();
+
+        await harness(ormConfig(cwd)).run(['db', 'migrate', ...flags, '--json'], { cwd });
+
+        expect(mocks.migrate.mock.calls[0]?.[0].invocation.refToAdvance).toBe(refToAdvance);
+      },
+    );
+
+    it('tells the client the run advances no ref when the CI variable is set', async () => {
+      const cwd = await buildProject();
+
+      await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd, env: { CI: 'true' } });
+
+      expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('refToAdvance');
+    });
+
     it('advances the named ref when the CI variable is set', async () => {
       const cwd = await buildProject();
 
@@ -992,7 +1016,12 @@ describe('migrate', () => {
     expect(stdoutErrorMeta(run.stdout)).toEqual(JSON.parse(JSON.stringify(runnerFailure.meta)));
     expect(mocks.migrate).toHaveBeenCalledWith(
       expect.objectContaining({
-        invocation: { ...invocation, configLacksConnection: false, rerunArgs: [] },
+        invocation: {
+          ...invocation,
+          configLacksConnection: false,
+          rerunArgs: [],
+          refToAdvance: 'db',
+        },
       }),
     );
   });

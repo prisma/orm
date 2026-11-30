@@ -302,7 +302,12 @@ describe('executeMigrate with no path to the target', () => {
         'app',
         EMPTY_CONTRACT_HASH,
         APP_HEAD,
-        { from: reference(ELSEWHERE), to: DEFAULT },
+        {
+          from: reference(ELSEWHERE),
+          to: DEFAULT,
+          position: { kind: 'unmarked' },
+          startsAfterUnapplied: true,
+        },
         invocationIn(projectDir),
       ).toEnvelope(),
     );
@@ -347,6 +352,30 @@ describe('executeMigrate with no path to the target', () => {
         fromHash: DELETED,
         targetHash: ELSEWHERE,
       },
+    });
+  });
+
+  it('plans the first migration from @empty as a command when an offline --from names the empty contract', () => {
+    const failure = neverPlannedSpaceFailure(
+      {
+        spaceId: 'app',
+        liveMarker: null,
+        targetHash: APP_HEAD,
+        position: { kind: 'contract', hash: EMPTY_CONTRACT_HASH },
+      },
+      {
+        appSpaceId: 'app',
+        appSpace: { graph: reconstructGraph([]), refs: {}, emittedHash: APP_HEAD },
+        migrationsDir: 'migrations',
+        target: undefined,
+        invocation: invocationIn('/p'),
+      },
+    );
+
+    expect(failure.toEnvelope().nextActions?.[0]).toEqual({
+      kind: 'run-command',
+      label: 'Plan the missing edge',
+      command: '{bin} migration plan --from @empty',
     });
   });
 
@@ -468,6 +497,66 @@ describe('executeMigrate with no path to the target', () => {
       { kind: 'ref', name: 'production' },
       { kind: 'emitted' },
     ]);
+  });
+
+  describe('when the plan starts after migrations the database has not applied', () => {
+    const FIRST = `sha256:${'a'.repeat(64)}`;
+    const graph = reconstructGraph([
+      {
+        dirName: '20260101T0000_initial',
+        metadata: {
+          migrationHash: 'sha256:initial',
+          from: EMPTY_CONTRACT_HASH,
+          to: FIRST,
+          providedInvariants: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        ops: [CREATE_TABLE],
+      },
+    ]);
+    const ADOPT_FIRST =
+      'The database has no marker, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+    const envelopeOf = (markerHash: string | undefined) =>
+      unreachableSpaceFailure(
+        {
+          spaceId: 'app',
+          fromHash: markerHash ?? EMPTY_CONTRACT_HASH,
+          targetHash: APP_HEAD,
+          position:
+            markerHash === undefined
+              ? { kind: 'unmarked' }
+              : { kind: 'contract', hash: markerHash },
+        },
+        {
+          appSpaceId: 'app',
+          appSpace: { graph, refs: {}, emittedHash: APP_HEAD },
+          target: undefined,
+          invocation: invocationIn('/p'),
+        },
+      ).toEnvelope();
+
+    it('says a database with no marker that is not empty needs adopting before db migrate', () => {
+      const envelope = envelopeOf(undefined);
+      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+        `${ADOPT_FIRST}.`,
+        'Plan the missing edge, then apply it:',
+        `  1. {bin} migration plan --from ${FIRST}`,
+        '  2. {bin} db migrate --db <url>',
+      ]);
+      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Plan the missing edge',
+          command: `{bin} migration plan --from ${FIRST}`,
+        },
+        { kind: 'user-choice', label: ADOPT_FIRST },
+        { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate --db <url>' },
+      ]);
+    });
+
+    it('says nothing of adopting a database whose marker names the empty contract', () => {
+      expect(envelopeOf(EMPTY_CONTRACT_HASH).fix).not.toContain('adopting');
+    });
   });
 
   describe('when no migration plan can author the path', () => {
