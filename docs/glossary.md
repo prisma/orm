@@ -343,6 +343,14 @@ Divergence between contract and database. Taxonomy includes marker-level (missin
 
 The deterministic hash over a contract's `storage` section. The identity of a *contract* in the migration graph; when the CLI says "hash" without qualification, this is what it means. Formerly `coreHash`.
 
+### Profile Hash
+
+The deterministic hash over the capabilities a contract's `requiredCapabilities` section turns on, such as `RETURNING`. The marker records it beside the storage hash, and the runtime and `prisma db verify` compare it when the contract has one. A change to the listed capabilities changes it without changing the storage hash, so it needs no migration; the database is signed again with `prisma db sign`. See [ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
+
+### Execution Hash
+
+The deterministic hash over a contract's `execution` section: the defaults the client applies when it writes rows, such as an `id` it generates. It is recorded only in files, never in a database, and nothing compares it apart from the fixed-hash test. See [ADR 332](architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
+
 ### Migration Hash
 
 The content-addressed hash over a migration's `(strippedManifest, ops)`. The identity of a migration as a *physical effect on storage*, independent of cosmetic contract details. Always qualified as "migration hash" in user-facing prose — bare "hash" means the storage hash.
