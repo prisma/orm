@@ -67,3 +67,7 @@ The check `pnpm api:sets` reads only exported types. These sets are on types tha
 - `@prisma/orm-toolchain: MigrationsToTarget`
 - `@prisma/orm-toolchain: NamespaceAnswer`
 - `@prisma/orm-toolchain: PerSpaceExecutionEntry.kind`
+
+Sets told apart by a property other than `kind`, which the check does not read either:
+
+- `@prisma/orm-framework: ContractSourceProvider` (by `format`)

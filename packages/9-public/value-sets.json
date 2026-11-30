@@ -662,6 +662,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "ArgTypeKind",
+      "status": "closed",
+      "reason": "The kinds of ArgType, which users receive through InspectableArgType and the signatures in target descriptors. Every argument type is built by a combinator the framework exports, and every reader of a signature, the spec interpreter and the language server among them, handles each kind; a new kind is a new combinator that each reader must handle, so it is added only in a major version."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "AttributeLevel",
       "status": "input",
       "reason": "An attribute spec author declares the level the attribute applies at; the binder reads it. The level the binder reports, AttributeSymbol.level and UnsupportedAttribute.level, is open."
@@ -670,13 +676,19 @@
       "package": "@prisma/orm-framework",
       "type": "AuthoringNamespaceKey",
       "status": "type-parameter",
-      "reason": "Keys the authoring namespaces a pack contributes, through a mapped type and the Key parameter of composePackAuthoringNamespace(); a catch-all member would turn the mapped type into an index signature. A new namespace changes what every pack may contribute, so it is a major change."
+      "reason": "Keys the authoring namespaces a pack contributes, through a mapped type and the Key parameter of composePackAuthoringNamespace(); a catch-all member would turn the mapped type into an index signature. A pack supplies each namespace optionally, so a new key breaks no pack."
     },
     {
       "package": "@prisma/orm-framework",
       "type": "BuiltinGeneratorId",
       "status": "input",
       "reason": "Users name a generator by this id in a contract source; our code reads it. A new generator breaks no one, and a catch-all member would remove the check of the id's spelling."
+    },
+    {
+      "package": "@prisma/orm-framework",
+      "type": "CheckExpectation.expects",
+      "status": "closed",
+      "reason": "Complete by its nature: an expectation states that an object is absent or present, and a check that states anything else carries no expectation."
     },
     {
       "package": "@prisma/orm-framework",
@@ -1022,6 +1034,12 @@
     },
     {
       "package": "@prisma/orm-target-postgres",
+      "type": "PrismaTableName",
+      "status": "input",
+      "reason": "The names of the tables Prisma keeps in the prisma schema, which users pass to prismaTableLocation(), prismaTablesMissingSummary() and qualifiedPrismaTable(); no exported type gives one to users, so a new table breaks no one."
+    },
+    {
+      "package": "@prisma/orm-target-postgres",
       "type": "RlsPolicyOperation",
       "status": "closed",
       "reason": "Fixed by its meaning: the five commands PostgreSQL's CREATE POLICY accepts."
@@ -1054,13 +1072,13 @@
       "package": "@prisma/orm-toolchain",
       "type": "DbInitOptions.mode",
       "status": "input",
-      "reason": "An option users pass to us; our code reads it. The mode the result repeats, DbInitSuccess.mode, is closed, so a new mode is made only in a major version."
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling. The result repeats it as DbInitSuccess.mode, which is open."
     },
     {
       "package": "@prisma/orm-toolchain",
       "type": "DbUpdateOptions.mode",
       "status": "input",
-      "reason": "An option users pass to us; our code reads it. The mode the result repeats, DbUpdateSuccess.mode, is closed, so a new mode is made only in a major version."
+      "reason": "An option users pass to us; our code reads it, so a new value breaks no one, and a catch-all member would remove the check of its spelling. The result repeats it as DbUpdateSuccess.mode, which is open."
     },
     {
       "package": "@prisma/orm-toolchain",
@@ -1085,6 +1103,18 @@
       "type": "InitProbeResult",
       "status": "input",
       "reason": "A target's init contribution returns it from probe(); the init command reads it, and users do not receive it."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "InstalledContractSpaceApplied.outcome",
+      "status": "closed",
+      "reason": "Complete by its nature: bringing a space up to date finds its database already at the head, ahead of it, or behind it and applies the rest; any other position is a failure, not an outcome."
+    },
+    {
+      "package": "@prisma/orm-toolchain",
+      "type": "InstalledSpacePosition",
+      "status": "closed",
+      "reason": "Complete by its nature: a marker is at the head of the space's migration history, ahead of it, behind it, or not in it, which is unreachable."
     },
     {
       "package": "@prisma/orm-toolchain",

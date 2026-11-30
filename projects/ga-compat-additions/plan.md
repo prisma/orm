@@ -20,10 +20,10 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 - List every exported union of literals, and every exported union of objects told apart by `kind`, from the `api.txt` listings under `packages/9-public/@prisma/*/`. About 120 lines match today; many name the same type through two entrypoints.
 - Skip types that project 3 (reducing exports, prisma/orm#31241 and its successors) makes private. Agree the order with that session before editing a type it is changing.
 - Add `(string & {})` to each open union of strings. For a union of objects, decide per type how its catch-all member looks without spoiling narrowing on `kind`, and record the choice.
-- List closed sets, with reasons, in a file the check reads. A set stays closed only when it is complete by its nature or another tool's protocol fixes it; one whose growth is up to us, a stored format's included, is open (ADR 341). Expected closed sets: maturity levels, the SQL aggregate alphabet `AggregateFn` (ADR 020).
+- List closed sets, with reasons, in a file the check reads. A set stays closed only on one of the grounds ADR 341 lists; one whose growth is up to us, a stored format's included, is open. Expected closed sets: maturity levels, the SQL aggregate alphabet `AggregateFn` (ADR 020).
 - Add a check, run in CI beside the API check, that fails on an exported set that is neither open nor listed closed. Its test plants an unmarked set and sees it fail.
 - Record the type changes in each package's `api-breaks.json`.
-- Before the cut of 8.0, `packages/9-public/value-sets.json` has no entry with status `pending`. This is item 22 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
+- Slice 1c merges before the cut of 8.0. This is item 22 of `planning/rollout-8.0.md` on branch `planning/prisma-8-ga`, owned by this project.
 
 ### 1b. Sets in the framework domain
 
@@ -34,6 +34,7 @@ Spec: [spec.md](spec.md). Stream plan: `projects/ga-compatibility/plan.md` on br
 
 - `pnpm api:sets` reads only exported types. A set on a type that is not exported still reaches users when an exported type refers to it, such as a target's error codes or `ConsentVerb`.
 - Extend the check to read such types where their name in `api.txt` is stable (not a numbered duplicate such as `Foo_2`). A trial run found the 65 sets listed in [unexported-sets.md](unexported-sets.md). A type with a numbered name is listed by the trial run as a count, and each is decided by reading its source, since its name in `api.txt` can change between builds.
+- Read unions of objects told apart by a property other than `kind`, too, such as `ContractSourceProvider`, told apart by `format`. Its formats are `'psl'` and `'typescript'` while `ContractSourceFormat` is open, so a switch over `config.contract.source.format` still checks every format.
 - Decide each by the direction rule in ADR 341, as slices 1 and 1b did, and give each opened set's own code a real default with a test.
 - Must merge before 8.0: a set that grows after 8.0 without a catch-all member breaks a user's exhaustive `switch`.
 

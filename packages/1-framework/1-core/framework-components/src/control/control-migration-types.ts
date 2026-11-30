@@ -375,7 +375,7 @@ export interface MigrationRunnerSuccessValue {
  * decide anything.
  */
 export interface CheckExpectation {
-  readonly expects: 'absent' | 'present' | (string & {});
+  readonly expects: 'absent' | 'present';
   readonly object: string;
 }
 
