@@ -54,7 +54,7 @@ As of 2026-11-30. Same system as the GA plan (`planning/plan.md` on branch `plan
 | 12 | 🔄 | Published policy | horace-65 | Prisma ORM page live (prisma/web#8959); prisma/orm#31267 points `docs/oss/versioning.md` at it | Review #31267; Will decides on the `prisma` tool and Composer | No |
 | 13 | 🔄 | The `prisma` tool's interface | cli-work | Design being written, nothing open | Design discussion with Will | No |
 
-Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved with auto-merge on. The next release candidate waits for #31263 and #31234.
+Outside this stream: the capabilities rename (GA plan, stream 6 row 10, heathcliff-78), prisma/orm#31263, is approved but left the merge queue on conflicts with #31256 and #31258, which heathcliff-78 is resolving. The next release candidate waits for #31263 and #31234.
 
 ## Projects that GA requires
 
