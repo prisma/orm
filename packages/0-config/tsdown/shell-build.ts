@@ -224,7 +224,7 @@ export async function defineShellConfig(shellName: ShellName): Promise<UserConfi
     copy: (shell.copy ?? []).map((pattern) => ({ from: resolve(repoRoot, pattern) })),
     skipNodeModulesBundle: false,
     define: publishedModuleBaseDefine(shellName, internals),
-    external: (id: string) => /^[@a-zA-Z]/.test(id) && !id.startsWith('@internal/'),
+    external: isExternalPackage,
     dts: { enabled: true, sourcemap: true },
     exports: {
       enabled: 'local-only',
@@ -299,26 +299,30 @@ function shellExports(exports: Record<string, unknown>): Record<string, unknown>
 }
 
 /**
- * The dts bundler keeps `export type *` only for a star written in the entry module with the specifier it resolves to, so the entry restates each type-only star of the internal module under its published name.
+ * The dts bundler keeps `export type *` only for a star to an external module written in the entry module with the specifier it resolves to, so the entry restates each such type-only star of the internal module under the name the build gives it.
  */
 function entryModuleSource(shellName: ShellName, specifier: string, distFile: string): string {
   const lines = [`export * from '${specifier}';`];
   if (moduleExports(specifier, distFile).includes('default')) {
     lines.push(`export { default } from '${specifier}';`);
   }
-  for (const source of typeOnlyStarSources(distFile.replace(/\.mjs$/, '.d.mts'))) {
-    lines.push(`export type * from '${publicSpecifier(source, shellName).id}';`);
+  for (const source of typeOnlyStarSources(specifier, distFile.replace(/\.mjs$/, '.d.mts'))) {
+    const external = isExternalPackage(source) ? source : otherShellModule(source, shellName);
+    if (external !== undefined) lines.push(`export type * from '${external}';`);
   }
   return `${lines.join('\n')}\n`;
 }
 
-function typeOnlyStarSources(declarationFile: string): string[] {
-  if (!existsSync(declarationFile)) return [];
-  const declarations = ts.createSourceFile(
-    declarationFile,
-    readFileSync(declarationFile, 'utf8'),
-    ts.ScriptTarget.Latest,
-  );
+function typeOnlyStarSources(specifier: string, declarationFile: string): string[] {
+  let text: string;
+  try {
+    text = readFileSync(declarationFile, 'utf8');
+  } catch {
+    throw new ShellConfigError(
+      `cannot read ${declarationFile} for ${specifier} — build the internal package first (pnpm build from the repository root)`,
+    );
+  }
+  const declarations = ts.createSourceFile(declarationFile, text, ts.ScriptTarget.Latest);
   return declarations.statements.flatMap((statement) =>
     ts.isExportDeclaration(statement) &&
     statement.isTypeOnly &&
@@ -398,14 +402,23 @@ function publicSpecifier(source: string, shellName: ShellName): { shell: ShellNa
   }
 }
 
+function isExternalPackage(id: string): boolean {
+  return /^[@a-zA-Z]/.test(id) && !id.startsWith('@internal/');
+}
+
+/** The published name of an internal module another shell owns, which the build imports instead of bundling it. */
+function otherShellModule(source: string, shellName: ShellName): string | undefined {
+  if (!source.startsWith('@internal/')) return undefined;
+  const target = publicSpecifier(source, shellName);
+  return target.shell === shellName ? undefined : target.id;
+}
+
 function crossShellRewritePlugin(shellName: ShellName) {
   return {
     name: 'prisma-public-shell-rewrite',
     resolveId(source: string) {
-      if (!source.startsWith('@internal/')) return null;
-      const target = publicSpecifier(source, shellName);
-      if (target.shell === shellName) return null;
-      return { id: target.id, external: true };
+      const id = otherShellModule(source, shellName);
+      return id === undefined ? null : { id, external: true };
     },
     generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {
       for (const [fileName, output] of Object.entries(bundle)) {
