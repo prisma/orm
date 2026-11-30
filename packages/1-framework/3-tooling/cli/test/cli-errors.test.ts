@@ -500,7 +500,7 @@ describe('errorSnapshotMissing', () => {
     configLacksConnection: true,
   };
 
-  it('names the database in the db update that advances the ref when the config names no connection', () => {
+  it('names the database in the db update that advances the ref when db.connection in the config has no value', () => {
     expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions[1]).toEqual(
       {
         kind: 'run-command',
@@ -510,7 +510,7 @@ describe('errorSnapshotMissing', () => {
     );
   });
 
-  it('names the database in the db update that populates an empty graph when the config names no connection', () => {
+  it('names the database in the db update that populates an empty graph when db.connection in the config has no value', () => {
     expect(
       errorSnapshotMissing('a'.repeat(64), { viaRef: false, invocation: noConnection })
         .nextActions[1],

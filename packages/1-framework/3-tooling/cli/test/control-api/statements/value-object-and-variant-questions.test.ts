@@ -37,6 +37,7 @@ async function questionsOf(input: {
 }) {
   const asked: PlanQuestion[] = [];
   const result = await askPlanQuestions<PlannedQuestions, never>({
+    invocation: undefined,
     plan: {
       dataLoss: (input.labels ?? ['Remove key']).map((label, operationIndex) => ({
         operationIndex,

@@ -715,6 +715,24 @@ describe('executeDbUpdate', () => {
       };
     }
 
+    it('names the database in the recovery steps on its first storage question when given --db', async () => {
+      const asked: string[] = [];
+      await executeDbUpdate(
+        applyInputs({
+          invocation: { ...TEST_INVOCATION, dbGiven: true },
+          answerQuestions: async (questions) => {
+            asked.push(...questions.map(({ question }) => question));
+            return questions.map((question) => ({
+              verb: question.verbs.includes('allow') ? 'allow' : 'delete',
+              text: question.subject,
+            }));
+          },
+        }),
+      );
+
+      expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    });
+
     it('asks about each loss and each access change in one batch before applying', async () => {
       const asked: { question: string; subject: string; verbs: readonly string[] }[] = [];
       const execute = vi.fn().mockResolvedValue(

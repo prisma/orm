@@ -54,7 +54,7 @@ describe('executeDbVerify marker advice', () => {
 
   it.each([
     {
-      case: 'the config has no connection',
+      case: 'db.connection in the config has no value',
       invocation: {
         cwd: '/work',
         configPath: undefined,
@@ -64,7 +64,7 @@ describe('executeDbVerify marker advice', () => {
       update: '{bin} db update --db <url>',
     },
     {
-      case: 'the config has a connection and the run was not given --db',
+      case: 'db.connection in the config has a value and the run was not given --db',
       invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
       update: '{bin} db update',
     },

@@ -246,7 +246,7 @@ describe('schemaDriftNextActions', () => {
     ).toEqual([]);
   });
 
-  it('names the database in the db update it offers when the config names no connection', () => {
+  it('names the database in the db update it offers when db.connection in the config has no value', () => {
     expect(
       schemaDriftNextActions({
         invocation: {

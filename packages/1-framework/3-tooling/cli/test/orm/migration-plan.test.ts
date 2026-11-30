@@ -202,7 +202,7 @@ describe('migration plan', () => {
     ]);
   });
 
-  it('says to apply the migration with --db <url> when the config names no connection', async () => {
+  it('says to apply the migration with --db <url> when db.connection in the config has no value', async () => {
     const project = await plannableProject();
 
     const run = await harness(project).run(['migration', 'plan'], {
@@ -1229,6 +1229,33 @@ describe('migration plan', () => {
       kind: 'result',
       envelope: { ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } },
     });
+  });
+
+  it('repeats --config in the contract emit it advises when the contract has not been emitted', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_TO });
+
+    const result = await executeMigrationPlanCommand(
+      {
+        config: {
+          ...offlineConfig({ project }),
+          baseDir: project.dir,
+          contract: {
+            source: { format: 'typescript', inputs: [], load: async () => ({}) },
+            output: join(project.dir, 'output', 'missing.json'),
+            typesModule: '@acme/orm-db/contract-types',
+          },
+        } as unknown as PrismaConfig,
+        cwd: project.dir,
+        configPath: 'app/prisma.config.ts',
+        answerQuestions: async () => [],
+        client: { renderContractDts: renderContractDtsMock },
+      },
+      Date.now(),
+    );
+
+    expect(result.ok ? undefined : result.failure.fix).toMatch(
+      /^Run `\{bin\} contract emit --config app\/prisma\.config\.ts` to generate /,
+    );
   });
 
   it('errors when the planner reports a conflict', async () => {

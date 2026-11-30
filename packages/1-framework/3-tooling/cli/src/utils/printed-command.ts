@@ -48,9 +48,7 @@ export function cliInvocation(
 }
 
 /** Whether `config`'s `db.connection` has no value: it is unset or an empty string. */
-export function lacksConnection(config: {
-  readonly db?: { readonly connection?: unknown };
-}): boolean {
+function lacksConnection(config: { readonly db?: { readonly connection?: unknown } }): boolean {
   const connection = config.db?.connection;
   return connection === undefined || connection === '';
 }
@@ -122,8 +120,8 @@ export function dbUpdateRerun(
 }
 
 /**
- * The commands that take `--db` (those whose flags include `dbFlag`, which a test checks): the
- * commands an advised run needs a database for.
+ * The commands whose flags include `--db` (`dbFlag`, which a test checks), which advice gives
+ * `--db <url>` when it names the database that way.
  */
 const COMMANDS_TAKING_DB: ReadonlySet<string> = new Set([
   'contract infer',

@@ -436,7 +436,7 @@ describe('resolveFromForPlan', () => {
         resolveToForPlan('db', { space, invocation: NO_CONNECTION }),
     },
   ])(
-    'names the database in the db update that advances an unresolvable db ref on $side, when the config has no connection',
+    'names the database in the db update that advances an unresolvable db ref on $side, when db.connection in the config has no value',
     async ({ run }) => {
       const space = makeSpace(
         [makePkg(E, HASH_A, 'm1')],

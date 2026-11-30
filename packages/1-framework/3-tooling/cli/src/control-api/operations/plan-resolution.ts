@@ -150,10 +150,10 @@ type RefContractResolution =
 async function resolveContractRef(
   parsed: ContractRef,
   space: AggregateContractSpace,
-  options?: {
+  options: {
     readonly explicitLabel?: string;
     readonly artifactRole?: 'from' | 'to';
-    readonly invocation?: CliInvocation | undefined;
+    readonly invocation: CliInvocation | undefined;
   },
 ): Promise<Result<RefContractResolution, CliStructuredError>> {
   const { hash, provenance } = parsed;
@@ -177,8 +177,8 @@ async function resolveContractRef(
     });
   } catch (error) {
     return mapContractAtError(error, {
-      ...ifDefined('artifactRole', options?.artifactRole),
-      ...ifDefined('invocation', options?.invocation),
+      ...ifDefined('artifactRole', options.artifactRole),
+      ...ifDefined('invocation', options.invocation),
       ...(space.headRef?.hash === hash
         ? {
             atHeadOf: {

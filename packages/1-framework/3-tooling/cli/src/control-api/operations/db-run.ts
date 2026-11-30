@@ -513,6 +513,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),
       migrationPlan: { ...migrationPlan, invocation: options.invocation },
+      invocation: options.invocation,
       replan: (planned) => plan([...consentTexts, ...planned], resolveRenames(planned)),
     });
     if (!answered.ok) {

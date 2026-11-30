@@ -594,14 +594,14 @@ export function errorPlanForgotTheFlag(
  */
 export function errorSnapshotMissing(
   identifier: string,
-  options?: {
+  options: {
     readonly viaRef?: boolean;
     readonly cause?: unknown;
-    readonly invocation?: CliInvocation | undefined;
+    readonly invocation: CliInvocation | undefined;
   },
 ): ActionableCliError {
-  const viaRef = options?.viaRef !== false;
-  const invocation = options?.invocation;
+  const viaRef = options.viaRef !== false;
+  const invocation = options.invocation;
   const advance = cliCommand(invocation, 'db update', ['--advance-ref', identifier]);
   const fix = viaRef
     ? `Create the ref with "{bin} migration ref set ${identifier} <hash>" (or advance it via "${advance}"), or pass a hash that is a node in the migration graph.`
@@ -634,7 +634,7 @@ export function errorSnapshotMissing(
         identifier,
         viaRef,
       },
-      ...ifDefined('cause', options?.cause),
+      ...ifDefined('cause', options.cause),
     },
   );
 }
@@ -973,7 +973,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   const dryRun = cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']);
   return [
     `1. Put the contract source back to the version the database is at, and run \`${emit}\`.`,
-    `2. Run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), with the same \`--db\` as this command if it has one, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
+    `2. Run \`${dryRun}\` (\`db\` is the ref for your development database; if \`--db\` names any other database, such as staging or production, give another ref name here and in step 3), and check that it plans no operations; replace any \`<url>\` with the URL of the database. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
     `3. Put the new contract source back, run \`${emit}\`, and run this command again with \`--advance-ref db\`, or with the ref name you gave in step 2.`,
   ];
 }
@@ -1042,7 +1042,7 @@ export function errorStatementOriginUnknown(
       nextActions: [
         chooseAction('Put the contract source back to the version the database is at, and emit it'),
         runCommandAction(
-          'Check that it plans no operations (with the same --db as this command, if any). db is the ref for your development database: for any other database, give another ref name in this and the next steps',
+          'Check that it plans no operations. db is the ref for your development database: for any other database, give another ref name in this and the next steps',
           cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
         ),
         runCommandAction(

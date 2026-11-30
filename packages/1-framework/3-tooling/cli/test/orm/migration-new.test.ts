@@ -199,14 +199,14 @@ describe('migration new', () => {
   });
 
   it.each([
-    { config: 'has no connection', overrides: {}, update: '{bin} db update --db <url>' },
+    { config: 'has no value', overrides: {}, update: '{bin} db update --db <url>' },
     {
-      config: 'has a connection',
+      config: 'has a value',
       overrides: { db: { connection: 'postgres://localhost/app' } },
       update: '{bin} db update',
     },
   ])(
-    'advises $update to advance the db ref when the config $config',
+    'advises $update to advance the db ref when db.connection in the config $config',
     async ({ overrides, update }) => {
       const project = await createOfflineProject({ storageHash: HASH_TO });
       await seedMigrationPackage({

@@ -1154,6 +1154,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   /** The command's words for the edits that keep a subject's data. */
   readonly keepDataEditAdvice?: KeepDataEditAdvice;
   readonly migrationPlan?: QuestionMigrationPlan;
+  /** The command line whose `--config` and `--db` the commands the questions print repeat. */
+  readonly invocation: CliInvocation | undefined;
 }): Promise<
   Result<
     {
@@ -1267,7 +1269,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
             ),
           })),
           !input.originKnown,
-          input.migrationPlan?.invocation,
+          input.invocation,
         ),
         plan.namespaces?.added ?? [],
       ),

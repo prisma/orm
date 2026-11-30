@@ -195,14 +195,14 @@ describe('advice for the unreadable snapshot of the emitted contract', () => {
     );
   });
 
-  it('migration plan, with a config that has no connection, names the database --db names in db migrate', async () => {
+  it('migration plan, with a config whose db.connection has no value, names the database --db names in db migrate', async () => {
     const dir = await projectWithUnreadableHeadSnapshot({ migrationEndsAtHead: true });
     expect(await rewriteAction(dir, ['migration', 'plan', '--name', 'next'], {})).toEqual(
       MIGRATE_REWRITE_ON_GIVEN_DB,
     );
   });
 
-  it('migration plan, with a config that has no connection, names the database --db names in db sign', async () => {
+  it('migration plan, with a config whose db.connection has no value, names the database --db names in db sign', async () => {
     const dir = await projectWithUnreadableHeadSnapshot({ migrationEndsAtHead: false });
     expect(await rewriteAction(dir, ['migration', 'plan', '--name', 'next'], {})).toEqual({
       kind: 'run-command',

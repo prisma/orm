@@ -14,7 +14,7 @@ const noConnection: CliInvocation = {
 };
 
 describe('migration status findings', () => {
-  it('names the database in db sign and db update for a marker off the graph when the config names no connection', () => {
+  it('names the database in db sign and db update for a marker off the graph when db.connection in the config has no value', () => {
     const finding = markerNotInHistoryFinding('app', ['reconcile'], noConnection);
     expect({
       hints: 'hints' in finding.document ? finding.document.hints : undefined,
@@ -30,7 +30,7 @@ describe('migration status findings', () => {
     });
   });
 
-  it('names the database in the db migrate that provides missing invariants when the config names no connection', () => {
+  it('names the database in the db migrate that provides missing invariants when db.connection in the config has no value', () => {
     expect(
       missingInvariantsFinding({
         missing: ['backfill'],

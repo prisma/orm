@@ -118,7 +118,7 @@ export function snapshotRewriteAt(
   if (head.spaceId !== APP_SPACE_ID) {
     return {
       snapshotDirectory,
-      command: '{bin} contract emit',
+      command: cliCommand(invocation, 'contract emit'),
       effect:
         'emits contract.json from the contract source and writes the snapshot again from the installed extension',
     };

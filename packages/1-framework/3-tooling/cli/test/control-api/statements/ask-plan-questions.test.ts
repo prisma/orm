@@ -47,6 +47,7 @@ function run(replanned: PlannedQuestions, typed: readonly (readonly string[])[])
   return {
     asked,
     result: askPlanQuestions({
+      invocation: undefined,
       plan: planWith(dropRatio),
       askAccess: false,
       canConvert: true,
@@ -107,6 +108,7 @@ describe('questions about storage when the origin contract is unknown', () => {
       loss: 'drop' as const,
     });
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [storage('Legacy', 0), storage('Profile', 1)],
         accessChanges: [],
@@ -141,11 +143,11 @@ describe('questions about storage when the origin contract is unknown', () => {
       '`prisma db update --advance-ref db --dry-run`',
     );
     expect(originSnapshotRecovery(undefined)).toContain(
-      'with the same `--db` as this command if it has one',
+      'replace any `<url>` with the URL of the database',
     );
   });
 
-  it('names the database in the recovery commands when the config has no connection', () => {
+  it('names the database in the recovery commands when db.connection in the config has no value', () => {
     expect(
       originSnapshotRecovery({
         cwd: '/work',
@@ -175,6 +177,7 @@ describe('questions about access', () => {
     const subjects: string[] = [];
 
     await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [
           {
@@ -219,6 +222,7 @@ describe('questions about access', () => {
     const user = { kind: 'model', namespaceId: asNamespaceId('app'), model: 'T' } as const;
     const asked: string[] = [];
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [],
         accessChanges: [
@@ -283,6 +287,7 @@ describe('allow statements given as pre-answers', () => {
   const ask = (preAnswers: readonly { verb: 'allow'; text: string }[]) => {
     const asked: string[] = [];
     const result = askPlanQuestions({
+      invocation: undefined,
       plan,
       askAccess: true,
       canConvert: false,
@@ -340,6 +345,7 @@ describe('an access change consented before a typed rename', () => {
     const policyDrop = { label: 'Drop RLS policy "readers" on "T"', subject: t, widens: false };
     let rounds = 0;
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: {
         dataLoss: [{ ...dropRatio, operationIndex: 0, subject: ratio, loss: 'drop' }],
         accessChanges: [{ ...policyDrop, operationIndex: 1 }],
@@ -395,6 +401,7 @@ describe('a convert typed at the prompt', () => {
   function ask(replanned: PlannedQuestions) {
     const replans: (readonly unknown[])[] = [];
     const result = askPlanQuestions({
+      invocation: undefined,
       plan: planWith(typed),
       askAccess: false,
       canConvert: true,
@@ -437,6 +444,7 @@ describe('a convert typed at the prompt', () => {
 describe('a delete that answers a type change', () => {
   it('is recorded as answering a type change', async () => {
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: planWith(convertRatio),
       askAccess: false,
       canConvert: false,
@@ -460,6 +468,7 @@ describe('consentAll', () => {
   it('asks nothing, and tells the answerer which subjects it answered without asking', async () => {
     const calls: unknown[][] = [];
     const result = await askPlanQuestions({
+      invocation: undefined,
       plan: planWith(dropRatio),
       askAccess: true,
       canConvert: false,

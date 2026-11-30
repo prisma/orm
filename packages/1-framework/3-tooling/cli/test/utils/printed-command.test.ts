@@ -51,7 +51,7 @@ describe('cliCommand', () => {
       printed: '{bin} db migrate --db <url>',
     },
     {
-      case: 'the config names no connection',
+      case: 'db.connection in the config has no value',
       invocation: {
         cwd: '/work',
         configPath: undefined,
@@ -61,7 +61,7 @@ describe('cliCommand', () => {
       printed: '{bin} db migrate --db <url>',
     },
     {
-      case: 'the config names a connection and the run was not given --db',
+      case: 'db.connection in the config has a value and the run was not given --db',
       invocation: {
         cwd: '/work',
         configPath: undefined,
@@ -71,7 +71,7 @@ describe('cliCommand', () => {
       printed: '{bin} db migrate',
     },
     {
-      case: 'the caller does not say whether the config names a connection',
+      case: 'the caller does not say whether db.connection in the config has a value',
       invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
       printed: '{bin} db migrate',
     },
@@ -79,7 +79,7 @@ describe('cliCommand', () => {
     expect(cliCommand(invocation, 'db migrate')).toBe(printed);
   });
 
-  it('prints no --db on a command that does not connect, even when the config names no connection', () => {
+  it('prints no --db on a command that does not connect, even when db.connection in the config has no value', () => {
     expect(
       cliCommand(
         { cwd: '/work', configPath: undefined, dbGiven: false, configLacksConnection: true },
