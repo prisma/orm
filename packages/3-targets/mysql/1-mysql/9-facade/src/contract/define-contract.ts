@@ -68,6 +68,7 @@ type MysqlBaseScaffold<
   | 'family'
   | 'target'
   | 'adapter'
+  | 'requiredCapabilities'
   | 'foreignKeyDefaults'
   | 'databaseTypes'
   | 'models'

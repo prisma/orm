@@ -24,9 +24,9 @@ const observingContract: Contract<SqlStorageType> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {
+  requiredCapabilities: {
     ...postgresCapabilitiesByVersion[15],
-    sql: { ...postgresCapabilitiesByVersion[15].sql, interactiveTransactions: true },
+    conn: { interactiveTransactions: true },
   },
   extensions: {},
   meta: {},
@@ -59,18 +59,20 @@ describe('PostgreSQL verification checks the database provides what the contract
     expect(verify(150004)).toMatchObject({ ok: true, schema: { issues: [] } });
   });
 
-  it('passes a contract that requires a capability no row of the table names, which the client reports', () => {
+  it('fails a contract that requires a database capability no row of the table provides, even under an observing policy', () => {
     const withUnknownCapability = {
       ...observingContract,
-      capabilities: {
-        ...observingContract.capabilities,
-        sql: { ...observingContract.capabilities['sql'], someNewThing: true },
+      requiredCapabilities: {
+        ...observingContract.requiredCapabilities,
+        db: { ...observingContract.requiredCapabilities['db'], someNewThing: true },
       },
     };
 
     expect(verify(150004, withUnknownCapability)).toMatchObject({
-      ok: true,
-      schema: { issues: [] },
+      ok: false,
+      code: VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
+      summary:
+        "Your contract requires unrecognized database capabilities (db.someNewThing). They are not provided by any known PostgreSQL version. Remove them from your contract's required capabilities.",
     });
   });
 
@@ -86,7 +88,7 @@ describe('PostgreSQL verification checks the database provides what the contract
     });
     expect(result.schema.issues).toEqual([
       expect.objectContaining({
-        path: ['capabilities'],
+        path: ['requiredCapabilities'],
         explanation: {
           text: message,
           cause: 'database-capabilities-not-provided',

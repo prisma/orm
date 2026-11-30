@@ -38,8 +38,8 @@
     }
   },
   "extensions": {},
-  "capabilities": {},
-  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
+  "requiredCapabilities": {},
+  "profileHash": "e9f7d6f93fc72335323ff9f24f34aa6f21aabcc3ceec6ac4848a3a5e8322b3d5",
   "meta": {},
   "storage": {
     "storageHash": "4a494ffa376c385fc3b87a2267fd2c4436f245a4df222eabb05517d1036956a6",

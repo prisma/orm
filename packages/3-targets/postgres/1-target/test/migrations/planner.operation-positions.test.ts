@@ -64,7 +64,7 @@ function contractWithTableInBothSchemas(table: string, hashSeed: string): Contra
       ),
     },
     roots: {},
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     meta: {},
   };

@@ -121,7 +121,7 @@ function buildAppContract(): MongoContract {
       },
       storageHash: coreHash('p5-app-contract'),
     },
-    capabilities: {},
+    requiredCapabilities: {},
     extensions: {},
     profileHash: profileHash('p5-app-profile'),
     meta: {},

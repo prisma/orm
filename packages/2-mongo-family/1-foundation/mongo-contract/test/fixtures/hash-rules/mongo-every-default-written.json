@@ -246,5 +246,5 @@
       }
     }
   },
-  "capabilities": {}
+  "requiredCapabilities": {}
 }

@@ -46,6 +46,7 @@ export function defineConfig(options: SqliteConfigOptions): PrismaConfig<'sql', 
           target: sqlitePackRef,
           createNamespace: sqliteCreateNamespace,
           enumInferenceCodecs: { text: SQLITE_TEXT_CODEC_ID, int: SQLITE_INTEGER_CODEC_ID },
+          composedExtensionPackRefs: extensions,
         });
 
   return coreDefineConfig({

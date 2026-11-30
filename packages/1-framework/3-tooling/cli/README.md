@@ -593,7 +593,7 @@ The printed PSL reads back as the identical contract. Where PSL has no form for 
 
 These checks compare the files the paths name, not the text of the paths: a path through a symbolic link, or one that differs only in case on a volume that ignores case (the macOS default), counts as the same file.
 
-A PSL file cannot carry the contract's default control policy. When the contract has one, the command prints a warning, names it in the JSON result (`sourceSettings.defaultControlPolicy`) and in the next step, and the config must set it on the new PSL source. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed. The facade `defineConfig` has no option for it, so build the PSL source with `prismaContract`, which comes from `@prisma/orm-family-sql` (add that package to the project's dependencies). For Postgres, with the PSL written to `prisma/contract.prisma`:
+A PSL file cannot carry the contract's default control policy. When the contract has one, the command prints a warning, names it in the JSON result (`sourceSettings.defaultControlPolicy`) and in the next step, and the config must set it on the new PSL source. Without it, the emitted contract has no default control policy, and everything that sets no control policy of its own is treated as managed. The facade `defineConfig` has no option for it, so build the PSL source with `prismaContract`, which comes from `@prisma/orm-family-sql`, and `postgresCreateNamespace`, which comes from `@prisma/orm-target-postgres` (add those packages to the project's dependencies). For Postgres, with the PSL written to `prisma/contract.prisma`:
 
 ```typescript
 // prisma.config.ts
@@ -602,12 +602,12 @@ import { prismaContract } from '@prisma/orm-family-sql/contract-psl/provider';
 import {
   defineConfig as ormConfig,
   postgres18,
-  postgresContractCapabilities,
   postgresDriver,
+  postgresRequiredCapabilities,
 } from '@prisma/orm-postgres/config';
 import { PG_INT_CODEC_ID, PG_TEXT_CODEC_ID } from '@prisma/orm-postgres/target/codec-ids';
-import postgresPack from '@prisma/orm-postgres/target/pack';
-import { postgresCreateNamespace } from '@prisma/orm-postgres/target/types';
+import postgresPack from '@prisma/orm-postgres/target';
+import { postgresCreateNamespace } from '@prisma/orm-target-postgres/target/types';
 
 export default definePrismaConfig({
   orm: ormConfig({
@@ -615,7 +615,7 @@ export default definePrismaConfig({
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
       enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
-      capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+      requiredCapabilities: postgresRequiredCapabilities([...postgres18, ...postgresDriver]),
       defaultControlPolicy: 'external',
     }),
     db: { connection: process.env['DATABASE_URL']! },
@@ -1486,7 +1486,7 @@ See `.cursor/rules/config-validation-and-normalization.mdc` for detailed pattern
 - Families expose component descriptors (target, adapter, driver, extensions) as plain TypeScript objects. Each descriptor includes **declarative fields**: metadata that describes what the component *provides* (independent of its runtime implementation), and that the CLI can safely copy into emitted artifacts.
   - Common declarative keys:
     - **`version`**: Component version included in emitted metadata (useful for debugging and reproducibility).
-    - **`capabilities`**: Feature flags the component declares, namespaced (e.g., `{ sql: { interactiveTransactions: true } }` on the PostgreSQL driver). On PostgreSQL, the control descriptors in the config declare none: the author lists every capability the contract requires in `requiredCapabilities`, from the lists the facade exports for each database version and for the driver. See `docs/reference/capabilities.md`.
+    - **`capabilities`**: Feature flags the component declares, namespaced by who provides them: `db` for the database and `conn` for the connection (e.g., `{ conn: { interactiveTransactions: true } }` on the PostgreSQL runtime driver). Emit adds the flags that the config's target and adapter declare to the contract's `requiredCapabilities`; it takes none from the driver. An extension declares none: its descriptor type has no `capabilities` field, and emit takes nothing from it. On PostgreSQL, the control descriptors in the config declare none: the author lists every capability the contract requires in `requiredCapabilities`, from the lists the facade exports for each database version and for the driver. See `docs/reference/capabilities.md`.
     - **`types`**: Type import specs and type IDs contributed by the component. Common examples:
       - `types.codecTypes.import`: Where to import codec type mappings for `contract.d.ts`.
       - `types.queryOperationTypes.import`: Where to import flat query-builder operation type signatures for `contract.d.ts` (adapters/extensions).
@@ -1509,7 +1509,6 @@ const exampleExtension: SqlControlExtensionDescriptor<'postgres'> = {
   version: '1.0.0',
   familyId: 'sql',
   targetId: 'postgres',
-  capabilities: { postgres: { 'example/feature': true } },
   types: {
     queryOperationTypes: {
       import: {

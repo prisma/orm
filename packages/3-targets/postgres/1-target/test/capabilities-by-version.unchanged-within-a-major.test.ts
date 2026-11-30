@@ -4,8 +4,10 @@ import { postgresCapabilitiesByVersion } from '../src/exports/server-version';
 // Written out by hand, not read from the table, so that a change to the table fails here.
 const capabilitiesAsShipped = {
   15: {
-    postgres: { distinctOn: true, forKeyShare: true, forNoKeyUpdate: true },
-    sql: {
+    db: {
+      distinctOn: true,
+      forKeyShare: true,
+      forNoKeyUpdate: true,
       checkConstraint: true,
       defaultInInsert: true,
       forShare: true,
@@ -25,8 +27,10 @@ const capabilitiesAsShipped = {
     },
   },
   16: {
-    postgres: { distinctOn: true, forKeyShare: true, forNoKeyUpdate: true },
-    sql: {
+    db: {
+      distinctOn: true,
+      forKeyShare: true,
+      forNoKeyUpdate: true,
       checkConstraint: true,
       defaultInInsert: true,
       forShare: true,
@@ -46,8 +50,10 @@ const capabilitiesAsShipped = {
     },
   },
   17: {
-    postgres: { distinctOn: true, forKeyShare: true, forNoKeyUpdate: true },
-    sql: {
+    db: {
+      distinctOn: true,
+      forKeyShare: true,
+      forNoKeyUpdate: true,
       checkConstraint: true,
       defaultInInsert: true,
       forShare: true,
@@ -67,8 +73,10 @@ const capabilitiesAsShipped = {
     },
   },
   18: {
-    postgres: { distinctOn: true, forKeyShare: true, forNoKeyUpdate: true },
-    sql: {
+    db: {
+      distinctOn: true,
+      forKeyShare: true,
+      forNoKeyUpdate: true,
       checkConstraint: true,
       defaultInInsert: true,
       forShare: true,

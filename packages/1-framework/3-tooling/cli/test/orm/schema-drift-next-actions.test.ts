@@ -26,7 +26,7 @@ const possiblyEquivalent: SchemaDiffIssue = {
 };
 const plain: SchemaDiffIssue = { path: ['public', 'event', 'id'], expected: node };
 const databaseCapabilitiesNotProvided: SchemaDiffIssue = {
-  path: ['capabilities'],
+  path: ['requiredCapabilities'],
   expected: node,
   explanation: {
     text: 'This release of Prisma requires PostgreSQL 15 or later. This database runs PostgreSQL 14.10. Upgrade the database to PostgreSQL 15 or later.',

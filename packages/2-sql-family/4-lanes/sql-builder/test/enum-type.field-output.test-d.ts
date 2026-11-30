@@ -130,7 +130,7 @@ type EnumContractBase = Omit<Contract<EnumStorage>, 'domain'> & {
 };
 
 type EnumContract = ContractWithTypeMaps<EnumContractBase, EnumTypeMaps> & {
-  readonly capabilities: Record<string, never>;
+  readonly requiredCapabilities: Record<string, never>;
   readonly roots: Record<string, never>;
 };
 

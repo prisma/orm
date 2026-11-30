@@ -157,7 +157,7 @@ export interface InterpretPrisma7DocumentsInput {
   readonly composedExtensionContracts: ReadonlyMap<string, Contract>;
   readonly defaultNamespaceId: string;
   /** The capabilities the contract requires, as one list. */
-  readonly capabilities: CapabilityMatrix;
+  readonly requiredCapabilities: CapabilityMatrix;
 }
 
 const SUMMARY = 'Prisma 7 schema interpretation failed';
@@ -646,7 +646,7 @@ export function interpretPrisma7Documents(
     buildSqlContractFromDefinition(
       {
         target: binding.target,
-        capabilities: input.capabilities,
+        requiredCapabilities: input.requiredCapabilities,
         warnings: undefined,
         createNamespace,
         ...ifDefined(
