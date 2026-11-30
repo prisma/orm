@@ -13,6 +13,8 @@ export type {
   ForeignKeyIndex,
   ForeignKeyNode,
   IndexNode,
+  IndexTypeBuilder,
+  IndexTypeRegistration,
   JsonValue,
   ModelLike,
   ModelNode,

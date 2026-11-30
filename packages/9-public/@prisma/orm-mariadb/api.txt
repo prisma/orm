@@ -28,6 +28,8 @@
 ./contract-builder: export type ForeignKeyIndex from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type IndexNode from @prisma/orm-mysql/contract-builder
+./contract-builder: export type IndexTypeBuilder from @prisma/orm-mysql/contract-builder
+./contract-builder: export type IndexTypeRegistration from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type JsonValue from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ModelLike from @prisma/orm-mysql/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-mysql/contract-builder

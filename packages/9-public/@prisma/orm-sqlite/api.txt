@@ -72,6 +72,8 @@
 ./contract-builder: export type ForeignKeyIndex from @prisma/orm-family-sql/contract/types
 ./contract-builder: export type ForeignKeyNode from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type IndexNode from @prisma/orm-family-sql/contract-ts/contract-builder
+./contract-builder: export type IndexTypeBuilder from @prisma/orm-family-sql/contract/index-types
+./contract-builder: export type IndexTypeRegistration from @prisma/orm-family-sql/contract/index-types
 ./contract-builder: export type JsonValue from @prisma/orm-framework/contract/types
 ./contract-builder: export type ModelLike from @prisma/orm-family-sql/contract-ts/contract-builder
 ./contract-builder: export type ModelNode from @prisma/orm-family-sql/contract-ts/contract-builder

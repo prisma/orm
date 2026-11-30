@@ -9,6 +9,7 @@ export type {
   NamespaceId,
   StorageHashBase,
 } from '@internal/contract/types';
+export type { IndexTypeBuilder, IndexTypeRegistration } from '@internal/sql-contract/index-types';
 export type { ForeignKeyIndex, ReferentialAction } from '@internal/sql-contract/types';
 export type {
   ComposedAuthoringHelpers,

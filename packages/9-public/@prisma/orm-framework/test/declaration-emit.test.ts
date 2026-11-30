@@ -2,7 +2,15 @@
  * An application that exports a contract written with `defineContract`, or a row read through an emitted contract, and builds with `declaration: true` needs TypeScript to name every type the contract's inferred type mentions. TypeScript names a type only through a module specifier that works from the application, such as an entrypoint the file imports that re-exports the type. Under pnpm's isolated layout the platform packages a facade names as peers are reached from the facade through `.pnpm/…` paths, so a type only they export cannot be named (TS2742), although the application lists them. Each source here imports only facade and extension entrypoints, as an outside application does, and is compiled inside a project that installed the packed packages the way ADR 329 says an application lists them.
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { publicShells, type ShellName } from '@internal/publish-surface/shells';
@@ -14,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const testDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(testDir, '..', '..', '..', '..', '..');
 const sourcesDir = join(testDir, 'fixtures', 'declaration-emit', 'sources');
+const indexTypeExtensionDir = join(testDir, 'fixtures', 'declaration-emit', 'index-type-extension');
 const emittedPostgisContractDir = join(repoRoot, 'examples/prisma-8-postgis-demo/src/prisma');
 const sources = readdirSync(sourcesDir)
   .filter((name) => name.endsWith('.ts'))
@@ -110,6 +119,24 @@ function packApplicationDependencies(outDir: string): {
   };
 }
 
+/** Packs a stand-in for an extension published outside this repository whose pack registers an index type, as ParadeDB's does. Its manifest is written here because a `package.json` under `packages/` would make it a workspace package. */
+function packIndexTypeExtension(outDir: string): PackedShell {
+  const packageDir = join(outDir, 'index-type-extension');
+  mkdirSync(packageDir);
+  for (const file of ['pack.mjs', 'pack.d.mts']) {
+    copyFileSync(join(indexTypeExtensionDir, file), join(packageDir, file));
+  }
+  const manifest = {
+    name: 'declaration-emit-index-type-extension',
+    version: '0.0.0',
+    type: 'module',
+    exports: { './pack': { types: './pack.d.mts', default: './pack.mjs' } },
+    peerDependencies: { '@prisma/orm-family-sql': '*' },
+  };
+  writeFileSync(join(packageDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  return packShell(packageDir, outDir);
+}
+
 function declarationErrors(applicationSourcesDir: string, source: string): readonly string[] {
   const fileName = join(applicationSourcesDir, source);
   const program = ts.createProgram([fileName], applicationOptions);
@@ -133,7 +160,8 @@ describe('declaration emit of an exported contract, or of rows read through one,
 
   beforeAll(() => {
     scratch = mkdtempSync(join(tmpdir(), 'orm-declaration-emit-'));
-    const { packed, registry } = packApplicationDependencies(scratch);
+    const { packed: shells, registry } = packApplicationDependencies(scratch);
+    const packed = [...shells, packIndexTypeExtension(scratch)];
     installShells(scratch, packed, {
       registryDependencies: registry,
       npmrc: ['node-linker=isolated'],
@@ -160,6 +188,10 @@ describe('declaration emit of an exported contract, or of rows read through one,
   it('has a source per contract shape and database', () => {
     expect(sources).toEqual([
       'citext.ts',
+      'index-type-mariadb.ts',
+      'index-type-mysql.ts',
+      'index-type-postgres.ts',
+      'index-type-sqlite.ts',
       'indexes.ts',
       'mariadb.ts',
       'mixed.ts',
@@ -193,6 +225,7 @@ describe('declaration emit of an exported contract, or of rows read through one,
         '@prisma/orm-target-postgres',
         '@prisma/orm-target-sqlite',
         '@prisma/orm-toolchain',
+        'declaration-emit-index-type-extension',
       ],
       registry: {
         '@types/pg': expect.any(String),
